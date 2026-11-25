@@ -443,6 +443,17 @@ const TeacherSidebar = ({
                   </ul>
                 </li>
 
+                {/* Inventory Requisitions & Custody */}
+                <li>
+                  <NavLink
+                    to="/teacher/inventory"
+                    className={({ isActive }) => (isActive ? 'active' : '')}
+                  >
+                    <i className="ti ti-package"></i>
+                    <span>Requisitions &amp; Custody</span>
+                  </NavLink>
+                </li>
+
                 {/* Message */}
                 <li>
                   <NavLink

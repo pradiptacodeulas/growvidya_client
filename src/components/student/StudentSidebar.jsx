@@ -211,6 +211,16 @@ const StudentSidebar = ({
 
                 <li>
                   <NavLink
+                    to="/student/inventory"
+                    className={({ isActive }) => (isActive ? 'active' : '')}
+                    onClick={onCloseMobileMenu}
+                  >
+                    <i className="ti ti-package"></i><span>Academic Kits &amp; Dues</span>
+                  </NavLink>
+                </li>
+
+                <li>
+                  <NavLink
                     to="/student/holidays"
                     className={({ isActive }) => (isActive ? 'active' : '')}
                     onClick={onCloseMobileMenu}

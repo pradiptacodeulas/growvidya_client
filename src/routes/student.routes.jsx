@@ -24,6 +24,7 @@ const StudentAssignments = lazy(() => import('../pages/student/StudentAssignment
 const StudentAttemptAssignment = lazy(() => import('../pages/student/StudentAttemptAssignment'));
 const StudentAssignmentViewResult = lazy(() => import('../pages/student/StudentAssignmentViewResult'));
 const StudentChangePassword = lazy(() => import('../pages/student/StudentChangePassword'));
+const StudentInventory = lazy(() => import('../pages/student/inventory/StudentInventory'));
 
 export const studentRoutes = (
   <Route element={<StudentProtectedRoute />}>
@@ -68,6 +69,7 @@ export const studentRoutes = (
       <Route path="assignment/viewResult/:id" element={<StudentAssignmentViewResult />} />
       <Route path="change-password" element={<StudentChangePassword />} />
       <Route path="changepassword" element={<StudentChangePassword />} />
+      <Route path="inventory" element={<StudentInventory />} />
     </Route>
   </Route>
 );

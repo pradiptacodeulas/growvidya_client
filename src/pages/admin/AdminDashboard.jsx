@@ -19,6 +19,22 @@ const FEES_MODULES = [
   'feesmanagement/invoices',
 ];
 
+const INVENTORY_MODULES = [
+  'inventory/settings',
+  'inventory/masters',
+  'inventory/suppliers',
+  'inventory/kits',
+  'inventory/requisitions',
+  'inventory/purchaseOrders',
+  'inventory/grn',
+  'inventory/stock',
+  'inventory/issuance',
+  'inventory/returns',
+  'inventory/transfers',
+  'inventory/audits',
+  'inventory/reports',
+];
+
 const formatINR = (val) => {
   const num = Number(val);
   if (isNaN(num)) return '₹0';
@@ -120,6 +136,19 @@ const AdminDashboard = () => {
       totalDue: 0,
       byClass: [],
     },
+    inventorySummary: {
+      totalItems: 0,
+      totalStores: 0,
+      totalValuation: 0,
+      totalUnitsOnHand: 0,
+      lowStockCount: 0,
+      pendingRequisitions: 0,
+      openPurchaseOrders: 0,
+      openPoValue: 0,
+      assets: { total: 0, issued: 0, inStore: 0, maintenance: 0 },
+      byCategory: [],
+      lowStockAlerts: [],
+    },
     recentAlert: null,
   });
   const [loading, setLoading] = useState(true);
@@ -137,6 +166,7 @@ const AdminDashboard = () => {
     String(user?.registrationType || user?.registration_type || '').toLowerCase() === 'multiple';
 
   const canViewFees = isSuperAdmin || hasAny(FEES_MODULES, 'view');
+  const canViewInventory = isSuperAdmin || hasAny(INVENTORY_MODULES, 'view');
 
   const loadStats = useCallback(async () => {
     try {
@@ -1036,6 +1066,145 @@ const AdminDashboard = () => {
         </div>
       </div>
       {/* /Row 3 */}
+
+      {/* Integrated Inventory & Asset Management Section */}
+      {canViewInventory && (
+        <div className="card border-0 shadow-sm mb-4">
+          <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div className="d-flex align-items-center">
+              <i className="ti ti-package text-primary fs-4 me-2"></i>
+              <div>
+                <h5 className="card-title mb-0 fw-bold">Inventory &amp; Asset Management</h5>
+                <span className="text-muted small">
+                  Live stock valuation, campus stores, procurement pipeline &amp; serialized fixed assets
+                </span>
+              </div>
+            </div>
+            <div className="d-flex align-items-center flex-wrap gap-2">
+              <Link to="/admin/inventory/stock" className="btn btn-sm btn-outline-primary">
+                <i className="ti ti-Replace me-1"></i>Live Stock
+              </Link>
+              <Link to="/admin/inventory/issuance" className="btn btn-sm btn-outline-success">
+                <i className="ti ti-arrows-right-left me-1"></i>Issue Stock / Kits
+              </Link>
+              <Link to="/admin/inventory/purchase-orders" className="btn btn-sm btn-outline-secondary">
+                <i className="ti ti-shopping-cart me-1"></i>Procurement
+              </Link>
+              <Link to="/admin/inventory/masters" className="btn btn-sm btn-primary">
+                <i className="ti ti-box me-1"></i>Catalog &amp; Stores
+              </Link>
+            </div>
+          </div>
+
+          <div className="card-body">
+            <div className="row g-3 mb-3">
+              <div className="col-xl-3 col-sm-6">
+                <div className="border rounded p-3 bg-primary-transparent h-100 d-flex align-items-center justify-content-between">
+                  <div>
+                    <p className="text-muted fs-12 mb-1">Total Stock Valuation</p>
+                    <h4 className="fw-bold mb-1 text-primary">
+                      {formatINR(stats?.inventorySummary?.totalValuation || 0)}
+                    </h4>
+                    <span className="text-muted small">
+                      {Number(stats?.inventorySummary?.totalUnitsOnHand || 0).toLocaleString('en-IN')} Units across{' '}
+                      {stats?.inventorySummary?.totalStores || 0} Store(s)
+                    </span>
+                  </div>
+                  <span className="avatar avatar-md bg-primary text-white rounded-circle d-flex align-items-center justify-content-center">
+                    <i className="ti ti-building-warehouse fs-18"></i>
+                  </span>
+                </div>
+              </div>
+
+              <div className="col-xl-3 col-sm-6">
+                <div className="border rounded p-3 bg-info-transparent h-100 d-flex align-items-center justify-content-between">
+                  <div>
+                    <p className="text-muted fs-12 mb-1">Catalog &amp; Fixed Assets</p>
+                    <h4 className="fw-bold mb-1 text-info">
+                      {stats?.inventorySummary?.totalItems || 0} Items
+                    </h4>
+                    <span className="text-muted small">
+                      Serialized Assets: {stats?.inventorySummary?.assets?.total || 0} (Issued:{' '}
+                      {stats?.inventorySummary?.assets?.issued || 0})
+                    </span>
+                  </div>
+                  <span className="avatar avatar-md bg-info text-white rounded-circle d-flex align-items-center justify-content-center">
+                    <i className="ti ti-qrcode fs-18"></i>
+                  </span>
+                </div>
+              </div>
+
+              <div className="col-xl-3 col-sm-6">
+                <div className="border rounded p-3 bg-warning-transparent h-100 d-flex align-items-center justify-content-between">
+                  <div>
+                    <p className="text-muted fs-12 mb-1">Procurement Pipeline</p>
+                    <h4 className="fw-bold mb-1 text-warning">
+                      {stats?.inventorySummary?.openPurchaseOrders || 0} Open POs
+                    </h4>
+                    <span className="text-muted small">
+                      Pending PRs: {stats?.inventorySummary?.pendingRequisitions || 0} &bull; PO Value:{' '}
+                      {formatINR(stats?.inventorySummary?.openPoValue || 0)}
+                    </span>
+                  </div>
+                  <span className="avatar avatar-md bg-warning text-dark rounded-circle d-flex align-items-center justify-content-center">
+                    <i className="ti ti-truck-delivery fs-18"></i>
+                  </span>
+                </div>
+              </div>
+
+              <div className="col-xl-3 col-sm-6">
+                <div className="border rounded p-3 bg-danger-transparent h-100 d-flex align-items-center justify-content-between">
+                  <div>
+                    <p className="text-muted fs-12 mb-1">Low-Stock Reorder Alerts</p>
+                    <h4 className="fw-bold mb-1 text-danger">
+                      {stats?.inventorySummary?.lowStockCount || 0} Alerts
+                    </h4>
+                    <span className="text-muted small">
+                      Items at or below reorder threshold
+                    </span>
+                  </div>
+                  <span className="avatar avatar-md bg-danger text-white rounded-circle d-flex align-items-center justify-content-center">
+                    <i className="ti ti-alert-triangle fs-18"></i>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {Array.isArray(stats?.inventorySummary?.lowStockAlerts) &&
+              stats.inventorySummary.lowStockAlerts.length > 0 && (
+                <div className="border-top pt-3 mt-2">
+                  <div className="d-flex align-items-center justify-content-between mb-2">
+                    <h6 className="fw-bold text-danger small text-uppercase mb-0">
+                      <i className="ti ti-bell-ringing me-1"></i>Immediate Reorder Attention
+                    </h6>
+                    <Link to="/admin/inventory/stock" className="small fw-semibold">
+                      View All Stock &rarr;
+                    </Link>
+                  </div>
+                  <div className="row g-2">
+                    {stats.inventorySummary.lowStockAlerts.slice(0, 4).map((al) => (
+                      <div className="col-md-3 col-sm-6" key={al.id}>
+                        <div className="p-2 border rounded bg-light d-flex justify-content-between align-items-center">
+                          <div className="text-truncate me-2">
+                            <span className="fw-bold text-dark d-block small text-truncate">
+                              {al.item_name}
+                            </span>
+                            <span className="text-muted" style={{ fontSize: '11px' }}>
+                              {al.store_name} ({al.sku_code})
+                            </span>
+                          </div>
+                          <span className="badge bg-danger text-white flex-shrink-0">
+                            {Number(al.available_qty || 0)} {al.unit_symbol || ''}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+          </div>
+        </div>
+      )}
 
       {/* Row 4: Quick Links + Leave Requests */}
       <div className="row g-3 mb-4">

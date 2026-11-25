@@ -208,6 +208,19 @@ const SuperAdminDashboard = () => {
   const classes = stats?.classes || { total: 0 };
   const fees = stats?.fees || { totalInvoiced: 0, collected: 0, outstanding: 0, byClass: [] };
   const salary = stats?.salary || { basic: 0, deductions: 0, payout: 0, netSalary: 0 };
+  const inventory = stats?.inventory || {
+    totalItems: 0,
+    totalStores: 0,
+    totalValuation: 0,
+    totalUnitsOnHand: 0,
+    lowStockCount: 0,
+    pendingRequisitions: 0,
+    openPurchaseOrders: 0,
+    openPoValue: 0,
+    assets: { total: 0, issued: 0, inStore: 0, maintenance: 0 },
+    byCategory: [],
+    lowStockAlerts: [],
+  };
   const attendance = stats?.attendance || {
     students: { present: 0, absent: 0, late: 0, halfday: 0 },
     teachers: { present: 0, absent: 0, late: 0, halfday: 0 },
@@ -1230,6 +1243,92 @@ const SuperAdminDashboard = () => {
       </div>
 
       {/* Row 4: Multi-Branch Visual Comparison Chart & Directory Table (Multi-Branch Only) */}
+      <div className="card border-0 shadow-sm mb-4">
+        <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div className="d-flex align-items-center">
+            <i className="ti ti-package text-primary fs-3 me-2"></i>
+            <div>
+              <h5 className="card-title mb-0 fw-bold">Organization Inventory &amp; Asset Overview</h5>
+              <span className="text-muted small">
+                Consolidated real-time stock valuation, procurement pipeline &amp; fixed asset custody across campuses
+              </span>
+            </div>
+          </div>
+          <div className="d-flex align-items-center flex-wrap gap-2">
+            <Link to="/admin/inventory/stock" className="btn btn-sm btn-outline-primary">
+              Live Stock
+            </Link>
+            <Link to="/admin/inventory/issuance" className="btn btn-sm btn-outline-success">
+              Issuance &amp; Kits
+            </Link>
+            <Link to="/admin/inventory/purchase-orders" className="btn btn-sm btn-outline-secondary">
+              Procurement
+            </Link>
+            <Link to="/admin/inventory/reports" className="btn btn-sm btn-primary">
+              Bin Card &amp; Reports
+            </Link>
+          </div>
+        </div>
+        <div className="card-body">
+          <div className="row g-3">
+            <div className="col-xl-3 col-sm-6">
+              <div className="border rounded p-3 bg-primary-transparent h-100 d-flex align-items-center justify-content-between">
+                <div>
+                  <p className="text-muted fs-12 mb-1">Total Stock Valuation</p>
+                  <h4 className="fw-bold mb-1 text-primary">{formatINR(inventory.totalValuation)}</h4>
+                  <span className="text-muted small">
+                    {Number(inventory.totalUnitsOnHand || 0).toLocaleString('en-IN')} Units in {inventory.totalStores || 0} Store(s)
+                  </span>
+                </div>
+                <span className="avatar avatar-md bg-primary text-white rounded-circle d-flex align-items-center justify-content-center">
+                  <i className="ti ti-building-warehouse fs-18"></i>
+                </span>
+              </div>
+            </div>
+            <div className="col-xl-3 col-sm-6">
+              <div className="border rounded p-3 bg-info-transparent h-100 d-flex align-items-center justify-content-between">
+                <div>
+                  <p className="text-muted fs-12 mb-1">Catalog &amp; Fixed Assets</p>
+                  <h4 className="fw-bold mb-1 text-info">{inventory.totalItems || 0} SKUs</h4>
+                  <span className="text-muted small">
+                    Fixed Assets: {inventory.assets?.total || 0} (In Custody: {inventory.assets?.issued || 0})
+                  </span>
+                </div>
+                <span className="avatar avatar-md bg-info text-white rounded-circle d-flex align-items-center justify-content-center">
+                  <i className="ti ti-qrcode fs-18"></i>
+                </span>
+              </div>
+            </div>
+            <div className="col-xl-3 col-sm-6">
+              <div className="border rounded p-3 bg-warning-transparent h-100 d-flex align-items-center justify-content-between">
+                <div>
+                  <p className="text-muted fs-12 mb-1">Active Procurement</p>
+                  <h4 className="fw-bold mb-1 text-warning">{inventory.openPurchaseOrders || 0} Open POs</h4>
+                  <span className="text-muted small">
+                    Pending PRs: {inventory.pendingRequisitions || 0} &bull; Value: {formatINR(inventory.openPoValue)}
+                  </span>
+                </div>
+                <span className="avatar avatar-md bg-warning text-dark rounded-circle d-flex align-items-center justify-content-center">
+                  <i className="ti ti-shopping-cart fs-18"></i>
+                </span>
+              </div>
+            </div>
+            <div className="col-xl-3 col-sm-6">
+              <div className="border rounded p-3 bg-danger-transparent h-100 d-flex align-items-center justify-content-between">
+                <div>
+                  <p className="text-muted fs-12 mb-1">Low-Stock Alerts</p>
+                  <h4 className="fw-bold mb-1 text-danger">{inventory.lowStockCount || 0} Items</h4>
+                  <span className="text-muted small">At or below reorder threshold</span>
+                </div>
+                <span className="avatar avatar-md bg-danger text-white rounded-circle d-flex align-items-center justify-content-center">
+                  <i className="ti ti-alert-triangle fs-18"></i>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {isMultiBranch && (
         <>
           {branches.length > 0 && (

@@ -149,6 +149,11 @@ const Media = lazy(() => import('../pages/admin/media/Media'));
 const Message = lazy(() => import('../pages/admin/messages/Message'));
 const AdminProfile = lazy(() => import('../pages/admin/profile/AdminProfile'));
 const EditAdminProfile = lazy(() => import('../pages/admin/profile/EditAdminProfile'));
+const InventoryMasters = lazy(() => import('../pages/admin/inventory/InventoryMasters'));
+const InventoryProcurement = lazy(() => import('../pages/admin/inventory/InventoryProcurement'));
+const InventoryStockAndAssets = lazy(() => import('../pages/admin/inventory/InventoryStockAndAssets'));
+const InventoryIssuanceAndReturns = lazy(() => import('../pages/admin/inventory/InventoryIssuanceAndReturns'));
+const InventoryTransfersAuditsReports = lazy(() => import('../pages/admin/inventory/InventoryTransfersAuditsReports'));
 
 const AdminIndexRedirect = () => {
   const { user, checkingAuth } = useSelector((state) => state.auth);
@@ -1056,6 +1061,23 @@ export const adminRoutes = (
       <Route path="media" element={<Media />} />
       <Route path="message" element={<Message />} />
       <Route path="messages" element={<Message />} />
+
+      {/* Inventory & Asset Management Routes (No separate dashboard - integrated into SMS Dashboard) */}
+      <Route path="inventory" element={<Navigate to="/admin/inventory/masters" replace />} />
+      <Route path="inventory/masters" element={<InventoryMasters defaultTab="items" />} />
+      <Route path="inventory/suppliers" element={<InventoryMasters defaultTab="suppliers" />} />
+      <Route path="inventory/kits" element={<InventoryMasters defaultTab="kits" />} />
+      <Route path="inventory/settings" element={<InventoryMasters defaultTab="settings" />} />
+      <Route path="inventory/requisitions" element={<InventoryProcurement />} />
+      <Route path="inventory/purchase-orders" element={<InventoryProcurement />} />
+      <Route path="inventory/grn" element={<InventoryProcurement />} />
+      <Route path="inventory/stock" element={<InventoryStockAndAssets />} />
+      <Route path="inventory/serials" element={<InventoryStockAndAssets />} />
+      <Route path="inventory/issuance" element={<InventoryIssuanceAndReturns />} />
+      <Route path="inventory/returns" element={<InventoryIssuanceAndReturns />} />
+      <Route path="inventory/transfers" element={<InventoryTransfersAuditsReports />} />
+      <Route path="inventory/audits" element={<InventoryTransfersAuditsReports />} />
+      <Route path="inventory/reports" element={<InventoryTransfersAuditsReports />} />
     </Route>
   </Route>
 );

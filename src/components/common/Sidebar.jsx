@@ -67,6 +67,21 @@ const SETTINGS_MODULES = [
   'settings/general',
   'settings/salarydatesettings',
 ];
+const INVENTORY_MODULES = [
+  'inventory/settings',
+  'inventory/masters',
+  'inventory/suppliers',
+  'inventory/kits',
+  'inventory/requisitions',
+  'inventory/purchaseOrders',
+  'inventory/grn',
+  'inventory/stock',
+  'inventory/issuance',
+  'inventory/returns',
+  'inventory/transfers',
+  'inventory/audits',
+  'inventory/reports',
+];
 
 const Sidebar = ({
   isCollapsed,
@@ -231,6 +246,7 @@ const Sidebar = ({
     if (path.includes('/admin/hostel') || path.includes('/hostel')) return 'hostel';
     if (path.includes('/admin/announcement') || path.includes('/announcement')) return 'announcement';
     if (path.includes('/admin/fees') || path.includes('feesmanagement')) return 'fees';
+    if (path.includes('/admin/inventory')) return 'inventory';
     if (path.includes('/admin/certificates') || path.includes('/admin/manage-certificate')) return 'manageCertificate';
     if (path.includes('/admin/records') || path.includes('/records/')) return 'records';
     if (path.includes('/admin/reports')) return 'report';
@@ -1251,6 +1267,140 @@ const Sidebar = ({
                                 }
                               >
                                 <span>Payment History &amp; Receipts</span>
+                              </NavLink>
+                            </li>
+                          )}
+                        </ul>
+                      </li>
+                    )}
+
+                    {/* Inventory & Asset Management */}
+                    {(isSuperAdmin || hasAny(INVENTORY_MODULES, 'view')) && (
+                      <li className={`submenu ${openSubmenu.inventory ? 'active' : ''}`}>
+                        <a
+                          href="#"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            toggleSubmenu('inventory');
+                          }}
+                          className={openSubmenu.inventory ? 'subdrop active' : ''}
+                        >
+                          <i className="ti ti-package"></i>
+                          <span>Inventory &amp; Assets</span>
+                          <span className="menu-arrow"></span>
+                        </a>
+                        <ul className={`sidebar-submenu-list ${openSubmenu.inventory ? 'submenu-open' : ''}`}>
+                          {(isSuperAdmin || can('inventory/masters', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/inventory/masters"
+                                className={({ isActive: navActive }) =>
+                                  navActive ? 'active' : ''
+                                }
+                              >
+                                <span>Catalog &amp; Campus Stores</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin || can('inventory/kits', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/inventory/kits"
+                                className={({ isActive: navActive }) =>
+                                  navActive ? 'active' : ''
+                                }
+                              >
+                                <span>Academic Kit Bundles</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin || can('inventory/suppliers', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/inventory/suppliers"
+                                className={({ isActive: navActive }) =>
+                                  navActive ? 'active' : ''
+                                }
+                              >
+                                <span>Suppliers &amp; Rate Cards</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin || can('inventory/stock', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/inventory/stock"
+                                className={({ isActive: navActive }) =>
+                                  navActive ? 'active' : ''
+                                }
+                              >
+                                <span>Live Stock &amp; Fixed Assets</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin ||
+                            can('inventory/requisitions', 'view') ||
+                            can('inventory/purchaseOrders', 'view') ||
+                            can('inventory/grn', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/inventory/purchase-orders"
+                                className={({ isActive: navActive }) =>
+                                  navActive ||
+                                  location.pathname.includes('/inventory/requisitions') ||
+                                  location.pathname.includes('/inventory/grn')
+                                    ? 'active'
+                                    : ''
+                                }
+                              >
+                                <span>Procurement (PR / PO / GRN)</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin ||
+                            can('inventory/issuance', 'view') ||
+                            can('inventory/returns', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/inventory/issuance"
+                                className={({ isActive: navActive }) =>
+                                  navActive || location.pathname.includes('/inventory/returns')
+                                    ? 'active'
+                                    : ''
+                                }
+                              >
+                                <span>Issuance, Returns &amp; No-Dues</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin ||
+                            can('inventory/transfers', 'view') ||
+                            can('inventory/audits', 'view') ||
+                            can('inventory/reports', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/inventory/transfers"
+                                className={({ isActive: navActive }) =>
+                                  navActive ||
+                                  location.pathname.includes('/inventory/audits') ||
+                                  location.pathname.includes('/inventory/reports')
+                                    ? 'active'
+                                    : ''
+                                }
+                              >
+                                <span>Transfers, Audits &amp; Bin Card</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin || can('inventory/settings', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/inventory/settings"
+                                className={({ isActive: navActive }) =>
+                                  navActive ? 'active' : ''
+                                }
+                              >
+                                <span>Inventory Governance</span>
                               </NavLink>
                             </li>
                           )}
