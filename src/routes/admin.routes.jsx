@@ -157,6 +157,7 @@ const InventoryTransfersAuditsReports = lazy(() => import('../pages/admin/invent
 const LibraryCatalogAndCopies = lazy(() => import('../pages/admin/library/LibraryCatalogAndCopies'));
 const LibraryCirculationAndReservations = lazy(() => import('../pages/admin/library/LibraryCirculationAndReservations'));
 const LibraryAcquisitionsFinesAudits = lazy(() => import('../pages/admin/library/LibraryAcquisitionsFinesAudits'));
+const LibraryRecordDetails = lazy(() => import('../pages/admin/library/LibraryRecordDetails'));
 
 const AdminIndexRedirect = () => {
   const { user, checkingAuth } = useSelector((state) => state.auth);
@@ -1094,7 +1095,9 @@ export const adminRoutes = (
       <Route path="library/acquisitions" element={<LibraryAcquisitionsFinesAudits defaultTab="acquisitions" />} />
       <Route path="library/fines" element={<LibraryAcquisitionsFinesAudits defaultTab="fines" />} />
       <Route path="library/audits" element={<LibraryAcquisitionsFinesAudits defaultTab="audits" />} />
+      <Route path="library/audits/view/:id" element={<LibraryRecordDetails fixedType="audit" />} />
       <Route path="library/reports" element={<LibraryAcquisitionsFinesAudits defaultTab="audits" />} />
+      <Route path="library/details/:type/:id" element={<LibraryRecordDetails />} />
     </Route>
   </Route>
 );

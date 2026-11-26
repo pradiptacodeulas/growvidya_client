@@ -15,6 +15,7 @@ import {
   settleOrWaiveLibraryFineApi,
   checkLibraryNoDuesApi,
   fetchLibraryAuditsApi,
+  fetchLibraryAuditDetailsApi,
   createLibraryAuditApi,
   fetchLibraryOverviewApi,
 } from '../../../api/adminLibrary.api';
@@ -22,6 +23,7 @@ import { fetchAcademicYearsApi } from '../../../api/adminAcademic.api';
 import { fetchStudentsApi } from '../../../api/adminStudent.api';
 import { fetchTeachersApi } from '../../../api/adminTeacher.api';
 import { fetchStaffApi } from '../../../api/adminStaff.api';
+import { encodeParam } from '../../../utils/idHelper';
 
 const resolveAcqTabFromPath = (pathname, fallbackTab = 'acquisitions') => {
   if (pathname.includes('/library/fines')) return 'fines';
@@ -85,7 +87,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
     vendor_id: '',
     academic_year_id: '',
     acquisition_type: '',
-    acq_status: 'RECEIVED',
+    acq_status: '',
     invoice_no: '',
     invoice_date: '',
     book_id: '',
@@ -106,6 +108,20 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
     remarks: '',
     missing_copy_ids: [],
   });
+  const [selectedAuditDetails, setSelectedAuditDetails] = useState(null);
+  const [auditDetailsLoading, setAuditDetailsLoading] = useState(false);
+
+  const handleViewAuditDetails = async (auditId) => {
+    try {
+      setAuditDetailsLoading(true);
+      const res = await fetchLibraryAuditDetailsApi(auditId);
+      setSelectedAuditDetails(res?.data || null);
+    } catch (err) {
+      toast.error(err?.message || 'Failed to load shelf audit details.');
+    } finally {
+      setAuditDetailsLoading(false);
+    }
+  };
 
   const loadData = useCallback(async () => {
     try {
@@ -202,8 +218,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
         library_id: acqForm.library_id,
         vendor_id: acqForm.vendor_id || null,
         academic_year_id: acqForm.academic_year_id || null,
-        acquisition_type: acqForm.acquisition_type || schemaOptions.acquisitionTypes[0] || 'PURCHASE',
-        acq_status: acqForm.acq_status || 'RECEIVED',
+        acquisition_type: acqForm.acquisition_type || schemaOptions.acquisitionTypes[0],
+        acq_status: acqForm.acq_status || schemaOptions.acquisitionStatuses[0],
         invoice_no: acqForm.invoice_no,
         invoice_date: acqForm.invoice_date,
         items: [
@@ -224,7 +240,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
         vendor_id: '',
         academic_year_id: '',
         acquisition_type: '',
-        acq_status: 'RECEIVED',
+        acq_status: '',
         invoice_no: '',
         invoice_date: '',
         book_id: '',
@@ -251,7 +267,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   const handleCheckNoDues = async (e) => {
     e.preventDefault();
     try {
-      const mType = noDuesQuery.member_type || schemaOptions.memberTypes[0] || 'STUDENT';
+      const mType = noDuesQuery.member_type || schemaOptions.memberTypes[0];
       const res = await checkLibraryNoDuesApi({
         member_type: mType,
         member_ref_id: noDuesQuery.member_ref_id,
@@ -328,7 +344,9 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                 <form onSubmit={handleCreateAcquisition}>
                   <div className="row g-2 mb-2">
                     <div className="col-6">
-                      <label className="form-label small fw-semibold">Receiving Library *</label>
+                      <label className="form-label small fw-semibold">
+                        Receiving Library <span className="text-danger">*</span>
+                      </label>
                       <select
                         className="form-select form-select-sm"
                         required
@@ -344,7 +362,9 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                       </select>
                     </div>
                     <div className="col-6">
-                      <label className="form-label small fw-semibold">Acquisition Type *</label>
+                      <label className="form-label small fw-semibold">
+                        Acquisition Type <span className="text-danger">*</span>
+                      </label>
                       <select
                         className="form-select form-select-sm"
                         required
@@ -388,7 +408,9 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                   </div>
 
                   <div className="mb-2">
-                    <label className="form-label small fw-semibold">Book Title *</label>
+                    <label className="form-label small fw-semibold">
+                      Book Title <span className="text-danger">*</span>
+                    </label>
                     <select
                       className="form-select form-select-sm"
                       required
@@ -406,7 +428,9 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
 
                   <div className="row g-2 mb-3">
                     <div className="col-4">
-                      <label className="form-label small fw-semibold">Copies Qty *</label>
+                      <label className="form-label small fw-semibold">
+                        Copies Qty <span className="text-danger">*</span>
+                      </label>
                       <input
                         type="number"
                         min="1"
@@ -451,22 +475,28 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                 <h5 className="card-title mb-0 fw-bold">Book Suppliers &amp; Donors ({vendors.length})</h5>
               </div>
               <div className="card-body">
-                <form onSubmit={handleCreateVendor} className="row g-2 mb-3">
+                <form onSubmit={handleCreateVendor} className="row g-2 mb-3 align-items-end">
                   <div className="col-4">
+                    <label className="form-label small fw-semibold mb-1">
+                      Code <span className="text-danger">*</span>
+                    </label>
                     <input
                       type="text"
                       className="form-control form-control-sm"
-                      placeholder="Code *"
+                      placeholder="Code"
                       required
                       value={vendorForm.vendor_code}
                       onChange={(e) => setVendorForm({ ...vendorForm, vendor_code: e.target.value })}
                     />
                   </div>
                   <div className="col-5">
+                    <label className="form-label small fw-semibold mb-1">
+                      Vendor / Donor Name <span className="text-danger">*</span>
+                    </label>
                     <input
                       type="text"
                       className="form-control form-control-sm"
-                      placeholder="Vendor / Donor Name *"
+                      placeholder="Vendor / Donor Name"
                       required
                       value={vendorForm.vendor_name}
                       onChange={(e) => setVendorForm({ ...vendorForm, vendor_name: e.target.value })}
@@ -487,13 +517,11 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                       </div>
                       <button
                         type="button"
-                        className="btn btn-sm btn-outline-danger py-0 px-2"
-                        onClick={async () => {
-                          await deleteLibraryVendorApi(v.id);
-                          loadData();
-                        }}
+                        className="btn btn-sm btn-outline-primary py-0 px-2"
+                        title="View Details"
+                        onClick={() => navigate(`/admin/library/details/vendor/${encodeParam(v.id)}`)}
                       >
-                        <i className="ti ti-trash"></i>
+                        <i className="ti ti-eye"></i>
                       </button>
                     </li>
                   ))}
@@ -517,12 +545,13 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                         <th>Books &amp; Qty</th>
                         <th className="text-end">Total Cost</th>
                         <th className="text-center">Copies Generated</th>
+                        <th className="text-end">Action</th>
                       </tr>
                     </thead>
                     <tbody>
                       {acquisitions.length === 0 ? (
                         <tr>
-                          <td colSpan="5" className="text-center py-4 text-muted">
+                          <td colSpan="6" className="text-center py-4 text-muted">
                             No acquisitions recorded yet.
                           </td>
                         </tr>
@@ -548,6 +577,16 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                             <td className="text-center">
                               <span className="badge bg-success">{a.generated_copies_count || 0} Copies</span>
                             </td>
+                            <td className="text-end">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-primary"
+                                title="View Details"
+                                onClick={() => navigate(`/admin/library/details/acquisition/${encodeParam(a.id)}`)}
+                              >
+                                <i className="ti ti-eye"></i>
+                              </button>
+                            </td>
                           </tr>
                         ))
                       )}
@@ -571,7 +610,9 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
               <div className="card-body">
                 <form onSubmit={handleCheckNoDues}>
                   <div className="mb-2">
-                    <label className="form-label small fw-semibold">Member Role *</label>
+                    <label className="form-label small fw-semibold">
+                      Member Role <span className="text-danger">*</span>
+                    </label>
                     <select
                       className="form-select form-select-sm"
                       required
@@ -588,7 +629,9 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                     </select>
                   </div>
                   <div className="mb-3">
-                    <label className="form-label small fw-semibold">Select {currentNoDuesType} *</label>
+                    <label className="form-label small fw-semibold">
+                      Select {currentNoDuesType} <span className="text-danger">*</span>
+                    </label>
                     <select
                       className="form-select form-select-sm"
                       required
@@ -706,24 +749,14 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                 </span>
                               </td>
                               <td className="text-end">
-                                {['UNPAID', 'PARTIAL'].includes(f.fine_status) && (
-                                  <div className="btn-group btn-group-sm">
-                                    <button
-                                      type="button"
-                                      className="btn btn-success"
-                                      onClick={() => handleSettleOrWaive(f.id, 'PAY')}
-                                    >
-                                      Collect
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="btn btn-outline-secondary"
-                                      onClick={() => handleSettleOrWaive(f.id, 'WAIVE')}
-                                    >
-                                      Waive
-                                    </button>
-                                  </div>
-                                )}
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline-primary"
+                                  title="View Details"
+                                  onClick={() => navigate(`/admin/library/details/fine/${encodeParam(f.id)}`)}
+                                >
+                                  <i className="ti ti-eye"></i>
+                                </button>
                               </td>
                             </tr>
                           );
@@ -749,12 +782,16 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
               <div className="card-body">
                 <form onSubmit={handleCreateAudit}>
                   <div className="mb-2">
-                    <label className="form-label small fw-semibold">Library to Verify *</label>
+                    <label className="form-label small fw-semibold">
+                      Library to Verify <span className="text-danger">*</span>
+                    </label>
                     <select
                       className="form-select form-select-sm"
                       required
                       value={auditForm.library_id}
-                      onChange={(e) => setAuditForm({ ...auditForm, library_id: e.target.value })}
+                      onChange={(e) =>
+                        setAuditForm({ ...auditForm, library_id: e.target.value, missing_copy_ids: [] })
+                      }
                     >
                       <option value="">Select Library</option>
                       {libraries.map((l) => (
@@ -779,6 +816,80 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                       ))}
                     </select>
                   </div>
+                  {auditForm.library_id && (() => {
+                    const libCopies = copies.filter(
+                      (cp) => Number(cp.library_id) === Number(auditForm.library_id)
+                    );
+                    const lostOrMarkedCount = libCopies.filter(
+                      (cp) =>
+                        cp.availability_status === 'LOST' ||
+                        auditForm.missing_copy_ids.includes(Number(cp.id))
+                    ).length;
+                    const foundCount = Math.max(0, libCopies.length - lostOrMarkedCount);
+                    return (
+                      <div className="mb-2">
+                        <div className="d-flex justify-content-between align-items-center mb-1">
+                          <label className="form-label small fw-semibold mb-0">
+                            Mark Unaccounted / Missing Copies
+                          </label>
+                          <span className="badge bg-light text-dark border">
+                            Expected: {libCopies.length} &bull; Found: {foundCount} &bull; Missing: {lostOrMarkedCount}
+                          </span>
+                        </div>
+                        <div
+                          className="border rounded p-2 bg-light"
+                          style={{ maxHeight: '145px', overflowY: 'auto' }}
+                        >
+                          {libCopies.length === 0 ? (
+                            <small className="text-muted">No copies in this library.</small>
+                          ) : (
+                            libCopies.map((cp) => {
+                              const isAlreadyLost = cp.availability_status === 'LOST';
+                              const isChecked =
+                                isAlreadyLost || auditForm.missing_copy_ids.includes(Number(cp.id));
+                              return (
+                                <div className="form-check small mb-1" key={cp.id}>
+                                  <input
+                                    type="checkbox"
+                                    className="form-check-input"
+                                    id={`audit-copy-${cp.id}`}
+                                    checked={isChecked}
+                                    disabled={isAlreadyLost}
+                                    onChange={(e) => {
+                                      const idNum = Number(cp.id);
+                                      const nextIds = e.target.checked
+                                        ? [...auditForm.missing_copy_ids, idNum]
+                                        : auditForm.missing_copy_ids.filter((x) => x !== idNum);
+                                      setAuditForm({ ...auditForm, missing_copy_ids: nextIds });
+                                    }}
+                                  />
+                                  <label
+                                    className="form-check-label d-flex justify-content-between align-items-center"
+                                    htmlFor={`audit-copy-${cp.id}`}
+                                  >
+                                    <span className="text-truncate me-1">
+                                      <strong>{cp.accession_no}</strong> — {cp.book_title}
+                                    </span>
+                                    <span
+                                      className={`badge ${
+                                        isAlreadyLost
+                                          ? 'bg-danger'
+                                          : cp.availability_status === 'AVAILABLE'
+                                          ? 'bg-success'
+                                          : 'bg-warning text-dark'
+                                      }`}
+                                    >
+                                      {cp.availability_status}
+                                    </span>
+                                  </label>
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
                   <div className="mb-3">
                     <label className="form-label small fw-semibold">Audit Notes / Observations</label>
                     <input
@@ -846,12 +957,13 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                         <th className="text-center">Found</th>
                         <th className="text-center">Missing</th>
                         <th>Status</th>
+                        <th className="text-end">Action</th>
                       </tr>
                     </thead>
                     <tbody>
                       {audits.length === 0 ? (
                         <tr>
-                          <td colSpan="7" className="text-center py-4 text-muted">
+                          <td colSpan="8" className="text-center py-4 text-muted">
                             No shelf stock verifications performed yet.
                           </td>
                         </tr>
@@ -866,6 +978,16 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                             <td className="text-center text-danger fw-bold">{a.total_missing}</td>
                             <td>
                               <span className="badge bg-success">{a.audit_status}</span>
+                            </td>
+                            <td className="text-end">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-primary"
+                                title="View Audit Details"
+                                onClick={() => navigate(`/admin/library/audits/view/${encodeParam(a.id)}`)}
+                              >
+                                <i className="ti ti-eye"></i>
+                              </button>
                             </td>
                           </tr>
                         ))

@@ -33,6 +33,7 @@ import {
 import { fetchClassesApi, fetchSubjectsApi } from '../../../api/adminAcademic.api';
 import { fetchStaffApi } from '../../../api/adminStaff.api';
 import adminFeesApi from '../../../api/adminFees.api';
+import { encodeParam } from '../../../utils/idHelper';
 
 const VALID_CATALOG_TABS = ['taxonomy', 'books', 'copies', 'libraries', 'policies'];
 
@@ -103,7 +104,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     isbn_13: '',
     edition: '',
     publication_year: '',
-    language: 'English',
+    language: '',
     pages: '',
     resource_type: '',
     ddc_classification: '',
@@ -262,7 +263,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
         isbn_13: '',
         edition: '',
         publication_year: '',
-        language: 'English',
+        language: '',
         pages: '',
         resource_type: '',
         ddc_classification: '',
@@ -481,7 +482,9 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
               <div className="card-body">
                 <form onSubmit={handleCreateBook}>
                   <div className="mb-2">
-                    <label className="form-label small fw-semibold">Book Title *</label>
+                    <label className="form-label small fw-semibold">
+                      Book Title <span className="text-danger">*</span>
+                    </label>
                     <input
                       type="text"
                       className="form-control form-control-sm"
@@ -492,7 +495,9 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                   </div>
                   <div className="row g-2 mb-2">
                     <div className="col-6">
-                      <label className="form-label small fw-semibold">Category *</label>
+                      <label className="form-label small fw-semibold">
+                        Category <span className="text-danger">*</span>
+                      </label>
                       <select
                         className="form-select form-select-sm"
                         required
@@ -508,7 +513,9 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                       </select>
                     </div>
                     <div className="col-6">
-                      <label className="form-label small fw-semibold">Resource Type *</label>
+                      <label className="form-label small fw-semibold">
+                        Resource Type <span className="text-danger">*</span>
+                      </label>
                       <select
                         className="form-select form-select-sm"
                         required
@@ -714,14 +721,11 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                             <td className="text-end">
                               <button
                                 type="button"
-                                className="btn btn-sm btn-outline-danger"
-                                onClick={async () => {
-                                  await deleteLibraryBookApi(bk.id);
-                                  toast.success('Book deleted.');
-                                  loadData();
-                                }}
+                                className="btn btn-sm btn-outline-primary"
+                                title="View Details"
+                                onClick={() => navigate(`/admin/library/details/book/${encodeParam(bk.id)}`)}
                               >
-                                <i className="ti ti-trash"></i>
+                                <i className="ti ti-eye"></i>
                               </button>
                             </td>
                           </tr>
@@ -747,7 +751,9 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
               <div className="card-body">
                 <form onSubmit={handleCreateCopy}>
                   <div className="mb-2">
-                    <label className="form-label small fw-semibold">Physical Library *</label>
+                    <label className="form-label small fw-semibold">
+                      Physical Library <span className="text-danger">*</span>
+                    </label>
                     <select
                       className="form-select form-select-sm"
                       required
@@ -763,7 +769,9 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                     </select>
                   </div>
                   <div className="mb-2">
-                    <label className="form-label small fw-semibold">Book Title *</label>
+                    <label className="form-label small fw-semibold">
+                      Book Title <span className="text-danger">*</span>
+                    </label>
                     <select
                       className="form-select form-select-sm"
                       required
@@ -857,9 +865,9 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                 <h5 className="card-title mb-0 fw-bold">Accession Register ({copies.length} Copies)</h5>
               </div>
               <div className="card-body p-0">
-                <div className="table-responsive">
+                <div className="table-responsive table-scrollable accession-register-table-scroll">
                   <table className="table table-hover align-middle mb-0">
-                    <thead className="table-light">
+                    <thead className="table-light sticky-top">
                       <tr className="small text-muted text-uppercase">
                         <th>Accession / Barcode</th>
                         <th>Book Title</th>
@@ -914,19 +922,14 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                               </span>
                             </td>
                             <td className="text-end">
-                              {cp.availability_status !== 'ISSUED' && (
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-outline-danger"
-                                  onClick={async () => {
-                                    await deleteBookCopyApi(cp.id);
-                                    toast.success('Physical copy removed.');
-                                    loadData();
-                                  }}
-                                >
-                                  <i className="ti ti-trash"></i>
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-primary"
+                                title="View Details"
+                                onClick={() => navigate(`/admin/library/details/copy/${encodeParam(cp.id)}`)}
+                              >
+                                <i className="ti ti-eye"></i>
+                              </button>
                             </td>
                           </tr>
                         ))
@@ -949,28 +952,35 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                 <h5 className="card-title mb-0 fw-bold">Add Campus Library</h5>
               </div>
               <div className="card-body">
-                <form onSubmit={handleCreateLibrary} className="row g-2">
+                <form onSubmit={handleCreateLibrary} className="row g-2 align-items-end">
                   <div className="col-md-4">
+                    <label className="form-label small fw-semibold mb-1">
+                      Library Code <span className="text-danger">*</span>
+                    </label>
                     <input
                       type="text"
                       className="form-control form-control-sm"
-                      placeholder="Code (e.g. MAIN-LIB)"
+                      placeholder="e.g. MAIN-LIB"
                       required
                       value={libraryForm.library_code}
                       onChange={(e) => setLibraryForm({ ...libraryForm, library_code: e.target.value })}
                     />
                   </div>
                   <div className="col-md-8">
+                    <label className="form-label small fw-semibold mb-1">
+                      Library Name <span className="text-danger">*</span>
+                    </label>
                     <input
                       type="text"
                       className="form-control form-control-sm"
-                      placeholder="Library Name *"
+                      placeholder="Library Name"
                       required
                       value={libraryForm.library_name}
                       onChange={(e) => setLibraryForm({ ...libraryForm, library_name: e.target.value })}
                     />
                   </div>
                   <div className="col-md-6">
+                    <label className="form-label small fw-semibold mb-1">Building / Floor Location</label>
                     <input
                       type="text"
                       className="form-control form-control-sm"
@@ -980,6 +990,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                     />
                   </div>
                   <div className="col-md-4">
+                    <label className="form-label small fw-semibold mb-1">Librarian In-Charge</label>
                     <select
                       className="form-select form-select-sm"
                       value={libraryForm.librarian_user_id}
@@ -1024,13 +1035,11 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                         <td className="text-end">
                           <button
                             type="button"
-                            className="btn btn-sm btn-outline-danger"
-                            onClick={async () => {
-                              await deleteLibraryApi(l.id);
-                              loadData();
-                            }}
+                            className="btn btn-sm btn-outline-primary"
+                            title="View Details"
+                            onClick={() => navigate(`/admin/library/details/library/${encodeParam(l.id)}`)}
                           >
-                            <i className="ti ti-trash"></i>
+                            <i className="ti ti-eye"></i>
                           </button>
                         </td>
                       </tr>
@@ -1047,15 +1056,18 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                 <h5 className="card-title mb-0 fw-bold">Add Rack &amp; Shelf</h5>
               </div>
               <div className="card-body">
-                <form onSubmit={handleCreateRack} className="row g-2">
+                <form onSubmit={handleCreateRack} className="row g-2 align-items-end">
                   <div className="col-md-4">
+                    <label className="form-label small fw-semibold mb-1">
+                      Library <span className="text-danger">*</span>
+                    </label>
                     <select
                       className="form-select form-select-sm"
                       required
                       value={rackForm.library_id}
                       onChange={(e) => setRackForm({ ...rackForm, library_id: e.target.value })}
                     >
-                      <option value="">Select Library *</option>
+                      <option value="">Select Library</option>
                       {libraries.map((l) => (
                         <option key={l.id} value={l.id}>
                           {l.library_name}
@@ -1064,20 +1076,26 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                     </select>
                   </div>
                   <div className="col-md-3">
+                    <label className="form-label small fw-semibold mb-1">
+                      Rack Code <span className="text-danger">*</span>
+                    </label>
                     <input
                       type="text"
                       className="form-control form-control-sm"
-                      placeholder="Rack Code *"
+                      placeholder="Rack Code"
                       required
                       value={rackForm.rack_code}
                       onChange={(e) => setRackForm({ ...rackForm, rack_code: e.target.value })}
                     />
                   </div>
                   <div className="col-md-3">
+                    <label className="form-label small fw-semibold mb-1">
+                      Shelf Code <span className="text-danger">*</span>
+                    </label>
                     <input
                       type="text"
                       className="form-control form-control-sm"
-                      placeholder="Shelf Code *"
+                      placeholder="Shelf Code"
                       required
                       value={rackForm.shelf_code}
                       onChange={(e) => setRackForm({ ...rackForm, shelf_code: e.target.value })}
@@ -1111,13 +1129,11 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                         <td className="text-end">
                           <button
                             type="button"
-                            className="btn btn-sm btn-outline-danger"
-                            onClick={async () => {
-                              await deleteRackShelfApi(r.id);
-                              loadData();
-                            }}
+                            className="btn btn-sm btn-outline-primary"
+                            title="View Details"
+                            onClick={() => navigate(`/admin/library/details/rack/${encodeParam(r.id)}`)}
                           >
-                            <i className="ti ti-trash"></i>
+                            <i className="ti ti-eye"></i>
                           </button>
                         </td>
                       </tr>
@@ -1140,22 +1156,28 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                 <h5 className="card-title mb-0 fw-bold">Book Categories ({categories.length})</h5>
               </div>
               <div className="card-body">
-                <form onSubmit={handleCreateCategory} className="row g-2 mb-3">
+                <form onSubmit={handleCreateCategory} className="row g-2 mb-3 align-items-end">
                   <div className="col-4">
+                    <label className="form-label small fw-semibold mb-1">
+                      Code <span className="text-danger">*</span>
+                    </label>
                     <input
                       type="text"
                       className="form-control form-control-sm"
-                      placeholder="Code *"
+                      placeholder="Code"
                       required
                       value={categoryForm.category_code}
                       onChange={(e) => setCategoryForm({ ...categoryForm, category_code: e.target.value })}
                     />
                   </div>
                   <div className="col-5">
+                    <label className="form-label small fw-semibold mb-1">
+                      Category Name <span className="text-danger">*</span>
+                    </label>
                     <input
                       type="text"
                       className="form-control form-control-sm"
-                      placeholder="Category Name *"
+                      placeholder="Category Name"
                       required
                       value={categoryForm.category_name}
                       onChange={(e) => setCategoryForm({ ...categoryForm, category_name: e.target.value })}
@@ -1176,13 +1198,11 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                       </div>
                       <button
                         type="button"
-                        className="btn btn-sm btn-outline-danger py-0 px-2"
-                        onClick={async () => {
-                          await deleteLibraryCategoryApi(c.id);
-                          loadData();
-                        }}
+                        className="btn btn-sm btn-outline-primary py-0 px-2"
+                        title="View Details"
+                        onClick={() => navigate(`/admin/library/details/category/${encodeParam(c.id)}`)}
                       >
-                        <i className="ti ti-trash"></i>
+                        <i className="ti ti-eye"></i>
                       </button>
                     </li>
                   ))}
@@ -1198,12 +1218,15 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                 <h5 className="card-title mb-0 fw-bold">Authors ({authors.length})</h5>
               </div>
               <div className="card-body">
-                <form onSubmit={handleCreateAuthor} className="row g-2 mb-3">
+                <form onSubmit={handleCreateAuthor} className="row g-2 mb-3 align-items-end">
                   <div className="col-9">
+                    <label className="form-label small fw-semibold mb-1">
+                      Author Full Name <span className="text-danger">*</span>
+                    </label>
                     <input
                       type="text"
                       className="form-control form-control-sm"
-                      placeholder="Author Full Name *"
+                      placeholder="Author Full Name"
                       required
                       value={authorForm.author_name}
                       onChange={(e) => setAuthorForm({ ...authorForm, author_name: e.target.value })}
@@ -1221,13 +1244,11 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                       <span>{a.author_name}</span>
                       <button
                         type="button"
-                        className="btn btn-sm btn-outline-danger py-0 px-2"
-                        onClick={async () => {
-                          await deleteLibraryAuthorApi(a.id);
-                          loadData();
-                        }}
+                        className="btn btn-sm btn-outline-primary py-0 px-2"
+                        title="View Details"
+                        onClick={() => navigate(`/admin/library/details/author/${encodeParam(a.id)}`)}
                       >
-                        <i className="ti ti-trash"></i>
+                        <i className="ti ti-eye"></i>
                       </button>
                     </li>
                   ))}
@@ -1243,12 +1264,15 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                 <h5 className="card-title mb-0 fw-bold">Publishers ({publishers.length})</h5>
               </div>
               <div className="card-body">
-                <form onSubmit={handleCreatePublisher} className="row g-2 mb-3">
+                <form onSubmit={handleCreatePublisher} className="row g-2 mb-3 align-items-end">
                   <div className="col-9">
+                    <label className="form-label small fw-semibold mb-1">
+                      Publisher Name <span className="text-danger">*</span>
+                    </label>
                     <input
                       type="text"
                       className="form-control form-control-sm"
-                      placeholder="Publisher Name *"
+                      placeholder="Publisher Name"
                       required
                       value={publisherForm.publisher_name}
                       onChange={(e) => setPublisherForm({ ...publisherForm, publisher_name: e.target.value })}
@@ -1266,13 +1290,11 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                       <span>{p.publisher_name}</span>
                       <button
                         type="button"
-                        className="btn btn-sm btn-outline-danger py-0 px-2"
-                        onClick={async () => {
-                          await deleteLibraryPublisherApi(p.id);
-                          loadData();
-                        }}
+                        className="btn btn-sm btn-outline-primary py-0 px-2"
+                        title="View Details"
+                        onClick={() => navigate(`/admin/library/details/publisher/${encodeParam(p.id)}`)}
                       >
-                        <i className="ti ti-trash"></i>
+                        <i className="ti ti-eye"></i>
                       </button>
                     </li>
                   ))}
@@ -1294,7 +1316,9 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
               <div className="card-body">
                 <form onSubmit={handleCreatePolicy} className="row g-2 mb-3">
                   <div className="col-md-4">
-                    <label className="form-label small fw-semibold">Policy Name *</label>
+                    <label className="form-label small fw-semibold">
+                      Policy Name <span className="text-danger">*</span>
+                    </label>
                     <input
                       type="text"
                       className="form-control form-control-sm"
@@ -1304,7 +1328,9 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                     />
                   </div>
                   <div className="col-md-3">
-                    <label className="form-label small fw-semibold">Member Type *</label>
+                    <label className="form-label small fw-semibold">
+                      Member Type <span className="text-danger">*</span>
+                    </label>
                     <select
                       className="form-select form-select-sm"
                       required
@@ -1400,13 +1426,11 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                           <td className="text-end">
                             <button
                               type="button"
-                              className="btn btn-sm btn-outline-danger"
-                              onClick={async () => {
-                                await deleteLibraryPolicyApi(p.id);
-                                loadData();
-                              }}
+                              className="btn btn-sm btn-outline-primary"
+                              title="View Details"
+                              onClick={() => navigate(`/admin/library/details/policy/${encodeParam(p.id)}`)}
                             >
-                              <i className="ti ti-trash"></i>
+                              <i className="ti ti-eye"></i>
                             </button>
                           </td>
                         </tr>
@@ -1432,7 +1456,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                         <input
                           type="text"
                           className="form-control form-control-sm"
-                          value={settings.accession_prefix || 'ACC-'}
+                          value={settings.accession_prefix ?? ''}
                           onChange={(e) => setSettings({ ...settings, accession_prefix: e.target.value })}
                         />
                       </div>
@@ -1441,7 +1465,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                         <input
                           type="number"
                           className="form-control form-control-sm"
-                          value={settings.reservation_hold_hours || 48}
+                          value={settings.reservation_hold_hours ?? ''}
                           onChange={(e) => setSettings({ ...settings, reservation_hold_hours: e.target.value })}
                         />
                       </div>

@@ -144,6 +144,8 @@ export const checkLibraryNoDuesApi = async (params) =>
 
 export const fetchLibraryAuditsApi = async (params) =>
   await apiFetch(`/admin/library/audits${buildQs(params)}`);
+export const fetchLibraryAuditDetailsApi = async (id, params) =>
+  await apiFetch(`/admin/library/audits/${id}${buildQs(params)}`);
 export const createLibraryAuditApi = async (data) =>
   await apiFetch('/admin/library/audits', { method: 'POST', body: JSON.stringify(data) });
 

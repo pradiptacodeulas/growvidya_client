@@ -20,6 +20,7 @@ import {
 import { fetchStudentsApi } from '../../../api/adminStudent.api';
 import { fetchTeachersApi } from '../../../api/adminTeacher.api';
 import { fetchStaffApi } from '../../../api/adminStaff.api';
+import { encodeParam } from '../../../utils/idHelper';
 
 const resolveCirculationTabFromPath = (pathname, fallbackTab = 'circulation') => {
   if (pathname.includes('/library/members')) return 'members';
@@ -208,7 +209,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
     if (!returnModal.circulation) return;
     try {
       const res = await returnLibraryBookApi(returnModal.circulation.id, {
-        return_condition: returnModal.return_condition || schemaOptions.returnConditions[0] || 'GOOD',
+        return_condition: returnModal.return_condition || schemaOptions.returnConditions[0],
         damage_fine_amount: returnModal.damage_fine_amount,
         remarks: returnModal.remarks,
       });
@@ -315,7 +316,9 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
               <div className="card-body">
                 <form onSubmit={handleIssueBook}>
                   <div className="mb-2">
-                    <label className="form-label small fw-semibold">Library Member *</label>
+                    <label className="form-label small fw-semibold">
+                      Library Member <span className="text-danger">*</span>
+                    </label>
                     <select
                       className="form-select form-select-sm"
                       required
@@ -402,7 +405,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                         <th>Member</th>
                         <th>Due Date</th>
                         <th>Status</th>
-                        <th className="text-end">Actions</th>
+                        <th className="text-end">Action</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -460,33 +463,14 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                               )}
                             </td>
                             <td className="text-end">
-                              {['ISSUED', 'OVERDUE'].includes(c.loan_status) && (
-                                <div className="btn-group btn-group-sm">
-                                  <button
-                                    type="button"
-                                    className="btn btn-outline-primary"
-                                    onClick={() => handleRenewLoan(c.id)}
-                                    title="Renew Loan"
-                                  >
-                                    Renew
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="btn btn-success"
-                                    onClick={() =>
-                                      setReturnModal({
-                                        open: true,
-                                        circulation: c,
-                                        return_condition: schemaOptions.returnConditions[0] || 'GOOD',
-                                        damage_fine_amount: 0,
-                                        remarks: '',
-                                      })
-                                    }
-                                  >
-                                    Return
-                                  </button>
-                                </div>
-                              )}
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-primary"
+                                title="View Details"
+                                onClick={() => navigate(`/admin/library/details/circulation/${encodeParam(c.id)}`)}
+                              >
+                                <i className="ti ti-eye"></i>
+                              </button>
                             </td>
                           </tr>
                         ))
@@ -515,7 +499,9 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                 <div className="card-body">
                   <form onSubmit={handleConfirmReturn} className="row g-2 align-items-end">
                     <div className="col-md-3">
-                      <label className="form-label small fw-semibold">Return Condition *</label>
+                      <label className="form-label small fw-semibold">
+                        Return Condition <span className="text-danger">*</span>
+                      </label>
                       <select
                         className="form-select form-select-sm"
                         required
@@ -572,7 +558,9 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
               <div className="card-body">
                 <form onSubmit={handleEnrollMember}>
                   <div className="mb-2">
-                    <label className="form-label small fw-semibold">Member Role Type *</label>
+                    <label className="form-label small fw-semibold">
+                      Member Role Type <span className="text-danger">*</span>
+                    </label>
                     <select
                       className="form-select form-select-sm"
                       required
@@ -590,7 +578,9 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                   </div>
 
                   <div className="mb-2">
-                    <label className="form-label small fw-semibold">Select {currentMemberType} *</label>
+                    <label className="form-label small fw-semibold">
+                      Select {currentMemberType} <span className="text-danger">*</span>
+                    </label>
                     <select
                       className="form-select form-select-sm"
                       required
@@ -620,7 +610,9 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                   </div>
 
                   <div className="mb-2">
-                    <label className="form-label small fw-semibold">Borrowing Policy *</label>
+                    <label className="form-label small fw-semibold">
+                      Borrowing Policy <span className="text-danger">*</span>
+                    </label>
                     <select
                       className="form-select form-select-sm"
                       required
@@ -672,12 +664,13 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                         <th>Policy</th>
                         <th className="text-center">Active Loans</th>
                         <th className="text-end">Unpaid Fines</th>
+                        <th className="text-end">Action</th>
                       </tr>
                     </thead>
                     <tbody>
                       {members.length === 0 ? (
                         <tr>
-                          <td colSpan="5" className="text-center py-4 text-muted">
+                          <td colSpan="6" className="text-center py-4 text-muted">
                             No library members enrolled yet.
                           </td>
                         </tr>
@@ -704,6 +697,16 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                                 <span className="text-success small">No Dues</span>
                               )}
                             </td>
+                            <td className="text-end">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-primary"
+                                title="View Details"
+                                onClick={() => navigate(`/admin/library/details/member/${encodeParam(m.id)}`)}
+                              >
+                                <i className="ti ti-eye"></i>
+                              </button>
+                            </td>
                           </tr>
                         ))
                       )}
@@ -727,7 +730,9 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
               <div className="card-body">
                 <form onSubmit={handleCreateReservation}>
                   <div className="mb-2">
-                    <label className="form-label small fw-semibold">Library *</label>
+                    <label className="form-label small fw-semibold">
+                      Library <span className="text-danger">*</span>
+                    </label>
                     <select
                       className="form-select form-select-sm"
                       required
@@ -743,7 +748,9 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                     </select>
                   </div>
                   <div className="mb-2">
-                    <label className="form-label small fw-semibold">Book Title *</label>
+                    <label className="form-label small fw-semibold">
+                      Book Title <span className="text-danger">*</span>
+                    </label>
                     <select
                       className="form-select form-select-sm"
                       required
@@ -759,7 +766,9 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                     </select>
                   </div>
                   <div className="mb-3">
-                    <label className="form-label small fw-semibold">Member *</label>
+                    <label className="form-label small fw-semibold">
+                      Member <span className="text-danger">*</span>
+                    </label>
                     <select
                       className="form-select form-select-sm"
                       required
@@ -836,19 +845,14 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                               )}
                             </td>
                             <td className="text-end">
-                              {['QUEUED', 'READY_FOR_PICKUP'].includes(r.reservation_status) && (
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-outline-danger"
-                                  onClick={async () => {
-                                    await cancelLibraryReservationApi(r.id);
-                                    toast.success('Reservation cancelled.');
-                                    loadData();
-                                  }}
-                                >
-                                  Cancel
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-primary"
+                                title="View Details"
+                                onClick={() => navigate(`/admin/library/details/reservation/${encodeParam(r.id)}`)}
+                              >
+                                <i className="ti ti-eye"></i>
+                              </button>
                             </td>
                           </tr>
                         ))

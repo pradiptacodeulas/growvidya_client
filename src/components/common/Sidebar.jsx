@@ -1444,7 +1444,15 @@ const Sidebar = ({
                               <NavLink
                                 to="/admin/library/catalog"
                                 className={({ isActive: navActive }) =>
-                                  navActive ? 'active' : ''
+                                  navActive ||
+                                  location.pathname.includes('/library/details/book/') ||
+                                  location.pathname.includes('/library/details/library/') ||
+                                  location.pathname.includes('/library/details/rack/') ||
+                                  location.pathname.includes('/library/details/category/') ||
+                                  location.pathname.includes('/library/details/author/') ||
+                                  location.pathname.includes('/library/details/publisher/')
+                                    ? 'active'
+                                    : ''
                                 }
                               >
                                 <span>Catalog &amp; Libraries</span>
@@ -1456,7 +1464,9 @@ const Sidebar = ({
                               <NavLink
                                 to="/admin/library/copies"
                                 className={({ isActive: navActive }) =>
-                                  navActive ? 'active' : ''
+                                  navActive || location.pathname.includes('/library/details/copy/')
+                                    ? 'active'
+                                    : ''
                                 }
                               >
                                 <span>Physical Copies (Accession)</span>
@@ -1468,7 +1478,9 @@ const Sidebar = ({
                               <NavLink
                                 to="/admin/library/circulation"
                                 className={({ isActive: navActive }) =>
-                                  navActive ? 'active' : ''
+                                  navActive || location.pathname.includes('/library/details/circulation/')
+                                    ? 'active'
+                                    : ''
                                 }
                               >
                                 <span>Circulation (Issue / Return)</span>
@@ -1480,7 +1492,9 @@ const Sidebar = ({
                               <NavLink
                                 to="/admin/library/members"
                                 className={({ isActive: navActive }) =>
-                                  navActive ? 'active' : ''
+                                  navActive || location.pathname.includes('/library/details/member/')
+                                    ? 'active'
+                                    : ''
                                 }
                               >
                                 <span>Library Members</span>
@@ -1492,7 +1506,9 @@ const Sidebar = ({
                               <NavLink
                                 to="/admin/library/reservations"
                                 className={({ isActive: navActive }) =>
-                                  navActive ? 'active' : ''
+                                  navActive || location.pathname.includes('/library/details/reservation/')
+                                    ? 'active'
+                                    : ''
                                 }
                               >
                                 <span>Reservations Hold Queue</span>
@@ -1504,7 +1520,11 @@ const Sidebar = ({
                               <NavLink
                                 to="/admin/library/acquisitions"
                                 className={({ isActive: navActive }) =>
-                                  navActive ? 'active' : ''
+                                  navActive ||
+                                  location.pathname.includes('/library/details/acquisition/') ||
+                                  location.pathname.includes('/library/details/vendor/')
+                                    ? 'active'
+                                    : ''
                                 }
                               >
                                 <span>Acquisitions &amp; Vendors</span>
@@ -1516,7 +1536,9 @@ const Sidebar = ({
                               <NavLink
                                 to="/admin/library/fines"
                                 className={({ isActive: navActive }) =>
-                                  navActive ? 'active' : ''
+                                  navActive || location.pathname.includes('/library/details/fine/')
+                                    ? 'active'
+                                    : ''
                                 }
                               >
                                 <span>Fines &amp; TC No-Dues</span>
@@ -1528,7 +1550,10 @@ const Sidebar = ({
                               <NavLink
                                 to="/admin/library/audits"
                                 className={({ isActive: navActive }) =>
-                                  navActive || location.pathname.includes('/library/reports')
+                                  navActive ||
+                                  location.pathname.includes('/library/reports') ||
+                                  location.pathname.includes('/library/audits/view/') ||
+                                  location.pathname.includes('/library/details/audit/')
                                     ? 'active'
                                     : ''
                                 }
@@ -1542,7 +1567,9 @@ const Sidebar = ({
                               <NavLink
                                 to="/admin/library/policies"
                                 className={({ isActive: navActive }) =>
-                                  navActive || location.pathname.includes('/library/settings')
+                                  navActive ||
+                                  location.pathname.includes('/library/settings') ||
+                                  location.pathname.includes('/library/details/policy/')
                                     ? 'active'
                                     : ''
                                 }
