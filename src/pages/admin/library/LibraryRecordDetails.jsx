@@ -25,6 +25,7 @@ import {
 } from '../../../api/adminLibrary.api';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
 import { getPaginationRange } from '../../../utils/pagination.util';
+import { exportAuditMemberLedgerToExcel } from '../../../utils/excelExport.util';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -98,10 +99,43 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
   const [circSearch, setCircSearch] = useState('');
   const [circStatusFilter, setCircStatusFilter] = useState('');
   const [circQuickFilter, setCircQuickFilter] = useState('ALL');
+  const [exportingExcel, setExportingExcel] = useState(false);
 
   const handleBack = () => {
     const target = BACK_ROUTES[entityType] || '/admin/library/catalog';
     navigate(target);
+  };
+
+  const handleExportAuditExcel = async () => {
+    if (!auditData?.audit) return;
+    try {
+      setExportingExcel(true);
+      const res = await fetchLibraryAuditDetailsApi(recordId, {
+        circ_page: 1,
+        circ_limit: 5000,
+      });
+      const fullData = res?.data || auditData;
+      const allLogs =
+        Array.isArray(fullData?.circulationLogs) && fullData.circulationLogs.length > 0
+          ? fullData.circulationLogs
+          : auditData.circulationLogs || [];
+
+      if (allLogs.length === 0) {
+        toast.info('No member borrowing records available to export.');
+        return;
+      }
+
+      exportAuditMemberLedgerToExcel({
+        audit: fullData.audit || auditData.audit,
+        summaryMetrics: fullData.summaryMetrics || auditData.summaryMetrics || {},
+        logs: allLogs,
+      });
+      toast.success(`Exported ${allLogs.length} member ledger record(s) to Excel.`);
+    } catch (err) {
+      toast.error(err?.message || 'Failed to export member ledger to Excel.');
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   const loadDetails = useCallback(async () => {
@@ -425,7 +459,19 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
             Detailed view of library record, circulation activity, and status history
           </p>
         </div>
-        <div className="d-flex gap-2 mt-2 mt-md-0">
+        <div className="d-flex flex-wrap gap-2 mt-2 mt-md-0">
+          {entityType === 'audit' && auditData && (
+            <button
+              type="button"
+              className="btn btn-sm btn-success d-inline-flex align-items-center"
+              onClick={handleExportAuditExcel}
+              disabled={loading || exportingExcel}
+              title="Download all member borrowing, return, lost item, and fine ledger data in one Excel file"
+            >
+              <i className="ti ti-file-spreadsheet me-1"></i>
+              {exportingExcel ? 'Exporting Excel...' : 'Excel Export'}
+            </button>
+          )}
           <button type="button" className="btn btn-sm btn-outline-secondary" onClick={handleBack}>
             <i className="ti ti-arrow-left me-1"></i>Back
           </button>
@@ -714,7 +760,7 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                         const fineWaived = Number(log.fine_waived || 0);
                         const fineBalance = Number(log.fine_balance || 0);
 
-                        const memberNameClean = String(log.member_name || 'Member').trim();
+                        const memberNameClean = String(log.member_name || '-').trim();
                         const initials = memberNameClean
                           .split(/\s+/)
                           .filter(Boolean)
@@ -784,7 +830,7 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                             <td style={{ minWidth: '195px' }}>
                               <div className="d-flex align-items-center gap-2">
                                 <div className={`gv-member-avatar ${avatarTheme}`}>
-                                  {initials || 'M'}
+                                  {initials || '-'}
                                 </div>
                                 <div>
                                   <div className="fw-bold text-dark">{memberNameClean}</div>
@@ -918,7 +964,7 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                                 Condition:{' '}
                                 <strong className="text-dark">
                                   {String(
-                                    log.return_condition || log.copy_current_condition || 'GOOD'
+                                    log.return_condition || log.copy_current_condition || '-'
                                   ).replace(/_/g, ' ')}
                                 </strong>
                               </div>
@@ -945,13 +991,15 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                                           : 'bg-danger'
                                       }`}
                                     >
-                                      {log.fine_statuses || 'UNPAID'}
+                                      {log.fine_statuses || '-'}
                                     </span>
                                   </div>
                                   <div className="text-muted d-flex flex-wrap align-items-center gap-1">
-                                    <span className="badge bg-white text-dark border">
-                                      {String(log.fine_types || 'FINE').replace(/_/g, ' ')}
-                                    </span>
+                                    {log.fine_types && (
+                                      <span className="badge bg-white text-dark border">
+                                        {String(log.fine_types).replace(/_/g, ' ')}
+                                      </span>
+                                    )}
                                     <span>
                                       Paid:{' '}
                                       <strong className="text-success">
