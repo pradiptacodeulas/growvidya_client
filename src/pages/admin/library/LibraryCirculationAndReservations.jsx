@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
   fetchLibraryOptionsApi,
@@ -20,13 +21,28 @@ import { fetchStudentsApi } from '../../../api/adminStudent.api';
 import { fetchTeachersApi } from '../../../api/adminTeacher.api';
 import { fetchStaffApi } from '../../../api/adminStaff.api';
 
+const resolveCirculationTabFromPath = (pathname, fallbackTab = 'circulation') => {
+  if (pathname.includes('/library/members')) return 'members';
+  if (pathname.includes('/library/reservations')) return 'reservations';
+  if (pathname.includes('/library/circulation')) return 'circulation';
+  return fallbackTab || 'circulation';
+};
+
 const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
-  const [activeTab, setActiveTab] = useState(defaultTab);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const activeTab = resolveCirculationTabFromPath(location.pathname, defaultTab);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    setActiveTab(defaultTab);
-  }, [defaultTab]);
+  const handleTabSelect = (tabKey) => {
+    if (tabKey === 'members') {
+      navigate('/admin/library/members');
+    } else if (tabKey === 'reservations') {
+      navigate('/admin/library/reservations');
+    } else {
+      navigate('/admin/library/circulation');
+    }
+  };
 
   // Dynamic ENUM options from INFORMATION_SCHEMA.COLUMNS
   const [schemaOptions, setSchemaOptions] = useState({
@@ -263,23 +279,29 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
       </div>
 
       {/* Navigation Tabs */}
-      <ul className="nav nav-tabs nav-tabs-solid mb-3">
+      <ul className="nav nav-tabs nav-tabs-solid gv-module-tabs mb-3" role="tablist">
         {[
-          { key: 'circulation', label: `Circulation Desk (${circulations.length})`, icon: 'ti-arrows-left-right' },
-          { key: 'members', label: `Library Members (${members.length})`, icon: 'ti-id-badge-2' },
-          { key: 'reservations', label: `Reservation Hold Queue (${reservations.length})`, icon: 'ti-clock-pause' },
-        ].map((tab) => (
-          <li className="nav-item" key={tab.key}>
-            <button
-              type="button"
-              className={`nav-link ${activeTab === tab.key ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab.key)}
-            >
-              <i className={`ti ${tab.icon} me-1`}></i>
-              {tab.label}
-            </button>
-          </li>
-        ))}
+          { key: 'circulation', label: 'Circulation Desk', count: circulations.length, icon: 'ti-arrows-left-right' },
+          { key: 'members', label: 'Library Members', count: members.length, icon: 'ti-id-badge-2' },
+          { key: 'reservations', label: 'Reservation Hold Queue', count: reservations.length, icon: 'ti-clock-pause' },
+        ].map((tab) => {
+          const isSelected = activeTab === tab.key;
+          return (
+            <li className="nav-item" key={tab.key} role="presentation">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                className={`nav-link ${isSelected ? 'active' : ''}`}
+                onClick={() => handleTabSelect(tab.key)}
+              >
+                <i className={`ti ${tab.icon}`}></i>
+                <span>{tab.label}</span>
+                <span className="gv-tab-count">{tab.count}</span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
 
       {/* TAB 1: CIRCULATION DESK (ISSUE, RENEW, RETURN) */}

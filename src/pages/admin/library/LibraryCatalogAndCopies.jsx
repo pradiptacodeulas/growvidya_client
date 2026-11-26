@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
   fetchLibraryOptionsApi,
@@ -33,13 +34,34 @@ import { fetchClassesApi, fetchSubjectsApi } from '../../../api/adminAcademic.ap
 import { fetchStaffApi } from '../../../api/adminStaff.api';
 import adminFeesApi from '../../../api/adminFees.api';
 
+const VALID_CATALOG_TABS = ['taxonomy', 'books', 'copies', 'libraries', 'policies'];
+
+const resolveCatalogTabFromLocation = (pathname, search, fallbackTab = 'taxonomy') => {
+  if (pathname.includes('/library/copies')) return 'copies';
+  if (pathname.includes('/library/policies') || pathname.includes('/library/settings')) return 'policies';
+  const params = new URLSearchParams(search || '');
+  const queryTab = params.get('tab');
+  if (queryTab && VALID_CATALOG_TABS.includes(queryTab)) return queryTab;
+  return VALID_CATALOG_TABS.includes(fallbackTab) ? fallbackTab : 'taxonomy';
+};
+
 const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
-  const [activeTab, setActiveTab] = useState(defaultTab);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const activeTab = resolveCatalogTabFromLocation(location.pathname, location.search, defaultTab);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    setActiveTab(defaultTab);
-  }, [defaultTab]);
+  const handleTabSelect = (tabKey) => {
+    if (tabKey === 'copies') {
+      navigate('/admin/library/copies');
+    } else if (tabKey === 'policies') {
+      navigate('/admin/library/policies');
+    } else if (tabKey === 'taxonomy') {
+      navigate('/admin/library/catalog');
+    } else {
+      navigate(`/admin/library/catalog?tab=${tabKey}`);
+    }
+  };
 
   // Dynamic ENUM schema options from MySQL INFORMATION_SCHEMA.COLUMNS
   const [schemaOptions, setSchemaOptions] = useState({
@@ -396,25 +418,56 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
       </div>
 
       {/* Navigation Tabs */}
-      <ul className="nav nav-tabs nav-tabs-solid mb-3">
+      <ul className="nav nav-tabs nav-tabs-solid gv-module-tabs mb-3" role="tablist">
         {[
-          { key: 'taxonomy', label: `Categories, Authors & Publishers`, icon: 'ti-category' },
-          { key: 'books', label: `Bibliographic Catalog (${books.length})`, icon: 'ti-books' },
-          { key: 'copies', label: `Physical Copies / Accession (${copies.length})`, icon: 'ti-barcode' },
-          { key: 'libraries', label: `Libraries & Racks (${libraries.length})`, icon: 'ti-building-bank' },
-          { key: 'policies', label: `Policies & Governance (${policies.length})`, icon: 'ti-adjustments' },
-        ].map((tab) => (
-          <li className="nav-item" key={tab.key}>
-            <button
-              type="button"
-              className={`nav-link ${activeTab === tab.key ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab.key)}
-            >
-              <i className={`ti ${tab.icon} me-1`}></i>
-              {tab.label}
-            </button>
-          </li>
-        ))}
+          {
+            key: 'taxonomy',
+            label: 'Categories, Authors & Publishers',
+            count: categories.length + authors.length + publishers.length,
+            icon: 'ti-category',
+          },
+          {
+            key: 'books',
+            label: 'Bibliographic Catalog',
+            count: books.length,
+            icon: 'ti-books',
+          },
+          {
+            key: 'copies',
+            label: 'Physical Copies / Accession',
+            count: copies.length,
+            icon: 'ti-barcode',
+          },
+          {
+            key: 'libraries',
+            label: 'Libraries & Racks',
+            count: libraries.length,
+            icon: 'ti-building-bank',
+          },
+          {
+            key: 'policies',
+            label: 'Policies & Governance',
+            count: policies.length,
+            icon: 'ti-adjustments',
+          },
+        ].map((tab) => {
+          const isSelected = activeTab === tab.key;
+          return (
+            <li className="nav-item" key={tab.key} role="presentation">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                className={`nav-link ${isSelected ? 'active' : ''}`}
+                onClick={() => handleTabSelect(tab.key)}
+              >
+                <i className={`ti ${tab.icon}`}></i>
+                <span>{tab.label}</span>
+                <span className="gv-tab-count">{tab.count}</span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
 
       {/* TAB 1: BIBLIOGRAPHIC BOOKS CATALOG */}

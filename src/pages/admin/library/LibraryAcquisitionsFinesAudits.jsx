@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
   fetchLibraryOptionsApi,
@@ -22,13 +23,28 @@ import { fetchStudentsApi } from '../../../api/adminStudent.api';
 import { fetchTeachersApi } from '../../../api/adminTeacher.api';
 import { fetchStaffApi } from '../../../api/adminStaff.api';
 
+const resolveAcqTabFromPath = (pathname, fallbackTab = 'acquisitions') => {
+  if (pathname.includes('/library/fines')) return 'fines';
+  if (pathname.includes('/library/audits') || pathname.includes('/library/reports')) return 'audits';
+  if (pathname.includes('/library/acquisitions')) return 'acquisitions';
+  return fallbackTab || 'acquisitions';
+};
+
 const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
-  const [activeTab, setActiveTab] = useState(defaultTab);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const activeTab = resolveAcqTabFromPath(location.pathname, defaultTab);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    setActiveTab(defaultTab);
-  }, [defaultTab]);
+  const handleTabSelect = (tabKey) => {
+    if (tabKey === 'fines') {
+      navigate('/admin/library/fines');
+    } else if (tabKey === 'audits') {
+      navigate('/admin/library/audits');
+    } else {
+      navigate('/admin/library/acquisitions');
+    }
+  };
 
   // Dynamic ENUM options from INFORMATION_SCHEMA.COLUMNS
   const [schemaOptions, setSchemaOptions] = useState({
@@ -275,23 +291,29 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
       </div>
 
       {/* Navigation Tabs */}
-      <ul className="nav nav-tabs nav-tabs-solid mb-3">
+      <ul className="nav nav-tabs nav-tabs-solid gv-module-tabs mb-3" role="tablist">
         {[
-          { key: 'acquisitions', label: `Acquisitions & Vendors (${acquisitions.length})`, icon: 'ti-truck-delivery' },
-          { key: 'fines', label: `Fines & TC No-Dues (${fines.length})`, icon: 'ti-receipt-2' },
-          { key: 'audits', label: `Shelf Stock Audits & Reports (${audits.length})`, icon: 'ti-clipboard-check' },
-        ].map((tab) => (
-          <li className="nav-item" key={tab.key}>
-            <button
-              type="button"
-              className={`nav-link ${activeTab === tab.key ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab.key)}
-            >
-              <i className={`ti ${tab.icon} me-1`}></i>
-              {tab.label}
-            </button>
-          </li>
-        ))}
+          { key: 'acquisitions', label: 'Acquisitions & Vendors', count: acquisitions.length, icon: 'ti-truck-delivery' },
+          { key: 'fines', label: 'Fines & TC No-Dues', count: fines.length, icon: 'ti-receipt-2' },
+          { key: 'audits', label: 'Shelf Stock Audits & Reports', count: audits.length, icon: 'ti-clipboard-check' },
+        ].map((tab) => {
+          const isSelected = activeTab === tab.key;
+          return (
+            <li className="nav-item" key={tab.key} role="presentation">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                className={`nav-link ${isSelected ? 'active' : ''}`}
+                onClick={() => handleTabSelect(tab.key)}
+              >
+                <i className={`ti ${tab.icon}`}></i>
+                <span>{tab.label}</span>
+                <span className="gv-tab-count">{tab.count}</span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
 
       {/* TAB 1: ACQUISITIONS & VENDORS */}
