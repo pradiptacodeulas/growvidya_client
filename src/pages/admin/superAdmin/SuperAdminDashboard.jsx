@@ -221,6 +221,24 @@ const SuperAdminDashboard = () => {
     byCategory: [],
     lowStockAlerts: [],
   };
+  const library = stats?.library || {
+    totalLibraries: 0,
+    totalTitles: 0,
+    totalCopies: 0,
+    availableCopies: 0,
+    issuedCopies: 0,
+    reservedCopies: 0,
+    unavailableCopies: 0,
+    totalValuation: 0,
+    activeMembersCount: 0,
+    overdueLoansCount: 0,
+    activeReservationsCount: 0,
+    unpaidFinesCount: 0,
+    unpaidFinesAmount: 0,
+    collectedFinesAmount: 0,
+    byCategory: [],
+    overdueAlerts: [],
+  };
   const attendance = stats?.attendance || {
     students: { present: 0, absent: 0, late: 0, halfday: 0 },
     teachers: { present: 0, absent: 0, late: 0, halfday: 0 },
@@ -1322,6 +1340,93 @@ const SuperAdminDashboard = () => {
                 </div>
                 <span className="avatar avatar-md bg-danger text-white rounded-circle d-flex align-items-center justify-content-center">
                   <i className="ti ti-alert-triangle fs-18"></i>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Organization Library & Circulation Overview */}
+      <div className="card border-0 shadow-sm mb-4">
+        <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div className="d-flex align-items-center">
+            <i className="ti ti-books text-primary fs-3 me-2"></i>
+            <div>
+              <h5 className="card-title mb-0 fw-bold">Organization Library &amp; Circulation Overview</h5>
+              <span className="text-muted small">
+                Consolidated bibliographic catalog, physical accession copies, active circulation &amp; overdue fines across campuses
+              </span>
+            </div>
+          </div>
+          <div className="d-flex align-items-center flex-wrap gap-2">
+            <Link to="/admin/library/circulation" className="btn btn-sm btn-outline-primary">
+              Circulation Desk
+            </Link>
+            <Link to="/admin/library/members" className="btn btn-sm btn-outline-success">
+              Library Members
+            </Link>
+            <Link to="/admin/library/fines" className="btn btn-sm btn-outline-danger">
+              Fines &amp; No-Dues
+            </Link>
+            <Link to="/admin/library/catalog" className="btn btn-sm btn-primary">
+              Catalog &amp; Copies
+            </Link>
+          </div>
+        </div>
+        <div className="card-body">
+          <div className="row g-3">
+            <div className="col-xl-3 col-sm-6">
+              <div className="border rounded p-3 bg-primary-transparent h-100 d-flex align-items-center justify-content-between">
+                <div>
+                  <p className="text-muted fs-12 mb-1">Catalog Titles &amp; Copies</p>
+                  <h4 className="fw-bold mb-1 text-primary">{library.totalTitles || 0} Titles</h4>
+                  <span className="text-muted small">
+                    {library.totalCopies || 0} Copies ({library.availableCopies || 0} Available)
+                  </span>
+                </div>
+                <span className="avatar avatar-md bg-primary text-white rounded-circle d-flex align-items-center justify-content-center">
+                  <i className="ti ti-books fs-18"></i>
+                </span>
+              </div>
+            </div>
+            <div className="col-xl-3 col-sm-6">
+              <div className="border rounded p-3 bg-info-transparent h-100 d-flex align-items-center justify-content-between">
+                <div>
+                  <p className="text-muted fs-12 mb-1">Active Loans &amp; Members</p>
+                  <h4 className="fw-bold mb-1 text-info">{library.issuedCopies || 0} Issued</h4>
+                  <span className="text-muted small">
+                    Members: {library.activeMembersCount || 0} &bull; Holds: {library.activeReservationsCount || 0}
+                  </span>
+                </div>
+                <span className="avatar avatar-md bg-info text-white rounded-circle d-flex align-items-center justify-content-center">
+                  <i className="ti ti-id-badge-2 fs-18"></i>
+                </span>
+              </div>
+            </div>
+            <div className="col-xl-3 col-sm-6">
+              <div className="border rounded p-3 bg-warning-transparent h-100 d-flex align-items-center justify-content-between">
+                <div>
+                  <p className="text-muted fs-12 mb-1">Overdue Loans</p>
+                  <h4 className="fw-bold mb-1 text-warning">{library.overdueLoansCount || 0} Overdue</h4>
+                  <span className="text-muted small">
+                    Across {library.totalLibraries || 0} Campus Library(s)
+                  </span>
+                </div>
+                <span className="avatar avatar-md bg-warning text-dark rounded-circle d-flex align-items-center justify-content-center">
+                  <i className="ti ti-clock-exclamation fs-18"></i>
+                </span>
+              </div>
+            </div>
+            <div className="col-xl-3 col-sm-6">
+              <div className="border rounded p-3 bg-danger-transparent h-100 d-flex align-items-center justify-content-between">
+                <div>
+                  <p className="text-muted fs-12 mb-1">Unpaid Library Fines</p>
+                  <h4 className="fw-bold mb-1 text-danger">{formatINR(library.unpaidFinesAmount)}</h4>
+                  <span className="text-muted small">Collected: {formatINR(library.collectedFinesAmount)}</span>
+                </div>
+                <span className="avatar avatar-md bg-danger text-white rounded-circle d-flex align-items-center justify-content-center">
+                  <i className="ti ti-receipt-2 fs-18"></i>
                 </span>
               </div>
             </div>

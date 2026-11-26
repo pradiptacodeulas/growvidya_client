@@ -1,0 +1,863 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { toast } from 'react-toastify';
+import {
+  fetchLibraryOptionsApi,
+  fetchLibrariesApi,
+  fetchLibraryBooksApi,
+  fetchBookCopiesApi,
+  fetchLibraryVendorsApi,
+  createLibraryVendorApi,
+  deleteLibraryVendorApi,
+  fetchLibraryAcquisitionsApi,
+  createLibraryAcquisitionApi,
+  fetchLibraryFinesApi,
+  settleOrWaiveLibraryFineApi,
+  checkLibraryNoDuesApi,
+  fetchLibraryAuditsApi,
+  createLibraryAuditApi,
+  fetchLibraryOverviewApi,
+} from '../../../api/adminLibrary.api';
+import { fetchAcademicYearsApi } from '../../../api/adminAcademic.api';
+import { fetchStudentsApi } from '../../../api/adminStudent.api';
+import { fetchTeachersApi } from '../../../api/adminTeacher.api';
+import { fetchStaffApi } from '../../../api/adminStaff.api';
+
+const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
+  const [activeTab, setActiveTab] = useState(defaultTab);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setActiveTab(defaultTab);
+  }, [defaultTab]);
+
+  // Dynamic ENUM options from INFORMATION_SCHEMA.COLUMNS
+  const [schemaOptions, setSchemaOptions] = useState({
+    acquisitionTypes: [],
+    acquisitionStatuses: [],
+    fineStatuses: [],
+    memberTypes: [],
+  });
+
+  // Data
+  const [vendors, setVendors] = useState([]);
+  const [acquisitions, setAcquisitions] = useState([]);
+  const [fines, setFines] = useState([]);
+  const [audits, setAudits] = useState([]);
+  const [overview, setOverview] = useState(null);
+  const [libraries, setLibraries] = useState([]);
+  const [books, setBooks] = useState([]);
+  const [copies, setCopies] = useState([]);
+  const [academicYears, setAcademicYears] = useState([]);
+
+  // SMS Identity lists for No-Dues Verification
+  const [students, setStudents] = useState([]);
+  const [teachers, setTeachers] = useState([]);
+  const [staffUsers, setStaffUsers] = useState([]);
+
+  // Forms
+  const [vendorForm, setVendorForm] = useState({
+    vendor_code: '',
+    vendor_name: '',
+    contact_person: '',
+    phone: '',
+    email: '',
+    gst_tax_no: '',
+  });
+
+  const [acqForm, setAcqForm] = useState({
+    library_id: '',
+    vendor_id: '',
+    academic_year_id: '',
+    acquisition_type: '',
+    acq_status: 'RECEIVED',
+    invoice_no: '',
+    invoice_date: '',
+    book_id: '',
+    received_qty: 1,
+    unit_price: '',
+    discount_pct: 0,
+  });
+
+  const [noDuesQuery, setNoDuesQuery] = useState({
+    member_type: '',
+    member_ref_id: '',
+  });
+  const [noDuesResult, setNoDuesResult] = useState(null);
+
+  const [auditForm, setAuditForm] = useState({
+    library_id: '',
+    academic_year_id: '',
+    remarks: '',
+    missing_copy_ids: [],
+  });
+
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const [
+        optRes,
+        venRes,
+        acqRes,
+        fnRes,
+        audRes,
+        ovRes,
+        libRes,
+        bkRes,
+        cpRes,
+        ayRes,
+        stuRes,
+        tchRes,
+        stfRes,
+      ] = await Promise.all([
+        fetchLibraryOptionsApi(),
+        fetchLibraryVendorsApi(),
+        fetchLibraryAcquisitionsApi(),
+        fetchLibraryFinesApi(),
+        fetchLibraryAuditsApi(),
+        fetchLibraryOverviewApi(),
+        fetchLibrariesApi(),
+        fetchLibraryBooksApi(),
+        fetchBookCopiesApi(),
+        fetchAcademicYearsApi().catch(() => ({ data: [] })),
+        fetchStudentsApi({ limit: 500 }).catch(() => ({ data: [] })),
+        fetchTeachersApi({ limit: 500 }).catch(() => ({ data: [] })),
+        fetchStaffApi({ limit: 500 }).catch(() => ({ data: [] })),
+      ]);
+
+      const opts = optRes?.data || {};
+      const norm = (arr) =>
+        Array.isArray(arr) ? arr.map((x) => (typeof x === 'object' && x !== null ? x.code : x)) : [];
+      setSchemaOptions({
+        acquisitionTypes: norm(opts.acquisitionTypes),
+        acquisitionStatuses: norm(opts.acquisitionStatuses),
+        fineStatuses: norm(opts.fineStatuses),
+        memberTypes: norm(opts.memberTypes),
+      });
+
+      setVendors(Array.isArray(venRes?.data) ? venRes.data : []);
+      setAcquisitions(Array.isArray(acqRes?.data) ? acqRes.data : []);
+      setFines(Array.isArray(fnRes?.data) ? fnRes.data : []);
+      setAudits(Array.isArray(audRes?.data) ? audRes.data : []);
+      setOverview(ovRes?.data || null);
+      setLibraries(Array.isArray(libRes?.data) ? libRes.data : []);
+      setBooks(Array.isArray(bkRes?.data) ? bkRes.data : []);
+      setCopies(Array.isArray(cpRes?.data) ? cpRes.data : []);
+      setAcademicYears(Array.isArray(ayRes?.data) ? ayRes.data : Array.isArray(ayRes) ? ayRes : []);
+
+      setStudents(
+        Array.isArray(stuRes?.data?.students) ? stuRes.data.students : Array.isArray(stuRes?.data) ? stuRes.data : []
+      );
+      setTeachers(
+        Array.isArray(tchRes?.data?.teachers) ? tchRes.data.teachers : Array.isArray(tchRes?.data) ? tchRes.data : []
+      );
+      setStaffUsers(
+        Array.isArray(stfRes?.data?.staff) ? stfRes.data.staff : Array.isArray(stfRes?.data) ? stfRes.data : []
+      );
+    } catch (err) {
+      toast.error(err?.message || 'Failed to load library acquisitions and fines.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+    const onBranchChange = () => loadData();
+    window.addEventListener('branch_changed', onBranchChange);
+    return () => window.removeEventListener('branch_changed', onBranchChange);
+  }, [loadData]);
+
+  const handleCreateVendor = async (e) => {
+    e.preventDefault();
+    try {
+      await createLibraryVendorApi(vendorForm);
+      toast.success('Library vendor added.');
+      setVendorForm({ vendor_code: '', vendor_name: '', contact_person: '', phone: '', email: '', gst_tax_no: '' });
+      loadData();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to add vendor.');
+    }
+  };
+
+  const handleCreateAcquisition = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await createLibraryAcquisitionApi({
+        library_id: acqForm.library_id,
+        vendor_id: acqForm.vendor_id || null,
+        academic_year_id: acqForm.academic_year_id || null,
+        acquisition_type: acqForm.acquisition_type || schemaOptions.acquisitionTypes[0] || 'PURCHASE',
+        acq_status: acqForm.acq_status || 'RECEIVED',
+        invoice_no: acqForm.invoice_no,
+        invoice_date: acqForm.invoice_date,
+        items: [
+          {
+            book_id: Number(acqForm.book_id),
+            ordered_qty: Number(acqForm.received_qty),
+            received_qty: Number(acqForm.received_qty),
+            unit_price: Number(acqForm.unit_price || 0),
+            discount_pct: Number(acqForm.discount_pct || 0),
+          },
+        ],
+      });
+      toast.success(
+        `Acquisition saved! ${res?.data?.copies_generated || 0} physical copies auto-accessioned.`
+      );
+      setAcqForm({
+        library_id: '',
+        vendor_id: '',
+        academic_year_id: '',
+        acquisition_type: '',
+        acq_status: 'RECEIVED',
+        invoice_no: '',
+        invoice_date: '',
+        book_id: '',
+        received_qty: 1,
+        unit_price: '',
+        discount_pct: 0,
+      });
+      loadData();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to record acquisition.');
+    }
+  };
+
+  const handleSettleOrWaive = async (fineId, action) => {
+    try {
+      await settleOrWaiveLibraryFineApi(fineId, { action });
+      toast.success(`Fine ${action === 'WAIVE' ? 'waived' : 'marked paid'} successfully.`);
+      loadData();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to update fine.');
+    }
+  };
+
+  const handleCheckNoDues = async (e) => {
+    e.preventDefault();
+    try {
+      const mType = noDuesQuery.member_type || schemaOptions.memberTypes[0] || 'STUDENT';
+      const res = await checkLibraryNoDuesApi({
+        member_type: mType,
+        member_ref_id: noDuesQuery.member_ref_id,
+      });
+      setNoDuesResult(res?.data || null);
+    } catch (err) {
+      toast.error(err?.message || 'No-dues check failed.');
+    }
+  };
+
+  const handleCreateAudit = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await createLibraryAuditApi(auditForm);
+      toast.success(`Shelf audit ${res?.data?.audit_no || ''} completed.`);
+      setAuditForm({ library_id: '', academic_year_id: '', remarks: '', missing_copy_ids: [] });
+      loadData();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to create audit.');
+    }
+  };
+
+  const currentNoDuesType = noDuesQuery.member_type || schemaOptions.memberTypes[0] || '';
+
+  return (
+    <div className="content">
+      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
+        <div>
+          <h3 className="page-title mb-1 fw-bold">Library Acquisitions, Fines, No-Dues &amp; Shelf Audits</h3>
+          <p className="text-muted small mb-0">
+            Auto-accession purchased/donated books, settle or waive overdue fines, verify TC No-Dues clearance &amp; run shelf stock verifications
+          </p>
+        </div>
+        <button type="button" className="btn btn-sm btn-outline-primary" onClick={loadData} disabled={loading}>
+          <i className="ti ti-refresh me-1"></i>Refresh
+        </button>
+      </div>
+
+      {/* Navigation Tabs */}
+      <ul className="nav nav-tabs nav-tabs-solid mb-3">
+        {[
+          { key: 'acquisitions', label: `Acquisitions & Vendors (${acquisitions.length})`, icon: 'ti-truck-delivery' },
+          { key: 'fines', label: `Fines & TC No-Dues (${fines.length})`, icon: 'ti-receipt-2' },
+          { key: 'audits', label: `Shelf Stock Audits & Reports (${audits.length})`, icon: 'ti-clipboard-check' },
+        ].map((tab) => (
+          <li className="nav-item" key={tab.key}>
+            <button
+              type="button"
+              className={`nav-link ${activeTab === tab.key ? 'active' : ''}`}
+              onClick={() => setActiveTab(tab.key)}
+            >
+              <i className={`ti ${tab.icon} me-1`}></i>
+              {tab.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {/* TAB 1: ACQUISITIONS & VENDORS */}
+      {activeTab === 'acquisitions' && (
+        <div className="row g-3">
+          <div className="col-lg-5">
+            <div className="card border-0 shadow-sm mb-3">
+              <div className="card-header bg-white border-bottom py-3">
+                <h5 className="card-title mb-0 fw-bold">Receive Books &amp; Auto-Generate Copies</h5>
+              </div>
+              <div className="card-body">
+                <form onSubmit={handleCreateAcquisition}>
+                  <div className="row g-2 mb-2">
+                    <div className="col-6">
+                      <label className="form-label small fw-semibold">Receiving Library *</label>
+                      <select
+                        className="form-select form-select-sm"
+                        required
+                        value={acqForm.library_id}
+                        onChange={(e) => setAcqForm({ ...acqForm, library_id: e.target.value })}
+                      >
+                        <option value="">Select Library</option>
+                        {libraries.map((l) => (
+                          <option key={l.id} value={l.id}>
+                            {l.library_name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label small fw-semibold">Acquisition Type *</label>
+                      <select
+                        className="form-select form-select-sm"
+                        required
+                        value={acqForm.acquisition_type || schemaOptions.acquisitionTypes[0] || ''}
+                        onChange={(e) => setAcqForm({ ...acqForm, acquisition_type: e.target.value })}
+                      >
+                        {schemaOptions.acquisitionTypes.map((at) => (
+                          <option key={at} value={at}>
+                            {at}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="row g-2 mb-2">
+                    <div className="col-6">
+                      <label className="form-label small fw-semibold">Book Supplier / Donor</label>
+                      <select
+                        className="form-select form-select-sm"
+                        value={acqForm.vendor_id}
+                        onChange={(e) => setAcqForm({ ...acqForm, vendor_id: e.target.value })}
+                      >
+                        <option value="">Select Vendor</option>
+                        {vendors.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.vendor_name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label small fw-semibold">Invoice / Ref No.</label>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        value={acqForm.invoice_no}
+                        onChange={(e) => setAcqForm({ ...acqForm, invoice_no: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Book Title *</label>
+                    <select
+                      className="form-select form-select-sm"
+                      required
+                      value={acqForm.book_id}
+                      onChange={(e) => setAcqForm({ ...acqForm, book_id: e.target.value })}
+                    >
+                      <option value="">Select Bibliographic Book Title</option>
+                      {books.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.title} ({b.category_name})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="row g-2 mb-3">
+                    <div className="col-4">
+                      <label className="form-label small fw-semibold">Copies Qty *</label>
+                      <input
+                        type="number"
+                        min="1"
+                        className="form-control form-control-sm"
+                        required
+                        value={acqForm.received_qty}
+                        onChange={(e) => setAcqForm({ ...acqForm, received_qty: e.target.value })}
+                      />
+                    </div>
+                    <div className="col-4">
+                      <label className="form-label small fw-semibold">Unit Cost (₹)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        className="form-control form-control-sm"
+                        value={acqForm.unit_price}
+                        onChange={(e) => setAcqForm({ ...acqForm, unit_price: e.target.value })}
+                      />
+                    </div>
+                    <div className="col-4">
+                      <label className="form-label small fw-semibold">Discount %</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        className="form-control form-control-sm"
+                        value={acqForm.discount_pct}
+                        onChange={(e) => setAcqForm({ ...acqForm, discount_pct: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <button type="submit" className="btn btn-primary btn-sm w-100">
+                    <i className="ti ti-barcode me-1"></i>Receive &amp; Auto-Accession Copies
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            {/* Vendors Card */}
+            <div className="card border-0 shadow-sm">
+              <div className="card-header bg-white border-bottom py-3">
+                <h5 className="card-title mb-0 fw-bold">Book Suppliers &amp; Donors ({vendors.length})</h5>
+              </div>
+              <div className="card-body">
+                <form onSubmit={handleCreateVendor} className="row g-2 mb-3">
+                  <div className="col-4">
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="Code *"
+                      required
+                      value={vendorForm.vendor_code}
+                      onChange={(e) => setVendorForm({ ...vendorForm, vendor_code: e.target.value })}
+                    />
+                  </div>
+                  <div className="col-5">
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="Vendor / Donor Name *"
+                      required
+                      value={vendorForm.vendor_name}
+                      onChange={(e) => setVendorForm({ ...vendorForm, vendor_name: e.target.value })}
+                    />
+                  </div>
+                  <div className="col-3">
+                    <button type="submit" className="btn btn-outline-primary btn-sm w-100">
+                      Add
+                    </button>
+                  </div>
+                </form>
+                <ul className="list-group list-group-flush">
+                  {vendors.map((v) => (
+                    <li key={v.id} className="list-group-item d-flex justify-content-between align-items-center px-0">
+                      <div>
+                        <span className="fw-semibold">{v.vendor_name}</span>{' '}
+                        <span className="badge bg-light text-dark border">{v.vendor_code}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-danger py-0 px-2"
+                        onClick={async () => {
+                          await deleteLibraryVendorApi(v.id);
+                          loadData();
+                        }}
+                      >
+                        <i className="ti ti-trash"></i>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-lg-7">
+            <div className="card border-0 shadow-sm">
+              <div className="card-header bg-white border-bottom py-3">
+                <h5 className="card-title mb-0 fw-bold">Acquisition History ({acquisitions.length})</h5>
+              </div>
+              <div className="card-body p-0">
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted text-uppercase">
+                        <th>Batch No.</th>
+                        <th>Library / Vendor</th>
+                        <th>Books &amp; Qty</th>
+                        <th className="text-end">Total Cost</th>
+                        <th className="text-center">Copies Generated</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {acquisitions.length === 0 ? (
+                        <tr>
+                          <td colSpan="5" className="text-center py-4 text-muted">
+                            No acquisitions recorded yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        acquisitions.map((a) => (
+                          <tr key={a.id}>
+                            <td>
+                              <span className="fw-bold text-dark d-block">{a.accession_batch_no}</span>
+                              <span className="badge bg-info-transparent text-info">{a.acquisition_type}</span>
+                            </td>
+                            <td>
+                              <span className="fw-semibold d-block">{a.library_name}</span>
+                              <small className="text-muted">{a.vendor_name || 'Direct / Donation'}</small>
+                            </td>
+                            <td className="small">
+                              {(a.items || []).map((it) => (
+                                <div key={it.id}>
+                                  {it.book_title} &times; <strong>{it.received_qty}</strong>
+                                </div>
+                              ))}
+                            </td>
+                            <td className="text-end fw-bold">₹{a.total_amount}</td>
+                            <td className="text-center">
+                              <span className="badge bg-success">{a.generated_copies_count || 0} Copies</span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: FINES & TC NO-DUES CLEARANCE */}
+      {activeTab === 'fines' && (
+        <div className="row g-3">
+          <div className="col-lg-4">
+            <div className="card border-0 shadow-sm">
+              <div className="card-header bg-white border-bottom py-3">
+                <h5 className="card-title mb-0 fw-bold">TC / Exit Library No-Dues Check</h5>
+              </div>
+              <div className="card-body">
+                <form onSubmit={handleCheckNoDues}>
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Member Role *</label>
+                    <select
+                      className="form-select form-select-sm"
+                      required
+                      value={currentNoDuesType}
+                      onChange={(e) =>
+                        setNoDuesQuery({ member_type: e.target.value, member_ref_id: '' })
+                      }
+                    >
+                      {schemaOptions.memberTypes.map((mt) => (
+                        <option key={mt} value={mt}>
+                          {mt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="mb-3">
+                    <label className="form-label small fw-semibold">Select {currentNoDuesType} *</label>
+                    <select
+                      className="form-select form-select-sm"
+                      required
+                      value={noDuesQuery.member_ref_id}
+                      onChange={(e) => setNoDuesQuery({ ...noDuesQuery, member_ref_id: e.target.value })}
+                    >
+                      <option value="">Select {currentNoDuesType}</option>
+                      {currentNoDuesType === 'STUDENT' &&
+                        students.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.first_name} {s.last_name} ({s.admission_number || `#${s.id}`})
+                          </option>
+                        ))}
+                      {currentNoDuesType === 'TEACHER' &&
+                        teachers.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.first_name} {t.last_name}
+                          </option>
+                        ))}
+                      {currentNoDuesType === 'STAFF' &&
+                        staffUsers.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.first_name} {u.last_name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <button type="submit" className="btn btn-primary btn-sm w-100">
+                    Verify Library Clearance
+                  </button>
+                </form>
+
+                {noDuesResult && (
+                  <div
+                    className={`alert mt-3 mb-0 ${
+                      noDuesResult.isCleared ? 'alert-success border-success' : 'alert-danger border-danger'
+                    }`}
+                  >
+                    <h6 className="fw-bold mb-1">
+                      {noDuesResult.isCleared
+                        ? 'CLEARED — Zero Library Dues'
+                        : 'HOLD — Pending Library Books / Fines'}
+                    </h6>
+                    <p className="small mb-1">
+                      Unreturned Books: <strong>{noDuesResult.unreturnedBooksCount}</strong>
+                    </p>
+                    <p className="small mb-0">
+                      Unpaid Fines: <strong>₹{noDuesResult.unpaidFinesTotal}</strong> ({noDuesResult.unpaidFinesCount} bill(s))
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="col-lg-8">
+            <div className="card border-0 shadow-sm">
+              <div className="card-header bg-white border-bottom py-3">
+                <h5 className="card-title mb-0 fw-bold">Library Fines Ledger ({fines.length})</h5>
+              </div>
+              <div className="card-body p-0">
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted text-uppercase">
+                        <th>Fine No. / Type</th>
+                        <th>Member</th>
+                        <th>Book / Copy</th>
+                        <th className="text-end">Amount / Balance</th>
+                        <th>Status</th>
+                        <th className="text-end">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {fines.length === 0 ? (
+                        <tr>
+                          <td colSpan="6" className="text-center py-4 text-muted">
+                            No library fines assessed.
+                          </td>
+                        </tr>
+                      ) : (
+                        fines.map((f) => {
+                          const balance = Number(
+                            (Number(f.fine_amount) - Number(f.paid_amount) - Number(f.waived_amount)).toFixed(2)
+                          );
+                          return (
+                            <tr key={f.id}>
+                              <td>
+                                <span className="fw-bold text-dark d-block">{f.fine_no}</span>
+                                <span className="badge bg-light text-dark border">{f.fine_type}</span>
+                              </td>
+                              <td>
+                                <span className="fw-semibold d-block">{f.member_name}</span>
+                                <small className="text-muted">{f.library_card_no}</small>
+                              </td>
+                              <td>
+                                <span className="d-block">{f.book_title}</span>
+                                <small className="text-primary">{f.accession_no}</small>
+                              </td>
+                              <td className="text-end">
+                                <span className="fw-bold text-dark d-block">₹{f.fine_amount}</span>
+                                {balance > 0 && <small className="text-danger fw-bold">Due: ₹{balance}</small>}
+                              </td>
+                              <td>
+                                <span
+                                  className={`badge ${
+                                    f.fine_status === 'PAID'
+                                      ? 'bg-success'
+                                      : f.fine_status === 'WAIVED'
+                                      ? 'bg-info'
+                                      : 'bg-danger'
+                                  }`}
+                                >
+                                  {f.fine_status}
+                                </span>
+                              </td>
+                              <td className="text-end">
+                                {['UNPAID', 'PARTIAL'].includes(f.fine_status) && (
+                                  <div className="btn-group btn-group-sm">
+                                    <button
+                                      type="button"
+                                      className="btn btn-success"
+                                      onClick={() => handleSettleOrWaive(f.id, 'PAY')}
+                                    >
+                                      Collect
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-outline-secondary"
+                                      onClick={() => handleSettleOrWaive(f.id, 'WAIVE')}
+                                    >
+                                      Waive
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: SHELF STOCK AUDITS & OVERVIEW REPORTS */}
+      {activeTab === 'audits' && (
+        <div className="row g-3">
+          <div className="col-lg-4">
+            <div className="card border-0 shadow-sm">
+              <div className="card-header bg-white border-bottom py-3">
+                <h5 className="card-title mb-0 fw-bold">Run Physical Shelf Verification</h5>
+              </div>
+              <div className="card-body">
+                <form onSubmit={handleCreateAudit}>
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Library to Verify *</label>
+                    <select
+                      className="form-select form-select-sm"
+                      required
+                      value={auditForm.library_id}
+                      onChange={(e) => setAuditForm({ ...auditForm, library_id: e.target.value })}
+                    >
+                      <option value="">Select Library</option>
+                      {libraries.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.library_name} ({l.total_copies || 0} copies)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Academic Year</label>
+                    <select
+                      className="form-select form-select-sm"
+                      value={auditForm.academic_year_id}
+                      onChange={(e) => setAuditForm({ ...auditForm, academic_year_id: e.target.value })}
+                    >
+                      <option value="">Select Session</option>
+                      {academicYears.map((ay) => (
+                        <option key={ay.id} value={ay.id}>
+                          {ay.academic_year}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="mb-3">
+                    <label className="form-label small fw-semibold">Audit Notes / Observations</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      value={auditForm.remarks}
+                      onChange={(e) => setAuditForm({ ...auditForm, remarks: e.target.value })}
+                    />
+                  </div>
+                  <button type="submit" className="btn btn-primary btn-sm w-100">
+                    Record Shelf Verification
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-lg-8">
+            {overview && (
+              <div className="row g-2 mb-3">
+                <div className="col-md-3">
+                  <div className="p-3 border rounded bg-primary-transparent">
+                    <span className="small text-muted d-block">Total Titles / Copies</span>
+                    <h5 className="fw-bold text-primary mb-0">
+                      {overview.totalTitles} / {overview.totalCopies}
+                    </h5>
+                  </div>
+                </div>
+                <div className="col-md-3">
+                  <div className="p-3 border rounded bg-success-transparent">
+                    <span className="small text-muted d-block">Available on Shelf</span>
+                    <h5 className="fw-bold text-success mb-0">{overview.availableCopies}</h5>
+                  </div>
+                </div>
+                <div className="col-md-3">
+                  <div className="p-3 border rounded bg-warning-transparent">
+                    <span className="small text-muted d-block">Issued / Overdue</span>
+                    <h5 className="fw-bold text-warning mb-0">
+                      {overview.issuedCopies} ({overview.overdueLoansCount} Overdue)
+                    </h5>
+                  </div>
+                </div>
+                <div className="col-md-3">
+                  <div className="p-3 border rounded bg-danger-transparent">
+                    <span className="small text-muted d-block">Unpaid Fines</span>
+                    <h5 className="fw-bold text-danger mb-0">₹{overview.unpaidFinesAmount}</h5>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="card border-0 shadow-sm">
+              <div className="card-header bg-white border-bottom py-3">
+                <h5 className="card-title mb-0 fw-bold">Shelf Stock Verification History ({audits.length})</h5>
+              </div>
+              <div className="card-body p-0">
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted text-uppercase">
+                        <th>Audit No.</th>
+                        <th>Library</th>
+                        <th>Date</th>
+                        <th className="text-center">Expected</th>
+                        <th className="text-center">Found</th>
+                        <th className="text-center">Missing</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {audits.length === 0 ? (
+                        <tr>
+                          <td colSpan="7" className="text-center py-4 text-muted">
+                            No shelf stock verifications performed yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        audits.map((a) => (
+                          <tr key={a.id}>
+                            <td className="fw-bold">{a.audit_no}</td>
+                            <td>{a.library_name}</td>
+                            <td>{a.audit_date ? new Date(a.audit_date).toLocaleDateString('en-GB') : '-'}</td>
+                            <td className="text-center">{a.total_expected}</td>
+                            <td className="text-center text-success fw-bold">{a.total_scanned}</td>
+                            <td className="text-center text-danger fw-bold">{a.total_missing}</td>
+                            <td>
+                              <span className="badge bg-success">{a.audit_status}</span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default LibraryAcquisitionsFinesAudits;

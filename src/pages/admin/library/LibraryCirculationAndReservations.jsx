@@ -1,0 +1,846 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { toast } from 'react-toastify';
+import {
+  fetchLibraryOptionsApi,
+  fetchLibraryPoliciesApi,
+  fetchLibrariesApi,
+  fetchLibraryBooksApi,
+  fetchBookCopiesApi,
+  fetchLibraryMembersApi,
+  enrollLibraryMemberApi,
+  fetchLibraryCirculationsApi,
+  issueLibraryBookApi,
+  renewLibraryLoanApi,
+  returnLibraryBookApi,
+  fetchLibraryReservationsApi,
+  createLibraryReservationApi,
+  cancelLibraryReservationApi,
+} from '../../../api/adminLibrary.api';
+import { fetchStudentsApi } from '../../../api/adminStudent.api';
+import { fetchTeachersApi } from '../../../api/adminTeacher.api';
+import { fetchStaffApi } from '../../../api/adminStaff.api';
+
+const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
+  const [activeTab, setActiveTab] = useState(defaultTab);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setActiveTab(defaultTab);
+  }, [defaultTab]);
+
+  // Dynamic ENUM options from INFORMATION_SCHEMA.COLUMNS
+  const [schemaOptions, setSchemaOptions] = useState({
+    memberTypes: [],
+    returnConditions: [],
+    loanStatuses: [],
+    reservationStatuses: [],
+  });
+
+  // Data
+  const [circulations, setCirculations] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [reservations, setReservations] = useState([]);
+  const [availableCopies, setAvailableCopies] = useState([]);
+  const [books, setBooks] = useState([]);
+  const [libraries, setLibraries] = useState([]);
+  const [policies, setPolicies] = useState([]);
+
+  // SMS Identity lists for member enrollment
+  const [students, setStudents] = useState([]);
+  const [teachers, setTeachers] = useState([]);
+  const [staffUsers, setStaffUsers] = useState([]);
+
+  // Filters
+  const [loanStatusFilter, setLoanStatusFilter] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Forms
+  const [issueForm, setIssueForm] = useState({
+    member_id: '',
+    copy_id: '',
+    accession_no_or_barcode: '',
+    due_date: '',
+    remarks: '',
+  });
+
+  const [returnModal, setReturnModal] = useState({
+    open: false,
+    circulation: null,
+    return_condition: '',
+    damage_fine_amount: 0,
+    remarks: '',
+  });
+
+  const [enrollForm, setEnrollForm] = useState({
+    member_type: '',
+    member_ref_id: '',
+    policy_id: '',
+    library_card_no: '',
+  });
+
+  const [reservationForm, setReservationForm] = useState({
+    library_id: '',
+    book_id: '',
+    member_id: '',
+    notes: '',
+  });
+
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const [
+        optRes,
+        circRes,
+        memRes,
+        resvRes,
+        cpRes,
+        bkRes,
+        libRes,
+        polRes,
+        stuRes,
+        tchRes,
+        stfRes,
+      ] = await Promise.all([
+        fetchLibraryOptionsApi(),
+        fetchLibraryCirculationsApi({ loan_status: loanStatusFilter, search: searchQuery }),
+        fetchLibraryMembersApi({ search: searchQuery }),
+        fetchLibraryReservationsApi(),
+        fetchBookCopiesApi({ availability_status: 'AVAILABLE' }),
+        fetchLibraryBooksApi(),
+        fetchLibrariesApi(),
+        fetchLibraryPoliciesApi(),
+        fetchStudentsApi({ limit: 500 }).catch(() => ({ data: [] })),
+        fetchTeachersApi({ limit: 500 }).catch(() => ({ data: [] })),
+        fetchStaffApi({ limit: 500 }).catch(() => ({ data: [] })),
+      ]);
+
+      const opts = optRes?.data || {};
+      const norm = (arr) =>
+        Array.isArray(arr) ? arr.map((x) => (typeof x === 'object' && x !== null ? x.code : x)) : [];
+      setSchemaOptions({
+        memberTypes: norm(opts.memberTypes),
+        returnConditions: norm(opts.returnConditions),
+        loanStatuses: norm(opts.loanStatuses),
+        reservationStatuses: norm(opts.reservationStatuses),
+      });
+
+      setCirculations(Array.isArray(circRes?.data) ? circRes.data : []);
+      setMembers(Array.isArray(memRes?.data) ? memRes.data : []);
+      setReservations(Array.isArray(resvRes?.data) ? resvRes.data : []);
+      setAvailableCopies(Array.isArray(cpRes?.data) ? cpRes.data : []);
+      setBooks(Array.isArray(bkRes?.data) ? bkRes.data : []);
+      setLibraries(Array.isArray(libRes?.data) ? libRes.data : []);
+      setPolicies(Array.isArray(polRes?.data) ? polRes.data : []);
+
+      const stuList = Array.isArray(stuRes?.data?.students)
+        ? stuRes.data.students
+        : Array.isArray(stuRes?.data)
+        ? stuRes.data
+        : [];
+      const tchList = Array.isArray(tchRes?.data?.teachers)
+        ? tchRes.data.teachers
+        : Array.isArray(tchRes?.data)
+        ? tchRes.data
+        : [];
+      const stfList = Array.isArray(stfRes?.data?.staff)
+        ? stfRes.data.staff
+        : Array.isArray(stfRes?.data)
+        ? stfRes.data
+        : [];
+
+      setStudents(stuList);
+      setTeachers(tchList);
+      setStaffUsers(stfList);
+    } catch (err) {
+      toast.error(err?.message || 'Failed to load circulation data.');
+    } finally {
+      setLoading(false);
+    }
+  }, [loanStatusFilter, searchQuery]);
+
+  useEffect(() => {
+    loadData();
+    const onBranchChange = () => loadData();
+    window.addEventListener('branch_changed', onBranchChange);
+    return () => window.removeEventListener('branch_changed', onBranchChange);
+  }, [loadData]);
+
+  const handleIssueBook = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await issueLibraryBookApi(issueForm);
+      toast.success(`Book issued! Voucher: ${res?.data?.circulation_no || ''}`);
+      setIssueForm({ member_id: '', copy_id: '', accession_no_or_barcode: '', due_date: '', remarks: '' });
+      loadData();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to issue book.');
+    }
+  };
+
+  const handleRenewLoan = async (circulationId) => {
+    try {
+      const res = await renewLibraryLoanApi(circulationId);
+      toast.success(`Loan renewed! New due date: ${res?.data?.new_due_date || ''}`);
+      loadData();
+    } catch (err) {
+      toast.error(err?.message || 'Renewal failed.');
+    }
+  };
+
+  const handleConfirmReturn = async (e) => {
+    e.preventDefault();
+    if (!returnModal.circulation) return;
+    try {
+      const res = await returnLibraryBookApi(returnModal.circulation.id, {
+        return_condition: returnModal.return_condition || schemaOptions.returnConditions[0] || 'GOOD',
+        damage_fine_amount: returnModal.damage_fine_amount,
+        remarks: returnModal.remarks,
+      });
+      const fineAmt = Number(res?.data?.fine_amount || 0);
+      toast.success(
+        fineAmt > 0
+          ? `Book returned. Assessed fine: ₹${fineAmt}`
+          : 'Book returned in good order with zero fine.'
+      );
+      setReturnModal({ open: false, circulation: null, return_condition: '', damage_fine_amount: 0, remarks: '' });
+      loadData();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to process book return.');
+    }
+  };
+
+  const handleEnrollMember = async (e) => {
+    e.preventDefault();
+    try {
+      const selectedType = enrollForm.member_type || schemaOptions.memberTypes[0];
+      await enrollLibraryMemberApi({
+        ...enrollForm,
+        member_type: selectedType,
+      });
+      toast.success('Library member enrolled.');
+      setEnrollForm({ member_type: '', member_ref_id: '', policy_id: '', library_card_no: '' });
+      loadData();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to enroll library member.');
+    }
+  };
+
+  const handleCreateReservation = async (e) => {
+    e.preventDefault();
+    try {
+      await createLibraryReservationApi(reservationForm);
+      toast.success('Book reservation added to FIFO hold queue.');
+      setReservationForm({ library_id: '', book_id: '', member_id: '', notes: '' });
+      loadData();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to create reservation.');
+    }
+  };
+
+  const currentMemberType = enrollForm.member_type || schemaOptions.memberTypes[0] || '';
+
+  return (
+    <div className="content">
+      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
+        <div>
+          <h3 className="page-title mb-1 fw-bold">Library Circulation Desk, Members &amp; Reservations</h3>
+          <p className="text-muted small mb-0">
+            Issue barcoded copies, process returns with holiday-aware overdue fine calculation, renew loans &amp; manage FIFO reservation holds
+          </p>
+        </div>
+        <div className="d-flex gap-2 mt-2 mt-md-0">
+          <input
+            type="text"
+            className="form-control form-control-sm"
+            placeholder="Search voucher, card, accession..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          <button type="button" className="btn btn-sm btn-outline-primary" onClick={loadData} disabled={loading}>
+            <i className="ti ti-refresh me-1"></i>Refresh
+          </button>
+        </div>
+      </div>
+
+      {/* Navigation Tabs */}
+      <ul className="nav nav-tabs nav-tabs-solid mb-3">
+        {[
+          { key: 'circulation', label: `Circulation Desk (${circulations.length})`, icon: 'ti-arrows-left-right' },
+          { key: 'members', label: `Library Members (${members.length})`, icon: 'ti-id-badge-2' },
+          { key: 'reservations', label: `Reservation Hold Queue (${reservations.length})`, icon: 'ti-clock-pause' },
+        ].map((tab) => (
+          <li className="nav-item" key={tab.key}>
+            <button
+              type="button"
+              className={`nav-link ${activeTab === tab.key ? 'active' : ''}`}
+              onClick={() => setActiveTab(tab.key)}
+            >
+              <i className={`ti ${tab.icon} me-1`}></i>
+              {tab.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {/* TAB 1: CIRCULATION DESK (ISSUE, RENEW, RETURN) */}
+      {activeTab === 'circulation' && (
+        <div className="row g-3">
+          <div className="col-lg-4">
+            <div className="card border-0 shadow-sm">
+              <div className="card-header bg-white border-bottom py-3">
+                <h5 className="card-title mb-0 fw-bold">Issue Book to Member</h5>
+              </div>
+              <div className="card-body">
+                <form onSubmit={handleIssueBook}>
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Library Member *</label>
+                    <select
+                      className="form-select form-select-sm"
+                      required
+                      value={issueForm.member_id}
+                      onChange={(e) => setIssueForm({ ...issueForm, member_id: e.target.value })}
+                    >
+                      <option value="">Select Active Member</option>
+                      {members
+                        .filter((m) => m.membership_status === 'ACTIVE')
+                        .map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.library_card_no} — {m.member_name} ({m.member_type} • Loans: {m.active_loans_count}/{m.max_books_allowed})
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Select Available Physical Copy</label>
+                    <select
+                      className="form-select form-select-sm"
+                      value={issueForm.copy_id}
+                      onChange={(e) => setIssueForm({ ...issueForm, copy_id: e.target.value })}
+                    >
+                      <option value="">-- Or Scan Barcode Below --</option>
+                      {availableCopies.map((cp) => (
+                        <option key={cp.id} value={cp.id}>
+                          {cp.accession_no} — {cp.book_title} ({cp.library_name})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Or Scan Accession No. / Barcode</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="Scan or type ACC-... / BC-..."
+                      value={issueForm.accession_no_or_barcode}
+                      onChange={(e) => setIssueForm({ ...issueForm, accession_no_or_barcode: e.target.value })}
+                    />
+                  </div>
+                  <div className="mb-3">
+                    <label className="form-label small fw-semibold">Due Date (Auto from Policy if blank)</label>
+                    <input
+                      type="date"
+                      className="form-control form-control-sm"
+                      value={issueForm.due_date}
+                      onChange={(e) => setIssueForm({ ...issueForm, due_date: e.target.value })}
+                    />
+                  </div>
+                  <button type="submit" className="btn btn-primary btn-sm w-100">
+                    <i className="ti ti-book-upload me-1"></i>Issue Book Now
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-lg-8">
+            <div className="card border-0 shadow-sm">
+              <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+                <h5 className="card-title mb-0 fw-bold">Circulation Ledger</h5>
+                <select
+                  className="form-select form-select-sm"
+                  style={{ width: '170px' }}
+                  value={loanStatusFilter}
+                  onChange={(e) => setLoanStatusFilter(e.target.value)}
+                >
+                  <option value="">All Loan Statuses</option>
+                  {schemaOptions.loanStatuses.map((ls) => (
+                    <option key={ls} value={ls}>
+                      {ls}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="card-body p-0">
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted text-uppercase">
+                        <th>Voucher / Copy</th>
+                        <th>Book Title</th>
+                        <th>Member</th>
+                        <th>Due Date</th>
+                        <th>Status</th>
+                        <th className="text-end">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {circulations.length === 0 ? (
+                        <tr>
+                          <td colSpan="6" className="text-center py-4 text-muted">
+                            No circulation transactions recorded yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        circulations.map((c) => (
+                          <tr key={c.id}>
+                            <td>
+                              <span className="fw-bold text-dark d-block">{c.circulation_no}</span>
+                              <small className="text-primary fw-semibold">{c.accession_no}</small>
+                            </td>
+                            <td>
+                              <span className="fw-semibold text-dark d-block">{c.book_title}</span>
+                              <small className="text-muted">Renewals: {c.renewal_count}/{c.max_renewals}</small>
+                            </td>
+                            <td>
+                              <span className="fw-medium d-block">{c.member_name}</span>
+                              <small className="text-muted">
+                                {c.library_card_no} ({c.member_type})
+                              </small>
+                            </td>
+                            <td className="small">
+                              <span className="fw-semibold d-block">
+                                {c.due_date ? new Date(c.due_date).toLocaleDateString('en-GB') : '-'}
+                              </span>
+                              {['ISSUED', 'OVERDUE'].includes(c.loan_status) && Number(c.current_days_past_due) > 0 && (
+                                <span className="text-danger fw-bold">
+                                  {c.current_days_past_due}d overdue
+                                </span>
+                              )}
+                            </td>
+                            <td>
+                              <span
+                                className={`badge ${
+                                  c.loan_status === 'RETURNED'
+                                    ? 'bg-success'
+                                    : c.loan_status === 'OVERDUE'
+                                    ? 'bg-danger'
+                                    : c.loan_status === 'ISSUED'
+                                    ? 'bg-warning text-dark'
+                                    : 'bg-secondary'
+                                }`}
+                              >
+                                {c.loan_status}
+                              </span>
+                              {Number(c.fine_amount || 0) > 0 && (
+                                <small className="d-block text-danger fw-semibold mt-1">
+                                  Fine: ₹{c.fine_amount}
+                                </small>
+                              )}
+                            </td>
+                            <td className="text-end">
+                              {['ISSUED', 'OVERDUE'].includes(c.loan_status) && (
+                                <div className="btn-group btn-group-sm">
+                                  <button
+                                    type="button"
+                                    className="btn btn-outline-primary"
+                                    onClick={() => handleRenewLoan(c.id)}
+                                    title="Renew Loan"
+                                  >
+                                    Renew
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-success"
+                                    onClick={() =>
+                                      setReturnModal({
+                                        open: true,
+                                        circulation: c,
+                                        return_condition: schemaOptions.returnConditions[0] || 'GOOD',
+                                        damage_fine_amount: 0,
+                                        remarks: '',
+                                      })
+                                    }
+                                  >
+                                    Return
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            {/* Return Inspection Panel */}
+            {returnModal.open && returnModal.circulation && (
+              <div className="card border-primary shadow mt-3">
+                <div className="card-header bg-primary text-white py-2 d-flex justify-content-between align-items-center">
+                  <h6 className="mb-0 fw-bold">
+                    Return &amp; Condition Inspection — {returnModal.circulation.accession_no} ({returnModal.circulation.book_title})
+                  </h6>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-light py-0"
+                    onClick={() => setReturnModal({ open: false, circulation: null, return_condition: '', damage_fine_amount: 0, remarks: '' })}
+                  >
+                    &times;
+                  </button>
+                </div>
+                <div className="card-body">
+                  <form onSubmit={handleConfirmReturn} className="row g-2 align-items-end">
+                    <div className="col-md-3">
+                      <label className="form-label small fw-semibold">Return Condition *</label>
+                      <select
+                        className="form-select form-select-sm"
+                        required
+                        value={returnModal.return_condition}
+                        onChange={(e) => setReturnModal({ ...returnModal, return_condition: e.target.value })}
+                      >
+                        {schemaOptions.returnConditions.map((rc) => (
+                          <option key={rc} value={rc}>
+                            {rc}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="col-md-3">
+                      <label className="form-label small fw-semibold">Damage / Lost Penalty (₹)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        className="form-control form-control-sm"
+                        value={returnModal.damage_fine_amount}
+                        onChange={(e) => setReturnModal({ ...returnModal, damage_fine_amount: e.target.value })}
+                      />
+                    </div>
+                    <div className="col-md-4">
+                      <label className="form-label small fw-semibold">Inspection Remarks</label>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        value={returnModal.remarks}
+                        onChange={(e) => setReturnModal({ ...returnModal, remarks: e.target.value })}
+                      />
+                    </div>
+                    <div className="col-md-2">
+                      <button type="submit" className="btn btn-success btn-sm w-100">
+                        Confirm Return
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: LIBRARY MEMBERS ENROLLMENT */}
+      {activeTab === 'members' && (
+        <div className="row g-3">
+          <div className="col-lg-4">
+            <div className="card border-0 shadow-sm">
+              <div className="card-header bg-white border-bottom py-3">
+                <h5 className="card-title mb-0 fw-bold">Enroll SMS User into Library</h5>
+              </div>
+              <div className="card-body">
+                <form onSubmit={handleEnrollMember}>
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Member Role Type *</label>
+                    <select
+                      className="form-select form-select-sm"
+                      required
+                      value={currentMemberType}
+                      onChange={(e) =>
+                        setEnrollForm({ ...enrollForm, member_type: e.target.value, member_ref_id: '' })
+                      }
+                    >
+                      {schemaOptions.memberTypes.map((mt) => (
+                        <option key={mt} value={mt}>
+                          {mt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Select {currentMemberType} *</label>
+                    <select
+                      className="form-select form-select-sm"
+                      required
+                      value={enrollForm.member_ref_id}
+                      onChange={(e) => setEnrollForm({ ...enrollForm, member_ref_id: e.target.value })}
+                    >
+                      <option value="">Select {currentMemberType}</option>
+                      {currentMemberType === 'STUDENT' &&
+                        students.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.first_name} {s.last_name} ({s.admission_number || `ID #${s.id}`})
+                          </option>
+                        ))}
+                      {currentMemberType === 'TEACHER' &&
+                        teachers.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.first_name} {t.last_name} ({t.email_address || `ID #${t.id}`})
+                          </option>
+                        ))}
+                      {currentMemberType === 'STAFF' &&
+                        staffUsers.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.first_name} {u.last_name} ({u.email || `ID #${u.id}`})
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Borrowing Policy *</label>
+                    <select
+                      className="form-select form-select-sm"
+                      required
+                      value={enrollForm.policy_id}
+                      onChange={(e) => setEnrollForm({ ...enrollForm, policy_id: e.target.value })}
+                    >
+                      <option value="">Select Policy</option>
+                      {policies
+                        .filter((p) => !currentMemberType || p.member_type === currentMemberType)
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.policy_name} ({p.max_books_allowed} books / {p.max_loan_days} days)
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="form-label small fw-semibold">Library Card No. (Auto if blank)</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="Auto-generated if left empty"
+                      value={enrollForm.library_card_no}
+                      onChange={(e) => setEnrollForm({ ...enrollForm, library_card_no: e.target.value })}
+                    />
+                  </div>
+
+                  <button type="submit" className="btn btn-primary btn-sm w-100">
+                    <i className="ti ti-id-badge-2 me-1"></i>Issue Library Membership Card
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-lg-8">
+            <div className="card border-0 shadow-sm">
+              <div className="card-header bg-white border-bottom py-3">
+                <h5 className="card-title mb-0 fw-bold">Enrolled Library Members ({members.length})</h5>
+              </div>
+              <div className="card-body p-0">
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted text-uppercase">
+                        <th>Library Card</th>
+                        <th>Member Name</th>
+                        <th>Policy</th>
+                        <th className="text-center">Active Loans</th>
+                        <th className="text-end">Unpaid Fines</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {members.length === 0 ? (
+                        <tr>
+                          <td colSpan="5" className="text-center py-4 text-muted">
+                            No library members enrolled yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        members.map((m) => (
+                          <tr key={m.id}>
+                            <td className="fw-bold text-primary">{m.library_card_no}</td>
+                            <td>
+                              <span className="fw-semibold text-dark d-block">{m.member_name}</span>
+                              <small className="text-muted">
+                                {m.member_type} {m.class_name ? `• Class ${m.class_name}` : ''}
+                              </small>
+                            </td>
+                            <td>
+                              <span className="badge bg-light text-dark border">{m.policy_name}</span>
+                            </td>
+                            <td className="text-center">
+                              <span className="fw-bold">{m.active_loans_count || 0}</span> / {m.max_books_allowed}
+                            </td>
+                            <td className="text-end">
+                              {Number(m.unpaid_fine_balance || 0) > 0 ? (
+                                <span className="text-danger fw-bold">₹{m.unpaid_fine_balance}</span>
+                              ) : (
+                                <span className="text-success small">No Dues</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: RESERVATIONS FIFO HOLD QUEUE */}
+      {activeTab === 'reservations' && (
+        <div className="row g-3">
+          <div className="col-lg-4">
+            <div className="card border-0 shadow-sm">
+              <div className="card-header bg-white border-bottom py-3">
+                <h5 className="card-title mb-0 fw-bold">Reserve Book (FIFO Queue)</h5>
+              </div>
+              <div className="card-body">
+                <form onSubmit={handleCreateReservation}>
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Library *</label>
+                    <select
+                      className="form-select form-select-sm"
+                      required
+                      value={reservationForm.library_id}
+                      onChange={(e) => setReservationForm({ ...reservationForm, library_id: e.target.value })}
+                    >
+                      <option value="">Select Library</option>
+                      {libraries.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.library_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Book Title *</label>
+                    <select
+                      className="form-select form-select-sm"
+                      required
+                      value={reservationForm.book_id}
+                      onChange={(e) => setReservationForm({ ...reservationForm, book_id: e.target.value })}
+                    >
+                      <option value="">Select Book Title</option>
+                      {books.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.title} (Avail: {b.available_copies}/{b.total_copies})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="mb-3">
+                    <label className="form-label small fw-semibold">Member *</label>
+                    <select
+                      className="form-select form-select-sm"
+                      required
+                      value={reservationForm.member_id}
+                      onChange={(e) => setReservationForm({ ...reservationForm, member_id: e.target.value })}
+                    >
+                      <option value="">Select Member</option>
+                      {members.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.library_card_no} — {m.member_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <button type="submit" className="btn btn-primary btn-sm w-100">
+                    Queue Reservation
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-lg-8">
+            <div className="card border-0 shadow-sm">
+              <div className="card-header bg-white border-bottom py-3">
+                <h5 className="card-title mb-0 fw-bold">Reservation Queue ({reservations.length})</h5>
+              </div>
+              <div className="card-body p-0">
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted text-uppercase">
+                        <th>Res. No.</th>
+                        <th>Book Title</th>
+                        <th>Member</th>
+                        <th className="text-center">Queue Pos</th>
+                        <th>Status / Hold Copy</th>
+                        <th className="text-end">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {reservations.length === 0 ? (
+                        <tr>
+                          <td colSpan="6" className="text-center py-4 text-muted">
+                            No reservations in queue.
+                          </td>
+                        </tr>
+                      ) : (
+                        reservations.map((r) => (
+                          <tr key={r.id}>
+                            <td className="fw-bold">{r.reservation_no}</td>
+                            <td>{r.book_title}</td>
+                            <td>
+                              {r.member_name}
+                              <small className="d-block text-muted">{r.library_card_no}</small>
+                            </td>
+                            <td className="text-center fw-bold">#{r.queue_position}</td>
+                            <td>
+                              <span
+                                className={`badge ${
+                                  r.reservation_status === 'READY_FOR_PICKUP'
+                                    ? 'bg-success'
+                                    : r.reservation_status === 'QUEUED'
+                                    ? 'bg-warning text-dark'
+                                    : 'bg-secondary'
+                                }`}
+                              >
+                                {r.reservation_status}
+                              </span>
+                              {r.allocated_accession_no && (
+                                <small className="d-block text-primary fw-bold">
+                                  Copy: {r.allocated_accession_no}
+                                </small>
+                              )}
+                            </td>
+                            <td className="text-end">
+                              {['QUEUED', 'READY_FOR_PICKUP'].includes(r.reservation_status) && (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline-danger"
+                                  onClick={async () => {
+                                    await cancelLibraryReservationApi(r.id);
+                                    toast.success('Reservation cancelled.');
+                                    loadData();
+                                  }}
+                                >
+                                  Cancel
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default LibraryCirculationAndReservations;

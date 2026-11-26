@@ -35,6 +35,20 @@ const INVENTORY_MODULES = [
   'inventory/reports',
 ];
 
+const LIBRARY_MODULES = [
+  'library/settings',
+  'library/policies',
+  'library/catalog',
+  'library/copies',
+  'library/acquisitions',
+  'library/members',
+  'library/circulation',
+  'library/reservations',
+  'library/fines',
+  'library/audits',
+  'library/reports',
+];
+
 const formatINR = (val) => {
   const num = Number(val);
   if (isNaN(num)) return '₹0';
@@ -149,6 +163,24 @@ const AdminDashboard = () => {
       byCategory: [],
       lowStockAlerts: [],
     },
+    librarySummary: {
+      totalLibraries: 0,
+      totalTitles: 0,
+      totalCopies: 0,
+      availableCopies: 0,
+      issuedCopies: 0,
+      reservedCopies: 0,
+      unavailableCopies: 0,
+      totalValuation: 0,
+      activeMembersCount: 0,
+      overdueLoansCount: 0,
+      activeReservationsCount: 0,
+      unpaidFinesCount: 0,
+      unpaidFinesAmount: 0,
+      collectedFinesAmount: 0,
+      byCategory: [],
+      overdueAlerts: [],
+    },
     recentAlert: null,
   });
   const [loading, setLoading] = useState(true);
@@ -167,6 +199,7 @@ const AdminDashboard = () => {
 
   const canViewFees = isSuperAdmin || hasAny(FEES_MODULES, 'view');
   const canViewInventory = isSuperAdmin || hasAny(INVENTORY_MODULES, 'view');
+  const canViewLibrary = isSuperAdmin || hasAny(LIBRARY_MODULES, 'view');
 
   const loadStats = useCallback(async () => {
     try {
@@ -1202,6 +1235,110 @@ const AdminDashboard = () => {
                   </div>
                 </div>
               )}
+          </div>
+        </div>
+      )}
+
+      {/* Integrated Library Management Section */}
+      {canViewLibrary && (
+        <div className="card border-0 shadow-sm mb-4">
+          <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div className="d-flex align-items-center">
+              <i className="ti ti-books text-primary fs-4 me-2"></i>
+              <div>
+                <h5 className="card-title mb-0 fw-bold">Library &amp; Circulation Management</h5>
+                <span className="text-muted small">
+                  Live bibliographic catalog, physical accession copies, active loans, overdue alerts &amp; library fines
+                </span>
+              </div>
+            </div>
+            <div className="d-flex align-items-center flex-wrap gap-2">
+              <Link to="/admin/library/circulation" className="btn btn-sm btn-outline-primary">
+                <i className="ti ti-arrows-left-right me-1"></i>Circulation Desk
+              </Link>
+              <Link to="/admin/library/members" className="btn btn-sm btn-outline-success">
+                <i className="ti ti-id-badge-2 me-1"></i>Members
+              </Link>
+              <Link to="/admin/library/fines" className="btn btn-sm btn-outline-danger">
+                <i className="ti ti-receipt-2 me-1"></i>Fines &amp; No-Dues
+              </Link>
+              <Link to="/admin/library/catalog" className="btn btn-sm btn-primary">
+                <i className="ti ti-books me-1"></i>Catalog &amp; Copies
+              </Link>
+            </div>
+          </div>
+
+          <div className="card-body">
+            <div className="row g-3">
+              <div className="col-xl-3 col-sm-6">
+                <div className="border rounded p-3 bg-primary-transparent h-100 d-flex align-items-center justify-content-between">
+                  <div>
+                    <p className="text-muted fs-12 mb-1">Catalog Titles &amp; Copies</p>
+                    <h4 className="fw-bold mb-1 text-primary">
+                      {stats?.librarySummary?.totalTitles || 0} Titles
+                    </h4>
+                    <span className="text-muted small">
+                      {stats?.librarySummary?.totalCopies || 0} Copies ({stats?.librarySummary?.availableCopies || 0} Available)
+                    </span>
+                  </div>
+                  <span className="avatar avatar-md bg-primary text-white rounded-circle d-flex align-items-center justify-content-center">
+                    <i className="ti ti-books fs-18"></i>
+                  </span>
+                </div>
+              </div>
+
+              <div className="col-xl-3 col-sm-6">
+                <div className="border rounded p-3 bg-info-transparent h-100 d-flex align-items-center justify-content-between">
+                  <div>
+                    <p className="text-muted fs-12 mb-1">Active Circulation &amp; Holds</p>
+                    <h4 className="fw-bold mb-1 text-info">
+                      {stats?.librarySummary?.issuedCopies || 0} Issued
+                    </h4>
+                    <span className="text-muted small">
+                      Members: {stats?.librarySummary?.activeMembersCount || 0} &bull; Holds:{' '}
+                      {stats?.librarySummary?.activeReservationsCount || 0}
+                    </span>
+                  </div>
+                  <span className="avatar avatar-md bg-info text-white rounded-circle d-flex align-items-center justify-content-center">
+                    <i className="ti ti-id-badge-2 fs-18"></i>
+                  </span>
+                </div>
+              </div>
+
+              <div className="col-xl-3 col-sm-6">
+                <div className="border rounded p-3 bg-warning-transparent h-100 d-flex align-items-center justify-content-between">
+                  <div>
+                    <p className="text-muted fs-12 mb-1">Overdue Loans</p>
+                    <h4 className="fw-bold mb-1 text-warning">
+                      {stats?.librarySummary?.overdueLoansCount || 0} Overdue
+                    </h4>
+                    <span className="text-muted small">
+                      Past due date across {stats?.librarySummary?.totalLibraries || 0} Library(s)
+                    </span>
+                  </div>
+                  <span className="avatar avatar-md bg-warning text-dark rounded-circle d-flex align-items-center justify-content-center">
+                    <i className="ti ti-clock-exclamation fs-18"></i>
+                  </span>
+                </div>
+              </div>
+
+              <div className="col-xl-3 col-sm-6">
+                <div className="border rounded p-3 bg-danger-transparent h-100 d-flex align-items-center justify-content-between">
+                  <div>
+                    <p className="text-muted fs-12 mb-1">Unpaid Library Fines</p>
+                    <h4 className="fw-bold mb-1 text-danger">
+                      {formatINR(stats?.librarySummary?.unpaidFinesAmount || 0)}
+                    </h4>
+                    <span className="text-muted small">
+                      Collected: {formatINR(stats?.librarySummary?.collectedFinesAmount || 0)}
+                    </span>
+                  </div>
+                  <span className="avatar avatar-md bg-danger text-white rounded-circle d-flex align-items-center justify-content-center">
+                    <i className="ti ti-receipt-2 fs-18"></i>
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

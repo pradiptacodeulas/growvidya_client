@@ -154,6 +154,9 @@ const InventoryProcurement = lazy(() => import('../pages/admin/inventory/Invento
 const InventoryStockAndAssets = lazy(() => import('../pages/admin/inventory/InventoryStockAndAssets'));
 const InventoryIssuanceAndReturns = lazy(() => import('../pages/admin/inventory/InventoryIssuanceAndReturns'));
 const InventoryTransfersAuditsReports = lazy(() => import('../pages/admin/inventory/InventoryTransfersAuditsReports'));
+const LibraryCatalogAndCopies = lazy(() => import('../pages/admin/library/LibraryCatalogAndCopies'));
+const LibraryCirculationAndReservations = lazy(() => import('../pages/admin/library/LibraryCirculationAndReservations'));
+const LibraryAcquisitionsFinesAudits = lazy(() => import('../pages/admin/library/LibraryAcquisitionsFinesAudits'));
 
 const AdminIndexRedirect = () => {
   const { user, checkingAuth } = useSelector((state) => state.auth);
@@ -1078,6 +1081,20 @@ export const adminRoutes = (
       <Route path="inventory/transfers" element={<InventoryTransfersAuditsReports />} />
       <Route path="inventory/audits" element={<InventoryTransfersAuditsReports />} />
       <Route path="inventory/reports" element={<InventoryTransfersAuditsReports />} />
+
+      {/* Library Management Routes (No separate dashboard - integrated into SMS Dashboard) */}
+      <Route path="library" element={<Navigate to="/admin/library/catalog" replace />} />
+      <Route path="library/catalog" element={<LibraryCatalogAndCopies defaultTab="taxonomy" />} />
+      <Route path="library/copies" element={<LibraryCatalogAndCopies defaultTab="copies" />} />
+      <Route path="library/policies" element={<LibraryCatalogAndCopies defaultTab="policies" />} />
+      <Route path="library/settings" element={<LibraryCatalogAndCopies defaultTab="policies" />} />
+      <Route path="library/circulation" element={<LibraryCirculationAndReservations defaultTab="circulation" />} />
+      <Route path="library/members" element={<LibraryCirculationAndReservations defaultTab="members" />} />
+      <Route path="library/reservations" element={<LibraryCirculationAndReservations defaultTab="reservations" />} />
+      <Route path="library/acquisitions" element={<LibraryAcquisitionsFinesAudits defaultTab="acquisitions" />} />
+      <Route path="library/fines" element={<LibraryAcquisitionsFinesAudits defaultTab="fines" />} />
+      <Route path="library/audits" element={<LibraryAcquisitionsFinesAudits defaultTab="audits" />} />
+      <Route path="library/reports" element={<LibraryAcquisitionsFinesAudits defaultTab="audits" />} />
     </Route>
   </Route>
 );

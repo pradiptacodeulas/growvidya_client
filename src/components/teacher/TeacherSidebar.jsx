@@ -454,6 +454,17 @@ const TeacherSidebar = ({
                   </NavLink>
                 </li>
 
+                {/* Library OPAC & Borrowed Books */}
+                <li>
+                  <NavLink
+                    to="/teacher/library"
+                    className={({ isActive }) => (isActive ? 'active' : '')}
+                  >
+                    <i className="ti ti-books"></i>
+                    <span>Library &amp; Borrowed Books</span>
+                  </NavLink>
+                </li>
+
                 {/* Message */}
                 <li>
                   <NavLink

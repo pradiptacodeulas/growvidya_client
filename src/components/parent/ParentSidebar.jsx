@@ -189,6 +189,16 @@ const ParentSidebar = ({
                 </li>
                 <li>
                   <NavLink
+                    to="/parent/library"
+                    className={({ isActive }) => (isActive ? 'active' : '')}
+                    onClick={onCloseMobileMenu}
+                  >
+                    <i className="ti ti-books"></i>
+                    <span>Library &amp; Borrowed Books</span>
+                  </NavLink>
+                </li>
+                <li>
+                  <NavLink
                     to="/parent/attendance"
                     className={({ isActive }) => (isActive ? 'active' : '')}
                     onClick={onCloseMobileMenu}

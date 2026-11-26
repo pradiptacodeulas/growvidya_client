@@ -22,6 +22,7 @@ const ViewHoliday = lazy(() => import('../pages/admin/announcement/ViewHoliday')
 const ParentProfile = lazy(() => import('../pages/parent/ParentProfile'));
 const ParentMessages = lazy(() => import('../pages/parent/ParentMessages'));
 const StudentInventory = lazy(() => import('../pages/student/inventory/StudentInventory'));
+const StudentLibrary = lazy(() => import('../pages/student/library/StudentLibrary'));
 
 export const parentRoutes = (
   <Route element={<ParentProtectedRoute />}>
@@ -59,6 +60,7 @@ export const parentRoutes = (
       <Route path="messages" element={<ParentMessages />} />
       <Route path="message" element={<ParentMessages />} />
       <Route path="inventory" element={<StudentInventory />} />
+      <Route path="library" element={<StudentLibrary />} />
     </Route>
   </Route>
 );

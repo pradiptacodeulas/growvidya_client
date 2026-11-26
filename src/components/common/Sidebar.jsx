@@ -83,6 +83,20 @@ const INVENTORY_MODULES = [
   'inventory/reports',
 ];
 
+const LIBRARY_MODULES = [
+  'library/settings',
+  'library/policies',
+  'library/catalog',
+  'library/copies',
+  'library/acquisitions',
+  'library/members',
+  'library/circulation',
+  'library/reservations',
+  'library/fines',
+  'library/audits',
+  'library/reports',
+];
+
 const Sidebar = ({
   isCollapsed,
   isHovered,
@@ -247,6 +261,7 @@ const Sidebar = ({
     if (path.includes('/admin/announcement') || path.includes('/announcement')) return 'announcement';
     if (path.includes('/admin/fees') || path.includes('feesmanagement')) return 'fees';
     if (path.includes('/admin/inventory')) return 'inventory';
+    if (path.includes('/admin/library')) return 'library';
     if (path.includes('/admin/certificates') || path.includes('/admin/manage-certificate')) return 'manageCertificate';
     if (path.includes('/admin/records') || path.includes('/records/')) return 'records';
     if (path.includes('/admin/reports')) return 'report';
@@ -1401,6 +1416,138 @@ const Sidebar = ({
                                 }
                               >
                                 <span>Inventory Governance</span>
+                              </NavLink>
+                            </li>
+                          )}
+                        </ul>
+                      </li>
+                    )}
+
+                    {/* Library Management */}
+                    {(isSuperAdmin || hasAny(LIBRARY_MODULES, 'view')) && (
+                      <li className={`submenu ${openSubmenu.library ? 'active' : ''}`}>
+                        <a
+                          href="#"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            toggleSubmenu('library');
+                          }}
+                          className={openSubmenu.library ? 'subdrop active' : ''}
+                        >
+                          <i className="ti ti-books"></i>
+                          <span>Library Management</span>
+                          <span className="menu-arrow"></span>
+                        </a>
+                        <ul className={`sidebar-submenu-list ${openSubmenu.library ? 'submenu-open' : ''}`}>
+                          {(isSuperAdmin || can('library/catalog', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/library/catalog"
+                                className={({ isActive: navActive }) =>
+                                  navActive ? 'active' : ''
+                                }
+                              >
+                                <span>Catalog &amp; Libraries</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin || can('library/copies', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/library/copies"
+                                className={({ isActive: navActive }) =>
+                                  navActive ? 'active' : ''
+                                }
+                              >
+                                <span>Physical Copies (Accession)</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin || can('library/circulation', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/library/circulation"
+                                className={({ isActive: navActive }) =>
+                                  navActive ? 'active' : ''
+                                }
+                              >
+                                <span>Circulation (Issue / Return)</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin || can('library/members', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/library/members"
+                                className={({ isActive: navActive }) =>
+                                  navActive ? 'active' : ''
+                                }
+                              >
+                                <span>Library Members</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin || can('library/reservations', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/library/reservations"
+                                className={({ isActive: navActive }) =>
+                                  navActive ? 'active' : ''
+                                }
+                              >
+                                <span>Reservations Hold Queue</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin || can('library/acquisitions', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/library/acquisitions"
+                                className={({ isActive: navActive }) =>
+                                  navActive ? 'active' : ''
+                                }
+                              >
+                                <span>Acquisitions &amp; Vendors</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin || can('library/fines', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/library/fines"
+                                className={({ isActive: navActive }) =>
+                                  navActive ? 'active' : ''
+                                }
+                              >
+                                <span>Fines &amp; TC No-Dues</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin || can('library/audits', 'view') || can('library/reports', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/library/audits"
+                                className={({ isActive: navActive }) =>
+                                  navActive || location.pathname.includes('/library/reports')
+                                    ? 'active'
+                                    : ''
+                                }
+                              >
+                                <span>Shelf Audits &amp; Reports</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin || can('library/policies', 'view') || can('library/settings', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/library/policies"
+                                className={({ isActive: navActive }) =>
+                                  navActive || location.pathname.includes('/library/settings')
+                                    ? 'active'
+                                    : ''
+                                }
+                              >
+                                <span>Policies &amp; Governance</span>
                               </NavLink>
                             </li>
                           )}

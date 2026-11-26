@@ -45,6 +45,7 @@ const ViewEvent = lazy(() => import('../pages/admin/announcement/ViewEvent'));
 const HolidayList = lazy(() => import('../pages/admin/announcement/HolidayList'));
 const ViewHoliday = lazy(() => import('../pages/admin/announcement/ViewHoliday'));
 const TeacherInventory = lazy(() => import('../pages/teacher/inventory/TeacherInventory'));
+const TeacherLibrary = lazy(() => import('../pages/teacher/library/TeacherLibrary'));
 
 export const teacherRoutes = (
   <Route element={<TeacherProtectedRoute />}>
@@ -127,6 +128,7 @@ export const teacherRoutes = (
       <Route path="announcements/holidays/view/:id" element={<ViewHoliday />} />
       <Route path="announcement/holiday/view/:id" element={<ViewHoliday />} />
       <Route path="inventory" element={<TeacherInventory />} />
+      <Route path="library" element={<TeacherLibrary />} />
     </Route>
   </Route>
 );
