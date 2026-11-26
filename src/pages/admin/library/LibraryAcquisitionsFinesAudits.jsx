@@ -19,7 +19,7 @@ import {
   createLibraryAuditApi,
   fetchLibraryOverviewApi,
 } from '../../../api/adminLibrary.api';
-import { fetchAcademicYearsApi } from '../../../api/adminAcademic.api';
+import { fetchAcademicYearsApi, fetchClassesApi, fetchSectionsApi } from '../../../api/adminAcademic.api';
 import { fetchStudentsApi } from '../../../api/adminStudent.api';
 import { fetchTeachersApi } from '../../../api/adminTeacher.api';
 import { fetchStaffApi } from '../../../api/adminStaff.api';
@@ -66,6 +66,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   const [books, setBooks] = useState([]);
   const [copies, setCopies] = useState([]);
   const [academicYears, setAcademicYears] = useState([]);
+  const [classes, setClasses] = useState([]);
+  const [sections, setSections] = useState([]);
 
   // SMS Identity lists for No-Dues Verification
   const [students, setStudents] = useState([]);
@@ -98,6 +100,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
 
   const [noDuesQuery, setNoDuesQuery] = useState({
     member_type: '',
+    class_id: '',
+    section_id: '',
     member_ref_id: '',
   });
   const [noDuesResult, setNoDuesResult] = useState(null);
@@ -137,6 +141,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
         bkRes,
         cpRes,
         ayRes,
+        clsRes,
+        secRes,
         stuRes,
         tchRes,
         stfRes,
@@ -151,6 +157,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
         fetchLibraryBooksApi(),
         fetchBookCopiesApi(),
         fetchAcademicYearsApi().catch(() => ({ data: [] })),
+        fetchClassesApi().catch(() => ({ data: [] })),
+        fetchSectionsApi().catch(() => ({ data: [] })),
         fetchStudentsApi({ limit: 500 }).catch(() => ({ data: [] })),
         fetchTeachersApi({ limit: 500 }).catch(() => ({ data: [] })),
         fetchStaffApi({ limit: 500 }).catch(() => ({ data: [] })),
@@ -175,6 +183,24 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
       setBooks(Array.isArray(bkRes?.data) ? bkRes.data : []);
       setCopies(Array.isArray(cpRes?.data) ? cpRes.data : []);
       setAcademicYears(Array.isArray(ayRes?.data) ? ayRes.data : Array.isArray(ayRes) ? ayRes : []);
+      setClasses(
+        Array.isArray(clsRes?.data?.classes)
+          ? clsRes.data.classes
+          : Array.isArray(clsRes?.data)
+          ? clsRes.data
+          : Array.isArray(clsRes)
+          ? clsRes
+          : []
+      );
+      setSections(
+        Array.isArray(secRes?.data?.sections)
+          ? secRes.data.sections
+          : Array.isArray(secRes?.data)
+          ? secRes.data
+          : Array.isArray(secRes)
+          ? secRes
+          : []
+      );
 
       setStudents(
         Array.isArray(stuRes?.data?.students) ? stuRes.data.students : Array.isArray(stuRes?.data) ? stuRes.data : []
@@ -617,9 +643,15 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                       className="form-select form-select-sm"
                       required
                       value={currentNoDuesType}
-                      onChange={(e) =>
-                        setNoDuesQuery({ member_type: e.target.value, member_ref_id: '' })
-                      }
+                      onChange={(e) => {
+                        setNoDuesQuery({
+                          member_type: e.target.value,
+                          class_id: '',
+                          section_id: '',
+                          member_ref_id: '',
+                        });
+                        setNoDuesResult(null);
+                      }}
                     >
                       {schemaOptions.memberTypes.map((mt) => (
                         <option key={mt} value={mt}>
@@ -628,6 +660,71 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                       ))}
                     </select>
                   </div>
+                  {currentNoDuesType === 'STUDENT' && (
+                    <div className="row g-2 mb-2">
+                      <div className="col-6">
+                        <label className="form-label small fw-semibold">
+                          Select Class <span className="text-danger">*</span>
+                        </label>
+                        <select
+                          className="form-select form-select-sm"
+                          required
+                          value={noDuesQuery.class_id}
+                          onChange={(e) => {
+                            setNoDuesQuery({
+                              ...noDuesQuery,
+                              class_id: e.target.value,
+                              section_id: '',
+                              member_ref_id: '',
+                            });
+                            setNoDuesResult(null);
+                          }}
+                        >
+                          <option value="">Select Class</option>
+                          {classes.map((cls) => (
+                            <option key={cls.id} value={cls.id}>
+                              {cls.class_name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="col-6">
+                        <label className="form-label small fw-semibold">
+                          Select Section <span className="text-danger">*</span>
+                        </label>
+                        <select
+                          className="form-select form-select-sm"
+                          required
+                          disabled={!noDuesQuery.class_id}
+                          value={noDuesQuery.section_id}
+                          onChange={(e) => {
+                            setNoDuesQuery({
+                              ...noDuesQuery,
+                              section_id: e.target.value,
+                              member_ref_id: '',
+                            });
+                            setNoDuesResult(null);
+                          }}
+                        >
+                          <option value="">
+                            {noDuesQuery.class_id ? 'Select Section' : 'Select Class First'}
+                          </option>
+                          {Boolean(noDuesQuery.class_id) &&
+                            sections
+                              .filter(
+                                (sec) =>
+                                  Number(sec.class_id ?? sec.classId ?? sec.class) ===
+                                  Number(noDuesQuery.class_id)
+                              )
+                              .map((sec) => (
+                                <option key={sec.id} value={sec.id}>
+                                  {sec.section_name}
+                                </option>
+                              ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
                   <div className="mb-3">
                     <label className="form-label small fw-semibold">
                       Select {currentNoDuesType} <span className="text-danger">*</span>
@@ -635,16 +732,39 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                     <select
                       className="form-select form-select-sm"
                       required
+                      disabled={
+                        currentNoDuesType === 'STUDENT' &&
+                        (!noDuesQuery.class_id || !noDuesQuery.section_id)
+                      }
                       value={noDuesQuery.member_ref_id}
-                      onChange={(e) => setNoDuesQuery({ ...noDuesQuery, member_ref_id: e.target.value })}
+                      onChange={(e) => {
+                        setNoDuesQuery({ ...noDuesQuery, member_ref_id: e.target.value });
+                        setNoDuesResult(null);
+                      }}
                     >
-                      <option value="">Select {currentNoDuesType}</option>
+                      <option value="">
+                        {currentNoDuesType === 'STUDENT' && !noDuesQuery.class_id
+                          ? 'Select Class & Section First'
+                          : currentNoDuesType === 'STUDENT' && !noDuesQuery.section_id
+                          ? 'Select Section First'
+                          : `Select ${currentNoDuesType}`}
+                      </option>
                       {currentNoDuesType === 'STUDENT' &&
-                        students.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.first_name} {s.last_name} ({s.admission_number || `#${s.id}`})
-                          </option>
-                        ))}
+                        Boolean(noDuesQuery.class_id) &&
+                        Boolean(noDuesQuery.section_id) &&
+                        students
+                          .filter(
+                            (s) =>
+                              Number(s.class ?? s.class_id ?? s.classId) ===
+                                Number(noDuesQuery.class_id) &&
+                              Number(s.section ?? s.section_id ?? s.sectionId) ===
+                                Number(noDuesQuery.section_id)
+                          )
+                          .map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.first_name} {s.last_name} ({s.admission_number || `#${s.id}`})
+                            </option>
+                          ))}
                       {currentNoDuesType === 'TEACHER' &&
                         teachers.map((t) => (
                           <option key={t.id} value={t.id}>

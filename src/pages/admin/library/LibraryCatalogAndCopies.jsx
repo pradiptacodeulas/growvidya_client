@@ -568,7 +568,9 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                       <select
                         className="form-select form-select-sm"
                         value={bookForm.class_id}
-                        onChange={(e) => setBookForm({ ...bookForm, class_id: e.target.value })}
+                        onChange={(e) =>
+                          setBookForm({ ...bookForm, class_id: e.target.value, subject_id: '' })
+                        }
                       >
                         <option value="">All Classes</option>
                         {classes.map((cls) => (
@@ -583,14 +585,24 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                       <select
                         className="form-select form-select-sm"
                         value={bookForm.subject_id}
+                        disabled={!bookForm.class_id}
                         onChange={(e) => setBookForm({ ...bookForm, subject_id: e.target.value })}
                       >
-                        <option value="">All Subjects</option>
-                        {subjects.map((sub) => (
-                          <option key={sub.id} value={sub.id}>
-                            {sub.subject_name}
-                          </option>
-                        ))}
+                        <option value="">
+                          {bookForm.class_id ? 'All Subjects' : 'Select Class First'}
+                        </option>
+                        {subjects
+                          .filter(
+                            (sub) =>
+                              Boolean(bookForm.class_id) &&
+                              Number(sub.class_id ?? sub.classId ?? sub.class) ===
+                                Number(bookForm.class_id)
+                          )
+                          .map((sub) => (
+                            <option key={sub.id} value={sub.id}>
+                              {sub.subject_name}
+                            </option>
+                          ))}
                       </select>
                     </div>
                   </div>

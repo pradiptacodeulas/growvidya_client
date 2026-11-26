@@ -1439,79 +1439,68 @@ const Sidebar = ({
                           <span className="menu-arrow"></span>
                         </a>
                         <ul className={`sidebar-submenu-list ${openSubmenu.library ? 'submenu-open' : ''}`}>
-                          {(isSuperAdmin || can('library/catalog', 'view')) && (
+                          {(isSuperAdmin ||
+                            can('library/catalog', 'view') ||
+                            can('library/copies', 'view') ||
+                            can('library/policies', 'view') ||
+                            can('library/settings', 'view')) && (
                             <li>
                               <NavLink
-                                to="/admin/library/catalog"
+                                to={
+                                  isSuperAdmin || can('library/catalog', 'view')
+                                    ? '/admin/library/catalog'
+                                    : can('library/copies', 'view')
+                                    ? '/admin/library/copies'
+                                    : '/admin/library/policies'
+                                }
                                 className={({ isActive: navActive }) =>
                                   navActive ||
+                                  location.pathname.includes('/library/catalog') ||
+                                  location.pathname.includes('/library/copies') ||
+                                  location.pathname.includes('/library/policies') ||
+                                  location.pathname.includes('/library/settings') ||
                                   location.pathname.includes('/library/details/book/') ||
+                                  location.pathname.includes('/library/details/copy/') ||
                                   location.pathname.includes('/library/details/library/') ||
                                   location.pathname.includes('/library/details/rack/') ||
                                   location.pathname.includes('/library/details/category/') ||
                                   location.pathname.includes('/library/details/author/') ||
-                                  location.pathname.includes('/library/details/publisher/')
+                                  location.pathname.includes('/library/details/publisher/') ||
+                                  location.pathname.includes('/library/details/policy/')
                                     ? 'active'
                                     : ''
                                 }
                               >
-                                <span>Catalog &amp; Libraries</span>
+                                <span>Catalog, Copies &amp; Policies</span>
                               </NavLink>
                             </li>
                           )}
-                          {(isSuperAdmin || can('library/copies', 'view')) && (
+                          {(isSuperAdmin ||
+                            can('library/circulation', 'view') ||
+                            can('library/members', 'view') ||
+                            can('library/reservations', 'view')) && (
                             <li>
                               <NavLink
-                                to="/admin/library/copies"
+                                to={
+                                  isSuperAdmin || can('library/circulation', 'view')
+                                    ? '/admin/library/circulation'
+                                    : can('library/members', 'view')
+                                    ? '/admin/library/members'
+                                    : '/admin/library/reservations'
+                                }
                                 className={({ isActive: navActive }) =>
-                                  navActive || location.pathname.includes('/library/details/copy/')
+                                  navActive ||
+                                  location.pathname.includes('/library/circulation') ||
+                                  location.pathname.includes('/library/members') ||
+                                  location.pathname.includes('/library/reservations') ||
+                                  location.pathname.includes('/library/details/circulation/') ||
+                                  location.pathname.includes('/library/details/member/') ||
+                                  location.pathname.includes('/library/details/reservation/')
                                     ? 'active'
                                     : ''
                                 }
                               >
-                                <span>Physical Copies (Accession)</span>
-                              </NavLink>
-                            </li>
-                          )}
-                          {(isSuperAdmin || can('library/circulation', 'view')) && (
-                            <li>
-                              <NavLink
-                                to="/admin/library/circulation"
-                                className={({ isActive: navActive }) =>
-                                  navActive || location.pathname.includes('/library/details/circulation/')
-                                    ? 'active'
-                                    : ''
-                                }
-                              >
-                                <span>Circulation (Issue / Return)</span>
-                              </NavLink>
-                            </li>
-                          )}
-                          {(isSuperAdmin || can('library/members', 'view')) && (
-                            <li>
-                              <NavLink
-                                to="/admin/library/members"
-                                className={({ isActive: navActive }) =>
-                                  navActive || location.pathname.includes('/library/details/member/')
-                                    ? 'active'
-                                    : ''
-                                }
-                              >
-                                <span>Library Members</span>
-                              </NavLink>
-                            </li>
-                          )}
-                          {(isSuperAdmin || can('library/reservations', 'view')) && (
-                            <li>
-                              <NavLink
-                                to="/admin/library/reservations"
-                                className={({ isActive: navActive }) =>
-                                  navActive || location.pathname.includes('/library/details/reservation/')
-                                    ? 'active'
-                                    : ''
-                                }
-                              >
-                                <span>Reservations Hold Queue</span>
+                                <span>Circulation &amp; Members</span>
                               </NavLink>
                             </li>
                           )}
@@ -1559,22 +1548,6 @@ const Sidebar = ({
                                 }
                               >
                                 <span>Shelf Audits &amp; Reports</span>
-                              </NavLink>
-                            </li>
-                          )}
-                          {(isSuperAdmin || can('library/policies', 'view') || can('library/settings', 'view')) && (
-                            <li>
-                              <NavLink
-                                to="/admin/library/policies"
-                                className={({ isActive: navActive }) =>
-                                  navActive ||
-                                  location.pathname.includes('/library/settings') ||
-                                  location.pathname.includes('/library/details/policy/')
-                                    ? 'active'
-                                    : ''
-                                }
-                              >
-                                <span>Policies &amp; Governance</span>
                               </NavLink>
                             </li>
                           )}

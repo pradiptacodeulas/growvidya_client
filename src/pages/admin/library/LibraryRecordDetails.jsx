@@ -101,6 +101,32 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
   const [circQuickFilter, setCircQuickFilter] = useState('ALL');
   const [exportingExcel, setExportingExcel] = useState(false);
 
+  // Detail View Related Tables Pagination, Search & Filter state
+  const [relCircPage, setRelCircPage] = useState(1);
+  const [relCircLimit, setRelCircLimit] = useState(10);
+  const [relCircSearch, setRelCircSearch] = useState('');
+  const [relCircStatus, setRelCircStatus] = useState('');
+
+  const [relCopyPage, setRelCopyPage] = useState(1);
+  const [relCopyLimit, setRelCopyLimit] = useState(10);
+  const [relCopySearch, setRelCopySearch] = useState('');
+  const [relCopyStatus, setRelCopyStatus] = useState('');
+
+  const [relBookPage, setRelBookPage] = useState(1);
+  const [relBookLimit, setRelBookLimit] = useState(10);
+  const [relBookSearch, setRelBookSearch] = useState('');
+
+  useEffect(() => {
+    setRelCircPage(1);
+    setRelCircSearch('');
+    setRelCircStatus('');
+    setRelCopyPage(1);
+    setRelCopySearch('');
+    setRelCopyStatus('');
+    setRelBookPage(1);
+    setRelBookSearch('');
+  }, [entityType, recordId]);
+
   const handleBack = () => {
     const target = BACK_ROUTES[entityType] || '/admin/library/catalog';
     navigate(target);
@@ -352,11 +378,11 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
 
   const renderFieldGrid = (pairs) => (
     <div className="row g-3">
-      { pairs.map((item, idx) => (
-        <div className="col-md-4 col-sm-6" key={idx}>
-          <div className="p-3 border rounded bg-light h-100">
-            <span className="text-muted small d-block mb-1">{item.label}</span>
-            <div className="fw-bold text-dark">{item.value ?? '-'}</div>
+      {pairs.map((item, idx) => (
+        <div className="col-lg-4 col-md-6 col-sm-6" key={idx}>
+          <div className="gv-detail-field-card">
+            <span className="gv-detail-field-label">{item.label}</span>
+            <div className="gv-detail-field-value">{item.value ?? '-'}</div>
           </div>
         </div>
       ))}
@@ -372,18 +398,23 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
     const pageRange = getPaginationRange(currentPage, totalPages);
 
     return (
-      <div className="card-footer bg-white border-top py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-        <div className="d-flex align-items-center gap-2 flex-wrap">
-          <span className="text-muted small">
-            {safeTotal === 0
-              ? `Showing 0 of 0 ${label}`
-              : `Showing ${startRecord}–${endRecord} of ${safeTotal} ${label}`}
+      <div className="gv-pagination-footer">
+        <div className="gv-pagination-info">
+          <span>
+            {safeTotal === 0 ? (
+              `Showing 0 of 0 ${label}`
+            ) : (
+              <>
+                Showing <strong className="text-dark">{startRecord}</strong>–
+                <strong className="text-dark">{endRecord}</strong> of{' '}
+                <strong className="text-dark">{safeTotal}</strong> {label}
+              </>
+            )}
           </span>
-          <div className="d-flex align-items-center gap-1 ms-md-2">
-            <span className="text-muted small">Show</span>
+          <div className="gv-pagination-size-box">
+            <span>Rows:</span>
             <select
-              className="form-select form-select-sm"
-              style={{ width: '74px' }}
+              className="form-select form-select-sm gv-pagination-size-select"
               value={limit}
               onChange={(e) => {
                 onLimitChange(Number(e.target.value));
@@ -396,34 +427,31 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                 </option>
               ))}
             </select>
-            <span className="text-muted small">per page</span>
           </div>
         </div>
 
-        <nav aria-label="Audit table pagination">
-          <ul className="pagination pagination-sm mb-0 gap-1">
-            <li className={`page-item ${currentPage <= 1 ? 'disabled' : ''}`}>
+        <nav aria-label="Table pagination">
+          <ul className="gv-pagination-list">
+            <li>
               <button
                 type="button"
-                className="page-link rounded"
+                className="gv-pagination-btn"
                 disabled={currentPage <= 1}
                 onClick={() => onPageChange(currentPage - 1)}
               >
-                <i className="ti ti-chevron-left me-1"></i>Previous
+                <i className="ti ti-chevron-left me-1"></i>Prev
               </button>
             </li>
             {pageRange.map((p, idx) =>
               p === '...' ? (
-                <li className="page-item disabled" key={`ellipsis-${idx}`}>
-                  <span className="page-link border-0 bg-transparent">...</span>
+                <li key={`ellipsis-${idx}`}>
+                  <span className="px-1 text-muted fw-bold">...</span>
                 </li>
               ) : (
-                <li className={`page-item ${Number(p) === currentPage ? 'active' : ''}`} key={p}>
+                <li key={p}>
                   <button
                     type="button"
-                    className={`page-link rounded fw-semibold ${
-                      Number(p) === currentPage ? 'bg-primary text-white border-primary' : ''
-                    }`}
+                    className={`gv-pagination-btn ${Number(p) === currentPage ? 'active' : ''}`}
                     onClick={() => onPageChange(Number(p))}
                   >
                     {p}
@@ -431,10 +459,10 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                 </li>
               )
             )}
-            <li className={`page-item ${currentPage >= totalPages ? 'disabled' : ''}`}>
+            <li>
               <button
                 type="button"
-                className="page-link rounded"
+                className="gv-pagination-btn"
                 disabled={currentPage >= totalPages}
                 onClick={() => onPageChange(currentPage + 1)}
               >
@@ -667,8 +695,7 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                 </div>
 
                 <select
-                  className="form-select form-select-sm"
-                  style={{ width: '175px', borderRadius: '8px' }}
+                  className="form-select form-select-sm gv-ledger-status-select"
                   value={circStatusFilter}
                   onChange={(e) => {
                     setCircStatusFilter(e.target.value);
@@ -715,13 +742,12 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                       <th>Return &amp; Overdue Status</th>
                       <th>Loan &amp; Copy Condition</th>
                       <th>Fine &amp; Settlement</th>
-                      <th className="text-center">Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     {(auditData.circulationLogs || []).length === 0 ? (
                       <tr>
-                        <td colSpan="8" className="text-center py-5">
+                        <td colSpan="7" className="text-center py-5">
                           <div className="py-2">
                             <i className="ti ti-mood-empty fs-24 text-muted d-block mb-2"></i>
                             <h6 className="fw-bold text-dark mb-1">No Matching Ledger Records</h6>
@@ -1030,22 +1056,6 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                                 </span>
                               )}
                             </td>
-
-                            {/* 8. Action (View Loan Detail) */}
-                            <td className="text-center">
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-icon btn-light border"
-                                title="View Loan Details"
-                                onClick={() =>
-                                  navigate(
-                                    `/admin/library/details/circulation/${encodeParam(log.id)}`
-                                  )
-                                }
-                              >
-                                <i className="ti ti-eye text-primary"></i>
-                              </button>
-                            </td>
                           </tr>
                         );
                       })
@@ -1070,25 +1080,32 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
            DEDICATED DETAILS VIEW FOR OTHER LIBRARY RECORDS
            ========================================================= */
         <>
-          <div className="card border-0 shadow-sm mb-3">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
-              <h5 className="card-title mb-0 fw-bold">
-                {record.title ||
-                  record.book_title ||
-                  record.accession_no ||
-                  record.library_name ||
-                  record.category_name ||
-                  record.author_name ||
-                  record.publisher_name ||
-                  record.policy_name ||
-                  record.circulation_no ||
-                  record.member_name ||
-                  record.reservation_no ||
-                  record.accession_batch_no ||
-                  record.vendor_name ||
-                  record.fine_no ||
-                  `Record #${record.id}`}
-              </h5>
+          <div className="card border-0 shadow-sm mb-3 gv-ledger-card">
+            <div className="gv-ledger-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <div className="d-flex align-items-center gap-3">
+                <div className="gv-ledger-icon-box">
+                  <i className="ti ti-building-bank"></i>
+                </div>
+                <div>
+                  <h5 className="card-title mb-0 fw-bold text-dark">
+                    {record.title ||
+                      record.book_title ||
+                      record.accession_no ||
+                      record.library_name ||
+                      record.category_name ||
+                      record.author_name ||
+                      record.publisher_name ||
+                      record.policy_name ||
+                      record.circulation_no ||
+                      record.member_name ||
+                      record.reservation_no ||
+                      record.accession_batch_no ||
+                      record.vendor_name ||
+                      record.fine_no ||
+                      `Record #${record.id}`}
+                  </h5>
+                </div>
+              </div>
               {entityType === 'circulation' && ['ISSUED', 'OVERDUE'].includes(record.loan_status) && (
                 <button type="button" className="btn btn-sm btn-outline-primary" onClick={handleRenewLoan}>
                   <i className="ti ti-refresh me-1"></i>Renew Loan
@@ -1135,11 +1152,11 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                   { label: 'ISBN-13', value: record.isbn_13 || '-' },
                   { label: 'DDC / Call No.', value: record.ddc_classification || '-' },
                   { label: 'Edition & Year', value: `${record.edition || '-'} (${record.publication_year || '-'})` },
-                  { label: 'Class / Subject', value: `${record.class_name || 'All'} / ${record.subject_name || 'All'}` },
-                  { label: 'Cover Price', value: `₹${record.default_price || 0}` },
+                  { label: 'Class / Subject', value: `${record.class_name || '-'} / ${record.subject_name || '-'}` },
+                  { label: 'Cover Price', value: `₹${record.default_price ?? 0}` },
                   {
                     label: 'Copies (Avail / Total)',
-                    value: `${record.available_copies || 0} Available / ${record.total_copies || 0} Total (${record.issued_copies || 0} Issued)`,
+                    value: `${record.available_copies ?? 0} Available / ${record.total_copies ?? 0} Total (${record.issued_copies ?? 0} Issued)`,
                   },
                 ])}
 
@@ -1152,11 +1169,11 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                   { label: 'Physical Library', value: `${record.library_name} (${record.library_code})` },
                   {
                     label: 'Rack & Shelf',
-                    value: record.rack_code ? `Rack ${record.rack_code} / Shelf ${record.shelf_code}` : 'Unassigned',
+                    value: record.rack_code ? `Rack ${record.rack_code} / Shelf ${record.shelf_code}` : '-',
                   },
                   { label: 'Physical Condition', value: record.copy_condition },
                   { label: 'Availability Status', value: record.availability_status },
-                  { label: 'Purchase Cost', value: `₹${record.cost_price || 0}` },
+                  { label: 'Purchase Cost', value: `₹${record.cost_price ?? 0}` },
                 ])}
 
               {entityType === 'library' &&
@@ -1165,8 +1182,8 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                   { label: 'Library Name', value: record.library_name },
                   { label: 'Location / Floor', value: record.location_details || '-' },
                   { label: 'Librarian In-Charge', value: record.librarian_name?.trim() || '-' },
-                  { label: 'Total Racks / Shelves', value: record.total_racks || 0 },
-                  { label: 'Total Physical Copies', value: record.total_copies || 0 },
+                  { label: 'Total Racks / Shelves', value: record.total_racks ?? 0 },
+                  { label: 'Total Physical Copies', value: record.total_copies ?? 0 },
                 ])}
 
               {entityType === 'rack' &&
@@ -1174,8 +1191,8 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                   { label: 'Campus Library', value: record.library_name },
                   { label: 'Rack Code', value: record.rack_code },
                   { label: 'Shelf Code', value: record.shelf_code },
-                  { label: 'Shelf Capacity', value: `${record.capacity || 100} Books` },
-                  { label: 'Copies Currently Stored', value: record.copies_stored || 0 },
+                  { label: 'Shelf Capacity', value: record.capacity ?? '-' },
+                  { label: 'Copies Currently Stored', value: record.copies_stored ?? 0 },
                 ])}
 
               {entityType === 'category' &&
@@ -1212,9 +1229,9 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                   { label: 'Max Loan Duration', value: `${record.max_loan_days} Days` },
                   { label: 'Max Renewals', value: `${record.max_renewals}x (${record.renewal_days} Days each)` },
                   { label: 'Overdue Fine Rate', value: `₹${record.fine_per_day} / Day` },
-                  { label: 'Overdue Grace Period', value: `${record.overdue_grace_days || 0} Days` },
-                  { label: 'Max Fine Cap', value: record.max_fine_per_book ? `₹${record.max_fine_per_book}` : 'No Cap' },
-                  { label: 'Max Active Reservations', value: record.max_reservations || 2 },
+                  { label: 'Overdue Grace Period', value: `${record.overdue_grace_days ?? 0} Days` },
+                  { label: 'Max Fine Cap', value: record.max_fine_per_book ? `₹${record.max_fine_per_book}` : '-' },
+                  { label: 'Max Active Reservations', value: record.max_reservations ?? '-' },
                 ])}
 
               {entityType === 'circulation' &&
@@ -1226,11 +1243,11 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                   { label: 'Member Role', value: record.member_type },
                   { label: 'Issued Date', value: formatDate(record.issue_date) },
                   { label: 'Due Date', value: formatDate(record.due_date) },
-                  { label: 'Return Date', value: record.return_date ? formatDate(record.return_date) : 'Not Returned Yet' },
+                  { label: 'Return Date', value: record.return_date ? formatDate(record.return_date) : '-' },
                   { label: 'Loan Status', value: record.loan_status },
-                  { label: 'Renewals Used', value: `${record.renewal_count || 0} / ${record.max_renewals || 1}` },
+                  { label: 'Renewals Used', value: `${record.renewal_count ?? 0} / ${record.max_renewals ?? '-'}` },
                   { label: 'Return Condition', value: record.return_condition || '-' },
-                  { label: 'Assessed Fine', value: `₹${record.fine_amount || 0}` },
+                  { label: 'Assessed Fine', value: `₹${record.fine_amount ?? 0}` },
                 ])}
 
               {entityType === 'member' &&
@@ -1240,8 +1257,8 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                   { label: 'Member Role', value: record.member_type },
                   { label: 'Class / Identifier', value: record.class_name ? `Class ${record.class_name}` : record.identifier_info || '-' },
                   { label: 'Borrowing Policy', value: record.policy_name },
-                  { label: 'Active Borrowed Books', value: `${record.active_loans_count || 0} / ${record.max_books_allowed}` },
-                  { label: 'Unpaid Fine Balance', value: `₹${record.unpaid_fine_balance || 0}` },
+                  { label: 'Active Borrowed Books', value: `${record.active_loans_count ?? 0} / ${record.max_books_allowed}` },
+                  { label: 'Unpaid Fine Balance', value: `₹${record.unpaid_fine_balance ?? 0}` },
                   { label: 'Membership Status', value: record.membership_status },
                   { label: 'Joined Date', value: formatDate(record.joined_date) },
                 ])}
@@ -1254,7 +1271,7 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                   { label: 'Member Name & Card', value: `${record.member_name} (${record.library_card_no})` },
                   { label: 'FIFO Queue Position', value: `#${record.queue_position}` },
                   { label: 'Reservation Status', value: record.reservation_status },
-                  { label: 'Allocated Hold Copy', value: record.allocated_accession_no || 'Waiting for next return' },
+                  { label: 'Allocated Hold Copy', value: record.allocated_accession_no || '-' },
                   { label: 'Requested Date', value: formatDate(record.requested_at) },
                   { label: 'Hold Expires At', value: formatDate(record.hold_expires_at) },
                 ])}
@@ -1264,11 +1281,11 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                   { label: 'Accession Batch No.', value: record.accession_batch_no },
                   { label: 'Acquisition Type', value: record.acquisition_type },
                   { label: 'Receiving Library', value: record.library_name },
-                  { label: 'Vendor / Donor', value: record.vendor_name || record.donor_name || 'Direct' },
+                  { label: 'Vendor / Donor', value: record.vendor_name || record.donor_name || '-' },
                   { label: 'Invoice No.', value: record.invoice_no || '-' },
                   { label: 'Order / Received Date', value: formatDate(record.order_date) },
-                  { label: 'Total Cost', value: `₹${record.total_amount || 0}` },
-                  { label: 'Physical Copies Generated', value: `${record.generated_copies_count || 0} Copies` },
+                  { label: 'Total Cost', value: `₹${record.total_amount ?? 0}` },
+                  { label: 'Physical Copies Generated', value: `${record.generated_copies_count ?? 0} Copies` },
                   { label: 'Status', value: record.acq_status },
                 ])}
 
@@ -1354,133 +1371,470 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
           )}
 
           {/* Related Circulation History Table (for Book, Copy, Library, Member) */}
-          {relatedCirculations.length > 0 && (
-            <div className="card border-0 shadow-sm mb-3">
-              <div className="card-header bg-white border-bottom py-3">
-                <h5 className="card-title mb-0 fw-bold">
-                  Borrowing, Return &amp; Fine History ({relatedCirculations.length})
-                </h5>
-              </div>
-              <div className="card-body p-0">
-                <div className="table-responsive">
-                  <table className="table table-hover align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="small text-muted text-uppercase">
-                        <th>Loan No. / Copy</th>
-                        <th>Book Title</th>
-                        <th>Member</th>
-                        <th>Issued Date</th>
-                        <th>Due Date</th>
-                        <th>Returned Date</th>
-                        <th>Status / Fine</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {relatedCirculations.map((c) => (
-                        <tr key={c.id}>
-                          <td>
-                            <span className="fw-bold d-block">{c.circulation_no}</span>
-                            <small className="text-primary">{c.accession_no}</small>
-                          </td>
-                          <td className="fw-semibold">{c.book_title}</td>
-                          <td>
-                            {c.member_name}
-                            <small className="d-block text-muted">{c.library_card_no}</small>
-                          </td>
-                          <td>{formatDate(c.issue_date)}</td>
-                          <td>{formatDate(c.due_date)}</td>
-                          <td>
-                            {c.loan_status === 'LOST_REPORTED' ? (
-                              <span className="badge bg-danger">LOST — Not Returned</span>
-                            ) : c.return_date ? (
-                              formatDate(c.return_date)
-                            ) : (
-                              <span className="badge bg-warning text-dark">Not Returned Yet</span>
-                            )}
-                          </td>
-                          <td>
-                            <span
-                              className={`badge ${
-                                c.loan_status === 'RETURNED'
-                                  ? 'bg-success'
-                                  : c.loan_status === 'LOST_REPORTED' || c.loan_status === 'OVERDUE'
-                                  ? 'bg-danger'
-                                  : 'bg-info'
-                              }`}
-                            >
-                              {c.loan_status}
-                            </span>
-                            {Number(c.fine_amount || 0) > 0 && (
-                              <small className="d-block text-danger fw-bold mt-1">
-                                Fine: ₹{c.fine_amount}
-                              </small>
-                            )}
-                          </td>
-                        </tr>
+          {relatedCirculations.length > 0 && (() => {
+            const q = relCircSearch.trim().toLowerCase();
+            const filteredRelCircs = relatedCirculations.filter((c) => {
+              if (relCircStatus && c.loan_status !== relCircStatus) return false;
+              if (!q) return true;
+              return (
+                String(c.circulation_no || '').toLowerCase().includes(q) ||
+                String(c.accession_no || '').toLowerCase().includes(q) ||
+                String(c.book_title || '').toLowerCase().includes(q) ||
+                String(c.member_name || '').toLowerCase().includes(q) ||
+                String(c.library_card_no || '').toLowerCase().includes(q)
+              );
+            });
+            const totalRelCircs = filteredRelCircs.length;
+            const totalPages = Math.max(1, Math.ceil(totalRelCircs / relCircLimit));
+            const safePage = Math.min(Math.max(1, relCircPage), totalPages);
+            const pagedRelCircs = filteredRelCircs.slice(
+              (safePage - 1) * relCircLimit,
+              safePage * relCircLimit
+            );
+
+            return (
+              <div className="card border-0 shadow-sm mb-3 gv-ledger-card">
+                <div className="gv-ledger-header d-flex flex-wrap align-items-center justify-content-between gap-3">
+                  <div className="d-flex align-items-center gap-2">
+                    <i className="ti ti-arrows-left-right text-primary fs-18"></i>
+                    <h5 className="card-title mb-0 fw-bold text-dark">
+                      Borrowing, Return &amp; Fine History
+                    </h5>
+                    <span className="badge bg-primary rounded-pill px-2 py-1">
+                      {totalRelCircs} Records
+                    </span>
+                  </div>
+                  <div className="d-flex flex-wrap align-items-center gap-2">
+                    <div className="gv-ledger-search-wrap">
+                      <i className="ti ti-search gv-search-icon"></i>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        placeholder="Search loan, copy, book, member..."
+                        value={relCircSearch}
+                        onChange={(e) => {
+                          setRelCircSearch(e.target.value);
+                          setRelCircPage(1);
+                        }}
+                      />
+                      {relCircSearch && (
+                        <button
+                          type="button"
+                          className="gv-ledger-search-clear"
+                          title="Clear search"
+                          onClick={() => {
+                            setRelCircSearch('');
+                            setRelCircPage(1);
+                          }}
+                        >
+                          <i className="ti ti-x"></i>
+                        </button>
+                      )}
+                    </div>
+                    <select
+                      className="form-select form-select-sm gv-ledger-status-select"
+                      value={relCircStatus}
+                      onChange={(e) => {
+                        setRelCircStatus(e.target.value);
+                        setRelCircPage(1);
+                      }}
+                    >
+                      <option value="">All Loan Statuses</option>
+                      {schemaOptions.loanStatuses.map((ls) => (
+                        <option key={ls} value={ls}>
+                          {ls.replace(/_/g, ' ')}
+                        </option>
                       ))}
-                    </tbody>
-                  </table>
+                    </select>
+                  </div>
                 </div>
+                <div className="card-body p-0">
+                  <div className="table-responsive table-scrollable accession-register-table-scroll">
+                    <table className="table table-hover align-middle mb-0 gv-ledger-table">
+                      <thead className="table-light sticky-top">
+                        <tr>
+                          <th>Loan No. / Copy</th>
+                          <th>Book Title</th>
+                          <th>Member</th>
+                          <th>Issued Date</th>
+                          <th>Due Date</th>
+                          <th>Returned Date</th>
+                          <th>Status / Fine</th>
+                          <th className="text-center">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pagedRelCircs.length === 0 ? (
+                          <tr>
+                            <td colSpan="8" className="text-center py-4 text-muted">
+                              No matching borrowing history records found.
+                            </td>
+                          </tr>
+                        ) : (
+                          pagedRelCircs.map((c) => (
+                            <tr key={c.id}>
+                              <td>
+                                <span className="fw-bold text-dark d-block">{c.circulation_no}</span>
+                                <span className="badge bg-primary-transparent text-primary">
+                                  {c.accession_no}
+                                </span>
+                              </td>
+                              <td className="fw-semibold text-dark">{c.book_title}</td>
+                              <td>
+                                <span className="fw-semibold text-dark d-block">{c.member_name}</span>
+                                <small className="text-muted">{c.library_card_no}</small>
+                              </td>
+                              <td>{formatDate(c.issue_date)}</td>
+                              <td>{formatDate(c.due_date)}</td>
+                              <td>
+                                {c.loan_status === 'LOST_REPORTED' ? (
+                                  <span className="badge bg-danger">LOST — Not Returned</span>
+                                ) : c.return_date ? (
+                                  <span className="text-success fw-semibold">
+                                    {formatDate(c.return_date)}
+                                  </span>
+                                ) : (
+                                  <span className="badge bg-warning text-dark">Not Returned Yet</span>
+                                )}
+                              </td>
+                              <td>
+                                <span
+                                  className={`badge ${
+                                    c.loan_status === 'RETURNED'
+                                      ? 'bg-success'
+                                      : c.loan_status === 'LOST_REPORTED' || c.loan_status === 'OVERDUE'
+                                      ? 'bg-danger'
+                                      : 'bg-info'
+                                  }`}
+                                >
+                                  {String(c.loan_status || '').replace(/_/g, ' ')}
+                                </span>
+                                {Number(c.fine_amount || 0) > 0 && (
+                                  <small className="d-block text-danger fw-bold mt-1">
+                                    Fine: ₹{c.fine_amount}
+                                  </small>
+                                )}
+                              </td>
+                              <td className="text-center">
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-icon btn-light border"
+                                  title="View Loan Details"
+                                  onClick={() =>
+                                    navigate(`/admin/library/details/circulation/${encodeParam(c.id)}`)
+                                  }
+                                >
+                                  <i className="ti ti-eye text-primary"></i>
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                {renderPaginationFooter({
+                  total: totalRelCircs,
+                  page: safePage,
+                  limit: relCircLimit,
+                  onPageChange: setRelCircPage,
+                  onLimitChange: setRelCircLimit,
+                  label: 'borrowing records',
+                })}
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Related Physical Copies Table (for Book, Library, Rack) */}
-          {relatedCopies.length > 0 && (
-            <div className="card border-0 shadow-sm mb-3">
-              <div className="card-header bg-white border-bottom py-3">
-                <h5 className="card-title mb-0 fw-bold">
-                  Associated Physical Copies ({relatedCopies.length})
-                </h5>
-              </div>
-              <div className="card-body p-0">
-                <div className="table-responsive">
-                  <table className="table table-hover align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="small text-muted text-uppercase">
-                        <th>Accession / Barcode</th>
-                        <th>Book Title</th>
-                        <th>Library &amp; Rack</th>
-                        <th>Condition</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {relatedCopies.map((cp) => (
-                        <tr key={cp.id}>
-                          <td>
-                            <span className="fw-bold text-primary d-block">{cp.accession_no}</span>
-                            <small className="text-muted">BC: {cp.barcode_code}</small>
-                          </td>
-                          <td className="fw-semibold">{cp.book_title}</td>
-                          <td>
-                            {cp.library_name}
-                            {cp.rack_code ? ` • Rack ${cp.rack_code} / Shelf ${cp.shelf_code}` : ''}
-                          </td>
-                          <td>
-                            <span className="badge bg-light text-dark border">{cp.copy_condition}</span>
-                          </td>
-                          <td>
-                            <span
-                              className={`badge ${
-                                cp.availability_status === 'AVAILABLE'
-                                  ? 'bg-success'
-                                  : cp.availability_status === 'LOST'
-                                  ? 'bg-danger'
-                                  : 'bg-warning text-dark'
-                              }`}
-                            >
-                              {cp.availability_status}
-                            </span>
-                          </td>
-                        </tr>
+          {relatedCopies.length > 0 && (() => {
+            const q = relCopySearch.trim().toLowerCase();
+            const filteredRelCopies = relatedCopies.filter((cp) => {
+              if (relCopyStatus && cp.availability_status !== relCopyStatus) return false;
+              if (!q) return true;
+              return (
+                String(cp.accession_no || '').toLowerCase().includes(q) ||
+                String(cp.barcode_code || '').toLowerCase().includes(q) ||
+                String(cp.book_title || '').toLowerCase().includes(q) ||
+                String(cp.library_name || '').toLowerCase().includes(q) ||
+                String(cp.rack_code || '').toLowerCase().includes(q)
+              );
+            });
+            const totalRelCopies = filteredRelCopies.length;
+            const totalPages = Math.max(1, Math.ceil(totalRelCopies / relCopyLimit));
+            const safePage = Math.min(Math.max(1, relCopyPage), totalPages);
+            const pagedRelCopies = filteredRelCopies.slice(
+              (safePage - 1) * relCopyLimit,
+              safePage * relCopyLimit
+            );
+
+            return (
+              <div className="card border-0 shadow-sm mb-3 gv-ledger-card">
+                <div className="gv-ledger-header d-flex flex-wrap align-items-center justify-content-between gap-3">
+                  <div className="d-flex align-items-center gap-2">
+                    <i className="ti ti-barcode text-primary fs-18"></i>
+                    <h5 className="card-title mb-0 fw-bold text-dark">
+                      Associated Physical Copies
+                    </h5>
+                    <span className="badge bg-primary rounded-pill px-2 py-1">
+                      {totalRelCopies} Copies
+                    </span>
+                  </div>
+                  <div className="d-flex flex-wrap align-items-center gap-2">
+                    <div className="gv-ledger-search-wrap">
+                      <i className="ti ti-search gv-search-icon"></i>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        placeholder="Search accession, barcode, book, rack..."
+                        value={relCopySearch}
+                        onChange={(e) => {
+                          setRelCopySearch(e.target.value);
+                          setRelCopyPage(1);
+                        }}
+                      />
+                      {relCopySearch && (
+                        <button
+                          type="button"
+                          className="gv-ledger-search-clear"
+                          title="Clear search"
+                          onClick={() => {
+                            setRelCopySearch('');
+                            setRelCopyPage(1);
+                          }}
+                        >
+                          <i className="ti ti-x"></i>
+                        </button>
+                      )}
+                    </div>
+                    <select
+                      className="form-select form-select-sm gv-ledger-status-select"
+                      value={relCopyStatus}
+                      onChange={(e) => {
+                        setRelCopyStatus(e.target.value);
+                        setRelCopyPage(1);
+                      }}
+                    >
+                      <option value="">All Copy Statuses</option>
+                      {schemaOptions.availabilityStatuses.map((as) => (
+                        <option key={as} value={as}>
+                          {as.replace(/_/g, ' ')}
+                        </option>
                       ))}
-                    </tbody>
-                  </table>
+                    </select>
+                  </div>
                 </div>
+                <div className="card-body p-0">
+                  <div className="table-responsive table-scrollable accession-register-table-scroll">
+                    <table className="table table-hover align-middle mb-0 gv-ledger-table">
+                      <thead className="table-light sticky-top">
+                        <tr>
+                          <th>Accession / Barcode</th>
+                          <th>Book Title</th>
+                          <th>Library &amp; Rack</th>
+                          <th>Condition</th>
+                          <th>Status</th>
+                          <th className="text-center">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pagedRelCopies.length === 0 ? (
+                          <tr>
+                            <td colSpan="6" className="text-center py-4 text-muted">
+                              No matching physical copies found.
+                            </td>
+                          </tr>
+                        ) : (
+                          pagedRelCopies.map((cp) => (
+                            <tr key={cp.id}>
+                              <td>
+                                <span className="fw-bold text-primary d-block">{cp.accession_no}</span>
+                                <small className="text-muted">BC: {cp.barcode_code}</small>
+                              </td>
+                              <td className="fw-semibold text-dark">{cp.book_title}</td>
+                              <td>
+                                <span className="text-dark">{cp.library_name}</span>
+                                {cp.rack_code ? (
+                                  <small className="d-block text-muted">
+                                    Rack {cp.rack_code} / Shelf {cp.shelf_code}
+                                  </small>
+                                ) : null}
+                              </td>
+                              <td>
+                                <span className="badge bg-light text-dark border">
+                                  {String(cp.copy_condition || '').replace(/_/g, ' ')}
+                                </span>
+                              </td>
+                              <td>
+                                <span
+                                  className={`badge ${
+                                    cp.availability_status === 'AVAILABLE'
+                                      ? 'bg-success'
+                                      : cp.availability_status === 'LOST'
+                                      ? 'bg-danger'
+                                      : 'bg-warning text-dark'
+                                  }`}
+                                >
+                                  {String(cp.availability_status || '').replace(/_/g, ' ')}
+                                </span>
+                              </td>
+                              <td className="text-center">
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-icon btn-light border"
+                                  title="View Copy Details"
+                                  onClick={() =>
+                                    navigate(`/admin/library/details/copy/${encodeParam(cp.id)}`)
+                                  }
+                                >
+                                  <i className="ti ti-eye text-primary"></i>
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                {renderPaginationFooter({
+                  total: totalRelCopies,
+                  page: safePage,
+                  limit: relCopyLimit,
+                  onPageChange: setRelCopyPage,
+                  onLimitChange: setRelCopyLimit,
+                  label: 'physical copies',
+                })}
               </div>
-            </div>
-          )}
+            );
+          })()}
+
+          {/* Related Catalog Books Table (for Category, Author, Publisher) */}
+          {relatedBooks.length > 0 && (() => {
+            const q = relBookSearch.trim().toLowerCase();
+            const filteredRelBooks = relatedBooks.filter((bk) => {
+              if (!q) return true;
+              return (
+                String(bk.title || '').toLowerCase().includes(q) ||
+                String(bk.isbn_13 || '').toLowerCase().includes(q) ||
+                String(bk.category_name || '').toLowerCase().includes(q)
+              );
+            });
+            const totalRelBooks = filteredRelBooks.length;
+            const totalPages = Math.max(1, Math.ceil(totalRelBooks / relBookLimit));
+            const safePage = Math.min(Math.max(1, relBookPage), totalPages);
+            const pagedRelBooks = filteredRelBooks.slice(
+              (safePage - 1) * relBookLimit,
+              safePage * relBookLimit
+            );
+
+            return (
+              <div className="card border-0 shadow-sm mb-3 gv-ledger-card">
+                <div className="gv-ledger-header d-flex flex-wrap align-items-center justify-content-between gap-3">
+                  <div className="d-flex align-items-center gap-2">
+                    <i className="ti ti-books text-primary fs-18"></i>
+                    <h5 className="card-title mb-0 fw-bold text-dark">
+                      Linked Catalog Books
+                    </h5>
+                    <span className="badge bg-primary rounded-pill px-2 py-1">
+                      {totalRelBooks} Titles
+                    </span>
+                  </div>
+                  <div className="gv-ledger-search-wrap">
+                    <i className="ti ti-search gv-search-icon"></i>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="Search title, ISBN, category..."
+                      value={relBookSearch}
+                      onChange={(e) => {
+                        setRelBookSearch(e.target.value);
+                        setRelBookPage(1);
+                      }}
+                    />
+                    {relBookSearch && (
+                      <button
+                        type="button"
+                        className="gv-ledger-search-clear"
+                        title="Clear search"
+                        onClick={() => {
+                          setRelBookSearch('');
+                          setRelBookPage(1);
+                        }}
+                      >
+                        <i className="ti ti-x"></i>
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="card-body p-0">
+                  <div className="table-responsive table-scrollable accession-register-table-scroll">
+                    <table className="table table-hover align-middle mb-0 gv-ledger-table">
+                      <thead className="table-light sticky-top">
+                        <tr>
+                          <th>Book Title</th>
+                          <th>Category / Resource</th>
+                          <th>ISBN-13</th>
+                          <th className="text-center">Copies (Avail / Total)</th>
+                          <th className="text-center">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pagedRelBooks.length === 0 ? (
+                          <tr>
+                            <td colSpan="5" className="text-center py-4 text-muted">
+                              No matching catalog book titles found.
+                            </td>
+                          </tr>
+                        ) : (
+                          pagedRelBooks.map((bk) => (
+                            <tr key={bk.id}>
+                              <td className="fw-semibold text-dark">{bk.title}</td>
+                              <td>
+                                <span className="badge bg-primary-transparent text-primary me-1">
+                                  {bk.category_name}
+                                </span>
+                                <span className="badge bg-light text-dark border">
+                                  {bk.resource_type}
+                                </span>
+                              </td>
+                              <td>{bk.isbn_13 || '-'}</td>
+                              <td className="text-center">
+                                <span className="badge bg-success-transparent text-success fw-bold">
+                                  {bk.available_copies ?? 0} Avail
+                                </span>{' '}
+                                / <span className="fw-semibold">{bk.total_copies ?? 0} Total</span>
+                              </td>
+                              <td className="text-center">
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-icon btn-light border"
+                                  title="View Book Details"
+                                  onClick={() =>
+                                    navigate(`/admin/library/details/book/${encodeParam(bk.id)}`)
+                                  }
+                                >
+                                  <i className="ti ti-eye text-primary"></i>
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                {renderPaginationFooter({
+                  total: totalRelBooks,
+                  page: safePage,
+                  limit: relBookLimit,
+                  onPageChange: setRelBookPage,
+                  onLimitChange: setRelBookLimit,
+                  label: 'catalog books',
+                })}
+              </div>
+            );
+          })()}
         </>
       )}
     </div>

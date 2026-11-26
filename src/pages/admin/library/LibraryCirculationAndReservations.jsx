@@ -17,6 +17,7 @@ import {
   createLibraryReservationApi,
   cancelLibraryReservationApi,
 } from '../../../api/adminLibrary.api';
+import { fetchClassesApi, fetchSectionsApi } from '../../../api/adminAcademic.api';
 import { fetchStudentsApi } from '../../../api/adminStudent.api';
 import { fetchTeachersApi } from '../../../api/adminTeacher.api';
 import { fetchStaffApi } from '../../../api/adminStaff.api';
@@ -61,6 +62,8 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
   const [books, setBooks] = useState([]);
   const [libraries, setLibraries] = useState([]);
   const [policies, setPolicies] = useState([]);
+  const [classes, setClasses] = useState([]);
+  const [sections, setSections] = useState([]);
 
   // SMS Identity lists for member enrollment
   const [students, setStudents] = useState([]);
@@ -90,6 +93,8 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
 
   const [enrollForm, setEnrollForm] = useState({
     member_type: '',
+    class_id: '',
+    section_id: '',
     member_ref_id: '',
     policy_id: '',
     library_card_no: '',
@@ -114,6 +119,8 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
         bkRes,
         libRes,
         polRes,
+        clsRes,
+        secRes,
         stuRes,
         tchRes,
         stfRes,
@@ -126,6 +133,8 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
         fetchLibraryBooksApi(),
         fetchLibrariesApi(),
         fetchLibraryPoliciesApi(),
+        fetchClassesApi().catch(() => ({ data: [] })),
+        fetchSectionsApi().catch(() => ({ data: [] })),
         fetchStudentsApi({ limit: 500 }).catch(() => ({ data: [] })),
         fetchTeachersApi({ limit: 500 }).catch(() => ({ data: [] })),
         fetchStaffApi({ limit: 500 }).catch(() => ({ data: [] })),
@@ -148,6 +157,24 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
       setBooks(Array.isArray(bkRes?.data) ? bkRes.data : []);
       setLibraries(Array.isArray(libRes?.data) ? libRes.data : []);
       setPolicies(Array.isArray(polRes?.data) ? polRes.data : []);
+      setClasses(
+        Array.isArray(clsRes?.data?.classes)
+          ? clsRes.data.classes
+          : Array.isArray(clsRes?.data)
+          ? clsRes.data
+          : Array.isArray(clsRes)
+          ? clsRes
+          : []
+      );
+      setSections(
+        Array.isArray(secRes?.data?.sections)
+          ? secRes.data.sections
+          : Array.isArray(secRes?.data)
+          ? secRes.data
+          : Array.isArray(secRes)
+          ? secRes
+          : []
+      );
 
       const stuList = Array.isArray(stuRes?.data?.students)
         ? stuRes.data.students
@@ -235,7 +262,14 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
         member_type: selectedType,
       });
       toast.success('Library member enrolled.');
-      setEnrollForm({ member_type: '', member_ref_id: '', policy_id: '', library_card_no: '' });
+      setEnrollForm({
+        member_type: '',
+        class_id: '',
+        section_id: '',
+        member_ref_id: '',
+        policy_id: '',
+        library_card_no: '',
+      });
       loadData();
     } catch (err) {
       toast.error(err?.message || 'Failed to enroll library member.');
@@ -566,7 +600,13 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                       required
                       value={currentMemberType}
                       onChange={(e) =>
-                        setEnrollForm({ ...enrollForm, member_type: e.target.value, member_ref_id: '' })
+                        setEnrollForm({
+                          ...enrollForm,
+                          member_type: e.target.value,
+                          class_id: '',
+                          section_id: '',
+                          member_ref_id: '',
+                        })
                       }
                     >
                       {schemaOptions.memberTypes.map((mt) => (
@@ -577,6 +617,70 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                     </select>
                   </div>
 
+                  {currentMemberType === 'STUDENT' && (
+                    <div className="row g-2 mb-2">
+                      <div className="col-6">
+                        <label className="form-label small fw-semibold">
+                          Select Class <span className="text-danger">*</span>
+                        </label>
+                        <select
+                          className="form-select form-select-sm"
+                          required
+                          value={enrollForm.class_id}
+                          onChange={(e) =>
+                            setEnrollForm({
+                              ...enrollForm,
+                              class_id: e.target.value,
+                              section_id: '',
+                              member_ref_id: '',
+                            })
+                          }
+                        >
+                          <option value="">Select Class</option>
+                          {classes.map((cls) => (
+                            <option key={cls.id} value={cls.id}>
+                              {cls.class_name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="col-6">
+                        <label className="form-label small fw-semibold">
+                          Select Section <span className="text-danger">*</span>
+                        </label>
+                        <select
+                          className="form-select form-select-sm"
+                          required
+                          disabled={!enrollForm.class_id}
+                          value={enrollForm.section_id}
+                          onChange={(e) =>
+                            setEnrollForm({
+                              ...enrollForm,
+                              section_id: e.target.value,
+                              member_ref_id: '',
+                            })
+                          }
+                        >
+                          <option value="">
+                            {enrollForm.class_id ? 'Select Section' : 'Select Class First'}
+                          </option>
+                          {Boolean(enrollForm.class_id) &&
+                            sections
+                              .filter(
+                                (sec) =>
+                                  Number(sec.class_id ?? sec.classId ?? sec.class) ===
+                                  Number(enrollForm.class_id)
+                              )
+                              .map((sec) => (
+                                <option key={sec.id} value={sec.id}>
+                                  {sec.section_name}
+                                </option>
+                              ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="mb-2">
                     <label className="form-label small fw-semibold">
                       Select {currentMemberType} <span className="text-danger">*</span>
@@ -584,16 +688,36 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                     <select
                       className="form-select form-select-sm"
                       required
+                      disabled={
+                        currentMemberType === 'STUDENT' &&
+                        (!enrollForm.class_id || !enrollForm.section_id)
+                      }
                       value={enrollForm.member_ref_id}
                       onChange={(e) => setEnrollForm({ ...enrollForm, member_ref_id: e.target.value })}
                     >
-                      <option value="">Select {currentMemberType}</option>
+                      <option value="">
+                        {currentMemberType === 'STUDENT' && !enrollForm.class_id
+                          ? 'Select Class & Section First'
+                          : currentMemberType === 'STUDENT' && !enrollForm.section_id
+                          ? 'Select Section First'
+                          : `Select ${currentMemberType}`}
+                      </option>
                       {currentMemberType === 'STUDENT' &&
-                        students.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.first_name} {s.last_name} ({s.admission_number || `ID #${s.id}`})
-                          </option>
-                        ))}
+                        Boolean(enrollForm.class_id) &&
+                        Boolean(enrollForm.section_id) &&
+                        students
+                          .filter(
+                            (s) =>
+                              Number(s.class ?? s.class_id ?? s.classId) ===
+                                Number(enrollForm.class_id) &&
+                              Number(s.section ?? s.section_id ?? s.sectionId) ===
+                                Number(enrollForm.section_id)
+                          )
+                          .map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.first_name} {s.last_name} ({s.admission_number || `ID #${s.id}`})
+                            </option>
+                          ))}
                       {currentMemberType === 'TEACHER' &&
                         teachers.map((t) => (
                           <option key={t.id} value={t.id}>
