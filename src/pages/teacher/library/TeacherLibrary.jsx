@@ -53,7 +53,9 @@ const TeacherLibrary = () => {
   };
 
   const handleReserveBook = async (book) => {
-    const defaultLibId = data.libraries[0]?.id;
+    const defaultLib =
+      data.libraries.find((l) => Number(l.is_default_library) === 1) || data.libraries[0];
+    const defaultLibId = defaultLib?.id;
     if (!defaultLibId) {
       toast.warning('No campus library configured yet.');
       return;

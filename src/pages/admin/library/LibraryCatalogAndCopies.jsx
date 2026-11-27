@@ -10,6 +10,7 @@ import {
   deleteLibraryPolicyApi,
   fetchLibrariesApi,
   createLibraryApi,
+  updateLibraryApi,
   deleteLibraryApi,
   fetchRacksShelvesApi,
   createRackShelfApi,
@@ -34,7 +35,9 @@ import { fetchClassesApi, fetchSubjectsApi } from '../../../api/adminAcademic.ap
 import { fetchStaffApi } from '../../../api/adminStaff.api';
 import adminFeesApi from '../../../api/adminFees.api';
 import { encodeParam } from '../../../utils/idHelper';
+import { getPaginationRange } from '../../../utils/pagination.util';
 
+const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
 const VALID_CATALOG_TABS = ['taxonomy', 'libraries', 'books', 'copies', 'policies'];
 
 const resolveCatalogTabFromLocation = (pathname, search, fallbackTab = 'taxonomy') => {
@@ -92,6 +95,12 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
   // Search filter
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Pagination state for Libraries & Racks tables
+  const [libPage, setLibPage] = useState(1);
+  const [libLimit, setLibLimit] = useState(5);
+  const [rackPage, setRackPage] = useState(1);
+  const [rackLimit, setRackLimit] = useState(5);
+
   // Forms
   const [bookForm, setBookForm] = useState({
     title: '',
@@ -128,7 +137,10 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     library_name: '',
     location_details: '',
     librarian_user_id: '',
+    seating_capacity: '',
+    is_default_library: false,
   });
+  const [editingLibraryId, setEditingLibraryId] = useState(null);
 
   const [rackForm, setRackForm] = useState({
     library_id: '',
@@ -216,7 +228,13 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
 
       setBooks(Array.isArray(bkRes?.data) ? bkRes.data : []);
       setCopies(Array.isArray(cpRes?.data) ? cpRes.data : []);
-      setLibraries(Array.isArray(libRes?.data) ? libRes.data : []);
+      const loadedLibraries = Array.isArray(libRes?.data) ? libRes.data : [];
+      setLibraries(loadedLibraries);
+      const defaultLib = loadedLibraries.find((l) => Number(l.is_default_library) === 1);
+      if (defaultLib) {
+        setCopyForm((prev) => (prev.library_id ? prev : { ...prev, library_id: String(defaultLib.id) }));
+        setRackForm((prev) => (prev.library_id ? prev : { ...prev, library_id: String(defaultLib.id) }));
+      }
       setRacks(Array.isArray(rkRes?.data) ? rkRes.data : []);
       setCategories(Array.isArray(catRes?.data) ? catRes.data : []);
       setAuthors(Array.isArray(autRes?.data) ? autRes.data : []);
@@ -300,15 +318,56 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     }
   };
 
+  const resetLibraryForm = () => {
+    setEditingLibraryId(null);
+    setLibraryForm({
+      library_code: '',
+      library_name: '',
+      location_details: '',
+      librarian_user_id: '',
+      seating_capacity: '',
+      is_default_library: false,
+    });
+  };
+
+  const handleEditLibraryClick = (lib) => {
+    setEditingLibraryId(lib.id);
+    setLibraryForm({
+      library_code: lib.library_code || '',
+      library_name: lib.library_name || '',
+      location_details: lib.building_floor || lib.location_details || '',
+      librarian_user_id: lib.librarian_user_id ? String(lib.librarian_user_id) : '',
+      seating_capacity:
+        lib.seating_capacity !== undefined && lib.seating_capacity !== null
+          ? String(lib.seating_capacity)
+          : '0',
+      is_default_library: Number(lib.is_default_library) === 1 || lib.is_default_library === true,
+    });
+  };
+
   const handleCreateLibrary = async (e) => {
     e.preventDefault();
     try {
-      await createLibraryApi(libraryForm);
-      toast.success('Physical library created.');
-      setLibraryForm({ library_code: '', library_name: '', location_details: '', librarian_user_id: '' });
+      const payload = {
+        ...libraryForm,
+        building_floor: libraryForm.location_details,
+        seating_capacity:
+          libraryForm.seating_capacity !== ''
+            ? Math.max(0, parseInt(libraryForm.seating_capacity, 10) || 0)
+            : 0,
+        is_default_library: libraryForm.is_default_library ? 1 : 0,
+      };
+      if (editingLibraryId) {
+        await updateLibraryApi(editingLibraryId, payload);
+        toast.success('Physical library updated.');
+      } else {
+        await createLibraryApi(payload);
+        toast.success('Physical library created.');
+      }
+      resetLibraryForm();
       loadData();
     } catch (err) {
-      toast.error(err?.message || 'Failed to create library.');
+      toast.error(err?.message || `Failed to ${editingLibraryId ? 'update' : 'create'} library.`);
     }
   };
 
@@ -395,6 +454,92 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     } catch (err) {
       toast.error(err?.message || 'Failed to update settings.');
     }
+  };
+
+  const renderPaginationFooter = ({ total, page, limit, onPageChange, onLimitChange, label = 'records' }) => {
+    const safeTotal = Number(total) || 0;
+    const totalPages = Math.max(1, Math.ceil(safeTotal / limit));
+    const currentPage = Math.min(Math.max(1, page), totalPages);
+    const startRecord = safeTotal === 0 ? 0 : (currentPage - 1) * limit + 1;
+    const endRecord = Math.min(safeTotal, currentPage * limit);
+    const pageRange = getPaginationRange(currentPage, totalPages);
+
+    return (
+      <div className="gv-pagination-footer">
+        <div className="gv-pagination-info">
+          <span>
+            {safeTotal === 0 ? (
+              `Showing 0 of 0 ${label}`
+            ) : (
+              <>
+                Showing <strong className="text-dark">{startRecord}</strong>–
+                <strong className="text-dark">{endRecord}</strong> of{' '}
+                <strong className="text-dark">{safeTotal}</strong> {label}
+              </>
+            )}
+          </span>
+          <div className="gv-pagination-size-box">
+            <span>Rows:</span>
+            <select
+              className="form-select form-select-sm gv-pagination-size-select"
+              value={limit}
+              onChange={(e) => {
+                onLimitChange(Number(e.target.value));
+                onPageChange(1);
+              }}
+            >
+              {PAGE_SIZE_OPTIONS.map((sz) => (
+                <option key={sz} value={sz}>
+                  {sz}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <nav aria-label="Table pagination">
+          <ul className="gv-pagination-list">
+            <li>
+              <button
+                type="button"
+                className="gv-pagination-btn"
+                disabled={currentPage <= 1}
+                onClick={() => onPageChange(currentPage - 1)}
+              >
+                <i className="ti ti-chevron-left me-1"></i>Prev
+              </button>
+            </li>
+            {pageRange.map((p, idx) =>
+              p === '...' ? (
+                <li key={`ellipsis-${idx}`}>
+                  <span className="px-1 text-muted fw-bold">...</span>
+                </li>
+              ) : (
+                <li key={p}>
+                  <button
+                    type="button"
+                    className={`gv-pagination-btn ${Number(p) === currentPage ? 'active' : ''}`}
+                    onClick={() => onPageChange(Number(p))}
+                  >
+                    {p}
+                  </button>
+                </li>
+              )
+            )}
+            <li>
+              <button
+                type="button"
+                className="gv-pagination-btn"
+                disabled={currentPage >= totalPages}
+                onClick={() => onPageChange(currentPage + 1)}
+              >
+                Next<i className="ti ti-chevron-right ms-1"></i>
+              </button>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    );
   };
 
   return (
@@ -956,207 +1101,469 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
       )}
 
       {/* TAB 3: PHYSICAL LIBRARIES & RACKS/SHELVES */}
-      {activeTab === 'libraries' && (
-        <div className="row g-3">
-          <div className="col-lg-6">
-            <div className="card border-0 shadow-sm mb-3">
-              <div className="card-header bg-white border-bottom py-3">
-                <h5 className="card-title mb-0 fw-bold">Add Campus Library</h5>
-              </div>
-              <div className="card-body">
-                <form onSubmit={handleCreateLibrary} className="row g-2 align-items-end">
-                  <div className="col-md-4">
-                    <label className="form-label small fw-semibold mb-1">
-                      Library Code <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      placeholder="e.g. MAIN-LIB"
-                      required
-                      value={libraryForm.library_code}
-                      onChange={(e) => setLibraryForm({ ...libraryForm, library_code: e.target.value })}
-                    />
-                  </div>
-                  <div className="col-md-8">
-                    <label className="form-label small fw-semibold mb-1">
-                      Library Name <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      placeholder="Library Name"
-                      required
-                      value={libraryForm.library_name}
-                      onChange={(e) => setLibraryForm({ ...libraryForm, library_name: e.target.value })}
-                    />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label small fw-semibold mb-1">Building / Floor Location</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      placeholder="Building / Floor Location"
-                      value={libraryForm.location_details}
-                      onChange={(e) => setLibraryForm({ ...libraryForm, location_details: e.target.value })}
-                    />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label small fw-semibold mb-1">Librarian In-Charge</label>
-                    <select
-                      className="form-select form-select-sm"
-                      value={libraryForm.librarian_user_id}
-                      onChange={(e) => setLibraryForm({ ...libraryForm, librarian_user_id: e.target.value })}
-                    >
-                      <option value="">Librarian In-Charge</option>
-                      {staffList.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.first_name} {u.last_name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="col-md-2">
-                    <button type="submit" className="btn btn-primary btn-sm w-100">
-                      Add
-                    </button>
-                  </div>
-                </form>
-              </div>
-              <div className="table-responsive">
-                <table className="table table-hover align-middle mb-0">
-                  <thead className="table-light">
-                    <tr className="small text-muted text-uppercase">
-                      <th>Code</th>
-                      <th>Library Name</th>
-                      <th>Librarian</th>
-                      <th className="text-center">Copies</th>
-                      <th className="text-end">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {libraries.map((l) => (
-                      <tr key={l.id}>
-                        <td className="fw-bold">{l.library_code}</td>
-                        <td>
-                          {l.library_name}
-                          {l.location_details && <small className="d-block text-muted">{l.location_details}</small>}
-                        </td>
-                        <td className="small">{l.librarian_name?.trim() || '-'}</td>
-                        <td className="text-center">{l.total_copies || 0}</td>
-                        <td className="text-end">
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-primary"
-                            title="View Details"
-                            onClick={() => navigate(`/admin/library/details/library/${encodeParam(l.id)}`)}
-                          >
-                            <i className="ti ti-eye"></i>
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
+      {activeTab === 'libraries' && (() => {
+        const totalLibraries = libraries.length;
+        const libTotalPages = Math.max(1, Math.ceil(totalLibraries / libLimit));
+        const safeLibPage = Math.min(Math.max(1, libPage), libTotalPages);
+        const pagedLibraries = libraries.slice(
+          (safeLibPage - 1) * libLimit,
+          safeLibPage * libLimit
+        );
 
-          <div className="col-lg-6">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white border-bottom py-3">
-                <h5 className="card-title mb-0 fw-bold">Add Rack &amp; Shelf</h5>
-              </div>
-              <div className="card-body">
-                <form onSubmit={handleCreateRack} className="row g-2 align-items-end">
-                  <div className="col-md-4">
-                    <label className="form-label small fw-semibold mb-1">
-                      Library <span className="text-danger">*</span>
-                    </label>
-                    <select
-                      className="form-select form-select-sm"
-                      required
-                      value={rackForm.library_id}
-                      onChange={(e) => setRackForm({ ...rackForm, library_id: e.target.value })}
-                    >
-                      <option value="">Select Library</option>
-                      {libraries.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.library_name}
-                        </option>
-                      ))}
-                    </select>
+        const totalRacks = racks.length;
+        const rackTotalPages = Math.max(1, Math.ceil(totalRacks / rackLimit));
+        const safeRackPage = Math.min(Math.max(1, rackPage), rackTotalPages);
+        const pagedRacks = racks.slice(
+          (safeRackPage - 1) * rackLimit,
+          safeRackPage * rackLimit
+        );
+
+        return (
+          <div className="row g-3 align-items-start">
+            {/* LEFT COLUMN: CAMPUS LIBRARIES */}
+            <div className="col-lg-6">
+              <div className="card border-0 shadow-sm mb-0">
+                <div className="card-header bg-white border-bottom py-2 px-3 d-flex align-items-center justify-content-between">
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="avatar avatar-sm bg-primary-transparent text-primary rounded">
+                      <i className={`ti ${editingLibraryId ? 'ti-edit' : 'ti-building-bank'} fs-16`}></i>
+                    </span>
+                    <div>
+                      <h5 className="card-title mb-0 fw-bold">
+                        {editingLibraryId ? 'Edit Campus Library' : 'Add Campus Library'}
+                      </h5>
+                      <small className="text-muted">
+                        {editingLibraryId
+                          ? `Updating ${libraryForm.library_name || libraryForm.library_code}`
+                          : 'Configure physical library rooms, seating capacity & default branch library'}
+                      </small>
+                    </div>
                   </div>
-                  <div className="col-md-3">
-                    <label className="form-label small fw-semibold mb-1">
-                      Rack Code <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      placeholder="Rack Code"
-                      required
-                      value={rackForm.rack_code}
-                      onChange={(e) => setRackForm({ ...rackForm, rack_code: e.target.value })}
-                    />
-                  </div>
-                  <div className="col-md-3">
-                    <label className="form-label small fw-semibold mb-1">
-                      Shelf Code <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      placeholder="Shelf Code"
-                      required
-                      value={rackForm.shelf_code}
-                      onChange={(e) => setRackForm({ ...rackForm, shelf_code: e.target.value })}
-                    />
-                  </div>
-                  <div className="col-md-2">
-                    <button type="submit" className="btn btn-primary btn-sm w-100">
-                      Add
-                    </button>
-                  </div>
-                </form>
-              </div>
-              <div className="table-responsive">
-                <table className="table table-hover align-middle mb-0">
-                  <thead className="table-light">
-                    <tr className="small text-muted text-uppercase">
-                      <th>Library</th>
-                      <th>Rack / Shelf</th>
-                      <th className="text-center">Copies Stored</th>
-                      <th className="text-end">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {racks.map((r) => (
-                      <tr key={r.id}>
-                        <td>{r.library_name}</td>
-                        <td className="fw-semibold">
-                          Rack {r.rack_code} &bull; Shelf {r.shelf_code}
-                        </td>
-                        <td className="text-center">{r.copies_stored || 0}</td>
-                        <td className="text-end">
+                  <span className="badge bg-primary-transparent text-primary">
+                    {totalLibraries} {totalLibraries === 1 ? 'Library' : 'Libraries'}
+                  </span>
+                </div>
+
+                <div className="card-body py-2 px-3 border-bottom bg-light bg-opacity-50 flex-grow-0">
+                  <form onSubmit={handleCreateLibrary}>
+                    <div className="row g-2">
+                      <div className="col-sm-4">
+                        <label className="form-label small fw-semibold mb-1">
+                          Library Code <span className="text-danger">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm"
+                          placeholder="e.g. MAIN-LIB"
+                          required
+                          value={libraryForm.library_code}
+                          onChange={(e) =>
+                            setLibraryForm({
+                              ...libraryForm,
+                              library_code: e.target.value.toUpperCase(),
+                            })
+                          }
+                        />
+                      </div>
+                      <div className="col-sm-8">
+                        <label className="form-label small fw-semibold mb-1">
+                          Library Name <span className="text-danger">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm"
+                          placeholder="e.g. Central Academic Library"
+                          required
+                          value={libraryForm.library_name}
+                          onChange={(e) =>
+                            setLibraryForm({ ...libraryForm, library_name: e.target.value })
+                          }
+                        />
+                      </div>
+
+                      <div className="col-sm-6">
+                        <label className="form-label small fw-semibold mb-1">
+                          Building / Floor Location
+                        </label>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm"
+                          placeholder="e.g. Main Block - 1st Floor"
+                          value={libraryForm.location_details}
+                          onChange={(e) =>
+                            setLibraryForm({ ...libraryForm, location_details: e.target.value })
+                          }
+                        />
+                      </div>
+                      <div className="col-sm-6">
+                        <label className="form-label small fw-semibold mb-1">
+                          Librarian In-Charge
+                        </label>
+                        <select
+                          className="form-select form-select-sm"
+                          value={libraryForm.librarian_user_id}
+                          onChange={(e) =>
+                            setLibraryForm({ ...libraryForm, librarian_user_id: e.target.value })
+                          }
+                        >
+                          <option value="">Select Librarian (Optional)</option>
+                          {staffList.map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.first_name} {u.last_name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="col-sm-5">
+                        <label className="form-label small fw-semibold mb-1">
+                          Seating Capacity
+                        </label>
+                        <div className="input-group input-group-sm">
+                          <span className="input-group-text bg-white text-muted">
+                            <i className="ti ti-armchair"></i>
+                          </span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            className="form-control form-control-sm"
+                            placeholder="e.g. 60"
+                            value={libraryForm.seating_capacity}
+                            onChange={(e) =>
+                              setLibraryForm({ ...libraryForm, seating_capacity: e.target.value })
+                            }
+                          />
+                          <span className="input-group-text bg-white text-muted small">Seats</span>
+                        </div>
+                      </div>
+
+                      <div className="col-sm-7 d-flex align-items-end">
+                        <label
+                          htmlFor="isDefaultLibraryCheck"
+                          className={`w-100 d-flex align-items-center justify-content-between px-3 rounded border mb-0 ${
+                            libraryForm.is_default_library
+                              ? 'bg-primary-transparent border-primary'
+                              : 'bg-white'
+                          }`}
+                          style={{ minHeight: '31px', cursor: 'pointer' }}
+                        >
+                          <span className="small fw-semibold text-dark d-flex align-items-center gap-1">
+                            <i
+                              className={`ti ti-star${
+                                libraryForm.is_default_library
+                                  ? '-filled text-warning'
+                                  : ' text-muted'
+                              }`}
+                            ></i>
+                            Default Campus Library
+                          </span>
+                          <div className="form-check form-switch mb-0">
+                            <input
+                              type="checkbox"
+                              className="form-check-input"
+                              id="isDefaultLibraryCheck"
+                              role="switch"
+                              checked={Boolean(libraryForm.is_default_library)}
+                              onChange={(e) =>
+                                setLibraryForm({
+                                  ...libraryForm,
+                                  is_default_library: e.target.checked,
+                                })
+                              }
+                            />
+                          </div>
+                        </label>
+                      </div>
+
+                      <div className="col-12 d-flex justify-content-end gap-2 mt-2">
+                        {editingLibraryId && (
                           <button
                             type="button"
-                            className="btn btn-sm btn-outline-primary"
-                            title="View Details"
-                            onClick={() => navigate(`/admin/library/details/rack/${encodeParam(r.id)}`)}
+                            className="btn btn-sm btn-outline-secondary"
+                            onClick={resetLibraryForm}
                           >
-                            <i className="ti ti-eye"></i>
+                            <i className="ti ti-x me-1"></i>Cancel
                           </button>
-                        </td>
+                        )}
+                        <button type="submit" className="btn btn-primary btn-sm px-3">
+                          <i
+                            className={`ti ${
+                              editingLibraryId ? 'ti-device-floppy' : 'ti-plus'
+                            } me-1`}
+                          ></i>
+                          {editingLibraryId ? 'Update Campus Library' : 'Add Campus Library'}
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                </div>
+
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted text-uppercase">
+                        <th>Code</th>
+                        <th>Library &amp; Location</th>
+                        <th>Librarian</th>
+                        <th className="text-center">Seats</th>
+                        <th className="text-center">Copies</th>
+                        <th className="text-end">Action</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {pagedLibraries.length === 0 ? (
+                        <tr>
+                          <td colSpan="6" className="text-center py-4 text-muted">
+                            No campus libraries configured yet. Add your first library above.
+                          </td>
+                        </tr>
+                      ) : (
+                        pagedLibraries.map((l) => {
+                          const isEditingRow = Number(editingLibraryId) === Number(l.id);
+                          const isDefault = Number(l.is_default_library) === 1;
+                          return (
+                            <tr key={l.id} className={isEditingRow ? 'table-primary' : ''}>
+                              <td>
+                                <span className="fw-bold text-dark d-block">{l.library_code}</span>
+                                {isDefault && (
+                                  <span className="badge bg-success-transparent text-success mt-1">
+                                    <i
+                                      className="ti ti-star-filled me-1"
+                                      style={{ fontSize: '10px' }}
+                                    ></i>
+                                    Default
+                                  </span>
+                                )}
+                              </td>
+                              <td>
+                                <span className="fw-semibold text-dark d-block">
+                                  {l.library_name}
+                                </span>
+                                {(l.location_details || l.building_floor) && (
+                                  <small className="d-block text-muted">
+                                    <i className="ti ti-map-pin me-1"></i>
+                                    {l.location_details || l.building_floor}
+                                  </small>
+                                )}
+                              </td>
+                              <td className="small">{l.librarian_name?.trim() || '-'}</td>
+                              <td className="text-center">
+                                <span className="badge bg-light text-dark border">
+                                  <i className="ti ti-armchair me-1 text-muted"></i>
+                                  {l.seating_capacity ?? 0}
+                                </span>
+                              </td>
+                              <td className="text-center">
+                                <span className="badge bg-primary-transparent text-primary fw-semibold">
+                                  {l.total_copies || 0}
+                                </span>
+                              </td>
+                              <td className="text-end">
+                                <div className="d-inline-flex gap-1">
+                                  <button
+                                    type="button"
+                                    className={`btn btn-sm ${
+                                      isEditingRow ? 'btn-primary' : 'btn-outline-secondary'
+                                    }`}
+                                    title="Edit Campus Library"
+                                    onClick={() => handleEditLibraryClick(l)}
+                                  >
+                                    <i className="ti ti-edit"></i>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-primary"
+                                    title="View Library Details"
+                                    onClick={() =>
+                                      navigate(`/admin/library/details/library/${encodeParam(l.id)}`)
+                                    }
+                                  >
+                                    <i className="ti ti-eye"></i>
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {renderPaginationFooter({
+                  total: totalLibraries,
+                  page: safeLibPage,
+                  limit: libLimit,
+                  onPageChange: setLibPage,
+                  onLimitChange: setLibLimit,
+                  label: 'libraries',
+                })}
+              </div>
+            </div>
+
+            {/* RIGHT COLUMN: RACKS & SHELVES */}
+            <div className="col-lg-6">
+              <div className="card border-0 shadow-sm mb-0">
+                <div className="card-header bg-white border-bottom py-2 px-3 d-flex align-items-center justify-content-between">
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="avatar avatar-sm bg-info-transparent text-info rounded">
+                      <i className="ti ti-books fs-16"></i>
+                    </span>
+                    <div>
+                      <h5 className="card-title mb-0 fw-bold">Add Rack &amp; Shelf</h5>
+                      <small className="text-muted">
+                        Organize physical storage racks and shelf capacities inside each library
+                      </small>
+                    </div>
+                  </div>
+                  <span className="badge bg-info-transparent text-info">
+                    {totalRacks} {totalRacks === 1 ? 'Shelf' : 'Shelves'}
+                  </span>
+                </div>
+
+                <div className="card-body py-2 px-3 border-bottom bg-light bg-opacity-50 flex-grow-0">
+                  <form onSubmit={handleCreateRack}>
+                    <div className="row g-2">
+                      <div className="col-sm-6">
+                        <label className="form-label small fw-semibold mb-1">
+                          Campus Library <span className="text-danger">*</span>
+                        </label>
+                        <select
+                          className="form-select form-select-sm"
+                          required
+                          value={rackForm.library_id}
+                          onChange={(e) => setRackForm({ ...rackForm, library_id: e.target.value })}
+                        >
+                          <option value="">Select Library</option>
+                          {libraries.map((l) => (
+                            <option key={l.id} value={l.id}>
+                              {l.library_name} ({l.library_code})
+                              {Number(l.is_default_library) === 1 ? ' ★' : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="col-sm-6">
+                        <label className="form-label small fw-semibold mb-1">
+                          Rack Code <span className="text-danger">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm"
+                          placeholder="e.g. RACK-A1"
+                          required
+                          value={rackForm.rack_code}
+                          onChange={(e) =>
+                            setRackForm({ ...rackForm, rack_code: e.target.value.toUpperCase() })
+                          }
+                        />
+                      </div>
+                      <div className="col-sm-6">
+                        <label className="form-label small fw-semibold mb-1">
+                          Shelf Code <span className="text-danger">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm"
+                          placeholder="e.g. SHELF-01"
+                          required
+                          value={rackForm.shelf_code}
+                          onChange={(e) =>
+                            setRackForm({ ...rackForm, shelf_code: e.target.value.toUpperCase() })
+                          }
+                        />
+                      </div>
+                      <div className="col-sm-6">
+                        <label className="form-label small fw-semibold mb-1">Shelf Capacity</label>
+                        <div className="input-group input-group-sm">
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            className="form-control form-control-sm"
+                            placeholder="e.g. 100"
+                            value={rackForm.capacity}
+                            onChange={(e) => setRackForm({ ...rackForm, capacity: e.target.value })}
+                          />
+                          <span className="input-group-text bg-white text-muted small">Books</span>
+                        </div>
+                      </div>
+                      <div className="col-12 d-flex justify-content-end mt-2">
+                        <button type="submit" className="btn btn-primary btn-sm px-3">
+                          <i className="ti ti-plus me-1"></i>Add Rack &amp; Shelf
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                </div>
+
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted text-uppercase">
+                        <th>Library</th>
+                        <th>Rack / Shelf</th>
+                        <th className="text-center">Copies Stored</th>
+                        <th className="text-end">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pagedRacks.length === 0 ? (
+                        <tr>
+                          <td colSpan="4" className="text-center py-4 text-muted">
+                            No racks or shelves configured yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        pagedRacks.map((r) => (
+                          <tr key={r.id}>
+                            <td>
+                              <span className="fw-medium text-dark">{r.library_name}</span>
+                              {r.library_code && (
+                                <small className="d-block text-muted">{r.library_code}</small>
+                              )}
+                            </td>
+                            <td className="fw-semibold text-dark">
+                              Rack {r.rack_code} &bull; Shelf {r.shelf_code}
+                            </td>
+                            <td className="text-center">
+                              <span className="badge bg-light text-dark border">
+                                {r.copies_stored || 0} / {r.capacity || r.capacity_books || 100}
+                              </span>
+                            </td>
+                            <td className="text-end">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-primary"
+                                title="View Rack Details"
+                                onClick={() =>
+                                  navigate(`/admin/library/details/rack/${encodeParam(r.id)}`)
+                                }
+                              >
+                                <i className="ti ti-eye"></i>
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {renderPaginationFooter({
+                  total: totalRacks,
+                  page: safeRackPage,
+                  limit: rackLimit,
+                  onPageChange: setRackPage,
+                  onLimitChange: setRackLimit,
+                  label: 'racks',
+                })}
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* TAB 4: TAXONOMY (CATEGORIES, AUTHORS, PUBLISHERS) */}
       {activeTab === 'taxonomy' && (

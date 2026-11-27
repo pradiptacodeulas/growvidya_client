@@ -6,6 +6,7 @@ import {
   fetchLibraryBooksApi,
   fetchBookCopiesApi,
   fetchLibrariesApi,
+  updateLibraryApi,
   fetchRacksShelvesApi,
   fetchLibraryCategoriesApi,
   fetchLibraryAuthorsApi,
@@ -24,6 +25,7 @@ import {
   settleOrWaiveLibraryFineApi,
 } from '../../../api/adminLibrary.api';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
+import { fetchStaffApi } from '../../../api/adminStaff.api';
 import { getPaginationRange } from '../../../utils/pagination.util';
 import { exportAuditMemberLedgerToExcel } from '../../../utils/excelExport.util';
 
@@ -91,6 +93,17 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
     return_condition: '',
     damage_fine_amount: '',
     remarks: '',
+  });
+
+  const [staffList, setStaffList] = useState([]);
+  const [editingLibrary, setEditingLibrary] = useState(false);
+  const [libraryEditForm, setLibraryEditForm] = useState({
+    library_code: '',
+    library_name: '',
+    building_floor: '',
+    librarian_user_id: '',
+    seating_capacity: 0,
+    is_default_library: false,
   });
 
   // Audit View Pagination, Search & Filter state (Circulation Ledger)
@@ -272,6 +285,24 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
         found = findMatch(libraries);
         setRelatedCopies(copies.filter((c) => Number(c.library_id) === recordId));
         setRelatedCirculations(circulations.filter((c) => Number(c.library_id) === recordId));
+        if (found) {
+          setLibraryEditForm({
+            library_code: found.library_code || '',
+            library_name: found.library_name || '',
+            building_floor: found.building_floor || found.location_details || '',
+            librarian_user_id: found.librarian_user_id ? String(found.librarian_user_id) : '',
+            seating_capacity: found.seating_capacity ?? 0,
+            is_default_library: Number(found.is_default_library) === 1 || found.is_default_library === true,
+          });
+        }
+        const stfRes = await fetchStaffApi().catch(() => ({ data: [] }));
+        setStaffList(
+          Array.isArray(stfRes?.data)
+            ? stfRes.data
+            : Array.isArray(stfRes?.data?.staff)
+            ? stfRes.data.staff
+            : []
+        );
       } else if (entityType === 'rack') {
         found = findMatch(racks);
         setRelatedCopies(copies.filter((c) => Number(c.rack_shelf_id) === recordId));
@@ -373,6 +404,27 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
       loadDetails();
     } catch (err) {
       toast.error(err?.message || 'Failed to update fine.');
+    }
+  };
+
+  const handleUpdateLibrary = async (e) => {
+    e.preventDefault();
+    if (!record) return;
+    try {
+      await updateLibraryApi(record.id, {
+        ...libraryEditForm,
+        location_details: libraryEditForm.building_floor,
+        seating_capacity:
+          libraryEditForm.seating_capacity !== ''
+            ? Math.max(0, parseInt(libraryEditForm.seating_capacity, 10) || 0)
+            : 0,
+        is_default_library: libraryEditForm.is_default_library ? 1 : 0,
+      });
+      toast.success('Campus library updated successfully.');
+      setEditingLibrary(false);
+      loadDetails();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to update campus library.');
     }
   };
 
@@ -1106,6 +1158,16 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                   </h5>
                 </div>
               </div>
+              {entityType === 'library' && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-primary"
+                  onClick={() => setEditingLibrary((prev) => !prev)}
+                >
+                  <i className={`ti ${editingLibrary ? 'ti-x' : 'ti-edit'} me-1`}></i>
+                  {editingLibrary ? 'Cancel Edit' : 'Edit Campus Library'}
+                </button>
+              )}
               {entityType === 'circulation' && ['ISSUED', 'OVERDUE'].includes(record.loan_status) && (
                 <button type="button" className="btn btn-sm btn-outline-primary" onClick={handleRenewLoan}>
                   <i className="ti ti-refresh me-1"></i>Renew Loan
@@ -1180,8 +1242,13 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                 renderFieldGrid([
                   { label: 'Library Code', value: record.library_code },
                   { label: 'Library Name', value: record.library_name },
-                  { label: 'Location / Floor', value: record.location_details || '-' },
+                  { label: 'Location / Floor', value: record.location_details || record.building_floor || '-' },
                   { label: 'Librarian In-Charge', value: record.librarian_name?.trim() || '-' },
+                  { label: 'Seating Capacity', value: `${record.seating_capacity ?? 0} Seats` },
+                  {
+                    label: 'Default Library',
+                    value: Number(record.is_default_library) === 1 ? 'Yes (Default)' : 'No',
+                  },
                   { label: 'Total Racks / Shelves', value: record.total_racks ?? 0 },
                   { label: 'Total Physical Copies', value: record.total_copies ?? 0 },
                 ])}
@@ -1313,6 +1380,152 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                 ])}
             </div>
           </div>
+
+          {/* Inline Edit Form for Campus Library */}
+          {entityType === 'library' && editingLibrary && (
+            <div className="card border-0 shadow-sm mb-3 gv-ledger-card">
+              <div className="gv-ledger-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div className="d-flex align-items-center gap-2">
+                  <span className="avatar avatar-sm bg-primary-transparent text-primary rounded">
+                    <i className="ti ti-edit fs-16"></i>
+                  </span>
+                  <div>
+                    <h6 className="mb-0 fw-bold text-dark">
+                      Edit Campus Library &mdash; {record.library_name} ({record.library_code})
+                    </h6>
+                    <small className="text-muted">
+                      Update library code, location, librarian in-charge, seating capacity, or default status
+                    </small>
+                  </div>
+                </div>
+              </div>
+              <div className="card-body">
+                <form onSubmit={handleUpdateLibrary} className="row g-3 align-items-end">
+                  <div className="col-md-3">
+                    <label className="form-label small fw-semibold mb-1">
+                      Library Code <span className="text-danger">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      required
+                      value={libraryEditForm.library_code}
+                      onChange={(e) =>
+                        setLibraryEditForm({
+                          ...libraryEditForm,
+                          library_code: e.target.value.toUpperCase(),
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="col-md-5">
+                    <label className="form-label small fw-semibold mb-1">
+                      Library Name <span className="text-danger">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      required
+                      value={libraryEditForm.library_name}
+                      onChange={(e) =>
+                        setLibraryEditForm({ ...libraryEditForm, library_name: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="col-md-4">
+                    <label className="form-label small fw-semibold mb-1">Building / Floor Location</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="e.g. Main Block - 1st Floor"
+                      value={libraryEditForm.building_floor}
+                      onChange={(e) =>
+                        setLibraryEditForm({ ...libraryEditForm, building_floor: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="col-md-4">
+                    <label className="form-label small fw-semibold mb-1">Librarian In-Charge</label>
+                    <select
+                      className="form-select form-select-sm"
+                      value={libraryEditForm.librarian_user_id}
+                      onChange={(e) =>
+                        setLibraryEditForm({ ...libraryEditForm, librarian_user_id: e.target.value })
+                      }
+                    >
+                      <option value="">Select Librarian (Optional)</option>
+                      {staffList.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.first_name} {u.last_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-md-3">
+                    <label className="form-label small fw-semibold mb-1">Seating Capacity</label>
+                    <div className="input-group input-group-sm">
+                      <span className="input-group-text bg-white text-muted">
+                        <i className="ti ti-armchair"></i>
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        className="form-control form-control-sm"
+                        value={libraryEditForm.seating_capacity}
+                        onChange={(e) =>
+                          setLibraryEditForm({ ...libraryEditForm, seating_capacity: e.target.value })
+                        }
+                      />
+                      <span className="input-group-text bg-white text-muted small">Seats</span>
+                    </div>
+                  </div>
+                  <div className="col-md-3">
+                    <label
+                      htmlFor="detailsIsDefaultLibCheck"
+                      className={`w-100 d-flex align-items-center justify-content-between px-3 rounded border mb-0 ${
+                        libraryEditForm.is_default_library
+                          ? 'bg-primary-transparent border-primary'
+                          : 'bg-light'
+                      }`}
+                      style={{ minHeight: '31px', cursor: 'pointer' }}
+                    >
+                      <span className="small fw-semibold text-dark d-flex align-items-center gap-1">
+                        <i
+                          className={`ti ti-star${
+                            libraryEditForm.is_default_library
+                              ? '-filled text-warning'
+                              : ' text-muted'
+                          }`}
+                        ></i>
+                        Default Library
+                      </span>
+                      <div className="form-check form-switch mb-0">
+                        <input
+                          type="checkbox"
+                          className="form-check-input"
+                          id="detailsIsDefaultLibCheck"
+                          role="switch"
+                          checked={Boolean(libraryEditForm.is_default_library)}
+                          onChange={(e) =>
+                            setLibraryEditForm({
+                              ...libraryEditForm,
+                              is_default_library: e.target.checked,
+                            })
+                          }
+                        />
+                      </div>
+                    </label>
+                  </div>
+                  <div className="col-md-2 d-flex gap-2">
+                    <button type="submit" className="btn btn-primary btn-sm w-100">
+                      <i className="ti ti-device-floppy me-1"></i>Save
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
 
           {/* Return Inspection Form when viewing an active Circulation Loan */}
           {entityType === 'circulation' && ['ISSUED', 'OVERDUE'].includes(record.loan_status) && (
