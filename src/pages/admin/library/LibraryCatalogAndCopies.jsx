@@ -17,12 +17,15 @@ import {
   deleteRackShelfApi,
   fetchLibraryCategoriesApi,
   createLibraryCategoryApi,
+  updateLibraryCategoryApi,
   deleteLibraryCategoryApi,
   fetchLibraryAuthorsApi,
   createLibraryAuthorApi,
+  updateLibraryAuthorApi,
   deleteLibraryAuthorApi,
   fetchLibraryPublishersApi,
   createLibraryPublisherApi,
+  updateLibraryPublisherApi,
   deleteLibraryPublisherApi,
   fetchLibraryBooksApi,
   createLibraryBookApi,
@@ -73,6 +76,8 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     resourceTypes: [],
     copyConditions: [],
     availabilityStatuses: [],
+    countries: [],
+    cities: [],
   });
 
   // Database lists
@@ -95,11 +100,23 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
   // Search filter
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Pagination state for Libraries & Racks tables
+  // Pagination state for Catalog tables & lists
   const [libPage, setLibPage] = useState(1);
   const [libLimit, setLibLimit] = useState(5);
   const [rackPage, setRackPage] = useState(1);
   const [rackLimit, setRackLimit] = useState(5);
+  const [catPage, setCatPage] = useState(1);
+  const [catLimit, setCatLimit] = useState(5);
+  const [autPage, setAutPage] = useState(1);
+  const [autLimit, setAutLimit] = useState(5);
+  const [pubPage, setPubPage] = useState(1);
+  const [pubLimit, setPubLimit] = useState(5);
+  const [bookPage, setBookPage] = useState(1);
+  const [bookLimit, setBookLimit] = useState(10);
+  const [copyPage, setCopyPage] = useState(1);
+  const [copyLimit, setCopyLimit] = useState(10);
+  const [polPage, setPolPage] = useState(1);
+  const [polLimit, setPolLimit] = useState(5);
 
   // Forms
   const [bookForm, setBookForm] = useState({
@@ -154,19 +171,23 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     category_code: '',
     category_name: '',
     parent_id: '',
-    ddc_code: '',
+    ddc_prefix: '',
   });
+  const [editingCategoryId, setEditingCategoryId] = useState(null);
 
   const [authorForm, setAuthorForm] = useState({
     author_name: '',
     nationality: '',
   });
+  const [editingAuthorId, setEditingAuthorId] = useState(null);
 
   const [publisherForm, setPublisherForm] = useState({
     publisher_name: '',
+    city: '',
+    website: '',
     contact_email: '',
-    contact_phone: '',
   });
+  const [editingPublisherId, setEditingPublisherId] = useState(null);
 
   const [policyForm, setPolicyForm] = useState({
     policy_name: '',
@@ -224,6 +245,8 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
         resourceTypes: norm(opts.resourceTypes),
         copyConditions: norm(opts.copyConditions),
         availabilityStatuses: norm(opts.availabilityStatuses),
+        countries: Array.isArray(opts.countries) ? opts.countries : [],
+        cities: Array.isArray(opts.cities) ? opts.cities : [],
       });
 
       setBooks(Array.isArray(bkRes?.data) ? bkRes.data : []);
@@ -383,39 +406,152 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     }
   };
 
+  const resetCategoryForm = () => {
+    setEditingCategoryId(null);
+    setCategoryForm({ category_code: '', category_name: '', parent_id: '', ddc_prefix: '' });
+  };
+
+  const handleEditCategoryClick = (cat) => {
+    setEditingCategoryId(cat.id);
+    setCategoryForm({
+      category_code: cat.category_code || '',
+      category_name: cat.category_name || '',
+      parent_id: cat.parent_id ? String(cat.parent_id) : '',
+      ddc_prefix: cat.ddc_prefix || cat.ddc_code || '',
+    });
+  };
+
   const handleCreateCategory = async (e) => {
     e.preventDefault();
     try {
-      await createLibraryCategoryApi(categoryForm);
-      toast.success('Library category created.');
-      setCategoryForm({ category_code: '', category_name: '', parent_id: '', ddc_code: '' });
+      const payload = {
+        ...categoryForm,
+        ddc_code: categoryForm.ddc_prefix,
+      };
+      if (editingCategoryId) {
+        await updateLibraryCategoryApi(editingCategoryId, payload);
+        toast.success('Library category updated.');
+      } else {
+        await createLibraryCategoryApi(payload);
+        toast.success('Library category created.');
+      }
+      resetCategoryForm();
       loadData();
     } catch (err) {
-      toast.error(err?.message || 'Failed to create category.');
+      toast.error(err?.message || `Failed to ${editingCategoryId ? 'update' : 'create'} category.`);
     }
+  };
+
+  const resolveCountryId = (val) => {
+    if (val === undefined || val === null || val === '') return '';
+    const byId = schemaOptions.countries.find((c) => String(c.id) === String(val));
+    if (byId) return String(byId.id);
+    const byName = schemaOptions.countries.find(
+      (c) => String(c.name || c.country_name || '').toLowerCase() === String(val).trim().toLowerCase()
+    );
+    return byName ? String(byName.id) : String(val);
+  };
+
+  const resolveCountryName = (aut) => {
+    if (!aut) return '';
+    if (aut.country_name && isNaN(Number(aut.country_name))) return aut.country_name;
+    const raw = aut.country_id ?? aut.nationality;
+    if (!raw) return '';
+    const match = schemaOptions.countries.find((c) => String(c.id) === String(raw));
+    return match ? match.name || match.country_name : String(raw);
+  };
+
+  const resetAuthorForm = () => {
+    setEditingAuthorId(null);
+    setAuthorForm({ author_name: '', nationality: '' });
+  };
+
+  const handleEditAuthorClick = (aut) => {
+    setEditingAuthorId(aut.id);
+    setAuthorForm({
+      author_name: aut.author_name || '',
+      nationality: resolveCountryId(aut.country_id ?? aut.nationality),
+    });
   };
 
   const handleCreateAuthor = async (e) => {
     e.preventDefault();
     try {
-      await createLibraryAuthorApi(authorForm);
-      toast.success('Author added.');
-      setAuthorForm({ author_name: '', nationality: '' });
+      const payload = {
+        author_name: authorForm.author_name,
+        nationality: authorForm.nationality ? Number(authorForm.nationality) || authorForm.nationality : null,
+      };
+      if (editingAuthorId) {
+        await updateLibraryAuthorApi(editingAuthorId, payload);
+        toast.success('Author updated.');
+      } else {
+        await createLibraryAuthorApi(payload);
+        toast.success('Author added.');
+      }
+      resetAuthorForm();
       loadData();
     } catch (err) {
-      toast.error(err?.message || 'Failed to create author.');
+      toast.error(err?.message || `Failed to ${editingAuthorId ? 'update' : 'create'} author.`);
     }
+  };
+
+  const resolveCityId = (val) => {
+    if (val === undefined || val === null || val === '') return '';
+    const byId = schemaOptions.cities.find((ct) => String(ct.id) === String(val));
+    if (byId) return String(byId.id);
+    const byName = schemaOptions.cities.find(
+      (ct) => String(ct.name || ct.city_name || '').toLowerCase() === String(val).trim().toLowerCase()
+    );
+    return byName ? String(byName.id) : String(val);
+  };
+
+  const resolveCityName = (pub) => {
+    if (!pub) return '';
+    if (pub.city_name && isNaN(Number(pub.city_name))) return pub.city_name;
+    const raw = pub.city_id ?? pub.city;
+    if (!raw) return '';
+    const match = schemaOptions.cities.find((ct) => String(ct.id) === String(raw));
+    return match ? match.name || match.city_name : String(raw);
+  };
+
+  const resetPublisherForm = () => {
+    setEditingPublisherId(null);
+    setPublisherForm({
+      publisher_name: '',
+      city: '',
+      website: '',
+      contact_email: '',
+    });
+  };
+
+  const handleEditPublisherClick = (pub) => {
+    setEditingPublisherId(pub.id);
+    setPublisherForm({
+      publisher_name: pub.publisher_name || '',
+      city: resolveCityId(pub.city_id ?? pub.city),
+      website: pub.website || '',
+      contact_email: pub.contact_email || '',
+    });
   };
 
   const handleCreatePublisher = async (e) => {
     e.preventDefault();
     try {
-      await createLibraryPublisherApi(publisherForm);
-      toast.success('Publisher added.');
-      setPublisherForm({ publisher_name: '', contact_email: '', contact_phone: '' });
+      const payload = {
+        ...publisherForm,
+        city: publisherForm.city ? Number(publisherForm.city) || publisherForm.city : null,
+      };
+      if (editingPublisherId) {
+        await updateLibraryPublisherApi(editingPublisherId, payload);
+        toast.success('Publisher updated.');
+      } else {
+        await createLibraryPublisherApi(payload);
+        toast.success('Publisher added.');
+      }
+      resetPublisherForm();
       loadData();
     } catch (err) {
-      toast.error(err?.message || 'Failed to create publisher.');
+      toast.error(err?.message || `Failed to ${editingPublisherId ? 'update' : 'create'} publisher.`);
     }
   };
 
@@ -456,7 +592,15 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     }
   };
 
-  const renderPaginationFooter = ({ total, page, limit, onPageChange, onLimitChange, label = 'records' }) => {
+  const renderPaginationFooter = ({
+    total,
+    page,
+    limit,
+    onPageChange,
+    onLimitChange,
+    label = 'records',
+    compact = false,
+  }) => {
     const safeTotal = Number(total) || 0;
     const totalPages = Math.max(1, Math.ceil(safeTotal / limit));
     const currentPage = Math.min(Math.max(1, page), totalPages);
@@ -465,11 +609,27 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     const pageRange = getPaginationRange(currentPage, totalPages);
 
     return (
-      <div className="gv-pagination-footer">
-        <div className="gv-pagination-info">
+      <div
+        className="gv-pagination-footer"
+        style={compact ? { padding: '8px 12px', gap: '8px' } : undefined}
+      >
+        <div
+          className="gv-pagination-info"
+          style={compact ? { gap: '8px', fontSize: '12px' } : undefined}
+        >
           <span>
             {safeTotal === 0 ? (
-              `Showing 0 of 0 ${label}`
+              compact ? (
+                `0 ${label}`
+              ) : (
+                `Showing 0 of 0 ${label}`
+              )
+            ) : compact ? (
+              <>
+                <strong className="text-dark">{startRecord}</strong>–
+                <strong className="text-dark">{endRecord}</strong> of{' '}
+                <strong className="text-dark">{safeTotal}</strong>
+              </>
             ) : (
               <>
                 Showing <strong className="text-dark">{startRecord}</strong>–
@@ -478,10 +638,25 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
               </>
             )}
           </span>
-          <div className="gv-pagination-size-box">
-            <span>Rows:</span>
+          <div
+            className="gv-pagination-size-box"
+            style={compact ? { padding: '2px 6px', gap: '4px' } : undefined}
+          >
+            {!compact && <span>Rows:</span>}
             <select
               className="form-select form-select-sm gv-pagination-size-select"
+              title="Rows per page"
+              style={
+                compact
+                  ? {
+                      minWidth: '52px',
+                      height: '24px',
+                      minHeight: '24px',
+                      fontSize: '11.5px',
+                      padding: '1px 22px 1px 6px',
+                    }
+                  : undefined
+              }
               value={limit}
               onChange={(e) => {
                 onLimitChange(Number(e.target.value));
@@ -498,15 +673,18 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
         </div>
 
         <nav aria-label="Table pagination">
-          <ul className="gv-pagination-list">
+          <ul className="gv-pagination-list" style={compact ? { gap: '4px' } : undefined}>
             <li>
               <button
                 type="button"
                 className="gv-pagination-btn"
+                style={compact ? { minWidth: '28px', height: '28px', padding: '0 6px' } : undefined}
                 disabled={currentPage <= 1}
+                title="Previous Page"
                 onClick={() => onPageChange(currentPage - 1)}
               >
-                <i className="ti ti-chevron-left me-1"></i>Prev
+                <i className={`ti ti-chevron-left${compact ? '' : ' me-1'}`}></i>
+                {!compact && 'Prev'}
               </button>
             </li>
             {pageRange.map((p, idx) =>
@@ -519,6 +697,11 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                   <button
                     type="button"
                     className={`gv-pagination-btn ${Number(p) === currentPage ? 'active' : ''}`}
+                    style={
+                      compact
+                        ? { minWidth: '28px', height: '28px', padding: '0 8px', fontSize: '12px' }
+                        : undefined
+                    }
                     onClick={() => onPageChange(Number(p))}
                   >
                     {p}
@@ -530,10 +713,13 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
               <button
                 type="button"
                 className="gv-pagination-btn"
+                style={compact ? { minWidth: '28px', height: '28px', padding: '0 6px' } : undefined}
                 disabled={currentPage >= totalPages}
+                title="Next Page"
                 onClick={() => onPageChange(currentPage + 1)}
               >
-                Next<i className="ti ti-chevron-right ms-1"></i>
+                {!compact && 'Next'}
+                <i className={`ti ti-chevron-right${compact ? '' : ' ms-1'}`}></i>
               </button>
             </li>
           </ul>
@@ -815,84 +1001,104 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
           </div>
 
           <div className="col-lg-8">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white border-bottom py-3">
-                <h5 className="card-title mb-0 fw-bold">Bibliographic Titles ({books.length})</h5>
-              </div>
-              <div className="card-body p-0">
-                <div className="table-responsive">
-                  <table className="table table-hover align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="small text-muted text-uppercase">
-                        <th>Title &amp; Authors</th>
-                        <th>Category / Subject</th>
-                        <th>ISBN / DDC</th>
-                        <th className="text-center">Copies (Avail / Total)</th>
-                        <th className="text-end">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {books.length === 0 ? (
-                        <tr>
-                          <td colSpan="5" className="text-center py-4 text-muted">
-                            No books found in catalog. Add a category and book title on the left.
-                          </td>
-                        </tr>
-                      ) : (
-                        books.map((bk) => (
-                          <tr key={bk.id}>
-                            <td>
-                              <span className="fw-bold text-dark d-block">{bk.title}</span>
-                              <span className="small text-muted">
-                                {bk.authors_list || 'No author linked'}
-                                {bk.publisher_name ? ` • ${bk.publisher_name}` : ''}
-                              </span>
-                            </td>
-                            <td>
-                              <span className="badge bg-primary-transparent text-primary me-1">
-                                {bk.category_name}
-                              </span>
-                              <span className="badge bg-light text-dark border">{bk.resource_type}</span>
-                              {(bk.class_name || bk.subject_name) && (
-                                <small className="d-block text-muted mt-1">
-                                  {bk.class_name ? `Class ${bk.class_name}` : ''}{' '}
-                                  {bk.subject_name ? `• ${bk.subject_name}` : ''}
-                                </small>
-                              )}
-                            </td>
-                            <td className="small">
-                              <div>{bk.isbn_13 || bk.isbn_10 || '-'}</div>
-                              {bk.ddc_classification && (
-                                <span className="text-muted">DDC: {bk.ddc_classification}</span>
-                              )}
-                            </td>
-                            <td className="text-center">
-                              <span className="badge bg-success-transparent text-success fw-bold">
-                                {bk.available_copies || 0} Avail
-                              </span>{' '}
-                              / <span className="fw-semibold">{bk.total_copies || 0} Total</span>
-                              {Number(bk.issued_copies || 0) > 0 && (
-                                <small className="d-block text-warning">{bk.issued_copies} Issued</small>
-                              )}
-                            </td>
-                            <td className="text-end">
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-outline-primary"
-                                title="View Details"
-                                onClick={() => navigate(`/admin/library/details/book/${encodeParam(bk.id)}`)}
-                              >
-                                <i className="ti ti-eye"></i>
-                              </button>
-                            </td>
+            {(() => {
+              const totalBooks = books.length;
+              const bookTotalPages = Math.max(1, Math.ceil(totalBooks / bookLimit));
+              const safeBookPage = Math.min(Math.max(1, bookPage), bookTotalPages);
+              const pagedBooks = books.slice(
+                (safeBookPage - 1) * bookLimit,
+                safeBookPage * bookLimit
+              );
+
+              return (
+                <div className="card border-0 shadow-sm">
+                  <div className="card-header bg-white border-bottom py-3">
+                    <h5 className="card-title mb-0 fw-bold">Bibliographic Titles ({totalBooks})</h5>
+                  </div>
+                  <div className="card-body p-0">
+                    <div className="table-responsive">
+                      <table className="table table-hover align-middle mb-0">
+                        <thead className="table-light">
+                          <tr className="small text-muted text-uppercase">
+                            <th>Title &amp; Authors</th>
+                            <th>Category / Subject</th>
+                            <th>ISBN / DDC</th>
+                            <th className="text-center">Copies (Avail / Total)</th>
+                            <th className="text-end">Action</th>
                           </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
+                        </thead>
+                        <tbody>
+                          {pagedBooks.length === 0 ? (
+                            <tr>
+                              <td colSpan="5" className="text-center py-4 text-muted">
+                                No books found in catalog. Add a category and book title on the left.
+                              </td>
+                            </tr>
+                          ) : (
+                            pagedBooks.map((bk) => (
+                              <tr key={bk.id}>
+                                <td>
+                                  <span className="fw-bold text-dark d-block">{bk.title}</span>
+                                  <span className="small text-muted">
+                                    {bk.authors_list || 'No author linked'}
+                                    {bk.publisher_name ? ` • ${bk.publisher_name}` : ''}
+                                  </span>
+                                </td>
+                                <td>
+                                  <span className="badge bg-primary-transparent text-primary me-1">
+                                    {bk.category_name}
+                                  </span>
+                                  <span className="badge bg-light text-dark border">{bk.resource_type}</span>
+                                  {(bk.class_name || bk.subject_name) && (
+                                    <small className="d-block text-muted mt-1">
+                                      {bk.class_name ? `Class ${bk.class_name}` : ''}{' '}
+                                      {bk.subject_name ? `• ${bk.subject_name}` : ''}
+                                    </small>
+                                  )}
+                                </td>
+                                <td className="small">
+                                  <div>{bk.isbn_13 || bk.isbn_10 || '-'}</div>
+                                  {bk.ddc_classification && (
+                                    <span className="text-muted">DDC: {bk.ddc_classification}</span>
+                                  )}
+                                </td>
+                                <td className="text-center">
+                                  <span className="badge bg-success-transparent text-success fw-bold">
+                                    {bk.available_copies || 0} Avail
+                                  </span>{' '}
+                                  / <span className="fw-semibold">{bk.total_copies || 0} Total</span>
+                                  {Number(bk.issued_copies || 0) > 0 && (
+                                    <small className="d-block text-warning">{bk.issued_copies} Issued</small>
+                                  )}
+                                </td>
+                                <td className="text-end">
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-primary"
+                                    title="View Details"
+                                    onClick={() => navigate(`/admin/library/details/book/${encodeParam(bk.id)}`)}
+                                  >
+                                    <i className="ti ti-eye"></i>
+                                  </button>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  {renderPaginationFooter({
+                    total: totalBooks,
+                    page: safeBookPage,
+                    limit: bookLimit,
+                    onPageChange: setBookPage,
+                    onLimitChange: setBookLimit,
+                    label: 'titles',
+                  })}
                 </div>
-              </div>
-            </div>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -1017,85 +1223,105 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
           </div>
 
           <div className="col-lg-8">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white border-bottom py-3">
-                <h5 className="card-title mb-0 fw-bold">Accession Register ({copies.length} Copies)</h5>
-              </div>
-              <div className="card-body p-0">
-                <div className="table-responsive table-scrollable accession-register-table-scroll">
-                  <table className="table table-hover align-middle mb-0">
-                    <thead className="table-light sticky-top">
-                      <tr className="small text-muted text-uppercase">
-                        <th>Accession / Barcode</th>
-                        <th>Book Title</th>
-                        <th>Library &amp; Rack</th>
-                        <th>Condition</th>
-                        <th>Status</th>
-                        <th className="text-end">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {copies.length === 0 ? (
-                        <tr>
-                          <td colSpan="6" className="text-center py-4 text-muted">
-                            No physical copies accessioned yet.
-                          </td>
-                        </tr>
-                      ) : (
-                        copies.map((cp) => (
-                          <tr key={cp.id}>
-                            <td>
-                              <span className="fw-bold text-primary d-block">{cp.accession_no}</span>
-                              <small className="text-muted">BC: {cp.barcode_code}</small>
-                            </td>
-                            <td>
-                              <span className="fw-semibold text-dark d-block">{cp.book_title}</span>
-                              <small className="text-muted">{cp.category_name}</small>
-                            </td>
-                            <td className="small">
-                              <span className="fw-medium d-block">{cp.library_name}</span>
-                              {cp.rack_code && (
-                                <span className="text-muted">
-                                  Rack {cp.rack_code} / Shelf {cp.shelf_code}
-                                </span>
-                              )}
-                            </td>
-                            <td>
-                              <span className="badge bg-light text-dark border">{cp.copy_condition}</span>
-                            </td>
-                            <td>
-                              <span
-                                className={`badge ${
-                                  cp.availability_status === 'AVAILABLE'
-                                    ? 'bg-success'
-                                    : cp.availability_status === 'ISSUED'
-                                    ? 'bg-warning text-dark'
-                                    : cp.availability_status === 'RESERVED_HOLD'
-                                    ? 'bg-info'
-                                    : 'bg-danger'
-                                }`}
-                              >
-                                {cp.availability_status}
-                              </span>
-                            </td>
-                            <td className="text-end">
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-outline-primary"
-                                title="View Details"
-                                onClick={() => navigate(`/admin/library/details/copy/${encodeParam(cp.id)}`)}
-                              >
-                                <i className="ti ti-eye"></i>
-                              </button>
-                            </td>
+            {(() => {
+              const totalCopies = copies.length;
+              const copyTotalPages = Math.max(1, Math.ceil(totalCopies / copyLimit));
+              const safeCopyPage = Math.min(Math.max(1, copyPage), copyTotalPages);
+              const pagedCopies = copies.slice(
+                (safeCopyPage - 1) * copyLimit,
+                safeCopyPage * copyLimit
+              );
+
+              return (
+                <div className="card border-0 shadow-sm">
+                  <div className="card-header bg-white border-bottom py-3">
+                    <h5 className="card-title mb-0 fw-bold">Accession Register ({totalCopies} Copies)</h5>
+                  </div>
+                  <div className="card-body p-0">
+                    <div className="table-responsive table-scrollable accession-register-table-scroll">
+                      <table className="table table-hover align-middle mb-0">
+                        <thead className="table-light sticky-top">
+                          <tr className="small text-muted text-uppercase">
+                            <th>Accession / Barcode</th>
+                            <th>Book Title</th>
+                            <th>Library &amp; Rack</th>
+                            <th>Condition</th>
+                            <th>Status</th>
+                            <th className="text-end">Action</th>
                           </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
+                        </thead>
+                        <tbody>
+                          {pagedCopies.length === 0 ? (
+                            <tr>
+                              <td colSpan="6" className="text-center py-4 text-muted">
+                                No physical copies accessioned yet.
+                              </td>
+                            </tr>
+                          ) : (
+                            pagedCopies.map((cp) => (
+                              <tr key={cp.id}>
+                                <td>
+                                  <span className="fw-bold text-primary d-block">{cp.accession_no}</span>
+                                  <small className="text-muted">BC: {cp.barcode_code}</small>
+                                </td>
+                                <td>
+                                  <span className="fw-semibold text-dark d-block">{cp.book_title}</span>
+                                  <small className="text-muted">{cp.category_name}</small>
+                                </td>
+                                <td className="small">
+                                  <span className="fw-medium d-block">{cp.library_name}</span>
+                                  {cp.rack_code && (
+                                    <span className="text-muted">
+                                      Rack {cp.rack_code} / Shelf {cp.shelf_code}
+                                    </span>
+                                  )}
+                                </td>
+                                <td>
+                                  <span className="badge bg-light text-dark border">{cp.copy_condition}</span>
+                                </td>
+                                <td>
+                                  <span
+                                    className={`badge ${
+                                      cp.availability_status === 'AVAILABLE'
+                                        ? 'bg-success'
+                                        : cp.availability_status === 'ISSUED'
+                                        ? 'bg-warning text-dark'
+                                        : cp.availability_status === 'RESERVED_HOLD'
+                                        ? 'bg-info'
+                                        : 'bg-danger'
+                                    }`}
+                                  >
+                                    {cp.availability_status}
+                                  </span>
+                                </td>
+                                <td className="text-end">
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-primary"
+                                    title="View Details"
+                                    onClick={() => navigate(`/admin/library/details/copy/${encodeParam(cp.id)}`)}
+                                  >
+                                    <i className="ti ti-eye"></i>
+                                  </button>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  {renderPaginationFooter({
+                    total: totalCopies,
+                    page: safeCopyPage,
+                    limit: copyLimit,
+                    onPageChange: setCopyPage,
+                    onLimitChange: setCopyLimit,
+                    label: 'copies',
+                  })}
                 </div>
-              </div>
-            </div>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -1557,163 +1783,524 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
       })()}
 
       {/* TAB 4: TAXONOMY (CATEGORIES, AUTHORS, PUBLISHERS) */}
-      {activeTab === 'taxonomy' && (
-        <div className="row g-3">
-          {/* Categories */}
-          <div className="col-lg-4">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white border-bottom py-3">
-                <h5 className="card-title mb-0 fw-bold">Book Categories ({categories.length})</h5>
-              </div>
-              <div className="card-body">
-                <form onSubmit={handleCreateCategory} className="row g-2 mb-3 align-items-end">
-                  <div className="col-4">
-                    <label className="form-label small fw-semibold mb-1">
-                      Code <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      placeholder="Code"
-                      required
-                      value={categoryForm.category_code}
-                      onChange={(e) => setCategoryForm({ ...categoryForm, category_code: e.target.value })}
-                    />
-                  </div>
-                  <div className="col-5">
-                    <label className="form-label small fw-semibold mb-1">
-                      Category Name <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      placeholder="Category Name"
-                      required
-                      value={categoryForm.category_name}
-                      onChange={(e) => setCategoryForm({ ...categoryForm, category_name: e.target.value })}
-                    />
-                  </div>
-                  <div className="col-3">
-                    <button type="submit" className="btn btn-primary btn-sm w-100">
-                      Add
-                    </button>
-                  </div>
-                </form>
-                <ul className="list-group list-group-flush">
-                  {categories.map((c) => (
-                    <li key={c.id} className="list-group-item d-flex justify-content-between align-items-center px-0">
-                      <div>
-                        <span className="fw-semibold">{c.category_name}</span>{' '}
-                        <span className="badge bg-light text-dark border">{c.category_code}</span>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-primary py-0 px-2"
-                        title="View Details"
-                        onClick={() => navigate(`/admin/library/details/category/${encodeParam(c.id)}`)}
-                      >
-                        <i className="ti ti-eye"></i>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
+      {activeTab === 'taxonomy' && (() => {
+        const totalCats = categories.length;
+        const catTotalPages = Math.max(1, Math.ceil(totalCats / catLimit));
+        const safeCatPage = Math.min(Math.max(1, catPage), catTotalPages);
+        const pagedCategories = categories.slice(
+          (safeCatPage - 1) * catLimit,
+          safeCatPage * catLimit
+        );
 
-          {/* Authors */}
-          <div className="col-lg-4">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white border-bottom py-3">
-                <h5 className="card-title mb-0 fw-bold">Authors ({authors.length})</h5>
-              </div>
-              <div className="card-body">
-                <form onSubmit={handleCreateAuthor} className="row g-2 mb-3 align-items-end">
-                  <div className="col-9">
-                    <label className="form-label small fw-semibold mb-1">
-                      Author Full Name <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      placeholder="Author Full Name"
-                      required
-                      value={authorForm.author_name}
-                      onChange={(e) => setAuthorForm({ ...authorForm, author_name: e.target.value })}
-                    />
-                  </div>
-                  <div className="col-3">
-                    <button type="submit" className="btn btn-primary btn-sm w-100">
-                      Add
-                    </button>
-                  </div>
-                </form>
-                <ul className="list-group list-group-flush">
-                  {authors.map((a) => (
-                    <li key={a.id} className="list-group-item d-flex justify-content-between align-items-center px-0">
-                      <span>{a.author_name}</span>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-primary py-0 px-2"
-                        title="View Details"
-                        onClick={() => navigate(`/admin/library/details/author/${encodeParam(a.id)}`)}
-                      >
-                        <i className="ti ti-eye"></i>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
+        const totalAuts = authors.length;
+        const autTotalPages = Math.max(1, Math.ceil(totalAuts / autLimit));
+        const safeAutPage = Math.min(Math.max(1, autPage), autTotalPages);
+        const pagedAuthors = authors.slice(
+          (safeAutPage - 1) * autLimit,
+          safeAutPage * autLimit
+        );
 
-          {/* Publishers */}
-          <div className="col-lg-4">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white border-bottom py-3">
-                <h5 className="card-title mb-0 fw-bold">Publishers ({publishers.length})</h5>
-              </div>
-              <div className="card-body">
-                <form onSubmit={handleCreatePublisher} className="row g-2 mb-3 align-items-end">
-                  <div className="col-9">
-                    <label className="form-label small fw-semibold mb-1">
-                      Publisher Name <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      placeholder="Publisher Name"
-                      required
-                      value={publisherForm.publisher_name}
-                      onChange={(e) => setPublisherForm({ ...publisherForm, publisher_name: e.target.value })}
-                    />
+        const totalPubs = publishers.length;
+        const pubTotalPages = Math.max(1, Math.ceil(totalPubs / pubLimit));
+        const safePubPage = Math.min(Math.max(1, pubPage), pubTotalPages);
+        const pagedPublishers = publishers.slice(
+          (safePubPage - 1) * pubLimit,
+          safePubPage * pubLimit
+        );
+
+        return (
+          <div className="row g-3 align-items-start">
+            {/* Categories */}
+            <div className="col-lg-4">
+              <div className="card border-0 shadow-sm mb-0">
+                <div className="card-header bg-white border-bottom py-2 px-3 d-flex align-items-center justify-content-between">
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="avatar avatar-sm bg-primary-transparent text-primary rounded">
+                      <i className={`ti ${editingCategoryId ? 'ti-edit' : 'ti-category'} fs-16`}></i>
+                    </span>
+                    <h5 className="card-title mb-0 fw-bold">
+                      {editingCategoryId ? 'Edit Book Category' : `Book Categories (${totalCats})`}
+                    </h5>
                   </div>
-                  <div className="col-3">
-                    <button type="submit" className="btn btn-primary btn-sm w-100">
-                      Add
+                  {editingCategoryId && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary py-0 px-2"
+                      onClick={resetCategoryForm}
+                    >
+                      Cancel
                     </button>
-                  </div>
-                </form>
-                <ul className="list-group list-group-flush">
-                  {publishers.map((p) => (
-                    <li key={p.id} className="list-group-item d-flex justify-content-between align-items-center px-0">
-                      <span>{p.publisher_name}</span>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-primary py-0 px-2"
-                        title="View Details"
-                        onClick={() => navigate(`/admin/library/details/publisher/${encodeParam(p.id)}`)}
-                      >
-                        <i className="ti ti-eye"></i>
+                  )}
+                </div>
+                <div className="card-body py-2 px-3 border-bottom bg-light bg-opacity-50 flex-grow-0">
+                  <form onSubmit={handleCreateCategory} className="row g-2 align-items-end">
+                    <div className="col-4">
+                      <label className="form-label small fw-semibold mb-1">
+                        Code <span className="text-danger">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        placeholder="e.g. SCI"
+                        required
+                        value={categoryForm.category_code}
+                        onChange={(e) =>
+                          setCategoryForm({
+                            ...categoryForm,
+                            category_code: e.target.value.toUpperCase(),
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="col-8">
+                      <label className="form-label small fw-semibold mb-1">
+                        Category Name <span className="text-danger">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        placeholder="Category Name"
+                        required
+                        value={categoryForm.category_name}
+                        onChange={(e) =>
+                          setCategoryForm({ ...categoryForm, category_name: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="col-8">
+                      <label className="form-label small fw-semibold mb-1">DDC Prefix</label>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        placeholder="e.g. 500 or 820"
+                        value={categoryForm.ddc_prefix}
+                        onChange={(e) =>
+                          setCategoryForm({ ...categoryForm, ddc_prefix: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="col-4">
+                      <button type="submit" className="btn btn-primary btn-sm w-100">
+                        <i className={`ti ${editingCategoryId ? 'ti-device-floppy' : 'ti-plus'} me-1`}></i>
+                        {editingCategoryId ? 'Update' : 'Add'}
                       </button>
-                    </li>
-                  ))}
-                </ul>
+                    </div>
+                  </form>
+                </div>
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted text-uppercase">
+                        <th>Category &amp; Code</th>
+                        <th className="text-center">DDC</th>
+                        <th className="text-end">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pagedCategories.length === 0 ? (
+                        <tr>
+                          <td colSpan="3" className="text-center py-4 text-muted">
+                            No categories configured yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        pagedCategories.map((c) => {
+                          const ddcVal = c.ddc_prefix || c.ddc_code;
+                          const isEditingCat = Number(editingCategoryId) === Number(c.id);
+                          return (
+                            <tr key={c.id} className={isEditingCat ? 'table-primary' : ''}>
+                              <td>
+                                <span className="fw-semibold text-dark d-block">
+                                  {c.category_name}
+                                </span>
+                                <span className="badge bg-light text-dark border mt-1">
+                                  {c.category_code}
+                                </span>
+                              </td>
+                              <td className="text-center">
+                                {ddcVal ? (
+                                  <span className="badge bg-info-transparent text-info">
+                                    {ddcVal}
+                                  </span>
+                                ) : (
+                                  <span className="text-muted small">-</span>
+                                )}
+                              </td>
+                              <td className="text-end">
+                                <div className="d-inline-flex gap-1">
+                                  <button
+                                    type="button"
+                                    className={`btn btn-sm py-0 px-2 ${
+                                      isEditingCat ? 'btn-primary' : 'btn-outline-secondary'
+                                    }`}
+                                    title="Edit Category"
+                                    onClick={() => handleEditCategoryClick(c)}
+                                  >
+                                    <i className="ti ti-edit"></i>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-primary py-0 px-2"
+                                    title="View Details"
+                                    onClick={() =>
+                                      navigate(`/admin/library/details/category/${encodeParam(c.id)}`)
+                                    }
+                                  >
+                                    <i className="ti ti-eye"></i>
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                {renderPaginationFooter({
+                  total: totalCats,
+                  page: safeCatPage,
+                  limit: catLimit,
+                  onPageChange: setCatPage,
+                  onLimitChange: setCatLimit,
+                  label: 'categories',
+                  compact: true,
+                })}
+              </div>
+            </div>
+
+            {/* Authors */}
+            <div className="col-lg-4">
+              <div className="card border-0 shadow-sm mb-0">
+                <div className="card-header bg-white border-bottom py-2 px-3 d-flex align-items-center justify-content-between">
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="avatar avatar-sm bg-info-transparent text-info rounded">
+                      <i className={`ti ${editingAuthorId ? 'ti-edit' : 'ti-user-edit'} fs-16`}></i>
+                    </span>
+                    <h5 className="card-title mb-0 fw-bold">
+                      {editingAuthorId ? 'Edit Author' : `Authors (${totalAuts})`}
+                    </h5>
+                  </div>
+                  {editingAuthorId && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary py-0 px-2"
+                      onClick={resetAuthorForm}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+                <div className="card-body py-2 px-3 border-bottom bg-light bg-opacity-50 flex-grow-0">
+                  <form onSubmit={handleCreateAuthor} className="row g-2 align-items-end">
+                    <div className="col-12">
+                      <label className="form-label small fw-semibold mb-1">
+                        Author Full Name <span className="text-danger">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        placeholder="e.g. Dr. H.C. Verma"
+                        required
+                        value={authorForm.author_name}
+                        onChange={(e) =>
+                          setAuthorForm({ ...authorForm, author_name: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="col-8">
+                      <label className="form-label small fw-semibold mb-1">Country / Nationality</label>
+                      <select
+                        className="form-select form-select-sm"
+                        value={authorForm.nationality}
+                        onChange={(e) =>
+                          setAuthorForm({ ...authorForm, nationality: e.target.value })
+                        }
+                      >
+                        <option value="">Select Country</option>
+                        {schemaOptions.countries.map((c) => {
+                          const cName = c.name || c.country_name;
+                          return (
+                            <option key={c.id} value={String(c.id)}>
+                              {cName}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                    <div className="col-4">
+                      <button type="submit" className="btn btn-primary btn-sm w-100">
+                        <i className={`ti ${editingAuthorId ? 'ti-device-floppy' : 'ti-plus'} me-1`}></i>
+                        {editingAuthorId ? 'Update' : 'Add'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted text-uppercase">
+                        <th>Author &amp; Country</th>
+                        <th className="text-center">Books</th>
+                        <th className="text-end">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pagedAuthors.length === 0 ? (
+                        <tr>
+                          <td colSpan="3" className="text-center py-4 text-muted">
+                            No authors added yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        pagedAuthors.map((a) => {
+                          const isEditingAut = Number(editingAuthorId) === Number(a.id);
+                          const countryLabel = resolveCountryName(a);
+                          return (
+                            <tr key={a.id} className={isEditingAut ? 'table-primary' : ''}>
+                              <td>
+                                <span className="fw-semibold text-dark d-block">
+                                  {a.author_name}
+                                </span>
+                                {countryLabel && (
+                                  <span className="badge bg-light text-dark border mt-1">
+                                    <i className="ti ti-world me-1 text-muted"></i>
+                                    {countryLabel}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="text-center">
+                                <span className="badge bg-light text-dark border">
+                                  {a.books_count ?? 0}
+                                </span>
+                              </td>
+                              <td className="text-end">
+                                <div className="d-inline-flex gap-1">
+                                  <button
+                                    type="button"
+                                    className={`btn btn-sm py-0 px-2 ${
+                                      isEditingAut ? 'btn-primary' : 'btn-outline-secondary'
+                                    }`}
+                                    title="Edit Author"
+                                    onClick={() => handleEditAuthorClick(a)}
+                                  >
+                                    <i className="ti ti-edit"></i>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-primary py-0 px-2"
+                                    title="View Details"
+                                    onClick={() =>
+                                      navigate(`/admin/library/details/author/${encodeParam(a.id)}`)
+                                    }
+                                  >
+                                    <i className="ti ti-eye"></i>
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                {renderPaginationFooter({
+                  total: totalAuts,
+                  page: safeAutPage,
+                  limit: autLimit,
+                  onPageChange: setAutPage,
+                  onLimitChange: setAutLimit,
+                  label: 'authors',
+                  compact: true,
+                })}
+              </div>
+            </div>
+
+            {/* Publishers */}
+            <div className="col-lg-4">
+              <div className="card border-0 shadow-sm mb-0">
+                <div className="card-header bg-white border-bottom py-2 px-3 d-flex align-items-center justify-content-between">
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="avatar avatar-sm bg-success-transparent text-success rounded">
+                      <i className={`ti ${editingPublisherId ? 'ti-edit' : 'ti-building'} fs-16`}></i>
+                    </span>
+                    <h5 className="card-title mb-0 fw-bold">
+                      {editingPublisherId ? 'Edit Publisher' : `Publishers (${totalPubs})`}
+                    </h5>
+                  </div>
+                  {editingPublisherId && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary py-0 px-2"
+                      onClick={resetPublisherForm}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+                <div className="card-body py-2 px-3 border-bottom bg-light bg-opacity-50 flex-grow-0">
+                  <form onSubmit={handleCreatePublisher} className="row g-2 align-items-end">
+                    <div className="col-7">
+                      <label className="form-label small fw-semibold mb-1">
+                        Publisher Name <span className="text-danger">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        placeholder="Publisher Name"
+                        required
+                        value={publisherForm.publisher_name}
+                        onChange={(e) =>
+                          setPublisherForm({ ...publisherForm, publisher_name: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="col-5">
+                      <label className="form-label small fw-semibold mb-1">City</label>
+                      <select
+                        className="form-select form-select-sm"
+                        value={publisherForm.city}
+                        onChange={(e) =>
+                          setPublisherForm({ ...publisherForm, city: e.target.value })
+                        }
+                      >
+                        <option value="">Select City</option>
+                        {schemaOptions.cities.map((ct) => {
+                          const ctName = ct.name || ct.city_name;
+                          return (
+                            <option key={ct.id} value={String(ct.id)}>
+                              {ctName}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label small fw-semibold mb-1">Contact Email</label>
+                      <input
+                        type="email"
+                        className="form-control form-control-sm"
+                        placeholder="Contact Email"
+                        value={publisherForm.contact_email}
+                        onChange={(e) =>
+                          setPublisherForm({ ...publisherForm, contact_email: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label small fw-semibold mb-1">Website</label>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        placeholder="Website URL"
+                        value={publisherForm.website}
+                        onChange={(e) =>
+                          setPublisherForm({ ...publisherForm, website: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="col-12 d-flex justify-content-end mt-2">
+                      <button type="submit" className="btn btn-primary btn-sm px-3">
+                        <i className={`ti ${editingPublisherId ? 'ti-device-floppy' : 'ti-plus'} me-1`}></i>
+                        {editingPublisherId ? 'Update' : 'Add'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted text-uppercase">
+                        <th>Publisher &amp; Details</th>
+                        <th className="text-center">Books</th>
+                        <th className="text-end">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pagedPublishers.length === 0 ? (
+                        <tr>
+                          <td colSpan="3" className="text-center py-4 text-muted">
+                            No publishers added yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        pagedPublishers.map((p) => {
+                          const isEditingPub = Number(editingPublisherId) === Number(p.id);
+                          const cityLabel = resolveCityName(p);
+                          return (
+                            <tr key={p.id} className={isEditingPub ? 'table-primary' : ''}>
+                              <td>
+                                <span className="fw-semibold text-dark d-block">
+                                  {p.publisher_name}
+                                </span>
+                                {(cityLabel || p.contact_email || p.website) && (
+                                  <div className="d-flex flex-wrap align-items-center gap-1 mt-1">
+                                    {cityLabel && (
+                                      <span className="badge bg-light text-dark border">
+                                        <i className="ti ti-map-pin me-1 text-muted"></i>
+                                        {cityLabel}
+                                      </span>
+                                    )}
+                                    {p.contact_email && (
+                                      <span className="badge bg-light text-muted border">
+                                        <i className="ti ti-mail me-1"></i>
+                                        {p.contact_email}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="text-center">
+                                <span className="badge bg-light text-dark border">
+                                  {p.books_count ?? 0}
+                                </span>
+                              </td>
+                              <td className="text-end">
+                                <div className="d-inline-flex gap-1">
+                                  <button
+                                    type="button"
+                                    className={`btn btn-sm py-0 px-2 ${
+                                      isEditingPub ? 'btn-primary' : 'btn-outline-secondary'
+                                    }`}
+                                    title="Edit Publisher"
+                                    onClick={() => handleEditPublisherClick(p)}
+                                  >
+                                    <i className="ti ti-edit"></i>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-primary py-0 px-2"
+                                    title="View Details"
+                                    onClick={() =>
+                                      navigate(`/admin/library/details/publisher/${encodeParam(p.id)}`)
+                                    }
+                                  >
+                                    <i className="ti ti-eye"></i>
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                {renderPaginationFooter({
+                  total: totalPubs,
+                  page: safePubPage,
+                  limit: pubLimit,
+                  onPageChange: setPubPage,
+                  onLimitChange: setPubLimit,
+                  label: 'publishers',
+                  compact: true,
+                })}
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* TAB 5: BORROWING POLICIES & TENANT GOVERNANCE */}
       {activeTab === 'policies' && (
@@ -1723,8 +2310,8 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
               <div className="card-header bg-white border-bottom py-3">
                 <h5 className="card-title mb-0 fw-bold">Role-Based Borrowing &amp; Fine Policies</h5>
               </div>
-              <div className="card-body">
-                <form onSubmit={handleCreatePolicy} className="row g-2 mb-3">
+              <div className="card-body border-bottom bg-light bg-opacity-50 flex-grow-0">
+                <form onSubmit={handleCreatePolicy} className="row g-2">
                   <div className="col-md-4">
                     <label className="form-label small fw-semibold">
                       Policy Name <span className="text-danger">*</span>
@@ -1806,49 +2393,71 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                     </button>
                   </div>
                 </form>
-
-                <div className="table-responsive">
-                  <table className="table table-hover align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="small text-muted text-uppercase">
-                        <th>Policy</th>
-                        <th>Role</th>
-                        <th>Quota / Days</th>
-                        <th>Renewals</th>
-                        <th>Fine / Day</th>
-                        <th className="text-end">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {policies.map((p) => (
-                        <tr key={p.id}>
-                          <td className="fw-bold">{p.policy_name}</td>
-                          <td>
-                            <span className="badge bg-info-transparent text-info">{p.member_type}</span>
-                          </td>
-                          <td>
-                            {p.max_books_allowed} Books &bull; {p.max_loan_days} Days
-                          </td>
-                          <td>
-                            {p.max_renewals}x ({p.renewal_days}d)
-                          </td>
-                          <td className="fw-semibold text-danger">₹{p.fine_per_day}/day</td>
-                          <td className="text-end">
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-primary"
-                              title="View Details"
-                              onClick={() => navigate(`/admin/library/details/policy/${encodeParam(p.id)}`)}
-                            >
-                              <i className="ti ti-eye"></i>
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
               </div>
+
+              {(() => {
+                const totalPolicies = policies.length;
+                const polTotalPages = Math.max(1, Math.ceil(totalPolicies / polLimit));
+                const safePolPage = Math.min(Math.max(1, polPage), polTotalPages);
+                const pagedPolicies = policies.slice(
+                  (safePolPage - 1) * polLimit,
+                  safePolPage * polLimit
+                );
+
+                return (
+                  <>
+                    <div className="table-responsive">
+                      <table className="table table-hover align-middle mb-0">
+                        <thead className="table-light">
+                          <tr className="small text-muted text-uppercase">
+                            <th>Policy</th>
+                            <th>Role</th>
+                            <th>Quota / Days</th>
+                            <th>Renewals</th>
+                            <th>Fine / Day</th>
+                            <th className="text-end">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pagedPolicies.map((p) => (
+                            <tr key={p.id}>
+                              <td className="fw-bold">{p.policy_name}</td>
+                              <td>
+                                <span className="badge bg-info-transparent text-info">{p.member_type}</span>
+                              </td>
+                              <td>
+                                {p.max_books_allowed} Books &bull; {p.max_loan_days} Days
+                              </td>
+                              <td>
+                                {p.max_renewals}x ({p.renewal_days}d)
+                              </td>
+                              <td className="fw-semibold text-danger">₹{p.fine_per_day}/day</td>
+                              <td className="text-end">
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline-primary"
+                                  title="View Details"
+                                  onClick={() => navigate(`/admin/library/details/policy/${encodeParam(p.id)}`)}
+                                >
+                                  <i className="ti ti-eye"></i>
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {renderPaginationFooter({
+                      total: totalPolicies,
+                      page: safePolPage,
+                      limit: polLimit,
+                      onPageChange: setPolPage,
+                      onLimitChange: setPolLimit,
+                      label: 'policies',
+                    })}
+                  </>
+                );
+              })()}
             </div>
           </div>
 

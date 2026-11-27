@@ -10,7 +10,9 @@ import {
   fetchRacksShelvesApi,
   fetchLibraryCategoriesApi,
   fetchLibraryAuthorsApi,
+  updateLibraryAuthorApi,
   fetchLibraryPublishersApi,
+  updateLibraryPublisherApi,
   fetchLibraryPoliciesApi,
   fetchLibraryCirculationsApi,
   fetchLibraryMembersApi,
@@ -87,6 +89,8 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
     loanStatuses: [],
     scanResults: [],
     availabilityStatuses: [],
+    countries: [],
+    cities: [],
   });
 
   const [returnForm, setReturnForm] = useState({
@@ -106,7 +110,19 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
     is_default_library: false,
   });
 
-  // Audit View Pagination, Search & Filter state (Circulation Ledger)
+  const [editingAuthor, setEditingAuthor] = useState(false);
+  const [authorEditForm, setAuthorEditForm] = useState({
+    author_name: '',
+    nationality: '',
+  });
+
+  const [editingPublisher, setEditingPublisher] = useState(false);
+  const [publisherEditForm, setPublisherEditForm] = useState({
+    publisher_name: '',
+    city: '',
+    website: '',
+    contact_email: '',
+  });
   const [circPage, setCircPage] = useState(1);
   const [circLimit, setCircLimit] = useState(10);
   const [circSearch, setCircSearch] = useState('');
@@ -264,6 +280,8 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
         loanStatuses: norm(opts.loanStatuses),
         scanResults: norm(opts.scanResults),
         availabilityStatuses: norm(opts.availabilityStatuses),
+        countries: Array.isArray(opts.countries) ? opts.countries : [],
+        cities: Array.isArray(opts.cities) ? opts.cities : [],
       });
       setReturnForm((prev) => ({
         ...prev,
@@ -318,9 +336,41 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
               (b.authors_list && found?.author_name && b.authors_list.includes(found.author_name))
           )
         );
+        if (found) {
+          const countryList = Array.isArray(opts.countries) ? opts.countries : [];
+          const rawVal = found.country_id ?? found.nationality ?? '';
+          const matchedCountry =
+            countryList.find((c) => String(c.id) === String(rawVal)) ||
+            countryList.find(
+              (c) =>
+                String(c.name || c.country_name || '').toLowerCase() ===
+                String(rawVal).trim().toLowerCase()
+            );
+          setAuthorEditForm({
+            author_name: found.author_name || '',
+            nationality: matchedCountry ? String(matchedCountry.id) : rawVal ? String(rawVal) : '',
+          });
+        }
       } else if (entityType === 'publisher') {
         found = findMatch(publishers);
         setRelatedBooks(books.filter((b) => Number(b.publisher_id) === recordId));
+        if (found) {
+          const cityList = Array.isArray(opts.cities) ? opts.cities : [];
+          const rawCity = found.city_id ?? found.city ?? '';
+          const matchedCity =
+            cityList.find((ct) => String(ct.id) === String(rawCity)) ||
+            cityList.find(
+              (ct) =>
+                String(ct.name || ct.city_name || '').toLowerCase() ===
+                String(rawCity).trim().toLowerCase()
+            );
+          setPublisherEditForm({
+            publisher_name: found.publisher_name || '',
+            city: matchedCity ? String(matchedCity.id) : rawCity ? String(rawCity) : '',
+            website: found.website || '',
+            contact_email: found.contact_email || '',
+          });
+        }
       } else if (entityType === 'policy') {
         found = findMatch(policies);
       } else if (entityType === 'circulation') {
@@ -428,18 +478,58 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
     }
   };
 
-  const renderFieldGrid = (pairs) => (
-    <div className="row g-3">
-      {pairs.map((item, idx) => (
-        <div className="col-lg-4 col-md-6 col-sm-6" key={idx}>
-          <div className="gv-detail-field-card">
-            <span className="gv-detail-field-label">{item.label}</span>
-            <div className="gv-detail-field-value">{item.value ?? '-'}</div>
+  const handleUpdateAuthor = async (e) => {
+    e.preventDefault();
+    if (!record) return;
+    try {
+      await updateLibraryAuthorApi(record.id, {
+        author_name: authorEditForm.author_name,
+        nationality: authorEditForm.nationality
+          ? Number(authorEditForm.nationality) || authorEditForm.nationality
+          : null,
+      });
+      toast.success('Author updated successfully.');
+      setEditingAuthor(false);
+      loadDetails();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to update author.');
+    }
+  };
+
+  const handleUpdatePublisher = async (e) => {
+    e.preventDefault();
+    if (!record) return;
+    try {
+      await updateLibraryPublisherApi(record.id, {
+        ...publisherEditForm,
+        city: publisherEditForm.city
+          ? Number(publisherEditForm.city) || publisherEditForm.city
+          : null,
+      });
+      toast.success('Publisher updated successfully.');
+      setEditingPublisher(false);
+      loadDetails();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to update publisher.');
+    }
+  };
+
+  const renderFieldGrid = (pairs) => {
+    const colClass =
+      pairs.length === 4 ? 'col-lg-3 col-md-6 col-sm-6' : 'col-lg-4 col-md-6 col-sm-6';
+    return (
+      <div className="row g-3">
+        {pairs.map((item, idx) => (
+          <div className={colClass} key={idx}>
+            <div className="gv-detail-field-card">
+              <span className="gv-detail-field-label">{item.label}</span>
+              <div className="gv-detail-field-value">{item.value ?? '-'}</div>
+            </div>
           </div>
-        </div>
-      ))}
-    </div>
-  );
+        ))}
+      </div>
+    );
+  };
 
   const renderPaginationFooter = ({ total, page, limit, onPageChange, onLimitChange, label = 'records' }) => {
     const safeTotal = Number(total) || 0;
@@ -1168,6 +1258,26 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                   {editingLibrary ? 'Cancel Edit' : 'Edit Campus Library'}
                 </button>
               )}
+              {entityType === 'author' && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-primary"
+                  onClick={() => setEditingAuthor((prev) => !prev)}
+                >
+                  <i className={`ti ${editingAuthor ? 'ti-x' : 'ti-edit'} me-1`}></i>
+                  {editingAuthor ? 'Cancel Edit' : 'Edit Author'}
+                </button>
+              )}
+              {entityType === 'publisher' && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-primary"
+                  onClick={() => setEditingPublisher((prev) => !prev)}
+                >
+                  <i className={`ti ${editingPublisher ? 'ti-x' : 'ti-edit'} me-1`}></i>
+                  {editingPublisher ? 'Cancel Edit' : 'Edit Publisher'}
+                </button>
+              )}
               {entityType === 'circulation' && ['ISSUED', 'OVERDUE'].includes(record.loan_status) && (
                 <button type="button" className="btn btn-sm btn-outline-primary" onClick={handleRenewLoan}>
                   <i className="ti ti-refresh me-1"></i>Renew Loan
@@ -1266,23 +1376,39 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                 renderFieldGrid([
                   { label: 'Category Code', value: record.category_code },
                   { label: 'Category Name', value: record.category_name },
-                  { label: 'DDC Prefix', value: record.ddc_code || '-' },
+                  { label: 'DDC Prefix', value: record.ddc_prefix || record.ddc_code || '-' },
                   { label: 'Total Catalog Titles', value: record.total_books || relatedBooks.length },
-                  { label: 'Description', value: record.description || '-' },
                 ])}
 
               {entityType === 'author' &&
                 renderFieldGrid([
                   { label: 'Author Name', value: record.author_name },
-                  { label: 'Nationality', value: record.nationality || '-' },
+                  {
+                    label: 'Country / Nationality',
+                    value:
+                      record.country_name ||
+                      schemaOptions.countries.find(
+                        (c) => String(c.id) === String(record.country_id ?? record.nationality)
+                      )?.name ||
+                      record.nationality ||
+                      '-',
+                  },
                   { label: 'Linked Catalog Titles', value: record.books_count || relatedBooks.length },
-                  { label: 'Biography', value: record.biography || '-' },
                 ])}
 
               {entityType === 'publisher' &&
                 renderFieldGrid([
                   { label: 'Publisher Name', value: record.publisher_name },
-                  { label: 'City', value: record.city || '-' },
+                  {
+                    label: 'City',
+                    value:
+                      record.city_name ||
+                      schemaOptions.cities.find(
+                        (ct) => String(ct.id) === String(record.city_id ?? record.city)
+                      )?.name ||
+                      record.city ||
+                      '-',
+                  },
                   { label: 'Contact Email', value: record.contact_email || '-' },
                   { label: 'Website', value: record.website || '-' },
                   { label: 'Linked Catalog Titles', value: record.books_count || relatedBooks.length },
@@ -1527,6 +1653,156 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
             </div>
           )}
 
+          {/* Inline Edit Form for Author */}
+          {entityType === 'author' && editingAuthor && (
+            <div className="card border-0 shadow-sm mb-3 gv-ledger-card">
+              <div className="gv-ledger-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div className="d-flex align-items-center gap-2">
+                  <span className="avatar avatar-sm bg-info-transparent text-info rounded">
+                    <i className="ti ti-edit fs-16"></i>
+                  </span>
+                  <div>
+                    <h6 className="mb-0 fw-bold text-dark">
+                      Edit Author &mdash; {record.author_name}
+                    </h6>
+                  </div>
+                </div>
+              </div>
+              <div className="card-body">
+                <form onSubmit={handleUpdateAuthor} className="row g-3 align-items-end">
+                  <div className="col-md-5">
+                    <label className="form-label small fw-semibold mb-1">
+                      Author Full Name <span className="text-danger">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      required
+                      value={authorEditForm.author_name}
+                      onChange={(e) =>
+                        setAuthorEditForm({ ...authorEditForm, author_name: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="col-md-5">
+                    <label className="form-label small fw-semibold mb-1">Country / Nationality</label>
+                    <select
+                      className="form-select form-select-sm"
+                      value={authorEditForm.nationality}
+                      onChange={(e) =>
+                        setAuthorEditForm({ ...authorEditForm, nationality: e.target.value })
+                      }
+                    >
+                      <option value="">Select Country</option>
+                      {schemaOptions.countries.map((c) => {
+                        const cName = c.name || c.country_name;
+                        return (
+                          <option key={c.id} value={String(c.id)}>
+                            {cName}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                  <div className="col-md-2">
+                    <button type="submit" className="btn btn-primary btn-sm w-100">
+                      <i className="ti ti-device-floppy me-1"></i>Save
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* Inline Edit Form for Publisher */}
+          {entityType === 'publisher' && editingPublisher && (
+            <div className="card border-0 shadow-sm mb-3 gv-ledger-card">
+              <div className="gv-ledger-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div className="d-flex align-items-center gap-2">
+                  <span className="avatar avatar-sm bg-success-transparent text-success rounded">
+                    <i className="ti ti-edit fs-16"></i>
+                  </span>
+                  <div>
+                    <h6 className="mb-0 fw-bold text-dark">
+                      Edit Publisher &mdash; {record.publisher_name}
+                    </h6>
+                  </div>
+                </div>
+              </div>
+              <div className="card-body">
+                <form onSubmit={handleUpdatePublisher} className="row g-3 align-items-end">
+                  <div className="col-md-4">
+                    <label className="form-label small fw-semibold mb-1">
+                      Publisher Name <span className="text-danger">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      required
+                      value={publisherEditForm.publisher_name}
+                      onChange={(e) =>
+                        setPublisherEditForm({
+                          ...publisherEditForm,
+                          publisher_name: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="col-md-2">
+                    <label className="form-label small fw-semibold mb-1">City</label>
+                    <select
+                      className="form-select form-select-sm"
+                      value={publisherEditForm.city}
+                      onChange={(e) =>
+                        setPublisherEditForm({ ...publisherEditForm, city: e.target.value })
+                      }
+                    >
+                      <option value="">Select City</option>
+                      {schemaOptions.cities.map((ct) => {
+                        const ctName = ct.name || ct.city_name;
+                        return (
+                          <option key={ct.id} value={String(ct.id)}>
+                            {ctName}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                  <div className="col-md-3">
+                    <label className="form-label small fw-semibold mb-1">Contact Email</label>
+                    <input
+                      type="email"
+                      className="form-control form-control-sm"
+                      value={publisherEditForm.contact_email}
+                      onChange={(e) =>
+                        setPublisherEditForm({
+                          ...publisherEditForm,
+                          contact_email: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="col-md-3">
+                    <label className="form-label small fw-semibold mb-1">Website</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      value={publisherEditForm.website}
+                      onChange={(e) =>
+                        setPublisherEditForm({ ...publisherEditForm, website: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="col-12 d-flex justify-content-end">
+                    <button type="submit" className="btn btn-primary btn-sm px-3">
+                      <i className="ti ti-device-floppy me-1"></i>Save
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
           {/* Return Inspection Form when viewing an active Circulation Loan */}
           {entityType === 'circulation' && ['ISSUED', 'OVERDUE'].includes(record.loan_status) && (
             <div className="card border-primary shadow-sm mb-3">
@@ -1673,13 +1949,12 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                           <th>Due Date</th>
                           <th>Returned Date</th>
                           <th>Status / Fine</th>
-                          <th className="text-center">Action</th>
                         </tr>
                       </thead>
                       <tbody>
                         {pagedRelCircs.length === 0 ? (
                           <tr>
-                            <td colSpan="8" className="text-center py-4 text-muted">
+                            <td colSpan="7" className="text-center py-4 text-muted">
                               No matching borrowing history records found.
                             </td>
                           </tr>
@@ -1727,18 +2002,6 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                                     Fine: ₹{c.fine_amount}
                                   </small>
                                 )}
-                              </td>
-                              <td className="text-center">
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-icon btn-light border"
-                                  title="View Loan Details"
-                                  onClick={() =>
-                                    navigate(`/admin/library/details/circulation/${encodeParam(c.id)}`)
-                                  }
-                                >
-                                  <i className="ti ti-eye text-primary"></i>
-                                </button>
                               </td>
                             </tr>
                           ))
@@ -1847,13 +2110,12 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                           <th>Library &amp; Rack</th>
                           <th>Condition</th>
                           <th>Status</th>
-                          <th className="text-center">Action</th>
                         </tr>
                       </thead>
                       <tbody>
                         {pagedRelCopies.length === 0 ? (
                           <tr>
-                            <td colSpan="6" className="text-center py-4 text-muted">
+                            <td colSpan="5" className="text-center py-4 text-muted">
                               No matching physical copies found.
                             </td>
                           </tr>
@@ -1890,18 +2152,6 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                                 >
                                   {String(cp.availability_status || '').replace(/_/g, ' ')}
                                 </span>
-                              </td>
-                              <td className="text-center">
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-icon btn-light border"
-                                  title="View Copy Details"
-                                  onClick={() =>
-                                    navigate(`/admin/library/details/copy/${encodeParam(cp.id)}`)
-                                  }
-                                >
-                                  <i className="ti ti-eye text-primary"></i>
-                                </button>
                               </td>
                             </tr>
                           ))
@@ -1989,13 +2239,12 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                           <th>Category / Resource</th>
                           <th>ISBN-13</th>
                           <th className="text-center">Copies (Avail / Total)</th>
-                          <th className="text-center">Action</th>
                         </tr>
                       </thead>
                       <tbody>
                         {pagedRelBooks.length === 0 ? (
                           <tr>
-                            <td colSpan="5" className="text-center py-4 text-muted">
+                            <td colSpan="4" className="text-center py-4 text-muted">
                               No matching catalog book titles found.
                             </td>
                           </tr>
@@ -2017,18 +2266,6 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                                   {bk.available_copies ?? 0} Avail
                                 </span>{' '}
                                 / <span className="fw-semibold">{bk.total_copies ?? 0} Total</span>
-                              </td>
-                              <td className="text-center">
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-icon btn-light border"
-                                  title="View Book Details"
-                                  onClick={() =>
-                                    navigate(`/admin/library/details/book/${encodeParam(bk.id)}`)
-                                  }
-                                >
-                                  <i className="ti ti-eye text-primary"></i>
-                                </button>
                               </td>
                             </tr>
                           ))
