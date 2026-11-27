@@ -1,7 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import html2pdf from 'html2pdf.js';
 import {
   fetchLibraryOptionsApi,
   fetchLibraryPoliciesApi,
@@ -9,6 +8,7 @@ import {
   fetchLibraryBooksApi,
   fetchBookCopiesApi,
   fetchLibraryMembersApi,
+  downloadLibraryMemberIdCardPdfApi,
   enrollLibraryMemberApi,
   fetchLibraryCirculationsApi,
   issueLibraryBookApi,
@@ -81,6 +81,8 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
   const [circLimit, setCircLimit] = useState(10);
   const [memberPage, setMemberPage] = useState(1);
   const [memberLimit, setMemberLimit] = useState(10);
+  const [resvPage, setResvPage] = useState(1);
+  const [resvLimit, setResvLimit] = useState(10);
 
   // Forms
   const [issueForm, setIssueForm] = useState({
@@ -120,32 +122,22 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
 
   const handleDownloadLibraryIdCard = async () => {
     if (!selectedMemberModal) return;
-    const cardEl = document.getElementById('library-member-id-card-printable');
-    if (!cardEl) return;
     try {
       setDownloadingIdCard(true);
       const safeCardNo = String(selectedMemberModal.library_card_no || selectedMemberModal.id).replace(
         /[^a-zA-Z0-9_-]/g,
         '_'
       );
-      const opt = {
-        margin: [10, 10, 10, 10],
-        filename: `Library_ID_Card_${safeCardNo}.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: {
-          scale: 3,
-          useCORS: true,
-          letterRendering: true,
-          logging: false,
-          backgroundColor: '#ffffff',
-        },
-        jsPDF: {
-          unit: 'mm',
-          format: 'a5',
-          orientation: 'landscape',
-        },
-      };
-      await html2pdf().set(opt).from(cardEl).save();
+      const pdfBlob = await downloadLibraryMemberIdCardPdfApi(selectedMemberModal.id);
+      const blob = new Blob([pdfBlob], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Library_ID_Card_${safeCardNo}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
       toast.success(`Downloaded Library ID Card (${selectedMemberModal.library_card_no}).`);
     } catch (err) {
       toast.error(err?.message || 'Failed to download Library ID Card.');
@@ -368,6 +360,17 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
   );
   const memberPageRange = getPaginationRange(currentMemberPage, totalMemberPages);
 
+  const totalReservations = reservations.length;
+  const totalResvPages = Math.max(1, Math.ceil(totalReservations / resvLimit));
+  const currentResvPage = Math.min(Math.max(1, resvPage), totalResvPages);
+  const resvStartRecord = totalReservations === 0 ? 0 : (currentResvPage - 1) * resvLimit + 1;
+  const resvEndRecord = Math.min(totalReservations, currentResvPage * resvLimit);
+  const paginatedReservations = reservations.slice(
+    (currentResvPage - 1) * resvLimit,
+    currentResvPage * resvLimit
+  );
+  const resvPageRange = getPaginationRange(currentResvPage, totalResvPages);
+
   return (
     <div className="content">
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
@@ -384,6 +387,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
               setSearchQuery(e.target.value);
               setCircPage(1);
               setMemberPage(1);
+              setResvPage(1);
             }}
           />
           <button type="button" className="btn btn-sm btn-outline-primary" onClick={loadData} disabled={loading}>
@@ -1188,14 +1192,14 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                       </tr>
                     </thead>
                     <tbody>
-                      {reservations.length === 0 ? (
+                      {paginatedReservations.length === 0 ? (
                         <tr>
                           <td colSpan="6" className="text-center py-4 text-muted">
                             No reservations in queue.
                           </td>
                         </tr>
                       ) : (
-                        reservations.map((r) => (
+                        paginatedReservations.map((r) => (
                           <tr key={r.id}>
                             <td className="fw-bold">{r.reservation_no}</td>
                             <td>{r.book_title}</td>
@@ -1238,6 +1242,86 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                     </tbody>
                   </table>
                 </div>
+
+                <div className="gv-pagination-footer">
+                  <div className="gv-pagination-info">
+                    <span>
+                      {totalReservations === 0 ? (
+                        'Showing 0 of 0 reservations'
+                      ) : (
+                        <>
+                          Showing <strong className="text-dark">{resvStartRecord}</strong>–
+                          <strong className="text-dark">{resvEndRecord}</strong> of{' '}
+                          <strong className="text-dark">{totalReservations}</strong> reservations
+                        </>
+                      )}
+                    </span>
+                    <div className="gv-pagination-size-box">
+                      <span>Rows:</span>
+                      <select
+                        className="form-select form-select-sm gv-pagination-size-select"
+                        title="Rows per page"
+                        value={resvLimit}
+                        onChange={(e) => {
+                          setResvLimit(Number(e.target.value));
+                          setResvPage(1);
+                        }}
+                      >
+                        {PAGE_SIZE_OPTIONS.map((sz) => (
+                          <option key={sz} value={sz}>
+                            {sz}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <nav aria-label="Reservation queue pagination">
+                    <ul className="gv-pagination-list">
+                      <li>
+                        <button
+                          type="button"
+                          className="gv-pagination-btn"
+                          disabled={currentResvPage <= 1}
+                          title="Previous Page"
+                          onClick={() => setResvPage(currentResvPage - 1)}
+                        >
+                          <i className="ti ti-chevron-left me-1"></i>
+                          Prev
+                        </button>
+                      </li>
+                      {resvPageRange.map((p, idx) =>
+                        p === '...' ? (
+                          <li key={`ellipsis-${idx}`}>
+                            <span className="px-1 text-muted fw-bold">...</span>
+                          </li>
+                        ) : (
+                          <li key={p}>
+                            <button
+                              type="button"
+                              className={`gv-pagination-btn ${Number(p) === currentResvPage ? 'active' : ''}`}
+                              onClick={() => setResvPage(Number(p))}
+                            >
+                              {p}
+                            </button>
+                          </li>
+                        )
+                      )}
+                      <li>
+                        <button
+                          type="button"
+                          className="gv-pagination-btn"
+                          disabled={currentResvPage >= totalResvPages}
+                          title="Next Page"
+                          onClick={() => setResvPage(currentResvPage + 1)}
+                        >
+                          Next
+                          <i className="ti ti-chevron-right ms-1"></i>
+                        </button>
+                      </li>
+                    </ul>
+                  </nav>
+                </div>
               </div>
             </div>
           </div>
@@ -1247,17 +1331,11 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
       {/* LIBRARY MEMBER DETAILS & ID CARD MODAL */}
       {selectedMemberModal && (() => {
         const m = selectedMemberModal;
-        const memberNameClean = String(m.member_name || '-').trim();
-        const initials = memberNameClean
-          .split(/\s+/)
-          .filter(Boolean)
-          .slice(0, 2)
-          .map((part) => part[0]?.toUpperCase() || '')
-          .join('');
-        const formatDate = (val) => (val ? new Date(val).toLocaleDateString('en-GB') : '-');
+        const memberNameClean = String(m.member_name || '').trim();
+        const formatDate = (val) => (val ? new Date(val).toLocaleDateString('en-GB') : '');
         const classSectionLabel = m.class_name
           ? `Class ${m.class_name}${m.section_name ? ` - ${m.section_name}` : ''}`
-          : '-';
+          : '';
         const memberLoans = circulations.filter((c) => Number(c.member_id) === Number(m.id));
         const unpaidFine = Number(m.unpaid_fine_balance || 0);
 
@@ -1270,7 +1348,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
             onClick={() => setSelectedMemberModal(null)}
           >
             <div
-              className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"
+              className="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"
               role="document"
               onClick={(e) => e.stopPropagation()}
             >
@@ -1300,185 +1378,80 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
 
                 {/* Modal Body in Clean Data Table Format */}
                 <div className="modal-body p-4">
-                  <div
-                    id="library-member-id-card-printable"
-                    style={{
-                      border: '1px solid #cbd5e1',
-                      borderRadius: '10px',
-                      overflow: 'hidden',
-                      backgroundColor: '#ffffff',
-                    }}
-                  >
-                    {/* Header Banner */}
-                    <div
-                      style={{
-                        background: 'linear-gradient(135deg, #3d5ee1 0%, #1e3a8a 100%)',
-                        color: '#ffffff',
-                        padding: '12px 18px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '12px',
-                      }}
-                    >
-                      <div className="d-flex align-items-center gap-2">
-                        <div
-                          style={{
-                            width: '38px',
-                            height: '38px',
-                            borderRadius: '50%',
-                            backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                            border: '1.5px solid rgba(255, 255, 255, 0.45)',
-                            color: '#ffffff',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '14px',
-                            fontWeight: 700,
-                            flexShrink: 0,
-                          }}
-                        >
-                          {initials || '-'}
-                        </div>
-                        <div>
-                          <div style={{ fontSize: '14.5px', fontWeight: 700 }}>
-                            {m.school_name || '-'}
-                          </div>
-                          <div
-                            style={{
-                              fontSize: '11px',
-                              opacity: 0.9,
-                              textTransform: 'uppercase',
-                              letterSpacing: '0.05em',
-                            }}
-                          >
-                            Official Library Membership ID Card
-                          </div>
-                        </div>
-                      </div>
-                      <span
-                        className={`badge ${
-                          m.membership_status === 'ACTIVE' ? 'bg-success' : 'bg-danger'
-                        }`}
-                      >
-                        {m.membership_status || '-'}
+                  <div>
+                    <div className="d-flex align-items-center justify-content-between mb-2">
+                      <span className="small fw-bold text-uppercase text-muted">
+                        <i className="ti ti-user-check me-1 text-primary"></i>Member Details
                       </span>
+                      {m.school_name && (
+                        <span className="small text-muted fw-semibold">
+                          {m.school_name} {m.school_code ? `(${m.school_code})` : ''}
+                        </span>
+                      )}
                     </div>
 
-                    {/* Member Details Data Table */}
-                    <div className="table-responsive">
-                      <table className="table table-bordered align-middle mb-0">
+                    <div className="table-responsive border rounded">
+                      <table className="table table-bordered table-hover align-middle mb-0">
+                        <thead className="table-light">
+                          <tr className="small text-muted text-uppercase">
+                            <th>Library Card No.</th>
+                            <th>Member Name</th>
+                            <th>Role</th>
+                            <th>Admission / Email ID</th>
+                            <th>Class / Section</th>
+                            <th>Borrowing Policy</th>
+                            <th className="text-center">Active Loans</th>
+                            <th className="text-end">Fine Rate</th>
+                            <th className="text-end">Unpaid Fine</th>
+                            <th>Joined Date</th>
+                            <th className="text-center">Status</th>
+                          </tr>
+                        </thead>
                         <tbody>
                           <tr>
-                            <th className="bg-light text-muted small text-uppercase" style={{ width: '24%' }}>
-                              Library Card No.
-                            </th>
-                            <td className="fw-bold text-primary" style={{ width: '26%' }}>
-                              {m.library_card_no || '-'}
-                            </td>
-                            <th className="bg-light text-muted small text-uppercase" style={{ width: '24%' }}>
-                              Member Name
-                            </th>
-                            <td className="fw-bold text-dark" style={{ width: '26%' }}>
-                              {memberNameClean}
-                            </td>
-                          </tr>
-                          <tr>
-                            <th className="bg-light text-muted small text-uppercase">
-                              Member Role
-                            </th>
+                            <td className="fw-bold text-primary">{m.library_card_no}</td>
+                            <td className="fw-semibold text-dark">{memberNameClean}</td>
                             <td>
                               <span className="badge bg-primary-transparent text-primary fw-semibold">
-                                {m.member_type || '-'}
+                                {m.member_type}
                               </span>
                             </td>
-                            <th className="bg-light text-muted small text-uppercase">
-                              Admission / Email ID
-                            </th>
-                            <td className="fw-semibold text-dark">{m.identifier_info || '-'}</td>
-                          </tr>
-                          <tr>
-                            <th className="bg-light text-muted small text-uppercase">
-                              Class / Section
-                            </th>
-                            <td className="fw-semibold text-dark">{classSectionLabel}</td>
-                            <th className="bg-light text-muted small text-uppercase">
-                              Joined Date
-                            </th>
-                            <td className="fw-semibold text-dark">
-                              {formatDate(m.joined_date || m.created_at)}
+                            <td className="small text-dark">{m.identifier_info}</td>
+                            <td className="small text-dark">{classSectionLabel}</td>
+                            <td>
+                              <span className="fw-semibold text-dark d-block">{m.policy_name}</span>
+                              <small className="text-muted">
+                                {m.max_books_allowed ?? 0} Books / {m.max_loan_days ?? 0} Days
+                              </small>
                             </td>
-                          </tr>
-                          <tr>
-                            <th className="bg-light text-muted small text-uppercase">
-                              Borrowing Policy
-                            </th>
-                            <td className="fw-semibold text-dark">{m.policy_name || '-'}</td>
-                            <th className="bg-light text-muted small text-uppercase">
-                              Max Books / Duration
-                            </th>
-                            <td className="fw-semibold text-dark">
-                              {m.max_books_allowed ?? 0} Books / {m.max_loan_days ?? 0} Days
+                            <td className="text-center fw-bold text-dark">
+                              {m.active_loans_count ?? 0} / {m.max_books_allowed ?? 0}
                             </td>
-                          </tr>
-                          <tr>
-                            <th className="bg-light text-muted small text-uppercase">
-                              Active Borrowed Books
-                            </th>
-                            <td className="fw-bold text-dark">
-                              {m.active_loans_count ?? 0} / {m.max_books_allowed ?? 0} Books
+                            <td className="text-end small fw-semibold text-dark">
+                              ₹{m.fine_per_day ?? 0}/day
                             </td>
-                            <th className="bg-light text-muted small text-uppercase">
-                              Overdue Fine Rate
-                            </th>
-                            <td className="fw-semibold text-dark">
-                              ₹{m.fine_per_day ?? 0} / Day
-                            </td>
-                          </tr>
-                          <tr>
-                            <th className="bg-light text-muted small text-uppercase">
-                              Unpaid Fine Balance
-                            </th>
                             <td
-                              className={`fw-bold ${
+                              className={`text-end fw-bold ${
                                 unpaidFine > 0 ? 'text-danger' : 'text-success'
                               }`}
                             >
-                              {unpaidFine > 0 ? `₹${unpaidFine.toFixed(2)}` : '₹0.00 (No Dues)'}
+                              {unpaidFine > 0 ? `₹${unpaidFine.toFixed(2)}` : 'No Dues'}
                             </td>
-                            <th className="bg-light text-muted small text-uppercase">
-                              RFID / Tag ID
-                            </th>
-                            <td className="fw-semibold text-dark">{m.rfid_card_id || '-'}</td>
+                            <td className="small text-dark">
+                              {formatDate(m.joined_date || m.created_at)}
+                            </td>
+                            <td className="text-center">
+                              <span
+                                className={`badge ${
+                                  m.membership_status === 'ACTIVE' ? 'bg-success' : 'bg-danger'
+                                }`}
+                              >
+                                {m.membership_status}
+                              </span>
+                            </td>
                           </tr>
                         </tbody>
                       </table>
-                    </div>
-
-                    {/* Barcode Footer Row */}
-                    <div
-                      style={{
-                        backgroundColor: '#f8fafc',
-                        borderTop: '1px dashed #cbd5e1',
-                        padding: '8px 18px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        fontSize: '11.5px',
-                        color: '#64748b',
-                      }}
-                    >
-                      <span>School Code: <strong>{m.school_code || '-'}</strong></span>
-                      <span
-                        style={{
-                          fontFamily: 'monospace',
-                          fontWeight: 700,
-                          color: '#1e293b',
-                          letterSpacing: '2px',
-                        }}
-                      >
-                        ||| |||| ||| {m.library_card_no} ||| ||||
-                      </span>
                     </div>
                   </div>
 
@@ -1509,7 +1482,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                                 <td className="fw-semibold text-dark">{ln.book_title}</td>
                                 <td>{formatDate(ln.issue_date)}</td>
                                 <td>{formatDate(ln.due_date)}</td>
-                                <td>{ln.return_date ? formatDate(ln.return_date) : '-'}</td>
+                                <td>{ln.return_date ? formatDate(ln.return_date) : ''}</td>
                                 <td>
                                   <span
                                     className={`badge ${

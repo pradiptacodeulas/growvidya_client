@@ -1,4 +1,5 @@
 import { apiFetch } from './fetch.config';
+import apiClient from './axios.config';
 
 const buildQs = (params = {}) => {
   const clean = {};
@@ -112,6 +113,12 @@ export const createLibraryAcquisitionApi = async (data) =>
 // 6. Members, Circulations (Issue, Renew, Return) & Reservations
 export const fetchLibraryMembersApi = async (params) =>
   await apiFetch(`/admin/library/members${buildQs(params)}`);
+export const downloadLibraryMemberIdCardPdfApi = async (id) => {
+  const res = await apiClient.get(`/admin/library/members/${id}/id-card-pdf`, {
+    responseType: 'blob',
+  });
+  return res.data;
+};
 export const enrollLibraryMemberApi = async (data) =>
   await apiFetch('/admin/library/members', { method: 'POST', body: JSON.stringify(data) });
 export const updateLibraryMemberApi = async (id, data) =>
