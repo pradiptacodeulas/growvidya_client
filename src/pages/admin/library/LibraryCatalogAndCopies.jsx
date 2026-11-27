@@ -1132,16 +1132,13 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                       <h5 className="card-title mb-0 fw-bold">
                         {editingLibraryId ? 'Edit Campus Library' : 'Add Campus Library'}
                       </h5>
-                      <small className="text-muted">
-                        {editingLibraryId
-                          ? `Updating ${libraryForm.library_name || libraryForm.library_code}`
-                          : 'Configure physical library rooms, seating capacity & default branch library'}
-                      </small>
+                      {editingLibraryId && (
+                        <small className="text-muted">
+                          Updating {libraryForm.library_name || libraryForm.library_code}
+                        </small>
+                      )}
                     </div>
                   </div>
-                  <span className="badge bg-primary-transparent text-primary">
-                    {totalLibraries} {totalLibraries === 1 ? 'Library' : 'Libraries'}
-                  </span>
                 </div>
 
                 <div className="card-body py-2 px-3 border-bottom bg-light bg-opacity-50 flex-grow-0">
@@ -1412,14 +1409,8 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                     </span>
                     <div>
                       <h5 className="card-title mb-0 fw-bold">Add Rack &amp; Shelf</h5>
-                      <small className="text-muted">
-                        Organize physical storage racks and shelf capacities inside each library
-                      </small>
                     </div>
                   </div>
-                  <span className="badge bg-info-transparent text-info">
-                    {totalRacks} {totalRacks === 1 ? 'Shelf' : 'Shelves'}
-                  </span>
                 </div>
 
                 <div className="card-body py-2 px-3 border-bottom bg-light bg-opacity-50 flex-grow-0">
