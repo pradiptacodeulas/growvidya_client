@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
@@ -157,10 +157,24 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     location_details: '',
     member_role_type: '',
     librarian_user_id: '',
+    librarian_user_ids: [],
     seating_capacity: '',
     is_default_library: false,
   });
   const [editingLibraryId, setEditingLibraryId] = useState(null);
+  const [librarianDropdownOpen, setLibrarianDropdownOpen] = useState(false);
+  const [librarianSearch, setLibrarianSearch] = useState('');
+  const librarianDropdownRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (librarianDropdownRef.current && !librarianDropdownRef.current.contains(e.target)) {
+        setLibrarianDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const [rackForm, setRackForm] = useState({
     library_id: '',
@@ -358,12 +372,15 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
 
   const resetLibraryForm = () => {
     setEditingLibraryId(null);
+    setLibrarianDropdownOpen(false);
+    setLibrarianSearch('');
     setLibraryForm({
       library_code: '',
       library_name: '',
       location_details: '',
       member_role_type: '',
       librarian_user_id: '',
+      librarian_user_ids: [],
       seating_capacity: '',
       is_default_library: false,
     });
@@ -371,6 +388,18 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
 
   const handleEditLibraryClick = (lib) => {
     setEditingLibraryId(lib.id);
+    setLibrarianDropdownOpen(false);
+    setLibrarianSearch('');
+    const existingIds = Array.isArray(lib.librarian_user_ids) && lib.librarian_user_ids.length > 0
+      ? lib.librarian_user_ids.map(String)
+      : lib.librarian_user_ids_csv
+      ? String(lib.librarian_user_ids_csv)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : lib.librarian_user_id
+      ? [String(lib.librarian_user_id)]
+      : [];
     setLibraryForm({
       library_code: lib.library_code || '',
       library_name: lib.library_name || '',
@@ -378,8 +407,9 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
       member_role_type:
         lib.librarian_role_type ||
         lib.member_role_type ||
-        (lib.librarian_user_id ? 'STAFF' : ''),
-      librarian_user_id: lib.librarian_user_id ? String(lib.librarian_user_id) : '',
+        (existingIds.length > 0 ? 'STAFF' : ''),
+      librarian_user_id: existingIds[0] || '',
+      librarian_user_ids: existingIds,
       seating_capacity:
         lib.seating_capacity !== undefined && lib.seating_capacity !== null
           ? String(lib.seating_capacity)
@@ -388,17 +418,34 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     });
   };
 
+  const handleToggleLibrarianId = (idVal) => {
+    const idStr = String(idVal);
+    setLibraryForm((prev) => {
+      const current = Array.isArray(prev.librarian_user_ids) ? prev.librarian_user_ids : [];
+      const exists = current.includes(idStr);
+      const nextIds = exists ? current.filter((x) => x !== idStr) : [...current, idStr];
+      return {
+        ...prev,
+        librarian_user_ids: nextIds,
+        librarian_user_id: nextIds[0] || '',
+      };
+    });
+  };
+
   const handleCreateLibrary = async (e) => {
     e.preventDefault();
     try {
+      const selectedIds = Array.isArray(libraryForm.librarian_user_ids)
+        ? libraryForm.librarian_user_ids.map(Number).filter(Boolean)
+        : [];
       const payload = {
         ...libraryForm,
         building_floor: libraryForm.location_details,
         librarian_role_type: libraryForm.member_role_type || null,
         librarian_user_id:
-          libraryForm.member_role_type && libraryForm.librarian_user_id
-            ? libraryForm.librarian_user_id
-            : null,
+          libraryForm.member_role_type && selectedIds.length > 0 ? selectedIds[0] : null,
+        librarian_user_ids:
+          libraryForm.member_role_type && selectedIds.length > 0 ? selectedIds : [],
         seating_capacity:
           libraryForm.seating_capacity !== ''
             ? Math.max(0, parseInt(libraryForm.seating_capacity, 10) || 0)
@@ -1483,13 +1530,16 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                         <select
                           className="form-select form-select-sm"
                           value={libraryForm.member_role_type}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            setLibrarianDropdownOpen(false);
+                            setLibrarianSearch('');
                             setLibraryForm({
                               ...libraryForm,
                               member_role_type: e.target.value,
                               librarian_user_id: '',
-                            })
-                          }
+                              librarian_user_ids: [],
+                            });
+                          }}
                         >
                           <option value="">Select Role Type</option>
                           {(schemaOptions.memberTypes.filter((mt) =>
@@ -1506,35 +1556,118 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                           ))}
                         </select>
                       </div>
-                      {Boolean(libraryForm.member_role_type) && (
-                        <div className="col-sm-4">
-                          <label className="form-label small fw-semibold mb-1">
-                            Librarian In-Charge
-                          </label>
-                          <select
-                            className="form-select form-select-sm"
-                            value={libraryForm.librarian_user_id}
-                            onChange={(e) =>
-                              setLibraryForm({ ...libraryForm, librarian_user_id: e.target.value })
-                            }
-                          >
-                            <option value="">
-                              Select {libraryForm.member_role_type === 'TEACHER' ? 'Teacher' : 'Staff'} (Optional)
-                            </option>
-                            {libraryForm.member_role_type === 'TEACHER'
-                              ? teacherList.map((t) => (
-                                  <option key={t.id} value={t.id}>
-                                    {t.first_name} {t.last_name}
-                                  </option>
-                                ))
-                              : staffList.map((u) => (
-                                  <option key={u.id} value={u.id}>
-                                    {u.first_name} {u.last_name}
-                                  </option>
-                                ))}
-                          </select>
-                        </div>
-                      )}
+                      {Boolean(libraryForm.member_role_type) && (() => {
+                        const candidates =
+                          libraryForm.member_role_type === 'TEACHER' ? teacherList : staffList;
+                        const selectedIds = Array.isArray(libraryForm.librarian_user_ids)
+                          ? libraryForm.librarian_user_ids.map(String)
+                          : [];
+                        const selectedNames = candidates
+                          .filter((c) => selectedIds.includes(String(c.id)))
+                          .map((c) => `${c.first_name || ''} ${c.last_name || ''}`.trim())
+                          .filter(Boolean);
+                        const filteredCandidates = candidates.filter((c) => {
+                          if (!librarianSearch.trim()) return true;
+                          const fullName = `${c.first_name || ''} ${c.last_name || ''}`
+                            .toLowerCase();
+                          return fullName.includes(librarianSearch.trim().toLowerCase());
+                        });
+
+                        return (
+                          <div className="col-sm-4 position-relative" ref={librarianDropdownRef}>
+                            <label className="form-label small fw-semibold mb-1">
+                              Librarian In-Charge
+                            </label>
+                            <div
+                              onClick={() => setLibrarianDropdownOpen((prev) => !prev)}
+                              className="form-select form-select-sm d-flex align-items-center justify-content-between bg-white"
+                              style={{ cursor: 'pointer', minHeight: '31px' }}
+                            >
+                              <span
+                                className={`text-truncate small ${
+                                  selectedNames.length > 0 ? 'text-dark fw-medium' : 'text-muted'
+                                }`}
+                              >
+                                {selectedNames.length === 0
+                                  ? `Select ${
+                                      libraryForm.member_role_type === 'TEACHER'
+                                        ? 'Teacher(s)'
+                                        : 'Staff'
+                                    } (Optional)`
+                                  : selectedNames.join(', ')}
+                              </span>
+                            </div>
+
+                            {librarianDropdownOpen && (
+                              <div
+                                className="card border shadow-lg mt-1 position-absolute start-0 end-0 mx-1 rounded-2 overflow-hidden"
+                                style={{ zIndex: 1060 }}
+                              >
+                                <div className="p-2 border-bottom bg-light d-flex align-items-center justify-content-between gap-2">
+                                  <input
+                                    type="text"
+                                    className="form-control form-control-sm"
+                                    placeholder={`Search ${
+                                      libraryForm.member_role_type === 'TEACHER'
+                                        ? 'teacher'
+                                        : 'staff'
+                                    }...`}
+                                    value={librarianSearch}
+                                    onChange={(e) => setLibrarianSearch(e.target.value)}
+                                  />
+                                  {selectedIds.length > 0 && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-xs btn-link text-danger text-decoration-none p-0 text-nowrap small"
+                                      onClick={() =>
+                                        setLibraryForm((prev) => ({
+                                          ...prev,
+                                          librarian_user_id: '',
+                                          librarian_user_ids: [],
+                                        }))
+                                      }
+                                    >
+                                      Clear
+                                    </button>
+                                  )}
+                                </div>
+                                <div className="overflow-auto py-1" style={{ maxHeight: '190px' }}>
+                                  {filteredCandidates.length === 0 ? (
+                                    <div className="px-3 py-2 text-muted small text-center">
+                                      No matching records found.
+                                    </div>
+                                  ) : (
+                                    filteredCandidates.map((item) => {
+                                      const checked = selectedIds.includes(String(item.id));
+                                      const fullName = `${item.first_name || ''} ${
+                                        item.last_name || ''
+                                      }`.trim();
+                                      return (
+                                        <div
+                                          key={item.id}
+                                          onClick={() => handleToggleLibrarianId(item.id)}
+                                          className={`d-flex align-items-center gap-2 px-3 py-1 ${
+                                            checked ? 'bg-primary-transparent' : ''
+                                          }`}
+                                          style={{ cursor: 'pointer' }}
+                                        >
+                                          <input
+                                            type="checkbox"
+                                            className="form-check-input mt-0"
+                                            checked={checked}
+                                            readOnly
+                                          />
+                                          <span className="text-dark small">{fullName}</span>
+                                        </div>
+                                      );
+                                    })
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
 
                       <div className="col-sm-5">
                         <label className="form-label small fw-semibold mb-1">
