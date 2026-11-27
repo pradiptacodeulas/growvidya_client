@@ -35,7 +35,7 @@ import { fetchStaffApi } from '../../../api/adminStaff.api';
 import adminFeesApi from '../../../api/adminFees.api';
 import { encodeParam } from '../../../utils/idHelper';
 
-const VALID_CATALOG_TABS = ['taxonomy', 'books', 'copies', 'libraries', 'policies'];
+const VALID_CATALOG_TABS = ['taxonomy', 'libraries', 'books', 'copies', 'policies'];
 
 const resolveCatalogTabFromLocation = (pathname, search, fallbackTab = 'taxonomy') => {
   if (pathname.includes('/library/copies')) return 'copies';
@@ -428,6 +428,12 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
             icon: 'ti-category',
           },
           {
+            key: 'libraries',
+            label: 'Libraries & Racks',
+            count: libraries.length,
+            icon: 'ti-building-bank',
+          },
+          {
             key: 'books',
             label: 'Bibliographic Catalog',
             count: books.length,
@@ -438,12 +444,6 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
             label: 'Physical Copies / Accession',
             count: copies.length,
             icon: 'ti-barcode',
-          },
-          {
-            key: 'libraries',
-            label: 'Libraries & Racks',
-            count: libraries.length,
-            icon: 'ti-building-bank',
           },
           {
             key: 'policies',
