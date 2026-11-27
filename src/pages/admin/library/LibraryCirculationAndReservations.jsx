@@ -23,6 +23,9 @@ import { fetchStudentsApi } from '../../../api/adminStudent.api';
 import { fetchTeachersApi } from '../../../api/adminTeacher.api';
 import { fetchStaffApi } from '../../../api/adminStaff.api';
 import { encodeParam } from '../../../utils/idHelper';
+import { getPaginationRange } from '../../../utils/pagination.util';
+
+const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
 
 const resolveCirculationTabFromPath = (pathname, fallbackTab = 'circulation') => {
   if (pathname.includes('/library/members')) return 'members';
@@ -71,9 +74,13 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
   const [teachers, setTeachers] = useState([]);
   const [staffUsers, setStaffUsers] = useState([]);
 
-  // Filters
+  // Filters & Pagination
   const [loanStatusFilter, setLoanStatusFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [circPage, setCircPage] = useState(1);
+  const [circLimit, setCircLimit] = useState(10);
+  const [memberPage, setMemberPage] = useState(1);
+  const [memberLimit, setMemberLimit] = useState(10);
 
   // Forms
   const [issueForm, setIssueForm] = useState({
@@ -339,14 +346,33 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
 
   const currentMemberType = enrollForm.member_type || schemaOptions.memberTypes[0] || '';
 
+  const totalCirculations = circulations.length;
+  const totalCircPages = Math.max(1, Math.ceil(totalCirculations / circLimit));
+  const currentCircPage = Math.min(Math.max(1, circPage), totalCircPages);
+  const circStartRecord = totalCirculations === 0 ? 0 : (currentCircPage - 1) * circLimit + 1;
+  const circEndRecord = Math.min(totalCirculations, currentCircPage * circLimit);
+  const paginatedCirculations = circulations.slice(
+    (currentCircPage - 1) * circLimit,
+    currentCircPage * circLimit
+  );
+  const circPageRange = getPaginationRange(currentCircPage, totalCircPages);
+
+  const totalMembers = members.length;
+  const totalMemberPages = Math.max(1, Math.ceil(totalMembers / memberLimit));
+  const currentMemberPage = Math.min(Math.max(1, memberPage), totalMemberPages);
+  const memberStartRecord = totalMembers === 0 ? 0 : (currentMemberPage - 1) * memberLimit + 1;
+  const memberEndRecord = Math.min(totalMembers, currentMemberPage * memberLimit);
+  const paginatedMembers = members.slice(
+    (currentMemberPage - 1) * memberLimit,
+    currentMemberPage * memberLimit
+  );
+  const memberPageRange = getPaginationRange(currentMemberPage, totalMemberPages);
+
   return (
     <div className="content">
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
         <div>
-          <h3 className="page-title mb-1 fw-bold">Library Circulation Desk, Members &amp; Reservations</h3>
-          <p className="text-muted small mb-0">
-            Issue barcoded copies, process returns with holiday-aware overdue fine calculation, renew loans &amp; manage FIFO reservation holds
-          </p>
+          <h3 className="page-title mb-0 fw-bold">Library Circulation Desk, Members &amp; Reservations</h3>
         </div>
         <div className="d-flex gap-2 mt-2 mt-md-0">
           <input
@@ -354,7 +380,11 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
             className="form-control form-control-sm"
             placeholder="Search voucher, card, accession..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCircPage(1);
+              setMemberPage(1);
+            }}
           />
           <button type="button" className="btn btn-sm btn-outline-primary" onClick={loadData} disabled={loading}>
             <i className="ti ti-refresh me-1"></i>Refresh
@@ -365,8 +395,8 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
       {/* Navigation Tabs */}
       <ul className="nav nav-tabs nav-tabs-solid gv-module-tabs mb-3" role="tablist">
         {[
-          { key: 'circulation', label: 'Circulation Desk', count: circulations.length, icon: 'ti-arrows-left-right' },
           { key: 'members', label: 'Library Members', count: members.length, icon: 'ti-id-badge-2' },
+          { key: 'circulation', label: 'Circulation Desk', count: circulations.length, icon: 'ti-arrows-left-right' },
           { key: 'reservations', label: 'Reservation Hold Queue', count: reservations.length, icon: 'ti-clock-pause' },
         ].map((tab) => {
           const isSelected = activeTab === tab.key;
@@ -480,7 +510,10 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                   className="form-select form-select-sm"
                   style={{ width: '170px' }}
                   value={loanStatusFilter}
-                  onChange={(e) => setLoanStatusFilter(e.target.value)}
+                  onChange={(e) => {
+                    setLoanStatusFilter(e.target.value);
+                    setCircPage(1);
+                  }}
                 >
                   <option value="">All Loan Statuses</option>
                   {schemaOptions.loanStatuses.map((ls) => (
@@ -504,14 +537,14 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                       </tr>
                     </thead>
                     <tbody>
-                      {circulations.length === 0 ? (
+                      {paginatedCirculations.length === 0 ? (
                         <tr>
                           <td colSpan="6" className="text-center py-4 text-muted">
                             No circulation transactions recorded yet.
                           </td>
                         </tr>
                       ) : (
-                        circulations.map((c) => (
+                        paginatedCirculations.map((c) => (
                           <tr key={c.id}>
                             <td>
                               <span className="fw-bold text-dark d-block">{c.circulation_no}</span>
@@ -572,6 +605,86 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                       )}
                     </tbody>
                   </table>
+                </div>
+
+                <div className="gv-pagination-footer">
+                  <div className="gv-pagination-info">
+                    <span>
+                      {totalCirculations === 0 ? (
+                        'Showing 0 of 0 loans'
+                      ) : (
+                        <>
+                          Showing <strong className="text-dark">{circStartRecord}</strong>–
+                          <strong className="text-dark">{circEndRecord}</strong> of{' '}
+                          <strong className="text-dark">{totalCirculations}</strong> loans
+                        </>
+                      )}
+                    </span>
+                    <div className="gv-pagination-size-box">
+                      <span>Rows:</span>
+                      <select
+                        className="form-select form-select-sm gv-pagination-size-select"
+                        title="Rows per page"
+                        value={circLimit}
+                        onChange={(e) => {
+                          setCircLimit(Number(e.target.value));
+                          setCircPage(1);
+                        }}
+                      >
+                        {PAGE_SIZE_OPTIONS.map((sz) => (
+                          <option key={sz} value={sz}>
+                            {sz}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <nav aria-label="Circulation ledger pagination">
+                    <ul className="gv-pagination-list">
+                      <li>
+                        <button
+                          type="button"
+                          className="gv-pagination-btn"
+                          disabled={currentCircPage <= 1}
+                          title="Previous Page"
+                          onClick={() => setCircPage(currentCircPage - 1)}
+                        >
+                          <i className="ti ti-chevron-left me-1"></i>
+                          Prev
+                        </button>
+                      </li>
+                      {circPageRange.map((p, idx) =>
+                        p === '...' ? (
+                          <li key={`ellipsis-${idx}`}>
+                            <span className="px-1 text-muted fw-bold">...</span>
+                          </li>
+                        ) : (
+                          <li key={p}>
+                            <button
+                              type="button"
+                              className={`gv-pagination-btn ${Number(p) === currentCircPage ? 'active' : ''}`}
+                              onClick={() => setCircPage(Number(p))}
+                            >
+                              {p}
+                            </button>
+                          </li>
+                        )
+                      )}
+                      <li>
+                        <button
+                          type="button"
+                          className="gv-pagination-btn"
+                          disabled={currentCircPage >= totalCircPages}
+                          title="Next Page"
+                          onClick={() => setCircPage(currentCircPage + 1)}
+                        >
+                          Next
+                          <i className="ti ti-chevron-right ms-1"></i>
+                        </button>
+                      </li>
+                    </ul>
+                  </nav>
                 </div>
               </div>
             </div>
@@ -853,14 +966,14 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                       </tr>
                     </thead>
                     <tbody>
-                      {members.length === 0 ? (
+                      {paginatedMembers.length === 0 ? (
                         <tr>
                           <td colSpan="6" className="text-center py-4 text-muted">
                             No library members enrolled yet.
                           </td>
                         </tr>
                       ) : (
-                        members.map((m) => (
+                        paginatedMembers.map((m) => (
                           <tr key={m.id}>
                             <td className="fw-bold text-primary">{m.library_card_no}</td>
                             <td>
@@ -897,6 +1010,86 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                       )}
                     </tbody>
                   </table>
+                </div>
+
+                <div className="gv-pagination-footer">
+                  <div className="gv-pagination-info">
+                    <span>
+                      {totalMembers === 0 ? (
+                        'Showing 0 of 0 members'
+                      ) : (
+                        <>
+                          Showing <strong className="text-dark">{memberStartRecord}</strong>–
+                          <strong className="text-dark">{memberEndRecord}</strong> of{' '}
+                          <strong className="text-dark">{totalMembers}</strong> members
+                        </>
+                      )}
+                    </span>
+                    <div className="gv-pagination-size-box">
+                      <span>Rows:</span>
+                      <select
+                        className="form-select form-select-sm gv-pagination-size-select"
+                        title="Rows per page"
+                        value={memberLimit}
+                        onChange={(e) => {
+                          setMemberLimit(Number(e.target.value));
+                          setMemberPage(1);
+                        }}
+                      >
+                        {PAGE_SIZE_OPTIONS.map((sz) => (
+                          <option key={sz} value={sz}>
+                            {sz}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <nav aria-label="Enrolled library members pagination">
+                    <ul className="gv-pagination-list">
+                      <li>
+                        <button
+                          type="button"
+                          className="gv-pagination-btn"
+                          disabled={currentMemberPage <= 1}
+                          title="Previous Page"
+                          onClick={() => setMemberPage(currentMemberPage - 1)}
+                        >
+                          <i className="ti ti-chevron-left me-1"></i>
+                          Prev
+                        </button>
+                      </li>
+                      {memberPageRange.map((p, idx) =>
+                        p === '...' ? (
+                          <li key={`ellipsis-${idx}`}>
+                            <span className="px-1 text-muted fw-bold">...</span>
+                          </li>
+                        ) : (
+                          <li key={p}>
+                            <button
+                              type="button"
+                              className={`gv-pagination-btn ${Number(p) === currentMemberPage ? 'active' : ''}`}
+                              onClick={() => setMemberPage(Number(p))}
+                            >
+                              {p}
+                            </button>
+                          </li>
+                        )
+                      )}
+                      <li>
+                        <button
+                          type="button"
+                          className="gv-pagination-btn"
+                          disabled={currentMemberPage >= totalMemberPages}
+                          title="Next Page"
+                          onClick={() => setMemberPage(currentMemberPage + 1)}
+                        >
+                          Next
+                          <i className="ti ti-chevron-right ms-1"></i>
+                        </button>
+                      </li>
+                    </ul>
+                  </nav>
                 </div>
               </div>
             </div>
