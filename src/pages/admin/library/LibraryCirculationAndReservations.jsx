@@ -251,8 +251,17 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
 
   const handleIssueBook = async (e) => {
     e.preventDefault();
+    const trimmedScan = String(issueForm.accession_no_or_barcode || '').trim();
+    if (!issueForm.copy_id && !trimmedScan) {
+      toast.error('Please select an available physical copy or enter/scan an Accession No. or Barcode.');
+      return;
+    }
     try {
-      const res = await issueLibraryBookApi(issueForm);
+      const payload = {
+        ...issueForm,
+        accession_no_or_barcode: trimmedScan,
+      };
+      const res = await issueLibraryBookApi(payload);
       toast.success(`Book issued! Voucher: ${res?.data?.circulation_no || ''}`);
       setIssueForm({ member_id: '', copy_id: '', accession_no_or_barcode: '', due_date: '', remarks: '' });
       loadData();
@@ -414,7 +423,13 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                     <select
                       className="form-select form-select-sm"
                       value={issueForm.copy_id}
-                      onChange={(e) => setIssueForm({ ...issueForm, copy_id: e.target.value })}
+                      onChange={(e) =>
+                        setIssueForm({
+                          ...issueForm,
+                          copy_id: e.target.value,
+                          accession_no_or_barcode: e.target.value ? '' : issueForm.accession_no_or_barcode,
+                        })
+                      }
                     >
                       <option value="">-- Or Scan Barcode Below --</option>
                       {availableCopies.map((cp) => (
@@ -431,7 +446,13 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                       className="form-control form-control-sm"
                       placeholder="Scan or type ACC-... / BC-..."
                       value={issueForm.accession_no_or_barcode}
-                      onChange={(e) => setIssueForm({ ...issueForm, accession_no_or_barcode: e.target.value })}
+                      onChange={(e) =>
+                        setIssueForm({
+                          ...issueForm,
+                          accession_no_or_barcode: e.target.value,
+                          copy_id: e.target.value.trim() ? '' : issueForm.copy_id,
+                        })
+                      }
                     />
                   </div>
                   <div className="mb-3">

@@ -174,12 +174,14 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     ddc_prefix: '',
   });
   const [editingCategoryId, setEditingCategoryId] = useState(null);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
 
   const [authorForm, setAuthorForm] = useState({
     author_name: '',
     nationality: '',
   });
   const [editingAuthorId, setEditingAuthorId] = useState(null);
+  const [authorModalOpen, setAuthorModalOpen] = useState(false);
 
   const [publisherForm, setPublisherForm] = useState({
     publisher_name: '',
@@ -188,6 +190,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     contact_email: '',
   });
   const [editingPublisherId, setEditingPublisherId] = useState(null);
+  const [publisherModalOpen, setPublisherModalOpen] = useState(false);
 
   const [policyForm, setPolicyForm] = useState({
     policy_name: '',
@@ -411,6 +414,16 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     setCategoryForm({ category_code: '', category_name: '', parent_id: '', ddc_prefix: '' });
   };
 
+  const handleOpenAddCategoryModal = () => {
+    resetCategoryForm();
+    setCategoryModalOpen(true);
+  };
+
+  const handleCloseCategoryModal = () => {
+    setCategoryModalOpen(false);
+    resetCategoryForm();
+  };
+
   const handleEditCategoryClick = (cat) => {
     setEditingCategoryId(cat.id);
     setCategoryForm({
@@ -419,6 +432,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
       parent_id: cat.parent_id ? String(cat.parent_id) : '',
       ddc_prefix: cat.ddc_prefix || cat.ddc_code || '',
     });
+    setCategoryModalOpen(true);
   };
 
   const handleCreateCategory = async (e) => {
@@ -435,7 +449,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
         await createLibraryCategoryApi(payload);
         toast.success('Library category created.');
       }
-      resetCategoryForm();
+      handleCloseCategoryModal();
       loadData();
     } catch (err) {
       toast.error(err?.message || `Failed to ${editingCategoryId ? 'update' : 'create'} category.`);
@@ -466,12 +480,23 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     setAuthorForm({ author_name: '', nationality: '' });
   };
 
+  const handleOpenAddAuthorModal = () => {
+    resetAuthorForm();
+    setAuthorModalOpen(true);
+  };
+
+  const handleCloseAuthorModal = () => {
+    setAuthorModalOpen(false);
+    resetAuthorForm();
+  };
+
   const handleEditAuthorClick = (aut) => {
     setEditingAuthorId(aut.id);
     setAuthorForm({
       author_name: aut.author_name || '',
       nationality: resolveCountryId(aut.country_id ?? aut.nationality),
     });
+    setAuthorModalOpen(true);
   };
 
   const handleCreateAuthor = async (e) => {
@@ -488,7 +513,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
         await createLibraryAuthorApi(payload);
         toast.success('Author added.');
       }
-      resetAuthorForm();
+      handleCloseAuthorModal();
       loadData();
     } catch (err) {
       toast.error(err?.message || `Failed to ${editingAuthorId ? 'update' : 'create'} author.`);
@@ -524,6 +549,16 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     });
   };
 
+  const handleOpenAddPublisherModal = () => {
+    resetPublisherForm();
+    setPublisherModalOpen(true);
+  };
+
+  const handleClosePublisherModal = () => {
+    setPublisherModalOpen(false);
+    resetPublisherForm();
+  };
+
   const handleEditPublisherClick = (pub) => {
     setEditingPublisherId(pub.id);
     setPublisherForm({
@@ -532,6 +567,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
       website: pub.website || '',
       contact_email: pub.contact_email || '',
     });
+    setPublisherModalOpen(true);
   };
 
   const handleCreatePublisher = async (e) => {
@@ -548,7 +584,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
         await createLibraryPublisherApi(payload);
         toast.success('Publisher added.');
       }
-      resetPublisherForm();
+      handleClosePublisherModal();
       loadData();
     } catch (err) {
       toast.error(err?.message || `Failed to ${editingPublisherId ? 'update' : 'create'} publisher.`);
@@ -1809,496 +1845,598 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
         );
 
         return (
-          <div className="row g-3 align-items-start">
-            {/* Categories */}
-            <div className="col-lg-4">
-              <div className="card border-0 shadow-sm mb-0">
-                <div className="card-header bg-white border-bottom py-2 px-3 d-flex align-items-center justify-content-between">
-                  <div className="d-flex align-items-center gap-2">
-                    <span className="avatar avatar-sm bg-primary-transparent text-primary rounded">
-                      <i className={`ti ${editingCategoryId ? 'ti-edit' : 'ti-category'} fs-16`}></i>
-                    </span>
-                    <h5 className="card-title mb-0 fw-bold">
-                      {editingCategoryId ? 'Edit Book Category' : `Book Categories (${totalCats})`}
-                    </h5>
-                  </div>
-                  {editingCategoryId && (
+          <>
+            <div className="row g-3">
+              {/* 1. BOOK CATEGORIES TABLE */}
+              <div className="col-12">
+                <div className="card border-0 shadow-sm mb-0">
+                  <div className="card-header bg-white border-bottom py-3 px-3 d-flex align-items-center justify-content-between">
+                    <div className="d-flex align-items-center gap-2">
+                      <span className="avatar avatar-sm bg-primary-transparent text-primary rounded">
+                        <i className="ti ti-category fs-16"></i>
+                      </span>
+                      <h5 className="card-title mb-0 fw-bold">
+                        Book Categories ({totalCats})
+                      </h5>
+                    </div>
                     <button
                       type="button"
-                      className="btn btn-sm btn-outline-secondary py-0 px-2"
-                      onClick={resetCategoryForm}
+                      className="btn btn-sm btn-primary d-inline-flex align-items-center"
+                      onClick={handleOpenAddCategoryModal}
                     >
-                      Cancel
+                      <i className="ti ti-plus me-1"></i>Add Category
                     </button>
-                  )}
-                </div>
-                <div className="card-body py-2 px-3 border-bottom bg-light bg-opacity-50 flex-grow-0">
-                  <form onSubmit={handleCreateCategory} className="row g-2 align-items-end">
-                    <div className="col-4">
-                      <label className="form-label small fw-semibold mb-1">
-                        Code <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        placeholder="e.g. SCI"
-                        required
-                        value={categoryForm.category_code}
-                        onChange={(e) =>
-                          setCategoryForm({
-                            ...categoryForm,
-                            category_code: e.target.value.toUpperCase(),
-                          })
-                        }
-                      />
-                    </div>
-                    <div className="col-8">
-                      <label className="form-label small fw-semibold mb-1">
-                        Category Name <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        placeholder="Category Name"
-                        required
-                        value={categoryForm.category_name}
-                        onChange={(e) =>
-                          setCategoryForm({ ...categoryForm, category_name: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="col-8">
-                      <label className="form-label small fw-semibold mb-1">DDC Prefix</label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        placeholder="e.g. 500 or 820"
-                        value={categoryForm.ddc_prefix}
-                        onChange={(e) =>
-                          setCategoryForm({ ...categoryForm, ddc_prefix: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="col-4">
-                      <button type="submit" className="btn btn-primary btn-sm w-100">
-                        <i className={`ti ${editingCategoryId ? 'ti-device-floppy' : 'ti-plus'} me-1`}></i>
-                        {editingCategoryId ? 'Update' : 'Add'}
-                      </button>
-                    </div>
-                  </form>
-                </div>
-                <div className="table-responsive">
-                  <table className="table table-hover align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="small text-muted text-uppercase">
-                        <th>Category &amp; Code</th>
-                        <th className="text-center">DDC</th>
-                        <th className="text-end">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pagedCategories.length === 0 ? (
-                        <tr>
-                          <td colSpan="3" className="text-center py-4 text-muted">
-                            No categories configured yet.
-                          </td>
+                  </div>
+                  <div className="table-responsive">
+                    <table className="table table-hover align-middle mb-0">
+                      <thead className="table-light">
+                        <tr className="small text-muted text-uppercase">
+                          <th>Category Code</th>
+                          <th>Category Name</th>
+                          <th className="text-center">DDC Prefix</th>
+                          <th className="text-center">Linked Books</th>
+                          <th className="text-end">Action</th>
                         </tr>
-                      ) : (
-                        pagedCategories.map((c) => {
-                          const ddcVal = c.ddc_prefix || c.ddc_code;
-                          const isEditingCat = Number(editingCategoryId) === Number(c.id);
-                          return (
-                            <tr key={c.id} className={isEditingCat ? 'table-primary' : ''}>
-                              <td>
-                                <span className="fw-semibold text-dark d-block">
-                                  {c.category_name}
-                                </span>
-                                <span className="badge bg-light text-dark border mt-1">
-                                  {c.category_code}
-                                </span>
-                              </td>
-                              <td className="text-center">
-                                {ddcVal ? (
-                                  <span className="badge bg-info-transparent text-info">
-                                    {ddcVal}
+                      </thead>
+                      <tbody>
+                        {pagedCategories.length === 0 ? (
+                          <tr>
+                            <td colSpan="5" className="text-center py-4 text-muted">
+                              No categories configured yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          pagedCategories.map((c) => {
+                            const ddcVal = c.ddc_prefix || c.ddc_code;
+                            return (
+                              <tr key={c.id}>
+                                <td>
+                                  <span className="badge bg-light text-dark border">
+                                    {c.category_code}
                                   </span>
-                                ) : (
-                                  <span className="text-muted small">-</span>
-                                )}
-                              </td>
-                              <td className="text-end">
-                                <div className="d-inline-flex gap-1">
+                                </td>
+                                <td className="fw-semibold text-dark">{c.category_name}</td>
+                                <td className="text-center">
+                                  {ddcVal ? (
+                                    <span className="badge bg-info-transparent text-info">
+                                      {ddcVal}
+                                    </span>
+                                  ) : (
+                                    <span className="text-muted small">-</span>
+                                  )}
+                                </td>
+                                <td className="text-center">
+                                  <span className="badge bg-light text-dark border">
+                                    {c.total_books ?? 0}
+                                  </span>
+                                </td>
+                                <td className="text-end">
                                   <button
                                     type="button"
-                                    className={`btn btn-sm py-0 px-2 ${
-                                      isEditingCat ? 'btn-primary' : 'btn-outline-secondary'
-                                    }`}
+                                    className="btn btn-sm btn-outline-primary"
                                     title="Edit Category"
                                     onClick={() => handleEditCategoryClick(c)}
                                   >
                                     <i className="ti ti-edit"></i>
                                   </button>
-                                  <button
-                                    type="button"
-                                    className="btn btn-sm btn-outline-primary py-0 px-2"
-                                    title="View Details"
-                                    onClick={() =>
-                                      navigate(`/admin/library/details/category/${encodeParam(c.id)}`)
-                                    }
-                                  >
-                                    <i className="ti ti-eye"></i>
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                {renderPaginationFooter({
-                  total: totalCats,
-                  page: safeCatPage,
-                  limit: catLimit,
-                  onPageChange: setCatPage,
-                  onLimitChange: setCatLimit,
-                  label: 'categories',
-                  compact: true,
-                })}
-              </div>
-            </div>
-
-            {/* Authors */}
-            <div className="col-lg-4">
-              <div className="card border-0 shadow-sm mb-0">
-                <div className="card-header bg-white border-bottom py-2 px-3 d-flex align-items-center justify-content-between">
-                  <div className="d-flex align-items-center gap-2">
-                    <span className="avatar avatar-sm bg-info-transparent text-info rounded">
-                      <i className={`ti ${editingAuthorId ? 'ti-edit' : 'ti-user-edit'} fs-16`}></i>
-                    </span>
-                    <h5 className="card-title mb-0 fw-bold">
-                      {editingAuthorId ? 'Edit Author' : `Authors (${totalAuts})`}
-                    </h5>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
                   </div>
-                  {editingAuthorId && (
+                  {renderPaginationFooter({
+                    total: totalCats,
+                    page: safeCatPage,
+                    limit: catLimit,
+                    onPageChange: setCatPage,
+                    onLimitChange: setCatLimit,
+                    label: 'categories',
+                  })}
+                </div>
+              </div>
+
+              {/* 2. AUTHORS TABLE */}
+              <div className="col-12">
+                <div className="card border-0 shadow-sm mb-0">
+                  <div className="card-header bg-white border-bottom py-3 px-3 d-flex align-items-center justify-content-between">
+                    <div className="d-flex align-items-center gap-2">
+                      <span className="avatar avatar-sm bg-info-transparent text-info rounded">
+                        <i className="ti ti-user-edit fs-16"></i>
+                      </span>
+                      <h5 className="card-title mb-0 fw-bold">Authors ({totalAuts})</h5>
+                    </div>
                     <button
                       type="button"
-                      className="btn btn-sm btn-outline-secondary py-0 px-2"
-                      onClick={resetAuthorForm}
+                      className="btn btn-sm btn-primary d-inline-flex align-items-center"
+                      onClick={handleOpenAddAuthorModal}
                     >
-                      Cancel
+                      <i className="ti ti-plus me-1"></i>Add Author
                     </button>
-                  )}
-                </div>
-                <div className="card-body py-2 px-3 border-bottom bg-light bg-opacity-50 flex-grow-0">
-                  <form onSubmit={handleCreateAuthor} className="row g-2 align-items-end">
-                    <div className="col-12">
-                      <label className="form-label small fw-semibold mb-1">
-                        Author Full Name <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        placeholder="e.g. Dr. H.C. Verma"
-                        required
-                        value={authorForm.author_name}
-                        onChange={(e) =>
-                          setAuthorForm({ ...authorForm, author_name: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="col-8">
-                      <label className="form-label small fw-semibold mb-1">Country / Nationality</label>
-                      <select
-                        className="form-select form-select-sm"
-                        value={authorForm.nationality}
-                        onChange={(e) =>
-                          setAuthorForm({ ...authorForm, nationality: e.target.value })
-                        }
-                      >
-                        <option value="">Select Country</option>
-                        {schemaOptions.countries.map((c) => {
-                          const cName = c.name || c.country_name;
-                          return (
-                            <option key={c.id} value={String(c.id)}>
-                              {cName}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
-                    <div className="col-4">
-                      <button type="submit" className="btn btn-primary btn-sm w-100">
-                        <i className={`ti ${editingAuthorId ? 'ti-device-floppy' : 'ti-plus'} me-1`}></i>
-                        {editingAuthorId ? 'Update' : 'Add'}
-                      </button>
-                    </div>
-                  </form>
-                </div>
-                <div className="table-responsive">
-                  <table className="table table-hover align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="small text-muted text-uppercase">
-                        <th>Author &amp; Country</th>
-                        <th className="text-center">Books</th>
-                        <th className="text-end">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pagedAuthors.length === 0 ? (
-                        <tr>
-                          <td colSpan="3" className="text-center py-4 text-muted">
-                            No authors added yet.
-                          </td>
+                  </div>
+                  <div className="table-responsive">
+                    <table className="table table-hover align-middle mb-0">
+                      <thead className="table-light">
+                        <tr className="small text-muted text-uppercase">
+                          <th>Author Name</th>
+                          <th>Country / Nationality</th>
+                          <th className="text-center">Linked Books</th>
+                          <th className="text-end">Action</th>
                         </tr>
-                      ) : (
-                        pagedAuthors.map((a) => {
-                          const isEditingAut = Number(editingAuthorId) === Number(a.id);
-                          const countryLabel = resolveCountryName(a);
-                          return (
-                            <tr key={a.id} className={isEditingAut ? 'table-primary' : ''}>
-                              <td>
-                                <span className="fw-semibold text-dark d-block">
-                                  {a.author_name}
-                                </span>
-                                {countryLabel && (
-                                  <span className="badge bg-light text-dark border mt-1">
-                                    <i className="ti ti-world me-1 text-muted"></i>
-                                    {countryLabel}
+                      </thead>
+                      <tbody>
+                        {pagedAuthors.length === 0 ? (
+                          <tr>
+                            <td colSpan="4" className="text-center py-4 text-muted">
+                              No authors added yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          pagedAuthors.map((a) => {
+                            const countryLabel = resolveCountryName(a);
+                            return (
+                              <tr key={a.id}>
+                                <td className="fw-semibold text-dark">{a.author_name}</td>
+                                <td>
+                                  {countryLabel ? (
+                                    <span className="badge bg-light text-dark border">
+                                      <i className="ti ti-world me-1 text-muted"></i>
+                                      {countryLabel}
+                                    </span>
+                                  ) : (
+                                    <span className="text-muted small">-</span>
+                                  )}
+                                </td>
+                                <td className="text-center">
+                                  <span className="badge bg-light text-dark border">
+                                    {a.books_count ?? 0}
                                   </span>
-                                )}
-                              </td>
-                              <td className="text-center">
-                                <span className="badge bg-light text-dark border">
-                                  {a.books_count ?? 0}
-                                </span>
-                              </td>
-                              <td className="text-end">
-                                <div className="d-inline-flex gap-1">
+                                </td>
+                                <td className="text-end">
                                   <button
                                     type="button"
-                                    className={`btn btn-sm py-0 px-2 ${
-                                      isEditingAut ? 'btn-primary' : 'btn-outline-secondary'
-                                    }`}
+                                    className="btn btn-sm btn-outline-primary"
                                     title="Edit Author"
                                     onClick={() => handleEditAuthorClick(a)}
                                   >
                                     <i className="ti ti-edit"></i>
                                   </button>
-                                  <button
-                                    type="button"
-                                    className="btn btn-sm btn-outline-primary py-0 px-2"
-                                    title="View Details"
-                                    onClick={() =>
-                                      navigate(`/admin/library/details/author/${encodeParam(a.id)}`)
-                                    }
-                                  >
-                                    <i className="ti ti-eye"></i>
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                {renderPaginationFooter({
-                  total: totalAuts,
-                  page: safeAutPage,
-                  limit: autLimit,
-                  onPageChange: setAutPage,
-                  onLimitChange: setAutLimit,
-                  label: 'authors',
-                  compact: true,
-                })}
-              </div>
-            </div>
-
-            {/* Publishers */}
-            <div className="col-lg-4">
-              <div className="card border-0 shadow-sm mb-0">
-                <div className="card-header bg-white border-bottom py-2 px-3 d-flex align-items-center justify-content-between">
-                  <div className="d-flex align-items-center gap-2">
-                    <span className="avatar avatar-sm bg-success-transparent text-success rounded">
-                      <i className={`ti ${editingPublisherId ? 'ti-edit' : 'ti-building'} fs-16`}></i>
-                    </span>
-                    <h5 className="card-title mb-0 fw-bold">
-                      {editingPublisherId ? 'Edit Publisher' : `Publishers (${totalPubs})`}
-                    </h5>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
                   </div>
-                  {editingPublisherId && (
+                  {renderPaginationFooter({
+                    total: totalAuts,
+                    page: safeAutPage,
+                    limit: autLimit,
+                    onPageChange: setAutPage,
+                    onLimitChange: setAutLimit,
+                    label: 'authors',
+                  })}
+                </div>
+              </div>
+
+              {/* 3. PUBLISHERS TABLE */}
+              <div className="col-12">
+                <div className="card border-0 shadow-sm mb-0">
+                  <div className="card-header bg-white border-bottom py-3 px-3 d-flex align-items-center justify-content-between">
+                    <div className="d-flex align-items-center gap-2">
+                      <span className="avatar avatar-sm bg-success-transparent text-success rounded">
+                        <i className="ti ti-building fs-16"></i>
+                      </span>
+                      <h5 className="card-title mb-0 fw-bold">Publishers ({totalPubs})</h5>
+                    </div>
                     <button
                       type="button"
-                      className="btn btn-sm btn-outline-secondary py-0 px-2"
-                      onClick={resetPublisherForm}
+                      className="btn btn-sm btn-primary d-inline-flex align-items-center"
+                      onClick={handleOpenAddPublisherModal}
                     >
-                      Cancel
+                      <i className="ti ti-plus me-1"></i>Add Publisher
                     </button>
-                  )}
-                </div>
-                <div className="card-body py-2 px-3 border-bottom bg-light bg-opacity-50 flex-grow-0">
-                  <form onSubmit={handleCreatePublisher} className="row g-2 align-items-end">
-                    <div className="col-7">
-                      <label className="form-label small fw-semibold mb-1">
-                        Publisher Name <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        placeholder="Publisher Name"
-                        required
-                        value={publisherForm.publisher_name}
-                        onChange={(e) =>
-                          setPublisherForm({ ...publisherForm, publisher_name: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="col-5">
-                      <label className="form-label small fw-semibold mb-1">City</label>
-                      <select
-                        className="form-select form-select-sm"
-                        value={publisherForm.city}
-                        onChange={(e) =>
-                          setPublisherForm({ ...publisherForm, city: e.target.value })
-                        }
-                      >
-                        <option value="">Select City</option>
-                        {schemaOptions.cities.map((ct) => {
-                          const ctName = ct.name || ct.city_name;
-                          return (
-                            <option key={ct.id} value={String(ct.id)}>
-                              {ctName}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold mb-1">Contact Email</label>
-                      <input
-                        type="email"
-                        className="form-control form-control-sm"
-                        placeholder="Contact Email"
-                        value={publisherForm.contact_email}
-                        onChange={(e) =>
-                          setPublisherForm({ ...publisherForm, contact_email: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold mb-1">Website</label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        placeholder="Website URL"
-                        value={publisherForm.website}
-                        onChange={(e) =>
-                          setPublisherForm({ ...publisherForm, website: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="col-12 d-flex justify-content-end mt-2">
-                      <button type="submit" className="btn btn-primary btn-sm px-3">
-                        <i className={`ti ${editingPublisherId ? 'ti-device-floppy' : 'ti-plus'} me-1`}></i>
-                        {editingPublisherId ? 'Update' : 'Add'}
-                      </button>
-                    </div>
-                  </form>
-                </div>
-                <div className="table-responsive">
-                  <table className="table table-hover align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="small text-muted text-uppercase">
-                        <th>Publisher &amp; Details</th>
-                        <th className="text-center">Books</th>
-                        <th className="text-end">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pagedPublishers.length === 0 ? (
-                        <tr>
-                          <td colSpan="3" className="text-center py-4 text-muted">
-                            No publishers added yet.
-                          </td>
+                  </div>
+                  <div className="table-responsive">
+                    <table className="table table-hover align-middle mb-0">
+                      <thead className="table-light">
+                        <tr className="small text-muted text-uppercase">
+                          <th>Publisher Name</th>
+                          <th>City</th>
+                          <th>Contact Email</th>
+                          <th>Website</th>
+                          <th className="text-center">Linked Books</th>
+                          <th className="text-end">Action</th>
                         </tr>
-                      ) : (
-                        pagedPublishers.map((p) => {
-                          const isEditingPub = Number(editingPublisherId) === Number(p.id);
-                          const cityLabel = resolveCityName(p);
-                          return (
-                            <tr key={p.id} className={isEditingPub ? 'table-primary' : ''}>
-                              <td>
-                                <span className="fw-semibold text-dark d-block">
-                                  {p.publisher_name}
-                                </span>
-                                {(cityLabel || p.contact_email || p.website) && (
-                                  <div className="d-flex flex-wrap align-items-center gap-1 mt-1">
-                                    {cityLabel && (
-                                      <span className="badge bg-light text-dark border">
-                                        <i className="ti ti-map-pin me-1 text-muted"></i>
-                                        {cityLabel}
-                                      </span>
-                                    )}
-                                    {p.contact_email && (
-                                      <span className="badge bg-light text-muted border">
-                                        <i className="ti ti-mail me-1"></i>
-                                        {p.contact_email}
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
-                              </td>
-                              <td className="text-center">
-                                <span className="badge bg-light text-dark border">
-                                  {p.books_count ?? 0}
-                                </span>
-                              </td>
-                              <td className="text-end">
-                                <div className="d-inline-flex gap-1">
+                      </thead>
+                      <tbody>
+                        {pagedPublishers.length === 0 ? (
+                          <tr>
+                            <td colSpan="6" className="text-center py-4 text-muted">
+                              No publishers added yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          pagedPublishers.map((p) => {
+                            const cityLabel = resolveCityName(p);
+                            return (
+                              <tr key={p.id}>
+                                <td className="fw-semibold text-dark">{p.publisher_name}</td>
+                                <td>
+                                  {cityLabel ? (
+                                    <span className="badge bg-light text-dark border">
+                                      <i className="ti ti-map-pin me-1 text-muted"></i>
+                                      {cityLabel}
+                                    </span>
+                                  ) : (
+                                    <span className="text-muted small">-</span>
+                                  )}
+                                </td>
+                                <td className="small">
+                                  {p.contact_email ? (
+                                    <span className="text-dark">{p.contact_email}</span>
+                                  ) : (
+                                    <span className="text-muted">-</span>
+                                  )}
+                                </td>
+                                <td className="small">
+                                  {p.website ? (
+                                    <span className="text-muted">{p.website}</span>
+                                  ) : (
+                                    <span className="text-muted">-</span>
+                                  )}
+                                </td>
+                                <td className="text-center">
+                                  <span className="badge bg-light text-dark border">
+                                    {p.books_count ?? 0}
+                                  </span>
+                                </td>
+                                <td className="text-end">
                                   <button
                                     type="button"
-                                    className={`btn btn-sm py-0 px-2 ${
-                                      isEditingPub ? 'btn-primary' : 'btn-outline-secondary'
-                                    }`}
+                                    className="btn btn-sm btn-outline-primary"
                                     title="Edit Publisher"
                                     onClick={() => handleEditPublisherClick(p)}
                                   >
                                     <i className="ti ti-edit"></i>
                                   </button>
-                                  <button
-                                    type="button"
-                                    className="btn btn-sm btn-outline-primary py-0 px-2"
-                                    title="View Details"
-                                    onClick={() =>
-                                      navigate(`/admin/library/details/publisher/${encodeParam(p.id)}`)
-                                    }
-                                  >
-                                    <i className="ti ti-eye"></i>
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  {renderPaginationFooter({
+                    total: totalPubs,
+                    page: safePubPage,
+                    limit: pubLimit,
+                    onPageChange: setPubPage,
+                    onLimitChange: setPubLimit,
+                    label: 'publishers',
+                  })}
                 </div>
-                {renderPaginationFooter({
-                  total: totalPubs,
-                  page: safePubPage,
-                  limit: pubLimit,
-                  onPageChange: setPubPage,
-                  onLimitChange: setPubLimit,
-                  label: 'publishers',
-                  compact: true,
-                })}
               </div>
             </div>
-          </div>
+
+            {/* MODAL 1: ADD / EDIT BOOK CATEGORY */}
+            {categoryModalOpen && (
+              <div
+                className="modal fade show d-block"
+                tabIndex="-1"
+                role="dialog"
+                style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)', zIndex: 1055 }}
+                onClick={handleCloseCategoryModal}
+              >
+                <div
+                  className="modal-dialog modal-dialog-centered"
+                  role="document"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="modal-content border-0 shadow-lg" style={{ borderRadius: '14px' }}>
+                    <div className="modal-header bg-white border-bottom py-3 px-4">
+                      <div className="d-flex align-items-center gap-2">
+                        <span className="avatar avatar-sm bg-primary-transparent text-primary rounded">
+                          <i className={`ti ${editingCategoryId ? 'ti-edit' : 'ti-category'} fs-16`}></i>
+                        </span>
+                        <h5 className="modal-title fw-bold text-dark mb-0">
+                          {editingCategoryId ? 'Edit Book Category' : 'Add Book Category'}
+                        </h5>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-close"
+                        aria-label="Close"
+                        onClick={handleCloseCategoryModal}
+                      ></button>
+                    </div>
+                    <form onSubmit={handleCreateCategory}>
+                      <div className="modal-body p-4">
+                        <div className="row g-3">
+                          <div className="col-sm-5">
+                            <label className="form-label small fw-semibold mb-1">
+                              Category Code <span className="text-danger">*</span>
+                            </label>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm"
+                              placeholder="e.g. SCI"
+                              required
+                              value={categoryForm.category_code}
+                              onChange={(e) =>
+                                setCategoryForm({
+                                  ...categoryForm,
+                                  category_code: e.target.value.toUpperCase(),
+                                })
+                              }
+                            />
+                          </div>
+                          <div className="col-sm-7">
+                            <label className="form-label small fw-semibold mb-1">DDC Prefix</label>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm"
+                              placeholder="e.g. 500 or 820"
+                              value={categoryForm.ddc_prefix}
+                              onChange={(e) =>
+                                setCategoryForm({ ...categoryForm, ddc_prefix: e.target.value })
+                              }
+                            />
+                          </div>
+                          <div className="col-12">
+                            <label className="form-label small fw-semibold mb-1">
+                              Category Name <span className="text-danger">*</span>
+                            </label>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm"
+                              placeholder="Category Name"
+                              required
+                              value={categoryForm.category_name}
+                              onChange={(e) =>
+                                setCategoryForm({ ...categoryForm, category_name: e.target.value })
+                              }
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <div className="modal-footer bg-light border-top py-2 px-4 d-flex justify-content-end gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary"
+                          onClick={handleCloseCategoryModal}
+                        >
+                          Cancel
+                        </button>
+                        <button type="submit" className="btn btn-sm btn-primary px-3">
+                          <i className={`ti ${editingCategoryId ? 'ti-device-floppy' : 'ti-plus'} me-1`}></i>
+                          {editingCategoryId ? 'Update Category' : 'Add Category'}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* MODAL 2: ADD / EDIT AUTHOR */}
+            {authorModalOpen && (
+              <div
+                className="modal fade show d-block"
+                tabIndex="-1"
+                role="dialog"
+                style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)', zIndex: 1055 }}
+                onClick={handleCloseAuthorModal}
+              >
+                <div
+                  className="modal-dialog modal-dialog-centered"
+                  role="document"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="modal-content border-0 shadow-lg" style={{ borderRadius: '14px' }}>
+                    <div className="modal-header bg-white border-bottom py-3 px-4">
+                      <div className="d-flex align-items-center gap-2">
+                        <span className="avatar avatar-sm bg-info-transparent text-info rounded">
+                          <i className={`ti ${editingAuthorId ? 'ti-edit' : 'ti-user-edit'} fs-16`}></i>
+                        </span>
+                        <h5 className="modal-title fw-bold text-dark mb-0">
+                          {editingAuthorId ? 'Edit Author' : 'Add Author'}
+                        </h5>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-close"
+                        aria-label="Close"
+                        onClick={handleCloseAuthorModal}
+                      ></button>
+                    </div>
+                    <form onSubmit={handleCreateAuthor}>
+                      <div className="modal-body p-4">
+                        <div className="row g-3">
+                          <div className="col-12">
+                            <label className="form-label small fw-semibold mb-1">
+                              Author Full Name <span className="text-danger">*</span>
+                            </label>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm"
+                              placeholder="Author Full Name"
+                              required
+                              value={authorForm.author_name}
+                              onChange={(e) =>
+                                setAuthorForm({ ...authorForm, author_name: e.target.value })
+                              }
+                            />
+                          </div>
+                          <div className="col-12">
+                            <label className="form-label small fw-semibold mb-1">
+                              Country / Nationality
+                            </label>
+                            <select
+                              className="form-select form-select-sm"
+                              value={authorForm.nationality}
+                              onChange={(e) =>
+                                setAuthorForm({ ...authorForm, nationality: e.target.value })
+                              }
+                            >
+                              <option value="">Select Country</option>
+                              {schemaOptions.countries.map((c) => {
+                                const cName = c.name || c.country_name;
+                                return (
+                                  <option key={c.id} value={String(c.id)}>
+                                    {cName}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="modal-footer bg-light border-top py-2 px-4 d-flex justify-content-end gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary"
+                          onClick={handleCloseAuthorModal}
+                        >
+                          Cancel
+                        </button>
+                        <button type="submit" className="btn btn-sm btn-primary px-3">
+                          <i className={`ti ${editingAuthorId ? 'ti-device-floppy' : 'ti-plus'} me-1`}></i>
+                          {editingAuthorId ? 'Update Author' : 'Add Author'}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* MODAL 3: ADD / EDIT PUBLISHER */}
+            {publisherModalOpen && (
+              <div
+                className="modal fade show d-block"
+                tabIndex="-1"
+                role="dialog"
+                style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)', zIndex: 1055 }}
+                onClick={handleClosePublisherModal}
+              >
+                <div
+                  className="modal-dialog modal-dialog-centered"
+                  role="document"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="modal-content border-0 shadow-lg" style={{ borderRadius: '14px' }}>
+                    <div className="modal-header bg-white border-bottom py-3 px-4">
+                      <div className="d-flex align-items-center gap-2">
+                        <span className="avatar avatar-sm bg-success-transparent text-success rounded">
+                          <i className={`ti ${editingPublisherId ? 'ti-edit' : 'ti-building'} fs-16`}></i>
+                        </span>
+                        <h5 className="modal-title fw-bold text-dark mb-0">
+                          {editingPublisherId ? 'Edit Publisher' : 'Add Publisher'}
+                        </h5>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-close"
+                        aria-label="Close"
+                        onClick={handleClosePublisherModal}
+                      ></button>
+                    </div>
+                    <form onSubmit={handleCreatePublisher}>
+                      <div className="modal-body p-4">
+                        <div className="row g-3">
+                          <div className="col-sm-7">
+                            <label className="form-label small fw-semibold mb-1">
+                              Publisher Name <span className="text-danger">*</span>
+                            </label>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm"
+                              placeholder="Publisher Name"
+                              required
+                              value={publisherForm.publisher_name}
+                              onChange={(e) =>
+                                setPublisherForm({
+                                  ...publisherForm,
+                                  publisher_name: e.target.value,
+                                })
+                              }
+                            />
+                          </div>
+                          <div className="col-sm-5">
+                            <label className="form-label small fw-semibold mb-1">City</label>
+                            <select
+                              className="form-select form-select-sm"
+                              value={publisherForm.city}
+                              onChange={(e) =>
+                                setPublisherForm({ ...publisherForm, city: e.target.value })
+                              }
+                            >
+                              <option value="">Select City</option>
+                              {schemaOptions.cities.map((ct) => {
+                                const ctName = ct.name || ct.city_name;
+                                return (
+                                  <option key={ct.id} value={String(ct.id)}>
+                                    {ctName}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                          </div>
+                          <div className="col-sm-6">
+                            <label className="form-label small fw-semibold mb-1">
+                              Contact Email
+                            </label>
+                            <input
+                              type="email"
+                              className="form-control form-control-sm"
+                              placeholder="Contact Email"
+                              value={publisherForm.contact_email}
+                              onChange={(e) =>
+                                setPublisherForm({
+                                  ...publisherForm,
+                                  contact_email: e.target.value,
+                                })
+                              }
+                            />
+                          </div>
+                          <div className="col-sm-6">
+                            <label className="form-label small fw-semibold mb-1">Website</label>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm"
+                              placeholder="Website URL"
+                              value={publisherForm.website}
+                              onChange={(e) =>
+                                setPublisherForm({ ...publisherForm, website: e.target.value })
+                              }
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <div className="modal-footer bg-light border-top py-2 px-4 d-flex justify-content-end gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary"
+                          onClick={handleClosePublisherModal}
+                        >
+                          Cancel
+                        </button>
+                        <button type="submit" className="btn btn-sm btn-primary px-3">
+                          <i className={`ti ${editingPublisherId ? 'ti-device-floppy' : 'ti-plus'} me-1`}></i>
+                          {editingPublisherId ? 'Update Publisher' : 'Add Publisher'}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
         );
       })()}
 
