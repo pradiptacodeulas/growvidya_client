@@ -27,6 +27,7 @@ import {
   settleOrWaiveLibraryFineApi,
 } from '../../../api/adminLibrary.api';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
+import { fetchTeachersApi } from '../../../api/adminTeacher.api';
 import { fetchStaffApi } from '../../../api/adminStaff.api';
 import { getPaginationRange } from '../../../utils/pagination.util';
 import { exportAuditMemberLedgerToExcel } from '../../../utils/excelExport.util';
@@ -99,12 +100,14 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
     remarks: '',
   });
 
+  const [teacherList, setTeacherList] = useState([]);
   const [staffList, setStaffList] = useState([]);
   const [editingLibrary, setEditingLibrary] = useState(false);
   const [libraryEditForm, setLibraryEditForm] = useState({
     library_code: '',
     library_name: '',
     building_floor: '',
+    member_role_type: '',
     librarian_user_id: '',
     seating_capacity: 0,
     is_default_library: false,
@@ -308,12 +311,26 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
             library_code: found.library_code || '',
             library_name: found.library_name || '',
             building_floor: found.building_floor || found.location_details || '',
+            member_role_type:
+              found.librarian_role_type ||
+              found.member_role_type ||
+              (found.librarian_user_id ? 'STAFF' : ''),
             librarian_user_id: found.librarian_user_id ? String(found.librarian_user_id) : '',
             seating_capacity: found.seating_capacity ?? 0,
             is_default_library: Number(found.is_default_library) === 1 || found.is_default_library === true,
           });
         }
-        const stfRes = await fetchStaffApi().catch(() => ({ data: [] }));
+        const [tchRes, stfRes] = await Promise.all([
+          fetchTeachersApi({ limit: 500 }).catch(() => ({ data: [] })),
+          fetchStaffApi({ limit: 500 }).catch(() => ({ data: [] })),
+        ]);
+        setTeacherList(
+          Array.isArray(tchRes?.data?.teachers)
+            ? tchRes.data.teachers
+            : Array.isArray(tchRes?.data)
+            ? tchRes.data
+            : []
+        );
         setStaffList(
           Array.isArray(stfRes?.data)
             ? stfRes.data
@@ -464,6 +481,11 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
       await updateLibraryApi(record.id, {
         ...libraryEditForm,
         location_details: libraryEditForm.building_floor,
+        librarian_role_type: libraryEditForm.member_role_type || null,
+        librarian_user_id:
+          libraryEditForm.member_role_type && libraryEditForm.librarian_user_id
+            ? libraryEditForm.librarian_user_id
+            : null,
         seating_capacity:
           libraryEditForm.seating_capacity !== ''
             ? Math.max(0, parseInt(libraryEditForm.seating_capacity, 10) || 0)
@@ -1570,23 +1592,54 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                       }
                     />
                   </div>
-                  <div className="col-md-4">
-                    <label className="form-label small fw-semibold mb-1">Librarian In-Charge</label>
+                  <div className="col-md-3">
+                    <label className="form-label small fw-semibold mb-1">Member Role Type</label>
                     <select
                       className="form-select form-select-sm"
-                      value={libraryEditForm.librarian_user_id}
+                      value={libraryEditForm.member_role_type}
                       onChange={(e) =>
-                        setLibraryEditForm({ ...libraryEditForm, librarian_user_id: e.target.value })
+                        setLibraryEditForm({
+                          ...libraryEditForm,
+                          member_role_type: e.target.value,
+                          librarian_user_id: '',
+                        })
                       }
                     >
-                      <option value="">Select Librarian (Optional)</option>
-                      {staffList.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.first_name} {u.last_name}
+                      <option value="">Select Role Type</option>
+                      {['TEACHER', 'STAFF'].map((roleType) => (
+                        <option key={roleType} value={roleType}>
+                          {roleType}
                         </option>
                       ))}
                     </select>
                   </div>
+                  {Boolean(libraryEditForm.member_role_type) && (
+                    <div className="col-md-3">
+                      <label className="form-label small fw-semibold mb-1">Librarian In-Charge</label>
+                      <select
+                        className="form-select form-select-sm"
+                        value={libraryEditForm.librarian_user_id}
+                        onChange={(e) =>
+                          setLibraryEditForm({ ...libraryEditForm, librarian_user_id: e.target.value })
+                        }
+                      >
+                        <option value="">
+                          Select {libraryEditForm.member_role_type === 'TEACHER' ? 'Teacher' : 'Staff'} (Optional)
+                        </option>
+                        {libraryEditForm.member_role_type === 'TEACHER'
+                          ? teacherList.map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.first_name} {t.last_name}
+                              </option>
+                            ))
+                          : staffList.map((u) => (
+                              <option key={u.id} value={u.id}>
+                                {u.first_name} {u.last_name}
+                              </option>
+                            ))}
+                      </select>
+                    </div>
+                  )}
                   <div className="col-md-3">
                     <label className="form-label small fw-semibold mb-1">Seating Capacity</label>
                     <div className="input-group input-group-sm">

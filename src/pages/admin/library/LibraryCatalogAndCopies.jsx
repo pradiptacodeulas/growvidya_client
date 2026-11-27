@@ -35,6 +35,7 @@ import {
   deleteBookCopyApi,
 } from '../../../api/adminLibrary.api';
 import { fetchClassesApi, fetchSubjectsApi } from '../../../api/adminAcademic.api';
+import { fetchTeachersApi } from '../../../api/adminTeacher.api';
 import { fetchStaffApi } from '../../../api/adminStaff.api';
 import adminFeesApi from '../../../api/adminFees.api';
 import { encodeParam } from '../../../utils/idHelper';
@@ -94,6 +95,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
   // SMS relational masters
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
+  const [teacherList, setTeacherList] = useState([]);
   const [staffList, setStaffList] = useState([]);
   const [feeComponents, setFeeComponents] = useState([]);
 
@@ -153,6 +155,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
     library_code: '',
     library_name: '',
     location_details: '',
+    member_role_type: '',
     librarian_user_id: '',
     seating_capacity: '',
     is_default_library: false,
@@ -221,6 +224,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
         setRes,
         clsRes,
         subRes,
+        tchRes,
         stfRes,
         feeRes,
       ] = await Promise.all([
@@ -236,7 +240,8 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
         fetchLibrarySettingsApi(),
         fetchClassesApi().catch(() => ({ data: [] })),
         fetchSubjectsApi().catch(() => ({ data: [] })),
-        fetchStaffApi().catch(() => ({ data: [] })),
+        fetchTeachersApi({ limit: 500 }).catch(() => ({ data: [] })),
+        fetchStaffApi({ limit: 500 }).catch(() => ({ data: [] })),
         adminFeesApi.getAllComponents().catch(() => ({ data: [] })),
       ]);
 
@@ -270,6 +275,13 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
 
       setClasses(Array.isArray(clsRes?.data) ? clsRes.data : Array.isArray(clsRes) ? clsRes : []);
       setSubjects(Array.isArray(subRes?.data) ? subRes.data : Array.isArray(subRes) ? subRes : []);
+      setTeacherList(
+        Array.isArray(tchRes?.data?.teachers)
+          ? tchRes.data.teachers
+          : Array.isArray(tchRes?.data)
+          ? tchRes.data
+          : []
+      );
       setStaffList(Array.isArray(stfRes?.data) ? stfRes.data : Array.isArray(stfRes?.data?.staff) ? stfRes.data.staff : []);
       setFeeComponents(Array.isArray(feeRes?.data) ? feeRes.data : []);
     } catch (err) {
@@ -350,6 +362,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
       library_code: '',
       library_name: '',
       location_details: '',
+      member_role_type: '',
       librarian_user_id: '',
       seating_capacity: '',
       is_default_library: false,
@@ -362,6 +375,10 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
       library_code: lib.library_code || '',
       library_name: lib.library_name || '',
       location_details: lib.building_floor || lib.location_details || '',
+      member_role_type:
+        lib.librarian_role_type ||
+        lib.member_role_type ||
+        (lib.librarian_user_id ? 'STAFF' : ''),
       librarian_user_id: lib.librarian_user_id ? String(lib.librarian_user_id) : '',
       seating_capacity:
         lib.seating_capacity !== undefined && lib.seating_capacity !== null
@@ -377,6 +394,11 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
       const payload = {
         ...libraryForm,
         building_floor: libraryForm.location_details,
+        librarian_role_type: libraryForm.member_role_type || null,
+        librarian_user_id:
+          libraryForm.member_role_type && libraryForm.librarian_user_id
+            ? libraryForm.librarian_user_id
+            : null,
         seating_capacity:
           libraryForm.seating_capacity !== ''
             ? Math.max(0, parseInt(libraryForm.seating_capacity, 10) || 0)
@@ -1440,7 +1462,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                         />
                       </div>
 
-                      <div className="col-sm-6">
+                      <div className={libraryForm.member_role_type ? 'col-sm-4' : 'col-sm-6'}>
                         <label className="form-label small fw-semibold mb-1">
                           Building / Floor Location
                         </label>
@@ -1454,25 +1476,65 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
                           }
                         />
                       </div>
-                      <div className="col-sm-6">
+                      <div className={libraryForm.member_role_type ? 'col-sm-4' : 'col-sm-6'}>
                         <label className="form-label small fw-semibold mb-1">
-                          Librarian In-Charge
+                          Member Role Type
                         </label>
                         <select
                           className="form-select form-select-sm"
-                          value={libraryForm.librarian_user_id}
+                          value={libraryForm.member_role_type}
                           onChange={(e) =>
-                            setLibraryForm({ ...libraryForm, librarian_user_id: e.target.value })
+                            setLibraryForm({
+                              ...libraryForm,
+                              member_role_type: e.target.value,
+                              librarian_user_id: '',
+                            })
                           }
                         >
-                          <option value="">Select Librarian (Optional)</option>
-                          {staffList.map((u) => (
-                            <option key={u.id} value={u.id}>
-                              {u.first_name} {u.last_name}
+                          <option value="">Select Role Type</option>
+                          {(schemaOptions.memberTypes.filter((mt) =>
+                            ['TEACHER', 'STAFF'].includes(mt)
+                          ).length > 0
+                            ? schemaOptions.memberTypes.filter((mt) =>
+                                ['TEACHER', 'STAFF'].includes(mt)
+                              )
+                            : ['TEACHER', 'STAFF']
+                          ).map((roleType) => (
+                            <option key={roleType} value={roleType}>
+                              {roleType}
                             </option>
                           ))}
                         </select>
                       </div>
+                      {Boolean(libraryForm.member_role_type) && (
+                        <div className="col-sm-4">
+                          <label className="form-label small fw-semibold mb-1">
+                            Librarian In-Charge
+                          </label>
+                          <select
+                            className="form-select form-select-sm"
+                            value={libraryForm.librarian_user_id}
+                            onChange={(e) =>
+                              setLibraryForm({ ...libraryForm, librarian_user_id: e.target.value })
+                            }
+                          >
+                            <option value="">
+                              Select {libraryForm.member_role_type === 'TEACHER' ? 'Teacher' : 'Staff'} (Optional)
+                            </option>
+                            {libraryForm.member_role_type === 'TEACHER'
+                              ? teacherList.map((t) => (
+                                  <option key={t.id} value={t.id}>
+                                    {t.first_name} {t.last_name}
+                                  </option>
+                                ))
+                              : staffList.map((u) => (
+                                  <option key={u.id} value={u.id}>
+                                    {u.first_name} {u.last_name}
+                                  </option>
+                                ))}
+                          </select>
+                        </div>
+                      )}
 
                       <div className="col-sm-5">
                         <label className="form-label small fw-semibold mb-1">
