@@ -855,7 +855,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
       </div>
 
       {/* Navigation Tabs */}
-      <ul className="nav nav-tabs nav-tabs-solid gv-module-tabs mb-3" role="tablist">
+      <ul className="nav nav-tabs nav-tabs gv-module-tabs mb-3" role="tablist">
         {[
           {
             key: 'taxonomy',

@@ -333,7 +333,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
       </div>
 
       {/* Navigation Tabs */}
-      <ul className="nav nav-tabs nav-tabs-solid gv-module-tabs mb-3" role="tablist">
+      <ul className="nav nav-tabs nav-tabs gv-module-tabs mb-3" role="tablist">
         {[
           { key: 'acquisitions', label: 'Acquisitions & Vendors', count: acquisitions.length, icon: 'ti-truck-delivery' },
           { key: 'fines', label: 'Fines & TC No-Dues', count: fines.length, icon: 'ti-receipt-2' },
@@ -1028,42 +1028,9 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
           </div>
 
           <div className="col-lg-8">
-            {overview && (
-              <div className="row g-2 mb-3">
-                <div className="col-md-3">
-                  <div className="p-3 border rounded bg-primary-transparent">
-                    <span className="small text-muted d-block">Total Titles / Copies</span>
-                    <h5 className="fw-bold text-primary mb-0">
-                      {overview.totalTitles} / {overview.totalCopies}
-                    </h5>
-                  </div>
-                </div>
-                <div className="col-md-3">
-                  <div className="p-3 border rounded bg-success-transparent">
-                    <span className="small text-muted d-block">Available on Shelf</span>
-                    <h5 className="fw-bold text-success mb-0">{overview.availableCopies}</h5>
-                  </div>
-                </div>
-                <div className="col-md-3">
-                  <div className="p-3 border rounded bg-warning-transparent">
-                    <span className="small text-muted d-block">Issued / Overdue</span>
-                    <h5 className="fw-bold text-warning mb-0">
-                      {overview.issuedCopies} ({overview.overdueLoansCount} Overdue)
-                    </h5>
-                  </div>
-                </div>
-                <div className="col-md-3">
-                  <div className="p-3 border rounded bg-danger-transparent">
-                    <span className="small text-muted d-block">Unpaid Fines</span>
-                    <h5 className="fw-bold text-danger mb-0">₹{overview.unpaidFinesAmount}</h5>
-                  </div>
-                </div>
-              </div>
-            )}
-
             <div className="card border-0 shadow-sm">
               <div className="card-header bg-white border-bottom py-3">
-                <h5 className="card-title mb-0 fw-bold">Shelf Stock Verification History ({audits.length})</h5>
+                <h5 className="card-title mb-0 fw-bold">Shelf Stock Verification History</h5>
               </div>
               <div className="card-body p-0">
                 <div className="table-responsive">
