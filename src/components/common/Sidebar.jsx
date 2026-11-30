@@ -1504,50 +1504,36 @@ const Sidebar = ({
                               </NavLink>
                             </li>
                           )}
-                          {(isSuperAdmin || can('library/acquisitions', 'view')) && (
+                          {(isSuperAdmin ||
+                            can('library/acquisitions', 'view') ||
+                            can('library/fines', 'view') ||
+                            can('library/audits', 'view') ||
+                            can('library/reports', 'view')) && (
                             <li>
                               <NavLink
-                                to="/admin/library/acquisitions"
+                                to={
+                                  isSuperAdmin || can('library/acquisitions', 'view')
+                                    ? '/admin/library/acquisitions'
+                                    : can('library/fines', 'view')
+                                    ? '/admin/library/fines'
+                                    : '/admin/library/audits'
+                                }
                                 className={({ isActive: navActive }) =>
                                   navActive ||
-                                  location.pathname.includes('/library/details/acquisition/') ||
-                                  location.pathname.includes('/library/details/vendor/')
-                                    ? 'active'
-                                    : ''
-                                }
-                              >
-                                <span>Acquisitions &amp; Vendors</span>
-                              </NavLink>
-                            </li>
-                          )}
-                          {(isSuperAdmin || can('library/fines', 'view')) && (
-                            <li>
-                              <NavLink
-                                to="/admin/library/fines"
-                                className={({ isActive: navActive }) =>
-                                  navActive || location.pathname.includes('/library/details/fine/')
-                                    ? 'active'
-                                    : ''
-                                }
-                              >
-                                <span>Fines &amp; TC No-Dues</span>
-                              </NavLink>
-                            </li>
-                          )}
-                          {(isSuperAdmin || can('library/audits', 'view') || can('library/reports', 'view')) && (
-                            <li>
-                              <NavLink
-                                to="/admin/library/audits"
-                                className={({ isActive: navActive }) =>
-                                  navActive ||
+                                  location.pathname.includes('/library/acquisitions') ||
+                                  location.pathname.includes('/library/fines') ||
+                                  location.pathname.includes('/library/audits') ||
                                   location.pathname.includes('/library/reports') ||
                                   location.pathname.includes('/library/audits/view/') ||
+                                  location.pathname.includes('/library/details/acquisition/') ||
+                                  location.pathname.includes('/library/details/vendor/') ||
+                                  location.pathname.includes('/library/details/fine/') ||
                                   location.pathname.includes('/library/details/audit/')
                                     ? 'active'
                                     : ''
                                 }
                               >
-                                <span>Shelf Audits &amp; Reports</span>
+                                <span>Acquisitions, Fines &amp; Audits</span>
                               </NavLink>
                             </li>
                           )}

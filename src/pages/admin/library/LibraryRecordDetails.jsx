@@ -1405,7 +1405,7 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                 </div>
               )}
             </div>
-            <div className={['book', 'copy', 'library', 'rack', 'reservation'].includes(entityType) ? 'card-body p-0' : 'card-body'}>
+            <div className={['book', 'copy', 'library', 'rack', 'policy', 'reservation', 'fine'].includes(entityType) ? 'card-body p-0' : 'card-body'}>
               {entityType === 'book' && (
                 <div className="table-responsive">
                   <table className="table table-hover align-middle mb-0 gv-ledger-table">
@@ -1703,18 +1703,60 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                   { label: 'Linked Catalog Titles', value: record.books_count || relatedBooks.length },
                 ])}
 
-              {entityType === 'policy' &&
-                renderFieldGrid([
-                  { label: 'Policy Name', value: record.policy_name },
-                  { label: 'Member Role Type', value: record.member_type },
-                  { label: 'Max Books Allowed', value: `${record.max_books_allowed} Books` },
-                  { label: 'Max Loan Duration', value: `${record.max_loan_days} Days` },
-                  { label: 'Max Renewals', value: `${record.max_renewals}x (${record.renewal_days} Days each)` },
-                  { label: 'Overdue Fine Rate', value: `₹${record.fine_per_day} / Day` },
-                  { label: 'Overdue Grace Period', value: `${record.overdue_grace_days ?? 0} Days` },
-                  { label: 'Max Fine Cap', value: record.max_fine_per_book ? `₹${record.max_fine_per_book}` : '-' },
-                  { label: 'Max Active Reservations', value: record.max_reservations ?? '-' },
-                ])}
+              {entityType === 'policy' && (
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0 gv-ledger-table">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Policy Name</th>
+                        <th>Member Role Type</th>
+                        <th className="text-center">Max Books Allowed</th>
+                        <th className="text-center">Max Loan Duration</th>
+                        <th className="text-center">Max Renewals</th>
+                        <th className="text-center">Overdue Fine Rate</th>
+                        <th className="text-center">Overdue Grace Period</th>
+                        <th className="text-center">Max Fine Cap</th>
+                        <th className="text-center">Max Active Reservations</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="fw-bold text-dark">{record.policy_name || '-'}</td>
+                        <td>
+                          <span className="badge bg-primary-transparent text-primary fw-semibold">
+                            {record.member_type || '-'}
+                          </span>
+                        </td>
+                        <td className="text-center">
+                          <span className="badge bg-light text-dark border fw-semibold">
+                            {record.max_books_allowed ?? 0} Books
+                          </span>
+                        </td>
+                        <td className="text-center fw-semibold text-dark">
+                          {record.max_loan_days ?? 0} Days
+                        </td>
+                        <td className="text-center text-dark">
+                          {record.max_renewals ?? 0}x ({record.renewal_days ?? 0} Days each)
+                        </td>
+                        <td className="text-center fw-semibold text-danger">
+                          ₹{record.fine_per_day ?? 0} / Day
+                        </td>
+                        <td className="text-center text-dark">
+                          {record.overdue_grace_days ?? 0} Days
+                        </td>
+                        <td className="text-center fw-semibold text-dark">
+                          {record.max_fine_per_book ? `₹${record.max_fine_per_book}` : '-'}
+                        </td>
+                        <td className="text-center">
+                          <span className="badge bg-light text-dark border fw-semibold">
+                            {record.max_reservations ?? '-'}
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {entityType === 'circulation' &&
                 renderFieldGrid([
@@ -1836,18 +1878,78 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                   { label: 'GST / Tax No.', value: record.gst_tax_no || '-' },
                 ])}
 
-              {entityType === 'fine' &&
-                renderFieldGrid([
-                  { label: 'Fine Voucher No.', value: record.fine_no },
-                  { label: 'Fine Type', value: record.fine_type },
-                  { label: 'Member Name & Card', value: `${record.member_name} (${record.library_card_no})` },
-                  { label: 'Book Title & Copy', value: `${record.book_title} (${record.accession_no})` },
-                  { label: 'Loan Voucher No.', value: record.circulation_no },
-                  { label: 'Assessed Amount', value: `₹${record.fine_amount || 0}` },
-                  { label: 'Paid Amount', value: `₹${record.paid_amount || 0}` },
-                  { label: 'Waived Amount', value: `₹${record.waived_amount || 0}` },
-                  { label: 'Fine Status', value: record.fine_status },
-                ])}
+              {entityType === 'fine' && (
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0 gv-ledger-table">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Fine Voucher No.</th>
+                        <th>Fine Type</th>
+                        <th>Member Name &amp; Card</th>
+                        <th>Book Title &amp; Copy</th>
+                        <th>Loan Voucher No.</th>
+                        <th className="text-center">Assessed Amount</th>
+                        <th className="text-center">Paid Amount</th>
+                        <th className="text-center">Waived Amount</th>
+                        <th className="text-center">Fine Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="fw-bold text-primary">{record.fine_no || '-'}</td>
+                        <td>
+                          <span className="badge bg-light text-dark border fw-semibold">
+                            {String(record.fine_type || '-').replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="fw-semibold text-dark d-block">
+                            {record.member_name || '-'}
+                          </span>
+                          {record.library_card_no && (
+                            <small className="text-muted">{record.library_card_no}</small>
+                          )}
+                        </td>
+                        <td>
+                          <span className="fw-semibold text-dark d-block">
+                            {record.book_title || '-'}
+                          </span>
+                          {record.accession_no && (
+                            <span className="badge bg-primary-transparent text-primary mt-1">
+                              {record.accession_no}
+                            </span>
+                          )}
+                        </td>
+                        <td className="fw-medium text-dark">{record.circulation_no || '-'}</td>
+                        <td className="text-center fw-bold text-dark">
+                          ₹{record.fine_amount || 0}
+                        </td>
+                        <td className="text-center fw-semibold text-success">
+                          ₹{record.paid_amount || 0}
+                        </td>
+                        <td className="text-center fw-semibold text-info">
+                          ₹{record.waived_amount || 0}
+                        </td>
+                        <td className="text-center">
+                          <span
+                            className={`badge ${
+                              record.fine_status === 'PAID'
+                                ? 'bg-success'
+                                : record.fine_status === 'WAIVED'
+                                ? 'bg-info'
+                                : record.fine_status === 'PARTIAL'
+                                ? 'bg-warning text-dark'
+                                : 'bg-danger'
+                            }`}
+                          >
+                            {String(record.fine_status || '-').replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
 
