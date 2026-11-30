@@ -1363,41 +1363,153 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                 </div>
               )}
             </div>
-            <div className={entityType === 'library' ? 'card-body p-0' : 'card-body'}>
-              {entityType === 'book' &&
-                renderFieldGrid([
-                  { label: 'Book Title', value: record.title },
-                  { label: 'Subtitle', value: record.subtitle || '-' },
-                  { label: 'Category', value: `${record.category_name} (${record.category_code})` },
-                  { label: 'Resource Type', value: record.resource_type },
-                  { label: 'Authors', value: record.authors_list || '-' },
-                  { label: 'Publisher', value: record.publisher_name || '-' },
-                  { label: 'ISBN-13', value: record.isbn_13 || '-' },
-                  { label: 'DDC / Call No.', value: record.ddc_classification || '-' },
-                  { label: 'Edition & Year', value: `${record.edition || '-'} (${record.publication_year || '-'})` },
-                  { label: 'Class / Subject', value: `${record.class_name || '-'} / ${record.subject_name || '-'}` },
-                  { label: 'Cover Price', value: `₹${record.default_price ?? 0}` },
-                  {
-                    label: 'Copies (Avail / Total)',
-                    value: `${record.available_copies ?? 0} Available / ${record.total_copies ?? 0} Total (${record.issued_copies ?? 0} Issued)`,
-                  },
-                ])}
+            <div className={['book', 'copy', 'library', 'rack'].includes(entityType) ? 'card-body p-0' : 'card-body'}>
+              {entityType === 'book' && (
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0 gv-ledger-table">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Book Title &amp; Subtitle</th>
+                        <th>Category / Resource</th>
+                        <th>Authors &amp; Publisher</th>
+                        <th>ISBN-13</th>
+                        <th>DDC / Call No.</th>
+                        <th>Edition &amp; Year</th>
+                        <th>Class / Subject</th>
+                        <th className="text-center">Cover Price</th>
+                        <th className="text-center">Copies (Avail / Total)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <span className="fw-bold text-dark d-block">{record.title || '-'}</span>
+                          {record.subtitle && (
+                            <small className="text-muted d-block">{record.subtitle}</small>
+                          )}
+                        </td>
+                        <td>
+                          <span className="badge bg-primary-transparent text-primary d-inline-block mb-1">
+                            {record.category_name
+                              ? `${record.category_name}${record.category_code ? ` (${record.category_code})` : ''}`
+                              : '-'}
+                          </span>
+                          {record.resource_type && (
+                            <span className="badge bg-light text-dark border d-block" style={{ width: 'fit-content' }}>
+                              {String(record.resource_type).replace(/_/g, ' ')}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <span className="fw-semibold text-dark d-block">
+                            {record.authors_list || '-'}
+                          </span>
+                          <small className="text-muted d-block">
+                            {record.publisher_name || '-'}
+                          </small>
+                        </td>
+                        <td className="text-dark fw-medium">{record.isbn_13 || '-'}</td>
+                        <td>
+                          <span className="badge bg-light text-dark border fw-semibold">
+                            {record.ddc_classification || record.ddc_call_number || '-'}
+                          </span>
+                        </td>
+                        <td className="text-dark">
+                          {record.edition || '-'} ({record.publication_year || '-'})
+                        </td>
+                        <td className="text-dark">
+                          {record.class_name || '-'} / {record.subject_name || '-'}
+                        </td>
+                        <td className="text-center fw-semibold text-dark">
+                          ₹{record.default_price ?? 0}
+                        </td>
+                        <td className="text-center">
+                          <span className="badge bg-success-transparent text-success fw-bold">
+                            {record.available_copies ?? 0} Available
+                          </span>{' '}
+                          <span className="fw-semibold text-dark">
+                            / {record.total_copies ?? 0} Total
+                          </span>
+                          <small className="text-muted d-block mt-1">
+                            ({record.issued_copies ?? 0} Issued)
+                          </small>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
-              {entityType === 'copy' &&
-                renderFieldGrid([
-                  { label: 'Accession No.', value: record.accession_no },
-                  { label: 'Barcode', value: record.barcode_code },
-                  { label: 'Book Title', value: record.book_title },
-                  { label: 'Category', value: record.category_name },
-                  { label: 'Physical Library', value: `${record.library_name} (${record.library_code})` },
-                  {
-                    label: 'Rack & Shelf',
-                    value: record.rack_code ? `Rack ${record.rack_code} / Shelf ${record.shelf_code}` : '-',
-                  },
-                  { label: 'Physical Condition', value: record.copy_condition },
-                  { label: 'Availability Status', value: record.availability_status },
-                  { label: 'Purchase Cost', value: `₹${record.cost_price ?? 0}` },
-                ])}
+              {entityType === 'copy' && (
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0 gv-ledger-table">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Accession / Barcode</th>
+                        <th>Book Title</th>
+                        <th>Category</th>
+                        <th>Physical Library</th>
+                        <th>Rack &amp; Shelf</th>
+                        <th className="text-center">Physical Condition</th>
+                        <th className="text-center">Availability Status</th>
+                        <th className="text-center">Purchase Cost</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <span className="fw-bold text-primary d-block">
+                            {record.accession_no || '-'}
+                          </span>
+                          {record.barcode_code && (
+                            <small className="text-muted">BC: {record.barcode_code}</small>
+                          )}
+                        </td>
+                        <td className="fw-semibold text-dark">{record.book_title || '-'}</td>
+                        <td>
+                          <span className="badge bg-primary-transparent text-primary">
+                            {record.category_name || '-'}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="fw-medium text-dark d-block">
+                            {record.library_name || '-'}
+                          </span>
+                          {record.library_code && (
+                            <small className="text-muted">{record.library_code}</small>
+                          )}
+                        </td>
+                        <td className="text-dark">
+                          {record.rack_code
+                            ? `Rack ${record.rack_code} / Shelf ${record.shelf_code || '-'}`
+                            : '-'}
+                        </td>
+                        <td className="text-center">
+                          <span className="badge bg-light text-dark border">
+                            {String(record.copy_condition || '-').replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                        <td className="text-center">
+                          <span
+                            className={`badge ${
+                              record.availability_status === 'AVAILABLE'
+                                ? 'bg-success'
+                                : record.availability_status === 'LOST'
+                                ? 'bg-danger'
+                                : 'bg-warning text-dark'
+                            }`}
+                          >
+                            {String(record.availability_status || '-').replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                        <td className="text-center fw-semibold text-dark">
+                          ₹{record.cost_price ?? 0}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {entityType === 'library' && (
                 <div className="table-responsive">
@@ -1463,14 +1575,49 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                 </div>
               )}
 
-              {entityType === 'rack' &&
-                renderFieldGrid([
-                  { label: 'Campus Library', value: record.library_name },
-                  { label: 'Rack Code', value: record.rack_code },
-                  { label: 'Shelf Code', value: record.shelf_code },
-                  { label: 'Shelf Capacity', value: record.capacity ?? '-' },
-                  { label: 'Copies Currently Stored', value: record.copies_stored ?? 0 },
-                ])}
+              {entityType === 'rack' && (
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0 gv-ledger-table">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Campus Library</th>
+                        <th>Rack Code</th>
+                        <th>Shelf Code</th>
+                        <th className="text-center">Shelf Capacity</th>
+                        <th className="text-center">Copies Currently Stored</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <span className="fw-semibold text-dark d-block">
+                            {record.library_name || '-'}
+                          </span>
+                          {record.library_code && (
+                            <small className="text-muted">{record.library_code}</small>
+                          )}
+                        </td>
+                        <td className="fw-bold text-dark">{record.rack_code || '-'}</td>
+                        <td>
+                          <span className="badge bg-light text-dark border fw-semibold">
+                            {record.shelf_code || record.shelf_label || '-'}
+                          </span>
+                        </td>
+                        <td className="text-center">
+                          <span className="badge bg-light text-dark border fw-semibold">
+                            {record.capacity ?? record.capacity_books ?? '-'}
+                          </span>
+                        </td>
+                        <td className="text-center">
+                          <span className="badge bg-primary-transparent text-primary fw-semibold">
+                            {record.copies_stored ?? 0}
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {entityType === 'category' &&
                 renderFieldGrid([

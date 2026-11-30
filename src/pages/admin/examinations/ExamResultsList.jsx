@@ -173,6 +173,13 @@ const ExamResultsList = () => {
         let defaultExam = queryExamId;
         let defaultClass = queryClassId;
 
+        if (!defaultYear && defaultExam) {
+          const matchedExam = sortedExams.find((ex) => String(ex.id) === String(defaultExam));
+          if (matchedExam && matchedExam.academic_year) {
+            defaultYear = String(matchedExam.academic_year);
+          }
+        }
+
         if (!defaultYear && sortedYears.length > 0) {
           const currentYear =
             sortedYears.find(
@@ -180,18 +187,22 @@ const ExamResultsList = () => {
                 Number(ay.is_current) === 1 || String(ay.is_current) === '1' || ay.isCurrent
             ) || sortedYears[0];
           defaultYear = currentYear ? String(currentYear.id) : '';
-          setSelectedYear(defaultYear);
         }
+        setSelectedYear(defaultYear || '');
 
-        if (!defaultExam && sortedExams.length > 0) {
-          defaultExam = String(sortedExams[0].id);
-          setSelectedExam(defaultExam);
+        const yearExams = defaultYear
+          ? sortedExams.filter((ex) => String(ex.academic_year) === String(defaultYear))
+          : [];
+
+        if (!defaultExam || !yearExams.some((ex) => String(ex.id) === String(defaultExam))) {
+          defaultExam = yearExams.length > 0 ? String(yearExams[0].id) : '';
         }
+        setSelectedExam(defaultExam || '');
 
         if (!defaultClass && sortedClasses.length > 0) {
           defaultClass = String(sortedClasses[0].id);
-          setSelectedClass(defaultClass);
         }
+        setSelectedClass(defaultClass || '');
 
         if (defaultClass) {
           await fetchSectionsForClass(defaultClass);
@@ -199,6 +210,9 @@ const ExamResultsList = () => {
 
         if (defaultYear && defaultExam && defaultClass) {
           await fetchResults(defaultYear, defaultExam, defaultClass, querySectionId || '');
+        } else {
+          setSubjects([]);
+          setResults([]);
         }
       } catch {
         if (active) toast.error('Failed to load initial filters.');
@@ -218,6 +232,33 @@ const ExamResultsList = () => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const filteredExams = useMemo(() => {
+    if (!selectedYear) return [];
+    return exams.filter((ex) => String(ex.academic_year) === String(selectedYear));
+  }, [exams, selectedYear]);
+
+  const handleYearChange = (yearId) => {
+    setSelectedYear(yearId);
+    const matchedExams = yearId
+      ? exams.filter((ex) => String(ex.academic_year) === String(yearId))
+      : [];
+    const isCurrentValid = matchedExams.some((ex) => String(ex.id) === String(selectedExam));
+    const nextExam = isCurrentValid
+      ? selectedExam
+      : matchedExams.length > 0
+      ? String(matchedExams[0].id)
+      : '';
+    setSelectedExam(nextExam);
+
+    if (yearId && nextExam) {
+      fetchResults(yearId, nextExam, selectedClass, selectedSection);
+    } else {
+      setSubjects([]);
+      setResults([]);
+      setCurrentPage(1);
+    }
+  };
 
   const handleClassChange = async (e) => {
     const classId = e.target.value;
@@ -445,7 +486,7 @@ const ExamResultsList = () => {
                 className="form-select form-select-sm"
                 required
                 value={selectedYear}
-                onChange={(e) => setSelectedYear(e.target.value)}
+                onChange={(e) => handleYearChange(e.target.value)}
               >
                 <option value="">Select Year</option>
                 {academicYears.map((ay) => (
@@ -466,8 +507,14 @@ const ExamResultsList = () => {
                 value={selectedExam}
                 onChange={(e) => setSelectedExam(e.target.value)}
               >
-                <option value="">Select Exam</option>
-                {exams.map((ex) => (
+                <option value="">
+                  {!selectedYear
+                    ? 'Select Academic Year First'
+                    : filteredExams.length === 0
+                    ? 'No Exams for Selected Year'
+                    : 'Select Exam'}
+                </option>
+                {filteredExams.map((ex) => (
                   <option key={ex.id} value={ex.id}>
                     {ex.exam_name}
                   </option>

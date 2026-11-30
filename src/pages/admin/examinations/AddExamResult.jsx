@@ -182,12 +182,29 @@ const AddExamResult = () => {
       setGrades(sortedGrades);
       setAcademicYears(sortedYears);
 
-      const targetYear =
-        queryYearId ||
-        (sortedYears.find((y) => Number(y.is_current) === 1 || String(y.is_current) === '1' || y.isCurrent)?.id ||
-          sortedYears[0]?.id ||
-          '');
-      const targetExam = queryExamId || (sortedExams.length > 0 ? String(sortedExams[0].id) : '');
+      let targetYear = queryYearId;
+      if (!targetYear && queryExamId) {
+        const matchedExam = sortedExams.find((ex) => String(ex.id) === String(queryExamId));
+        if (matchedExam && matchedExam.academic_year) {
+          targetYear = String(matchedExam.academic_year);
+        }
+      }
+      if (!targetYear && sortedYears.length > 0) {
+        const currentYear =
+          sortedYears.find(
+            (y) => Number(y.is_current) === 1 || String(y.is_current) === '1' || y.isCurrent
+          ) || sortedYears[0];
+        targetYear = currentYear ? String(currentYear.id) : '';
+      }
+
+      const yearExams = targetYear
+        ? sortedExams.filter((ex) => String(ex.academic_year) === String(targetYear))
+        : [];
+
+      let targetExam = queryExamId;
+      if (!targetExam || !yearExams.some((ex) => String(ex.id) === String(targetExam))) {
+        targetExam = yearExams.length > 0 ? String(yearExams[0].id) : '';
+      }
       const targetClass = queryClassId || (sortedClasses.length > 0 ? String(sortedClasses[0].id) : '');
 
       setSelectedYear(targetYear ? String(targetYear) : '');
@@ -198,14 +215,50 @@ const AddExamResult = () => {
         await fetchSectionsForClass(targetClass);
       }
 
-      if (targetExam && targetClass) {
+      if (targetYear && targetExam && targetClass) {
         performSearch(targetExam, targetClass, targetYear, querySectionId, 1, pageSize, '');
+      } else {
+        setStudents([]);
+        setTotalRecords(0);
+        setTotalPages(1);
+        setCurrentPage(1);
+        setHasSearched(false);
       }
     } catch (err) {
       console.error('Failed to load initial data:', err);
       toast.error('Failed to load filter options');
     } finally {
       setInitialLoading(false);
+    }
+  };
+
+  const filteredExams = useMemo(() => {
+    if (!selectedYear) return [];
+    return exams.filter((ex) => String(ex.academic_year) === String(selectedYear));
+  }, [exams, selectedYear]);
+
+  const handleYearChange = (yearId) => {
+    setSelectedYear(yearId);
+    const matchedExams = yearId
+      ? exams.filter((ex) => String(ex.academic_year) === String(yearId))
+      : [];
+    const isCurrentValid = matchedExams.some((ex) => String(ex.id) === String(selectedExam));
+    const nextExam = isCurrentValid
+      ? selectedExam
+      : matchedExams.length > 0
+      ? String(matchedExams[0].id)
+      : '';
+    setSelectedExam(nextExam);
+
+    if (yearId && nextExam && selectedClass) {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+      performSearch(nextExam, selectedClass, yearId, selectedSection, 1, pageSize, searchTerm);
+    } else {
+      setStudents([]);
+      setTotalRecords(0);
+      setTotalPages(1);
+      setCurrentPage(1);
+      setHasSearched(false);
     }
   };
 
@@ -794,7 +847,7 @@ const AddExamResult = () => {
                     id="academic_year_id"
                     required
                     value={selectedYear}
-                    onChange={(e) => setSelectedYear(e.target.value)}
+                    onChange={(e) => handleYearChange(e.target.value)}
                   >
                     <option value="">Select Year</option>
                     {academicYears.map((y) => (
@@ -819,8 +872,14 @@ const AddExamResult = () => {
                     value={selectedExam}
                     onChange={(e) => setSelectedExam(e.target.value)}
                   >
-                    <option value="">Select</option>
-                    {exams.map((ex) => (
+                    <option value="">
+                      {!selectedYear
+                        ? 'Select Academic Year First'
+                        : filteredExams.length === 0
+                        ? 'No Exams for Selected Year'
+                        : 'Select Exam'}
+                    </option>
+                    {filteredExams.map((ex) => (
                       <option key={ex.id} value={ex.id}>
                         {ex.exam_name}
                       </option>
