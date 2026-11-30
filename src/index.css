@@ -1541,6 +1541,391 @@ html[data-theme="dark"] .table-responsive.accession-register-table-scroll thead.
   border-color: #bbf7d0;
 }
 
+/* =========================================================
+   LIBRARY SHELF VERIFICATION CHECKLIST (MINIMAL 5px RADIUS)
+   ========================================================= */
+.gv-audit-helper {
+  font-size: 11.5px;
+  color: #6a7287;
+  line-height: 1.4;
+  margin-top: 2px;
+}
+
+.gv-audit-clear-btn {
+  font-size: 12px !important;
+  font-weight: 500;
+  color: #dc2626 !important;
+}
+
+.gv-audit-clear-btn:hover {
+  color: #b91c1c !important;
+  text-decoration: underline !important;
+}
+
+.gv-audit-summary-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid #e9edf4;
+  border-radius: 5px;
+  background-color: #fafbfc;
+  overflow: hidden;
+}
+
+.gv-audit-summary-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 8px;
+  border-right: 1px solid #e9edf4;
+}
+
+.gv-audit-summary-cell:last-child {
+  border-right: 0;
+}
+
+.gv-audit-summary-label {
+  font-size: 11px;
+  color: #6a7287;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.gv-audit-summary-value {
+  font-size: 15px;
+  font-weight: 700;
+  color: #202c4b;
+  line-height: 1.3;
+  margin-top: 2px;
+}
+
+.gv-audit-list-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gv-audit-search-box {
+  position: relative;
+  flex: 1 1 170px;
+  min-width: 0;
+}
+
+.gv-audit-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.gv-audit-search-input.form-control {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 4px 28px 4px 30px !important;
+  font-size: 12.5px !important;
+  border-radius: 5px !important;
+  border-color: #e9edf4 !important;
+  background-color: #ffffff;
+}
+
+.gv-audit-search-input.form-control:focus {
+  border-color: #3d5ee1 !important;
+  box-shadow: none !important;
+}
+
+.gv-audit-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  padding: 2px 4px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.gv-audit-search-clear:hover {
+  color: #475569;
+}
+
+.gv-audit-filter-group {
+  display: inline-flex;
+  border: 1px solid #e9edf4;
+  border-radius: 5px;
+  background-color: #ffffff;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.gv-audit-filter-btn {
+  border: 0;
+  border-right: 1px solid #e9edf4;
+  background: transparent;
+  color: #515b73;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 10px;
+  height: 30px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.gv-audit-filter-btn:last-child {
+  border-right: 0;
+}
+
+.gv-audit-filter-btn:hover:not(.active) {
+  background-color: #f8fafc;
+  color: #202c4b;
+}
+
+.gv-audit-filter-btn.active {
+  background-color: #eef2ff;
+  color: #3d5ee1;
+  font-weight: 600;
+}
+
+.gv-audit-copy-list {
+  border: 1px solid #e9edf4;
+  border-radius: 5px;
+  background-color: #ffffff;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.gv-audit-copy-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.gv-audit-copy-list::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 3px;
+}
+
+.gv-audit-empty {
+  padding: 22px 14px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #6a7287;
+}
+
+.gv-audit-copy-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  margin: 0;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+  background-color: #ffffff;
+  transition: background-color 0.15s ease;
+}
+
+.gv-audit-copy-row:last-child {
+  border-bottom: 0;
+}
+
+.gv-audit-copy-row:hover:not(.is-locked) {
+  background-color: #f8fafc;
+}
+
+.gv-audit-copy-row.is-checked {
+  background-color: #fff7f7;
+  box-shadow: inset 2px 0 0 #dc2626;
+}
+
+.gv-audit-copy-row.is-checked:hover {
+  background-color: #fef2f2;
+}
+
+.gv-audit-copy-row.is-locked {
+  background-color: #f8fafc;
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.gv-audit-checkbox.form-check-input {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  margin-left: 0;
+  border-radius: 4px;
+  border-color: #cbd5e1;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.gv-audit-copy-row.is-checked .gv-audit-checkbox.form-check-input:checked {
+  background-color: #dc2626;
+  border-color: #dc2626;
+}
+
+.gv-audit-copy-row.is-locked .gv-audit-checkbox.form-check-input {
+  cursor: not-allowed;
+}
+
+.gv-audit-copy-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gv-audit-copy-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: #202c4b;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.gv-audit-copy-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: #6a7287;
+  line-height: 1.3;
+}
+
+.gv-audit-acc-no {
+  font-weight: 600;
+  color: #515b73;
+}
+
+.gv-audit-dot {
+  color: #cbd5e1;
+}
+
+.gv-audit-status-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-top: 1px;
+  border: 1px solid transparent;
+}
+
+.gv-audit-status-tag.is-available {
+  background-color: #ecfdf5;
+  color: #047857;
+  border-color: #d1fae5;
+}
+
+.gv-audit-status-tag.is-issued {
+  background-color: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.gv-audit-status-tag.is-missing {
+  background-color: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.gv-audit-status-tag.is-lost {
+  background-color: #f1f5f9;
+  color: #64748b;
+  border-color: #e2e8f0;
+}
+
+.gv-audit-status-tag.is-other {
+  background-color: #f1f5f9;
+  color: #475569;
+  border-color: #e2e8f0;
+}
+
+/* Dark mode support for Shelf Verification Checklist */
+html .darkmode .gv-audit-summary-bar,
+html[data-theme="dark"] .gv-audit-summary-bar {
+  background-color: #131022;
+  border-color: #1b1632;
+}
+
+html .darkmode .gv-audit-summary-cell,
+html[data-theme="dark"] .gv-audit-summary-cell {
+  border-right-color: #1b1632;
+}
+
+html .darkmode .gv-audit-summary-value,
+html[data-theme="dark"] .gv-audit-summary-value,
+html .darkmode .gv-audit-copy-title,
+html[data-theme="dark"] .gv-audit-copy-title {
+  color: #e2e8f0;
+}
+
+html .darkmode .gv-audit-filter-group,
+html[data-theme="dark"] .gv-audit-filter-group,
+html .darkmode .gv-audit-copy-list,
+html[data-theme="dark"] .gv-audit-copy-list,
+html .darkmode .gv-audit-copy-row,
+html[data-theme="dark"] .gv-audit-copy-row {
+  background-color: #131022;
+  border-color: #1b1632;
+}
+
+html .darkmode .gv-audit-filter-btn,
+html[data-theme="dark"] .gv-audit-filter-btn {
+  border-right-color: #1b1632;
+  color: #b9b7c0;
+}
+
+html .darkmode .gv-audit-filter-btn.active,
+html[data-theme="dark"] .gv-audit-filter-btn.active {
+  background-color: rgba(61, 94, 225, 0.2);
+  color: #93a8ff;
+}
+
+html .darkmode .gv-audit-copy-row:hover:not(.is-locked),
+html[data-theme="dark"] .gv-audit-copy-row:hover:not(.is-locked) {
+  background-color: #1b1632;
+}
+
+html .darkmode .gv-audit-copy-row.is-checked,
+html[data-theme="dark"] .gv-audit-copy-row.is-checked {
+  background-color: rgba(220, 38, 38, 0.12);
+}
+
+html .darkmode .gv-audit-copy-row.is-locked,
+html[data-theme="dark"] .gv-audit-copy-row.is-locked {
+  background-color: #17132a;
+}
+
+html .darkmode .gv-audit-acc-no,
+html[data-theme="dark"] .gv-audit-acc-no {
+  color: #b9b7c0;
+}
+
+.gv-audit-submit-btn.btn {
+  min-height: 40px;
+  padding: 0.55rem 1rem;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.gv-audit-submit-btn.btn i {
+  font-size: 16px;
+  line-height: 1;
+}
+
 
 
 

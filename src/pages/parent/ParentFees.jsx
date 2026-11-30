@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { fetchChildFeesApi, payChildFeeApi } from '../../api/parentChild.api';
 import { uploadFileApi } from '../../api/upload.api';
@@ -38,6 +38,8 @@ const getCurrentMonthName = () => {
 };
 
 const ParentFees = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
   const { activeChild, parent } = useSelector((state) => state.parentAuth);
 
   const [loading, setLoading] = useState(true);
@@ -105,6 +107,29 @@ const ParentFees = () => {
   useEffect(() => {
     loadFees();
   }, [activeChild?.id]);
+
+  // If navigated here from Parent Library ("Pay Fine"), switch to All Due and open the invoice payment modal
+  useEffect(() => {
+    const targetInvoiceId = location.state?.payInvoiceId;
+    if (!targetInvoiceId || loading) return;
+
+    const matchedInv = (feesData.invoices || []).find(
+      (inv) => Number(inv.id) === Number(targetInvoiceId)
+    );
+    if (matchedInv) {
+      setActiveTab('all_due');
+      const statusLower = String(matchedInv.status || '').toLowerCase();
+      if (
+        statusLower !== 'paid' &&
+        statusLower !== 'pending verification' &&
+        statusLower !== 'pending' &&
+        parseFloat(matchedInv.due_amount || 0) > 0
+      ) {
+        handleOpenPayModal(matchedInv);
+      }
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state, loading, feesData.invoices]);
 
   const handleCopy = (text, fieldName) => {
     if (!text) return;

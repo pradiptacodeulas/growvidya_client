@@ -112,6 +112,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
     remarks: '',
     missing_copy_ids: [],
   });
+  const [auditCopySearch, setAuditCopySearch] = useState('');
+  const [auditCopyFilter, setAuditCopyFilter] = useState('ALL');
   const [selectedAuditDetails, setSelectedAuditDetails] = useState(null);
   const [auditDetailsLoading, setAuditDetailsLoading] = useState(false);
 
@@ -310,6 +312,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
       const res = await createLibraryAuditApi(auditForm);
       toast.success(`Shelf audit ${res?.data?.audit_no || ''} completed.`);
       setAuditForm({ library_id: '', academic_year_id: '', remarks: '', missing_copy_ids: [] });
+      setAuditCopySearch('');
+      setAuditCopyFilter('ALL');
       loadData();
     } catch (err) {
       toast.error(err?.message || 'Failed to create audit.');
@@ -894,47 +898,51 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
       {/* TAB 3: SHELF STOCK AUDITS & OVERVIEW REPORTS */}
       {activeTab === 'audits' && (
         <div className="row g-3">
-          <div className="col-lg-4">
+          <div className="col-xl-5 col-lg-6">
             <div className="card border-0 shadow-sm">
               <div className="card-header bg-white border-bottom py-3">
                 <h5 className="card-title mb-0 fw-bold">Run Physical Shelf Verification</h5>
               </div>
               <div className="card-body">
                 <form onSubmit={handleCreateAudit}>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">
-                      Library to Verify <span className="text-danger">*</span>
-                    </label>
-                    <select
-                      className="form-select form-select-sm"
-                      required
-                      value={auditForm.library_id}
-                      onChange={(e) =>
-                        setAuditForm({ ...auditForm, library_id: e.target.value, missing_copy_ids: [] })
-                      }
-                    >
-                      <option value="">Select Library</option>
-                      {libraries.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.library_name} ({l.total_copies || 0} copies)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Academic Year</label>
-                    <select
-                      className="form-select form-select-sm"
-                      value={auditForm.academic_year_id}
-                      onChange={(e) => setAuditForm({ ...auditForm, academic_year_id: e.target.value })}
-                    >
-                      <option value="">Select Session</option>
-                      {academicYears.map((ay) => (
-                        <option key={ay.id} value={ay.id}>
-                          {ay.academic_year}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="row g-2 mb-3">
+                    <div className="col-sm-7">
+                      <label className="form-label small fw-semibold">
+                        Library to Verify <span className="text-danger">*</span>
+                      </label>
+                      <select
+                        className="form-select form-select-sm"
+                        required
+                        value={auditForm.library_id}
+                        onChange={(e) => {
+                          setAuditForm({ ...auditForm, library_id: e.target.value, missing_copy_ids: [] });
+                          setAuditCopySearch('');
+                          setAuditCopyFilter('ALL');
+                        }}
+                      >
+                        <option value="">Select Library</option>
+                        {libraries.map((l) => (
+                          <option key={l.id} value={l.id}>
+                            {l.library_name} ({l.total_copies || 0} copies)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="col-sm-5">
+                      <label className="form-label small fw-semibold">Academic Year</label>
+                      <select
+                        className="form-select form-select-sm"
+                        value={auditForm.academic_year_id}
+                        onChange={(e) => setAuditForm({ ...auditForm, academic_year_id: e.target.value })}
+                      >
+                        <option value="">Select Session</option>
+                        {academicYears.map((ay) => (
+                          <option key={ay.id} value={ay.id}>
+                            {ay.academic_year}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                   {auditForm.library_id && (() => {
                     const libCopies = copies.filter(
@@ -946,32 +954,161 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                         auditForm.missing_copy_ids.includes(Number(cp.id))
                     ).length;
                     const foundCount = Math.max(0, libCopies.length - lostOrMarkedCount);
+                    const newlyMarkedCount = auditForm.missing_copy_ids.length;
+
+                    const searchLower = auditCopySearch.trim().toLowerCase();
+                    const filteredCopies = libCopies.filter((cp) => {
+                      const isAlreadyLost = cp.availability_status === 'LOST';
+                      const isChecked =
+                        isAlreadyLost || auditForm.missing_copy_ids.includes(Number(cp.id));
+                      if (auditCopyFilter === 'CHECKED' && !isChecked) return false;
+                      if (auditCopyFilter === 'UNCHECKED' && isChecked) return false;
+                      if (searchLower) {
+                        const haystack = `${cp.accession_no || ''} ${cp.barcode_code || ''} ${
+                          cp.book_title || ''
+                        } ${cp.rack_code || ''} ${cp.shelf_code || ''}`.toLowerCase();
+                        if (!haystack.includes(searchLower)) return false;
+                      }
+                      return true;
+                    });
+
                     return (
-                      <div className="mb-2">
-                        <div className="d-flex justify-content-between align-items-center mb-1">
-                          <label className="form-label small fw-semibold mb-0">
-                            Mark Unaccounted / Missing Copies
-                          </label>
-                          <span className="badge bg-light text-dark border">
-                            Expected: {libCopies.length} &bull; Found: {foundCount} &bull; Missing: {lostOrMarkedCount}
-                          </span>
+                      <div className="mb-3">
+                        <div className="d-flex justify-content-between align-items-baseline mb-1">
+                          <div>
+                            <label className="form-label small fw-semibold mb-0">
+                              Mark Unaccounted / Missing Copies
+                            </label>
+                            <div className="gv-audit-helper">
+                              Tick copies missing from shelves. Checked copies will be marked Lost.
+                            </div>
+                          </div>
+                          {newlyMarkedCount > 0 && (
+                            <button
+                              type="button"
+                              className="btn btn-link btn-sm p-0 text-decoration-none gv-audit-clear-btn"
+                              onClick={() => setAuditForm({ ...auditForm, missing_copy_ids: [] })}
+                            >
+                              Clear ({newlyMarkedCount})
+                            </button>
+                          )}
                         </div>
-                        <div
-                          className="border rounded p-2 bg-light"
-                          style={{ maxHeight: '145px', overflowY: 'auto' }}
-                        >
+
+                        {/* Clean 3-column summary strip (5px radius matching inputs) */}
+                        <div className="gv-audit-summary-bar mb-2">
+                          <div className="gv-audit-summary-cell">
+                            <span className="gv-audit-summary-label">Expected</span>
+                            <strong className="gv-audit-summary-value">{libCopies.length}</strong>
+                          </div>
+                          <div className="gv-audit-summary-cell">
+                            <span className="gv-audit-summary-label">Found</span>
+                            <strong className="gv-audit-summary-value text-success">{foundCount}</strong>
+                          </div>
+                          <div className="gv-audit-summary-cell">
+                            <span className="gv-audit-summary-label">Missing</span>
+                            <strong className="gv-audit-summary-value text-danger">
+                              {lostOrMarkedCount}
+                            </strong>
+                          </div>
+                        </div>
+
+                        {/* Minimal search + filter row */}
+                        {libCopies.length > 0 && (
+                          <div className="gv-audit-list-toolbar mb-2">
+                            <div className="gv-audit-search-box">
+                              <i className="ti ti-search gv-audit-search-icon"></i>
+                              <input
+                                type="text"
+                                className="form-control form-control-sm gv-audit-search-input"
+                                placeholder="Search title or accession no..."
+                                value={auditCopySearch}
+                                onChange={(e) => setAuditCopySearch(e.target.value)}
+                              />
+                              {auditCopySearch && (
+                                <button
+                                  type="button"
+                                  className="gv-audit-search-clear"
+                                  title="Clear search"
+                                  onClick={() => setAuditCopySearch('')}
+                                >
+                                  <i className="ti ti-x"></i>
+                                </button>
+                              )}
+                            </div>
+                            <div className="gv-audit-filter-group" role="group" aria-label="Filter copies">
+                              {[
+                                { key: 'ALL', label: 'All' },
+                                { key: 'UNCHECKED', label: 'Unchecked' },
+                                { key: 'CHECKED', label: 'Missing' },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.key}
+                                  type="button"
+                                  className={`gv-audit-filter-btn ${
+                                    auditCopyFilter === opt.key ? 'active' : ''
+                                  }`}
+                                  onClick={() => setAuditCopyFilter(opt.key)}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Spacious, clean checklist box */}
+                        <div className="gv-audit-copy-list">
                           {libCopies.length === 0 ? (
-                            <small className="text-muted">No copies in this library.</small>
+                            <div className="gv-audit-empty">No copies found in this library.</div>
+                          ) : filteredCopies.length === 0 ? (
+                            <div className="gv-audit-empty">
+                              No copies match your current search or filter.
+                            </div>
                           ) : (
-                            libCopies.map((cp) => {
+                            filteredCopies.map((cp) => {
                               const isAlreadyLost = cp.availability_status === 'LOST';
-                              const isChecked =
-                                isAlreadyLost || auditForm.missing_copy_ids.includes(Number(cp.id));
+                              const isNewlyChecked = auditForm.missing_copy_ids.includes(Number(cp.id));
+                              const isChecked = isAlreadyLost || isNewlyChecked;
+
+                              let statusTagClass = 'is-other';
+                              let statusTagLabel = String(cp.availability_status || '-')
+                                .replace(/_/g, ' ')
+                                .toLowerCase()
+                                .replace(/\b\w/g, (ch) => ch.toUpperCase());
+
+                              if (isAlreadyLost) {
+                                statusTagClass = 'is-lost';
+                                statusTagLabel = 'Already Lost';
+                              } else if (isNewlyChecked) {
+                                statusTagClass = 'is-missing';
+                                statusTagLabel = 'Marked Missing';
+                              } else if (cp.availability_status === 'AVAILABLE') {
+                                statusTagClass = 'is-available';
+                                statusTagLabel = 'Available';
+                              } else if (cp.availability_status === 'ISSUED') {
+                                statusTagClass = 'is-issued';
+                                statusTagLabel = 'Issued';
+                              }
+
+                              const shelfLocation = [cp.rack_code, cp.shelf_code]
+                                .filter(Boolean)
+                                .join(' / ');
+
                               return (
-                                <div className="form-check small mb-1" key={cp.id}>
+                                <label
+                                  key={cp.id}
+                                  htmlFor={`audit-copy-${cp.id}`}
+                                  className={`gv-audit-copy-row ${
+                                    isAlreadyLost
+                                      ? 'is-locked'
+                                      : isNewlyChecked
+                                      ? 'is-checked'
+                                      : ''
+                                  }`}
+                                >
                                   <input
                                     type="checkbox"
-                                    className="form-check-input"
+                                    className="form-check-input gv-audit-checkbox"
                                     id={`audit-copy-${cp.id}`}
                                     checked={isChecked}
                                     disabled={isAlreadyLost}
@@ -983,26 +1120,22 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                       setAuditForm({ ...auditForm, missing_copy_ids: nextIds });
                                     }}
                                   />
-                                  <label
-                                    className="form-check-label d-flex justify-content-between align-items-center"
-                                    htmlFor={`audit-copy-${cp.id}`}
-                                  >
-                                    <span className="text-truncate me-1">
-                                      <strong>{cp.accession_no}</strong> — {cp.book_title}
-                                    </span>
-                                    <span
-                                      className={`badge ${
-                                        isAlreadyLost
-                                          ? 'bg-danger'
-                                          : cp.availability_status === 'AVAILABLE'
-                                          ? 'bg-success'
-                                          : 'bg-warning text-dark'
-                                      }`}
-                                    >
-                                      {cp.availability_status}
-                                    </span>
-                                  </label>
-                                </div>
+                                  <div className="gv-audit-copy-info">
+                                    <div className="gv-audit-copy-title">{cp.book_title}</div>
+                                    <div className="gv-audit-copy-meta">
+                                      <span className="gv-audit-acc-no">{cp.accession_no}</span>
+                                      {shelfLocation && (
+                                        <>
+                                          <span className="gv-audit-dot">&middot;</span>
+                                          <span>{shelfLocation}</span>
+                                        </>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <span className={`gv-audit-status-tag ${statusTagClass}`}>
+                                    {statusTagLabel}
+                                  </span>
+                                </label>
                               );
                             })
                           )}
@@ -1015,19 +1148,21 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                     <input
                       type="text"
                       className="form-control form-control-sm"
+                      placeholder="Optional notes from this physical stock check..."
                       value={auditForm.remarks}
                       onChange={(e) => setAuditForm({ ...auditForm, remarks: e.target.value })}
                     />
                   </div>
-                  <button type="submit" className="btn btn-primary btn-sm w-100">
-                    Record Shelf Verification
+                  <button type="submit" className="btn btn-primary w-100 gv-audit-submit-btn">
+                    <i className="ti ti-clipboard-check"></i>
+                    <span>Record Shelf Verification</span>
                   </button>
                 </form>
               </div>
             </div>
           </div>
 
-          <div className="col-lg-8">
+          <div className="col-xl-7 col-lg-6">
             <div className="card border-0 shadow-sm">
               <div className="card-header bg-white border-bottom py-3">
                 <h5 className="card-title mb-0 fw-bold">Shelf Stock Verification History</h5>
