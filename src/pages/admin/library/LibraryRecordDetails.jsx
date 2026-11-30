@@ -1363,7 +1363,7 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                 </div>
               )}
             </div>
-            <div className="card-body">
+            <div className={entityType === 'library' ? 'card-body p-0' : 'card-body'}>
               {entityType === 'book' &&
                 renderFieldGrid([
                   { label: 'Book Title', value: record.title },
@@ -1399,20 +1399,69 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                   { label: 'Purchase Cost', value: `₹${record.cost_price ?? 0}` },
                 ])}
 
-              {entityType === 'library' &&
-                renderFieldGrid([
-                  { label: 'Library Code', value: record.library_code },
-                  { label: 'Library Name', value: record.library_name },
-                  { label: 'Location / Floor', value: record.location_details || record.building_floor || '-' },
-                  { label: 'Librarian In-Charge', value: record.librarian_name?.trim() || '-' },
-                  { label: 'Seating Capacity', value: `${record.seating_capacity ?? 0} Seats` },
-                  {
-                    label: 'Default Library',
-                    value: Number(record.is_default_library) === 1 ? 'Yes (Default)' : 'No',
-                  },
-                  { label: 'Total Racks / Shelves', value: record.total_racks ?? 0 },
-                  { label: 'Total Physical Copies', value: record.total_copies ?? 0 },
-                ])}
+              {entityType === 'library' && (
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0 gv-ledger-table">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Library Code</th>
+                        <th>Library Name</th>
+                        <th>Location / Floor</th>
+                        <th>Librarian In-Charge</th>
+                        <th className="text-center">Seating Capacity</th>
+                        <th className="text-center">Default Library</th>
+                        <th className="text-center">Total Racks / Shelves</th>
+                        <th className="text-center">Total Physical Copies</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="fw-bold text-dark">{record.library_code || '-'}</td>
+                        <td className="fw-semibold text-dark">{record.library_name || '-'}</td>
+                        <td>
+                          {record.location_details || record.building_floor ? (
+                            <span className="text-dark">
+                              <i className="ti ti-map-pin me-1 text-muted"></i>
+                              {record.location_details || record.building_floor}
+                            </span>
+                          ) : (
+                            '-'
+                          )}
+                        </td>
+                        <td className="fw-medium text-dark">
+                          {record.librarian_name?.trim() || '-'}
+                        </td>
+                        <td className="text-center">
+                          <span className="badge bg-light text-dark border">
+                            <i className="ti ti-armchair me-1 text-muted"></i>
+                            {record.seating_capacity ?? 0} Seats
+                          </span>
+                        </td>
+                        <td className="text-center">
+                          {Number(record.is_default_library) === 1 ? (
+                            <span className="badge bg-success-transparent text-success">
+                              <i className="ti ti-star-filled me-1"></i>
+                              Yes (Default)
+                            </span>
+                          ) : (
+                            <span className="badge bg-light text-dark border">No</span>
+                          )}
+                        </td>
+                        <td className="text-center">
+                          <span className="badge bg-light text-dark border fw-semibold">
+                            {record.total_racks ?? 0}
+                          </span>
+                        </td>
+                        <td className="text-center">
+                          <span className="badge bg-primary-transparent text-primary fw-semibold">
+                            {record.total_copies ?? 0}
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {entityType === 'rack' &&
                 renderFieldGrid([
