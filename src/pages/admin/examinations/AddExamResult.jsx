@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
@@ -15,6 +15,19 @@ import {
   sortSubjectsDesc,
   sortExamTypesDesc,
 } from '../../../utils/dropdownSort.util';
+
+const getPageNumbers = (current, total) => {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  if (current <= 4) {
+    return [1, 2, 3, 4, 5, '...', total];
+  }
+  if (current >= total - 3) {
+    return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+  }
+  return [1, '...', current - 1, current, current + 1, '...', total];
+};
 
 const AddExamResult = () => {
   const { teacher, isAuthenticated: isTeacherAuth } = useSelector((state) => state.teacherAuth);
@@ -60,10 +73,14 @@ const AddExamResult = () => {
   const [initialLoading, setInitialLoading] = useState(true);
   const [hasSearched, setHasSearched] = useState(false);
 
-  // Datatable Search & Pagination
+  // Datatable Search & Server-Side Pagination
   const [searchTerm, setSearchTerm] = useState('');
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const searchTimerRef = useRef(null);
+  const requestIdRef = useRef(0);
 
   // Marks Modal State
   const [showModal, setShowModal] = useState(false);
@@ -88,6 +105,7 @@ const AddExamResult = () => {
     window.addEventListener('branch_changed', handleBranchChange);
     return () => {
       window.removeEventListener('branch_changed', handleBranchChange);
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     };
   }, []);
 
@@ -181,7 +199,7 @@ const AddExamResult = () => {
       }
 
       if (targetExam && targetClass) {
-        performSearch(targetExam, targetClass, targetYear, querySectionId);
+        performSearch(targetExam, targetClass, targetYear, querySectionId, 1, pageSize, '');
       }
     } catch (err) {
       console.error('Failed to load initial data:', err);
@@ -196,6 +214,10 @@ const AddExamResult = () => {
     setSelectedClass(classId);
     setSelectedSection('');
     setStudents([]);
+    setTotalRecords(0);
+    setTotalPages(1);
+    setCurrentPage(1);
+    setSearchTerm('');
     setHasSearched(false);
     if (classId) {
       await fetchSectionsForClass(classId);
@@ -204,39 +226,155 @@ const AddExamResult = () => {
     }
   };
 
-  const performSearch = async (examId, classId, yearId = selectedYear, sectionId = selectedSection) => {
+  const performSearch = async (
+    examId,
+    classId,
+    yearId = selectedYear,
+    sectionId = selectedSection,
+    page = currentPage,
+    limit = pageSize,
+    search = searchTerm
+  ) => {
     if (!examId || !classId) {
       toast.warning('Please select Exam and Class.');
       return;
     }
 
+    const reqId = ++requestIdRef.current;
+
     try {
       setLoading(true);
       setHasSearched(true);
+      const targetPage = Math.max(1, Number(page) || 1);
+      const targetLimit = Math.max(1, Number(limit) || 10);
+      setCurrentPage(targetPage);
+
       const activeBranchId = localStorage.getItem('active_branch_id');
       const branchParam = activeBranchId && activeBranchId !== 'all' ? { branch_id: activeBranchId } : {};
-      const res = await adminExaminationApi.getStudentsForExamAttendance({
+      const params = {
         exam_id: examId,
         class_id: classId,
-        section_id: sectionId || selectedSection || undefined,
+        section_id: sectionId || undefined,
         academic_year_id: yearId || undefined,
+        page: targetPage,
+        limit: targetLimit,
         ...branchParam,
-      });
+      };
+      if (typeof search === 'string' && search.trim()) {
+        params.search = search.trim();
+      }
+
+      const res = await adminExaminationApi.getStudentsForExamAttendance(params);
+      if (reqId !== requestIdRef.current) return;
 
       const list = res?.data?.students || [];
+      const total = typeof res?.data?.total === 'number' ? res.data.total : list.length;
+      const resolvedTotalPages =
+        typeof res?.data?.totalPages === 'number'
+          ? Math.max(1, res.data.totalPages)
+          : Math.max(1, Math.ceil(total / targetLimit));
+
       setStudents(list);
-      setCurrentPage(1);
+      setTotalRecords(total);
+      setTotalPages(resolvedTotalPages);
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       console.error('Failed to load students:', err);
       toast.error(err.message || 'Failed to load students');
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   const handleSearchSubmit = (e) => {
     if (e) e.preventDefault();
-    performSearch(selectedExam, selectedClass, selectedYear, selectedSection);
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    performSearch(selectedExam, selectedClass, selectedYear, selectedSection, 1, pageSize, searchTerm);
+  };
+
+  const handleRefresh = () => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    performSearch(selectedExam, selectedClass, selectedYear, selectedSection, currentPage, pageSize, searchTerm);
+  };
+
+  const handleTableSearchChange = (e) => {
+    const val = e?.target?.value ?? '';
+    setSearchTerm(val);
+    setCurrentPage(1);
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    if (!selectedExam || !selectedClass) return;
+    searchTimerRef.current = setTimeout(() => {
+      performSearch(selectedExam, selectedClass, selectedYear, selectedSection, 1, pageSize, val);
+    }, 350);
+  };
+
+  const handlePageSizeChange = (e) => {
+    const newSize = Number(e.target.value) || 10;
+    setPageSize(newSize);
+    setCurrentPage(1);
+    if (selectedExam && selectedClass) {
+      performSearch(selectedExam, selectedClass, selectedYear, selectedSection, 1, newSize, searchTerm);
+    }
+  };
+
+  const handlePageChange = (newPage) => {
+    if (newPage < 1 || newPage > totalPages || newPage === currentPage) return;
+    setCurrentPage(newPage);
+    if (selectedExam && selectedClass) {
+      performSearch(selectedExam, selectedClass, selectedYear, selectedSection, newPage, pageSize, searchTerm);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    if (!selectedExam || !selectedClass || totalRecords === 0) {
+      toast.info('No exam result records to export.');
+      return;
+    }
+
+    try {
+      let exportList = students;
+      if (totalRecords > students.length) {
+        const activeBranchId = localStorage.getItem('active_branch_id');
+        const branchParam = activeBranchId && activeBranchId !== 'all' ? { branch_id: activeBranchId } : {};
+        const params = {
+          exam_id: selectedExam,
+          class_id: selectedClass,
+          section_id: selectedSection || undefined,
+          academic_year_id: selectedYear || undefined,
+          page: 1,
+          limit: Math.max(totalRecords, 10000),
+          ...branchParam,
+        };
+        if (searchTerm.trim()) {
+          params.search = searchTerm.trim();
+        }
+        const res = await adminExaminationApi.getStudentsForExamAttendance(params);
+        exportList = res?.data?.students || students;
+      }
+
+      if (!exportList || exportList.length === 0) {
+        toast.info('No exam result records to export.');
+        return;
+      }
+
+      let csv = 'Sl No,Admission No,Roll No,Student Name,Class,Section\n';
+      exportList.forEach((s, i) => {
+        const name = `${s.first_name || ''} ${s.last_name || ''}`.trim().replace(/"/g, '""');
+        csv += `"${i + 1}","${s.admission_no || ''}","${s.roll_no || ''}","${name}","${s.class_name || ''}","${s.section_name || ''}"\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Exam_Result_Students_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Failed to export students:', err);
+      toast.error(err.message || 'Failed to export exam result records.');
+    }
   };
 
   const handleOpenMarksModal = async (student) => {
@@ -581,27 +719,6 @@ const AddExamResult = () => {
     }
   };
 
-  // Filtered students for Datatable
-  const filteredStudents = useMemo(() => {
-    if (!searchTerm.trim()) return students;
-    const term = searchTerm.toLowerCase();
-    return students.filter(
-      (s) =>
-        s.first_name?.toLowerCase().includes(term) ||
-        s.last_name?.toLowerCase().includes(term) ||
-        s.admission_no?.toLowerCase().includes(term) ||
-        String(s.roll_no).toLowerCase().includes(term) ||
-        s.class_name?.toLowerCase().includes(term) ||
-        s.section_name?.toLowerCase().includes(term)
-    );
-  }, [students, searchTerm]);
-
-  const totalPages = Math.ceil(filteredStudents.length / pageSize) || 1;
-  const paginatedStudents = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredStudents.slice(start, start + pageSize);
-  }, [filteredStudents, currentPage, pageSize]);
-
   return (
     <div className="content">
       {/* Page Header */}
@@ -626,7 +743,7 @@ const AddExamResult = () => {
           <div className="pe-1 mb-2">
             <button
               type="button"
-              onClick={handleSearchSubmit}
+              onClick={handleRefresh}
               className="btn btn-outline-light bg-white btn-icon me-1"
               title="Refresh"
             >
@@ -645,21 +762,7 @@ const AddExamResult = () => {
               <li>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!filteredStudents || filteredStudents.length === 0) return toast.info('No exam result records to export.');
-                    let csv = 'Sl No,Admission No,Roll No,Student Name,Class,Section\n';
-                    filteredStudents.forEach((s, i) => {
-                      const name = `${s.first_name || ''} ${s.last_name || ''}`.trim().replace(/"/g, '""');
-                      csv += `"${i + 1}","${s.admission_no || ''}","${s.roll_no || ''}","${name}","${s.class_name || ''}","${s.section_name || ''}"\n`;
-                    });
-                    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `Exam_Result_Students_${new Date().toISOString().split('T')[0]}.csv`;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                  }}
+                  onClick={handleExportExcel}
                   className="dropdown-item rounded-1"
                 >
                   <i className="ti ti-file-type-xls me-2"></i>Export as Excel
@@ -763,7 +866,7 @@ const AddExamResult = () => {
                       const newSec = e.target.value;
                       setSelectedSection(newSec);
                       if (selectedExam && selectedClass) {
-                        performSearch(selectedExam, selectedClass, selectedYear, newSec);
+                        performSearch(selectedExam, selectedClass, selectedYear, newSec, 1, pageSize, searchTerm);
                       }
                     }}
                   >
@@ -813,10 +916,7 @@ const AddExamResult = () => {
                             className="form-select form-select-sm"
                             style={{ width: '80px' }}
                             value={pageSize}
-                            onChange={(e) => {
-                              setPageSize(Number(e.target.value));
-                              setCurrentPage(1);
-                            }}
+                            onChange={handlePageSizeChange}
                           >
                             <option value="10">10</option>
                             <option value="25">25</option>
@@ -836,10 +936,7 @@ const AddExamResult = () => {
                             placeholder="Search"
                             aria-controls="DataTables_Table_0"
                             value={searchTerm}
-                            onChange={(e) => {
-                              setSearchTerm(e.target.value);
-                              setCurrentPage(1);
-                            }}
+                            onChange={handleTableSearchChange}
                           />
                         </label>
                       </div>
@@ -871,7 +968,7 @@ const AddExamResult = () => {
                                 Loading students...
                               </td>
                             </tr>
-                          ) : !hasSearched && paginatedStudents.length === 0 ? (
+                          ) : !hasSearched && students.length === 0 ? (
                             <tr>
                               <td colSpan="6" className="text-center py-4">
                                 <NoData
@@ -882,7 +979,7 @@ const AddExamResult = () => {
                                 />
                               </td>
                             </tr>
-                          ) : paginatedStudents.length === 0 ? (
+                          ) : students.length === 0 ? (
                             <tr>
                               <td colSpan="6" className="text-center py-4">
                                 <NoData
@@ -894,7 +991,7 @@ const AddExamResult = () => {
                               </td>
                             </tr>
                           ) : (
-                            paginatedStudents.map((student, idx) => (
+                            students.map((student, idx) => (
                               <tr key={student.student_id || idx}>
                                 <td className="text-center">
                                   {(currentPage - 1) * pageSize + idx + 1}
@@ -926,7 +1023,7 @@ const AddExamResult = () => {
                                 </td>
 
                                 <td className="text-center">{student.class_name || '-'}</td>
-                                <td className="text-center">{student.section_name || 'A'}</td>
+                                <td className="text-center">{student.section_name || '-'}</td>
 
                                 <td className="text-center">
                                   <div className="d-grid gap-2">
@@ -950,11 +1047,11 @@ const AddExamResult = () => {
                   {/* Datatable Footer */}
                   <div className="row mt-3">
                     <div className="col-sm-12 col-md-5">
-                      {filteredStudents.length > 0 && (
+                      {totalRecords > 0 && (
                         <p className="text-muted fs-13 mb-0">
                           Showing {(currentPage - 1) * pageSize + 1} to{' '}
-                          {Math.min(currentPage * pageSize, filteredStudents.length)} of{' '}
-                          {filteredStudents.length} entries
+                          {Math.min(currentPage * pageSize, totalRecords)} of{' '}
+                          {totalRecords} entries
                         </p>
                       )}
                     </div>
@@ -974,42 +1071,45 @@ const AddExamResult = () => {
                               type="button"
                               className="page-link"
                               disabled={currentPage === 1}
-                              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                              onClick={() => handlePageChange(currentPage - 1)}
                             >
                               Prev
                             </button>
                           </li>
-                          {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                            (pageNum) => (
-                              <li
-                                key={pageNum}
-                                className={`paginate_button page-item ${
-                                  currentPage === pageNum ? 'active' : ''
-                                }`}
-                              >
-                                <button
-                                  type="button"
-                                  className="page-link"
-                                  onClick={() => setCurrentPage(pageNum)}
+                          {getPageNumbers(currentPage, totalPages).map(
+                            (pageNum, pIdx) =>
+                              pageNum === '...' ? (
+                                <li key={`ellipsis-${pIdx}`} className="paginate_button page-item disabled">
+                                  <span className="page-link">...</span>
+                                </li>
+                              ) : (
+                                <li
+                                  key={pageNum}
+                                  className={`paginate_button page-item ${
+                                    currentPage === pageNum ? 'active' : ''
+                                  }`}
                                 >
-                                  {pageNum}
-                                </button>
-                              </li>
-                            )
+                                  <button
+                                    type="button"
+                                    className="page-link"
+                                    onClick={() => handlePageChange(pageNum)}
+                                  >
+                                    {pageNum}
+                                  </button>
+                                </li>
+                              )
                           )}
                           <li
                             className={`paginate_button page-item next ${
-                              currentPage === totalPages || totalPages === 0 ? 'disabled' : ''
+                              currentPage === totalPages || totalRecords === 0 ? 'disabled' : ''
                             }`}
                             id="DataTables_Table_0_next"
                           >
                             <button
                               type="button"
                               className="page-link"
-                              disabled={currentPage === totalPages || totalPages === 0}
-                              onClick={() =>
-                                setCurrentPage((p) => Math.min(totalPages, p + 1))
-                              }
+                              disabled={currentPage === totalPages || totalRecords === 0}
+                              onClick={() => handlePageChange(currentPage + 1)}
                             >
                               Next
                             </button>
