@@ -349,11 +349,11 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'libraries' }) => {
   const handleCreateCopy = async (e) => {
     e.preventDefault();
     try {
-      await createBookCopyApi({
+      const res = await createBookCopyApi({
         ...copyForm,
         copy_condition: copyForm.copy_condition || schemaOptions.copyConditions[0] || undefined,
       });
-      toast.success('Physical book copy accessioned.');
+      toast.success(res?.message || 'Physical book copy accessioned.');
       setCopyForm({
         library_id: '',
         book_id: '',

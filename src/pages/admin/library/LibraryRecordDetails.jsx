@@ -23,6 +23,8 @@ import {
   fetchLibraryOptionsApi,
   renewLibraryLoanApi,
   returnLibraryBookApi,
+  allocateLibraryReservationApi,
+  fulfillLibraryReservationApi,
   cancelLibraryReservationApi,
   settleOrWaiveLibraryFineApi,
 } from '../../../api/adminLibrary.api';
@@ -479,11 +481,33 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
     }
   };
 
+  const handleAllocateReservation = async () => {
+    if (!record) return;
+    try {
+      const res = await allocateLibraryReservationApi(record.id);
+      toast.success(res?.message || 'Available copy allocated to reservation.');
+      loadDetails();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to allocate copy to reservation.');
+    }
+  };
+
+  const handleFulfillReservation = async () => {
+    if (!record) return;
+    try {
+      const res = await fulfillLibraryReservationApi(record.id);
+      toast.success(res?.message || 'Reservation fulfilled and book issued.');
+      loadDetails();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to fulfill reservation.');
+    }
+  };
+
   const handleCancelReservation = async () => {
     if (!record) return;
     try {
-      await cancelLibraryReservationApi(record.id);
-      toast.success('Reservation cancelled.');
+      const res = await cancelLibraryReservationApi(record.id);
+      toast.success(res?.message || 'Reservation cancelled.');
       loadDetails();
     } catch (err) {
       toast.error(err?.message || 'Failed to cancel reservation.');
@@ -676,9 +700,6 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
           <h3 className="page-title mb-1 fw-bold">
             {ENTITY_TITLES[entityType] || 'Library Record Details'}
           </h3>
-          <p className="text-muted small mb-0">
-            Detailed view of library record, circulation activity, and status history
-          </p>
         </div>
         <div className="d-flex flex-wrap gap-2 mt-2 mt-md-0">
           {entityType === 'audit' && auditData && (
@@ -1336,13 +1357,34 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
               )}
               {entityType === 'reservation' &&
                 ['QUEUED', 'READY_FOR_PICKUP'].includes(record.reservation_status) && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-danger"
-                    onClick={handleCancelReservation}
-                  >
-                    Cancel Reservation
-                  </button>
+                  <div className="d-flex flex-wrap gap-2">
+                    {record.reservation_status === 'QUEUED' && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-info"
+                        onClick={handleAllocateReservation}
+                      >
+                        <i className="ti ti-bookmark-plus me-1"></i>Allocate Copy
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-success"
+                      onClick={handleFulfillReservation}
+                    >
+                      <i className="ti ti-book-upload me-1"></i>
+                      {record.reservation_status === 'READY_FOR_PICKUP'
+                        ? 'Issue & Fulfill Hold'
+                        : 'Issue & Fulfill'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-danger"
+                      onClick={handleCancelReservation}
+                    >
+                      Cancel Reservation
+                    </button>
+                  </div>
                 )}
               {entityType === 'fine' && ['UNPAID', 'PARTIAL'].includes(record.fine_status) && (
                 <div className="d-flex gap-2">
@@ -1363,7 +1405,7 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                 </div>
               )}
             </div>
-            <div className={['book', 'copy', 'library', 'rack'].includes(entityType) ? 'card-body p-0' : 'card-body'}>
+            <div className={['book', 'copy', 'library', 'rack', 'reservation'].includes(entityType) ? 'card-body p-0' : 'card-body'}>
               {entityType === 'book' && (
                 <div className="table-responsive">
                   <table className="table table-hover align-middle mb-0 gv-ledger-table">
@@ -1703,18 +1745,73 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                   { label: 'Joined Date', value: formatDate(record.joined_date) },
                 ])}
 
-              {entityType === 'reservation' &&
-                renderFieldGrid([
-                  { label: 'Reservation No.', value: record.reservation_no },
-                  { label: 'Book Title', value: record.book_title },
-                  { label: 'Library', value: record.library_name },
-                  { label: 'Member Name & Card', value: `${record.member_name} (${record.library_card_no})` },
-                  { label: 'FIFO Queue Position', value: `#${record.queue_position}` },
-                  { label: 'Reservation Status', value: record.reservation_status },
-                  { label: 'Allocated Hold Copy', value: record.allocated_accession_no || '-' },
-                  { label: 'Requested Date', value: formatDate(record.requested_at) },
-                  { label: 'Hold Expires At', value: formatDate(record.hold_expires_at) },
-                ])}
+              {entityType === 'reservation' && (
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0 gv-ledger-table">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Reservation No.</th>
+                        <th>Book Title</th>
+                        <th>Library</th>
+                        <th>Member Name &amp; Card</th>
+                        <th className="text-center">FIFO Queue Position</th>
+                        <th className="text-center">Reservation Status</th>
+                        <th className="text-center">Allocated Hold Copy</th>
+                        <th>Requested Date</th>
+                        <th>Hold Expires At</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="fw-bold text-primary">{record.reservation_no || '-'}</td>
+                        <td className="fw-semibold text-dark">{record.book_title || '-'}</td>
+                        <td className="text-dark">{record.library_name || '-'}</td>
+                        <td>
+                          <span className="fw-semibold text-dark d-block">
+                            {record.member_name || '-'}
+                          </span>
+                          {record.library_card_no && (
+                            <small className="text-muted">{record.library_card_no}</small>
+                          )}
+                        </td>
+                        <td className="text-center">
+                          <span className="badge bg-light text-dark border fw-semibold">
+                            {record.queue_position !== undefined && record.queue_position !== null
+                              ? `#${record.queue_position}`
+                              : '-'}
+                          </span>
+                        </td>
+                        <td className="text-center">
+                          <span
+                            className={`badge ${
+                              record.reservation_status === 'FULFILLED' ||
+                              record.reservation_status === 'READY_FOR_PICKUP'
+                                ? 'bg-success'
+                                : record.reservation_status === 'CANCELLED' ||
+                                  record.reservation_status === 'EXPIRED'
+                                ? 'bg-danger'
+                                : 'bg-info'
+                            }`}
+                          >
+                            {String(record.reservation_status || '-').replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                        <td className="text-center">
+                          {record.allocated_accession_no ? (
+                            <span className="badge bg-primary-transparent text-primary fw-semibold">
+                              {record.allocated_accession_no}
+                            </span>
+                          ) : (
+                            '-'
+                          )}
+                        </td>
+                        <td className="text-dark">{formatDate(record.requested_at)}</td>
+                        <td className="text-dark">{formatDate(record.hold_expires_at)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {entityType === 'acquisition' &&
                 renderFieldGrid([

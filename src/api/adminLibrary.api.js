@@ -137,6 +137,13 @@ export const fetchLibraryReservationsApi = async (params) =>
   await apiFetch(`/admin/library/reservations${buildQs(params)}`);
 export const createLibraryReservationApi = async (data) =>
   await apiFetch('/admin/library/reservations', { method: 'POST', body: JSON.stringify(data) });
+export const allocateLibraryReservationApi = async (id) =>
+  await apiFetch(`/admin/library/reservations/${id}/allocate`, { method: 'PUT' });
+export const fulfillLibraryReservationApi = async (id, data = {}) =>
+  await apiFetch(`/admin/library/reservations/${id}/fulfill`, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
 export const cancelLibraryReservationApi = async (id) =>
   await apiFetch(`/admin/library/reservations/${id}/cancel`, { method: 'PUT' });
 

@@ -16,6 +16,8 @@ import {
   returnLibraryBookApi,
   fetchLibraryReservationsApi,
   createLibraryReservationApi,
+  allocateLibraryReservationApi,
+  fulfillLibraryReservationApi,
   cancelLibraryReservationApi,
 } from '../../../api/adminLibrary.api';
 import { fetchClassesApi, fetchSectionsApi } from '../../../api/adminAcademic.api';
@@ -168,7 +170,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
         fetchLibraryCirculationsApi({ loan_status: loanStatusFilter, search: searchQuery }),
         fetchLibraryMembersApi({ search: searchQuery }),
         fetchLibraryReservationsApi(),
-        fetchBookCopiesApi({ availability_status: 'AVAILABLE' }),
+        fetchBookCopiesApi(),
         fetchLibraryBooksApi(),
         fetchLibrariesApi(),
         fetchLibraryPoliciesApi(),
@@ -192,7 +194,10 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
       setCirculations(Array.isArray(circRes?.data) ? circRes.data : []);
       setMembers(Array.isArray(memRes?.data) ? memRes.data : []);
       setReservations(Array.isArray(resvRes?.data) ? resvRes.data : []);
-      setAvailableCopies(Array.isArray(cpRes?.data) ? cpRes.data : []);
+      const allCopies = Array.isArray(cpRes?.data) ? cpRes.data : [];
+      setAvailableCopies(
+        allCopies.filter((cp) => ['AVAILABLE', 'RESERVED_HOLD'].includes(cp.availability_status))
+      );
       setBooks(Array.isArray(bkRes?.data) ? bkRes.data : []);
       setLibraries(Array.isArray(libRes?.data) ? libRes.data : []);
       setPolicies(Array.isArray(polRes?.data) ? polRes.data : []);
@@ -327,12 +332,32 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
   const handleCreateReservation = async (e) => {
     e.preventDefault();
     try {
-      await createLibraryReservationApi(reservationForm);
-      toast.success('Book reservation added to FIFO hold queue.');
+      const res = await createLibraryReservationApi(reservationForm);
+      toast.success(res?.message || 'Book reservation added to FIFO hold queue.');
       setReservationForm({ library_id: '', book_id: '', member_id: '', notes: '' });
       loadData();
     } catch (err) {
       toast.error(err?.message || 'Failed to create reservation.');
+    }
+  };
+
+  const handleAllocateReservation = async (reservationId) => {
+    try {
+      const res = await allocateLibraryReservationApi(reservationId);
+      toast.success(res?.message || 'Available copy allocated to reservation.');
+      loadData();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to allocate copy to reservation.');
+    }
+  };
+
+  const handleFulfillReservation = async (reservationId) => {
+    try {
+      const res = await fulfillLibraryReservationApi(reservationId);
+      toast.success(res?.message || 'Reservation fulfilled and book issued.');
+      loadData();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to fulfill reservation.');
     }
   };
 
@@ -469,6 +494,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                       {availableCopies.map((cp) => (
                         <option key={cp.id} value={cp.id}>
                           {cp.accession_no} — {cp.book_title} ({cp.library_name})
+                          {cp.availability_status === 'RESERVED_HOLD' ? ' [RESERVED HOLD]' : ''}
                         </option>
                       ))}
                     </select>
@@ -1227,14 +1253,41 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'circulation' }) => {
                               )}
                             </td>
                             <td className="text-end">
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-outline-primary"
-                                title="View Details"
-                                onClick={() => navigate(`/admin/library/details/reservation/${encodeParam(r.id)}`)}
-                              >
-                                <i className="ti ti-eye"></i>
-                              </button>
+                              <div className="d-inline-flex align-items-center gap-1">
+                                {r.reservation_status === 'QUEUED' &&
+                                  Number(r.available_copies_count || 0) > 0 && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-outline-info"
+                                      title="Allocate Available Copy (Hold for Pickup)"
+                                      onClick={() => handleAllocateReservation(r.id)}
+                                    >
+                                      <i className="ti ti-bookmark-plus me-1"></i>Allocate
+                                    </button>
+                                  )}
+                                {(r.reservation_status === 'READY_FOR_PICKUP' ||
+                                  (r.reservation_status === 'QUEUED' &&
+                                    Number(r.available_copies_count || 0) > 0)) && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-success"
+                                    title="Issue Book & Fulfill Reservation"
+                                    onClick={() => handleFulfillReservation(r.id)}
+                                  >
+                                    <i className="ti ti-book-upload me-1"></i>Fulfill
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline-primary"
+                                  title="View Details"
+                                  onClick={() =>
+                                    navigate(`/admin/library/details/reservation/${encodeParam(r.id)}`)
+                                  }
+                                >
+                                  <i className="ti ti-eye"></i>
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))
