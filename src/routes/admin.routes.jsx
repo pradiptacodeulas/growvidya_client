@@ -1085,7 +1085,7 @@ export const adminRoutes = (
 
       {/* Library Management Routes (No separate dashboard - integrated into SMS Dashboard) */}
       <Route path="library" element={<Navigate to="/admin/library/catalog" replace />} />
-      <Route path="library/catalog" element={<LibraryCatalogAndCopies defaultTab="taxonomy" />} />
+      <Route path="library/catalog" element={<LibraryCatalogAndCopies defaultTab="libraries" />} />
       <Route path="library/copies" element={<LibraryCatalogAndCopies defaultTab="copies" />} />
       <Route path="library/policies" element={<LibraryCatalogAndCopies defaultTab="policies" />} />
       <Route path="library/settings" element={<LibraryCatalogAndCopies defaultTab="policies" />} />

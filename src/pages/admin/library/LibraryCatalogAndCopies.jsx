@@ -42,18 +42,18 @@ import { encodeParam } from '../../../utils/idHelper';
 import { getPaginationRange } from '../../../utils/pagination.util';
 
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
-const VALID_CATALOG_TABS = ['taxonomy', 'libraries', 'books', 'copies', 'policies'];
+const VALID_CATALOG_TABS = ['libraries', 'taxonomy', 'books', 'copies', 'policies'];
 
-const resolveCatalogTabFromLocation = (pathname, search, fallbackTab = 'taxonomy') => {
+const resolveCatalogTabFromLocation = (pathname, search, fallbackTab = 'libraries') => {
   if (pathname.includes('/library/copies')) return 'copies';
   if (pathname.includes('/library/policies') || pathname.includes('/library/settings')) return 'policies';
   const params = new URLSearchParams(search || '');
   const queryTab = params.get('tab');
   if (queryTab && VALID_CATALOG_TABS.includes(queryTab)) return queryTab;
-  return VALID_CATALOG_TABS.includes(fallbackTab) ? fallbackTab : 'taxonomy';
+  return VALID_CATALOG_TABS.includes(fallbackTab) ? fallbackTab : 'libraries';
 };
 
-const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
+const LibraryCatalogAndCopies = ({ defaultTab = 'libraries' }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const activeTab = resolveCatalogTabFromLocation(location.pathname, location.search, defaultTab);
@@ -64,7 +64,7 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
       navigate('/admin/library/copies');
     } else if (tabKey === 'policies') {
       navigate('/admin/library/policies');
-    } else if (tabKey === 'taxonomy') {
+    } else if (tabKey === 'libraries') {
       navigate('/admin/library/catalog');
     } else {
       navigate(`/admin/library/catalog?tab=${tabKey}`);
@@ -858,16 +858,16 @@ const LibraryCatalogAndCopies = ({ defaultTab = 'taxonomy' }) => {
       <ul className="nav nav-tabs nav-tabs gv-module-tabs mb-3" role="tablist">
         {[
           {
-            key: 'taxonomy',
-            label: 'Categories, Authors & Publishers',
-            count: categories.length + authors.length + publishers.length,
-            icon: 'ti-category',
-          },
-          {
             key: 'libraries',
             label: 'Libraries & Racks',
             count: libraries.length,
             icon: 'ti-building-bank',
+          },
+          {
+            key: 'taxonomy',
+            label: 'Categories, Authors & Publishers',
+            count: categories.length + authors.length + publishers.length,
+            icon: 'ti-category',
           },
           {
             key: 'books',
