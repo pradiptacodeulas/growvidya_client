@@ -24,7 +24,7 @@ const PortalSelection = () => {
   const cards = [
     {
       id: 'admin',
-      title: 'Admin',
+      title: 'Admin / Staff',
       icon: 'ti ti-user-shield',
       description: 'Smart administrative portal & management tracking.',
       link: '/account/login/adminlogin',
