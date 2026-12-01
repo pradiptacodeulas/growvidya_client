@@ -11,7 +11,9 @@ import {
   deleteLibraryVendorApi,
   fetchLibraryAcquisitionsApi,
   createLibraryAcquisitionApi,
+  fetchLibraryMembersApi,
   fetchLibraryFinesApi,
+  createLibraryFineApi,
   settleOrWaiveLibraryFineApi,
   checkLibraryNoDuesApi,
   fetchLibraryAuditsApi,
@@ -52,6 +54,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   const [schemaOptions, setSchemaOptions] = useState({
     acquisitionTypes: [],
     acquisitionStatuses: [],
+    fineTypes: [],
     fineStatuses: [],
     memberTypes: [],
   });
@@ -60,6 +63,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   const [vendors, setVendors] = useState([]);
   const [acquisitions, setAcquisitions] = useState([]);
   const [fines, setFines] = useState([]);
+  const [libraryMembers, setLibraryMembers] = useState([]);
   const [audits, setAudits] = useState([]);
   const [overview, setOverview] = useState(null);
   const [libraries, setLibraries] = useState([]);
@@ -97,6 +101,16 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
     unit_price: '',
     discount_pct: 0,
   });
+
+  const todayDateStr = new Date().toISOString().slice(0, 10);
+  const [fineForm, setFineForm] = useState({
+    member_id: '',
+    fine_type: '',
+    amount: '',
+    due_date: todayDateStr,
+    remarks: '',
+  });
+  const [submittingFine, setSubmittingFine] = useState(false);
 
   const [noDuesQuery, setNoDuesQuery] = useState({
     member_type: '',
@@ -137,6 +151,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
         venRes,
         acqRes,
         fnRes,
+        memRes,
         audRes,
         ovRes,
         libRes,
@@ -153,6 +168,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
         fetchLibraryVendorsApi(),
         fetchLibraryAcquisitionsApi(),
         fetchLibraryFinesApi(),
+        fetchLibraryMembersApi().catch(() => ({ data: [] })),
         fetchLibraryAuditsApi(),
         fetchLibraryOverviewApi(),
         fetchLibrariesApi(),
@@ -172,6 +188,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
       setSchemaOptions({
         acquisitionTypes: norm(opts.acquisitionTypes),
         acquisitionStatuses: norm(opts.acquisitionStatuses),
+        fineTypes: norm(opts.fineTypes),
         fineStatuses: norm(opts.fineStatuses),
         memberTypes: norm(opts.memberTypes),
       });
@@ -179,6 +196,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
       setVendors(Array.isArray(venRes?.data) ? venRes.data : []);
       setAcquisitions(Array.isArray(acqRes?.data) ? acqRes.data : []);
       setFines(Array.isArray(fnRes?.data) ? fnRes.data : []);
+      setLibraryMembers(Array.isArray(memRes?.data) ? memRes.data : []);
       setAudits(Array.isArray(audRes?.data) ? audRes.data : []);
       setOverview(ovRes?.data || null);
       setLibraries(Array.isArray(libRes?.data) ? libRes.data : []);
@@ -279,6 +297,43 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
       loadData();
     } catch (err) {
       toast.error(err?.message || 'Failed to record acquisition.');
+    }
+  };
+
+  const handleCreateFine = async (e) => {
+    e.preventDefault();
+    const fineType = fineForm.fine_type || schemaOptions.fineTypes[0] || '';
+    if (!fineForm.member_id || !fineType || !fineForm.amount || Number(fineForm.amount) <= 0) {
+      toast.warning('Please select a member, fine type, and valid amount.');
+      return;
+    }
+    try {
+      setSubmittingFine(true);
+      const res = await createLibraryFineApi({
+        member_id: Number(fineForm.member_id),
+        fine_type: fineType,
+        amount: Number(fineForm.amount),
+        due_date: fineForm.due_date || todayDateStr,
+        remarks: fineForm.remarks.trim() || null,
+      });
+      const fineNo = res?.data?.fine_no || '';
+      toast.success(
+        res?.data?.fee_invoice_id
+          ? `Library fine ${fineNo} added and Fee Invoice generated for Parent Portal.`
+          : `Library fine ${fineNo} added.`
+      );
+      setFineForm({
+        member_id: '',
+        fine_type: '',
+        amount: '',
+        due_date: todayDateStr,
+        remarks: '',
+      });
+      loadData();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to add library fine.');
+    } finally {
+      setSubmittingFine(false);
     }
   };
 
@@ -633,6 +688,97 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
       {activeTab === 'fines' && (
         <div className="row g-3">
           <div className="col-lg-4">
+            <div className="card border-0 shadow-sm mb-3">
+              <div className="card-header bg-white border-bottom py-3">
+                <h5 className="card-title mb-0 fw-bold">Add Library Fine</h5>
+              </div>
+              <div className="card-body">
+                <form onSubmit={handleCreateFine}>
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">
+                      Library Member <span className="text-danger">*</span>
+                    </label>
+                    <select
+                      className="form-select form-select-sm"
+                      required
+                      value={fineForm.member_id}
+                      onChange={(e) => setFineForm({ ...fineForm, member_id: e.target.value })}
+                    >
+                      <option value="">Select Library Member</option>
+                      {libraryMembers.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.member_name} ({m.member_type} - {m.library_card_no})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="row g-2 mb-2">
+                    <div className="col-6">
+                      <label className="form-label small fw-semibold">
+                        Fine Type <span className="text-danger">*</span>
+                      </label>
+                      <select
+                        className="form-select form-select-sm"
+                        required
+                        value={fineForm.fine_type || schemaOptions.fineTypes[0] || ''}
+                        onChange={(e) => setFineForm({ ...fineForm, fine_type: e.target.value })}
+                      >
+                        {schemaOptions.fineTypes.map((ft) => (
+                          <option key={ft} value={ft}>
+                            {ft.replace(/_/g, ' ')}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label small fw-semibold">
+                        Amount (₹) <span className="text-danger">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        className="form-control form-control-sm"
+                        required
+                        min="1"
+                        step="0.01"
+                        placeholder="e.g. 50"
+                        value={fineForm.amount}
+                        onChange={(e) => setFineForm({ ...fineForm, amount: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Due Date</label>
+                    <input
+                      type="date"
+                      className="form-control form-control-sm"
+                      value={fineForm.due_date}
+                      onChange={(e) => setFineForm({ ...fineForm, due_date: e.target.value })}
+                    />
+                  </div>
+                  <div className="mb-3">
+                    <label className="form-label small fw-semibold">Remarks / Reason</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="Optional note for this fine"
+                      value={fineForm.remarks}
+                      onChange={(e) => setFineForm({ ...fineForm, remarks: e.target.value })}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-sm w-100"
+                    disabled={submittingFine}
+                  >
+                    {submittingFine ? 'Adding Fine...' : 'Add Library Fine'}
+                  </button>
+                  <small className="text-muted d-block mt-2">
+                    For student members, a Fee Invoice is created automatically so parents can pay from the Parent Portal.
+                  </small>
+                </form>
+              </div>
+            </div>
+
             <div className="card border-0 shadow-sm">
               <div className="card-header bg-white border-bottom py-3">
                 <h5 className="card-title mb-0 fw-bold">TC / Exit Library No-Dues Check</h5>
@@ -852,8 +998,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                 <small className="text-muted">{f.library_card_no}</small>
                               </td>
                               <td>
-                                <span className="d-block">{f.book_title}</span>
-                                <small className="text-primary">{f.accession_no}</small>
+                                <span className="d-block">{f.book_title || '-'}</span>
+                                {f.accession_no && <small className="text-primary">{f.accession_no}</small>}
                               </td>
                               <td className="text-end">
                                 <span className="fw-bold text-dark d-block">₹{f.fine_amount}</span>
@@ -873,14 +1019,26 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                 </span>
                               </td>
                               <td className="text-end">
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-outline-primary"
-                                  title="View Details"
-                                  onClick={() => navigate(`/admin/library/details/fine/${encodeParam(f.id)}`)}
-                                >
-                                  <i className="ti ti-eye"></i>
-                                </button>
+                                <div className="d-inline-flex gap-1">
+                                  {f.fee_invoice_id && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-outline-secondary"
+                                      title="View Fee Invoice"
+                                      onClick={() => navigate(`/admin/fees/invoices/view/${encodeParam(f.fee_invoice_id)}`)}
+                                    >
+                                      <i className="ti ti-file-invoice"></i>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-primary"
+                                    title="View Details"
+                                    onClick={() => navigate(`/admin/library/details/fine/${encodeParam(f.id)}`)}
+                                  >
+                                    <i className="ti ti-eye"></i>
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );

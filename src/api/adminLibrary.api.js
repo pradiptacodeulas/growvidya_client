@@ -150,6 +150,8 @@ export const cancelLibraryReservationApi = async (id) =>
 // 7. Fines, No-Dues Clearance, Audits & Overview
 export const fetchLibraryFinesApi = async (params) =>
   await apiFetch(`/admin/library/fines${buildQs(params)}`);
+export const createLibraryFineApi = async (data) =>
+  await apiFetch('/admin/library/fines', { method: 'POST', body: JSON.stringify(data) });
 export const settleOrWaiveLibraryFineApi = async (id, data) =>
   await apiFetch(`/admin/library/fines/${id}/settle`, { method: 'PUT', body: JSON.stringify(data) });
 

@@ -1405,7 +1405,7 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                 </div>
               )}
             </div>
-            <div className={['book', 'copy', 'library', 'rack', 'policy', 'reservation', 'fine'].includes(entityType) ? 'card-body p-0' : 'card-body'}>
+            <div className={['book', 'copy', 'library', 'rack', 'policy', 'circulation', 'reservation', 'acquisition', 'vendor', 'fine'].includes(entityType) ? 'card-body p-0' : 'card-body'}>
               {entityType === 'book' && (
                 <div className="table-responsive">
                   <table className="table table-hover align-middle mb-0 gv-ledger-table">
@@ -1758,21 +1758,125 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                 </div>
               )}
 
-              {entityType === 'circulation' &&
-                renderFieldGrid([
-                  { label: 'Loan Voucher No.', value: record.circulation_no },
-                  { label: 'Accession No. / Barcode', value: `${record.accession_no} (${record.barcode_code})` },
-                  { label: 'Book Title', value: record.book_title },
-                  { label: 'Member Name & Card', value: `${record.member_name} (${record.library_card_no})` },
-                  { label: 'Member Role', value: record.member_type },
-                  { label: 'Issued Date', value: formatDate(record.issue_date) },
-                  { label: 'Due Date', value: formatDate(record.due_date) },
-                  { label: 'Return Date', value: record.return_date ? formatDate(record.return_date) : '-' },
-                  { label: 'Loan Status', value: record.loan_status },
-                  { label: 'Renewals Used', value: `${record.renewal_count ?? 0} / ${record.max_renewals ?? '-'}` },
-                  { label: 'Return Condition', value: record.return_condition || '-' },
-                  { label: 'Assessed Fine', value: `₹${record.fine_amount ?? 0}` },
-                ])}
+              {entityType === 'circulation' && (
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0 gv-ledger-table">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Loan Voucher No.</th>
+                        <th>Accession / Barcode</th>
+                        <th>Book Title</th>
+                        <th>Member &amp; Role</th>
+                        <th>Issued Date</th>
+                        <th>Due Date</th>
+                        <th>Return Date</th>
+                        <th className="text-center">Loan Status</th>
+                        <th className="text-center">Renewals Used</th>
+                        <th className="text-center">Return Condition</th>
+                        <th className="text-center">Assessed Fine</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="fw-bold text-primary">{record.circulation_no || '-'}</td>
+                        <td>
+                          <span className="badge bg-primary-transparent text-primary fw-semibold d-inline-block">
+                            {record.accession_no || '-'}
+                          </span>
+                          {record.barcode_code && (
+                            <small className="text-muted d-block mt-1">
+                              BC: {record.barcode_code}
+                            </small>
+                          )}
+                        </td>
+                        <td className="fw-semibold text-dark">{record.book_title || '-'}</td>
+                        <td>
+                          <span className="fw-semibold text-dark d-block">
+                            {record.member_name?.trim() || '-'}
+                          </span>
+                          <div className="d-flex flex-wrap align-items-center gap-1 mt-1">
+                            {record.library_card_no && (
+                              <small className="text-muted">{record.library_card_no}</small>
+                            )}
+                            {record.member_type && (
+                              <span className="badge bg-primary-transparent text-primary fw-semibold">
+                                {record.member_type}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="text-dark">{formatDate(record.issue_date)}</td>
+                        <td className="text-dark">
+                          <span className="fw-medium d-block">{formatDate(record.due_date)}</span>
+                          {['ISSUED', 'OVERDUE'].includes(record.loan_status) &&
+                            Number(record.current_days_past_due) > 0 && (
+                              <small className="text-danger fw-semibold">
+                                {record.current_days_past_due}d overdue
+                              </small>
+                            )}
+                        </td>
+                        <td className="text-dark">
+                          {record.return_date ? (
+                            <span
+                              className={
+                                record.loan_status === 'LOST_REPORTED'
+                                  ? 'text-danger fw-semibold'
+                                  : 'text-success fw-semibold'
+                              }
+                            >
+                              {formatDate(record.return_date)}
+                            </span>
+                          ) : (
+                            '-'
+                          )}
+                        </td>
+                        <td className="text-center">
+                          <span
+                            className={`badge ${
+                              record.loan_status === 'RETURNED'
+                                ? 'bg-success'
+                                : record.loan_status === 'OVERDUE' ||
+                                  record.loan_status === 'LOST_REPORTED'
+                                ? 'bg-danger'
+                                : record.loan_status === 'DAMAGED_RETURN' ||
+                                  record.loan_status === 'ISSUED'
+                                ? 'bg-warning text-dark'
+                                : 'bg-info'
+                            }`}
+                          >
+                            {String(record.loan_status || '-').replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                        <td className="text-center">
+                          <span className="badge bg-light text-dark border fw-semibold">
+                            {record.renewal_count ?? 0} / {record.max_renewals ?? '-'}
+                          </span>
+                        </td>
+                        <td className="text-center">
+                          {record.return_condition ? (
+                            <span className="badge bg-light text-dark border">
+                              {String(record.return_condition).replace(/_/g, ' ')}
+                            </span>
+                          ) : (
+                            '-'
+                          )}
+                        </td>
+                        <td className="text-center">
+                          <span
+                            className={
+                              Number(record.fine_amount || 0) > 0
+                                ? 'fw-bold text-danger'
+                                : 'fw-semibold text-dark'
+                            }
+                          >
+                            ₹{record.fine_amount ?? 0}
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {entityType === 'member' &&
                 renderFieldGrid([
@@ -1855,28 +1959,108 @@ const LibraryRecordDetails = ({ fixedType = null }) => {
                 </div>
               )}
 
-              {entityType === 'acquisition' &&
-                renderFieldGrid([
-                  { label: 'Accession Batch No.', value: record.accession_batch_no },
-                  { label: 'Acquisition Type', value: record.acquisition_type },
-                  { label: 'Receiving Library', value: record.library_name },
-                  { label: 'Vendor / Donor', value: record.vendor_name || record.donor_name || '-' },
-                  { label: 'Invoice No.', value: record.invoice_no || '-' },
-                  { label: 'Order / Received Date', value: formatDate(record.order_date) },
-                  { label: 'Total Cost', value: `₹${record.total_amount ?? 0}` },
-                  { label: 'Physical Copies Generated', value: `${record.generated_copies_count ?? 0} Copies` },
-                  { label: 'Status', value: record.acq_status },
-                ])}
+              {entityType === 'acquisition' && (
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0 gv-ledger-table">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Accession Batch No.</th>
+                        <th>Acquisition Type</th>
+                        <th>Receiving Library</th>
+                        <th>Vendor / Donor</th>
+                        <th>Invoice No.</th>
+                        <th>Order / Received Date</th>
+                        <th className="text-center">Total Cost</th>
+                        <th className="text-center">Physical Copies Generated</th>
+                        <th className="text-center">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="fw-bold text-primary">
+                          {record.accession_batch_no || '-'}
+                        </td>
+                        <td>
+                          <span className="badge bg-info-transparent text-info fw-semibold">
+                            {String(record.acquisition_type || '-').replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="fw-semibold text-dark d-block">
+                            {record.library_name || '-'}
+                          </span>
+                          {record.library_code && (
+                            <small className="text-muted">{record.library_code}</small>
+                          )}
+                        </td>
+                        <td className="fw-medium text-dark">
+                          {record.vendor_name || record.donor_name || '-'}
+                        </td>
+                        <td className="text-dark">{record.invoice_no || '-'}</td>
+                        <td className="text-dark">{formatDate(record.order_date)}</td>
+                        <td className="text-center fw-bold text-dark">
+                          ₹{record.total_amount ?? 0}
+                        </td>
+                        <td className="text-center">
+                          <span className="badge bg-success-transparent text-success fw-semibold">
+                            {record.generated_copies_count ?? 0} Copies
+                          </span>
+                        </td>
+                        <td className="text-center">
+                          <span
+                            className={`badge ${
+                              record.acq_status === 'RECEIVED'
+                                ? 'bg-success'
+                                : record.acq_status === 'CANCELLED'
+                                ? 'bg-danger'
+                                : record.acq_status === 'ORDERED'
+                                ? 'bg-warning text-dark'
+                                : 'bg-info'
+                            }`}
+                          >
+                            {String(record.acq_status || '-').replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
-              {entityType === 'vendor' &&
-                renderFieldGrid([
-                  { label: 'Vendor Code', value: record.vendor_code },
-                  { label: 'Vendor / Donor Name', value: record.vendor_name },
-                  { label: 'Contact Person', value: record.contact_person || '-' },
-                  { label: 'Phone', value: record.phone || '-' },
-                  { label: 'Email', value: record.email || '-' },
-                  { label: 'GST / Tax No.', value: record.gst_tax_no || '-' },
-                ])}
+              {entityType === 'vendor' && (
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0 gv-ledger-table">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Vendor Code</th>
+                        <th>Vendor / Donor Name</th>
+                        <th>Contact Person</th>
+                        <th>Phone</th>
+                        <th>Email</th>
+                        <th>GST / Tax No.</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="fw-bold text-primary">{record.vendor_code || '-'}</td>
+                        <td className="fw-semibold text-dark">{record.vendor_name || '-'}</td>
+                        <td className="text-dark">{record.contact_person || '-'}</td>
+                        <td className="text-dark">{record.phone || '-'}</td>
+                        <td className="text-dark">{record.email || '-'}</td>
+                        <td>
+                          {record.gst_tax_no || record.gst_no ? (
+                            <span className="badge bg-light text-dark border fw-semibold">
+                              {record.gst_tax_no || record.gst_no}
+                            </span>
+                          ) : (
+                            '-'
+                          )}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {entityType === 'fine' && (
                 <div className="table-responsive">

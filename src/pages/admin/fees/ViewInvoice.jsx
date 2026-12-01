@@ -191,9 +191,9 @@ const ViewInvoice = () => {
               <h5 className="text-primary fw-bold mb-1"># {invoice.invoice_no}</h5>
               <span
                 className={`badge px-3 py-2 fs-12 ${
-                  invoice.status === 'Paid'
+                  String(invoice.status || '').toLowerCase() === 'paid'
                     ? 'bg-success'
-                    : invoice.status === 'Partial' || invoice.status === 'Pending Verification'
+                    : ['partial', 'pending verification'].includes(String(invoice.status || '').toLowerCase())
                     ? 'bg-warning text-dark'
                     : 'bg-danger'
                 }`}
@@ -276,9 +276,17 @@ const ViewInvoice = () => {
                 <div className="d-flex justify-content-between mb-2">
                   <span className="text-muted">Subtotal Components:</span>
                   <span className="fw-bold">
-                    ₹{Number(subtotal || invoice.total_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    ₹{Number(subtotal || invoice.subtotal || invoice.total_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
+                {Number(invoice.concession_amount || 0) > 0 && (
+                  <div className="d-flex justify-content-between mb-2 text-info">
+                    <span>Concession / Waiver:</span>
+                    <span className="fw-bold">
+                      -₹{Number(invoice.concession_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
                 <hr className="my-2" />
                 <div className="d-flex justify-content-between mb-2 fs-16">
                   <span className="fw-bold text-dark">Total Amount Due:</span>
