@@ -48,6 +48,7 @@ import { fetchClassesApi, fetchSectionsApi } from '../../../api/adminAcademic.ap
 import usePermission from '../../../hooks/usePermission';
 import { encodeParam } from '../../../utils/idHelper';
 import { getPaginationRange } from '../../../utils/pagination.util';
+import AddCatalogBookModal from './AddCatalogBookModal';
 
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
 const EMPTY_PAGINATION = { total: 0, page: 1, limit: 10, totalPages: 1 };
@@ -251,6 +252,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   // Granular RBAC permissions
   const canViewAcquisitions = can('library/acquisitions', 'view');
   const canAddAcquisitions = can('library/acquisitions', 'add');
+  const canAddCatalogBook = can('library/catalog', 'add');
 
   const canViewFines = hasAny(['library/fines', 'library/members', 'library/circulation'], 'view');
   const canAddFine = can('library/fines', 'add');
@@ -371,6 +373,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   // Inline Create Acquisition form
   const [showAcqForm, setShowAcqForm] = useState(false);
   const [savingAcq, setSavingAcq] = useState(false);
+  const [showAddBookModal, setShowAddBookModal] = useState(false);
+  const [addBookTargetLineKey, setAddBookTargetLineKey] = useState(null);
   const lineKeyCounterRef = useRef(1);
   const [acqForm, setAcqForm] = useState({
     selected_library: null,
@@ -890,6 +894,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
       auditCopiesSeq.current += 1;
 
       setShowAcqForm(false);
+      setShowAddBookModal(false);
+      setAddBookTargetLineKey(null);
       setShowVendorForm(false);
       setShowFineForm(false);
       setShowAuditForm(false);
@@ -1384,6 +1390,46 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
       return { ...prev, items: prev.items.filter((row) => row.key !== key) };
     });
   };
+
+  const handleCatalogBookCreated = useCallback(
+    async (newBookOpt) => {
+      if (newBookOpt?.id) {
+        setBookPickerOptions((prev) => [
+          newBookOpt,
+          ...prev.filter((opt) => String(opt.id) !== String(newBookOpt.id)),
+        ]);
+
+        if (addBookTargetLineKey !== null) {
+          setAcqForm((prev) => ({
+            ...prev,
+            items: prev.items.map((row) =>
+              row.key === addBookTargetLineKey
+                ? {
+                    ...row,
+                    selected_book: newBookOpt,
+                    unit_price:
+                      Number(row.unit_price || 0) === 0 && Number(newBookOpt.defaultPrice || 0) > 0
+                        ? String(newBookOpt.defaultPrice)
+                        : row.unit_price,
+                  }
+                : row
+            ),
+          }));
+        }
+      }
+
+      setAddBookTargetLineKey(null);
+      await searchBooks('');
+      if (newBookOpt?.id) {
+        setBookPickerOptions((prev) =>
+          prev.some((opt) => String(opt.id) === String(newBookOpt.id))
+            ? prev
+            : [newBookOpt, ...prev]
+        );
+      }
+    },
+    [addBookTargetLineKey, searchBooks]
+  );
 
   const handleCreateAcquisition = async (e) => {
     e.preventDefault();
@@ -2107,38 +2153,55 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                   <Form.Label className="small fw-semibold mb-1">
                                     Book Title <span className="text-danger">*</span>
                                   </Form.Label>
-                                  <AsyncTypeahead
-                                    id={`acq-book-${item.key}`}
-                                    clearButton
-                                    positionFixed
-                                    flip
-                                    useCache={false}
-                                    minLength={0}
-                                    delay={300}
-                                    disabled={savingAcq}
-                                    filterBy={() => true}
-                                    isLoading={bookPickerLoading}
-                                    options={bookPickerOptions}
-                                    selected={item.selected_book ? [item.selected_book] : []}
-                                    onSearch={searchBooks}
-                                    onInputChange={(text) => {
-                                      if (!text.trim()) searchBooks('');
-                                    }}
-                                    onFocus={() => {
-                                      if (bookPickerOptions.length === 0) searchBooks('');
-                                    }}
-                                    placeholder="Search catalog book..."
-                                    onChange={(sel) => {
-                                      const picked = sel[0] || null;
-                                      updateAcqLine(item.key, {
-                                        selected_book: picked,
-                                        unit_price:
-                                          picked && Number(item.unit_price || 0) === 0
-                                            ? String(picked.defaultPrice || 0)
-                                            : item.unit_price,
-                                      });
-                                    }}
-                                  />
+                                  <InputGroup>
+                                    <AsyncTypeahead
+                                      id={`acq-book-${item.key}`}
+                                      clearButton
+                                      positionFixed
+                                      flip
+                                      useCache={false}
+                                      minLength={0}
+                                      delay={300}
+                                      disabled={savingAcq}
+                                      filterBy={() => true}
+                                      isLoading={bookPickerLoading}
+                                      options={bookPickerOptions}
+                                      selected={item.selected_book ? [item.selected_book] : []}
+                                      onSearch={searchBooks}
+                                      onInputChange={(text) => {
+                                        if (!text.trim()) searchBooks('');
+                                      }}
+                                      onFocus={() => {
+                                        if (bookPickerOptions.length === 0) searchBooks('');
+                                      }}
+                                      placeholder="Search catalog book..."
+                                      onChange={(sel) => {
+                                        const picked = sel[0] || null;
+                                        updateAcqLine(item.key, {
+                                          selected_book: picked,
+                                          unit_price:
+                                            picked && Number(item.unit_price || 0) === 0
+                                              ? String(picked.defaultPrice || 0)
+                                              : item.unit_price,
+                                        });
+                                      }}
+                                    />
+                                    {canAddCatalogBook && (
+                                      <Button
+                                        variant="outline-primary"
+                                        type="button"
+                                        title="Add New Book to Catalog"
+                                        aria-label="Add New Book to Catalog"
+                                        disabled={savingAcq || isAllBranchesView}
+                                        onClick={() => {
+                                          setAddBookTargetLineKey(item.key);
+                                          setShowAddBookModal(true);
+                                        }}
+                                      >
+                                        <i className="ti ti-plus"></i>
+                                      </Button>
+                                    )}
+                                  </InputGroup>
                                 </Form.Group>
                               </Col>
 
@@ -4935,6 +4998,17 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
           </Tab>
         )}
       </Tabs>
+
+      <AddCatalogBookModal
+        show={showAddBookModal}
+        onHide={() => {
+          setShowAddBookModal(false);
+          setAddBookTargetLineKey(null);
+        }}
+        onBookCreated={handleCatalogBookCreated}
+        isAllBranchesView={isAllBranchesView}
+        branchVersion={branchVersion}
+      />
     </div>
   );
 };
