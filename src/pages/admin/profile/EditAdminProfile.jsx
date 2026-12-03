@@ -565,6 +565,9 @@ const EditAdminProfile = () => {
     if (!String(personalInfo.last_name || '').trim()) {
       newErrors.last_name = 'Last name is required.';
     }
+    if (!personalInfo.gender) {
+      newErrors.gender = 'Gender is required.';
+    }
     if (!String(personalInfo.email || '').trim()) {
       newErrors.email = 'Email address is required.';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(personalInfo.email).trim())) {
@@ -1004,12 +1007,14 @@ const EditAdminProfile = () => {
                     </div>
 
                     <div className="col-md-6">
-                      <label className="form-label fw-medium">Gender</label>
+                      <label className="form-label fw-medium">
+                        Gender <span className="text-danger">*</span>
+                      </label>
                       <select
                         name="gender"
                         value={personalInfo.gender}
                         onChange={handlePersonalChange}
-                        className="form-select"
+                        className={`form-select ${errors.gender ? 'is-invalid' : ''}`}
                       >
                         <option value="">Select Gender</option>
                         {genders.map((g) => (
@@ -1018,6 +1023,7 @@ const EditAdminProfile = () => {
                           </option>
                         ))}
                       </select>
+                      {errors.gender && <div className="invalid-feedback">{errors.gender}</div>}
                     </div>
 
                     <div className="col-md-6">

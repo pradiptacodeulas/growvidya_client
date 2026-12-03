@@ -1,6 +1,17 @@
 import apiClient from './axios.config';
 import { sortExamsDesc, sortDropdownDesc } from '../utils/dropdownSort.util';
 
+const toQueryString = (params = {}) => {
+  const searchParams = new URLSearchParams();
+  Object.entries(params || {}).forEach(([key, val]) => {
+    if (val !== undefined && val !== null && String(val).trim() !== '') {
+      searchParams.set(key, String(val));
+    }
+  });
+  const qs = searchParams.toString();
+  return qs ? `?${qs}` : '';
+};
+
 export const fetchStudentDashboardApi = async () => {
   return apiClient.get('/student/portal/dashboard');
 };
@@ -13,8 +24,12 @@ export const updateStudentProfileApi = async (profileData) => {
   return apiClient.put('/student/portal/profile', profileData);
 };
 
-export const fetchStudentAttendanceApi = async (month, year) => {
-  const query = month && year ? `?month=${month}&year=${year}` : '';
+export const fetchStudentAttendanceApi = async (month, year, extraParams = {}) => {
+  const query = toQueryString({
+    month,
+    year,
+    ...extraParams,
+  });
   return apiClient.get(`/student/portal/attendance${query}`);
 };
 
@@ -22,32 +37,32 @@ export const fetchStudentTimetableApi = async () => {
   return apiClient.get('/student/portal/timetable');
 };
 
-export const fetchStudentExamResultsApi = async () => {
-  const res = await apiClient.get('/student/portal/exam-results');
+export const fetchStudentExamResultsApi = async (params = {}) => {
+  const res = await apiClient.get(`/student/portal/exam-results${toQueryString(params)}`);
   if (Array.isArray(res?.data?.data)) {
     res.data.data = sortExamsDesc(res.data.data);
+  } else if (Array.isArray(res?.data?.data?.items)) {
+    res.data.data.items = sortExamsDesc(res.data.data.items);
   } else if (Array.isArray(res?.data)) {
     res.data = sortExamsDesc(res.data);
   }
   return res;
 };
 
-
 export const fetchStudentSyllabusApi = async (params = {}) => {
-  const query = new URLSearchParams(params).toString();
-  return apiClient.get(`/student/portal/syllabus${query ? `?${query}` : ''}`);
+  return apiClient.get(`/student/portal/syllabus${toQueryString(params)}`);
 };
 
-export const fetchStudentStudyMaterialsApi = async () => {
-  return apiClient.get('/student/portal/study-materials');
+export const fetchStudentSyllabusByIdApi = async (id) => {
+  return apiClient.get(`/student/portal/syllabus/${id}`);
 };
 
-export const fetchStudentActivitiesApi = async () => {
-  return apiClient.get('/student/portal/activities');
+export const fetchStudentStudyMaterialsApi = async (params = {}) => {
+  return apiClient.get(`/student/portal/study-materials${toQueryString(params)}`);
 };
 
-export const fetchStudentFeesApi = async () => {
-  return apiClient.get('/student/portal/fees');
+export const fetchStudentMaterialTypesApi = async () => {
+  return apiClient.get('/student/portal/material-types');
 };
 
 export const fetchStudentTransportApi = async () => {
@@ -58,33 +73,30 @@ export const fetchStudentHostelApi = async () => {
   return apiClient.get('/student/portal/hostel');
 };
 
-export const fetchStudentMedicalApi = async () => {
-  return apiClient.get('/student/portal/medical');
+export const fetchStudentNoticesApi = async (params = {}) => {
+  return apiClient.get(`/student/portal/notices${toQueryString(params)}`);
 };
 
-export const fetchStudentDocumentsApi = async () => {
-  return apiClient.get('/student/portal/documents');
-};
-
-export const fetchStudentNoticesApi = async () => {
-  return apiClient.get('/student/portal/notices');
-};
-
-export const fetchStudentHolidaysApi = async () => {
-  const res = await apiClient.get('/student/portal/holidays');
+export const fetchStudentHolidaysApi = async (params = {}) => {
+  const res = await apiClient.get(`/student/portal/holidays${toQueryString(params)}`);
   return res.data;
 };
 
-export const fetchStudentAssignmentsApi = async () => {
-  const res = await apiClient.get('/student/portal/assignments');
+export const fetchStudentHolidayByIdApi = async (id) => {
+  return apiClient.get(`/student/portal/holidays/${id}`);
+};
+
+export const fetchStudentAssignmentsApi = async (params = {}) => {
+  const res = await apiClient.get(`/student/portal/assignments${toQueryString(params)}`);
   if (Array.isArray(res?.data?.data)) {
     res.data.data = sortDropdownDesc(res.data.data, ['due_date', 'id']);
+  } else if (Array.isArray(res?.data?.data?.items)) {
+    res.data.data.items = sortDropdownDesc(res.data.data.items, ['due_date', 'id']);
   } else if (Array.isArray(res?.data)) {
     res.data = sortDropdownDesc(res.data, ['due_date', 'id']);
   }
   return res;
 };
-
 
 export const fetchStudentAssignmentForAttemptApi = async (id) => {
   return apiClient.get(`/student/portal/assignments/${id}/attempt`);
@@ -97,4 +109,3 @@ export const submitStudentAssignmentAttemptApi = async (id, data) => {
 export const fetchStudentAssignmentResultApi = async (id) => {
   return apiClient.get(`/student/portal/assignments/${id}/result`);
 };
-

@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { Alert, Button, Card, Col, Form, InputGroup, Modal, Row, Spinner } from 'react-bootstrap';
+import { toast } from 'react-toastify';
 import {
   requestStudentChangePasswordOtpApi,
   changeStudentPasswordApi,
 } from '../../api/studentAuth.api';
-import { toast } from 'react-toastify';
 
 const StudentChangePassword = () => {
   const [formData, setFormData] = useState({
@@ -20,7 +21,6 @@ const StudentChangePassword = () => {
   const [submitting, setSubmitting] = useState(false);
   const [emailMissingWarning, setEmailMissingWarning] = useState('');
 
-  // OTP Modal state
   const [otpModalOpen, setOtpModalOpen] = useState(false);
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [otpMaskedEmail, setOtpMaskedEmail] = useState('');
@@ -138,7 +138,7 @@ const StudentChangePassword = () => {
         otp: otpValue,
       });
       if (res.data?.status || res.data?.success) {
-        toast.success(res.data?.message || 'Password changed successfully!');
+        toast.success(res.data?.message || 'Password changed successfully.');
         setFormData({ currentPassword: '', newPassword: '', confirmPassword: '' });
         setOtpModalOpen(false);
       } else {
@@ -156,68 +156,46 @@ const StudentChangePassword = () => {
   };
 
   return (
-    <div className="content container-fluid">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto">
-          <h3 className="page-title mb-1 fw-bold text-dark">Change Password</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/student/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Change Password
-              </li>
-            </ol>
-          </nav>
+      <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
+        <div>
+          <h3 className="page-title mb-1 fw-bold">Change Password</h3>
+          <p className="text-muted small mb-0">
+            Update your student portal password with 6-digit email OTP verification.
+          </p>
         </div>
       </div>
-      {/* /Page Header */}
 
-      <div className="row justify-content-center">
-        <div className="col-lg-7 col-md-10">
-          <div className="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
-            {/* Light Card Header */}
-            <div className="card-header bg-white border-bottom p-4">
-              <div className="d-flex align-items-center gap-3">
-                <div
-                  className="avatar avatar-md bg-primary-subtle text-primary rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
-                  style={{ width: '48px', height: '48px' }}
-                >
-                  <i className="fa-solid fa-lock fs-20 text-primary"></i>
-                </div>
-                <div>
-                  <h5 className="text-dark mb-0 fw-bold">Security Settings</h5>
-                  <p className="text-muted mb-0 fs-13">
-                    Update your password to keep your student account secure.
-                  </p>
-                </div>
-              </div>
-            </div>
+      <Row className="justify-content-center">
+        <Col lg={7} md={10}>
+          <Card className="border-0 shadow-sm">
+            <Card.Header className="bg-white border-bottom py-3">
+              <h5 className="card-title mb-0 fw-bold">Security Settings</h5>
+              <span className="text-muted fs-13">
+                Keep your student account secure with a strong password.
+              </span>
+            </Card.Header>
 
-            <div className="card-body p-4">
+            <Card.Body>
               {emailMissingWarning && (
-                <div className="alert alert-warning d-flex align-items-center mb-4" role="alert">
-                  <i className="ti ti-alert-triangle fs-20 me-2"></i>
-                  <div>{emailMissingWarning}</div>
-                </div>
+                <Alert variant="warning" className="d-flex align-items-center gap-2 mb-3">
+                  <i className="ti ti-alert-triangle"></i>
+                  <span>{emailMissingWarning}</span>
+                </Alert>
               )}
 
-              <form id="changePasswordForm" onSubmit={handleSubmit}>
-                {/* Current Password */}
-                <div className="mb-4">
-                  <label className="form-label fw-bold text-dark fs-14">
+              <Form id="changePasswordForm" onSubmit={handleSubmit}>
+                <Form.Group className="mb-3">
+                  <Form.Label className="small fw-semibold">
                     Current Password <span className="text-danger">*</span>
-                  </label>
-                  <div className="input-group">
-                    <span className="input-group-text bg-light border-end-0">
-                      <i className="fa-solid fa-key text-muted"></i>
-                    </span>
-                    <input
+                  </Form.Label>
+                  <InputGroup>
+                    <InputGroup.Text>
+                      <i className="ti ti-key text-muted"></i>
+                    </InputGroup.Text>
+                    <Form.Control
                       type={showCurPass ? 'text' : 'password'}
-                      className="form-control border-start-0 border-end-0 shadow-none"
-                      style={{ paddingLeft: '10px' }}
                       id="cur_pass"
                       name="currentPassword"
                       placeholder="Enter current password"
@@ -225,38 +203,30 @@ const StudentChangePassword = () => {
                       value={formData.currentPassword}
                       onChange={handleChange}
                     />
-                    <button
-                      className="btn btn-outline-secondary border-start-0 bg-light shadow-none"
+                    <Button
+                      variant="outline-secondary"
                       type="button"
-                      onClick={() => setShowCurPass(!showCurPass)}
+                      onClick={() => setShowCurPass((p) => !p)}
                       title={showCurPass ? 'Hide password' : 'Show password'}
                     >
-                      <i
-                        className={`fa-solid ${
-                          showCurPass ? 'fa-eye' : 'fa-eye-slash'
-                        } text-muted`}
-                      ></i>
-                    </button>
-                  </div>
-                  <small className="text-muted mt-1 d-block">
-                    <i className="fa-solid fa-circle-info me-1 text-primary"></i>
+                      <i className={`ti ${showCurPass ? 'ti-eye-off' : 'ti-eye'}`}></i>
+                    </Button>
+                  </InputGroup>
+                  <Form.Text className="text-muted">
                     If you haven&apos;t changed your password yet, your default password is your Date of Birth (e.g. DD-MM-YYYY or YYYY-MM-DD).
-                  </small>
-                </div>
+                  </Form.Text>
+                </Form.Group>
 
-                {/* New Password */}
-                <div className="mb-4">
-                  <label className="form-label fw-bold text-dark fs-14">
+                <Form.Group className="mb-3">
+                  <Form.Label className="small fw-semibold">
                     New Password <span className="text-danger">*</span>
-                  </label>
-                  <div className="input-group">
-                    <span className="input-group-text bg-light border-end-0">
-                      <i className="fa-solid fa-lock text-muted"></i>
-                    </span>
-                    <input
+                  </Form.Label>
+                  <InputGroup>
+                    <InputGroup.Text>
+                      <i className="ti ti-lock text-muted"></i>
+                    </InputGroup.Text>
+                    <Form.Control
                       type={showNewPass ? 'text' : 'password'}
-                      className="form-control border-start-0 border-end-0 shadow-none"
-                      style={{ paddingLeft: '10px' }}
                       id="new_pass"
                       name="newPassword"
                       placeholder="Enter new password (min. 6 chars)"
@@ -265,34 +235,27 @@ const StudentChangePassword = () => {
                       value={formData.newPassword}
                       onChange={handleChange}
                     />
-                    <button
-                      className="btn btn-outline-secondary border-start-0 bg-light shadow-none"
+                    <Button
+                      variant="outline-secondary"
                       type="button"
-                      onClick={() => setShowNewPass(!showNewPass)}
+                      onClick={() => setShowNewPass((p) => !p)}
                       title={showNewPass ? 'Hide password' : 'Show password'}
                     >
-                      <i
-                        className={`fa-solid ${
-                          showNewPass ? 'fa-eye' : 'fa-eye-slash'
-                        } text-muted`}
-                      ></i>
-                    </button>
-                  </div>
-                </div>
+                      <i className={`ti ${showNewPass ? 'ti-eye-off' : 'ti-eye'}`}></i>
+                    </Button>
+                  </InputGroup>
+                </Form.Group>
 
-                {/* Confirm New Password */}
-                <div className="mb-4">
-                  <label className="form-label fw-bold text-dark fs-14">
+                <Form.Group className="mb-4">
+                  <Form.Label className="small fw-semibold">
                     Confirm New Password <span className="text-danger">*</span>
-                  </label>
-                  <div className="input-group">
-                    <span className="input-group-text bg-light border-end-0">
-                      <i className="fa-solid fa-lock text-muted"></i>
-                    </span>
-                    <input
+                  </Form.Label>
+                  <InputGroup>
+                    <InputGroup.Text>
+                      <i className="ti ti-lock-check text-muted"></i>
+                    </InputGroup.Text>
+                    <Form.Control
                       type={showConPass ? 'text' : 'password'}
-                      className="form-control border-start-0 border-end-0 shadow-none"
-                      style={{ paddingLeft: '10px' }}
                       id="con_pass"
                       name="confirmPassword"
                       placeholder="Confirm new password"
@@ -301,154 +264,133 @@ const StudentChangePassword = () => {
                       value={formData.confirmPassword}
                       onChange={handleChange}
                     />
-                    <button
-                      className="btn btn-outline-secondary border-start-0 bg-light shadow-none"
+                    <Button
+                      variant="outline-secondary"
                       type="button"
-                      onClick={() => setShowConPass(!showConPass)}
+                      onClick={() => setShowConPass((p) => !p)}
                       title={showConPass ? 'Hide password' : 'Show password'}
                     >
-                      <i
-                        className={`fa-solid ${
-                          showConPass ? 'fa-eye' : 'fa-eye-slash'
-                        } text-muted`}
-                      ></i>
-                    </button>
-                  </div>
-                </div>
+                      <i className={`ti ${showConPass ? 'ti-eye-off' : 'ti-eye'}`}></i>
+                    </Button>
+                  </InputGroup>
+                </Form.Group>
 
-                {/* Submit & Cancel Buttons */}
-                <div className="d-flex align-items-center justify-content-end gap-2 pt-2">
-                  <Link
-                    to="/student/dashboard"
-                    className="btn btn-light px-4 py-2 fw-semibold shadow-none border"
-                  >
+                <div className="d-flex align-items-center justify-content-end gap-2">
+                  <Link to="/student/dashboard" className="btn btn-outline-secondary btn-sm">
                     Cancel
                   </Link>
-                  <button
+                  <Button
                     type="submit"
-                    className="btn btn-primary px-4 py-2 fw-bold shadow-sm"
+                    variant="primary"
+                    size="sm"
                     id="savePassBtn"
                     disabled={requestingOtp || submitting}
                   >
                     {requestingOtp ? (
                       <>
-                        <span className="spinner-border spinner-border-sm me-2"></span>
+                        <Spinner animation="border" size="sm" className="me-1" />
                         Sending OTP...
                       </>
                     ) : (
                       <>
-                        <i className="fa-solid fa-check me-1"></i> Update Password
+                        <i className="ti ti-check me-1"></i>Update Password
                       </>
                     )}
-                  </button>
+                  </Button>
                 </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      </div>
+              </Form>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
       {/* 6-Digit Email OTP Confirmation Modal */}
-      {otpModalOpen && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)' }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0 shadow-lg rounded-4">
-              <div className="modal-header border-bottom py-3">
-                <h5 className="modal-title fw-bold d-flex align-items-center">
-                  <i className="ti ti-shield-lock text-primary fs-20 me-2"></i>
-                  Confirm Password Change
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close"
+      <Modal
+        show={otpModalOpen}
+        onHide={() => !submitting && setOtpModalOpen(false)}
+        centered
+      >
+        <Modal.Header closeButton={!submitting}>
+          <Modal.Title className="fw-bold h5 d-flex align-items-center gap-2">
+            <i className="ti ti-shield-lock text-primary"></i>
+            Confirm Password Change
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleConfirmPasswordChange}>
+          <Modal.Body>
+            <p className="text-muted small mb-3">
+              Enter the 6-digit verification code sent to{' '}
+              <strong className="text-dark">{otpMaskedEmail}</strong> to confirm changing your password.
+            </p>
+
+            {otpError && (
+              <Alert variant="danger" className="py-2 small mb-3">
+                <i className="ti ti-alert-circle me-1"></i>
+                {otpError}
+              </Alert>
+            )}
+
+            <div className="d-flex justify-content-between gap-2 mb-3" onPaste={handleOtpPaste}>
+              {otpDigits.map((digit, idx) => (
+                <Form.Control
+                  key={idx}
+                  ref={(el) => {
+                    otpInputRefs.current[idx] = el;
+                  }}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={digit}
+                  onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
+                  onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                  className="text-center fw-bold form-control-lg"
                   disabled={submitting}
-                  onClick={() => setOtpModalOpen(false)}
-                ></button>
-              </div>
-              <form onSubmit={handleConfirmPasswordChange}>
-                <div className="modal-body p-4">
-                  <p className="text-muted fs-13 mb-3">
-                    Enter the 6-digit verification code sent to{' '}
-                    <strong className="text-dark">{otpMaskedEmail}</strong> to confirm changing your password.
-                  </p>
-
-                  {otpError && (
-                    <div className="alert alert-danger py-2 px-3 fs-13 mb-3">
-                      <i className="ti ti-alert-circle me-1"></i>
-                      {otpError}
-                    </div>
-                  )}
-
-                  <div
-                    className="d-flex justify-content-between gap-2 mb-3"
-                    onPaste={handleOtpPaste}
-                  >
-                    {otpDigits.map((digit, idx) => (
-                      <input
-                        key={idx}
-                        ref={(el) => {
-                          otpInputRefs.current[idx] = el;
-                        }}
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={1}
-                        value={digit}
-                        onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
-                        onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                        className="form-control text-center fw-bold fs-18"
-                        style={{ height: '48px' }}
-                        disabled={submitting}
-                      />
-                    ))}
-                  </div>
-
-                  <div className="d-flex align-items-center justify-content-between fs-13">
-                    <span className="text-muted">Didn&apos;t receive the code?</span>
-                    <button
-                      type="button"
-                      className="btn btn-link p-0 text-primary fw-semibold text-decoration-none"
-                      disabled={otpCooldown > 0 || requestingOtp || submitting}
-                      onClick={triggerOtpRequest}
-                    >
-                      {otpCooldown > 0 ? `Resend in ${otpCooldown}s` : 'Resend OTP'}
-                    </button>
-                  </div>
-                </div>
-                <div className="modal-footer border-top py-2.5 px-4">
-                  <button
-                    type="button"
-                    className="btn btn-light border"
-                    disabled={submitting}
-                    onClick={() => setOtpModalOpen(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary d-flex align-items-center"
-                    disabled={submitting || otpDigits.join('').length !== 6}
-                  >
-                    {submitting ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-2"></span>
-                        Verifying & Updating...
-                      </>
-                    ) : (
-                      <>
-                        <i className="ti ti-check me-1"></i>Confirm & Update
-                      </>
-                    )}
-                  </button>
-                </div>
-              </form>
+                />
+              ))}
             </div>
-          </div>
-        </div>
-      )}
+
+            <div className="d-flex align-items-center justify-content-between small">
+              <span className="text-muted">Didn&apos;t receive the code?</span>
+              <Button
+                variant="link"
+                size="sm"
+                className="p-0 text-decoration-none fw-semibold"
+                disabled={otpCooldown > 0 || requestingOtp || submitting}
+                onClick={triggerOtpRequest}
+              >
+                {otpCooldown > 0 ? `Resend in ${otpCooldown}s` : 'Resend OTP'}
+              </Button>
+            </div>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              variant="outline-secondary"
+              size="sm"
+              disabled={submitting}
+              onClick={() => setOtpModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              disabled={submitting || otpDigits.join('').length !== 6}
+            >
+              {submitting ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-1" />
+                  Verifying...
+                </>
+              ) : (
+                <>
+                  <i className="ti ti-check me-1"></i>Confirm &amp; Update
+                </>
+              )}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </div>
   );
 };

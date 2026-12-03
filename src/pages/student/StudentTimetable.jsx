@@ -1,218 +1,300 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
+import { Badge, Button, Card, Spinner, Table } from 'react-bootstrap';
+import { toast } from 'react-toastify';
 import { fetchStudentTimetableApi } from '../../api/studentPortal.api';
-import maleUserDefault from '../../assets/male-user.png';
-import { resolveImageUrl } from '../../utils/url.util';
+import Avatar from '../../components/common/Avatar';
 import NoData from '../../components/common/NoData';
 
-const StudentTimetable = () => {
-  const { student: authStudent } = useSelector((state) => state.studentAuth);
+const formatTime12h = (timeStr) => {
+  if (!timeStr) return '-';
+  const raw = String(timeStr).trim();
+  if (raw.includes('AM') || raw.includes('PM')) return raw;
+  const parts = raw.split(':');
+  if (parts.length < 2) return raw;
+  const h = parseInt(parts[0], 10);
+  const m = parts[1];
+  if (Number.isNaN(h)) return raw;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 || 12;
+  return `${String(h12).padStart(2, '0')}:${m} ${suffix}`;
+};
 
-  const [timetable, setTimetable] = useState([]);
+const StudentTimetable = () => {
+  const { student } = useSelector((state) => state.studentAuth);
+
+  const [routines, setRoutines] = useState([]);
   const [days, setDays] = useState([]);
   const [selectedDay, setSelectedDay] = useState('ALL');
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let isMounted = true;
-    const loadTimetable = async () => {
-      try {
-        const res = await fetchStudentTimetableApi();
-        const payload = res?.data?.data ?? res?.data ?? {};
-        const routineList = Array.isArray(payload)
-          ? payload
-          : Array.isArray(payload?.routines)
-          ? payload.routines
-          : [];
-        const dayList = Array.isArray(payload?.days)
-          ? payload.days.filter((d) => Number(d.status) === 1)
-          : [];
-        if (isMounted) {
-          setTimetable(routineList);
-          setDays(dayList);
-        }
-      } catch (err) {
-        console.error('Failed to load student timetable:', err);
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
+  const todayDayName = useMemo(
+    () => new Date().toLocaleDateString('en-US', { weekday: 'long' }),
+    []
+  );
 
-    loadTimetable();
-    return () => {
-      isMounted = false;
-    };
+  const loadTimetable = useCallback(async ({ silent = false } = {}) => {
+    try {
+      setLoading(true);
+      const res = await fetchStudentTimetableApi();
+      const payload = res?.data?.data ?? res?.data ?? {};
+      const routineList = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.routines)
+        ? payload.routines
+        : [];
+      const dayList = Array.isArray(payload?.days)
+        ? payload.days.filter((d) => Number(d.status) === 1)
+        : [];
+      setRoutines(routineList);
+      setDays(dayList);
+    } catch (err) {
+      if (!silent) {
+        toast.error(err?.message || 'Failed to load class routine.');
+      }
+      setRoutines([]);
+      setDays([]);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const student = authStudent;
-  const studentPhoto = resolveImageUrl(student?.picture) || maleUserDefault;
-  const studentName =
-    student?.full_name ||
-    `${student?.first_name || ''} ${student?.last_name || ''}`.trim() ||
-    'Student';
-
-  const getDayPeriods = (dayObj) => {
-    const targetId = Number(dayObj?.id);
-    const targetName = String(dayObj?.day_name || '').trim().toLowerCase();
-    return timetable.filter((r) => {
-      if (r.day !== undefined && r.day !== null && Number(r.day) === targetId) return true;
-      if (r.day_id !== undefined && r.day_id !== null && Number(r.day_id) === targetId) return true;
-      if (targetName && r.day_name && String(r.day_name).trim().toLowerCase() === targetName) return true;
-      return false;
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) loadTimetable({ silent: true });
     });
-  };
+    return () => {
+      cancelled = true;
+    };
+  }, [loadTimetable]);
 
-  const displayDays =
-    selectedDay === 'ALL'
-      ? days
-      : days.filter((d) => String(d.id) === String(selectedDay));
+  const routinesByDay = useMemo(() => {
+    const map = {};
+    days.forEach((d) => {
+      map[String(d.id)] = [];
+    });
+
+    routines.forEach((r) => {
+      let dayKey = r?.day !== undefined && r?.day !== null ? String(r.day) : '';
+      if (!map[dayKey]) {
+        const matched = days.find(
+          (d) =>
+            d.day_name &&
+            r.day_name &&
+            String(d.day_name).trim().toLowerCase() === String(r.day_name).trim().toLowerCase()
+        );
+        if (matched) dayKey = String(matched.id);
+      }
+      if (dayKey) {
+        if (!map[dayKey]) map[dayKey] = [];
+        map[dayKey].push(r);
+      }
+    });
+
+    Object.keys(map).forEach((k) => {
+      map[k].sort((a, b) => String(a.start_time || '').localeCompare(String(b.start_time || '')));
+    });
+
+    return map;
+  }, [routines, days]);
+
+  const todayPeriodsCount = useMemo(() => {
+    const todayObj = days.find(
+      (d) => String(d.day_name || '').trim().toLowerCase() === todayDayName.toLowerCase()
+    );
+    if (!todayObj) return 0;
+    return (routinesByDay[String(todayObj.id)] || []).length;
+  }, [days, routinesByDay, todayDayName]);
+
+  const displayDays = useMemo(() => {
+    if (selectedDay === 'ALL') return days;
+    return days.filter((d) => String(d.id) === String(selectedDay));
+  }, [days, selectedDay]);
+
+  const classLabel = student?.class_name
+    ? `${student.class_name}${student.section_name ? ` (${student.section_name})` : ''}`
+    : null;
 
   return (
-    <div className="content content-two">
-      {/* Student Banner */}
-      <div className="card border shadow-sm mb-4 bg-white rounded-3">
-        <div className="card-body p-4">
-          <div className="d-md-flex align-items-center justify-content-between">
-            <div className="d-flex align-items-center mb-3 mb-md-0">
-              <div
-                className="avatar avatar-xxl rounded-circle border border-3 border-primary-subtle flex-shrink-0 me-3 shadow-sm"
-                style={{ width: '64px', height: '64px', overflow: 'hidden' }}
-              >
-                <img
-                  src={studentPhoto}
-                  alt={studentName}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = maleUserDefault;
-                  }}
-                />
-              </div>
-              <div>
-                <span className="badge bg-primary-subtle text-primary mb-1 fs-12 border">
-                  Academic Schedule
-                </span>
-                <h3 className="card-title mb-1 fw-bold text-dark">{studentName}</h3>
-                <p className="card-text text-muted fs-13 mb-0">
-                  Class: <strong className="text-dark">{student?.class_name || 'Class'} {student?.section_name ? `(${student.section_name})` : ''}</strong> | Weekly Routine
-                </p>
-              </div>
-            </div>
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-success-subtle text-success fs-12 px-3 py-2 border">
-                <i className="ti ti-clock me-1"></i>{timetable.length} Weekly Classes
-              </span>
-            </div>
-          </div>
+    <div className="content">
+      {/* Page Header */}
+      <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
+        <div>
+          <h3 className="page-title mb-1 fw-bold">Class Routine &amp; Timetable</h3>
+          <p className="text-muted fs-14 mb-0">
+            View your weekly class schedule, period timings, subjects, and assigned teachers.
+          </p>
+        </div>
+        <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
+          {classLabel && (
+            <Badge bg="primary" className="fs-13 px-3 py-2">
+              {classLabel}
+            </Badge>
+          )}
+          <Badge bg="success" className="fs-13 px-3 py-2">
+            Today ({todayDayName}): {todayPeriodsCount}
+          </Badge>
+          <Badge bg="light" text="dark" className="fs-13 px-3 py-2">
+            Weekly: {routines.length} Periods
+          </Badge>
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            onClick={() => loadTimetable()}
+            disabled={loading}
+          >
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-1" />
+            ) : (
+              <i className="ti ti-refresh me-1"></i>
+            )}
+            Refresh
+          </Button>
         </div>
       </div>
 
-      {/* Day Filter Tabs */}
-      <div className="card border shadow-sm mb-4 rounded-3">
-        <div className="card-body p-3">
-          <div className="d-flex align-items-center flex-wrap gap-2">
-            <button
-              type="button"
-              className={`btn btn-sm rounded-pill px-3 fw-semibold ${
-                selectedDay === 'ALL' ? 'btn-primary shadow-sm' : 'btn-light text-dark'
-              }`}
-              onClick={() => setSelectedDay('ALL')}
-            >
-              All Days ({timetable.length})
-            </button>
+      {/* Single Tabbed Routine Card */}
+      <Card className="border-0 shadow-sm">
+        <Card.Header className="bg-white border-bottom pt-3 pb-0">
+          <ul className="nav nav-tabs nav-tabs-bottom border-bottom-0 mb-0 flex-wrap">
+            <li className="nav-item">
+              <button
+                type="button"
+                className={`nav-link fw-semibold ${
+                  selectedDay === 'ALL' ? 'active text-primary' : 'text-muted'
+                }`}
+                onClick={() => setSelectedDay('ALL')}
+              >
+                All Days
+              </button>
+            </li>
             {days.map((day) => {
-              const count = getDayPeriods(day).length;
+              const isActive = String(selectedDay) === String(day.id);
               return (
-                <button
-                  key={`day-btn-${day.id}`}
-                  type="button"
-                  className={`btn btn-sm rounded-pill px-3 fw-semibold ${
-                    String(selectedDay) === String(day.id)
-                      ? 'btn-primary shadow-sm'
-                      : 'btn-light text-dark'
-                  }`}
-                  onClick={() => setSelectedDay(String(day.id))}
-                >
-                  {day.day_name} ({count})
-                </button>
+                <li key={day.id} className="nav-item">
+                  <button
+                    type="button"
+                    className={`nav-link fw-semibold ${
+                      isActive ? 'active text-primary' : 'text-muted'
+                    }`}
+                    onClick={() => setSelectedDay(String(day.id))}
+                  >
+                    {day.day_name}
+                  </button>
+                </li>
               );
             })}
-          </div>
-        </div>
-      </div>
+          </ul>
+        </Card.Header>
 
-      {/* Routine Grid */}
-      {loading ? (
-        <div className="text-center py-5 text-muted">
-          <div className="spinner-border spinner-border-sm text-primary me-2"></div>
-          Loading class routine...
-        </div>
-      ) : timetable.length === 0 || days.length === 0 ? (
-        <div className="card border shadow-sm rounded-3">
-          <NoData
-            title="No Routine Scheduled"
-            message="No class timetable has been assigned for your class and section."
-            imageHeight={120}
-            py={4}
-          />
-        </div>
-      ) : (
-        <div className="d-flex flex-column gap-4">
-          {displayDays.map((day) => {
-            const periods = getDayPeriods(day);
-            return (
-              <div key={`day-section-${day.id}`} className="card border shadow-sm rounded-3">
-                <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
-                  <h5 className="card-title mb-0 fw-bold fs-15 text-dark d-flex align-items-center gap-2">
-                    <i className="ti ti-calendar text-primary fs-18"></i>
-                    {day.day_name}
-                  </h5>
-                  <span className="badge bg-light text-dark border fs-11">
-                    {periods.length} {periods.length === 1 ? 'Period' : 'Periods'}
-                  </span>
-                </div>
-                <div className="card-body p-3">
-                  {periods.length === 0 ? (
-                    <NoData title={`No periods scheduled for ${day.day_name}.`} message="" imageHeight={60} py={2} />
-                  ) : (
-                    <div className="row g-3">
-                      {periods.map((p, pIdx) => (
-                        <div key={`p-${p.id || pIdx}-${pIdx}`} className="col-12 col-md-6 col-xl-4">
-                          <div className="p-3 border rounded-3 bg-light h-100 position-relative">
-                            <div className="d-flex align-items-center justify-content-between mb-2">
-                              <span className="badge bg-primary-subtle text-primary fs-11">
-                                {p.period_name || `Period ${pIdx + 1}`}
-                              </span>
-                              <span className="badge bg-white text-dark border fs-11">
-                                Room {p.room_no || p.room_number || 'N/A'}
-                              </span>
-                            </div>
-                            <h6 className="fw-bold text-dark fs-14 mb-1">
-                              {p.subject_name || 'Subject'}
-                            </h6>
-                            <p className="text-muted fs-12 mb-2">
-                              <i className="ti ti-clock me-1"></i>
-                              {p.start_time ? `${p.start_time} - ${p.end_time || ''}` : 'Scheduled'}
-                            </p>
-                            <div className="d-flex align-items-center gap-2 pt-2 border-top">
-                              <i className="ti ti-user-star text-primary fs-16"></i>
-                              <span className="fs-12 text-dark fw-medium">
-                                {p.teacher_name || 'Assigned Educator'}
-                              </span>
-                            </div>
-                          </div>
+        <Card.Body>
+          {loading ? (
+            <div className="text-center py-5 text-muted fs-14">
+              <Spinner animation="border" size="sm" className="me-2 text-primary" />
+              Loading class routine...
+            </div>
+          ) : routines.length === 0 || days.length === 0 ? (
+            <NoData
+              title="No Routine Scheduled"
+              message="No class timetable has been published for your class and section yet."
+              imageHeight={120}
+              py={4}
+            />
+          ) : (
+            <div className="d-flex flex-column gap-4">
+              {displayDays.map((day) => {
+                const periods = routinesByDay[String(day.id)] || [];
+                const isToday =
+                  String(day.day_name || '').trim().toLowerCase() === todayDayName.toLowerCase();
+
+                return (
+                  <Card key={day.id} className="mb-0 border overflow-hidden">
+                    <Card.Header
+                      className={`py-2 d-flex align-items-center justify-content-between ${
+                        isToday ? 'bg-secondary text-white' : 'bg-light'
+                      }`}
+                    >
+                      <div className="d-flex align-items-center gap-2">
+                        <h6 className={`mb-0 fw-bold ${isToday ? 'text-white' : 'text-dark'}`}>
+                          {day.day_name}
+                        </h6>
+                        {isToday && (
+                          <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                            Today
+                          </Badge>
+                        )}
+                      </div>
+                      <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                        {periods.length} {periods.length === 1 ? 'Period' : 'Periods'}
+                      </Badge>
+                    </Card.Header>
+                    <Card.Body className="p-0">
+                      {periods.length === 0 ? (
+                        <div className="text-center py-4 text-muted fs-14">
+                          No periods scheduled for {day.day_name}.
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+                      ) : (
+                        <div className="table-responsive">
+                          <Table hover className="align-middle mb-0">
+                            <thead className="table-light">
+                              <tr className="fs-13 text-muted text-uppercase">
+                                <th>Period</th>
+                                <th>Timing</th>
+                                <th>Subject</th>
+                                <th>Teacher</th>
+                                <th>Shift</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {periods.map((p, idx) => {
+                                const cellClass = idx === periods.length - 1 ? 'border-bottom-0' : '';
+                                return (
+                                  <tr key={p.id || idx}>
+                                    <td className={cellClass}>
+                                      <Badge bg="primary" className="fs-12 px-2 py-1">
+                                        {p.period_name || p.period || `Period ${idx + 1}`}
+                                      </Badge>
+                                    </td>
+                                    <td className={`fs-14 text-nowrap fw-medium text-dark ${cellClass}`}>
+                                      {p.start_time
+                                        ? `${formatTime12h(p.start_time)} - ${formatTime12h(p.end_time)}`
+                                        : 'Scheduled'}
+                                    </td>
+                                    <td className={`fw-semibold text-dark fs-14 ${cellClass}`}>
+                                      {p.subject_name || '-'}
+                                    </td>
+                                    <td className={cellClass}>
+                                      <div className="d-flex align-items-center gap-2">
+                                        <Avatar
+                                          src={p.teacher_picture}
+                                          name={p.teacher_name || 'Teacher'}
+                                          size={28}
+                                          rounded
+                                        />
+                                        <span className="fs-14 text-dark">
+                                          {p.teacher_name || 'Not Assigned'}
+                                        </span>
+                                      </div>
+                                    </td>
+                                    <td className={`fs-14 text-muted ${cellClass}`}>
+                                      {p.shift_name || '-'}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </Table>
+                        </div>
+                      )}
+                    </Card.Body>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </Card.Body>
+      </Card>
     </div>
   );
 };

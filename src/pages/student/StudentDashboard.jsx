@@ -1,473 +1,692 @@
-import React, { useEffect, useState } from 'react';
-import { useSelector, useDispatch } from 'react-redux';
-import { Link, useNavigate } from 'react-router-dom';
-import { logoutStudent } from '../../store/slices/studentAuthSlice';
-import { fetchStudentDashboardApi, fetchStudentAssignmentsApi, fetchStudentNoticesApi } from '../../api/studentPortal.api';
-import maleUserDefault from '../../assets/male-user.png';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  ListGroup,
+  Modal,
+  Row,
+  Spinner,
+  Table,
+} from 'react-bootstrap';
+import { toast } from 'react-toastify';
+import { fetchStudentDashboardApi } from '../../api/studentPortal.api';
+import Avatar from '../../components/common/Avatar';
+import NoData from '../../components/common/NoData';
+import StudentChartCanvas from '../../components/student/StudentChartCanvas';
 import { resolveImageUrl } from '../../utils/url.util';
 
+const formatTime = (t) => {
+  if (!t) return '';
+  const str = String(t).trim();
+  const match = str.match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return str;
+  let h = parseInt(match[1], 10);
+  const m = match[2];
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${h}:${m} ${ampm}`;
+};
+
+const parseTimeToMinutes = (t) => {
+  if (!t) return null;
+  const str = String(t).trim();
+  const match = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);
+  if (!match) return null;
+  let h = parseInt(match[1], 10);
+  const m = parseInt(match[2], 10);
+  const meridiem = match[3] ? match[3].toUpperCase() : null;
+  if (meridiem === 'PM' && h < 12) h += 12;
+  if (meridiem === 'AM' && h === 12) h = 0;
+  return h * 60 + m;
+};
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return '-';
+  const str = String(dateStr).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+    const [y, m, d] = str.slice(0, 10).split('-').map(Number);
+    const localDt = new Date(y, m - 1, d);
+    if (!Number.isNaN(localDt.getTime())) {
+      return localDt.toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
+    }
+  }
+  const dt = new Date(dateStr);
+  if (Number.isNaN(dt.getTime())) return str;
+  return dt.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+const stripHtml = (html) => {
+  if (!html) return '';
+  return String(html)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+};
+
 const StudentDashboard = () => {
-  const dispatch = useDispatch();
-  const navigate = useNavigate();
   const { student: authStudent } = useSelector((state) => state.studentAuth);
 
-  const [dashboardData, setDashboardData] = useState(null);
-  const [assignments, setAssignments] = useState([]);
-  const [notices, setNotices] = useState([]);
-  const [selectedNotice, setSelectedNotice] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [dashboard, setDashboard] = useState(null);
+  const [selectedNotice, setSelectedNotice] = useState(null);
 
-  const loadDashboard = async () => {
+  const loadDashboard = useCallback(async ({ silent = false } = {}) => {
     try {
       setLoading(true);
-      const [dashRes, assignRes, noticeRes] = await Promise.allSettled([
-        fetchStudentDashboardApi(),
-        fetchStudentAssignmentsApi(),
-        fetchStudentNoticesApi(),
-      ]);
-
-      if (dashRes.status === 'fulfilled') {
-        const data = dashRes.value?.data?.data || dashRes.value?.data || null;
-        setDashboardData(data);
-      }
-
-      if (assignRes.status === 'fulfilled') {
-        const list = Array.isArray(assignRes.value?.data?.data)
-          ? assignRes.value.data.data
-          : Array.isArray(assignRes.value?.data)
-          ? assignRes.value.data
-          : [];
-        setAssignments(list);
-      }
-
-      if (noticeRes.status === 'fulfilled') {
-        const nList = Array.isArray(noticeRes.value?.data?.data)
-          ? noticeRes.value.data.data
-          : Array.isArray(noticeRes.value?.data)
-          ? noticeRes.value.data
-          : [];
-        setNotices(nList);
-      } else if (dashRes.status === 'fulfilled' && dashRes.value?.data?.data?.notices) {
-        setNotices(dashRes.value.data.data.notices);
-      }
+      const res = await fetchStudentDashboardApi();
+      const payload = res?.data?.data ?? res?.data ?? null;
+      setDashboard(payload);
     } catch (err) {
-      console.error('Failed to load student dashboard:', err);
+      if (!silent) {
+        toast.error(err?.message || 'Failed to load student dashboard.');
+      }
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadDashboard();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) loadDashboard({ silent: true });
+    });
 
     const handleRealtimeNotice = () => {
-      loadDashboard();
+      if (!cancelled) loadDashboard({ silent: true });
     };
     window.addEventListener('growvidya:new_notice', handleRealtimeNotice);
     return () => {
+      cancelled = true;
       window.removeEventListener('growvidya:new_notice', handleRealtimeNotice);
     };
-  }, []);
+  }, [loadDashboard]);
 
-  const handleLogout = (e) => {
-    e.preventDefault();
-    dispatch(logoutStudent());
-    navigate('/studentaccount/studentlogin');
-  };
+  const student = dashboard?.student || authStudent || {};
+  const metrics = useMemo(() => dashboard?.metrics || {}, [dashboard]);
+  const todayClasses = useMemo(
+    () => (Array.isArray(dashboard?.todayClasses) ? dashboard.todayClasses : []),
+    [dashboard]
+  );
+  const notices = useMemo(
+    () => (Array.isArray(dashboard?.notices) ? dashboard.notices : []),
+    [dashboard]
+  );
 
-  const student = dashboardData?.student || authStudent;
-  const metrics = dashboardData?.metrics || {};
-
-  const studentPhoto = resolveImageUrl(student?.picture) || maleUserDefault;
   const studentName =
-    student?.full_name ||
-    student?.fullName ||
-    (student?.first_name || student?.firstName
-      ? `${student.first_name || student.firstName} ${student.last_name || student.lastName || ''}`.trim()
-      : student?.name || 'Student');
-  const admissionNo =
-    student?.admission_number ||
-    student?.admissionNumber ||
-    student?.roll_number ||
-    student?.rollNumber ||
-    'N/A';
-  const studentEmail =
-    student?.email_address ||
-    student?.email ||
-    '';
+    student.full_name ||
+    `${student.first_name || ''} ${student.last_name || ''}`.trim() ||
+    'Student';
+  const className = student.class_name || student.class || '-';
+  const sectionName = student.section_name || student.section || '';
 
-  const totalAssignments =
-    assignments.length > 0 ? assignments.length : (metrics.totalAssignments || 0);
-  const attemptedAssignments =
-    assignments.length > 0
-      ? assignments.filter((a) => a.status === 'Attempted' || a.attempt_id != null || a.submission_status === 'Submitted' || a.is_submitted === 1).length
-      : (metrics.attemptedAssignments || 0);
-  const pendingAssignments =
-    totalAssignments >= attemptedAssignments
-      ? totalAssignments - attemptedAssignments
-      : (metrics.pendingAssignments || 0);
+  const attendancePct = Number(metrics.attendancePercentage ?? 0);
+  const presentDays = Number(metrics.presentDays ?? 0);
+  const absentDays = Number(metrics.absentDays ?? 0);
+  const lateHalfDays = Number(metrics.lateDays ?? 0) + Number(metrics.halfDays ?? 0);
+  const totalDays = Number(metrics.totalDays ?? 0);
+
+  const totalAssignments = Number(metrics.totalAssignments ?? 0);
+  const attemptedAssignments = Number(metrics.attemptedAssignments ?? 0);
+  const pendingAssignments = Number(metrics.pendingAssignments ?? 0);
+  const materialsCount = Number(metrics.materialsCount ?? 0);
+
+  const todayWeekday = useMemo(
+    () => new Date().toLocaleDateString('en-US', { weekday: 'long' }),
+    []
+  );
+
+  // Detect ongoing or next upcoming period for gentle row highlight
+  const highlightedPeriod = (() => {
+    if (todayClasses.length === 0) return { index: -1, status: null };
+    const now = new Date();
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+
+    let nextIdx = -1;
+    let nextStart = Infinity;
+
+    for (let i = 0; i < todayClasses.length; i += 1) {
+      const start = parseTimeToMinutes(todayClasses[i].start_time);
+      const end = parseTimeToMinutes(todayClasses[i].end_time);
+      if (start !== null && end !== null && nowMins >= start && nowMins <= end) {
+        return { index: i, status: 'Now' };
+      }
+      if (start !== null && start > nowMins && start < nextStart) {
+        nextStart = start;
+        nextIdx = i;
+      }
+    }
+
+    if (nextIdx !== -1) {
+      return { index: nextIdx, status: 'Up Next' };
+    }
+    return { index: -1, status: null };
+  })();
+
+  // 6 Practical Frequent Quick Links with Large Clear Icons (fs-30 = 30px)
+  const quickLinks = useMemo(
+    () => [
+      {
+        label: 'Class Routine',
+        to: '/student/timetable',
+        icon: 'ti-calendar-time',
+        circleClass: 'bg-primary text-white',
+        badge: todayClasses.length > 0 ? `${todayClasses.length} Today` : null,
+        badgeBg: 'primary',
+      },
+      {
+        label: 'My Attendance',
+        to: '/student/attendance',
+        icon: 'ti-calendar-check',
+        circleClass: 'bg-success text-white',
+        badge: totalDays > 0 ? `${attendancePct}%` : null,
+        badgeBg: attendancePct >= 75 ? 'success' : 'warning',
+        badgeText: attendancePct >= 75 ? undefined : 'dark',
+      },
+      {
+        label: 'Assignments',
+        to: '/student/assignments',
+        icon: 'ti-clipboard-text',
+        circleClass: 'bg-warning text-dark',
+        badge: pendingAssignments > 0 ? `${pendingAssignments} Pending` : null,
+        badgeBg: 'warning',
+        badgeText: 'dark',
+      },
+      {
+        label: 'Study Material',
+        to: '/student/study-materials',
+        icon: 'ti-book-2',
+        circleClass: 'bg-info text-white',
+        badge: materialsCount > 0 ? `${materialsCount} Files` : null,
+        badgeBg: 'info',
+      },
+      {
+        label: 'Exam Results',
+        to: '/student/results',
+        icon: 'ti-certificate',
+        circleClass: 'bg-danger text-white',
+        badge: null,
+        badgeBg: 'danger',
+      },
+      {
+        label: 'Library',
+        to: '/student/library',
+        icon: 'ti-books',
+        circleClass: 'bg-dark text-white',
+        badge: null,
+        badgeBg: 'dark',
+      },
+    ],
+    [todayClasses.length, totalDays, attendancePct, pendingAssignments, materialsCount]
+  );
+
+  // Chart.js Doughnut Data: Attendance
+  const attendanceChartData = useMemo(
+    () => ({
+      labels: ['Present', 'Absent', 'Late / Half-Day'],
+      datasets: [
+        {
+          data: [presentDays, absentDays, lateHalfDays],
+          backgroundColor: ['#198754', '#dc3545', '#ffc107'],
+          borderWidth: 2,
+          borderColor: '#ffffff',
+          hoverOffset: 4,
+        },
+      ],
+    }),
+    [presentDays, absentDays, lateHalfDays]
+  );
+
+  const attendanceChartOptions = useMemo(
+    () => ({
+      cutout: '68%',
+      plugins: {
+        legend: { display: false },
+        studentCenterText: {
+          text: `${attendancePct}%`,
+          subtext: 'Attendance',
+          color: '#212529',
+        },
+      },
+    }),
+    [attendancePct]
+  );
+
+  // Chart.js Doughnut Data: Assignments
+  const assignmentsChartData = useMemo(
+    () => ({
+      labels: ['Attempted', 'Pending'],
+      datasets: [
+        {
+          data: [attemptedAssignments, pendingAssignments],
+          backgroundColor: ['#0d6efd', '#ffc107'],
+          borderWidth: 2,
+          borderColor: '#ffffff',
+          hoverOffset: 4,
+        },
+      ],
+    }),
+    [attemptedAssignments, pendingAssignments]
+  );
+
+  const assignmentsChartOptions = useMemo(
+    () => ({
+      cutout: '68%',
+      plugins: {
+        legend: { display: false },
+        studentCenterText: {
+          text: `${attemptedAssignments}/${totalAssignments}`,
+          subtext: 'Completed',
+          color: '#212529',
+        },
+      },
+    }),
+    [attemptedAssignments, totalAssignments]
+  );
 
   return (
-    <div className="content container-fluid">
-      {/* Welcome Hero Banner (Clean Light Theme) */}
-      <div className="card border shadow-sm mb-4 bg-white rounded-4 overflow-hidden">
-        <div className="card-body p-4">
-          <div className="row align-items-center">
-            <div className="col-lg-8 mb-3 mb-lg-0">
-              <div className="d-flex align-items-center">
-                <div className="position-relative me-3 flex-shrink-0">
-                  <img
-                    src={studentPhoto}
-                    alt="Student Photo"
-                    className="rounded-circle border border-3 border-primary-subtle shadow-sm"
-                    style={{ width: '72px', height: '72px', objectFit: 'cover' }}
-                    onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src = maleUserDefault;
-                    }}
-                  />
-                  <span
-                    className="position-absolute bottom-0 end-0 bg-success border border-2 border-white rounded-circle"
-                    style={{ width: '14px', height: '14px' }}
-                  ></span>
-                </div>
-                <div>
-                  <span className="badge bg-primary-subtle text-primary mb-1 fs-12 border">
-                    <i className="fa-solid fa-id-card me-1"></i>Adm. No: {admissionNo}
-                  </span>
-                  <h2 className="fw-bold text-dark mb-1 fs-22">
-                    Welcome Back, {studentName}!
-                  </h2>
-                  <div className="d-flex align-items-center flex-wrap gap-3 fs-13 text-muted">
-                    <span>
-                      <i className="fa-solid fa-graduation-cap me-1 text-primary"></i>Student Portal
-                    </span>
-                    {studentEmail && (
-                      <span>
-                        <i className="fa-solid fa-envelope me-1 text-info"></i>{studentEmail}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="col-lg-4 text-lg-end">
-              <Link
-                to="/student/assignments"
-                className="btn btn-primary px-4 py-2 fw-bold rounded-pill shadow-sm"
-              >
-                <i className="fa-solid fa-pen-ruler me-1"></i> View Assignments
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-      {/* /Welcome Hero Banner */}
-
-      {/* Top Feature Quick Navigation Bar */}
-      <div className="row g-3 mb-4">
-        <div className="col-6 col-sm-4 col-md-3">
-          <Link
-            to="/student/assignments"
-            className="card border-0 shadow-sm h-100 text-decoration-none text-dark hover-lift rounded-3"
-            style={{ transition: 'transform 0.2s ease, box-shadow 0.2s ease' }}
-          >
-            <div className="card-body p-3 text-center">
-              <div
-                className="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center mx-auto mb-2"
-                style={{ width: '48px', height: '48px' }}
-              >
-                <i className="fa-solid fa-book-open fs-20"></i>
-              </div>
-              <h6 className="fw-bold mb-0 fs-14">Assignments</h6>
-            </div>
-          </Link>
-        </div>
-
-        <div className="col-6 col-sm-4 col-md-3">
-          <Link
-            to="/student/notices"
-            className="card border-0 shadow-sm h-100 text-decoration-none text-dark hover-lift rounded-3"
-            style={{ transition: 'transform 0.2s ease, box-shadow 0.2s ease' }}
-          >
-            <div className="card-body p-3 text-center">
-              <div
-                className="rounded-circle bg-warning bg-opacity-10 text-warning d-flex align-items-center justify-content-center mx-auto mb-2"
-                style={{ width: '48px', height: '48px' }}
-              >
-                <i className="fa-solid fa-bullhorn fs-20"></i>
-              </div>
-              <h6 className="fw-bold mb-0 fs-14">Notice Board</h6>
-            </div>
-          </Link>
-        </div>
-
-        <div className="col-6 col-sm-4 col-md-3">
-          <Link
-            to="/student/messages"
-            className="card border-0 shadow-sm h-100 text-decoration-none text-dark hover-lift rounded-3"
-            style={{ transition: 'transform 0.2s ease, box-shadow 0.2s ease' }}
-          >
-            <div className="card-body p-3 text-center">
-              <div
-                className="rounded-circle bg-info bg-opacity-10 text-info d-flex align-items-center justify-content-center mx-auto mb-2"
-                style={{ width: '48px', height: '48px' }}
-              >
-                <i className="fa-solid fa-message fs-20"></i>
-              </div>
-              <h6 className="fw-bold mb-0 fs-14">Messages</h6>
-            </div>
-          </Link>
-        </div>
-
-        <div className="col-6 col-sm-4 col-md-3">
-          <a
-            href="#logout"
-            onClick={handleLogout}
-            className="card border-0 shadow-sm h-100 text-decoration-none text-dark hover-lift rounded-3"
-            style={{ transition: 'transform 0.2s ease, box-shadow 0.2s ease' }}
-          >
-            <div className="card-body p-3 text-center">
-              <div
-                className="rounded-circle bg-danger bg-opacity-10 text-danger d-flex align-items-center justify-content-center mx-auto mb-2"
-                style={{ width: '48px', height: '48px' }}
-              >
-                <i className="fa-solid fa-right-from-bracket fs-20"></i>
-              </div>
-              <h6 className="fw-bold mb-0 fs-14">Logout</h6>
-            </div>
-          </a>
-        </div>
-      </div>
-
-      {/* Dashboard Stats */}
-      <div className="row g-3 mb-4">
-        <div className="col-md-4">
-          <div className="card border-0 shadow-sm rounded-3 overflow-hidden bg-white">
-            <div className="card-body p-4 d-flex align-items-center justify-content-between">
-              <div>
-                <span className="text-muted small fw-bold text-uppercase d-block mb-1">
-                  Total Assignments
-                </span>
-                <h2 className="fw-bold text-dark mb-0">{totalAssignments}</h2>
-              </div>
-              <div
-                className="avatar avatar-lg bg-primary-subtle text-primary rounded-circle d-flex align-items-center justify-content-center"
-                style={{ width: '55px', height: '55px' }}
-              >
-                <i className="fa-solid fa-book-open fs-24"></i>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-md-4">
-          <div className="card border-0 shadow-sm rounded-3 overflow-hidden bg-white">
-            <div className="card-body p-4 d-flex align-items-center justify-content-between">
-              <div>
-                <span className="text-muted small fw-bold text-uppercase d-block mb-1">
-                  Attempted
-                </span>
-                <h2 className="fw-bold text-success mb-0">{attemptedAssignments}</h2>
-              </div>
-              <div
-                className="avatar avatar-lg bg-success-subtle text-success rounded-circle d-flex align-items-center justify-content-center"
-                style={{ width: '55px', height: '55px' }}
-              >
-                <i className="fa-solid fa-circle-check fs-24"></i>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-md-4">
-          <div className="card border-0 shadow-sm rounded-3 overflow-hidden bg-white">
-            <div className="card-body p-4 d-flex align-items-center justify-content-between">
-              <div>
-                <span className="text-muted small fw-bold text-uppercase d-block mb-1">
-                  Pending
-                </span>
-                <h2 className="fw-bold text-warning mb-0">{pendingAssignments}</h2>
-              </div>
-              <div
-                className="avatar avatar-lg bg-warning-subtle text-warning rounded-circle d-flex align-items-center justify-content-center"
-                style={{ width: '55px', height: '55px' }}
-              >
-                <i className="fa-solid fa-clock fs-24"></i>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Notice Board Section */}
-      <div className="card border-0 shadow-sm rounded-4 overflow-hidden bg-white mb-4">
-        <div className="card-header bg-white border-bottom p-3 d-flex align-items-center justify-content-between">
-          <div className="d-flex align-items-center gap-2">
-            <span className="badge bg-primary-subtle text-primary p-2 rounded-circle">
-              <i className="ti ti-speakerphone fs-16"></i>
-            </span>
-            <div>
-              <h5 className="card-title mb-0 fw-bold fs-16">Notice Board</h5>
-              <small className="text-muted fs-12">Announcements for your class and school</small>
-            </div>
-          </div>
-          <Link
-            to="/student/notices"
-            className="btn btn-sm btn-outline-primary rounded-pill px-3 fs-12 fw-semibold"
-          >
-            View All ({notices.length}) <i className="ti ti-arrow-right ms-1"></i>
-          </Link>
-        </div>
-
-        <div className="card-body p-4">
-          {notices.length === 0 ? (
-            <div className="text-center py-4">
-              <div
-                className="avatar avatar-lg bg-light text-muted rounded-circle mx-auto mb-2 d-flex align-items-center justify-content-center"
-                style={{ width: '48px', height: '48px' }}
-              >
-                <i className="ti ti-bell-off fs-20"></i>
-              </div>
-              <p className="text-muted fs-13 mb-0">No active notices or announcements at this time.</p>
-            </div>
-          ) : (
-            <div className="row g-3">
-              {notices.slice(0, 3).map((notice) => {
-                const stripHtml = (html) => {
-                  if (!html) return '';
-                  return String(html)
-                    .replace(/<[^>]*>/g, ' ')
-                    .replace(/&nbsp;/gi, ' ')
-                    .replace(/\s+/g, ' ')
-                    .trim();
-                };
-                const rawExcerpt = stripHtml(notice.message);
-                const excerpt =
-                  rawExcerpt.length > 110
-                    ? rawExcerpt.substring(0, 107) + '...'
-                    : rawExcerpt || 'Click to view full notice details.';
-
-                return (
-                  <div key={notice.id} className="col-12 col-md-4">
-                    <div
-                      className="card h-100 border rounded-3 p-3 shadow-xs d-flex flex-column mb-0"
-                      style={{
-                        backgroundColor: '#f8fafc',
-                        borderLeft: '4px solid #2460e7',
-                        transition: 'transform 0.2s ease, box-shadow 0.2s ease',
-                      }}
-                    >
-                      <div className="d-flex align-items-center justify-content-between mb-2">
-                        <span className="text-muted fs-11">
-                          <i className="ti ti-calendar me-1 text-primary"></i>
-                          {notice.publish_on || notice.notice_date || ''}
-                        </span>
-                      </div>
-                      <h6
-                        className="fw-bold text-dark mb-1 fs-14 text-truncate"
-                        title={notice.title}
-                        style={{ lineHeight: '1.6', paddingTop: '3px', paddingBottom: '2px' }}
-                      >
-                        {notice.title}
-                      </h6>
-                      <p
-                        className="text-muted fs-12 mb-3 flex-grow-1"
-                        style={{
-                          lineHeight: '1.6',
-                          paddingTop: '2px',
-                          wordBreak: 'break-word',
-                          overflowWrap: 'break-word',
-                        }}
-                      >
-                        {excerpt}
-                      </p>
-                      <div className="pt-2 border-top mt-auto d-flex justify-content-end">
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-link text-primary text-decoration-none p-0 fs-12 fw-semibold"
-                          onClick={() => setSelectedNotice(notice)}
-                        >
-                          Read Details <i className="ti ti-chevron-right fs-10 ms-0.5"></i>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Notice Details Modal */}
-      {selectedNotice && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1060 }}
-          role="dialog"
-          onClick={() => setSelectedNotice(null)}
-        >
-          <div
-            className="modal-dialog modal-dialog-centered modal-lg"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-content rounded-4 border-0 shadow-lg">
-              <div className="modal-header border-bottom px-4 py-3 bg-light rounded-top-4">
-                <div className="d-flex align-items-center gap-2 overflow-hidden flex-grow-1 me-2" style={{ minWidth: 0 }}>
-                  <span className="badge bg-primary text-white p-2 rounded-circle flex-shrink-0">
-                    <i className="ti ti-speakerphone fs-16"></i>
-                  </span>
-                  <div className="overflow-hidden" style={{ minWidth: 0 }}>
-                    <h5
-                      className="modal-title fw-bold text-dark fs-18 text-truncate mb-0"
-                      style={{ lineHeight: '1.6', paddingTop: '3px', paddingBottom: '2px' }}
-                    >
-                      {selectedNotice.title}
-                    </h5>
-                    <small className="text-muted fs-12 d-block">
-                      {selectedNotice.notice_date || selectedNotice.publish_on || ''}
-                    </small>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="btn-close flex-shrink-0"
-                  onClick={() => setSelectedNotice(null)}
-                  aria-label="Close"
-                ></button>
-              </div>
-
-              <div className="modal-body p-4" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
-                <div
-                  className="notice-html-content p-3 bg-light rounded-3 border fs-14 text-dark"
-                  style={{
-                    minHeight: '100px',
-                    lineHeight: '1.6',
-                    wordBreak: 'break-word',
-                    overflowWrap: 'break-word',
-                  }}
-                  dangerouslySetInnerHTML={{
-                    __html: selectedNotice.message || '<p class="text-muted mb-0">No details provided.</p>',
-                  }}
+    <div className="content">
+      {/* Section 1: Student Profile Card */}
+      <Card
+        className="border-0 shadow-sm mb-4 text-white"
+        style={{ backgroundColor: '#202c4b' }}
+      >
+        <Card.Body className="p-3 p-md-4">
+          <div className="d-flex align-items-start justify-content-between gap-3">
+            <div className="d-flex align-items-center gap-3 min-w-0">
+              <div className="rounded-circle p-1 bg-white bg-opacity-10 flex-shrink-0">
+                <Avatar
+                  src={resolveImageUrl(student.picture)}
+                  name={studentName}
+                  size={70}
+                  rounded
                 />
               </div>
-
-              <div className="modal-footer border-top px-4 py-2.5 bg-light rounded-bottom-4">
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm px-4 rounded-pill"
-                  onClick={() => setSelectedNotice(null)}
-                >
-                  Close
-                </button>
+              <div className="min-w-0">
+                {student.admission_number && (
+                  <div className="mb-2">
+                    <Badge bg="primary" className="fs-13 px-3 py-2 fw-semibold">
+                      Adm: {student.admission_number}
+                    </Badge>
+                  </div>
+                )}
+                <h3 className="fw-bold text-white mb-2 text-truncate">{studentName}</h3>
+                <div className="d-flex align-items-center flex-wrap gap-3 text-white-50 fs-14 mb-2">
+                  <span className="d-inline-flex align-items-center gap-1">
+                    <i className="ti ti-chalkboard fs-16 text-white"></i>
+                    <span>
+                      Class {className}
+                      {sectionName ? ` - ${sectionName}` : ''}
+                    </span>
+                  </span>
+                  {student.roll_number && (
+                    <span className="d-inline-flex align-items-center gap-1">
+                      <i className="ti ti-id-badge-2 fs-16 text-white"></i>
+                      <span>Roll No: {student.roll_number}</span>
+                    </span>
+                  )}
+                </div>
+                {student.school_name && (
+                  <p className="text-white fs-15 fw-semibold mb-0 d-inline-flex align-items-center gap-2">
+                    <i className="ti ti-school fs-18 text-white"></i>
+                    <span>{student.school_name}</span>
+                  </p>
+                )}
               </div>
             </div>
+
+            {/* Top-right Edit Profile Icon Button */}
+            <Link
+              to="/student/profile?edit=1"
+              className="btn btn-outline-light btn-sm d-inline-flex align-items-center justify-content-center flex-shrink-0"
+              style={{ width: 34, height: 34 }}
+              title="Edit Profile"
+              aria-label="Edit Profile"
+            >
+              <i className="ti ti-edit fs-16"></i>
+            </Link>
           </div>
+        </Card.Body>
+      </Card>
+
+      {/* Section 2: Practical Frequent Quick Links with Large Icons */}
+      <div className="mb-4">
+        <div className="d-flex align-items-center justify-content-between mb-2">
+          <h5 className="fw-bold text-dark mb-0">Quick Links</h5>
+          <span className="text-muted fs-13">Frequently used shortcuts</span>
         </div>
-      )}
+        <Row className="g-3">
+          {quickLinks.map((item) => (
+            <Col key={item.to} xs={6} sm={4} lg={2}>
+              <Link to={item.to} className="text-decoration-none">
+                <Card className="border-0 shadow-sm h-100 text-center mb-0">
+                  <Card.Body className="py-3 px-2 d-flex flex-column align-items-center justify-content-center">
+                    <div
+                      className={`d-inline-flex align-items-center justify-content-center rounded-circle mb-2 ${item.circleClass}`}
+                      style={{ width: 64, height: 64 }}
+                    >
+                      <i className={`ti ${item.icon} fs-30`}></i>
+                    </div>
+                    <div className="fw-semibold text-dark fs-14">{item.label}</div>
+                    {item.badge && (
+                      <Badge
+                        bg={item.badgeBg}
+                        text={item.badgeText}
+                        className="fs-12 px-2 py-1 mt-2"
+                      >
+                        {item.badge}
+                      </Badge>
+                    )}
+                  </Card.Body>
+                </Card>
+              </Link>
+            </Col>
+          ))}
+        </Row>
+      </div>
+
+      {/* Section 3: Today's Classes (Secondary Header) + Readable Doughnut Graphs */}
+      <Row className="g-3 mb-4">
+        <Col lg={7}>
+          <Card className="border-0 shadow-sm h-100 mb-0 overflow-hidden">
+            <Card.Header className="bg-secondary text-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <div>
+                <div className="d-flex align-items-center gap-2 mb-1">
+                  <h5 className="card-title mb-0 fw-bold text-white">Today&apos;s Classes</h5>
+                  <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                    {todayWeekday}
+                  </Badge>
+                </div>
+                <span className="text-white text-opacity-75 fs-13">
+                  {todayClasses.length} scheduled period{todayClasses.length === 1 ? '' : 's'}
+                </span>
+              </div>
+              <Link to="/student/timetable" className="btn btn-light btn-sm text-dark fw-semibold">
+                Full Routine
+              </Link>
+            </Card.Header>
+            <Card.Body className="p-0">
+              {loading ? (
+                <div className="text-center py-5 text-muted fs-14">
+                  <Spinner animation="border" size="sm" className="me-2 text-primary" />
+                  Loading today&apos;s schedule...
+                </div>
+              ) : todayClasses.length === 0 ? (
+                <NoData
+                  title="No Classes Scheduled Today"
+                  message="You have no classes on today's routine."
+                  imageHeight={90}
+                  py={4}
+                />
+              ) : (
+                <div className="table-responsive">
+                  <Table hover className="align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="fs-13 text-muted text-uppercase">
+                        <th>Time</th>
+                        <th>Subject</th>
+                        <th>Teacher</th>
+                        <th>Room</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {todayClasses.map((cls, idx) => {
+                        const isHighlighted = highlightedPeriod.index === idx;
+                        const cellClass = idx === todayClasses.length - 1 ? 'border-bottom-0' : '';
+                        return (
+                          <tr key={cls.id || idx} className={isHighlighted ? 'table-light' : ''}>
+                            <td className={`text-nowrap ${cellClass}`}>
+                              <div className="d-flex align-items-center gap-2">
+                                <span className="fw-semibold text-dark fs-14">
+                                  {formatTime(cls.start_time)} - {formatTime(cls.end_time)}
+                                </span>
+                                {isHighlighted && highlightedPeriod.status && (
+                                  <Badge
+                                    bg={highlightedPeriod.status === 'Now' ? 'success' : 'info'}
+                                    className="fs-12 px-2 py-1"
+                                  >
+                                    {highlightedPeriod.status}
+                                  </Badge>
+                                )}
+                              </div>
+                            </td>
+                            <td className={`fw-semibold text-dark fs-14 ${cellClass}`}>
+                              {cls.subject_name || 'Subject'}
+                            </td>
+                            <td className={`text-muted fs-14 ${cellClass}`}>
+                              {cls.teacher_name || 'Assigned Teacher'}
+                            </td>
+                            <td className={`text-muted fs-14 ${cellClass}`}>
+                              {cls.room_no || cls.room_number || '-'}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </Table>
+                </div>
+              )}
+            </Card.Body>
+          </Card>
+        </Col>
+
+        {/* Simple Student-Friendly Graphs with Large Readable Counts */}
+        <Col lg={5}>
+          <Row className="g-3 h-100">
+            {/* My Attendance Doughnut */}
+            <Col md={6} lg={12}>
+              <Card className="border-0 shadow-sm h-100 mb-0">
+                <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+                  <h5 className="card-title mb-0 fw-bold text-dark">My Attendance</h5>
+                  <Link
+                    to="/student/attendance"
+                    className="btn btn-sm btn-link text-decoration-none p-0 fs-14"
+                  >
+                    Details
+                  </Link>
+                </Card.Header>
+                <Card.Body className="py-3">
+                  {loading ? (
+                    <div className="text-center py-4 text-muted fs-14">
+                      <Spinner animation="border" size="sm" className="me-2 text-primary" />
+                      Loading...
+                    </div>
+                  ) : totalDays === 0 ? (
+                    <div className="text-center py-4 text-muted fs-14">
+                      No attendance marked yet this month.
+                    </div>
+                  ) : (
+                    <Row className="align-items-center g-3">
+                      <Col xs={6}>
+                        <StudentChartCanvas
+                          type="doughnut"
+                          data={attendanceChartData}
+                          options={attendanceChartOptions}
+                          height={155}
+                          ariaLabel="Monthly attendance breakdown"
+                        />
+                      </Col>
+                      <Col xs={6}>
+                        <div className="d-flex flex-column gap-3">
+                          <div className="d-flex align-items-center justify-content-between">
+                            <span className="text-dark fs-15 fw-medium">Present</span>
+                            <span className="fs-18 fw-bold text-success">{presentDays}</span>
+                          </div>
+                          <div className="d-flex align-items-center justify-content-between">
+                            <span className="text-dark fs-15 fw-medium">Absent</span>
+                            <span className="fs-18 fw-bold text-danger">{absentDays}</span>
+                          </div>
+                          <div className="d-flex align-items-center justify-content-between">
+                            <span className="text-dark fs-15 fw-medium">Late / Half</span>
+                            <span className="fs-18 fw-bold text-warning">{lateHalfDays}</span>
+                          </div>
+                        </div>
+                      </Col>
+                    </Row>
+                  )}
+                </Card.Body>
+              </Card>
+            </Col>
+
+            {/* Assignments Progress Doughnut */}
+            <Col md={6} lg={12}>
+              <Card className="border-0 shadow-sm h-100 mb-0">
+                <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+                  <h5 className="card-title mb-0 fw-bold text-dark">Assignments Progress</h5>
+                  <Link
+                    to="/student/assignments"
+                    className="btn btn-sm btn-link text-decoration-none p-0 fs-14"
+                  >
+                    Open
+                  </Link>
+                </Card.Header>
+                <Card.Body className="py-3">
+                  {loading ? (
+                    <div className="text-center py-4 text-muted fs-14">
+                      <Spinner animation="border" size="sm" className="me-2 text-primary" />
+                      Loading...
+                    </div>
+                  ) : totalAssignments === 0 ? (
+                    <div className="text-center py-4 text-muted fs-14">
+                      No assignments assigned yet.
+                    </div>
+                  ) : (
+                    <Row className="align-items-center g-3">
+                      <Col xs={6}>
+                        <StudentChartCanvas
+                          type="doughnut"
+                          data={assignmentsChartData}
+                          options={assignmentsChartOptions}
+                          height={155}
+                          ariaLabel="Assignments progress breakdown"
+                        />
+                      </Col>
+                      <Col xs={6}>
+                        <div className="d-flex flex-column gap-3">
+                          <div className="d-flex align-items-center justify-content-between">
+                            <span className="text-dark fs-15 fw-medium">Total</span>
+                            <span className="fs-18 fw-bold text-dark">{totalAssignments}</span>
+                          </div>
+                          <div className="d-flex align-items-center justify-content-between">
+                            <span className="text-dark fs-15 fw-medium">Attempted</span>
+                            <span className="fs-18 fw-bold text-primary">
+                              {attemptedAssignments}
+                            </span>
+                          </div>
+                          <div className="d-flex align-items-center justify-content-between">
+                            <span className="text-dark fs-15 fw-medium">Pending</span>
+                            <span className="fs-18 fw-bold text-warning">
+                              {pendingAssignments}
+                            </span>
+                          </div>
+                        </div>
+                      </Col>
+                    </Row>
+                  )}
+                </Card.Body>
+              </Card>
+            </Col>
+          </Row>
+        </Col>
+      </Row>
+
+      {/* Section 4: Recent Notices (Clean Text-Only Separated List) */}
+      <Card className="border-0 shadow-sm">
+        <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+          <h5 className="card-title mb-0 fw-bold text-dark">Recent Notices</h5>
+          <Link to="/student/notices" className="btn btn-sm btn-outline-primary">
+            View All
+          </Link>
+        </Card.Header>
+        <Card.Body className="p-0">
+          {loading ? (
+            <div className="text-center py-4 text-muted fs-14">
+              <Spinner animation="border" size="sm" className="me-2 text-primary" />
+              Loading notices...
+            </div>
+          ) : notices.length === 0 ? (
+            <NoData
+              title="No Recent Notices"
+              message="There are currently no active announcements."
+              imageHeight={80}
+              py={3}
+            />
+          ) : (
+            <ListGroup variant="flush">
+              {notices.map((notice, idx) => {
+                const excerpt = stripHtml(notice.message || '');
+                return (
+                  <ListGroup.Item
+                    key={notice.id || idx}
+                    action
+                    onClick={() => setSelectedNotice(notice)}
+                    className="py-3 px-3 px-md-4 d-flex align-items-center justify-content-between gap-3"
+                  >
+                    <div className="min-w-0 flex-grow-1">
+                      <div className="fw-semibold text-dark fs-15 text-truncate">
+                        {notice.title || 'Announcement'}
+                      </div>
+                      {excerpt && (
+                        <div className="text-muted fs-13 text-truncate mt-1">{excerpt}</div>
+                      )}
+                    </div>
+                    <Badge bg="light" text="dark" className="fs-12 px-3 py-2 flex-shrink-0">
+                      {formatDate(notice.publish_on || notice.notice_date || notice.created_at)}
+                    </Badge>
+                  </ListGroup.Item>
+                );
+              })}
+            </ListGroup>
+          )}
+        </Card.Body>
+      </Card>
+
+      {/* Notice Reader Modal */}
+      <Modal
+        show={Boolean(selectedNotice)}
+        onHide={() => setSelectedNotice(null)}
+        centered
+        size="lg"
+      >
+        <Modal.Header closeButton>
+          <div>
+            <Modal.Title className="fw-bold h5 mb-1">{selectedNotice?.title}</Modal.Title>
+            <div className="text-muted fs-13">
+              {formatDate(
+                selectedNotice?.publish_on ||
+                  selectedNotice?.notice_date ||
+                  selectedNotice?.created_at
+              )}
+            </div>
+          </div>
+        </Modal.Header>
+        <Modal.Body>
+          <div
+            className="p-3 bg-light rounded border fs-14 text-dark"
+            dangerouslySetInnerHTML={{
+              __html:
+                selectedNotice?.message || '<p class="text-muted mb-0">No details provided.</p>',
+            }}
+          />
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" size="sm" onClick={() => setSelectedNotice(null)}>
+            Close
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

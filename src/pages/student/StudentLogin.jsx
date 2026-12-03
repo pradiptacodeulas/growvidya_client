@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { Badge } from 'react-bootstrap';
 import { loginStudent, loginStudentWithPasscode, clearStudentAuthError } from '../../store/slices/studentAuthSlice';
 import {
   requestStudentPasscodeApi,
@@ -247,16 +248,16 @@ const StudentLogin = () => {
                 />
               </div>
 
-              <div className="card shadow-sm border-0 w-100 rounded-4">
+              <div className="card shadow-sm border-0 w-100 rounded-3">
                 <div className="card-body p-4 p-md-5">
                   <div className="text-center mb-4">
-                    <span className="badge bg-primary-subtle text-primary mb-2 px-3 py-1 fs-12 fw-bold">
-                      <i className="ti ti-school me-1"></i>Student Portal
-                    </span>
-                    <h3 className="fw-bold mb-1" style={{ color: '#0a2d52' }}>
+                    <Badge bg="primary" className="fs-13 mb-2 px-3 py-2 fw-semibold">
+                      Student Portal
+                    </Badge>
+                    <h3 className="fw-bold mb-1 text-dark">
                       {authMethod === 'forgot' ? 'Reset Student Password' : 'Welcome Back!'}
                     </h3>
-                    <p className="text-muted fs-13 mb-0">
+                    <p className="text-muted small mb-0">
                       {authMethod === 'passcode'
                         ? step === 1
                           ? 'Enter your Email or Student ID (Admission No.) to receive a 6-digit OTP on your email.'
@@ -272,11 +273,11 @@ const StudentLogin = () => {
                   </div>
 
                   {missingEmailWarning && (
-                    <div className="alert alert-warning border-warning d-flex flex-column gap-2 mb-4 py-2.5 px-3 fs-13 bg-warning-subtle">
+                    <div className="alert alert-warning d-flex flex-column gap-2 mb-4 py-2 px-3 small">
                       <div className="d-flex align-items-start">
-                        <i className="ti ti-alert-triangle fs-18 text-warning-emphasis me-2 mt-0.5 flex-shrink-0"></i>
+                        <i className="ti ti-alert-triangle me-2 mt-1 flex-shrink-0"></i>
                         <div>
-                          <strong className="d-block text-dark mb-0.5">Email Not Linked to Student ID</strong>
+                          <strong className="d-block text-dark mb-1">Email Not Linked to Student ID</strong>
                           <span className="text-secondary">{missingEmailWarning}</span>
                         </div>
                       </div>

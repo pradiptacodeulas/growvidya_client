@@ -1,158 +1,168 @@
-import React, { useEffect, useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useEffect, useState, useCallback } from 'react';
+import { Badge, Button, Card, ListGroup, Spinner } from 'react-bootstrap';
+import { toast } from 'react-toastify';
 import { fetchStudentHostelApi } from '../../api/studentPortal.api';
-import maleUserDefault from '../../assets/male-user.png';
-import { resolveImageUrl } from '../../utils/url.util';
+import NoData from '../../components/common/NoData';
+
+const formatDate = (val) => {
+  if (!val) return '-';
+  const dt = new Date(val);
+  if (Number.isNaN(dt.getTime())) return String(val);
+  return dt.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
 
 const StudentHostel = () => {
-  const { student: authStudent } = useSelector((state) => state.studentAuth);
-
   const [hostel, setHostel] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const loadHostel = async () => {
+  const loadHostel = useCallback(async ({ silent = false } = {}) => {
     try {
       setLoading(true);
       const res = await fetchStudentHostelApi();
-      const data = res?.data?.data || res?.data || null;
+      const data = res?.data?.data ?? res?.data ?? null;
       setHostel(data);
     } catch (err) {
-      console.error('Failed to load student hostel:', err);
+      if (!silent) {
+        toast.error(err?.message || 'Failed to load hostel details.');
+      }
+      setHostel(null);
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    loadHostel();
   }, []);
 
-  const student = authStudent;
-  const studentPhoto = resolveImageUrl(student?.picture) || maleUserDefault;
-  const studentName =
-    student?.full_name ||
-    `${student?.first_name || ''} ${student?.last_name || ''}`.trim() ||
-    'Student';
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) loadHostel({ silent: true });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadHostel]);
+
+  const roomDisplay =
+    hostel?.room_number !== undefined && hostel?.room_number !== null
+      ? `Room ${hostel.room_number}`
+      : 'Not Assigned';
+
+  const detailRows = hostel
+    ? [
+        { label: 'Hostel Building', value: hostel.hostel_name || '-', bold: true },
+        { label: 'Room Number', badge: hostel.room_number ?? '-' },
+        {
+          label: 'Academic Session',
+          value: hostel.academic_year_name || hostel.academic_year || 'Current',
+        },
+        ...(hostel.created_at
+          ? [{ label: 'Allocated On', value: formatDate(hostel.created_at) }]
+          : []),
+      ]
+    : [];
 
   return (
-    <div className="content content-two">
-      {/* Student Banner */}
-      <div className="card border shadow-sm mb-4 bg-white rounded-3">
-        <div className="card-body p-4">
-          <div className="d-md-flex align-items-center justify-content-between">
-            <div className="d-flex align-items-center mb-3 mb-md-0">
-              <div
-                className="avatar avatar-xxl rounded-circle border border-3 border-primary-subtle flex-shrink-0 me-3 shadow-sm"
-                style={{ width: '64px', height: '64px', overflow: 'hidden' }}
-              >
-                <img
-                  src={studentPhoto}
-                  alt={studentName}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = maleUserDefault;
-                  }}
-                />
-              </div>
-              <div>
-                <span className="badge bg-primary-subtle text-primary mb-1 fs-12 border">
-                  Residential Services
-                </span>
-                <h3 className="card-title mb-1 fw-bold text-dark">{studentName}</h3>
-                <p className="card-text text-muted fs-13 mb-0">
-                  Class: <strong className="text-dark">{student?.class_name || 'Class'} {student?.section_name ? `(${student.section_name})` : ''}</strong> | Hostel Building, Room & Boarder Details
-                </p>
-              </div>
-            </div>
-            <div className="d-flex align-items-center gap-2">
-              <span className={`badge fs-12 px-3 py-2 border ${hostel ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'}`}>
-                <i className="ti ti-building-community me-1"></i>{hostel ? 'Hostel Boarder' : 'Day Scholar'}
-              </span>
-            </div>
-          </div>
+    <div className="content">
+      {/* Page Header */}
+      <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
+        <div>
+          <h3 className="page-title mb-1 fw-bold">Hostel Allocation</h3>
+          <p className="text-muted fs-14 mb-0">
+            View your hostel residence status, assigned building, and room allocation details.
+          </p>
+        </div>
+        <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
+          {!loading && (
+            <Badge
+              bg={hostel ? 'success' : 'light'}
+              text={hostel ? undefined : 'dark'}
+              className="fs-13 px-3 py-2"
+            >
+              {hostel ? 'Hostel Boarder' : 'Day Scholar'}
+            </Badge>
+          )}
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            onClick={() => loadHostel()}
+            disabled={loading}
+          >
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-1" />
+            ) : (
+              <i className="ti ti-refresh me-1"></i>
+            )}
+            Refresh
+          </Button>
         </div>
       </div>
 
       {loading ? (
-        <div className="text-center py-5 text-muted">
-          <div className="spinner-border spinner-border-sm text-primary me-2"></div>
-          Loading hostel details...
-        </div>
+        <Card className="border-0 shadow-sm">
+          <Card.Body className="text-center py-5 text-muted fs-14">
+            <Spinner animation="border" size="sm" className="me-2 text-primary" />
+            Loading hostel details...
+          </Card.Body>
+        </Card>
       ) : !hostel ? (
-        <div className="card border shadow-sm rounded-3 text-center py-5 bg-white">
-          <i className="ti ti-building-off fs-48 text-muted mb-2 d-block"></i>
-          <h5 className="fw-bold text-dark">Day Scholar Student</h5>
-          <p className="text-muted fs-13 mb-0">You are currently registered as a Day Scholar and have not been allocated a hostel room.</p>
-        </div>
+        <Card className="border-0 shadow-sm">
+          <Card.Body>
+            <NoData
+              title="Day Scholar — No Hostel Allocated"
+              message="You are currently registered as a Day Scholar and do not have a hostel room assigned."
+              imageHeight={120}
+              py={4}
+            />
+          </Card.Body>
+        </Card>
       ) : (
-        <div className="row g-4">
-          <div className="col-12 col-md-4">
-            <div className="card border shadow-sm rounded-3 p-4 bg-white text-center h-100">
-              <div className="avatar avatar-lg rounded-circle bg-primary-subtle text-primary mx-auto mb-3 d-flex align-items-center justify-content-center" style={{ width: '52px', height: '52px' }}>
-                <i className="ti ti-building fs-26"></i>
+        /* Single Noticeable Hostel Container */
+        <Card className="border-0 shadow-sm">
+          <div className="bg-light border-bottom p-3 p-md-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+              <div className="text-muted fs-13 fw-semibold mb-1">Assigned Residence</div>
+              <h4 className="fw-bold text-dark mb-2">{hostel.hostel_name || 'School Hostel'}</h4>
+              <div className="d-flex align-items-center flex-wrap gap-2">
+                <Badge bg="primary" className="fs-13 px-3 py-2">
+                  {roomDisplay}
+                </Badge>
+                <Badge bg="success" className="fs-13 px-3 py-2">
+                  Active Resident
+                </Badge>
               </div>
-              <span className="text-muted fs-12 text-uppercase fw-bold">Hostel Building</span>
-              <h5 className="fw-bold text-dark mb-0 mt-1">{hostel.hostel_name || 'Assigned Block'}</h5>
-              <small className="text-muted fs-11 mt-1">{hostel.hostel_type || 'Student Residence'}</small>
+            </div>
+
+            <div className="text-md-end">
+              <div className="text-muted fs-13">Academic Session</div>
+              <span className="fw-bold text-dark fs-16">
+                {hostel.academic_year_name || hostel.academic_year || 'Current'}
+              </span>
             </div>
           </div>
 
-          <div className="col-12 col-md-4">
-            <div className="card border shadow-sm rounded-3 p-4 bg-white text-center h-100">
-              <div className="avatar avatar-lg rounded-circle bg-info-subtle text-info mx-auto mb-3 d-flex align-items-center justify-content-center" style={{ width: '52px', height: '52px' }}>
-                <i className="ti ti-door fs-26"></i>
-              </div>
-              <span className="text-muted fs-12 text-uppercase fw-bold">Assigned Room</span>
-              <h5 className="fw-bold text-dark mb-0 mt-1">Room #{hostel.room_number || hostel.room_no || 'N/A'}</h5>
-              <small className="text-muted fs-11 mt-1">{hostel.room_type || 'Standard Room'}</small>
-            </div>
-          </div>
-
-          <div className="col-12 col-md-4">
-            <div className="card border shadow-sm rounded-3 p-4 bg-white text-center h-100">
-              <div className="avatar avatar-lg rounded-circle bg-success-subtle text-success mx-auto mb-3 d-flex align-items-center justify-content-center" style={{ width: '52px', height: '52px' }}>
-                <i className="ti ti-currency-rupee fs-26"></i>
-              </div>
-              <span className="text-muted fs-12 text-uppercase fw-bold">Monthly Fee</span>
-              <h5 className="fw-bold text-dark mb-0 mt-1">₹{Number(hostel.cost_per_bed || hostel.monthly_fee || 0).toLocaleString('en-IN')}</h5>
-              <small className="text-muted fs-11 mt-1">Per Month Billing</small>
-            </div>
-          </div>
-
-          {/* Warden Information */}
-          <div className="col-12">
-            <div className="card border shadow-sm rounded-3 bg-white">
-              <div className="card-header bg-white border-bottom py-3">
-                <h5 className="card-title mb-0 fw-bold fs-15 text-dark">
-                  <i className="ti ti-user-shield text-primary me-2"></i>Hostel Administration
-                </h5>
-              </div>
-              <div className="card-body p-4">
-                <div className="row g-3">
-                  <div className="col-12 col-md-6">
-                    <div className="p-3 rounded-3 bg-light border">
-                      <span className="text-muted fs-12 d-block">Hostel Warden</span>
-                      <span className="fw-bold text-dark fs-14">{hostel.warden_name || 'Resident Warden'}</span>
-                      <span className="text-muted fs-12 d-block mt-1">
-                        <i className="ti ti-phone me-1"></i>Contact: {hostel.warden_contact || hostel.warden_phone || 'Available at Warden Office'}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="col-12 col-md-6">
-                    <div className="p-3 rounded-3 bg-light border">
-                      <span className="text-muted fs-12 d-block">Hostel Address</span>
-                      <span className="fw-bold text-dark fs-14">{hostel.hostel_address || 'On-Campus Boarding Facility'}</span>
-                      <span className="text-muted fs-12 d-block mt-1">
-                        <i className="ti ti-info-circle me-1"></i>Gate entry timings enforced.
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+          <ListGroup variant="flush">
+            {detailRows.map((row) => (
+              <ListGroup.Item
+                key={row.label}
+                className="py-3 px-3 px-md-4 d-flex align-items-center justify-content-between gap-3"
+              >
+                <span className="text-muted fs-14 fw-semibold">{row.label}</span>
+                {row.badge !== undefined ? (
+                  <Badge bg="light" text="dark" className="fs-13 px-2 py-1">
+                    {row.badge}
+                  </Badge>
+                ) : (
+                  <span className={`fs-14 ${row.bold ? 'fw-semibold text-dark' : 'text-dark'}`}>
+                    {row.value}
+                  </span>
+                )}
+              </ListGroup.Item>
+            ))}
+          </ListGroup>
+        </Card>
       )}
     </div>
   );

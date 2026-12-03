@@ -90,14 +90,21 @@ const NavbarNotificationDropdown = ({
   const handleOpenNotice = (notice) => {
     setIsOpen(false);
     setHasNoticeUnread(false);
-    if (notice?.url) {
+    const supportsViewRoute =
+      noticesPath.startsWith('/admin/') || noticesPath.startsWith('/teacher/');
+    if (notice?.url && notice.url.startsWith('/')) {
       navigate(notice.url);
-    } else if (notice?.type === 'activity' || notice?.category === 'activity') {
+    } else if (
+      (notice?.type === 'activity' || notice?.category === 'activity') &&
+      noticesPath.startsWith('/parent/')
+    ) {
       navigate('/parent/activities');
-    } else if (notice?.id) {
+    } else if (notice?.id && supportsViewRoute) {
       navigate(`${noticesPath}/view/${encodeParam(notice.id)}`);
     } else {
-      navigate(noticesPath);
+      navigate(noticesPath, {
+        state: notice ? { openNotice: notice, openNoticeId: notice.id } : null,
+      });
     }
   };
 

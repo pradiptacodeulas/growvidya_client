@@ -1,11 +1,27 @@
-import React, { useState, useEffect } from 'react';
-import { NavLink, Link, useLocation } from 'react-router-dom';
+import { useState } from 'react';
+import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
+import { Badge } from 'react-bootstrap';
 import { logoutStudent } from '../../store/slices/studentAuthSlice';
 import logoDark from '../../assets/logo_dark.png';
 import logoSmall from '../../assets/logo-small.png';
 import maleUserDefault from '../../assets/male-user.png';
 import { resolveImageUrl } from '../../utils/url.util';
+
+const ACADEMIC_ROUTE_PREFIXES = [
+  '/student/timetable',
+  '/student/routine',
+  '/student/attendance',
+  '/student/results',
+  '/student/exam-results',
+  '/student/result',
+  '/student/syllabus',
+  '/student/my-syllabus',
+  '/student/study-materials',
+  '/student/studymaterial',
+  '/student/assignments',
+  '/student/assignment',
+];
 
 const StudentSidebar = ({
   isCollapsed,
@@ -13,41 +29,30 @@ const StudentSidebar = ({
   onMouseEnter,
   onMouseLeave,
   onToggleSidebar,
-  isMobileMenuOpen,
   onCloseMobileMenu,
 }) => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const location = useLocation();
   const { student } = useSelector((state) => state.studentAuth);
   const messageUnreadCount = useSelector((state) => state.messageNotification?.unreadCount || 0);
 
-  const isAcademicActive =
-    location.pathname.startsWith('/student/syllabus') ||
-    location.pathname.startsWith('/student/my-syllabus') ||
-    location.pathname.startsWith('/student/assignments') ||
-    location.pathname.startsWith('/studentacademic/assignment');
+  const isAcademicActive = ACADEMIC_ROUTE_PREFIXES.some((prefix) =>
+    location.pathname.startsWith(prefix)
+  );
 
-  const [openSubmenu, setOpenSubmenu] = useState(() => ({
-    academic: true,
-  }));
+  const [academicOpen, setAcademicOpen] = useState(true);
+  const isAcademicExpanded = academicOpen || isAcademicActive;
 
-  useEffect(() => {
-    if (isAcademicActive) {
-      setOpenSubmenu((prev) => ({ ...prev, academic: true }));
-    }
-  }, [location.pathname, isAcademicActive]);
-
-  const toggleSubmenu = (key) => {
-    setOpenSubmenu((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
+  const toggleAcademicMenu = () => {
+    setAcademicOpen((prev) => !prev);
   };
 
   const handleLogout = (e) => {
     e.preventDefault();
     if (onCloseMobileMenu) onCloseMobileMenu();
     dispatch(logoutStudent());
+    navigate('/studentaccount/studentlogin', { replace: true });
   };
 
   const showFullLogo = !isCollapsed || isHovered;
@@ -73,7 +78,7 @@ const StudentSidebar = ({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      {/* Sidebar Top Header Element (App Logo & Desktop Hamburger / Mobile Close Button) */}
+      {/* Sidebar Top Header Element */}
       <div className="sidebar-logo d-flex align-items-center justify-content-between ps-3 pe-2">
         <Link to="/student/dashboard" className="d-flex align-items-center text-decoration-none">
           <img
@@ -93,7 +98,7 @@ const StudentSidebar = ({
         {/* Desktop Collapse Toggle Button */}
         <a
           id="toggle_btn"
-          href="#"
+          href="#toggle-sidebar"
           onClick={(e) => {
             e.preventDefault();
             if (onToggleSidebar) onToggleSidebar();
@@ -106,7 +111,7 @@ const StudentSidebar = ({
           <i className="ti ti-menu-deep fs-20 text-dark"></i>
         </a>
 
-        {/* Mobile Close Button (shown on smaller screens < 992px) */}
+        {/* Mobile Close Button */}
         <button
           type="button"
           onClick={(e) => {
@@ -115,9 +120,8 @@ const StudentSidebar = ({
           }}
           className="d-flex d-lg-none btn btn-sm btn-icon btn-light rounded-circle text-dark align-items-center justify-content-center border"
           title="Close Sidebar"
-          style={{ width: '32px', height: '32px' }}
         >
-          <i className="ti ti-x fs-18 text-dark"></i>
+          <i className="ti ti-x text-dark"></i>
         </button>
       </div>
 
@@ -127,29 +131,26 @@ const StudentSidebar = ({
           {/* Student Profile Widget */}
           <ul>
             <li className="text-center">
-              <div
-                className="d-flex align-items-center border bg-white rounded p-2 mb-4 student-sidebar-profile"
+              <Link
+                to="/student/profile"
+                onClick={onCloseMobileMenu}
+                className="d-flex align-items-center border bg-white rounded p-2 mb-4 text-decoration-none student-sidebar-profile"
                 title={`${studentName} (Adm: ${admissionNo})`}
               >
                 <img
                   src={studentPhoto}
-                  className="avatar avatar-md img-fluid rounded-circle flex-shrink-0"
+                  className="avatar avatar-md img-fluid rounded-circle flex-shrink-0 object-fit-cover"
                   alt={studentName}
-                  style={{
-                    width: '40px',
-                    height: '40px',
-                    objectFit: 'cover',
-                  }}
                   onError={(e) => {
                     e.currentTarget.onerror = null;
                     e.currentTarget.src = maleUserDefault;
                   }}
                 />
-                <div className="ms-2 overflow-hidden text-start student-profile-info" style={{ flex: 1, minWidth: 0 }}>
-                  <span className="text-dark fw-bold d-block text-truncate fs-13" style={{ color: '#1e293b' }}>{studentName}</span>
-                  <small className="text-muted d-block fs-11">Adm: {admissionNo}</small>
+                <div className="ms-2 overflow-hidden text-start flex-grow-1">
+                  <span className="text-dark fw-bold d-block text-truncate small">{studentName}</span>
+                  <small className="text-muted d-block">Adm: {admissionNo}</small>
                 </div>
-              </div>
+              </Link>
             </li>
           </ul>
 
@@ -162,22 +163,63 @@ const StudentSidebar = ({
                     className={({ isActive }) => (isActive ? 'active' : '')}
                     onClick={onCloseMobileMenu}
                   >
-                    <i className="ti ti-dashboard"></i><span>Dashboard</span>
+                    <i className="ti ti-dashboard"></i>
+                    <span>Dashboard</span>
                   </NavLink>
                 </li>
 
-                <li className={`submenu ${openSubmenu.academic ? 'active' : ''}`}>
+                <li>
+                  <NavLink
+                    to="/student/profile"
+                    className={({ isActive }) => (isActive ? 'active' : '')}
+                    onClick={onCloseMobileMenu}
+                  >
+                    <i className="ti ti-user-circle"></i>
+                    <span>My Profile</span>
+                  </NavLink>
+                </li>
+
+                <li className={`submenu ${isAcademicExpanded ? 'active' : ''}`}>
                   <a
-                    href="javascript:void(0);"
-                    className={`subdrop ${openSubmenu.academic ? 'active' : ''}`}
+                    href="#academic-menu"
+                    className={`subdrop ${isAcademicExpanded ? 'active' : ''}`}
                     onClick={(e) => {
                       e.preventDefault();
-                      toggleSubmenu('academic');
+                      toggleAcademicMenu();
                     }}
                   >
-                    <i className="ti ti-school"></i><span>Academic</span><span className="menu-arrow"></span>
+                    <i className="ti ti-school"></i>
+                    <span>Academic</span>
+                    <span className="menu-arrow"></span>
                   </a>
-                  <ul style={{ display: openSubmenu.academic ? 'block' : 'none' }}>
+                  <ul className={isAcademicExpanded ? 'd-block' : 'd-none'}>
+                    <li>
+                      <NavLink
+                        to="/student/timetable"
+                        className={({ isActive }) => (isActive ? 'active' : '')}
+                        onClick={onCloseMobileMenu}
+                      >
+                        Class Routine
+                      </NavLink>
+                    </li>
+                    <li>
+                      <NavLink
+                        to="/student/attendance"
+                        className={({ isActive }) => (isActive ? 'active' : '')}
+                        onClick={onCloseMobileMenu}
+                      >
+                        My Attendance
+                      </NavLink>
+                    </li>
+                    <li>
+                      <NavLink
+                        to="/student/results"
+                        className={({ isActive }) => (isActive ? 'active' : '')}
+                        onClick={onCloseMobileMenu}
+                      >
+                        Exam Results
+                      </NavLink>
+                    </li>
                     <li>
                       <NavLink
                         to="/student/syllabus"
@@ -185,6 +227,15 @@ const StudentSidebar = ({
                         onClick={onCloseMobileMenu}
                       >
                         My Syllabus
+                      </NavLink>
+                    </li>
+                    <li>
+                      <NavLink
+                        to="/student/study-materials"
+                        className={({ isActive }) => (isActive ? 'active' : '')}
+                        onClick={onCloseMobileMenu}
+                      >
+                        Study Material
                       </NavLink>
                     </li>
                     <li>
@@ -201,31 +252,45 @@ const StudentSidebar = ({
 
                 <li>
                   <NavLink
-                    to="/student/notices"
-                    className={({ isActive }) => (isActive ? 'active' : '')}
-                    onClick={onCloseMobileMenu}
-                  >
-                    <i className="ti ti-speakerphone"></i><span>Notice Board</span>
-                  </NavLink>
-                </li>
-
-                <li>
-                  <NavLink
-                    to="/student/inventory"
-                    className={({ isActive }) => (isActive ? 'active' : '')}
-                    onClick={onCloseMobileMenu}
-                  >
-                    <i className="ti ti-package"></i><span>Academic Kits &amp; Dues</span>
-                  </NavLink>
-                </li>
-
-                <li>
-                  <NavLink
                     to="/student/library"
                     className={({ isActive }) => (isActive ? 'active' : '')}
                     onClick={onCloseMobileMenu}
                   >
-                    <i className="ti ti-books"></i><span>Library &amp; Borrowed Books</span>
+                    <i className="ti ti-books"></i>
+                    <span>Library</span>
+                  </NavLink>
+                </li>
+
+                <li>
+                  <NavLink
+                    to="/student/transport"
+                    className={({ isActive }) => (isActive ? 'active' : '')}
+                    onClick={onCloseMobileMenu}
+                  >
+                    <i className="ti ti-bus"></i>
+                    <span>Transport</span>
+                  </NavLink>
+                </li>
+
+                <li>
+                  <NavLink
+                    to="/student/hostel"
+                    className={({ isActive }) => (isActive ? 'active' : '')}
+                    onClick={onCloseMobileMenu}
+                  >
+                    <i className="ti ti-building-community"></i>
+                    <span>Hostel</span>
+                  </NavLink>
+                </li>
+
+                <li>
+                  <NavLink
+                    to="/student/notices"
+                    className={({ isActive }) => (isActive ? 'active' : '')}
+                    onClick={onCloseMobileMenu}
+                  >
+                    <i className="ti ti-speakerphone"></i>
+                    <span>Notice Board</span>
                   </NavLink>
                 </li>
 
@@ -235,7 +300,8 @@ const StudentSidebar = ({
                     className={({ isActive }) => (isActive ? 'active' : '')}
                     onClick={onCloseMobileMenu}
                   >
-                    <i className="ti ti-calendar-event"></i><span>Holidays</span>
+                    <i className="ti ti-calendar-event"></i>
+                    <span>Holidays</span>
                   </NavLink>
                 </li>
 
@@ -243,35 +309,21 @@ const StudentSidebar = ({
                   <NavLink
                     to="/student/messages"
                     className={({ isActive }) =>
-                      isActive ? 'active d-flex align-items-center position-relative' : 'd-flex align-items-center position-relative'
+                      isActive ? 'active position-relative' : 'position-relative'
                     }
                     onClick={onCloseMobileMenu}
                   >
-                    <i className="ti ti-message-dots"></i><span>Message</span>
+                    <i className="ti ti-message-dots"></i>
+                    <span>Messages</span>
                     {messageUnreadCount > 0 && (
-                      <span
-                        className="badge bg-danger text-white fw-bold"
-                        style={{
-                          position: 'absolute',
-                          right: '14px',
-                          top: '50%',
-                          transform: 'translateY(-50%)',
-                          width: '20px',
-                          height: '20px',
-                          minWidth: '20px',
-                          maxWidth: '20px',
-                          borderRadius: '50%',
-                          fontSize: messageUnreadCount > 9 ? '9px' : '10.5px',
-                          padding: 0,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          lineHeight: 1,
-                          flexShrink: 0,
-                        }}
+                      <Badge
+                        as="small"
+                        bg="danger"
+                        pill
+                        className="fs-12 px-2 py-1 position-absolute top-50 end-0 translate-middle-y me-2"
                       >
                         {messageUnreadCount > 99 ? '99+' : messageUnreadCount}
-                      </span>
+                      </Badge>
                     )}
                   </NavLink>
                 </li>
@@ -282,17 +334,15 @@ const StudentSidebar = ({
                     className={({ isActive }) => (isActive ? 'active' : '')}
                     onClick={onCloseMobileMenu}
                   >
-                    <i className="ti ti-lock"></i><span>Change Password</span>
+                    <i className="ti ti-lock"></i>
+                    <span>Change Password</span>
                   </NavLink>
                 </li>
 
                 <li>
-                  <a
-                    href="#logout"
-                    onClick={handleLogout}
-                    className="text-danger"
-                  >
-                    <i className="ti ti-logout text-danger"></i><span>Logout</span>
+                  <a href="#logout" onClick={handleLogout} className="text-danger">
+                    <i className="ti ti-logout text-danger"></i>
+                    <span>Logout</span>
                   </a>
                 </li>
               </ul>

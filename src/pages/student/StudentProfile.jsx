@@ -1,92 +1,136 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
+import { useSearchParams } from 'react-router-dom';
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  ListGroup,
+  Modal,
+  Row,
+  Spinner,
+} from 'react-bootstrap';
+import { toast } from 'react-toastify';
 import { fetchStudentProfileApi, updateStudentProfileApi } from '../../api/studentPortal.api';
 import { updateStudentState } from '../../store/slices/studentAuthSlice';
-import maleUserDefault from '../../assets/male-user.png';
+import Avatar from '../../components/common/Avatar';
 import { resolveImageUrl } from '../../utils/url.util';
-import { toast } from 'react-toastify';
+
+const formatDate = (val) => {
+  if (!val) return 'N/A';
+  const str = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+    const [y, m, d] = str.slice(0, 10).split('-').map(Number);
+    const localDt = new Date(y, m - 1, d);
+    if (!Number.isNaN(localDt.getTime())) {
+      return localDt.toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
+    }
+  }
+  const dt = new Date(val);
+  if (Number.isNaN(dt.getTime())) return str;
+  return dt.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+const formatGenderLabel = (gender, genderName) => {
+  if (genderName && String(genderName).trim()) return String(genderName).trim();
+  const raw = gender !== undefined && gender !== null ? String(gender).trim().toLowerCase() : '';
+  if (raw === '1' || raw === 'male') return 'Male';
+  if (raw === '2' || raw === 'female') return 'Female';
+  if (raw === '3' || raw === 'other' || raw === 'others') return 'Others';
+  return raw || 'N/A';
+};
 
 const StudentProfile = () => {
   const dispatch = useDispatch();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { student: authStudent } = useSelector((state) => state.studentAuth);
 
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Edit Modal State
-  const [showEditModal, setShowEditModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(() => searchParams.get('edit') === '1');
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
     first_name: '',
     last_name: '',
-    gender: '1',
-    date_of_birth: '',
-    blood_group: '',
-    primary_contact_number: '',
-    email_address: '',
-    religion: '',
-    caste: '',
-    category: '',
-    mother_tongue: '',
-    language_known: '',
     picture: '',
   });
   const [imagePreview, setImagePreview] = useState('');
 
-  const loadProfile = async () => {
-    try {
-      setLoading(true);
-      const res = await fetchStudentProfileApi();
-      const data = res?.data?.data || res?.data || null;
-      if (data) {
-        setStudent(data);
-        populateForm(data);
-      }
-    } catch (err) {
-      console.error('Failed to load student profile:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const populateForm = (data) => {
+  const populateForm = useCallback((data) => {
     if (!data) return;
     setFormData({
       first_name: data.first_name || '',
       last_name: data.last_name || '',
-      gender: String(data.gender || '1'),
-      date_of_birth: data.date_of_birth ? data.date_of_birth.substring(0, 10) : '',
-      blood_group: data.blood_group_name || data.blood_group || '',
-      primary_contact_number: data.primary_contact_number || '',
-      email_address: data.email_address || '',
-      religion: data.religion_name || data.religion || '',
-      caste: data.caste || '',
-      category: data.category_name || data.category || '',
-      mother_tongue: data.mother_tongue_name || data.mother_tongue || '',
-      language_known: data.language_known || '',
       picture: '',
     });
     setImagePreview(resolveImageUrl(data.picture) || '');
-  };
-
-  useEffect(() => {
-    loadProfile();
   }, []);
 
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) {
-        toast.error('Image size must be less than 2MB');
-        return;
+  const loadProfile = useCallback(
+    async ({ silent = false } = {}) => {
+      try {
+        setLoading(true);
+        const res = await fetchStudentProfileApi();
+        const data = res?.data?.data ?? res?.data ?? null;
+        if (data) {
+          setStudent(data);
+          populateForm(data);
+        }
+      } catch (err) {
+        if (!silent) {
+          toast.error(err?.message || 'Failed to load student profile.');
+        }
+      } finally {
+        setLoading(false);
       }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result);
-        setFormData((prev) => ({ ...prev, picture: reader.result }));
-      };
-      reader.readAsDataURL(file);
+    },
+    [populateForm]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) loadProfile({ silent: true });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadProfile]);
+
+  const closeEditModal = () => {
+    if (saving) return;
+    setShowEditModal(false);
+    if (searchParams.get('edit')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('edit');
+      setSearchParams(next, { replace: true });
     }
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Image size must be less than 2MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setImagePreview(reader.result);
+      setFormData((prev) => ({ ...prev, picture: reader.result }));
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSaveProfile = async (e) => {
@@ -98,359 +142,384 @@ const StudentProfile = () => {
 
     try {
       setSaving(true);
-      const {
-        primary_contact_number,
-        email_address,
-        blood_group,
-        mother_tongue,
-        ...updatePayload
-      } = formData;
-      const res = await updateStudentProfileApi(updatePayload);
+      // Date of Birth & Gender are locked — students may only edit Name and Profile Picture
+      const payload = {
+        first_name: formData.first_name.trim(),
+        last_name: formData.last_name.trim(),
+      };
+      if (formData.picture) {
+        payload.picture = formData.picture;
+      }
+
+      const res = await updateStudentProfileApi(payload);
       if (res?.data?.success) {
-        toast.success('Profile updated successfully!');
-        setShowEditModal(false);
-        const updatedStudent = res.data.data || { ...student, ...updatePayload };
+        toast.success('Profile updated successfully.');
+        closeEditModal();
+        const updatedStudent = res.data.data || { ...student, ...payload };
         setStudent(updatedStudent);
         dispatch(updateStudentState(updatedStudent));
       } else {
         toast.error(res?.data?.message || 'Failed to update profile.');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to save changes.');
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save changes.');
     } finally {
       setSaving(false);
     }
   };
 
   const activeStudent = student || authStudent;
-  const studentPhoto = resolveImageUrl(activeStudent?.picture) || maleUserDefault;
   const fullName =
     activeStudent?.full_name ||
     `${activeStudent?.first_name || ''} ${activeStudent?.last_name || ''}`.trim() ||
     'Student';
 
+  const guardiansList = Array.isArray(activeStudent?.guardians)
+    ? activeStudent.guardians
+    : Array.isArray(activeStudent?.parents)
+    ? activeStudent.parents
+    : activeStudent?.guardian
+    ? [activeStudent.guardian]
+    : activeStudent?.parent
+    ? [activeStudent.parent]
+    : [];
+
+  const formattedAddress =
+    activeStudent?.address_info?.formatted_address ||
+    activeStudent?.address?.current_address ||
+    activeStudent?.current_address?.formatted_address ||
+    (typeof activeStudent?.current_address === 'string' ? activeStudent.current_address : '') ||
+    '';
+
+  const personalRows = [
+    { label: 'Full Name', value: fullName, bold: true },
+    {
+      label: 'Gender',
+      value: formatGenderLabel(activeStudent?.gender, activeStudent?.gender_name),
+    },
+    { label: 'Date of Birth', value: formatDate(activeStudent?.date_of_birth) },
+    {
+      label: 'Blood Group',
+      badge: activeStudent?.blood_group_name || activeStudent?.blood_group || 'N/A',
+    },
+    { label: 'Admission Date', value: formatDate(activeStudent?.admission_date) },
+    {
+      label: 'Religion / Category',
+      value: `${activeStudent?.religion_name || activeStudent?.religion || 'N/A'} / ${
+        activeStudent?.category_name || activeStudent?.category || 'General'
+      }`,
+    },
+    {
+      label: 'Mother Tongue',
+      value: activeStudent?.mother_tongue_name || activeStudent?.mother_tongue || 'N/A',
+    },
+    { label: 'Languages Known', value: activeStudent?.language_known || 'N/A' },
+  ];
+
   return (
-    <div className="content content-two">
-      {/* Student Profile Banner (Clean Light Theme) */}
-      <div className="card border shadow-sm mb-4 bg-white rounded-3">
-        <div className="card-body p-4">
-          <div className="d-md-flex align-items-center justify-content-between">
-            <div className="d-flex align-items-center mb-3 mb-md-0">
-              <div
-                className="avatar avatar-xxl rounded-circle border border-3 border-primary-subtle flex-shrink-0 me-3 shadow-sm"
-                style={{ width: '72px', height: '72px', overflow: 'hidden' }}
-              >
-                <img
-                  src={studentPhoto}
-                  alt={fullName}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = maleUserDefault;
-                  }}
-                />
-              </div>
-              <div>
-                <span className="badge bg-primary-subtle text-primary mb-1 fs-12 border">
-                  Student Profile
-                </span>
-                <h3 className="card-title mb-1 fw-bold text-dark">{fullName}</h3>
-                <p className="card-text text-muted fs-13 mb-0">
-                  <span className="me-3">
-                    <strong className="text-dark">Class:</strong> {activeStudent?.class_name || 'N/A'}{' '}
-                    {activeStudent?.section_name ? `(${activeStudent.section_name})` : ''}
-                  </span>
-                  <span className="me-3">
-                    <strong className="text-dark">Roll No:</strong> #{activeStudent?.roll_number || 'N/A'}
-                  </span>
-                  <span>
-                    <strong className="text-dark">Admission No:</strong>{' '}
-                    {activeStudent?.admission_number || 'N/A'}
-                  </span>
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm rounded-pill px-3 shadow-sm d-flex align-items-center gap-1"
-              onClick={() => {
-                populateForm(activeStudent);
-                setShowEditModal(true);
-              }}
-            >
-              <i className="ti ti-edit fs-15"></i>
-              <span>Edit Profile</span>
-            </button>
-          </div>
+    <div className="content">
+      {/* Page Header */}
+      <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
+        <div>
+          <h3 className="page-title mb-1 fw-bold">My Profile</h3>
+          <p className="text-muted fs-14 mb-0">
+            Review your academic identity, personal details, guardian contact, and address.
+          </p>
+        </div>
+        <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            onClick={() => loadProfile()}
+            disabled={loading}
+          >
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-1" />
+            ) : (
+              <i className="ti ti-refresh me-1"></i>
+            )}
+            Refresh
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              populateForm(activeStudent);
+              setShowEditModal(true);
+            }}
+            disabled={loading}
+          >
+            Edit Profile
+          </Button>
         </div>
       </div>
 
+      {/* Identity Summary Card */}
+      <Card className="border-0 shadow-sm mb-4">
+        <Card.Body className="d-md-flex align-items-center justify-content-between gap-3">
+          <div className="d-flex align-items-center gap-3">
+            <Avatar
+              src={resolveImageUrl(activeStudent?.picture)}
+              name={fullName}
+              size={64}
+              rounded
+            />
+            <div>
+              <h4 className="fw-bold text-dark mb-1">{fullName}</h4>
+              <div className="d-flex align-items-center flex-wrap gap-2 fs-14 text-muted">
+                <span>
+                  Class:{' '}
+                  <strong className="text-dark">
+                    {activeStudent?.class_name || 'N/A'}
+                    {activeStudent?.section_name ? ` (${activeStudent.section_name})` : ''}
+                  </strong>
+                </span>
+                <span>&middot;</span>
+                <span>
+                  Roll No: <strong className="text-dark">{activeStudent?.roll_number || 'N/A'}</strong>
+                </span>
+                <span>&middot;</span>
+                <span>
+                  Adm No:{' '}
+                  <strong className="text-dark">{activeStudent?.admission_number || 'N/A'}</strong>
+                </span>
+              </div>
+            </div>
+          </div>
+          {activeStudent?.academic_year_name && (
+            <div className="mt-2 mt-md-0">
+              <Badge bg="primary" className="fs-13 px-3 py-2">
+                Session: {activeStudent.academic_year_name}
+              </Badge>
+            </div>
+          )}
+        </Card.Body>
+      </Card>
+
       {loading ? (
-        <div className="text-center py-5 text-muted">
-          <div className="spinner-border text-primary me-2"></div>
-          Loading student profile...
-        </div>
+        <Card className="border-0 shadow-sm">
+          <Card.Body className="text-center py-5 text-muted fs-14">
+            <Spinner animation="border" size="sm" className="me-2 text-primary" />
+            Loading profile details...
+          </Card.Body>
+        </Card>
       ) : (
-        <div className="row g-4">
-          {/* Basic & Academic Information */}
-          <div className="col-12 col-lg-6">
-            <div className="card border shadow-sm rounded-3 h-100">
-              <div className="card-header bg-white border-bottom py-3">
-                <h5 className="card-title mb-0 fw-bold fs-15 text-dark d-flex align-items-center gap-2">
-                  <i className="ti ti-id-badge-2 text-primary fs-18"></i>
-                  Academic & Personal Information
-                </h5>
-              </div>
-              <div className="card-body p-4">
-                <div className="row g-3">
-                  <div className="col-6">
-                    <span className="text-muted fs-12 d-block">First Name</span>
-                    <span className="fw-semibold text-dark fs-13">{activeStudent?.first_name || 'N/A'}</span>
-                  </div>
-                  <div className="col-6">
-                    <span className="text-muted fs-12 d-block">Last Name</span>
-                    <span className="fw-semibold text-dark fs-13">{activeStudent?.last_name || 'N/A'}</span>
-                  </div>
-                  <div className="col-6">
-                    <span className="text-muted fs-12 d-block">Gender</span>
-                    <span className="fw-semibold text-dark fs-13">{activeStudent?.gender_name || activeStudent?.gender || 'N/A'}</span>
-                  </div>
-                  <div className="col-6">
-                    <span className="text-muted fs-12 d-block">Date of Birth</span>
-                    <span className="fw-semibold text-dark fs-13">
-                      {activeStudent?.date_of_birth ? new Date(activeStudent.date_of_birth).toLocaleDateString() : 'N/A'}
-                    </span>
-                  </div>
-                  <div className="col-6">
-                    <span className="text-muted fs-12 d-block">Blood Group</span>
-                    <span className="badge bg-danger-subtle text-danger fs-12 fw-semibold">
-                      {activeStudent?.blood_group_name || activeStudent?.blood_group || 'N/A'}
-                    </span>
-                  </div>
-                  <div className="col-6">
-                    <span className="text-muted fs-12 d-block">Admission Date</span>
-                    <span className="fw-semibold text-dark fs-13">
-                      {activeStudent?.admission_date ? new Date(activeStudent.admission_date).toLocaleDateString() : 'N/A'}
-                    </span>
-                  </div>
-                  <div className="col-6">
-                    <span className="text-muted fs-12 d-block">Religion</span>
-                    <span className="fw-semibold text-dark fs-13">{activeStudent?.religion_name || activeStudent?.religion || 'N/A'}</span>
-                  </div>
-                  <div className="col-6">
-                    <span className="text-muted fs-12 d-block">Category</span>
-                    <span className="fw-semibold text-dark fs-13">{activeStudent?.category_name || activeStudent?.category || 'General'}</span>
-                  </div>
-                  <div className="col-6">
-                    <span className="text-muted fs-12 d-block">Mother Tongue</span>
-                    <span className="fw-semibold text-dark fs-13">
-                      {activeStudent?.mother_tongue_name || activeStudent?.mother_tongue || 'N/A'}
-                    </span>
-                  </div>
-                  <div className="col-6">
-                    <span className="text-muted fs-12 d-block">Languages Known</span>
-                    <span className="fw-semibold text-dark fs-13">{activeStudent?.language_known || 'N/A'}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Contact & Parent Information */}
-          <div className="col-12 col-lg-6">
-            <div className="card border shadow-sm rounded-3 h-100">
-              <div className="card-header bg-white border-bottom py-3">
-                <h5 className="card-title mb-0 fw-bold fs-15 text-dark d-flex align-items-center gap-2">
-                  <i className="ti ti-address-book text-primary fs-18"></i>
-                  Contact & Parent Details
-                </h5>
-              </div>
-              <div className="card-body p-4">
-                <div className="row g-3">
-                  <div className="col-12">
-                    <span className="text-muted fs-12 d-block">Primary Contact Number</span>
-                    <span className="fw-semibold text-dark fs-13">
-                      <i className="ti ti-phone text-muted me-1"></i>
-                      {activeStudent?.primary_contact_number || 'N/A'}
-                    </span>
-                  </div>
-                  <div className="col-12">
-                    <span className="text-muted fs-12 d-block">Email Address</span>
-                    <span className="fw-semibold text-dark fs-13">
-                      <i className="ti ti-mail text-muted me-1"></i>
-                      {activeStudent?.email_address || 'N/A'}
-                    </span>
-                  </div>
-                  <div className="col-12 border-top pt-3">
-                    <h6 className="fw-bold text-dark fs-13 mb-2">
-                      <i className="ti ti-users me-1 text-primary"></i>Linked Parent / Guardian
-                    </h6>
-                    {activeStudent?.parent ? (
-                      <div className="p-3 bg-light rounded-3 border">
-                        <span className="d-block fw-bold text-dark fs-13">
-                          {activeStudent.parent.first_name} {activeStudent.parent.last_name || ''} ({activeStudent.parent.relation || 'Parent'})
-                        </span>
-                        <small className="text-muted d-block mt-1">
-                          Phone: {activeStudent.parent.phone || 'N/A'} | Email: {activeStudent.parent.email || 'N/A'}
-                        </small>
-                      </div>
+        <Row className="g-3">
+          {/* Personal & Academic Details (ListGroup flush = zero trailing border on last item) */}
+          <Col lg={6}>
+            <Card className="border-0 shadow-sm h-100 mb-0">
+              <Card.Header className="bg-white border-bottom py-3">
+                <h5 className="card-title mb-0 fw-bold">Personal &amp; Academic Details</h5>
+              </Card.Header>
+              <ListGroup variant="flush">
+                {personalRows.map((row) => (
+                  <ListGroup.Item
+                    key={row.label}
+                    className="py-3 px-3 d-flex align-items-center justify-content-between gap-3"
+                  >
+                    <span className="text-muted fs-14 fw-semibold">{row.label}</span>
+                    {row.badge ? (
+                      <Badge bg="danger" className="fs-13 px-3 py-2">
+                        {row.badge}
+                      </Badge>
                     ) : (
-                      <p className="text-muted fs-12 mb-0">Parent details recorded on institutional file.</p>
-                    )}
-                  </div>
-                  <div className="col-12 border-top pt-3">
-                    <h6 className="fw-bold text-dark fs-13 mb-1">
-                      <i className="ti ti-map-pin me-1 text-primary"></i>Residential Address
-                    </h6>
-                    <p className="text-muted fs-13 mb-0">
-                      {activeStudent?.address?.current_address || activeStudent?.current_address || 'Address provided upon admission.'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Edit Profile Modal */}
-      {showEditModal && (
-        <div className="modal fade show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1060 }}>
-          <div className="modal-dialog modal-dialog-centered modal-lg">
-            <div className="modal-content border-0 shadow-lg rounded-4">
-              <div className="modal-header border-bottom py-3">
-                <h5 className="modal-title fw-bold text-dark fs-16">
-                  <i className="ti ti-edit text-primary me-2"></i>Edit My Profile
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setShowEditModal(false)}
-                  disabled={saving}
-                ></button>
-              </div>
-              <form onSubmit={handleSaveProfile}>
-                <div className="modal-body p-4" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
-                  {/* Photo Upload Section */}
-                  <div className="d-flex align-items-center gap-3 mb-4 p-3 bg-light rounded-3 border">
-                    <div
-                      className="avatar avatar-xl rounded-circle border overflow-hidden flex-shrink-0 bg-white shadow-sm"
-                      style={{ width: '64px', height: '64px' }}
-                    >
-                      <img
-                        src={imagePreview || studentPhoto}
-                        alt="Preview"
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
-                    </div>
-                    <div>
-                      <label className="form-label fs-13 fw-bold mb-1 text-dark">Profile Picture</label>
-                      <input
-                        type="file"
-                        className="form-control form-control-sm"
-                        accept="image/*"
-                        onChange={handleImageChange}
-                      />
-                      <small className="text-muted fs-11">JPG, PNG or WEBP (Max 2MB)</small>
-                    </div>
-                  </div>
-
-                  <div className="row g-3">
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label fs-13 fw-semibold text-dark">
-                        First Name <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        value={formData.first_name}
-                        onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label fs-13 fw-semibold text-dark">Last Name</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        value={formData.last_name}
-                        onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
-                      />
-                    </div>
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label fs-13 fw-semibold text-dark">Gender</label>
-                      <select
-                        className="form-select"
-                        value={formData.gender}
-                        onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+                      <span
+                        className={`text-end fs-14 ${
+                          row.bold ? 'fw-semibold text-dark' : 'text-dark'
+                        }`}
                       >
-                        <option value="1">Male</option>
-                        <option value="2">Female</option>
-                        <option value="3">Others</option>
-                      </select>
-                    </div>
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label fs-13 fw-semibold text-dark">Date of Birth</label>
-                      <input
-                        type="date"
-                        className="form-control"
-                        value={formData.date_of_birth}
-                        onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
-                      />
-                    </div>
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label fs-13 fw-semibold text-dark">Primary Phone</label>
-                      <input
-                        type="text"
-                        className="form-control bg-light text-muted"
-                        value={formData.primary_contact_number}
-                        readOnly
-                        disabled
-                        style={{ cursor: 'not-allowed' }}
-                      />
-                    </div>
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label fs-13 fw-semibold text-dark">Email Address</label>
-                      <input
-                        type="email"
-                        className="form-control bg-light text-muted"
-                        value={formData.email_address}
-                        readOnly
-                        disabled
-                        style={{ cursor: 'not-allowed' }}
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div className="modal-footer border-top py-3 bg-light rounded-bottom-4">
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary btn-sm rounded-pill px-3"
-                    onClick={() => setShowEditModal(false)}
-                    disabled={saving}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-sm rounded-pill px-4 shadow-sm"
-                    disabled={saving}
-                  >
-                    {saving ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-2"></span>
-                        Saving Changes...
-                      </>
-                    ) : (
-                      'Save Changes'
+                        {row.value}
+                      </span>
                     )}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
+                  </ListGroup.Item>
+                ))}
+              </ListGroup>
+            </Card>
+          </Col>
+
+          {/* Contact, Guardian & Address */}
+          <Col lg={6}>
+            <Card className="border-0 shadow-sm h-100 mb-0">
+              <Card.Header className="bg-white border-bottom py-3">
+                <h5 className="card-title mb-0 fw-bold">Contact, Guardian &amp; Address Details</h5>
+              </Card.Header>
+              <ListGroup variant="flush">
+                <ListGroup.Item className="py-3 px-3">
+                  <Row className="g-3">
+                    <Col sm={6}>
+                      <div className="text-muted fs-13 mb-1">Primary Contact Number</div>
+                      <span className="fw-semibold text-dark fs-14">
+                        {activeStudent?.primary_contact_number || 'N/A'}
+                      </span>
+                    </Col>
+                    <Col sm={6}>
+                      <div className="text-muted fs-13 mb-1">Email Address</div>
+                      <span className="fw-semibold text-dark fs-14 text-break">
+                        {activeStudent?.email_address || 'N/A'}
+                      </span>
+                    </Col>
+                  </Row>
+                </ListGroup.Item>
+
+                <ListGroup.Item className="py-3 px-3">
+                  <h6 className="fw-bold text-dark mb-2">Guardian</h6>
+                  {guardiansList.length > 0 ? (
+                    <div className="d-flex flex-column gap-2">
+                      {guardiansList.map((g, idx) => (
+                        <div key={g.id || idx} className="p-3 bg-white rounded border">
+                          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                            <span className="fw-semibold text-dark fs-15">
+                              {g.full_name ||
+                                `${g.first_name || ''} ${g.last_name || ''}`.trim() ||
+                                'Guardian'}
+                            </span>
+                            <div className="d-flex align-items-center gap-1">
+                              <Badge bg="primary" className="fs-12 px-2 py-1">
+                                {g.relation || 'Guardian'}
+                              </Badge>
+                              {g.is_guardian && guardiansList.length > 1 && (
+                                <Badge bg="info" className="fs-12 px-2 py-1">
+                                  Primary
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                          {g.occupation && (
+                            <div className="fs-13 text-muted mb-1">Occupation: {g.occupation}</div>
+                          )}
+                          <div className="d-flex flex-wrap gap-3 fs-13 text-muted">
+                            <span>Phone: {g.phone || 'N/A'}</span>
+                            <span className="text-break">Email: {g.email || 'N/A'}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-muted fs-14 mb-0">No guardian contact linked yet.</p>
+                  )}
+                </ListGroup.Item>
+
+                <ListGroup.Item className="py-3 px-3">
+                  <h6 className="fw-bold text-dark mb-1">Address</h6>
+                  <p className="text-muted fs-14 mb-0">
+                    {formattedAddress || 'No address recorded.'}
+                  </p>
+                </ListGroup.Item>
+              </ListGroup>
+            </Card>
+          </Col>
+        </Row>
       )}
+
+      {/* Edit Profile Modal (DOB & Gender strictly locked) */}
+      <Modal show={showEditModal} onHide={closeEditModal} centered size="lg">
+        <Modal.Header closeButton={!saving}>
+          <Modal.Title className="fw-bold h5">Edit My Profile</Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleSaveProfile}>
+          <Modal.Body>
+            <div className="d-flex align-items-center gap-3 mb-3 p-3 bg-light rounded border">
+              <Avatar
+                src={imagePreview || resolveImageUrl(activeStudent?.picture)}
+                name={fullName}
+                size={56}
+                rounded
+              />
+              <div className="flex-grow-1">
+                <Form.Label className="fs-13 fw-semibold mb-1">Profile Picture</Form.Label>
+                <Form.Control
+                  type="file"
+                  size="sm"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                />
+                <Form.Text className="text-muted">JPG, PNG, or WEBP (Max 2MB)</Form.Text>
+              </div>
+            </div>
+
+            <Row className="g-3">
+              <Col sm={6}>
+                <Form.Group>
+                  <Form.Label className="fs-13 fw-semibold">
+                    First Name <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    value={formData.first_name}
+                    onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+              <Col sm={6}>
+                <Form.Group>
+                  <Form.Label className="fs-13 fw-semibold">Last Name</Form.Label>
+                  <Form.Control
+                    type="text"
+                    value={formData.last_name}
+                    onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
+                  />
+                </Form.Group>
+              </Col>
+              <Col sm={6}>
+                <Form.Group>
+                  <Form.Label className="fs-13 fw-semibold">Gender</Form.Label>
+                  <Form.Control
+                    type="text"
+                    value={formatGenderLabel(activeStudent?.gender, activeStudent?.gender_name)}
+                    readOnly
+                    disabled
+                  />
+                </Form.Group>
+              </Col>
+              <Col sm={6}>
+                <Form.Group>
+                  <Form.Label className="fs-13 fw-semibold">Date of Birth</Form.Label>
+                  <Form.Control
+                    type="text"
+                    value={formatDate(activeStudent?.date_of_birth)}
+                    readOnly
+                    disabled
+                  />
+                </Form.Group>
+              </Col>
+              <Col sm={6}>
+                <Form.Group>
+                  <Form.Label className="fs-13 fw-semibold">Primary Phone</Form.Label>
+                  <Form.Control
+                    type="text"
+                    value={activeStudent?.primary_contact_number || ''}
+                    readOnly
+                    disabled
+                  />
+                </Form.Group>
+              </Col>
+              <Col sm={6}>
+                <Form.Group>
+                  <Form.Label className="fs-13 fw-semibold">Email Address</Form.Label>
+                  <Form.Control
+                    type="email"
+                    value={activeStudent?.email_address || ''}
+                    readOnly
+                    disabled
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+            <Form.Text className="text-muted d-block mt-3">
+              Date of birth, gender, phone, and email are school-managed fields. Contact your school office for corrections.
+            </Form.Text>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="outline-secondary" size="sm" onClick={closeEditModal} disabled={saving}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" size="sm" disabled={saving}>
+              {saving ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </div>
   );
 };

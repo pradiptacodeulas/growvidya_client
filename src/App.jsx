@@ -1,5 +1,5 @@
 import { useEffect, Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { Provider, useDispatch } from 'react-redux';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -23,6 +23,18 @@ import { studentRoutes } from './routes/student.routes';
 import { legacyRedirectRoutes } from './routes/legacyRedirects.routes';
 
 const NotFound = lazy(() => import('./pages/NotFound'));
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [pathname]);
+
+  return null;
+}
 
 function AppContent() {
   const dispatch = useDispatch();
@@ -78,6 +90,7 @@ function AppContent() {
 
   return (
     <Router>
+      <ScrollToTop />
       <SubscriptionProvider>
         <Suspense fallback={<LoadingScreen />}>
           <Routes>

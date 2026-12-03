@@ -19,7 +19,16 @@ const StudentLayout = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    setIsMobileMenuOpen(false);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) setIsMobileMenuOpen(false);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [location.pathname]);
 
   const toggleSidebar = () => {

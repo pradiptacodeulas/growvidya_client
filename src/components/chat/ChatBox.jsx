@@ -15,6 +15,7 @@ import {
   ArrowLeft,
   Users,
   Shield,
+  Briefcase,
   GraduationCap,
   HeartHandshake,
   Download,
@@ -81,20 +82,42 @@ const formatMessageTime = (dateString) => {
 };
 
 /**
- * Get role badge styling and label
+ * Check if a staff display role represents a true administrative role
  */
-const getRoleBadge = (role) => {
-  switch (String(role).toLowerCase()) {
-    case 'admin':
-      return { label: 'Admin', bg: '#fef2f2', text: '#dc2626', border: '#fecaca', icon: Shield };
+const isAdminDisplayRole = (label, adminType) => {
+  if (Number(adminType) === 1) return true;
+  const text = String(label || '').trim();
+  if (!text) return true;
+  return /\b(super\s*admin|admin|administrator|principal|branch\s*head|director)\b/i.test(text);
+};
+
+/**
+ * Get role badge styling and label dynamically from the contact's database role_name
+ */
+const getRoleBadge = (contactOrRole) => {
+  const isObj = contactOrRole && typeof contactOrRole === 'object';
+  const role = String(isObj ? contactOrRole.role : contactOrRole || '').toLowerCase();
+  const dynamicRoleName = isObj
+    ? String(contactOrRole.role_name || contactOrRole.designation || '').trim()
+    : '';
+  const adminType = isObj ? contactOrRole.admin_type : null;
+
+  switch (role) {
+    case 'admin': {
+      const label = dynamicRoleName || 'Admin';
+      if (isAdminDisplayRole(label, adminType)) {
+        return { label, bg: '#fef2f2', text: '#dc2626', border: '#fecaca', icon: Shield };
+      }
+      return { label, bg: '#fffbeb', text: '#b45309', border: '#fde68a', icon: Briefcase };
+    }
     case 'teacher':
-      return { label: 'Teacher', bg: '#eff6ff', text: '#2563eb', border: '#bfdbfe', icon: GraduationCap };
+      return { label: dynamicRoleName || 'Teacher', bg: '#eff6ff', text: '#2563eb', border: '#bfdbfe', icon: GraduationCap };
     case 'parent':
-      return { label: 'Parent', bg: '#fdf2f8', text: '#db2777', border: '#fbcfe8', icon: HeartHandshake };
+      return { label: dynamicRoleName || 'Parent', bg: '#fdf2f8', text: '#db2777', border: '#fbcfe8', icon: HeartHandshake };
     case 'student':
-      return { label: 'Student', bg: '#f0fdf4', text: '#16a34a', border: '#bbf7d0', icon: Users };
+      return { label: dynamicRoleName || 'Student', bg: '#f0fdf4', text: '#16a34a', border: '#bbf7d0', icon: Users };
     default:
-      return { label: role, bg: '#f3f4f6', text: '#4b5563', border: '#e5e7eb', icon: Users };
+      return { label: dynamicRoleName || role || 'Staff', bg: '#f3f4f6', text: '#4b5563', border: '#e5e7eb', icon: Users };
   }
 };
 
@@ -747,7 +770,20 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
         const matchCode = (c.code || '').toLowerCase().includes(q);
         const matchChild = (c.child_name || '').toLowerCase().includes(q);
         const matchClass = (c.class_name || '').toLowerCase().includes(q);
-        return matchName || matchEmail || matchPhone || matchCode || matchChild || matchClass;
+        const matchRoleName = (c.role_name || '').toLowerCase().includes(q);
+        const matchDesignation = (c.designation || '').toLowerCase().includes(q);
+        const matchSubject = (c.subject_name || '').toLowerCase().includes(q);
+        return (
+          matchName ||
+          matchEmail ||
+          matchPhone ||
+          matchCode ||
+          matchChild ||
+          matchClass ||
+          matchRoleName ||
+          matchDesignation ||
+          matchSubject
+        );
       }
       return true;
     });
@@ -904,7 +940,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
               <div className="d-flex gap-1 mt-2 pt-1">
                 {[
                   { key: 'all', label: 'All' },
-                  { key: 'admin', label: 'Admins' },
+                  { key: 'admin', label: 'Staff / Admin' },
                   { key: 'parent', label: 'Parents' },
                   { key: 'student', label: 'Students' },
                 ].map((tab) => (
@@ -965,8 +1001,14 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                     Number(selectedContact.id) === Number(contact.id) &&
                     String(selectedContact.role).toLowerCase() === String(contact.role).toLowerCase();
                   const isOnline = checkContactOnline(contact);
-                  const roleBadge = getRoleBadge(contact.role);
+                  const roleBadge = getRoleBadge(contact);
                   const RoleIcon = roleBadge.icon;
+                  const extraDesignation =
+                    contact.designation &&
+                    String(contact.designation).trim().toLowerCase() !==
+                      String(roleBadge.label || '').trim().toLowerCase()
+                      ? String(contact.designation).trim()
+                      : '';
 
                   return (
                     <button
@@ -1036,6 +1078,11 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                             <RoleIcon size={9} />
                             {roleBadge.label}
                           </span>
+                          {contact.subject_name && (
+                            <span className="fs-10 text-muted text-truncate" style={{ minWidth: 0 }}>
+                              • {contact.subject_name}
+                            </span>
+                          )}
                           {contact.class_name && (
                             <span className="fs-10 text-muted text-truncate" style={{ minWidth: 0 }}>
                               • Cls: {contact.class_name} {contact.section_name ? `(${contact.section_name})` : ''}
@@ -1046,9 +1093,9 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                               • Child: {contact.child_name}
                             </span>
                           )}
-                          {contact.designation && (
+                          {extraDesignation && (
                             <span className="fs-10 text-muted text-truncate" style={{ minWidth: 0 }}>
-                              • {contact.designation}
+                              • {extraDesignation}
                             </span>
                           )}
                         </div>
@@ -1154,7 +1201,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                     <div className="d-flex align-items-center gap-2">
                       <h6 className="mb-0 fw-bold text-dark fs-14">{selectedContact.name}</h6>
                       {(() => {
-                        const b = getRoleBadge(selectedContact.role);
+                        const b = getRoleBadge(selectedContact);
                         const BIcon = b.icon;
                         return (
                           <span
@@ -1172,7 +1219,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                         );
                       })()}
                     </div>
-                    <div className="fs-11 text-muted d-flex align-items-center gap-2 mt-1">
+                    <div className="fs-11 text-muted d-flex align-items-center gap-2 mt-1 flex-wrap">
                       {isTyping ? (
                         <span className="text-primary fw-medium d-inline-flex align-items-center gap-1">
                           <span className="spinner-grow spinner-grow-sm text-primary" style={{ width: '6px', height: '6px' }} />
@@ -1189,12 +1236,23 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                           Offline
                         </span>
                       )}
+                      {selectedContact.subject_name && (
+                        <span>• {selectedContact.subject_name}</span>
+                      )}
                       {selectedContact.class_name && (
-                        <span>• Class {selectedContact.class_name}</span>
+                        <span>
+                          • Class {selectedContact.class_name}
+                          {selectedContact.section_name ? ` (${selectedContact.section_name})` : ''}
+                        </span>
                       )}
                       {selectedContact.child_name && (
                         <span>• Child: {selectedContact.child_name}</span>
                       )}
+                      {selectedContact.designation &&
+                        String(selectedContact.designation).trim().toLowerCase() !==
+                          String(getRoleBadge(selectedContact).label || '').trim().toLowerCase() && (
+                          <span>• {selectedContact.designation}</span>
+                        )}
                     </div>
                   </div>
                 </div>

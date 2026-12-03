@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import { logoutStudent } from '../../store/slices/studentAuthSlice';
 import { fetchStudentNoticesApi } from '../../api/studentPortal.api';
 import maleUserDefault from '../../assets/male-user.png';
 import { resolveImageUrl } from '../../utils/url.util';
-import NavbarNotificationDropdown from '../common/NavbarNotificationDropdown';
+import StudentNotificationDropdown from './StudentNotificationDropdown';
 import logoDark from '../../assets/logo_dark.png';
 
 const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
@@ -32,9 +32,14 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
   useEffect(() => {
     const loadStudentNotices = async () => {
       try {
-        const res = await fetchStudentNoticesApi();
-        const data = res?.data?.data || res?.data || [];
-        setNotifications(Array.isArray(data) ? data : []);
+        const res = await fetchStudentNoticesApi({ page: 1, limit: 6 });
+        const payload = res?.data?.data ?? res?.data ?? [];
+        const list = Array.isArray(payload)
+          ? payload
+          : Array.isArray(payload?.items)
+          ? payload.items
+          : [];
+        setNotifications(list);
       } catch (err) {
         console.error('Failed to load notices for student navbar:', err);
       }
@@ -116,17 +121,13 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
           <div className="me-auto"></div>
 
           <div className="d-flex align-items-center">
-            {/* Notifications Dropdown (Notices & Messages) */}
-            <NavbarNotificationDropdown
-              messagesPath="/student/messages"
-              noticesPath="/student/notices"
-              notices={notifications}
-            />
+            {/* Student Notifications Dropdown (Notices & Messages) */}
+            <StudentNotificationDropdown notices={notifications} />
 
             {/* Fullscreen Button */}
             <div className="pe-1 d-none d-lg-block">
               <a
-                href="#"
+                href="#fullscreen"
                 className="btn btn-outline-light bg-white btn-icon me-1"
                 id="btnFullscreen"
                 onClick={toggleFullscreen}
@@ -139,7 +140,7 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
             {/* User Profile Dropdown */}
             <div className="dropdown ms-1 position-relative" ref={dropdownRef}>
               <a
-                href="javascript:void(0);"
+                href="#profile-menu"
                 className="dropdown-toggle d-flex align-items-center text-decoration-none"
                 data-bs-toggle="dropdown"
                 onClick={(e) => {

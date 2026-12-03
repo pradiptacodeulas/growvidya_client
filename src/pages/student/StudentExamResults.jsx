@@ -1,172 +1,283 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useSelector } from 'react-redux';
+import { Accordion, Badge, Button, Card, Spinner, Table } from 'react-bootstrap';
+import { toast } from 'react-toastify';
 import { fetchStudentExamResultsApi } from '../../api/studentPortal.api';
-import maleUserDefault from '../../assets/male-user.png';
-import { resolveImageUrl } from '../../utils/url.util';
 import NoData from '../../components/common/NoData';
+import StudentPagination from '../../components/student/StudentPagination';
+
+const formatScore = (val) => {
+  if (val === null || val === undefined || val === '') return '-';
+  const num = Number(val);
+  if (Number.isNaN(num)) return String(val);
+  return Number.isInteger(num) ? String(num) : num.toFixed(2);
+};
 
 const StudentExamResults = () => {
-  const { student: authStudent } = useSelector((state) => state.studentAuth);
+  const { student } = useSelector((state) => state.studentAuth);
 
   const [examData, setExamData] = useState([]);
+  const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 10, totalPages: 1 });
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [loading, setLoading] = useState(true);
 
-  const loadResults = async () => {
-    try {
-      setLoading(true);
-      const res = await fetchStudentExamResultsApi();
-      const data = res?.data?.data || res?.data || [];
-      setExamData(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error('Failed to load student exam results:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const loadResults = useCallback(
+    async ({ silent = false } = {}) => {
+      try {
+        setLoading(true);
+        const res = await fetchStudentExamResultsApi({ page, limit });
+        const payload = res?.data?.data ?? res?.data ?? {};
+        if (Array.isArray(payload)) {
+          setExamData(payload);
+          setPagination({ total: payload.length, page: 1, limit, totalPages: 1 });
+        } else {
+          const items = Array.isArray(payload.items) ? payload.items : [];
+          setExamData(items);
+          setPagination(
+            payload.pagination || { total: items.length, page, limit, totalPages: 1 }
+          );
+        }
+      } catch (err) {
+        if (!silent) {
+          toast.error(err?.message || 'Failed to load examination results.');
+        }
+        setExamData([]);
+        setPagination({ total: 0, page: 1, limit, totalPages: 1 });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [page, limit]
+  );
 
   useEffect(() => {
-    loadResults();
-  }, []);
-
-  const student = authStudent;
-  const studentPhoto = resolveImageUrl(student?.picture) || maleUserDefault;
-  const studentName =
-    student?.full_name ||
-    `${student?.first_name || ''} ${student?.last_name || ''}`.trim() ||
-    'Student';
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) loadResults({ silent: true });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadResults]);
 
   return (
-    <div className="content content-two">
-      {/* Student Banner */}
-      <div className="card border shadow-sm mb-4 bg-white rounded-3">
-        <div className="card-body p-4">
-          <div className="d-md-flex align-items-center justify-content-between">
-            <div className="d-flex align-items-center mb-3 mb-md-0">
-              <div
-                className="avatar avatar-xxl rounded-circle border border-3 border-primary-subtle flex-shrink-0 me-3 shadow-sm"
-                style={{ width: '64px', height: '64px', overflow: 'hidden' }}
-              >
-                <img
-                  src={studentPhoto}
-                  alt={studentName}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = maleUserDefault;
-                  }}
-                />
-              </div>
-              <div>
-                <span className="badge bg-primary-subtle text-primary mb-1 fs-12 border">
-                  Academic Performance
-                </span>
-                <h3 className="card-title mb-1 fw-bold text-dark">{studentName}</h3>
-                <p className="card-text text-muted fs-13 mb-0">
-                  Class: <strong className="text-dark">{student?.class_name || 'Class'} {student?.section_name ? `(${student.section_name})` : ''}</strong> | Examination Marksheets & Grades
-                </p>
-              </div>
-            </div>
-          </div>
+    <div className="content">
+      {/* Page Header */}
+      <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
+        <div>
+          <h3 className="page-title mb-1 fw-bold">Examination Results &amp; Marksheets</h3>
+          <p className="text-muted fs-14 mb-0">
+            Review your published exam marksheets, subject-wise marks breakdown, overall percentage, and grades.
+          </p>
+        </div>
+        <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
+          <Badge bg="primary" className="fs-13 px-3 py-2">
+            {pagination.total} Published Exam{pagination.total === 1 ? '' : 's'}
+          </Badge>
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            onClick={() => loadResults()}
+            disabled={loading}
+          >
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-1" />
+            ) : (
+              <i className="ti ti-refresh me-1"></i>
+            )}
+            Refresh
+          </Button>
         </div>
       </div>
 
-      {loading ? (
-        <div className="text-center py-5 text-muted">
-          <div className="spinner-border spinner-border-sm text-primary me-2"></div>
-          Loading examination results...
-        </div>
-      ) : examData.length === 0 ? (
-        <div className="card border shadow-sm rounded-3">
-          <NoData
-            title="No Exam Results Published"
-            message="Exam marksheets will appear here once published by the examination authority."
-            imageHeight={120}
-            py={4}
-          />
-        </div>
-      ) : (
-        <div className="d-flex flex-column gap-4">
-          {examData.map((exam, eIdx) => {
-            const subjects = exam.subjects || exam.marks || [];
-            return (
-              <div key={`exam-${exam.id || eIdx}-${eIdx}`} className="card border shadow-sm rounded-3">
-                <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-                  <div>
-                    <h5 className="card-title mb-1 fw-bold fs-15 text-dark">
-                      <i className="ti ti-certificate text-primary me-2"></i>
-                      {exam.exam_name || exam.name || `Examination ${eIdx + 1}`}
-                    </h5>
-                    <small className="text-muted">
-                      Session: {exam.academic_year || 'Current Year'} | Class: {exam.class_name || student?.class_name}
-                    </small>
-                  </div>
-                  <div className="d-flex align-items-center gap-2">
-                    {exam.percentage && (
-                      <span className="badge bg-primary-subtle text-primary fs-12 px-3 py-1">
-                        Overall: {exam.percentage}%
-                      </span>
-                    )}
-                    {(exam.overallGrade || exam.grade) && (
-                      <span className="badge bg-success-subtle text-success fs-12 px-3 py-1">
-                        Grade: {exam.overallGrade || exam.grade}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="card-body p-0">
-                  <div className="table-responsive">
-                    <table className="table table-hover align-middle mb-0">
-                      <thead className="table-light">
-                        <tr>
-                          <th className="fs-12 text-muted fw-bold ps-4">Subject</th>
-                          <th className="fs-12 text-muted fw-bold text-center">Practical</th>
-                          <th className="fs-12 text-muted fw-bold text-center">Assessment</th>
-                          <th className="fs-12 text-muted fw-bold text-center">Theory</th>
-                          <th className="fs-12 text-muted fw-bold text-center">Max Marks</th>
-                          <th className="fs-12 text-muted fw-bold text-center">Obtained Marks</th>
-                          <th className="fs-12 text-muted fw-bold text-end pe-4">Grade</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {subjects.map((sub, sIdx) => {
-                          const obtainedVal = sub.obtained ?? sub.obtained_marks ?? sub.marks;
-                          return (
-                            <tr key={`sub-${sub.subject_id || sub.id || sIdx}-${sIdx}`}>
-                              <td className="ps-4 fw-semibold text-dark fs-13">
-                                {sub.subject_name || sub.name || `Subject ${sIdx + 1}`}
-                              </td>
-                              <td className="text-center text-primary fw-semibold fs-13">
-                                {sub.practical !== null && sub.practical !== undefined ? sub.practical : '-'}
-                              </td>
-                              <td className="text-center text-primary fw-semibold fs-13">
-                                {sub.assessment !== null && sub.assessment !== undefined ? sub.assessment : '-'}
-                              </td>
-                              <td className="text-center text-primary fw-semibold fs-13">
-                                {sub.theory !== null && sub.theory !== undefined ? sub.theory : '-'}
-                              </td>
-                              <td className="text-center text-muted fs-13">{sub.max_marks || sub.full_marks || '-'}</td>
-                              <td className="text-center fw-bold text-dark fs-13">
-                                <span className={sub.pass_marks && Number(obtainedVal) < Number(sub.pass_marks) ? 'text-danger' : 'text-success'}>
-                                  {obtainedVal ?? 'N/A'}
-                                </span>
-                              </td>
-                              <td className="text-end pe-4">
-                                <span className="badge bg-light text-dark border fs-11">
-                                  {sub.grade_name || sub.grade || '-'}
-                                </span>
-                              </td>
+      {/* Single Results Card with Server Pagination */}
+      <Card className="border-0 shadow-sm">
+        <Card.Header className="bg-white border-bottom py-3">
+          <h5 className="card-title mb-0 fw-bold">Published Examination Marksheets</h5>
+        </Card.Header>
+        <Card.Body>
+          {loading ? (
+            <div className="text-center py-5 text-muted fs-14">
+              <Spinner animation="border" size="sm" className="me-2 text-primary" />
+              Loading examination results...
+            </div>
+          ) : examData.length === 0 ? (
+            <NoData
+              title="No Exam Results Published"
+              message="Examination marksheets will appear here once published by your school."
+              imageHeight={120}
+              py={4}
+            />
+          ) : (
+            <Accordion defaultActiveKey="0">
+              {examData.map((exam, eIdx) => {
+                const subjects = Array.isArray(exam.subjects) ? exam.subjects : [];
+                const dynamicTypes =
+                  Array.isArray(exam.exam_types) && exam.exam_types.length > 0
+                    ? exam.exam_types
+                    : null;
+                const hasPct = exam.percentage !== null && exam.percentage !== undefined;
+                const examClass = exam.class_name || student?.class_name || '-';
+
+                return (
+                  <Accordion.Item
+                    key={exam.exam_result_id || exam.exam_id || eIdx}
+                    eventKey={String(eIdx)}
+                    className={`border rounded overflow-hidden ${
+                      eIdx < examData.length - 1 ? 'mb-3' : 'mb-0'
+                    }`}
+                  >
+                    <Accordion.Header>
+                      <div className="d-flex align-items-center justify-content-between w-100 flex-wrap gap-2 pe-3">
+                        <div>
+                          <span className="fw-bold text-dark fs-15 d-block">
+                            {exam.exam_name || exam.name || `Examination ${eIdx + 1}`}
+                          </span>
+                          <span className="text-muted fs-13">
+                            Session: {exam.academic_year || 'Current Session'} &middot; Class:{' '}
+                            {examClass}
+                          </span>
+                        </div>
+                        <div className="d-flex align-items-center gap-2">
+                          {hasPct && (
+                            <Badge bg="primary" className="fs-13 px-3 py-2">
+                              Overall: {exam.percentage}%
+                            </Badge>
+                          )}
+                          {(exam.overallGrade || exam.grade) && (
+                            <Badge bg="success" className="fs-13 px-3 py-2">
+                              Grade: {exam.overallGrade || exam.grade}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    </Accordion.Header>
+                    <Accordion.Body className="p-0">
+                      <div className="table-responsive">
+                        <Table hover className="align-middle mb-0">
+                          <thead className="table-light">
+                            <tr className="fs-13 text-muted text-uppercase">
+                              <th>Subject</th>
+                              {dynamicTypes ? (
+                                dynamicTypes.map((typeName) => (
+                                  <th key={typeName} className="text-center">
+                                    {typeName}
+                                  </th>
+                                ))
+                              ) : (
+                                <>
+                                  <th className="text-center">Practical</th>
+                                  <th className="text-center">Assessment</th>
+                                  <th className="text-center">Theory</th>
+                                </>
+                              )}
+                              <th className="text-center">Max Marks</th>
+                              <th className="text-center">Obtained</th>
+                              <th className="text-end">Grade</th>
                             </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+                          </thead>
+                          <tbody>
+                            {subjects.length === 0 ? (
+                              <tr>
+                                <td
+                                  colSpan={(dynamicTypes ? dynamicTypes.length : 3) + 4}
+                                  className="text-center py-4 text-muted border-bottom-0 fs-14"
+                                >
+                                  No subject marks recorded for this examination.
+                                </td>
+                              </tr>
+                            ) : (
+                              subjects.map((sub, sIdx) => {
+                                const obtainedVal = sub.obtained ?? sub.obtained_marks ?? sub.marks;
+                                const maxVal = sub.full_marks ?? sub.max_marks;
+                                return (
+                                  <tr key={sub.subject_id || sub.id || sIdx}>
+                                    <td className="fw-semibold text-dark fs-14">
+                                      {sub.subject_name || sub.name || `Subject ${sIdx + 1}`}
+                                    </td>
+                                    {dynamicTypes ? (
+                                      dynamicTypes.map((typeName) => (
+                                        <td key={typeName} className="text-center fs-14">
+                                          {formatScore(sub.marks_by_type?.[typeName])}
+                                        </td>
+                                      ))
+                                    ) : (
+                                      <>
+                                        <td className="text-center fs-14">
+                                          {formatScore(sub.practical)}
+                                        </td>
+                                        <td className="text-center fs-14">
+                                          {formatScore(sub.assessment)}
+                                        </td>
+                                        <td className="text-center fs-14">
+                                          {formatScore(sub.theory)}
+                                        </td>
+                                      </>
+                                    )}
+                                    <td className="text-center fs-14 text-muted">
+                                      {maxVal && Number(maxVal) > 0 ? formatScore(maxVal) : '-'}
+                                    </td>
+                                    <td className="text-center fw-bold text-dark fs-14">
+                                      {formatScore(obtainedVal)}
+                                    </td>
+                                    <td className="text-end">
+                                      <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                                        {sub.grade_name || sub.grade || '-'}
+                                      </Badge>
+                                    </td>
+                                  </tr>
+                                );
+                              })
+                            )}
+                          </tbody>
+                          {subjects.length > 0 && (
+                            <tfoot className="table-light fw-bold">
+                              <tr>
+                                <td
+                                  colSpan={(dynamicTypes ? dynamicTypes.length : 3) + 1}
+                                  className="border-bottom-0"
+                                >
+                                  Grand Total
+                                </td>
+                                <td className="text-center border-bottom-0">
+                                  {exam.totalMarks > 0 ? formatScore(exam.totalMarks) : '-'}
+                                </td>
+                                <td className="text-center text-primary border-bottom-0">
+                                  {formatScore(exam.obtainedMarks)}
+                                </td>
+                                <td className="text-end border-bottom-0">
+                                  {hasPct ? `${exam.percentage}%` : '-'}{' '}
+                                  {exam.overallGrade ? `(${exam.overallGrade})` : ''}
+                                </td>
+                              </tr>
+                            </tfoot>
+                          )}
+                        </Table>
+                      </div>
+                    </Accordion.Body>
+                  </Accordion.Item>
+                );
+              })}
+            </Accordion>
+          )}
+        </Card.Body>
+
+        {pagination.total > 0 && (
+          <Card.Footer className="bg-white border-top py-3">
+            <StudentPagination
+              pagination={pagination}
+              onPageChange={(nextPage) => setPage(nextPage)}
+              onLimitChange={(nextLimit) => {
+                setLimit(nextLimit);
+                setPage(1);
+              }}
+              limitOptions={[5, 10, 25]}
+              disabled={loading}
+            />
+          </Card.Footer>
+        )}
+      </Card>
     </div>
   );
 };

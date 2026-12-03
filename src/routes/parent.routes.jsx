@@ -1,4 +1,4 @@
-import React, { lazy } from 'react';
+import { lazy } from 'react';
 import { Route, Navigate } from 'react-router-dom';
 import ParentProtectedRoute from '../components/common/ParentProtectedRoute';
 import ParentLayout from '../layouts/ParentLayout';
@@ -21,8 +21,8 @@ const HolidayList = lazy(() => import('../pages/admin/announcement/HolidayList')
 const ViewHoliday = lazy(() => import('../pages/admin/announcement/ViewHoliday'));
 const ParentProfile = lazy(() => import('../pages/parent/ParentProfile'));
 const ParentMessages = lazy(() => import('../pages/parent/ParentMessages'));
-const StudentInventory = lazy(() => import('../pages/student/inventory/StudentInventory'));
-const StudentLibrary = lazy(() => import('../pages/student/library/StudentLibrary'));
+const ParentInventory = lazy(() => import('../pages/parent/ParentInventory'));
+const ParentLibrary = lazy(() => import('../pages/parent/ParentLibrary'));
 
 export const parentRoutes = (
   <Route element={<ParentProtectedRoute />}>
@@ -59,8 +59,8 @@ export const parentRoutes = (
       <Route path="profile-settings" element={<ParentProfile />} />
       <Route path="messages" element={<ParentMessages />} />
       <Route path="message" element={<ParentMessages />} />
-      <Route path="inventory" element={<StudentInventory />} />
-      <Route path="library" element={<StudentLibrary />} />
+      <Route path="inventory" element={<ParentInventory />} />
+      <Route path="library" element={<ParentLibrary />} />
     </Route>
   </Route>
 );

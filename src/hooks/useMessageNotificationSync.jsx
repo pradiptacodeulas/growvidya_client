@@ -66,6 +66,8 @@ export const useMessageNotificationSync = () => {
             window.dispatchEvent(new CustomEvent('growvidya:leave_status_updated', { detail: payload.data }));
           } catch (_) {}
         } else if (category === 'activity') {
+          const activePath = typeof window !== 'undefined' ? window.location.pathname || '' : '';
+          if (activePath.startsWith('/student')) return;
           playNotificationChime();
           const msg = payload.body
             ? `${payload.title || 'New Student Activity'}: ${payload.body}`
@@ -191,9 +193,11 @@ export const useMessageNotificationSync = () => {
       } catch (_) {}
     };
 
-    // 8. Socket event handler for real-time student activity logged (when push quota allows)
+    // 8. Socket event handler for real-time student activity logged (Parent Portal only)
     const handleStudentActivityAdded = (activityEvent) => {
       if (!activityEvent) return;
+      const activePath = typeof window !== 'undefined' ? window.location.pathname || '' : '';
+      if (activePath.startsWith('/student')) return;
       playNotificationChime();
 
       const msg =

@@ -1,9 +1,17 @@
 import React, { lazy } from 'react';
-import { Route, Navigate } from 'react-router-dom';
+import { Route, Navigate, useParams } from 'react-router-dom';
 
-const StudentAttemptAssignment = lazy(() => import('../pages/student/StudentAttemptAssignment'));
-const StudentAssignmentViewResult = lazy(() => import('../pages/student/StudentAssignmentViewResult'));
 const ViewMarksheetResult = lazy(() => import('../pages/admin/records/ViewMarksheetResult'));
+
+const LegacyStudentAssignmentAttemptRedirect = () => {
+  const { id } = useParams();
+  return <Navigate to={`/student/assignments/attempt/${id}`} replace />;
+};
+
+const LegacyStudentAssignmentResultRedirect = () => {
+  const { id } = useParams();
+  return <Navigate to={`/student/assignments/result/${id}`} replace />;
+};
 
 export const legacyRedirectRoutes = (
   <>
@@ -253,15 +261,14 @@ export const legacyRedirectRoutes = (
     <Route path="/studentcommon/dashboard" element={<Navigate to="/student/dashboard" replace />} />
     <Route path="/studentcommon/*" element={<Navigate to="/student/dashboard" replace />} />
     <Route path="/studentacademic/assignment" element={<Navigate to="/student/assignments" replace />} />
-    <Route path="/studentacademic/assignment/attempt/:id" element={<StudentAttemptAssignment />} />
-    <Route path="/studentacademic/assignment/viewResult/:id" element={<StudentAssignmentViewResult />} />
+    <Route path="/studentacademic/assignment/attempt/:id" element={<LegacyStudentAssignmentAttemptRedirect />} />
+    <Route path="/studentacademic/assignment/viewResult/:id" element={<LegacyStudentAssignmentResultRedirect />} />
     <Route path="/studentacademic/*" element={<Navigate to="/student/assignments" replace />} />
     <Route path="/studentaccount/changepassword" element={<Navigate to="/student/change-password" replace />} />
     <Route path="/studentprofile" element={<Navigate to="/student/profile" replace />} />
     <Route path="/studenttimetable" element={<Navigate to="/student/timetable" replace />} />
     <Route path="/studentattendance" element={<Navigate to="/student/attendance" replace />} />
     <Route path="/studentresult" element={<Navigate to="/student/results" replace />} />
-    <Route path="/studentfees" element={<Navigate to="/student/fees" replace />} />
 
     {/* Legacy Parent Portal URL Aliases & Redirects */}
     <Route path="/parentcommon/dashboard" element={<Navigate to="/parent/dashboard" replace />} />

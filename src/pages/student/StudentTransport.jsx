@@ -1,171 +1,235 @@
-import { useEffect, useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useEffect, useState, useCallback } from 'react';
+import { Badge, Button, Card, Col, ListGroup, Row, Spinner } from 'react-bootstrap';
+import { toast } from 'react-toastify';
 import { fetchStudentTransportApi } from '../../api/studentPortal.api';
-import maleUserDefault from '../../assets/male-user.png';
-import { resolveImageUrl } from '../../utils/url.util';
+import NoData from '../../components/common/NoData';
 
 const StudentTransport = () => {
-  const { student: authStudent } = useSelector((state) => state.studentAuth);
-
   const [transport, setTransport] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let isMounted = true;
-    const loadTransport = async () => {
-      try {
-        const res = await fetchStudentTransportApi();
-        const data = res?.data?.data || res?.data || null;
-        if (isMounted) {
-          setTransport(data);
-        }
-      } catch (err) {
-        console.error('Failed to load student transport:', err);
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+  const loadTransport = useCallback(async ({ silent = false } = {}) => {
+    try {
+      setLoading(true);
+      const res = await fetchStudentTransportApi();
+      const data = res?.data?.data ?? res?.data ?? null;
+      setTransport(data);
+    } catch (err) {
+      if (!silent) {
+        toast.error(err?.message || 'Failed to load transport details.');
       }
-    };
-
-    loadTransport();
-    return () => {
-      isMounted = false;
-    };
+      setTransport(null);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const student = authStudent;
-  const studentPhoto = resolveImageUrl(student?.picture) || maleUserDefault;
-  const studentName =
-    student?.full_name ||
-    `${student?.first_name || ''} ${student?.last_name || ''}`.trim() ||
-    'Student';
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) loadTransport({ silent: true });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadTransport]);
+
+  const helpers = Array.isArray(transport?.helpers) ? transport.helpers : [];
+  const routeName = transport?.route_name || transport?.transport_route || '-';
+  const plateNumber = transport?.number_plate || transport?.vehicle_number || '-';
+  const vehicleName = transport?.bus_name || transport?.vehicle_name || 'School Bus';
+  const pickupPoint = transport?.pickup_point || '-';
+  const dropPoint = transport?.drop_point || transport?.pickup_point || '-';
+
+  const vehicleRows = [
+    { label: 'Route Name', value: routeName, bold: true },
+    { label: 'Vehicle Name', value: vehicleName },
+    { label: 'Registration / Plate No.', badge: plateNumber },
+    ...(transport?.seat ? [{ label: 'Seating Capacity', value: `${transport.seat} Seats` }] : []),
+    ...(transport?.color ? [{ label: 'Vehicle Color', value: transport.color }] : []),
+  ];
 
   return (
-    <div className="content content-two">
-      {/* Student Banner */}
-      <div className="card border shadow-sm mb-4 bg-white rounded-3">
-        <div className="card-body p-4">
-          <div className="d-md-flex align-items-center justify-content-between">
-            <div className="d-flex align-items-center mb-3 mb-md-0">
-              <div
-                className="avatar avatar-xxl rounded-circle border border-3 border-primary-subtle flex-shrink-0 me-3 shadow-sm"
-                style={{ width: '64px', height: '64px', overflow: 'hidden' }}
-              >
-                <img
-                  src={studentPhoto}
-                  alt={studentName}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = maleUserDefault;
-                  }}
-                />
-              </div>
-              <div>
-                <span className="badge bg-primary-subtle text-primary mb-1 fs-12 border">
-                  Transportation Services
-                </span>
-                <h3 className="card-title mb-1 fw-bold text-dark">{studentName}</h3>
-                <p className="card-text text-muted fs-13 mb-0">
-                  Class: <strong className="text-dark">{student?.class_name || 'Class'} {student?.section_name ? `(${student.section_name})` : ''}</strong> | Bus Route, Vehicle & Pickup Points
-                </p>
-              </div>
-            </div>
-            <div className="d-flex align-items-center gap-2">
-              <span className={`badge fs-12 px-3 py-2 border ${transport ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'}`}>
-                <i className="ti ti-bus me-1"></i>{transport ? 'Transport Enrolled' : 'Self Commute'}
-              </span>
-            </div>
-          </div>
+    <div className="content">
+      {/* Page Header */}
+      <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
+        <div>
+          <h3 className="page-title mb-1 fw-bold">School Transport</h3>
+          <p className="text-muted fs-14 mb-0">
+            View your assigned bus route, vehicle details, pickup/drop points, and transport staff contacts.
+          </p>
+        </div>
+        <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
+          {!loading && (
+            <Badge
+              bg={transport ? 'success' : 'light'}
+              text={transport ? undefined : 'dark'}
+              className="fs-13 px-3 py-2"
+            >
+              {transport ? 'Transport Enrolled' : 'Self Commute'}
+            </Badge>
+          )}
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            onClick={() => loadTransport()}
+            disabled={loading}
+          >
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-1" />
+            ) : (
+              <i className="ti ti-refresh me-1"></i>
+            )}
+            Refresh
+          </Button>
         </div>
       </div>
 
       {loading ? (
-        <div className="text-center py-5 text-muted">
-          <div className="spinner-border spinner-border-sm text-primary me-2"></div>
-          Loading transport details...
-        </div>
+        <Card className="border-0 shadow-sm">
+          <Card.Body className="text-center py-5 text-muted fs-14">
+            <Spinner animation="border" size="sm" className="me-2 text-primary" />
+            Loading transport details...
+          </Card.Body>
+        </Card>
       ) : !transport ? (
-        <div className="card border shadow-sm rounded-3 text-center py-5 bg-white">
-          <i className="ti ti-bus-off fs-48 text-muted mb-2 d-block"></i>
-          <p className="text-muted fw-semibold fs-14 mb-0">No transport facility assigned. Listed as self-commuter.</p>
-        </div>
+        <Card className="border-0 shadow-sm">
+          <Card.Body>
+            <NoData
+              title="No Transport Assigned"
+              message="You are currently listed as a self-commuter with no school bus route assigned."
+              imageHeight={120}
+              py={4}
+            />
+          </Card.Body>
+        </Card>
       ) : (
-        <div className="row g-4">
-          <div className="col-12 col-md-6 col-xl-3">
-            <div className="card border shadow-sm rounded-3 p-4 bg-white text-center h-100">
-              <div className="avatar avatar-lg rounded-circle bg-primary-subtle text-primary mx-auto mb-3 d-flex align-items-center justify-content-center" style={{ width: '52px', height: '52px' }}>
-                <i className="ti ti-route fs-26"></i>
-              </div>
-              <span className="text-muted fs-12 text-uppercase fw-bold">Route Name</span>
-              <h5 className="fw-bold text-dark mb-0 mt-1">{transport.route_name || transport.route || 'Assigned Route'}</h5>
-            </div>
-          </div>
+        /* Single Noticeable Transport Card */
+        <Card className="border-0 shadow-sm">
+          <div className="bg-light border-bottom p-3 p-md-4">
+            <Row className="g-3 align-items-center">
+              <Col md={4}>
+                <div className="text-muted fs-13 fw-semibold mb-1">Assigned Route</div>
+                <h4 className="fw-bold text-dark mb-2">{routeName}</h4>
+                <Badge bg="primary" className="fs-13 px-3 py-2">
+                  {plateNumber}
+                </Badge>
+              </Col>
 
-          <div className="col-12 col-md-6 col-xl-3">
-            <div className="card border shadow-sm rounded-3 p-4 bg-white text-center h-100">
-              <div className="avatar avatar-lg rounded-circle bg-info-subtle text-info mx-auto mb-3 d-flex align-items-center justify-content-center" style={{ width: '52px', height: '52px' }}>
-                <i className="ti ti-bus fs-26"></i>
-              </div>
-              <span className="text-muted fs-12 text-uppercase fw-bold">Vehicle / Plate No.</span>
-              <h5 className="fw-bold text-dark mb-0 mt-1">{transport.number_plate || transport.vehicle_number || transport.vehicle_no || 'Assigned Bus'}</h5>
-            </div>
-          </div>
-
-          <div className="col-12 col-md-6 col-xl-3">
-            <div className="card border shadow-sm rounded-3 p-4 bg-white text-center h-100">
-              <div className="avatar avatar-lg rounded-circle bg-warning-subtle text-warning mx-auto mb-3 d-flex align-items-center justify-content-center" style={{ width: '52px', height: '52px' }}>
-                <i className="ti ti-map-pin fs-26"></i>
-              </div>
-              <span className="text-muted fs-12 text-uppercase fw-bold">Pickup Point</span>
-              <h5 className="fw-bold text-dark mb-0 mt-1">{transport.pickup_point || transport.pickup_location || 'Assigned Stop'}</h5>
-            </div>
-          </div>
-
-          <div className="col-12 col-md-6 col-xl-3">
-            <div className="card border shadow-sm rounded-3 p-4 bg-white text-center h-100">
-              <div className="avatar avatar-lg rounded-circle bg-success-subtle text-success mx-auto mb-3 d-flex align-items-center justify-content-center" style={{ width: '52px', height: '52px' }}>
-                <i className="ti ti-currency-rupee fs-26"></i>
-              </div>
-              <span className="text-muted fs-12 text-uppercase fw-bold">Monthly Fee</span>
-              <h5 className="fw-bold text-dark mb-0 mt-1">₹{Number(transport.monthly_fee || transport.fare || 0).toLocaleString('en-IN')}</h5>
-            </div>
-          </div>
-
-          {/* Driver & Conductor Card */}
-          <div className="col-12">
-            <div className="card border shadow-sm rounded-3 bg-white">
-              <div className="card-header bg-white border-bottom py-3">
-                <h5 className="card-title mb-0 fw-bold fs-15 text-dark">
-                  <i className="ti ti-user-check text-primary me-2"></i>Transport Staff Contact
-                </h5>
-              </div>
-              <div className="card-body p-4">
-                <div className="row g-3">
-                  <div className="col-12 col-md-6">
-                    <div className="p-3 rounded-3 bg-light border">
-                      <span className="text-muted fs-12 d-block">Driver Name</span>
-                      <span className="fw-bold text-dark fs-14">{transport.driver_name || 'Assigned Driver'}</span>
-                      <span className="text-muted fs-12 d-block mt-1">
-                        <i className="ti ti-phone me-1"></i>Phone: {transport.driver_contact || transport.driver_phone || 'Available via School Admin'}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="col-12 col-md-6">
-                    <div className="p-3 rounded-3 bg-light border">
-                      <span className="text-muted fs-12 d-block">Drop Point & Timings</span>
-                      <span className="fw-bold text-dark fs-14">{transport.drop_point || transport.pickup_point || 'Designated Stop'}</span>
-                      <span className="text-muted fs-12 d-block mt-1">
-                        <i className="ti ti-clock me-1"></i>Pickup: {transport.pickup_time || '—'} | Drop: {transport.drop_time || '—'}
-                      </span>
-                    </div>
-                  </div>
+              <Col sm={6} md={4}>
+                <div className="p-3 bg-white rounded border">
+                  <div className="text-muted fs-13 mb-1">Pickup Point</div>
+                  <div className="fw-bold text-dark fs-15">{pickupPoint}</div>
                 </div>
-              </div>
-            </div>
+              </Col>
+
+              <Col sm={6} md={4}>
+                <div className="p-3 bg-white rounded border">
+                  <div className="text-muted fs-13 mb-1">Drop Point</div>
+                  <div className="fw-bold text-dark fs-15">{dropPoint}</div>
+                </div>
+              </Col>
+            </Row>
           </div>
-        </div>
+
+          <Card.Body className="p-3 p-md-4">
+            <Row className="g-4">
+              <Col lg={6}>
+                <h6 className="fw-bold text-dark mb-3">Vehicle Details</h6>
+                <div className="border rounded">
+                  <ListGroup variant="flush">
+                    {vehicleRows.map((row) => (
+                      <ListGroup.Item
+                        key={row.label}
+                        className="py-3 px-3 d-flex align-items-center justify-content-between gap-2"
+                      >
+                        <span className="text-muted fs-14 fw-semibold">{row.label}</span>
+                        {row.badge ? (
+                          <Badge bg="light" text="dark" className="fs-13 px-2 py-1">
+                            {row.badge}
+                          </Badge>
+                        ) : (
+                          <span
+                            className={`fs-14 ${row.bold ? 'fw-semibold text-dark' : 'text-dark'}`}
+                          >
+                            {row.value}
+                          </span>
+                        )}
+                      </ListGroup.Item>
+                    ))}
+                  </ListGroup>
+                </div>
+              </Col>
+
+              <Col lg={6}>
+                <h6 className="fw-bold text-dark mb-3">Driver &amp; Helper Contacts</h6>
+                {!transport.driver_name && helpers.length === 0 ? (
+                  <div className="p-3 bg-light rounded border text-muted fs-14">
+                    Driver and helper contact details are managed by the school transport office.
+                  </div>
+                ) : (
+                  <div className="border rounded">
+                    <ListGroup variant="flush">
+                      {transport.driver_name && (
+                        <ListGroup.Item className="py-3 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                          <div>
+                            <div className="d-flex align-items-center gap-2 mb-1">
+                              <span className="fw-semibold text-dark fs-15">
+                                {transport.driver_name}
+                              </span>
+                              <Badge bg="primary" className="fs-12 px-2 py-1">
+                                Driver
+                              </Badge>
+                            </div>
+                            <span className="text-muted fs-13">Assigned Bus Driver</span>
+                          </div>
+                          {transport.driver_phone ? (
+                            <a
+                              href={`tel:${transport.driver_phone}`}
+                              className="btn btn-outline-primary btn-sm"
+                            >
+                              {transport.driver_phone}
+                            </a>
+                          ) : (
+                            <span className="text-muted fs-14">-</span>
+                          )}
+                        </ListGroup.Item>
+                      )}
+                      {helpers.map((helper, idx) => (
+                        <ListGroup.Item
+                          key={helper.id || idx}
+                          className="py-3 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2"
+                        >
+                          <div>
+                            <div className="d-flex align-items-center gap-2 mb-1">
+                              <span className="fw-semibold text-dark fs-15">
+                                {helper.name || '-'}
+                              </span>
+                              <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                                Helper
+                              </Badge>
+                            </div>
+                            <span className="text-muted fs-13">Bus Attendant / Helper</span>
+                          </div>
+                          {helper.phone ? (
+                            <a
+                              href={`tel:${helper.phone}`}
+                              className="btn btn-outline-secondary btn-sm"
+                            >
+                              {helper.phone}
+                            </a>
+                          ) : (
+                            <span className="text-muted fs-14">-</span>
+                          )}
+                        </ListGroup.Item>
+                      ))}
+                    </ListGroup>
+                  </div>
+                )}
+              </Col>
+            </Row>
+          </Card.Body>
+        </Card>
       )}
     </div>
   );

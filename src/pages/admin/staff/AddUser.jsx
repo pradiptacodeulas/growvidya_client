@@ -498,6 +498,9 @@ const AddUser = () => {
       if (!isSuperAdminUser && !personalInfo.role) {
         newErrors.role = 'Role is required.';
       }
+      if (!personalInfo.gender) {
+        newErrors.gender = 'Gender is required.';
+      }
       if (!personalInfo.status) {
         newErrors.status = 'Status is required.';
       }
@@ -960,14 +963,17 @@ const AddUser = () => {
                     </div>
 
                     <div className="col-lg-4 col-md-6">
-                      <label className="form-label">Gender</label>
+                      <label className="form-label">
+                        Gender <span className="text-danger">*</span>
+                      </label>
                       <select
-                        className="form-select"
+                        className={`form-select ${errors.gender ? 'is-invalid border-danger' : ''}`}
                         name="gender"
                         value={personalInfo.gender || ''}
-                        onChange={(e) =>
-                          setPersonalInfo({ ...personalInfo, gender: e.target.value })
-                        }
+                        onChange={(e) => {
+                          setPersonalInfo({ ...personalInfo, gender: e.target.value });
+                          if (errors.gender) setErrors({ ...errors, gender: null });
+                        }}
                       >
                         <option value="">Select Gender</option>
                         {genders.map((g) => (
@@ -976,6 +982,9 @@ const AddUser = () => {
                           </option>
                         ))}
                       </select>
+                      {errors.gender && (
+                        <div className="invalid-feedback d-block">{errors.gender}</div>
+                      )}
                     </div>
 
                     <div className="col-lg-4 col-md-6">
