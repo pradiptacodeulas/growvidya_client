@@ -9917,6 +9917,7 @@ button:focus {
   font-family: "Roboto", sans-serif;
 }
 
+/* Commented out to allow native Bootstrap 5 .dropdown-menu styling
 .dropdown-menu {
   border-color: #E9EDF4;
   box-shadow: 0px 4px 13px -2px rgba(19, 16, 34, 0.06);
@@ -9926,6 +9927,7 @@ button:focus {
   padding: 0;
   z-index: 10;
 }
+*/
 
 .dropdown-divider {
   border-color: #E9EDF4;
@@ -9939,6 +9941,7 @@ button:focus {
   color: #6A7287;
 }
 
+/* Commented out to allow native Bootstrap 5 .dropdown-item styling
 .dropdown-item {
   color: #202C4B !important;
   padding: 0.594rem 0.9375rem;
@@ -9955,6 +9958,7 @@ button:focus {
 .dropdown-item.active {
   background-color: #F4F6FA;
 }
+*/
 
 .dropdown-toggle::after {
   display: inline-block;
@@ -12558,10 +12562,12 @@ hr.text-danger {
   height: 38px;
   transition: all 0.5s;
 }
+/* Commented out to allow native Bootstrap 5 blue focus ring on .form-control
 .form-control:focus {
   box-shadow: none;
   border-color: #E9EDF4;
 }
+*/
 
 textarea {
   resize: none;
@@ -15602,7 +15608,7 @@ table.table-bordered thead tr th p {
 
 .nav-link {
   color: #6A7287;
-  border-radius: 4px;
+  /* border-radius: 4px; */
 }
 .nav-link.active {
   background-color: rgba(61, 94, 225, 0.1);
@@ -16166,12 +16172,15 @@ table.table-bordered thead tr th p {
     padding-inline: 0.5rem;
   }
 }
+/* Commented out to allow native Bootstrap 5 .nav-tabs styling
 .nav-tabs {
   border-bottom: 0;
 }
+*/
 .nav-tabs.nav-tabs-bottom li {
   margin-bottom: -1px;
 }
+/* Commented out to allow native Bootstrap 5 .nav-tabs styling
 .nav-tabs .nav-link {
   margin-bottom: -1px;
   background: 0 0;
@@ -16182,6 +16191,7 @@ table.table-bordered thead tr th p {
 .nav-tabs .nav-link.active {
   border-color: #B5B9C3;
 }
+*/
 .nav-tabs li a {
   color: #202C4B;
   border-bottom-width: 2px;
@@ -16206,10 +16216,12 @@ table.table-bordered thead tr th p {
   color: #FFF;
 }
 
+/* Commented out to allow native Bootstrap 5 .nav-tabs hover border
 .nav-tabs .nav-link:hover {
   border-color: transparent;
   color: #3D5EE1;
 }
+*/
 .nav-tabs.nav-tabs-top li a {
   border-width: 2px 0 0 0;
 }
@@ -16310,12 +16322,12 @@ table.table-bordered thead tr th p {
   -ms-transition: all 0.5s ease;
   transition: all 0.5s ease;
 }
-.tabs-sets .nav-tabs .nav-link:focus, .tabs-sets .nav-tabs .nav-link:hover, .tabs-sets .nav-tabs .nav-link.active {
+/* .tabs-sets .nav-tabs .nav-link:focus, .tabs-sets .nav-tabs .nav-link:hover, .tabs-sets .nav-tabs .nav-link.active {
   background: #3D5EE1;
   color: #FFF;
-}
+} */
 
-@media (max-width: 767.98px) {
+/* @media (max-width: 767.98px) {
   .nav-tabs {
     border-bottom: 0;
     position: relative;
@@ -16324,7 +16336,7 @@ table.table-bordered thead tr th p {
     padding: 5px 0;
     border-radius: 3px;
   }
-}
+} */
 /****** Utils ******/
 .ribbon1 {
   position: absolute;
@@ -17619,9 +17631,9 @@ svg.collapse-open, svg.collapse-close {
 .modal .modal-footer {
   border-top: 1px solid #E9EDF4;
 }
-.modal .modal-footer .btn {
+/* .modal .modal-footer .btn {
   margin: 0;
-}
+} */
 .modal .modal-footer .btn-secondary {
   background: #6FCCD8;
 }

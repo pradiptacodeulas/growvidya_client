@@ -3,7 +3,13 @@ import { useSelector } from 'react-redux';
 export const usePermission = () => {
   const { user } = useSelector((state) => state.auth || {});
 
-  const isSuperAdmin = Number(user?.admin_type) === 1;
+  const isSuperAdmin = Boolean(
+    user?.isSuperAdmin ||
+      Number(user?.admin_type) === 1 ||
+      Number(user?.adminType) === 1 ||
+      user?.roleName === 'Super Admin' ||
+      user?.role_name === 'Super Admin'
+  );
   const roleName = String(user?.roleName || '').trim();
 
   const permissions = user?.permissions || {};

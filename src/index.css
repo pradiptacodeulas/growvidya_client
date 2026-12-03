@@ -1,4 +1,4 @@
-/* Reset default Vite & Template Centering Constraints */
+Reset default Vite & Template Centering Constraints
 html, body {
   margin: 0 !important;
   padding: 0 !important;
@@ -498,6 +498,7 @@ select.form-select::-webkit-scrollbar-thumb {
   max-width: 100% !important;
 }
 
+/* Commented out to allow native Bootstrap 5 .dropdown-menu and Typeahead menu styling
 .dropdown-menu {
   z-index: 1060 !important;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12) !important;
@@ -512,6 +513,7 @@ select.form-select::-webkit-scrollbar-thumb {
   font-size: 13px !important;
   padding: 6px 12px !important;
 }
+*/
 
 /* Responsive Card & Page Header Adjustments */
 @media (max-width: 767.98px) {
@@ -1925,6 +1927,35 @@ html[data-theme="dark"] .gv-audit-acc-no {
   font-size: 16px;
   line-height: 1;
 }
+
+/* Keep react-bootstrap-typeahead dropdown menus above cards and sticky table headers */
+.rbt-menu.dropdown-menu {
+  z-index: 1065 !important;
+}
+
+/* Fix Preskool .alert i (20px baseline jump) so alert icons align cleanly with text */
+.alert i.ti {
+  font-size: 1rem;
+  line-height: 1;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
+}
+
+.alert .alert-heading {
+  display: flex;
+  align-items: center;
+}
+
+.alert .alert-heading i.ti {
+  vertical-align: 0;
+}
+
+.alert.d-flex > i.ti,
+.alert .d-flex > i.ti {
+  margin-top: 2px;
+  vertical-align: 0;
+}
+
 
 
 

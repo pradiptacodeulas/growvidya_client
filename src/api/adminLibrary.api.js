@@ -10,16 +10,24 @@ const buildQs = (params = {}) => {
   return qs ? `?${qs}` : '';
 };
 
-// 0. Dynamic Schema Options (from INFORMATION_SCHEMA.COLUMNS)
+// 0. Dynamic Schema Options & Location Search
 export const fetchLibraryOptionsApi = async () => await apiFetch('/admin/library/options');
+export const searchLibraryCountriesApi = async (params) =>
+  await apiFetch(`/admin/library/locations/countries${buildQs(params)}`);
+export const searchLibraryCitiesApi = async (params) =>
+  await apiFetch(`/admin/library/locations/cities${buildQs(params)}`);
 
 // 1. Settings & Member Policies
 export const fetchLibrarySettingsApi = async () => await apiFetch('/admin/library/settings');
 export const updateLibrarySettingsApi = async (data) =>
   await apiFetch('/admin/library/settings', { method: 'PUT', body: JSON.stringify(data) });
+export const fetchLibraryFeeComponentsApi = async () =>
+  await apiFetch('/admin/library/settings/fee-components');
 
 export const fetchLibraryPoliciesApi = async (params) =>
   await apiFetch(`/admin/library/policies${buildQs(params)}`);
+export const fetchLibraryPolicyByIdApi = async (id) =>
+  await apiFetch(`/admin/library/policies/${id}`);
 export const createLibraryPolicyApi = async (data) =>
   await apiFetch('/admin/library/policies', { method: 'POST', body: JSON.stringify(data) });
 export const updateLibraryPolicyApi = async (id, data) =>
@@ -30,6 +38,10 @@ export const deleteLibraryPolicyApi = async (id) =>
 // 2. Physical Libraries & Racks/Shelves
 export const fetchLibrariesApi = async (params) =>
   await apiFetch(`/admin/library/libraries${buildQs(params)}`);
+export const searchLibraryLibrarianCandidatesApi = async (params) =>
+  await apiFetch(`/admin/library/libraries/librarian-candidates${buildQs(params)}`);
+export const fetchLibraryByIdApi = async (id) =>
+  await apiFetch(`/admin/library/libraries/${id}`);
 export const createLibraryApi = async (data) =>
   await apiFetch('/admin/library/libraries', { method: 'POST', body: JSON.stringify(data) });
 export const updateLibraryApi = async (id, data) =>
@@ -39,6 +51,8 @@ export const deleteLibraryApi = async (id) =>
 
 export const fetchRacksShelvesApi = async (params) =>
   await apiFetch(`/admin/library/racks${buildQs(params)}`);
+export const fetchRackShelfByIdApi = async (id) =>
+  await apiFetch(`/admin/library/racks/${id}`);
 export const createRackShelfApi = async (data) =>
   await apiFetch('/admin/library/racks', { method: 'POST', body: JSON.stringify(data) });
 export const updateRackShelfApi = async (id, data) =>
@@ -49,6 +63,8 @@ export const deleteRackShelfApi = async (id) =>
 // 3. Categories, Authors, Publishers, Tags & Bibliographic Books
 export const fetchLibraryCategoriesApi = async (params) =>
   await apiFetch(`/admin/library/categories${buildQs(params)}`);
+export const fetchLibraryCategoryByIdApi = async (id) =>
+  await apiFetch(`/admin/library/categories/${id}`);
 export const createLibraryCategoryApi = async (data) =>
   await apiFetch('/admin/library/categories', { method: 'POST', body: JSON.stringify(data) });
 export const updateLibraryCategoryApi = async (id, data) =>
@@ -56,7 +72,10 @@ export const updateLibraryCategoryApi = async (id, data) =>
 export const deleteLibraryCategoryApi = async (id) =>
   await apiFetch(`/admin/library/categories/${id}`, { method: 'DELETE' });
 
-export const fetchLibraryAuthorsApi = async () => await apiFetch('/admin/library/authors');
+export const fetchLibraryAuthorsApi = async (params) =>
+  await apiFetch(`/admin/library/authors${buildQs(params)}`);
+export const fetchLibraryAuthorByIdApi = async (id) =>
+  await apiFetch(`/admin/library/authors/${id}`);
 export const createLibraryAuthorApi = async (data) =>
   await apiFetch('/admin/library/authors', { method: 'POST', body: JSON.stringify(data) });
 export const updateLibraryAuthorApi = async (id, data) =>
@@ -64,7 +83,10 @@ export const updateLibraryAuthorApi = async (id, data) =>
 export const deleteLibraryAuthorApi = async (id) =>
   await apiFetch(`/admin/library/authors/${id}`, { method: 'DELETE' });
 
-export const fetchLibraryPublishersApi = async () => await apiFetch('/admin/library/publishers');
+export const fetchLibraryPublishersApi = async (params) =>
+  await apiFetch(`/admin/library/publishers${buildQs(params)}`);
+export const fetchLibraryPublisherByIdApi = async (id) =>
+  await apiFetch(`/admin/library/publishers/${id}`);
 export const createLibraryPublisherApi = async (data) =>
   await apiFetch('/admin/library/publishers', { method: 'POST', body: JSON.stringify(data) });
 export const updateLibraryPublisherApi = async (id, data) =>
@@ -72,12 +94,10 @@ export const updateLibraryPublisherApi = async (id, data) =>
 export const deleteLibraryPublisherApi = async (id) =>
   await apiFetch(`/admin/library/publishers/${id}`, { method: 'DELETE' });
 
-export const fetchLibraryTagsApi = async () => await apiFetch('/admin/library/tags');
-export const createLibraryTagApi = async (data) =>
-  await apiFetch('/admin/library/tags', { method: 'POST', body: JSON.stringify(data) });
-
 export const fetchLibraryBooksApi = async (params) =>
   await apiFetch(`/admin/library/books${buildQs(params)}`);
+export const fetchLibraryBookByIdApi = async (id) =>
+  await apiFetch(`/admin/library/books/${id}`);
 export const createLibraryBookApi = async (data) =>
   await apiFetch('/admin/library/books', { method: 'POST', body: JSON.stringify(data) });
 export const updateLibraryBookApi = async (id, data) =>
@@ -88,6 +108,8 @@ export const deleteLibraryBookApi = async (id) =>
 // 4. Physical Book Copies (Accession Register)
 export const fetchBookCopiesApi = async (params) =>
   await apiFetch(`/admin/library/copies${buildQs(params)}`);
+export const fetchBookCopyByIdApi = async (id) =>
+  await apiFetch(`/admin/library/copies/${id}`);
 export const createBookCopyApi = async (data) =>
   await apiFetch('/admin/library/copies', { method: 'POST', body: JSON.stringify(data) });
 export const updateBookCopyApi = async (id, data) =>
@@ -98,6 +120,8 @@ export const deleteBookCopyApi = async (id) =>
 // 5. Vendors & Acquisitions
 export const fetchLibraryVendorsApi = async (params) =>
   await apiFetch(`/admin/library/vendors${buildQs(params)}`);
+export const fetchLibraryVendorByIdApi = async (id) =>
+  await apiFetch(`/admin/library/vendors/${id}`);
 export const createLibraryVendorApi = async (data) =>
   await apiFetch('/admin/library/vendors', { method: 'POST', body: JSON.stringify(data) });
 export const updateLibraryVendorApi = async (id, data) =>
@@ -107,12 +131,18 @@ export const deleteLibraryVendorApi = async (id) =>
 
 export const fetchLibraryAcquisitionsApi = async (params) =>
   await apiFetch(`/admin/library/acquisitions${buildQs(params)}`);
+export const fetchLibraryAcquisitionByIdApi = async (id) =>
+  await apiFetch(`/admin/library/acquisitions/${id}`);
 export const createLibraryAcquisitionApi = async (data) =>
   await apiFetch('/admin/library/acquisitions', { method: 'POST', body: JSON.stringify(data) });
 
 // 6. Members, Circulations (Issue, Renew, Return) & Reservations
 export const fetchLibraryMembersApi = async (params) =>
   await apiFetch(`/admin/library/members${buildQs(params)}`);
+export const searchLibraryMemberCandidatesApi = async (params) =>
+  await apiFetch(`/admin/library/members/candidates${buildQs(params)}`);
+export const fetchLibraryMemberByIdApi = async (id) =>
+  await apiFetch(`/admin/library/members/${id}`);
 export const downloadLibraryMemberIdCardPdfApi = async (id) => {
   const res = await apiClient.get(`/admin/library/members/${id}/id-card-pdf`, {
     responseType: 'blob',
@@ -123,9 +153,13 @@ export const enrollLibraryMemberApi = async (data) =>
   await apiFetch('/admin/library/members', { method: 'POST', body: JSON.stringify(data) });
 export const updateLibraryMemberApi = async (id, data) =>
   await apiFetch(`/admin/library/members/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+export const deleteLibraryMemberApi = async (id) =>
+  await apiFetch(`/admin/library/members/${id}`, { method: 'DELETE' });
 
 export const fetchLibraryCirculationsApi = async (params) =>
   await apiFetch(`/admin/library/circulations${buildQs(params)}`);
+export const fetchLibraryCirculationByIdApi = async (id) =>
+  await apiFetch(`/admin/library/circulations/${id}`);
 export const issueLibraryBookApi = async (data) =>
   await apiFetch('/admin/library/circulations/issue', { method: 'POST', body: JSON.stringify(data) });
 export const renewLibraryLoanApi = async (id, data = {}) =>
@@ -150,13 +184,33 @@ export const cancelLibraryReservationApi = async (id) =>
 // 7. Fines, No-Dues Clearance, Audits & Overview
 export const fetchLibraryFinesApi = async (params) =>
   await apiFetch(`/admin/library/fines${buildQs(params)}`);
+export const fetchLibraryFineByIdApi = async (id) =>
+  await apiFetch(`/admin/library/fines/${id}`);
 export const createLibraryFineApi = async (data) =>
   await apiFetch('/admin/library/fines', { method: 'POST', body: JSON.stringify(data) });
 export const settleOrWaiveLibraryFineApi = async (id, data) =>
   await apiFetch(`/admin/library/fines/${id}/settle`, { method: 'PUT', body: JSON.stringify(data) });
 
+export const searchLibraryNoDuesCandidatesApi = async (params) =>
+  await apiFetch(`/admin/library/no-dues/candidates${buildQs(params)}`);
 export const checkLibraryNoDuesApi = async (params) =>
   await apiFetch(`/admin/library/no-dues${buildQs(params)}`);
+export const fetchLibraryClearanceCertificatesApi = async (params) =>
+  await apiFetch(`/admin/library/no-dues/certificates${buildQs(params)}`);
+export const issueLibraryClearanceCertificateApi = async (data) =>
+  await apiFetch('/admin/library/no-dues/certificates', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+export const fetchLibraryClearanceCertificatePdfApi = async (id, copy = 'ALL') => {
+  const res = await apiClient.get(
+    `/admin/library/no-dues/certificates/${id}/pdf${buildQs({ copy })}`,
+    {
+      responseType: 'blob',
+    }
+  );
+  return res.data;
+};
 
 export const fetchLibraryAuditsApi = async (params) =>
   await apiFetch(`/admin/library/audits${buildQs(params)}`);

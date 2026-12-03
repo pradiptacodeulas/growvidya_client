@@ -3,6 +3,23 @@ import { Route, Navigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import ProtectedRoute from '../components/common/ProtectedRoute';
 import AdminLayout from '../layouts/AdminLayout';
+import { usePermission } from '../hooks/usePermission';
+
+const LibraryIndexRedirect = () => {
+  const { can } = usePermission();
+  if (can('library/catalog', 'view')) return <Navigate to="/admin/library/categories" replace />;
+  if (can('library/copies', 'view')) return <Navigate to="/admin/library/catalog" replace />;
+  if (can('library/circulation', 'view')) return <Navigate to="/admin/library/circulation" replace />;
+  if (can('library/members', 'view')) return <Navigate to="/admin/library/members" replace />;
+  if (can('library/reservations', 'view')) return <Navigate to="/admin/library/reservations" replace />;
+  if (can('library/policies', 'view')) return <Navigate to="/admin/library/policies" replace />;
+  if (can('library/settings', 'view')) return <Navigate to="/admin/library/settings" replace />;
+  if (can('library/audits', 'view')) return <Navigate to="/admin/library/audits" replace />;
+  if (can('library/reports', 'view')) return <Navigate to="/admin/library/reports" replace />;
+  if (can('library/acquisitions', 'view')) return <Navigate to="/admin/library/acquisitions" replace />;
+  if (can('library/fines', 'view')) return <Navigate to="/admin/library/fines" replace />;
+  return <Navigate to="/admin/dashboard" replace />;
+};
 
 const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard'));
 const SubscriptionBilling = lazy(() => import('../pages/admin/subscription/SubscriptionBilling'));
@@ -154,10 +171,25 @@ const InventoryProcurement = lazy(() => import('../pages/admin/inventory/Invento
 const InventoryStockAndAssets = lazy(() => import('../pages/admin/inventory/InventoryStockAndAssets'));
 const InventoryIssuanceAndReturns = lazy(() => import('../pages/admin/inventory/InventoryIssuanceAndReturns'));
 const InventoryTransfersAuditsReports = lazy(() => import('../pages/admin/inventory/InventoryTransfersAuditsReports'));
+const LibraryLocationsAndRacks = lazy(() => import('../pages/admin/library/LibraryLocationsAndRacks'));
+const LibraryBookStructure = lazy(() => import('../pages/admin/library/LibraryBookStructure'));
+const LibraryDetails = lazy(() => import('../pages/admin/library/LibraryDetails'));
+const RackDetails = lazy(() => import('../pages/admin/library/RackDetails'));
+const BookDetails = lazy(() => import('../pages/admin/library/BookDetails'));
+const CategoryDetails = lazy(() => import('../pages/admin/library/CategoryDetails'));
+const AuthorDetails = lazy(() => import('../pages/admin/library/AuthorDetails'));
+const PublisherDetails = lazy(() => import('../pages/admin/library/PublisherDetails'));
+const PolicyDetails = lazy(() => import('../pages/admin/library/PolicyDetails'));
+const CirculationDetails = lazy(() => import('../pages/admin/library/CirculationDetails'));
+const MemberDetails = lazy(() => import('../pages/admin/library/MemberDetails'));
+const VendorDetails = lazy(() => import('../pages/admin/library/VendorDetails'));
+const AcquisitionDetails = lazy(() => import('../pages/admin/library/AcquisitionDetails'));
+const FineDetails = lazy(() => import('../pages/admin/library/FineDetails'));
+const AuditDetails = lazy(() => import('../pages/admin/library/AuditDetails'));
 const LibraryCatalogAndCopies = lazy(() => import('../pages/admin/library/LibraryCatalogAndCopies'));
 const LibraryCirculationAndReservations = lazy(() => import('../pages/admin/library/LibraryCirculationAndReservations'));
 const LibraryAcquisitionsFinesAudits = lazy(() => import('../pages/admin/library/LibraryAcquisitionsFinesAudits'));
-const LibraryRecordDetails = lazy(() => import('../pages/admin/library/LibraryRecordDetails'));
+const CopyDetails = lazy(() => import('../pages/admin/library/CopyDetails'));
 
 const AdminIndexRedirect = () => {
   const { user, checkingAuth } = useSelector((state) => state.auth);
@@ -1084,20 +1116,309 @@ export const adminRoutes = (
       <Route path="inventory/reports" element={<InventoryTransfersAuditsReports />} />
 
       {/* Library Management Routes (No separate dashboard - integrated into SMS Dashboard) */}
-      <Route path="library" element={<Navigate to="/admin/library/catalog" replace />} />
-      <Route path="library/catalog" element={<LibraryCatalogAndCopies defaultTab="libraries" />} />
-      <Route path="library/copies" element={<LibraryCatalogAndCopies defaultTab="copies" />} />
-      <Route path="library/policies" element={<LibraryCatalogAndCopies defaultTab="policies" />} />
-      <Route path="library/settings" element={<LibraryCatalogAndCopies defaultTab="policies" />} />
-      <Route path="library/circulation" element={<LibraryCirculationAndReservations defaultTab="circulation" />} />
-      <Route path="library/members" element={<LibraryCirculationAndReservations defaultTab="members" />} />
-      <Route path="library/reservations" element={<LibraryCirculationAndReservations defaultTab="reservations" />} />
-      <Route path="library/acquisitions" element={<LibraryAcquisitionsFinesAudits defaultTab="acquisitions" />} />
-      <Route path="library/fines" element={<LibraryAcquisitionsFinesAudits defaultTab="fines" />} />
-      <Route path="library/audits" element={<LibraryAcquisitionsFinesAudits defaultTab="audits" />} />
-      <Route path="library/audits/view/:id" element={<LibraryRecordDetails fixedType="audit" />} />
-      <Route path="library/reports" element={<LibraryAcquisitionsFinesAudits defaultTab="audits" />} />
-      <Route path="library/details/:type/:id" element={<LibraryRecordDetails />} />
+      <Route path="library" element={<LibraryIndexRedirect />} />
+      <Route
+        path="library/categories"
+        element={
+          <ProtectedRoute module="library/catalog" action="view">
+            <LibraryBookStructure defaultTab="categories" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/authors"
+        element={
+          <ProtectedRoute module="library/catalog" action="view">
+            <LibraryBookStructure defaultTab="authors" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/publishers"
+        element={
+          <ProtectedRoute module="library/catalog" action="view">
+            <LibraryBookStructure defaultTab="publishers" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/policies"
+        element={
+          <ProtectedRoute
+            module={['library/policies', 'library/settings', 'library/catalog']}
+            action="view"
+          >
+            <LibraryBookStructure defaultTab="policies" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/settings"
+        element={
+          <ProtectedRoute
+            module={['library/settings', 'library/policies', 'library/catalog']}
+            action="view"
+          >
+            <LibraryBookStructure defaultTab="policies" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/libraries"
+        element={
+          <ProtectedRoute module="library/catalog" action="view">
+            <LibraryLocationsAndRacks defaultTab="libraries" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/racks"
+        element={
+          <ProtectedRoute module="library/catalog" action="view">
+            <LibraryLocationsAndRacks defaultTab="racks" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/catalog"
+        element={
+          <ProtectedRoute module={['library/catalog', 'library/copies']} action="view">
+            <LibraryCatalogAndCopies />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="library/copies" element={<Navigate to="/admin/library/catalog" replace />} />
+      <Route
+        path="library/circulation"
+        element={
+          <ProtectedRoute
+            module={['library/circulation', 'library/members', 'library/reservations']}
+            action="view"
+          >
+            <LibraryCirculationAndReservations defaultTab="circulation" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/members"
+        element={
+          <ProtectedRoute
+            module={['library/members', 'library/circulation', 'library/reservations']}
+            action="view"
+          >
+            <LibraryCirculationAndReservations defaultTab="members" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/reservations"
+        element={
+          <ProtectedRoute
+            module={['library/reservations', 'library/circulation', 'library/members']}
+            action="view"
+          >
+            <LibraryCirculationAndReservations defaultTab="reservations" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/acquisitions"
+        element={
+          <ProtectedRoute module="library/acquisitions" action="view">
+            <LibraryAcquisitionsFinesAudits defaultTab="acquisitions" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/fines"
+        element={
+          <ProtectedRoute
+            module={['library/fines', 'library/members', 'library/circulation']}
+            action="view"
+          >
+            <LibraryAcquisitionsFinesAudits defaultTab="fines" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/no-dues"
+        element={
+          <ProtectedRoute
+            module={[
+              'library/fines',
+              'library/members',
+              'library/circulation',
+              'library/audits',
+              'library/reports',
+              'certificate/certificatecreate',
+            ]}
+            action="view"
+          >
+            <LibraryAcquisitionsFinesAudits defaultTab="no-dues" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/audits"
+        element={
+          <ProtectedRoute module={['library/audits', 'library/reports']} action="view">
+            <LibraryAcquisitionsFinesAudits defaultTab="audits" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/audits/view/:id"
+        element={
+          <ProtectedRoute module={['library/audits', 'library/reports']} action="view">
+            <AuditDetails />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/reports"
+        element={
+          <ProtectedRoute
+            module={[
+              'library/reports',
+              'library/audits',
+              'library/catalog',
+              'library/circulation',
+              'library/acquisitions',
+              'library/fines',
+            ]}
+            action="view"
+          >
+            <LibraryAcquisitionsFinesAudits defaultTab="reports" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/details/library/:id"
+        element={
+          <ProtectedRoute module={['library/catalog', 'library/copies']} action="view">
+            <LibraryDetails />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/details/rack/:id"
+        element={
+          <ProtectedRoute module={['library/catalog', 'library/copies']} action="view">
+            <RackDetails />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/details/book/:id"
+        element={
+          <ProtectedRoute module={['library/catalog', 'library/copies']} action="view">
+            <BookDetails />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/details/category/:id"
+        element={
+          <ProtectedRoute module={['library/catalog', 'library/copies']} action="view">
+            <CategoryDetails />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/details/author/:id"
+        element={
+          <ProtectedRoute module={['library/catalog', 'library/copies']} action="view">
+            <AuthorDetails />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/details/publisher/:id"
+        element={
+          <ProtectedRoute module={['library/catalog', 'library/copies']} action="view">
+            <PublisherDetails />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/details/policy/:id"
+        element={
+          <ProtectedRoute
+            module={['library/policies', 'library/settings', 'library/catalog', 'library/members']}
+            action="view"
+          >
+            <PolicyDetails />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/details/circulation/:id"
+        element={
+          <ProtectedRoute
+            module={['library/circulation', 'library/members', 'library/fines']}
+            action="view"
+          >
+            <CirculationDetails />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/details/member/:id"
+        element={
+          <ProtectedRoute
+            module={['library/members', 'library/circulation', 'library/reservations', 'library/fines']}
+            action="view"
+          >
+            <MemberDetails />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/details/vendor/:id"
+        element={
+          <ProtectedRoute module="library/acquisitions" action="view">
+            <VendorDetails />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/details/acquisition/:id"
+        element={
+          <ProtectedRoute module="library/acquisitions" action="view">
+            <AcquisitionDetails />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/details/fine/:id"
+        element={
+          <ProtectedRoute
+            module={['library/fines', 'library/members', 'library/circulation']}
+            action="view"
+          >
+            <FineDetails />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/details/audit/:id"
+        element={
+          <ProtectedRoute module={['library/audits', 'library/reports']} action="view">
+            <AuditDetails />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="library/details/copy/:id"
+        element={
+          <ProtectedRoute
+            module={['library/copies', 'library/catalog', 'library/circulation', 'library/audits']}
+            action="view"
+          >
+            <CopyDetails />
+          </ProtectedRoute>
+        }
+      />
     </Route>
   </Route>
 );

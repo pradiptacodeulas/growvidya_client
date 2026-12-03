@@ -1,14 +1,51 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Spinner } from 'react-bootstrap';
 import {
   fetchStudentLibraryOverviewApi,
   fetchParentChildLibraryOverviewApi,
 } from '../../../api/studentLibrary.api';
 
+const EMPTY_LIBRARY_DATA = {
+  studentId: null,
+  isParentPortal: false,
+  member: null,
+  circulations: [],
+  activeCirculations: [],
+  historyCirculations: [],
+  fines: [],
+  noDues: null,
+};
+
+const parseLocalDateOnly = (val) => {
+  if (!val) return null;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+      const [y, m, d] = trimmed.slice(0, 10).split('-').map(Number);
+      const localDt = new Date(y, m - 1, d);
+      return Number.isNaN(localDt.getTime()) ? null : localDt;
+    }
+  }
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+};
+
 const formatDate = (val) => {
   if (!val) return '-';
+  if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val.trim())) {
+    const localDt = parseLocalDateOnly(val);
+    if (localDt) {
+      return localDt.toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
+    }
+  }
   const d = new Date(val);
   if (Number.isNaN(d.getTime())) return String(val);
   return d.toLocaleDateString('en-GB', {
@@ -16,6 +53,19 @@ const formatDate = (val) => {
     month: 'short',
     year: 'numeric',
   });
+};
+
+const getEffectiveLoanStatus = (c) => {
+  const rawStatus = String(c?.effective_loan_status || c?.loan_status || '').toUpperCase();
+  if (rawStatus === 'ISSUED' && c?.due_date) {
+    const due = parseLocalDateOnly(c.due_date);
+    if (due) {
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if (due.getTime() < today.getTime()) return 'OVERDUE';
+    }
+  }
+  return rawStatus;
 };
 
 const formatCurrency = (val) => {
@@ -95,24 +145,29 @@ const getFineStatusMeta = (fine) => {
   return { label: 'Unpaid', badgeClass: 'bg-danger text-white', isPendingVerification: false, isSettled: false };
 };
 
-const getDueHelperText = (dueDate, loanStatus) => {
-  if (!dueDate) return null;
-  const due = new Date(dueDate);
-  if (Number.isNaN(due.getTime())) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  due.setHours(0, 0, 0, 0);
+const getDueHelperText = (dueDate, effectiveStatus) => {
+  const due = parseLocalDateOnly(dueDate);
+  if (!due) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const diffDays = Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  const statusUpper = String(effectiveStatus || '').toUpperCase();
 
-  if (diffDays < 0 || String(loanStatus).toUpperCase() === 'OVERDUE') {
+  if (diffDays < 0) {
     const overdueDays = Math.abs(diffDays);
     return {
-      text: overdueDays > 0 ? `${overdueDays} day${overdueDays === 1 ? '' : 's'} overdue` : 'Overdue',
+      text: `${overdueDays} day${overdueDays === 1 ? '' : 's'} overdue`,
       className: 'text-danger fw-semibold',
     };
   }
   if (diffDays === 0) {
-    return { text: 'Due today', className: 'text-warning fw-semibold' };
+    return {
+      text: statusUpper === 'OVERDUE' ? 'Overdue' : 'Due today',
+      className: statusUpper === 'OVERDUE' ? 'text-danger fw-semibold' : 'text-warning fw-semibold',
+    };
+  }
+  if (statusUpper === 'OVERDUE') {
+    return { text: 'Overdue', className: 'text-danger fw-semibold' };
   }
   return {
     text: `Due in ${diffDays} day${diffDays === 1 ? '' : 's'}`,
@@ -125,86 +180,92 @@ const StudentLibrary = () => {
   const navigate = useNavigate();
   const isParentRoute = location.pathname.startsWith('/parent');
   const parentActiveChild = useSelector((state) => state.parentAuth?.activeChild);
+  const parentChildId = parentActiveChild?.id || '';
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('borrowed'); // 'borrowed' | 'history' | 'fines'
   const [data, setData] = useState({
-    studentId: null,
-    isParentPortal: false,
-    member: null,
-    circulations: [],
-    activeCirculations: [],
-    historyCirculations: [],
-    fines: [],
-    noDues: null,
+    ...EMPTY_LIBRARY_DATA,
+    isParentPortal: isParentRoute,
   });
+  const reqSeqRef = useRef(0);
 
   const isParentPortal = isParentRoute || Boolean(data.isParentPortal);
 
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-      let res;
-      if (isParentRoute) {
-        const selectedChildId =
-          parentActiveChild?.id ||
-          (typeof window !== 'undefined' ? localStorage.getItem('selected_child_id') : null);
-        res = await fetchParentChildLibraryOverviewApi(selectedChildId || '');
-      } else {
-        res = await fetchStudentLibraryOverviewApi();
-      }
+  const loadData = useCallback(
+    async ({ resetBeforeFetch = false } = {}) => {
+      const seq = ++reqSeqRef.current;
+      try {
+        setLoading(true);
+        if (resetBeforeFetch) {
+          setData({ ...EMPTY_LIBRARY_DATA, isParentPortal: isParentRoute });
+        }
+        let res;
+        if (isParentRoute) {
+          res = await fetchParentChildLibraryOverviewApi(parentChildId);
+        } else {
+          res = await fetchStudentLibraryOverviewApi();
+        }
 
-      if (res?.data) {
-        setData({
-          studentId: res.data.studentId || null,
-          isParentPortal: Boolean(res.data.isParentPortal),
-          member: res.data.member || null,
-          circulations: res.data.circulations || [],
-          activeCirculations: res.data.activeCirculations || [],
-          historyCirculations: res.data.historyCirculations || [],
-          fines: res.data.fines || [],
-          noDues: res.data.noDues || null,
-        });
+        if (seq !== reqSeqRef.current) return;
+
+        if (res?.data) {
+          setData({
+            studentId: res.data.studentId || null,
+            isParentPortal: Boolean(res.data.isParentPortal),
+            member: res.data.member || null,
+            circulations: Array.isArray(res.data.circulations) ? res.data.circulations : [],
+            activeCirculations: Array.isArray(res.data.activeCirculations) ? res.data.activeCirculations : [],
+            historyCirculations: Array.isArray(res.data.historyCirculations) ? res.data.historyCirculations : [],
+            fines: Array.isArray(res.data.fines) ? res.data.fines : [],
+            noDues: res.data.noDues || null,
+          });
+        } else {
+          setData({ ...EMPTY_LIBRARY_DATA, isParentPortal: isParentRoute });
+        }
+      } catch (err) {
+        if (seq !== reqSeqRef.current) return;
+        setData({ ...EMPTY_LIBRARY_DATA, isParentPortal: isParentRoute });
+        toast.error(err?.message || 'Failed to load library records.');
+      } finally {
+        if (seq === reqSeqRef.current) {
+          setLoading(false);
+        }
       }
-    } catch (err) {
-      toast.error(err?.message || 'Failed to load library records.');
-    } finally {
-      setLoading(false);
-    }
-  }, [isParentRoute, parentActiveChild?.id]);
+    },
+    [isParentRoute, parentChildId]
+  );
 
   useEffect(() => {
-    loadData();
-    const onChildChange = () => loadData();
-    window.addEventListener('child_changed', onChildChange);
-    return () => window.removeEventListener('child_changed', onChildChange);
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) loadData({ resetBeforeFetch: true });
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadData]);
 
   const activeCirculations = useMemo(() => {
     if (Array.isArray(data.activeCirculations) && data.activeCirculations.length > 0) {
       return data.activeCirculations;
     }
-    return (data.circulations || []).filter((c) => ['ISSUED', 'OVERDUE'].includes(c.loan_status));
+    return (data.circulations || []).filter((c) =>
+      ['ISSUED', 'OVERDUE'].includes(getEffectiveLoanStatus(c))
+    );
   }, [data.activeCirculations, data.circulations]);
 
   const historyCirculations = useMemo(() => {
     if (Array.isArray(data.historyCirculations) && data.historyCirculations.length > 0) {
       return data.historyCirculations;
     }
-    return (data.circulations || []).filter((c) => !['ISSUED', 'OVERDUE'].includes(c.loan_status));
+    return (data.circulations || []).filter(
+      (c) => !['ISSUED', 'OVERDUE'].includes(getEffectiveLoanStatus(c))
+    );
   }, [data.historyCirculations, data.circulations]);
 
   const overdueCount = useMemo(
-    () =>
-      activeCirculations.filter((c) => {
-        if (String(c.loan_status).toUpperCase() === 'OVERDUE') return true;
-        if (!c.due_date) return false;
-        const due = new Date(c.due_date);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        due.setHours(0, 0, 0, 0);
-        return due.getTime() < today.getTime();
-      }).length,
+    () => activeCirculations.filter((c) => getEffectiveLoanStatus(c) === 'OVERDUE').length,
     [activeCirculations]
   );
 
@@ -282,7 +343,7 @@ const StudentLibrary = () => {
                 <h4 className="fw-bold mb-0 text-primary">
                   {activeCirculations.length}
                   {data.member?.max_books_allowed ? (
-                    <span className="text-muted fs-6 fw-normal"> / {data.member.max_books_allowed}</span>
+                    <span className="text-muted fw-normal"> / {data.member.max_books_allowed}</span>
                   ) : null}
                 </h4>
                 {overdueCount > 0 && (
@@ -300,9 +361,9 @@ const StudentLibrary = () => {
           <div className="card border-0 shadow-sm mb-0 h-100">
             <div className="card-body d-flex align-items-center justify-content-between">
               <div>
-                <p className="text-muted small mb-1">Past Returned Books</p>
+                <p className="text-muted small mb-1">Past Loans &amp; History</p>
                 <h4 className="fw-bold mb-0 text-dark">{historyCirculations.length}</h4>
-                <small className="text-muted">Completed loan history</small>
+                <small className="text-muted">Returned, damaged or lost history</small>
               </div>
               <span className="avatar avatar-md bg-info-transparent text-info rounded-circle">
                 <i className="ti ti-history"></i>
@@ -335,24 +396,50 @@ const StudentLibrary = () => {
         <div className="col-xl-3 col-sm-6">
           <div className="card border-0 shadow-sm mb-0 h-100">
             <div className="card-body d-flex align-items-center justify-content-between">
-              <div>
-                <p className="text-muted small mb-1">TC Library No-Dues</p>
-                <h5 className={`fw-bold mb-0 ${data.noDues?.isCleared ? 'text-success' : 'text-warning'}`}>
-                  {data.noDues?.isCleared ? 'Cleared (No Dues)' : 'Pending Return / Fine'}
-                </h5>
-                <small className="text-muted">
-                  {data.noDues?.isCleared ? 'Eligible for TC clearance' : 'Clear books & fines first'}
-                </small>
-              </div>
-              <span
-                className={`avatar avatar-md rounded-circle ${
-                  data.noDues?.isCleared
-                    ? 'bg-success-transparent text-success'
-                    : 'bg-warning-transparent text-warning'
-                }`}
-              >
-                <i className={`ti ${data.noDues?.isCleared ? 'ti-circle-check' : 'ti-alert-circle'}`}></i>
-              </span>
+              {loading && data.noDues === null ? (
+                <>
+                  <div>
+                    <p className="text-muted small mb-1">TC Library No-Dues</p>
+                    <h5 className="fw-bold mb-0 text-muted">Checking status...</h5>
+                    <small className="text-muted">Verifying clearance status</small>
+                  </div>
+                  <span className="avatar avatar-md rounded-circle bg-light text-muted">
+                    <i className="ti ti-clock"></i>
+                  </span>
+                </>
+              ) : data.noDues === null ? (
+                <>
+                  <div>
+                    <p className="text-muted small mb-1">TC Library No-Dues</p>
+                    <h5 className="fw-bold mb-0 text-muted">Unavailable</h5>
+                    <small className="text-muted">Refresh to retry</small>
+                  </div>
+                  <span className="avatar avatar-md rounded-circle bg-light text-muted">
+                    <i className="ti ti-info-circle"></i>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <p className="text-muted small mb-1">TC Library No-Dues</p>
+                    <h5 className={`fw-bold mb-0 ${data.noDues.isCleared ? 'text-success' : 'text-warning'}`}>
+                      {data.noDues.isCleared ? 'Cleared (No Dues)' : 'Pending Return / Fine'}
+                    </h5>
+                    <small className="text-muted">
+                      {data.noDues.isCleared ? 'Eligible for TC clearance' : 'Clear books & fines first'}
+                    </small>
+                  </div>
+                  <span
+                    className={`avatar avatar-md rounded-circle ${
+                      data.noDues.isCleared
+                        ? 'bg-success-transparent text-success'
+                        : 'bg-warning-transparent text-warning'
+                    }`}
+                  >
+                    <i className={`ti ${data.noDues.isCleared ? 'ti-circle-check' : 'ti-alert-circle'}`}></i>
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -363,7 +450,7 @@ const StudentLibrary = () => {
         <div className="card border border-danger shadow-sm mb-4">
           <div className="card-header bg-danger-transparent border-bottom border-danger py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
             <div className="d-flex align-items-center gap-2">
-              <i className="ti ti-alert-triangle text-danger fs-5"></i>
+              <i className="ti ti-alert-triangle text-danger"></i>
               <div>
                 <h5 className="card-title mb-0 fw-bold text-danger">
                   Book Problems, Damages &amp; Pending Fines ({unpaidFines.length})
@@ -381,7 +468,6 @@ const StudentLibrary = () => {
                 className="btn btn-sm btn-outline-danger"
                 onClick={() => navigate('/parent/fees')}
               >
-                <i className="ti ti-credit-card me-1"></i>
                 Go to Fees &amp; Payments
               </button>
             )}
@@ -443,7 +529,6 @@ const StudentLibrary = () => {
                                 className="btn btn-sm btn-outline-warning text-dark"
                                 onClick={() => navigate('/parent/fees')}
                               >
-                                <i className="ti ti-clock me-1"></i>
                                 View Status
                               </button>
                             ) : fine.fee_invoice_id ? (
@@ -452,7 +537,6 @@ const StudentLibrary = () => {
                                 className="btn btn-sm btn-danger"
                                 onClick={() => handlePayFine(fine)}
                               >
-                                <i className="ti ti-credit-card me-1"></i>
                                 Pay Fine
                               </button>
                             ) : (
@@ -481,7 +565,6 @@ const StudentLibrary = () => {
                   className={`nav-link fw-semibold ${activeTab === 'borrowed' ? 'active text-primary' : 'text-muted'}`}
                   onClick={() => setActiveTab('borrowed')}
                 >
-                  <i className="ti ti-book-2 me-1"></i>
                   Currently Borrowed ({activeCirculations.length})
                 </button>
               </li>
@@ -491,7 +574,6 @@ const StudentLibrary = () => {
                   className={`nav-link fw-semibold ${activeTab === 'history' ? 'active text-primary' : 'text-muted'}`}
                   onClick={() => setActiveTab('history')}
                 >
-                  <i className="ti ti-history me-1"></i>
                   Past Borrowed History ({historyCirculations.length})
                 </button>
               </li>
@@ -501,7 +583,6 @@ const StudentLibrary = () => {
                   className={`nav-link fw-semibold ${activeTab === 'fines' ? 'active text-primary' : 'text-muted'}`}
                   onClick={() => setActiveTab('fines')}
                 >
-                  <i className="ti ti-alert-triangle me-1"></i>
                   Damages &amp; Fines ({(data.fines || []).length})
                   {unpaidFines.length > 0 && (
                     <span className="badge bg-danger ms-1">{unpaidFines.length}</span>
@@ -512,10 +593,14 @@ const StudentLibrary = () => {
             <button
               type="button"
               className="btn btn-sm btn-outline-secondary mb-2"
-              onClick={loadData}
+              onClick={() => loadData()}
               disabled={loading}
             >
-              <i className={`ti ti-refresh me-1 ${loading ? 'ti-spin' : ''}`}></i>
+              {loading ? (
+                <Spinner animation="border" size="sm" className="me-1" />
+              ) : (
+                <i className="ti ti-refresh me-1"></i>
+              )}
               Refresh
             </button>
           </div>
@@ -545,14 +630,14 @@ const StudentLibrary = () => {
                   ) : activeCirculations.length === 0 ? (
                     <tr>
                       <td colSpan="5" className="text-center py-5 text-muted">
-                        <i className="ti ti-book-off fs-2 d-block mb-2 opacity-50"></i>
                         No books are currently borrowed.
                       </td>
                     </tr>
                   ) : (
                     activeCirculations.map((c) => {
-                      const statusMeta = getLoanStatusMeta(c.loan_status);
-                      const dueHelper = getDueHelperText(c.due_date, c.loan_status);
+                      const effectiveStatus = getEffectiveLoanStatus(c);
+                      const statusMeta = getLoanStatusMeta(effectiveStatus);
+                      const dueHelper = getDueHelperText(c.due_date, effectiveStatus);
                       return (
                         <tr key={c.id}>
                           <td>
@@ -605,13 +690,12 @@ const StudentLibrary = () => {
                   ) : historyCirculations.length === 0 ? (
                     <tr>
                       <td colSpan="6" className="text-center py-5 text-muted">
-                        <i className="ti ti-history fs-2 d-block mb-2 opacity-50"></i>
                         No past borrowed book history yet.
                       </td>
                     </tr>
                   ) : (
                     historyCirculations.map((c) => {
-                      const statusMeta = getLoanStatusMeta(c.loan_status);
+                      const statusMeta = getLoanStatusMeta(c.effective_loan_status || c.loan_status);
                       const condMeta = getConditionMeta(c.return_condition);
                       return (
                         <tr key={c.id}>
@@ -676,7 +760,6 @@ const StudentLibrary = () => {
                     ) : (data.fines || []).length === 0 ? (
                       <tr>
                         <td colSpan={isParentPortal ? 8 : 7} className="text-center py-5 text-muted">
-                          <i className="ti ti-circle-check fs-2 d-block mb-2 text-success opacity-75"></i>
                           No book damage, lost book, or overdue fine records.
                         </td>
                       </tr>

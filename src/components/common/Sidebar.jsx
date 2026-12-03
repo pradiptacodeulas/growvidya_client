@@ -1441,28 +1441,22 @@ const Sidebar = ({
                         <ul className={`sidebar-submenu-list ${openSubmenu.library ? 'submenu-open' : ''}`}>
                           {(isSuperAdmin ||
                             can('library/catalog', 'view') ||
-                            can('library/copies', 'view') ||
                             can('library/policies', 'view') ||
                             can('library/settings', 'view')) && (
                             <li>
                               <NavLink
                                 to={
                                   isSuperAdmin || can('library/catalog', 'view')
-                                    ? '/admin/library/catalog'
-                                    : can('library/copies', 'view')
-                                    ? '/admin/library/copies'
+                                    ? '/admin/library/categories'
                                     : '/admin/library/policies'
                                 }
                                 className={({ isActive: navActive }) =>
                                   navActive ||
-                                  location.pathname.includes('/library/catalog') ||
-                                  location.pathname.includes('/library/copies') ||
+                                  location.pathname.includes('/library/categories') ||
+                                  location.pathname.includes('/library/authors') ||
+                                  location.pathname.includes('/library/publishers') ||
                                   location.pathname.includes('/library/policies') ||
                                   location.pathname.includes('/library/settings') ||
-                                  location.pathname.includes('/library/details/book/') ||
-                                  location.pathname.includes('/library/details/copy/') ||
-                                  location.pathname.includes('/library/details/library/') ||
-                                  location.pathname.includes('/library/details/rack/') ||
                                   location.pathname.includes('/library/details/category/') ||
                                   location.pathname.includes('/library/details/author/') ||
                                   location.pathname.includes('/library/details/publisher/') ||
@@ -1471,7 +1465,45 @@ const Sidebar = ({
                                     : ''
                                 }
                               >
-                                <span>Catalog, Copies &amp; Policies</span>
+                                <span>Library Structure</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin || can('library/catalog', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/library/libraries"
+                                className={({ isActive: navActive }) =>
+                                  navActive ||
+                                  location.pathname.includes('/library/libraries') ||
+                                  location.pathname.includes('/library/racks') ||
+                                  location.pathname.includes('/library/details/library/') ||
+                                  location.pathname.includes('/library/details/rack/')
+                                    ? 'active'
+                                    : ''
+                                }
+                              >
+                                <span>Libraries &amp; Racks</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {(isSuperAdmin ||
+                            can('library/catalog', 'view') ||
+                            can('library/copies', 'view')) && (
+                            <li>
+                              <NavLink
+                                to="/admin/library/catalog"
+                                className={({ isActive: navActive }) =>
+                                  navActive ||
+                                  location.pathname.includes('/library/catalog') ||
+                                  location.pathname.includes('/library/copies') ||
+                                  location.pathname.includes('/library/details/book/') ||
+                                  location.pathname.includes('/library/details/copy/')
+                                    ? 'active'
+                                    : ''
+                                }
+                              >
+                                <span>Books &amp; Copies</span>
                               </NavLink>
                             </li>
                           )}
@@ -1482,25 +1514,25 @@ const Sidebar = ({
                             <li>
                               <NavLink
                                 to={
-                                  isSuperAdmin || can('library/circulation', 'view')
-                                    ? '/admin/library/circulation'
-                                    : can('library/members', 'view')
+                                  isSuperAdmin || can('library/members', 'view')
                                     ? '/admin/library/members'
+                                    : can('library/circulation', 'view')
+                                    ? '/admin/library/circulation'
                                     : '/admin/library/reservations'
                                 }
                                 className={({ isActive: navActive }) =>
                                   navActive ||
-                                  location.pathname.includes('/library/circulation') ||
                                   location.pathname.includes('/library/members') ||
+                                  location.pathname.includes('/library/circulation') ||
                                   location.pathname.includes('/library/reservations') ||
-                                  location.pathname.includes('/library/details/circulation/') ||
                                   location.pathname.includes('/library/details/member/') ||
+                                  location.pathname.includes('/library/details/circulation/') ||
                                   location.pathname.includes('/library/details/reservation/')
                                     ? 'active'
                                     : ''
                                 }
                               >
-                                <span>Circulation &amp; Members</span>
+                                <span>Members &amp; Circulation</span>
                               </NavLink>
                             </li>
                           )}
@@ -1522,6 +1554,7 @@ const Sidebar = ({
                                   navActive ||
                                   location.pathname.includes('/library/acquisitions') ||
                                   location.pathname.includes('/library/fines') ||
+                                  location.pathname.includes('/library/no-dues') ||
                                   location.pathname.includes('/library/audits') ||
                                   location.pathname.includes('/library/reports') ||
                                   location.pathname.includes('/library/audits/view/') ||

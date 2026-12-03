@@ -364,8 +364,7 @@ export const exportAuditMemberLedgerToExcel = ({ audit = {}, summaryMetrics = {}
   const sheet1Rows = logs.map((log, idx) => {
     const isLost =
       log.loan_status === 'LOST_REPORTED' ||
-      log.return_condition === 'LOST' ||
-      log.copy_current_status === 'LOST';
+      log.return_condition === 'LOST';
     const isReturned = Boolean(log.returned_at);
     const daysPastDue = Math.max(0, Number(log.days_past_due || 0));
 
@@ -499,8 +498,7 @@ export const exportAuditMemberLedgerToExcel = ({ audit = {}, summaryMetrics = {}
     const entry = memberMap.get(cardKey);
     const isLost =
       log.loan_status === 'LOST_REPORTED' ||
-      log.return_condition === 'LOST' ||
-      log.copy_current_status === 'LOST';
+      log.return_condition === 'LOST';
     const isReturned = Boolean(log.returned_at);
     const daysPastDue = Math.max(0, Number(log.days_past_due || 0));
 
@@ -645,7 +643,7 @@ export const exportAuditMemberLedgerToExcel = ({ audit = {}, summaryMetrics = {}
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    window.URL.revokeObjectURL(url);
+    setTimeout(() => window.URL.revokeObjectURL(url), 1000);
   }
 
   return zipBytes;
