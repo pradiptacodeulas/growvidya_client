@@ -895,7 +895,6 @@ const LibraryDetails = () => {
                   <Form.Check
                     type="switch"
                     id="editLibDefaultSwitch"
-                    className="form-check-md"
                     label="Set as Default Campus Library"
                     disabled={saving}
                     checked={Boolean(editForm.is_default_library)}

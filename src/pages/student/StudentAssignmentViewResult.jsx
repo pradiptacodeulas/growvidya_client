@@ -109,7 +109,7 @@ const StudentAssignmentViewResult = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">{assignment.title}</h3>
+          <h3 className="mb-1 fw-bold">{assignment.title}</h3>
           <p className="text-muted small mb-0">
             Subject: {assignment.subject_name || '-'} &middot; Submitted on{' '}
             {formatDate(attempt?.submitted_at || attempt?.attempted_at)}
@@ -117,11 +117,11 @@ const StudentAssignmentViewResult = () => {
         </div>
         <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
           {isPendingEvaluation ? (
-            <Badge bg="warning" text="dark" className="fs-13 px-3 py-2">
+            <Badge bg="warning" text="dark" className="px-3 py-2">
               Pending Teacher Evaluation
             </Badge>
           ) : (
-            <Badge bg={isPassed ? 'success' : 'danger'} className="fs-13 px-3 py-2">
+            <Badge bg={isPassed ? 'success' : 'danger'} className="px-3 py-2">
               {isPassed ? 'Passed' : 'Below Passing Marks'}
             </Badge>
           )}
@@ -136,29 +136,29 @@ const StudentAssignmentViewResult = () => {
         <Card.Body className="py-3">
           <Row className="g-3 text-center text-md-start">
             <Col xs={6} md={3}>
-              <div className="text-muted fs-13">Marks Obtained</div>
-              <div className="fs-20 fw-bold text-primary">
+              <div className="text-muted small">Marks Obtained</div>
+              <div className="fs-5 fw-bold text-primary">
                 {Number(obtainedMarks)} / {Number(totalMarks)}
               </div>
               {assignment.passing_marks != null && (
-                <div className="text-muted fs-12">Passing: {Number(assignment.passing_marks)}</div>
+                <div className="text-muted small">Passing: {Number(assignment.passing_marks)}</div>
               )}
             </Col>
             <Col xs={6} md={3}>
-              <div className="text-muted fs-13">Score Percentage</div>
-              <div className="fs-20 fw-bold text-success">{scorePercentage}</div>
-              <div className="text-muted fs-12">
+              <div className="text-muted small">Score Percentage</div>
+              <div className="fs-5 fw-bold text-success">{scorePercentage}</div>
+              <div className="text-muted small">
                 {correctCount} of {totalCount} correct
               </div>
             </Col>
             <Col xs={6} md={3}>
-              <div className="text-muted fs-13">Attempt Number</div>
-              <div className="fs-20 fw-bold text-dark">#{attempt?.attempt_number || 1}</div>
-              <div className="text-muted fs-12">Of {assignment.max_attempts || 1} allowed</div>
+              <div className="text-muted small">Attempt Number</div>
+              <div className="fs-5 fw-bold text-dark">#{attempt?.attempt_number || 1}</div>
+              <div className="text-muted small">Of {assignment.max_attempts || 1} allowed</div>
             </Col>
             <Col xs={6} md={3}>
-              <div className="text-muted fs-13">Submission Type</div>
-              <div className="fs-16 fw-bold text-dark mt-1">
+              <div className="text-muted small">Submission Type</div>
+              <div className="fs-6 fw-bold text-dark mt-1">
                 {Number(attempt?.is_auto_submitted) === 1 ? 'Auto-Submitted' : 'Manual Submit'}
               </div>
             </Col>
@@ -181,33 +181,33 @@ const StudentAssignmentViewResult = () => {
             <Card key={q.id} className="border-0 shadow-sm mb-0">
               <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div className="d-flex align-items-center gap-2 flex-wrap">
-                  <Badge bg="primary" className="fs-12 px-2 py-1">
+                  <Badge bg="primary" className="px-2 py-1">
                     Q#{qIdx + 1}
                   </Badge>
-                  <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                  <Badge bg="light" text="dark" className="px-2 py-1">
                     {QUESTION_TYPE_LABELS[qType] || qType}
                   </Badge>
                   {hasHandwritten && (
-                    <Badge bg="info" className="fs-12 px-2 py-1">
+                    <Badge bg="info" className="px-2 py-1">
                       Handwritten Photo(s)
                     </Badge>
                   )}
                   <h6 className="fw-bold text-dark mb-0">{q.question}</h6>
                 </div>
                 <div className="d-flex align-items-center gap-2">
-                  <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                  <Badge bg="light" text="dark" className="px-2 py-1">
                     {Number(awardedMarks)} / {Number(q.marks || 1)} Marks
                   </Badge>
                   {Number(awardedMarks) > 0 || isQCorrect ? (
-                    <Badge bg="success" className="fs-12 px-3 py-2">
+                    <Badge bg="success" className="px-3 py-2">
                       Correct
                     </Badge>
                   ) : hasHandwritten && isPendingEvaluation ? (
-                    <Badge bg="warning" text="dark" className="fs-12 px-3 py-2">
+                    <Badge bg="warning" text="dark" className="px-3 py-2">
                       Under Review
                     </Badge>
                   ) : (
-                    <Badge bg="danger" className="fs-12 px-3 py-2">
+                    <Badge bg="danger" className="px-3 py-2">
                       {isWritten && !q.correct_answer_text ? 'Submitted' : 'Incorrect'}
                     </Badge>
                   )}
@@ -246,7 +246,7 @@ const StudentAssignmentViewResult = () => {
                                 />
                                 <Badge
                                   bg="dark"
-                                  className="fs-12 px-2 py-1 position-absolute top-0 start-0 m-2"
+                                  className="px-2 py-1 position-absolute top-0 start-0 m-2"
                                 >
                                   Page {i + 1}
                                 </Badge>
@@ -263,10 +263,10 @@ const StudentAssignmentViewResult = () => {
                   <Row className="g-3">
                     <Col md={6}>
                       <div className="p-3 rounded bg-white border h-100">
-                        <div className="text-muted fw-semibold text-uppercase fs-12 mb-1">
+                        <div className="text-muted fw-semibold text-uppercase small mb-1">
                           Your Submitted Answer
                         </div>
-                        <div className="fs-14 text-dark" style={{ whiteSpace: 'pre-wrap' }}>
+                        <div className="text-dark" style={{ whiteSpace: 'pre-wrap' }}>
                           {studentSub?.answer_text || (
                             <span className="text-muted fst-italic">
                               {hasHandwritten
@@ -280,10 +280,10 @@ const StudentAssignmentViewResult = () => {
                     {q.correct_answer_text && (
                       <Col md={6}>
                         <div className="p-3 rounded bg-white border border-success h-100">
-                          <div className="text-success fw-semibold text-uppercase fs-12 mb-1">
+                          <div className="text-success fw-semibold text-uppercase small mb-1">
                             Reference Answer
                           </div>
-                          <div className="fs-14 text-dark" style={{ whiteSpace: 'pre-wrap' }}>
+                          <div className="text-dark" style={{ whiteSpace: 'pre-wrap' }}>
                             {q.correct_answer_text}
                           </div>
                         </div>
@@ -307,17 +307,17 @@ const StudentAssignmentViewResult = () => {
                       return (
                         <Col key={opt.id} md={6}>
                           <div className={`p-3 rounded d-flex align-items-center gap-2 ${boxClass}`}>
-                            <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                            <Badge bg="light" text="dark" className="px-2 py-1">
                               Option {getOptionLetter(oIdx)}
                             </Badge>
-                            <span className="fs-14 flex-grow-1">{opt.answer}</span>
+                            <span className="flex-grow-1">{opt.answer}</span>
                             {isActualCorrect && (
-                              <Badge bg="success" className="fs-12 px-2 py-1">
+                              <Badge bg="success" className="px-2 py-1">
                                 Correct
                               </Badge>
                             )}
                             {isStudentChoice && !isActualCorrect && (
-                              <Badge bg="danger" className="fs-12 px-2 py-1">
+                              <Badge bg="danger" className="px-2 py-1">
                                 Your Choice
                               </Badge>
                             )}

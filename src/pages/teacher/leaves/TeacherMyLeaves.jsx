@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Badge, Button, Card, Col, Row } from 'react-bootstrap';
 import { fetchTeacherMyLeavesApi } from '../../../api/teacherLeave.api';
 import { encodeParam } from '../../../utils/idHelper';
 import DataTable from '../../../components/common/DataTable';
@@ -74,32 +75,48 @@ const TeacherMyLeaves = () => {
 
     if (total > 1 && approved > 0 && approved < total && pending === 0) {
       return (
-        <span className="badge badge-soft-info d-inline-flex align-items-center">
-          <i className="ti ti-circle-check fs-12 me-1"></i>
+        <Badge
+          bg="info-subtle"
+          text="dark"
+          className="border border-info-subtle d-inline-flex align-items-center"
+        >
+          <i className="ti ti-circle-check me-1"></i>
           Approved ({approved}/{total})
-        </span>
+        </Badge>
       );
     }
 
     if (status === 2) {
       return (
-        <span className="badge badge-soft-success d-inline-flex align-items-center">
-          <i className="ti ti-circle-check fs-12 me-1"></i>Approved
-        </span>
+        <Badge
+          bg="success-subtle"
+          text="success"
+          className="border border-success-subtle d-inline-flex align-items-center"
+        >
+          <i className="ti ti-circle-check me-1"></i>Approved
+        </Badge>
       );
     }
     if (status === 3) {
       return (
-        <span className="badge badge-soft-danger d-inline-flex align-items-center">
-          <i className="ti ti-circle-x fs-12 me-1"></i>Rejected
-        </span>
+        <Badge
+          bg="danger-subtle"
+          text="danger"
+          className="border border-danger-subtle d-inline-flex align-items-center"
+        >
+          <i className="ti ti-circle-x me-1"></i>Rejected
+        </Badge>
       );
     }
     return (
-      <span className="badge badge-soft-warning d-inline-flex align-items-center">
-        <i className="ti ti-clock fs-12 me-1"></i>
+      <Badge
+        bg="warning-subtle"
+        text="dark"
+        className="border border-warning-subtle d-inline-flex align-items-center"
+      >
+        <i className="ti ti-clock me-1"></i>
         {total > 1 && approved > 0 ? `Pending (${approved}/${total})` : 'Pending'}
-      </span>
+      </Badge>
     );
   };
 
@@ -154,13 +171,21 @@ const TeacherMyLeaves = () => {
               {value || '—'}
             </Link>
             {Number(row.is_paid) === 0 ? (
-              <span className="badge bg-warning-transparent text-warning border border-warning fs-11 px-1.5 py-0.5">
+              <Badge
+                bg="warning-subtle"
+                text="dark"
+                className="border border-warning-subtle px-2 py-1"
+              >
                 Non-Paid
-              </span>
+              </Badge>
             ) : (
-              <span className="badge bg-success-transparent text-success border border-success fs-11 px-1.5 py-0.5">
+              <Badge
+                bg="success-subtle"
+                text="success"
+                className="border border-success-subtle px-2 py-1"
+              >
                 Paid
-              </span>
+              </Badge>
             )}
           </div>
         ),
@@ -174,7 +199,7 @@ const TeacherMyLeaves = () => {
         cell: ({ row }) => {
           const totalDates = Number(row.total_dates_count || 0);
           return (
-            <span className="badge bg-light text-secondary border px-2 py-1">
+            <Badge bg="light" text="secondary" className="border px-2 py-1">
               {Number(row.duration) === 3
                 ? totalDates > 1
                   ? `Multiple (${totalDates}d)`
@@ -182,7 +207,7 @@ const TeacherMyLeaves = () => {
                 : Number(row.duration) === 2
                 ? 'Half Day'
                 : 'Full Day'}
-            </span>
+            </Badge>
           );
         },
       },
@@ -201,14 +226,14 @@ const TeacherMyLeaves = () => {
 
           if (dateList.length > 1) {
             return (
-              <span style={{ fontSize: '13.5px' }} className="text-dark fw-medium">
+              <span className="text-dark fw-medium small">
                 {formatLocalDate(dateList[0])} – {formatLocalDate(dateList[dateList.length - 1])}
               </span>
             );
           }
 
           return (
-            <span style={{ fontSize: '13.5px' }} className="text-dark fw-medium">
+            <span className="text-dark fw-medium small">
               {formatLocalDate(dateList[0] || value)}
             </span>
           );
@@ -247,9 +272,9 @@ const TeacherMyLeaves = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">My Leaves</h3>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">My Leaves</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -261,89 +286,106 @@ const TeacherMyLeaves = () => {
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
+        </Col>
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+          <Button
             type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
+            variant="outline-secondary"
             onClick={loadLeaves}
+            disabled={loading}
             title="Refresh"
           >
             <i className="ti ti-refresh"></i>
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
-            className="btn btn-light fw-medium d-inline-flex align-items-center"
+            variant="outline-secondary"
+            className="fw-medium d-inline-flex align-items-center"
             onClick={handleExportCSV}
           >
             <i className="ti ti-file-export me-2"></i>Export CSV
-          </button>
+          </Button>
 
-          <Link to="/teacher/leaves/apply" className="btn btn-primary d-flex align-items-center">
+          <Link
+            to="/teacher/leaves/apply"
+            className="btn btn-primary d-inline-flex align-items-center"
+          >
             <i className="ti ti-square-rounded-plus me-2"></i>Apply Leave
           </Link>
-        </div>
-      </div>
+        </Col>
+      </Row>
 
       {/* KPI Summary Cards */}
-      <div className="row g-3 mb-4">
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card flex-fill mb-0 border shadow-2xs">
-            <div className="card-body d-flex align-items-center justify-content-between p-3">
+      <Row className="g-3 mb-4">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="flex-fill mb-0 border shadow-sm">
+            <Card.Body className="d-flex align-items-center justify-content-between p-3">
               <div>
-                <p className="fs-12 fw-medium text-muted mb-1">Total Applications</p>
+                <p className="small fw-medium text-muted mb-1">Total Applications</p>
                 <h4 className="mb-0 fw-bold">{summary.total}</h4>
               </div>
-              <div className="avatar avatar-md bg-primary-transparent text-primary rounded-circle d-flex align-items-center justify-content-center">
-                <i className="ti ti-calendar-event fs-20"></i>
+              <div
+                className="bg-primary-subtle text-primary rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                style={{ width: '44px', height: '44px' }}
+              >
+                <i className="ti ti-calendar-event fs-5"></i>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card flex-fill mb-0 border shadow-2xs">
-            <div className="card-body d-flex align-items-center justify-content-between p-3">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="flex-fill mb-0 border shadow-sm">
+            <Card.Body className="d-flex align-items-center justify-content-between p-3">
               <div>
-                <p className="fs-12 fw-medium text-muted mb-1">Pending</p>
-                <h4 className="mb-0 fw-bold text-warning">{summary.pending}</h4>
+                <p className="small fw-medium text-muted mb-1">Pending</p>
+                <h4 className="mb-0 fw-bold text-warning-emphasis">{summary.pending}</h4>
               </div>
-              <div className="avatar avatar-md bg-warning-transparent text-warning rounded-circle d-flex align-items-center justify-content-center">
-                <i className="ti ti-clock fs-20"></i>
+              <div
+                className="bg-warning-subtle text-warning-emphasis rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                style={{ width: '44px', height: '44px' }}
+              >
+                <i className="ti ti-clock fs-5"></i>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card flex-fill mb-0 border shadow-2xs">
-            <div className="card-body d-flex align-items-center justify-content-between p-3">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="flex-fill mb-0 border shadow-sm">
+            <Card.Body className="d-flex align-items-center justify-content-between p-3">
               <div>
-                <p className="fs-12 fw-medium text-muted mb-1">Approved</p>
+                <p className="small fw-medium text-muted mb-1">Approved</p>
                 <h4 className="mb-0 fw-bold text-success">{summary.approved}</h4>
               </div>
-              <div className="avatar avatar-md bg-success-transparent text-success rounded-circle d-flex align-items-center justify-content-center">
-                <i className="ti ti-circle-check fs-20"></i>
+              <div
+                className="bg-success-subtle text-success rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                style={{ width: '44px', height: '44px' }}
+              >
+                <i className="ti ti-circle-check fs-5"></i>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card flex-fill mb-0 border shadow-2xs">
-            <div className="card-body d-flex align-items-center justify-content-between p-3">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="flex-fill mb-0 border shadow-sm">
+            <Card.Body className="d-flex align-items-center justify-content-between p-3">
               <div>
-                <p className="fs-12 fw-medium text-muted mb-1">Rejected</p>
+                <p className="small fw-medium text-muted mb-1">Rejected</p>
                 <h4 className="mb-0 fw-bold text-danger">{summary.rejected}</h4>
               </div>
-              <div className="avatar avatar-md bg-danger-transparent text-danger rounded-circle d-flex align-items-center justify-content-center">
-                <i className="ti ti-circle-x fs-20"></i>
+              <div
+                className="bg-danger-subtle text-danger rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                style={{ width: '44px', height: '44px' }}
+              >
+                <i className="ti ti-circle-x fs-5"></i>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
       {/* Main DataTable */}
       <DataTable

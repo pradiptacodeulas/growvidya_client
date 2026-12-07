@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import {
   fetchStudyMaterialByIdApi,
@@ -24,6 +25,7 @@ import {
 } from '../../../api/teacherAcademic.api';
 import { uploadFileApi } from '../../../api/upload.api';
 import { decodeParam } from '../../../utils/idHelper';
+import AppSelect from '../../../components/common/AppSelect';
 
 const EditStudyMaterial = () => {
   const { id: rawId } = useParams();
@@ -66,6 +68,7 @@ const EditStudyMaterial = () => {
   const [selectedFile, setSelectedFile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [cascadingLoading, setCascadingLoading] = useState(false);
 
   const isTeacher = typeof window !== 'undefined' && window.location.pathname.startsWith('/teacher');
   const basePath = isTeacher ? '/teacher' : '/admin';
@@ -234,6 +237,7 @@ const EditStudyMaterial = () => {
     }));
     if (newClassId) {
       try {
+        setCascadingLoading(true);
         const fetchSections = isTeacher ? fetchTeacherSectionsApi : fetchSectionsApi;
         const fetchSubjects = isTeacher ? fetchTeacherSubjectsApi : fetchSubjectsApi;
         const branchParam = getEffectiveBranchId();
@@ -249,9 +253,12 @@ const EditStudyMaterial = () => {
         setFilteredSubjects(activeSubs);
       } catch (e) {
         filterDropdownsByClass(newClassId);
+      } finally {
+        setCascadingLoading(false);
       }
     } else {
-      filterDropdownsByClass(newClassId);
+      setFilteredSections([]);
+      setFilteredSubjects([]);
     }
   };
 
@@ -353,11 +360,56 @@ const EditStudyMaterial = () => {
     }
   };
 
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((ay) => ({
+        value: String(ay.id),
+        label: ay.academic_year || ay.year || `Year ${ay.id}`,
+      })),
+    [academicYears]
+  );
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((cls) => ({
+        value: String(cls.id),
+        label: cls.class_name || `Class ${cls.id}`,
+      })),
+    [classes]
+  );
+
+  const sectionOptions = useMemo(
+    () =>
+      filteredSections.map((sec) => ({
+        value: String(sec.id),
+        label: sec.section_name || `Section ${sec.id}`,
+      })),
+    [filteredSections]
+  );
+
+  const subjectOptions = useMemo(
+    () =>
+      filteredSubjects.map((sub) => ({
+        value: String(sub.id),
+        label: sub.subject_name || `Subject ${sub.id}`,
+      })),
+    [filteredSubjects]
+  );
+
+  const materialTypeOptions = useMemo(
+    () =>
+      materialTypes.map((mt) => ({
+        value: String(mt.id),
+        label: mt.material_type_name || `Type ${mt.id}`,
+      })),
+    [materialTypes]
+  );
+
   if (loading) {
     return (
-      <div className="content content-two">
+      <div className="content">
         <div className="text-center py-5">
-          <div className="spinner-border text-primary" role="status"></div>
+          <Spinner animation="border" variant="primary" role="status" />
           <p className="text-muted mt-2">Loading form details...</p>
         </div>
       </div>
@@ -365,11 +417,11 @@ const EditStudyMaterial = () => {
   }
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
         <div className="my-auto mb-2">
-          <h3 className="mb-1">{isEdit ? 'Edit Study Material' : 'Add Study Material'}</h3>
+          <h3 className="mb-1 fw-bold">{isEdit ? 'Edit Study Material' : 'Add Study Material'}</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -387,314 +439,303 @@ const EditStudyMaterial = () => {
       </div>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
-          <form onSubmit={handleSubmit} encType="multipart/form-data">
-            {/* Information Card */}
-            <div className="card shadow-sm border-0">
-              <div className="card-header bg-light py-3 border-bottom">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark mb-0 fs-16 fw-semibold">Study Material Information</h4>
-                </div>
-              </div>
+      <Form onSubmit={handleSubmit} encType="multipart/form-data">
+        <Card className="shadow-sm">
+          <Card.Header className="bg-white py-3">
+            <Card.Title as="h5" className="mb-0 fw-bold">
+              Study Material Information
+            </Card.Title>
+          </Card.Header>
 
-              <div className="card-body pb-1">
-                <div className="row g-3">
-                  {/* Academic Year */}
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-medium text-dark">
-                        Academic Year <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        name="academic_year_id"
-                        id="academic_year_id"
-                        required
-                        value={formData.academic_year_id}
-                        onChange={handleInputChange}
+          <Card.Body>
+            <Row className="g-3">
+              {/* Academic Year */}
+              <Col md={3}>
+                <Form.Group controlId="academic_year_id">
+                  <Form.Label className="fw-semibold">
+                    Academic Year <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="academic_year_id"
+                    options={academicYearOptions}
+                    value={
+                      academicYearOptions.find(
+                        (opt) => String(opt.value) === String(formData.academic_year_id)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        academic_year_id: opt?.value ?? '',
+                      }))
+                    }
+                    placeholder="Select Year"
+                    isDisabled={saving}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Class */}
+              <Col md={3}>
+                <Form.Group controlId="class_id">
+                  <Form.Label className="fw-semibold">
+                    Class <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="class_id"
+                    options={classOptions}
+                    value={
+                      classOptions.find(
+                        (opt) => String(opt.value) === String(formData.class_id)
+                      ) || null
+                    }
+                    onChange={(opt) => handleClassChange(opt?.value ?? '')}
+                    placeholder="Select Class"
+                    isDisabled={saving}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Section */}
+              <Col md={3}>
+                <Form.Group controlId="section_id">
+                  <Form.Label className="fw-semibold">
+                    Section <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="section_id"
+                    options={sectionOptions}
+                    value={
+                      sectionOptions.find(
+                        (opt) => String(opt.value) === String(formData.section_id)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        section_id: opt?.value ?? '',
+                      }))
+                    }
+                    placeholder={formData.class_id ? 'Select Section' : 'Select Class first'}
+                    isDisabled={!formData.class_id || saving}
+                    isLoading={cascadingLoading}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Subject */}
+              <Col md={3}>
+                <Form.Group controlId="subject_id">
+                  <Form.Label className="fw-semibold">
+                    Subject <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="subject_id"
+                    options={subjectOptions}
+                    value={
+                      subjectOptions.find(
+                        (opt) => String(opt.value) === String(formData.subject_id)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        subject_id: opt?.value ?? '',
+                      }))
+                    }
+                    placeholder={formData.class_id ? 'Select Subject' : 'Select Class first'}
+                    isDisabled={!formData.class_id || saving}
+                    isLoading={cascadingLoading}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Material Type */}
+              <Col md={4}>
+                <Form.Group controlId="material_type_id">
+                  <Form.Label className="fw-semibold">
+                    Material Type <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="material_type_id"
+                    options={materialTypeOptions}
+                    value={
+                      materialTypeOptions.find(
+                        (opt) => String(opt.value) === String(formData.material_type_id)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        material_type_id: opt?.value ?? '',
+                      }))
+                    }
+                    placeholder="Select Type"
+                    isDisabled={saving}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Title */}
+              <Col md={5}>
+                <Form.Group controlId="title">
+                  <Form.Label className="fw-semibold">
+                    Title <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    name="title"
+                    required
+                    placeholder="Enter study material title"
+                    value={formData.title}
+                    onChange={handleInputChange}
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Chapter / Topic */}
+              <Col md={3}>
+                <Form.Group controlId="chapter">
+                  <Form.Label className="fw-semibold">Chapter / Topic</Form.Label>
+                  <Form.Control
+                    type="text"
+                    name="chapter"
+                    placeholder="e.g. Chapter 1: Introduction"
+                    value={formData.chapter}
+                    onChange={handleInputChange}
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Description */}
+              <Col xs={12}>
+                <Form.Group controlId="description">
+                  <Form.Label className="fw-semibold">Description (Optional)</Form.Label>
+                  <Form.Control
+                    as="textarea"
+                    name="description"
+                    rows={4}
+                    placeholder="Enter description"
+                    value={formData.description}
+                    onChange={handleInputChange}
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Attachment */}
+              <Col md={6}>
+                <Form.Group controlId="attachment">
+                  <Form.Label className="fw-semibold">Attachment</Form.Label>
+                  <Form.Control
+                    type="file"
+                    name="attachment"
+                    onChange={handleFileChange}
+                  />
+                  <Form.Text className="text-muted">
+                    Supported formats: PDF, DOC, DOCX (Max 10MB)
+                  </Form.Text>
+                  {formData.attachment_original_name && (
+                    <div className="mt-2 small text-success d-flex align-items-center gap-1">
+                      <i className="ti ti-check"></i>
+                      <span>Current attachment:</span>
+                      <a
+                        href={formData.current_attachment_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="fw-medium text-decoration-underline text-success ms-1"
                       >
-                        <option value="">Select Year</option>
-                        {academicYears.map((ay) => (
-                          <option key={ay.id} value={ay.id}>
-                            {ay.academic_year || ay.year}
-                          </option>
-                        ))}
-                      </select>
+                        {formData.attachment_original_name}
+                      </a>
                     </div>
-                  </div>
+                  )}
+                </Form.Group>
+              </Col>
 
-                  {/* Class */}
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-medium text-dark">
-                        Class <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        name="class_id"
-                        id="class_id"
-                        required
-                        value={formData.class_id}
-                        onChange={(e) => handleClassChange(e.target.value)}
-                      >
-                        <option value="">Select Class</option>
-                        {classes.map((cls) => (
-                          <option key={cls.id} value={cls.id}>
-                            {cls.class_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+              {/* Publish Date */}
+              <Col md={3}>
+                <Form.Group controlId="publish_date">
+                  <Form.Label className="fw-semibold">
+                    Publish Date <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="date"
+                    name="publish_date"
+                    required
+                    value={formData.publish_date}
+                    onChange={handleInputChange}
+                  />
+                </Form.Group>
+              </Col>
 
-                  {/* Section */}
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-medium text-dark">
-                        Section <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        name="section_id"
-                        id="section_id"
-                        value={formData.section_id}
-                        onChange={handleInputChange}
-                      >
-                        <option value="">Select Section</option>
-                        {filteredSections.map((sec) => (
-                          <option key={sec.id} value={sec.id}>
-                            {sec.section_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+              {/* Expiry Date */}
+              <Col md={3}>
+                <Form.Group controlId="expiry_date">
+                  <Form.Label className="fw-semibold">Expiry Date</Form.Label>
+                  <Form.Control
+                    type="date"
+                    name="expiry_date"
+                    value={formData.expiry_date}
+                    onChange={handleInputChange}
+                  />
+                </Form.Group>
+              </Col>
 
-                  {/* Subject */}
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-medium text-dark">
-                        Subject <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        name="subject_id"
-                        id="subject_id"
-                        required
-                        value={formData.subject_id}
-                        onChange={handleInputChange}
-                      >
-                        <option value="">Select Subject</option>
-                        {filteredSubjects.map((sub) => (
-                          <option key={sub.id} value={sub.id}>
-                            {sub.subject_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+              {/* Display Order */}
+              <Col md={4}>
+                <Form.Group controlId="display_order">
+                  <Form.Label className="fw-semibold">Display Order</Form.Label>
+                  <Form.Control
+                    type="number"
+                    name="display_order"
+                    placeholder="0"
+                    min="0"
+                    value={formData.display_order}
+                    onChange={handleInputChange}
+                  />
+                </Form.Group>
+              </Col>
 
-                  {/* Material Type */}
-                  <div className="col-md-4">
-                    <div className="mb-3">
-                      <label className="form-label fw-medium text-dark">
-                        Material Type <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        name="material_type_id"
-                        id="material_type_id"
-                        required
-                        value={formData.material_type_id}
-                        onChange={handleInputChange}
-                      >
-                        <option value="">Select Type</option>
-                        {materialTypes.map((mt) => (
-                          <option key={mt.id} value={mt.id}>
-                            {mt.material_type_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+              {/* Status */}
+              <Col md={4}>
+                <Form.Group controlId="status">
+                  <Form.Label className="fw-semibold">
+                    Status <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    name="status"
+                    required
+                    value={formData.status}
+                    onChange={handleInputChange}
+                  >
+                    <option value={1}>Active</option>
+                    <option value={2}>Inactive</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+            </Row>
+          </Card.Body>
 
-                  {/* Title */}
-                  <div className="col-md-5">
-                    <div className="mb-3">
-                      <label className="form-label fw-medium text-dark">
-                        Title <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        name="title"
-                        id="title"
-                        required
-                        placeholder="Enter study material title"
-                        value={formData.title}
-                        onChange={handleInputChange}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Chapter / Topic */}
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-medium text-dark">Chapter / Topic</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        name="chapter"
-                        id="chapter"
-                        placeholder="e.g. Chapter 1: Introduction"
-                        value={formData.chapter}
-                        onChange={handleInputChange}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Description */}
-                  <div className="col-md-12">
-                    <div className="mb-3">
-                      <label className="form-label fw-medium text-dark">Description (Optional)</label>
-                      <textarea
-                        className="form-control"
-                        name="description"
-                        id="description"
-                        rows={4}
-                        placeholder="Enter description"
-                        value={formData.description}
-                        onChange={handleInputChange}
-                      ></textarea>
-                    </div>
-                  </div>
-
-                  {/* Attachment */}
-                  <div className="col-md-6">
-                    <div className="mb-3">
-                      <label className="form-label fw-medium text-dark">Attachment</label>
-                      <input
-                        type="file"
-                        className="form-control"
-                        name="attachment"
-                        id="attachment"
-                        onChange={handleFileChange}
-                      />
-                      <small className="text-muted d-block mt-1">
-                        Supported formats: PDF, DOC, DOCX (Max 10MB)
-                      </small>
-                      {formData.attachment_original_name && (
-                        <div className="mt-2 text-sm text-success d-flex align-items-center gap-1">
-                          <i className="ti ti-check"></i>
-                          <span>Current attachment:</span>
-                          <a
-                            href={formData.current_attachment_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="fw-medium text-decoration-underline text-success ms-1"
-                          >
-                            {formData.attachment_original_name}
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Publish Date */}
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-medium text-dark">
-                        Publish Date <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="date"
-                        className="form-control"
-                        name="publish_date"
-                        id="publish_date"
-                        required
-                        value={formData.publish_date}
-                        onChange={handleInputChange}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Expiry Date */}
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-medium text-dark">Expiry Date</label>
-                      <input
-                        type="date"
-                        className="form-control"
-                        name="expiry_date"
-                        id="expiry_date"
-                        value={formData.expiry_date}
-                        onChange={handleInputChange}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Display Order */}
-                  <div className="col-md-4">
-                    <div className="mb-3">
-                      <label className="form-label fw-medium text-dark">Display Order</label>
-                      <input
-                        type="number"
-                        className="form-control"
-                        name="display_order"
-                        id="display_order"
-                        placeholder="0"
-                        min="0"
-                        value={formData.display_order}
-                        onChange={handleInputChange}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Status */}
-                  <div className="col-md-4">
-                    <div className="mb-3">
-                      <label className="form-label fw-medium text-dark">
-                        Status <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        name="status"
-                        id="status"
-                        required
-                        value={formData.status}
-                        onChange={handleInputChange}
-                      >
-                        <option value={1}>Active</option>
-                        <option value={2}>Inactive</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="card-footer bg-transparent border-top text-end py-3 px-4">
-                <button
-                  type="button"
-                  onClick={() => navigate(-1)}
-                  className="btn btn-light me-3 px-4"
-                  disabled={saving}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary px-4"
-                  disabled={saving}
-                >
-                  {saving ? 'Saving...' : isEdit ? 'Update' : 'Save'}
-                </button>
-              </div>
-            </div>
-            {/* /Information Card */}
-          </form>
-        </div>
-      </div>
+          <Card.Footer className="bg-white d-flex justify-content-end gap-2 py-3">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => navigate(-1)}
+              disabled={saving}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={saving}>
+              {saving && <Spinner animation="border" size="sm" className="me-1" />}
+              {saving ? 'Saving...' : isEdit ? 'Update' : 'Save'}
+            </Button>
+          </Card.Footer>
+        </Card>
+      </Form>
     </div>
   );
 };

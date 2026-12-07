@@ -1,7 +1,22 @@
 import { getServerBaseUrl, resolveImageUrl } from '../../../utils/url.util';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Alert,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  Modal,
+  Nav,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import apiClient from '../../../api/axios.config';
 import {
   createTeacherApi,
@@ -1275,1676 +1290,1900 @@ const AddTeacher = () => {
     }
   };
 
+  // Memoized AppSelect option lists
+  const branchOptions = useMemo(
+    () =>
+      branches.map((b) => ({
+        value: String(b.id),
+        label: `${b.branch_name || ''}${b.is_main_branch ? ' (Main Campus)' : ''}`,
+      })),
+    [branches]
+  );
+
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((ay) => ({
+        value: String(ay.id),
+        label:
+          ay.start_date && ay.end_date
+            ? `${new Date(ay.start_date).toLocaleString('default', {
+                month: 'long',
+              })} ${new Date(ay.start_date).getFullYear()} - ${new Date(
+                ay.end_date
+              ).toLocaleString('default', { month: 'long' })} ${new Date(
+                ay.end_date
+              ).getFullYear()}`
+            : `Academic Year ${ay.id}`,
+      })),
+    [academicYears]
+  );
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((c) => ({
+        value: String(c.id),
+        label: String(c.class_name ?? ''),
+      })),
+    [classes]
+  );
+
+  const classTeacherSectionOptions = useMemo(
+    () =>
+      classTeacherSections.map((s) => ({
+        value: String(s.id),
+        label: String(s.section_name ?? ''),
+      })),
+    [classTeacherSections]
+  );
+
+  const countryOptions = useMemo(
+    () =>
+      countries.map((c) => ({
+        value: String(c.id),
+        label: String(c.name || c.country || c.country_name || ''),
+      })),
+    [countries]
+  );
+
+  const currentStateOptions = useMemo(
+    () =>
+      currentStates.map((st) => ({
+        value: String(st.id_state || st.id),
+        label: String(st.state || st.name || ''),
+      })),
+    [currentStates]
+  );
+
+  const currentCityOptions = useMemo(
+    () =>
+      currentCities.map((ct) => ({
+        value: String(ct.id),
+        label: String(ct.name ?? ''),
+      })),
+    [currentCities]
+  );
+
+  const permanentStateOptions = useMemo(
+    () =>
+      permanentStates.map((st) => ({
+        value: String(st.id_state || st.id),
+        label: String(st.state || st.name || ''),
+      })),
+    [permanentStates]
+  );
+
+  const permanentCityOptions = useMemo(
+    () =>
+      permanentCities.map((ct) => ({
+        value: String(ct.id),
+        label: String(ct.name ?? ''),
+      })),
+    [permanentCities]
+  );
+
+  const transportRouteOptions = useMemo(
+    () =>
+      transportRoutes.map((tr) => ({
+        value: String(tr.id),
+        label: String(tr.transport_route ?? ''),
+      })),
+    [transportRoutes]
+  );
+
+  const hostelOptions = useMemo(
+    () =>
+      hostels.map((h) => ({
+        value: String(h.id),
+        label: String(h.hostel_name ?? ''),
+      })),
+    [hostels]
+  );
+
+  const hostelRoomOptions = useMemo(
+    () =>
+      hostelRooms.map((r) => ({
+        value: String(r.id),
+        label: String(r.room_number ?? ''),
+      })),
+    [hostelRooms]
+  );
+
+  const documentTypeOptions = useMemo(
+    () =>
+      documentTypes.map((dt) => ({
+        value: String(dt.id),
+        label: String(dt.document_type_name ?? ''),
+      })),
+    [documentTypes]
+  );
+
   if (loading) {
     return (
-      <div className="content content-two py-5 text-center">
-        <div className="spinner-border text-primary mb-3" role="status"></div>
-        <p className="text-muted">Loading teacher form options...</p>
+      <div className="content py-5 text-center">
+        <Spinner animation="border" variant="primary" className="mb-3" />
+        <p className="text-muted mb-0">Loading teacher form options...</p>
       </div>
     );
   }
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1">{isEditMode ? 'Edit Teacher' : 'Add Teacher'}</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/teachers">Teachers</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                {isEditMode ? 'Edit Teacher' : 'Add Teacher'}
-              </li>
-            </ol>
-          </nav>
-        </div>
-      </div>
-
-      <div className="row">
-        <div className="col-md-12">
-          {errors.formSubmit && (
-            <div className="alert alert-danger mb-3 d-flex align-items-center">
-              <i className="ti ti-alert-circle fs-20 me-2"></i>
-              <span>{errors.formSubmit}</span>
-            </div>
-          )}
-
-          <form id="teacher_add_form" onSubmit={handleSubmit}>
-            {/* Step Navigation Tabs matching AddStudent */}
-            <ul className="nav nav-tabs nav-tabs-bottom mb-4" role="tablist">
-              {tabList.map((t, idx) => {
-                const isUnlocked = idx <= completedStepIndex;
-                return (
-                  <li key={t.id} className="nav-item">
-                    <button
-                      type="button"
-                      className={`nav-link ${activeTab === t.id ? 'active' : ''} ${
-                        !isUnlocked ? 'disabled opacity-50' : ''
-                      }`}
-                      onClick={() => {
-                        if (isUnlocked) {
-                          setActiveTab(t.id);
-                        } else {
-                          validateStep(activeTab);
-                        }
-                      }}
-                      disabled={!isUnlocked}
-                    >
-                      <i className={`ti ${t.icon} me-2`}></i>
-                      {t.label}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-
-            {/* Tab Contents */}
-            <div className="tab-content" id="myTabContent">
-              {/* TAB 1: PERSONAL INFORMATION */}
-              {activeTab === 'personal' && (
-                <div className="tab-pane fade show active card p-3" id="personal" role="tabpanel">
-                  <div className="card-body pb-1">
-                    {/* Photo Uploader */}
-                    <div className="row">
-                      <div className="col-md-12">
-                        <div className="d-flex align-items-center flex-wrap row-gap-3 mb-3 profile-uploader-div">
-                          <div
-                            style={{ width: '160px', height: '160px' }}
-                            className="profile-uploader-img d-flex align-items-center justify-content-center avatar avatar-xxl border border-dashed me-3 flex-shrink-0 text-dark frames rounded overflow-hidden"
-                          >
-                            {personalImgPreview ? (
-                              <img
-                                src={personalImgPreview}
-                                alt="Teacher"
-                                className="w-100 h-100 object-fit-cover"
-                              />
-                            ) : (
-                              <i className="ti ti-photo-plus fs-24"></i>
-                            )}
-                          </div>
-                          <div className="profile-upload personal-image-upload">
-                            <div className="profile-uploader d-flex align-items-center gap-2 mb-2">
-                              <label className="btn btn-primary drag-upload-btn mb-0 cursor-pointer">
-                                Upload
-                                <input
-                                  type="file"
-                                  className="form-control image-sign d-none"
-                                  accept="image/jpeg,image/png,image/jpg"
-                                  onChange={handleImageChange}
-                                />
-                              </label>
-                              <button
-                                type="button"
-                                onClick={removeImage}
-                                className="btn btn-light border text-dark mb-0"
-                              >
-                                Remove
-                              </button>
-                            </div>
-                            <p className="fs-12 text-muted mb-0">Upload image size 4MB, Format JPG, PNG, JPEG</p>
-                            {errors.picture && <div className="text-danger fs-12 mt-1">{errors.picture}</div>}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Fields Grid */}
-                    <div className="row row-cols-xxl-5 row-cols-md-4">
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          Campus / Branch
-                        </label>
-                        <select
-                          className="form-select"
-                          value={personalInfo.branch_id || ''}
-                          onChange={(e) => {
-                            handleFormBranchChange(e.target.value);
-                          }}
-                        >
-                          <option value="">Default / Main Campus</option>
-                          {branches.map((b) => (
-                            <option key={b.id} value={b.id}>
-                              {b.branch_name} {b.is_main_branch ? '(Main Campus)' : ''}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          Academic Year <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className={`form-select ${errors.academic_year ? 'is-invalid border-danger' : ''}`}
-                          value={personalInfo.academic_year}
-                          onChange={(e) => {
-                            setPersonalInfo({ ...personalInfo, academic_year: e.target.value });
-                            clearError('academic_year');
-                          }}
-                        >
-                          <option value="">Select Academic Year</option>
-                          {academicYears.map((ay) => (
-                            <option key={ay.id} value={ay.id}>
-                              {ay.start_date && ay.end_date
-                                ? `${new Date(ay.start_date).toLocaleString('default', {
-                                    month: 'long',
-                                  })} ${new Date(ay.start_date).getFullYear()} - ${new Date(
-                                    ay.end_date
-                                  ).toLocaleString('default', { month: 'long' })} ${new Date(
-                                    ay.end_date
-                                  ).getFullYear()}`
-                                : `Academic Year ${ay.id}`}
-                            </option>
-                          ))}
-                        </select>
-                        {errors.academic_year && (
-                          <div className="invalid-feedback">{errors.academic_year}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          Teacher ID <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className={`form-control ${errors.teacher_id ? 'is-invalid border-danger' : ''}`}
-                          placeholder="Teacher ID"
-                          value={personalInfo.teacher_id}
-                          onChange={(e) => {
-                            setPersonalInfo({ ...personalInfo, teacher_id: e.target.value });
-                            clearError('teacher_id');
-                          }}
-                        />
-                        {errors.teacher_id && (
-                          <div className="invalid-feedback">{errors.teacher_id}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          First Name <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className={`form-control ${errors.first_name ? 'is-invalid border-danger' : ''}`}
-                          placeholder="First Name"
-                          value={personalInfo.first_name}
-                          onChange={(e) => {
-                            setPersonalInfo({ ...personalInfo, first_name: e.target.value });
-                            clearError('first_name');
-                          }}
-                        />
-                        {errors.first_name && (
-                          <div className="invalid-feedback">{errors.first_name}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          Last Name <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className={`form-control ${errors.last_name ? 'is-invalid border-danger' : ''}`}
-                          placeholder="Last Name"
-                          value={personalInfo.last_name}
-                          onChange={(e) => {
-                            setPersonalInfo({ ...personalInfo, last_name: e.target.value });
-                            clearError('last_name');
-                          }}
-                        />
-                        {errors.last_name && (
-                          <div className="invalid-feedback">{errors.last_name}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Class Teacher</label>
-                        <select
-                          className="form-select"
-                          value={personalInfo.class}
-                          onChange={(e) => handleClassTeacherChange(e.target.value)}
-                        >
-                          <option value="">Select Class</option>
-                          {classes.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.class_name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Section</label>
-                        <select
-                          className="form-select"
-                          value={personalInfo.section_student}
-                          onChange={(e) =>
-                            setPersonalInfo({ ...personalInfo, section_student: e.target.value })
-                          }
-                        >
-                          <option value="">Select Section</option>
-                          {classTeacherSections.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.section_name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          Gender <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className={`form-select ${errors.gender ? 'is-invalid border-danger' : ''}`}
-                          value={personalInfo.gender}
-                          onChange={(e) => {
-                            setPersonalInfo({ ...personalInfo, gender: e.target.value });
-                            clearError('gender');
-                          }}
-                        >
-                          <option value="">Select Gender</option>
-                          {genders.map((g) => (
-                            <option key={g.id} value={g.id}>
-                              {g.gender || g.name}
-                            </option>
-                          ))}
-                        </select>
-                        {errors.gender && <div className="invalid-feedback">{errors.gender}</div>}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          Primary Contact Number <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          className={`form-control ${
-                            errors.primary_contact_number ? 'is-invalid border-danger' : ''
-                          }`}
-                          placeholder="Phone Number"
-                          value={personalInfo.primary_contact_number}
-                          onChange={(e) => {
-                            setPersonalInfo({
-                              ...personalInfo,
-                              primary_contact_number: e.target.value,
-                            });
-                            clearError('primary_contact_number');
-                          }}
-                          onBlur={(e) => handlePhoneBlur(e.target.value)}
-                        />
-                        {errors.primary_contact_number && (
-                          <div className="invalid-feedback">{errors.primary_contact_number}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          Email Address <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="email"
-                          className={`form-control ${errors.email_address ? 'is-invalid border-danger' : ''}`}
-                          placeholder="email@example.com"
-                          value={personalInfo.email_address}
-                          onChange={(e) => {
-                            setPersonalInfo({ ...personalInfo, email_address: e.target.value });
-                            clearError('email_address');
-                          }}
-                          onBlur={(e) => handleEmailBlur(e.target.value)}
-                        />
-                        {errors.email_address && (
-                          <div className="invalid-feedback">{errors.email_address}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Blood Group</label>
-                        <select
-                          className="form-select"
-                          value={personalInfo.blood_group}
-                          onChange={(e) =>
-                            setPersonalInfo({ ...personalInfo, blood_group: e.target.value })
-                          }
-                        >
-                          <option value="">Select Blood Group</option>
-                          {bloodGroups.map((bg) => (
-                            <option key={bg.id} value={bg.id}>
-                              {bg.blood_group || bg.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Date of Joining</label>
-                        <div className="input-icon position-relative">
-                          <input
-                            type="date"
-                            className="form-control"
-                            value={personalInfo.date_of_joining}
-                            onChange={(e) =>
-                              setPersonalInfo({ ...personalInfo, date_of_joining: e.target.value })
-                            }
-                          />
-                        </div>
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Father’s Name</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Father's Name"
-                          value={personalInfo.father_name}
-                          onChange={(e) =>
-                            setPersonalInfo({ ...personalInfo, father_name: e.target.value })
-                          }
-                        />
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Mother’s Name</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Mother's Name"
-                          value={personalInfo.mother_name}
-                          onChange={(e) =>
-                            setPersonalInfo({ ...personalInfo, mother_name: e.target.value })
-                          }
-                        />
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Date of Birth</label>
-                        <div className="input-icon position-relative">
-                          <input
-                            type="date"
-                            className="form-control"
-                            value={personalInfo.date_of_birth}
-                            onChange={(e) =>
-                              setPersonalInfo({ ...personalInfo, date_of_birth: e.target.value })
-                            }
-                          />
-                        </div>
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          Marital Status <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className={`form-select ${errors.marital_status ? 'is-invalid border-danger' : ''}`}
-                          value={personalInfo.marital_status}
-                          onChange={(e) => {
-                            setPersonalInfo({ ...personalInfo, marital_status: e.target.value });
-                            clearError('marital_status');
-                          }}
-                        >
-                          <option value="">Select Marital Status</option>
-                          {maritalStatuses.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.marital_status}
-                            </option>
-                          ))}
-                        </select>
-                        {errors.marital_status && (
-                          <div className="invalid-feedback">{errors.marital_status}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          Language Known <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className={`form-control ${
-                            errors.language_known ? 'is-invalid border-danger' : ''
-                          }`}
-                          placeholder="eg: English, Spanish"
-                          value={personalInfo.language_known}
-                          onChange={(e) => {
-                            setPersonalInfo({ ...personalInfo, language_known: e.target.value });
-                            clearError('language_known');
-                          }}
-                        />
-                        {errors.language_known && (
-                          <div className="invalid-feedback">{errors.language_known}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          Qualification <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className={`form-control ${
-                            errors.qualification ? 'is-invalid border-danger' : ''
-                          }`}
-                          placeholder="Qualification"
-                          value={personalInfo.qualification}
-                          onChange={(e) => {
-                            setPersonalInfo({ ...personalInfo, qualification: e.target.value });
-                            clearError('qualification');
-                          }}
-                        />
-                        {errors.qualification && (
-                          <div className="invalid-feedback">{errors.qualification}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Work Experience</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Work Experience"
-                          value={personalInfo.work_experience}
-                          onChange={(e) =>
-                            setPersonalInfo({ ...personalInfo, work_experience: e.target.value })
-                          }
-                        />
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Previous School if Any</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Previous School Name"
-                          value={personalInfo.previous_school_name}
-                          onChange={(e) =>
-                            setPersonalInfo({
-                              ...personalInfo,
-                              previous_school_name: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Previous School Address</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Previous School Address"
-                          value={personalInfo.previous_school_address}
-                          onChange={(e) =>
-                            setPersonalInfo({
-                              ...personalInfo,
-                              previous_school_address: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Previous School Phone No</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Previous School Phone No"
-                          value={personalInfo.previous_school_phone}
-                          onChange={(e) =>
-                            setPersonalInfo({
-                              ...personalInfo,
-                              previous_school_phone: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">PAN Number / ID Number</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="PAN / National ID"
-                          value={personalInfo.pan_number}
-                          onChange={(e) =>
-                            setPersonalInfo({ ...personalInfo, pan_number: e.target.value })
-                          }
-                        />
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Status</label>
-                        <select
-                          className="form-select"
-                          value={personalInfo.status}
-                          onChange={(e) =>
-                            setPersonalInfo({ ...personalInfo, status: e.target.value })
-                          }
-                        >
-                          <option value="1">Active</option>
-                          <option value="2">Inactive</option>
-                        </select>
-                      </div>
-
-                      <div className="col-12 mb-3">
-                        <label className="form-label">Notes</label>
-                        <textarea
-                          className="form-control"
-                          rows="3"
-                          placeholder="Notes"
-                          value={personalInfo.notes}
-                          onChange={(e) =>
-                            setPersonalInfo({ ...personalInfo, notes: e.target.value })
-                          }
-                        ></textarea>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="nextPage d-flex justify-content-end gap-3 me-3 pt-3">
-                    <button type="button" className="btn btn-primary" onClick={handleNext}>
-                      Next
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 2: ADDRESS */}
-              {activeTab === 'address' && (
-                <div className="tab-pane fade show active card p-3" id="address" role="tabpanel">
-                  <div className="card-body pb-1">
-                    <div className="border-bottom mb-4 pb-2">
-                      <h4 className="text-dark fw-bold mb-0">Current Address</h4>
-                    </div>
-
-                    <div className="row row-cols-xxl-5 row-cols-md-4">
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          Country <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className={`form-select ${errors.current_country ? 'is-invalid border-danger' : ''}`}
-                          value={currentAddress.country}
-                          onChange={(e) => handleCurrentCountryChange(e.target.value)}
-                        >
-                          <option value="">Select Country</option>
-                          {countries.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name || c.country || c.country_name}
-                            </option>
-                          ))}
-                        </select>
-                        {errors.current_country && (
-                          <div className="invalid-feedback">{errors.current_country}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          State <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className={`form-select ${errors.current_state ? 'is-invalid border-danger' : ''}`}
-                          value={currentAddress.state}
-                          onChange={(e) => handleCurrentStateChange(e.target.value)}
-                        >
-                          <option value="">Select State</option>
-                          {currentStates.map((st) => (
-                            <option key={st.id_state || st.id} value={st.id_state || st.id}>
-                              {st.state || st.name}
-                            </option>
-                          ))}
-                        </select>
-                        {errors.current_state && (
-                          <div className="invalid-feedback">{errors.current_state}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          City <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className={`form-select ${errors.current_city ? 'is-invalid border-danger' : ''}`}
-                          value={currentAddress.city}
-                          onChange={(e) => {
-                            setCurrentAddress({ ...currentAddress, city: e.target.value });
-                            clearError('current_city');
-                          }}
-                        >
-                          <option value="">Select City</option>
-                          {currentCities.map((ct) => (
-                            <option key={ct.id} value={ct.id}>
-                              {ct.name}
-                            </option>
-                          ))}
-                        </select>
-                        {errors.current_city && (
-                          <div className="invalid-feedback">{errors.current_city}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          Postal Code <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          className={`form-control ${
-                            errors.current_postal_code ? 'is-invalid border-danger' : ''
-                          }`}
-                          placeholder="Postal Code"
-                          value={currentAddress.postal_code}
-                          onChange={(e) => {
-                            setCurrentAddress({ ...currentAddress, postal_code: e.target.value });
-                            clearError('current_postal_code');
-                          }}
-                        />
-                        {errors.current_postal_code && (
-                          <div className="invalid-feedback">{errors.current_postal_code}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-6 col-md-6 mb-3">
-                        <label className="form-label">
-                          Address 1 <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className={`form-control ${
-                            errors.current_address1 ? 'is-invalid border-danger' : ''
-                          }`}
-                          placeholder="Street Address, House No."
-                          value={currentAddress.address1}
-                          onChange={(e) => {
-                            setCurrentAddress({ ...currentAddress, address1: e.target.value });
-                            clearError('current_address1');
-                          }}
-                        />
-                        {errors.current_address1 && (
-                          <div className="invalid-feedback">{errors.current_address1}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-6 col-md-6 mb-3">
-                        <label className="form-label">Address 2 (Optional)</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Apartment, Suite, Landmark"
-                          value={currentAddress.address2}
-                          onChange={(e) =>
-                            setCurrentAddress({ ...currentAddress, address2: e.target.value })
-                          }
-                        />
-                      </div>
-
-                      <div className="col-12 my-2">
-                        <label className="form-label d-block mb-2">
-                          Is Permanent Address same as Current Address?
-                        </label>
-                        <div className="d-flex align-items-center gap-4">
-                          <div className="form-check">
-                            <input
-                              className="form-check-input"
-                              type="radio"
-                              id="same_yes"
-                              name="same_permanent"
-                              checked={samePermanent}
-                              onChange={() => setSamePermanent(true)}
-                            />
-                            <label className="form-check-label" htmlFor="same_yes">
-                              Yes
-                            </label>
-                          </div>
-                          <div className="form-check">
-                            <input
-                              className="form-check-input"
-                              type="radio"
-                              id="same_no"
-                              name="same_permanent"
-                              checked={!samePermanent}
-                              onChange={() => setSamePermanent(false)}
-                            />
-                            <label className="form-check-label" htmlFor="same_no">
-                              No
-                            </label>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Permanent Address */}
-                    {!samePermanent && (
-                      <div className="mt-3 pt-3 border-top">
-                        <div className="border-bottom mb-4 pb-2">
-                          <h4 className="text-dark fw-bold mb-0">Permanent Address</h4>
-                        </div>
-                        <div className="row row-cols-xxl-5 row-cols-md-4">
-                          <div className="col-xl-3 col-md-6 mb-3">
-                            <label className="form-label">
-                              Country <span className="text-danger">*</span>
-                            </label>
-                            <select
-                              className={`form-select ${
-                                errors.permanent_country ? 'is-invalid border-danger' : ''
-                              }`}
-                              value={permanentAddress.country}
-                              onChange={(e) => handlePermanentCountryChange(e.target.value)}
-                            >
-                              <option value="">Select Country</option>
-                              {countries.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {c.name || c.country || c.country_name}
-                                </option>
-                              ))}
-                            </select>
-                            {errors.permanent_country && (
-                              <div className="invalid-feedback">{errors.permanent_country}</div>
-                            )}
-                          </div>
-
-                          <div className="col-xl-3 col-md-6 mb-3">
-                            <label className="form-label">
-                              State <span className="text-danger">*</span>
-                            </label>
-                            <select
-                              className={`form-select ${
-                                errors.permanent_state ? 'is-invalid border-danger' : ''
-                              }`}
-                              value={permanentAddress.state}
-                              onChange={(e) => handlePermanentStateChange(e.target.value)}
-                            >
-                              <option value="">Select State</option>
-                              {permanentStates.map((st) => (
-                                <option key={st.id_state || st.id} value={st.id_state || st.id}>
-                                  {st.state || st.name}
-                                </option>
-                              ))}
-                            </select>
-                            {errors.permanent_state && (
-                              <div className="invalid-feedback">{errors.permanent_state}</div>
-                            )}
-                          </div>
-
-                          <div className="col-xl-3 col-md-6 mb-3">
-                            <label className="form-label">
-                              City <span className="text-danger">*</span>
-                            </label>
-                            <select
-                              className={`form-select ${
-                                errors.permanent_city ? 'is-invalid border-danger' : ''
-                              }`}
-                              value={permanentAddress.city}
-                              onChange={(e) => {
-                                setPermanentAddress({ ...permanentAddress, city: e.target.value });
-                                clearError('permanent_city');
-                              }}
-                            >
-                              <option value="">Select City</option>
-                              {permanentCities.map((ct) => (
-                                <option key={ct.id} value={ct.id}>
-                                  {ct.name}
-                                </option>
-                              ))}
-                            </select>
-                            {errors.permanent_city && (
-                              <div className="invalid-feedback">{errors.permanent_city}</div>
-                            )}
-                          </div>
-
-                          <div className="col-xl-3 col-md-6 mb-3">
-                            <label className="form-label">
-                              Postal Code <span className="text-danger">*</span>
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              className={`form-control ${
-                                errors.permanent_postal_code ? 'is-invalid border-danger' : ''
-                              }`}
-                              placeholder="Postal Code"
-                              value={permanentAddress.postal_code}
-                              onChange={(e) => {
-                                setPermanentAddress({
-                                  ...permanentAddress,
-                                  postal_code: e.target.value,
-                                });
-                                clearError('permanent_postal_code');
-                              }}
-                            />
-                            {errors.permanent_postal_code && (
-                              <div className="invalid-feedback">{errors.permanent_postal_code}</div>
-                            )}
-                          </div>
-
-                          <div className="col-xl-6 col-md-6 mb-3">
-                            <label className="form-label">
-                              Address 1 <span className="text-danger">*</span>
-                            </label>
-                            <input
-                              type="text"
-                              className={`form-control ${
-                                errors.permanent_address1 ? 'is-invalid border-danger' : ''
-                              }`}
-                              placeholder="Street Address, House No."
-                              value={permanentAddress.address1}
-                              onChange={(e) => {
-                                setPermanentAddress({
-                                  ...permanentAddress,
-                                  address1: e.target.value,
-                                });
-                                clearError('permanent_address1');
-                              }}
-                            />
-                            {errors.permanent_address1 && (
-                              <div className="invalid-feedback">{errors.permanent_address1}</div>
-                            )}
-                          </div>
-
-                          <div className="col-xl-6 col-md-6 mb-3">
-                            <label className="form-label">Address 2 (Optional)</label>
-                            <input
-                              type="text"
-                              className="form-control"
-                              placeholder="Apartment, Suite, Landmark"
-                              value={permanentAddress.address2}
-                              onChange={(e) =>
-                                setPermanentAddress({
-                                  ...permanentAddress,
-                                  address2: e.target.value,
-                                })
-                              }
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="nextPage d-flex justify-content-end gap-3 me-3 pt-3">
-                    <button type="button" className="btn btn-secondary" onClick={handlePrev}>
-                      Prev
-                    </button>
-                    <button type="button" className="btn btn-primary" onClick={handleNext}>
-                      Next
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 3: CLASS ASSIGN */}
-              {activeTab === 'class_assign' && (
-                <div className="tab-pane fade show active card p-3" id="class_assign" role="tabpanel">
-                  <div className="card-body pb-1">
-                    <div className="border-bottom mb-4 pb-2">
-                      <h4 className="text-dark fw-bold mb-0">Class Assign</h4>
-                    </div>
-
-                    {classAssignRows.map((row, idx) => (
-                      <div key={row.id || idx} className="row align-items-center mb-3">
-                        <div className="col-md-5 mb-2">
-                          <label className="form-label">
-                            Class <span className="text-danger">*</span>
-                          </label>
-                          <select
-                            className={`form-select ${
-                              errors[`class_assign_${idx}`] ? 'is-invalid border-danger' : ''
-                            }`}
-                            value={row.class_id}
-                            onChange={(e) => handleClassAssignClassChange(idx, e.target.value)}
-                          >
-                            <option value="">Select Class</option>
-                            {classes.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.class_name}
-                              </option>
-                            ))}
-                          </select>
-                          {errors[`class_assign_${idx}`] && (
-                            <div className="invalid-feedback">{errors[`class_assign_${idx}`]}</div>
-                          )}
-                        </div>
-
-                        <div className="col-md-5 mb-2">
-                          <label className="form-label">Subject</label>
-                          <select
-                            className="form-select"
-                            value={row.subject_id}
-                            onChange={(e) => handleClassAssignSubjectChange(idx, e.target.value)}
-                          >
-                            <option value="">Select Subject</option>
-                            {row.availableSubjects.map((sub) => (
-                              <option key={sub.id} value={sub.id}>
-                                {sub.subject_name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="col-md-2 d-flex align-items-end mb-2">
-                          {(classAssignRows.length > 1 || Boolean(row.class_id)) && (
-                            <button
-                              type="button"
-                              className="btn btn-danger btn-icon"
-                              onClick={() => removeClassAssignRow(idx)}
-                              title="Remove Class Assignment"
-                            >
-                              <i className="ti ti-trash"></i>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-
-                    <div className="mt-2 mb-3">
-                      <button
-                        type="button"
-                        className="btn btn-outline-primary d-inline-flex align-items-center"
-                        onClick={addClassAssignRow}
-                      >
-                        <i className="ti ti-circle-plus me-2"></i> Add New
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="nextPage d-flex justify-content-end gap-3 me-3 pt-3">
-                    <button type="button" className="btn btn-secondary" onClick={handlePrev}>
-                      Prev
-                    </button>
-                    <button type="button" className="btn btn-primary" onClick={handleNext}>
-                      Next
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 4: PAYROLL */}
-              {activeTab === 'payroll' && (
-                <div className="tab-pane fade show active card p-3" id="payroll" role="tabpanel">
-                  <div className="card-body pb-1">
-                    <div className="border-bottom mb-4 pb-2">
-                      <h4 className="text-dark fw-bold mb-0">Payroll Details</h4>
-                    </div>
-
-                    <div className="row row-cols-xxl-5 row-cols-md-4">
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          EPF No <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className={`form-control ${errors.epf_no ? 'is-invalid border-danger' : ''}`}
-                          placeholder="EPF Number"
-                          value={payrollInfo.epf_no}
-                          onChange={(e) => {
-                            setPayrollInfo({ ...payrollInfo, epf_no: e.target.value });
-                            clearError('epf_no');
-                          }}
-                        />
-                        {errors.epf_no && <div className="invalid-feedback">{errors.epf_no}</div>}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          Basic Salary <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          className={`form-control ${
-                            errors.basic_salary ? 'is-invalid border-danger' : ''
-                          }`}
-                          placeholder="5000"
-                          value={payrollInfo.basic_salary}
-                          onChange={(e) => {
-                            setPayrollInfo({ ...payrollInfo, basic_salary: e.target.value });
-                            clearError('basic_salary');
-                          }}
-                        />
-                        {errors.basic_salary && (
-                          <div className="invalid-feedback">{errors.basic_salary}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          Contract Type <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className={`form-select ${
-                            errors.contract_type ? 'is-invalid border-danger' : ''
-                          }`}
-                          value={payrollInfo.contract_type}
-                          onChange={(e) => {
-                            setPayrollInfo({ ...payrollInfo, contract_type: e.target.value });
-                            clearError('contract_type');
-                          }}
-                        >
-                          <option value="">Select Contract Type</option>
-                          {contractTypes.map((ct) => (
-                            <option key={ct.id} value={ct.id}>
-                              {ct.contract_type}
-                            </option>
-                          ))}
-                        </select>
-                        {errors.contract_type && (
-                          <div className="invalid-feedback">{errors.contract_type}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">
-                          Work Shift <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className={`form-select ${errors.work_shift ? 'is-invalid border-danger' : ''}`}
-                          value={payrollInfo.work_shift}
-                          onChange={(e) => {
-                            setPayrollInfo({ ...payrollInfo, work_shift: e.target.value });
-                            clearError('work_shift');
-                          }}
-                        >
-                          <option value="">Select Work Shift</option>
-                          {workShifts.map((ws) => (
-                            <option key={ws.id} value={ws.id}>
-                              {ws.shift_name}
-                            </option>
-                          ))}
-                        </select>
-                        {errors.work_shift && (
-                          <div className="invalid-feedback">{errors.work_shift}</div>
-                        )}
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Work Location</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Work Location"
-                          value={payrollInfo.work_location}
-                          onChange={(e) =>
-                            setPayrollInfo({ ...payrollInfo, work_location: e.target.value })
-                          }
-                        />
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Date of Leaving</label>
-                        <div className="input-icon position-relative">
-                          <input
-                            type="date"
-                            className="form-control"
-                            value={payrollInfo.date_of_leaving}
-                            onChange={(e) =>
-                              setPayrollInfo({ ...payrollInfo, date_of_leaving: e.target.value })
-                            }
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="nextPage d-flex justify-content-end gap-3 me-3 pt-3">
-                    <button type="button" className="btn btn-secondary" onClick={handlePrev}>
-                      Prev
-                    </button>
-                    <button type="button" className="btn btn-primary" onClick={handleNext}>
-                      Next
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 5: BANK ACCOUNT */}
-              {activeTab === 'bank' && (
-                <div className="tab-pane fade show active card p-3" id="bank" role="tabpanel">
-                  <div className="card-body pb-1">
-                    <div className="border-bottom mb-4 pb-2">
-                      <h4 className="text-dark fw-bold mb-0">Bank Account Detail</h4>
-                    </div>
-
-                    <div className="row row-cols-xxl-5 row-cols-md-4">
-                      <div className="col-xl-4 col-md-6 mb-3">
-                        <label className="form-label">Bank Account Holder Name</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Account Holder Name"
-                          value={bankInfo.account_name}
-                          onChange={(e) => setBankInfo({ ...bankInfo, account_name: e.target.value })}
-                        />
-                      </div>
-
-                      <div className="col-xl-4 col-md-6 mb-3">
-                        <label className="form-label">Bank Account Number</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Account Number"
-                          value={bankInfo.account_number}
-                          onChange={(e) =>
-                            setBankInfo({ ...bankInfo, account_number: e.target.value })
-                          }
-                        />
-                      </div>
-
-                      <div className="col-xl-4 col-md-6 mb-3">
-                        <label className="form-label">Bank Name</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Bank Name"
-                          value={bankInfo.bank_name}
-                          onChange={(e) => setBankInfo({ ...bankInfo, bank_name: e.target.value })}
-                        />
-                      </div>
-
-                      <div className="col-xl-4 col-md-6 mb-3">
-                        <label className="form-label">IFSC Code</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="IFSC Code"
-                          value={bankInfo.ifsc_code}
-                          onChange={(e) => setBankInfo({ ...bankInfo, ifsc_code: e.target.value })}
-                        />
-                      </div>
-
-                      <div className="col-xl-4 col-md-6 mb-3">
-                        <label className="form-label">Branch Name</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Branch Name"
-                          value={bankInfo.branch_name}
-                          onChange={(e) => setBankInfo({ ...bankInfo, branch_name: e.target.value })}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="nextPage d-flex justify-content-end gap-3 me-3 pt-3">
-                    <button type="button" className="btn btn-secondary" onClick={handlePrev}>
-                      Prev
-                    </button>
-                    <button type="button" className="btn btn-primary" onClick={handleNext}>
-                      Next
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 6: TRANSPORT */}
-              {activeTab === 'transport' && (
-                <div className="tab-pane fade show active card p-3" id="transport" role="tabpanel">
-                  <div className="card-body pb-1">
-                    <div className="border-bottom mb-4 pb-2">
-                      <h4 className="text-dark fw-bold mb-0">Transport Information</h4>
-                    </div>
-
-                    <div className="row">
-                      <div className="col-lg-4 col-md-6 mb-3">
-                        <label className="form-label">Route</label>
-                        <select
-                          className="form-select"
-                          value={transportInfo.route}
-                          onChange={(e) => setTransportInfo({ ...transportInfo, route: e.target.value })}
-                        >
-                          <option value="">Select Route</option>
-                          {transportRoutes.map((tr) => (
-                            <option key={tr.id} value={tr.id}>
-                              {tr.transport_route}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="col-lg-4 col-md-6 mb-3">
-                        <label className="form-label">Pickup Point</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Pickup Point"
-                          value={transportInfo.pickup_point}
-                          onChange={(e) =>
-                            setTransportInfo({ ...transportInfo, pickup_point: e.target.value })
-                          }
-                        />
-                      </div>
-
-                      <div className="col-lg-4 col-md-6 mb-3">
-                        <label className="form-label">Drop Point</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Drop Point"
-                          value={transportInfo.drop_point}
-                          onChange={(e) =>
-                            setTransportInfo({ ...transportInfo, drop_point: e.target.value })
-                          }
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="nextPage d-flex justify-content-end gap-3 me-3 pt-3">
-                    <button type="button" className="btn btn-secondary" onClick={handlePrev}>
-                      Prev
-                    </button>
-                    <button type="button" className="btn btn-primary" onClick={handleNext}>
-                      Next
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 7: HOSTEL */}
-              {activeTab === 'hostel' && (
-                <div className="tab-pane fade show active card p-3" id="hostel" role="tabpanel">
-                  <div className="card-body pb-1">
-                    <div className="border-bottom mb-4 pb-2">
-                      <h4 className="text-dark fw-bold mb-0">Hostel Information</h4>
-                    </div>
-
-                    <div className="row">
-                      <div className="col-md-6 mb-3">
-                        <label className="form-label">Hostel</label>
-                        <select
-                          className="form-select"
-                          value={hostelInfo.hostel_name}
-                          onChange={(e) => handleHostelChange(e.target.value)}
-                        >
-                          <option value="">Select Hostel</option>
-                          {hostels.map((h) => (
-                            <option key={h.id} value={h.id}>
-                              {h.hostel_name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="col-md-6 mb-3">
-                        <label className="form-label">Room No</label>
-                        <select
-                          className="form-select"
-                          value={hostelInfo.room_no}
-                          onChange={(e) => setHostelInfo({ ...hostelInfo, room_no: e.target.value })}
-                        >
-                          <option value="">Select Room</option>
-                          {hostelRooms.map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {r.room_number}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="nextPage d-flex justify-content-end gap-3 me-3 pt-3">
-                    <button type="button" className="btn btn-secondary" onClick={handlePrev}>
-                      Prev
-                    </button>
-                    <button type="button" className="btn btn-primary" onClick={handleNext}>
-                      Next
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 8: SOCIAL MEDIA */}
-              {activeTab === 'social' && (
-                <div className="tab-pane fade show active card p-3" id="social" role="tabpanel">
-                  <div className="card-body pb-1">
-                    <div className="border-bottom mb-4 pb-2">
-                      <h4 className="text-dark fw-bold mb-0">Social Media Links</h4>
-                    </div>
-
-                    <div className="row row-cols-xxl-5 row-cols-md-4">
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Facebook</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="https://facebook.com/..."
-                          value={socialInfo.facebook_link}
-                          onChange={(e) =>
-                            setSocialInfo({ ...socialInfo, facebook_link: e.target.value })
-                          }
-                        />
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Instagram</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="https://instagram.com/..."
-                          value={socialInfo.instagram_link}
-                          onChange={(e) =>
-                            setSocialInfo({ ...socialInfo, instagram_link: e.target.value })
-                          }
-                        />
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Linked In</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="https://linkedin.com/in/..."
-                          value={socialInfo.linkedin_link}
-                          onChange={(e) =>
-                            setSocialInfo({ ...socialInfo, linkedin_link: e.target.value })
-                          }
-                        />
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Youtube</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="https://youtube.com/..."
-                          value={socialInfo.youtube_link}
-                          onChange={(e) =>
-                            setSocialInfo({ ...socialInfo, youtube_link: e.target.value })
-                          }
-                        />
-                      </div>
-
-                      <div className="col-xl-3 col-md-6 mb-3">
-                        <label className="form-label">Twitter URL</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="https://twitter.com/..."
-                          value={socialInfo.twitter_link}
-                          onChange={(e) =>
-                            setSocialInfo({ ...socialInfo, twitter_link: e.target.value })
-                          }
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="nextPage d-flex justify-content-end gap-3 me-3 pt-3">
-                    <button type="button" className="btn btn-secondary" onClick={handlePrev}>
-                      Prev
-                    </button>
-                    <button type="button" className="btn btn-primary" onClick={handleNext}>
-                      Next
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 9: DOCUMENTS */}
-              {activeTab === 'documents' && (
-                <div className="tab-pane fade show active card p-3" id="documents" role="tabpanel">
-                  <div className="card-body pb-1">
-                    <div className="border-bottom mb-4 pb-2">
-                      <h4 className="text-dark fw-bold mb-0">Documents</h4>
-                    </div>
-
-                    <div className="row align-items-center mb-4">
-                      <div className="col-lg-4 col-md-6 mb-3">
-                        <label className="form-label">Document Type</label>
-                        <select
-                          className={`form-select ${errors.doc_type ? 'is-invalid border-danger' : ''}`}
-                          value={docTypeInput}
-                          onChange={(e) => {
-                            setDocTypeInput(e.target.value);
-                            clearError('doc_type');
-                          }}
-                        >
-                          <option value="">Select Document Type</option>
-                          {documentTypes.map((dt) => (
-                            <option key={dt.id} value={dt.id}>
-                              {dt.document_type_name}
-                            </option>
-                          ))}
-                        </select>
-                        {errors.doc_type && (
-                          <div className="invalid-feedback">{errors.doc_type}</div>
-                        )}
-                      </div>
-
-                      <div className="col-lg-6 col-md-6 mb-3">
-                        <label className="form-label mb-1">Attachment (PDF only, max 4MB)</label>
-                        <div className="d-flex align-items-center flex-wrap gap-2">
-                          <label
-                            className={`btn ${
-                              errors.doc_file ? 'btn-outline-danger' : 'btn-outline-primary'
-                            } mb-0 cursor-pointer`}
-                          >
-                            <i className="ti ti-file-upload me-1"></i> Choose File
-                            <input
-                              type="file"
-                              className="d-none"
-                              accept="application/pdf"
-                              onChange={handleDocFileChange}
-                            />
-                          </label>
-                          <span className="text-muted fs-13">{docFileName}</span>
-                        </div>
-                        {errors.doc_file && (
-                          <div className="text-danger fs-12 mt-1">{errors.doc_file}</div>
-                        )}
-                      </div>
-
-                      <div className="col-lg-2 col-md-12 mb-3 d-flex align-items-end">
-                        <button
-                          type="button"
-                          className="btn btn-primary w-100"
-                          onClick={addDocumentRow}
-                        >
-                          <i className="ti ti-circle-plus me-1"></i> Add
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Documents Table */}
-                    {documentsList.length > 0 && (
-                      <div className="table-responsive mt-3">
-                        <table className="table table-bordered mb-0">
-                          <thead className="thead-light">
-                            <tr>
-                              <th>Document Type</th>
-                              <th>File Name</th>
-                              <th style={{ width: '100px' }} className="text-center">
-                                Action
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {documentsList.map((doc) => (
-                              <tr key={doc.id}>
-                                <td className="fw-semibold text-dark">{doc.document_type_name}</td>
-                                <td>
-                                  <i className="ti ti-file-text text-danger me-1"></i> {doc.file_name}
-                                </td>
-                                <td className="text-center">
-                                  <button
-                                    type="button"
-                                    className="btn btn-danger btn-icon btn-sm"
-                                    onClick={() => removeDocumentRow(doc.id)}
-                                    title="Remove Document"
-                                  >
-                                    <i className="ti ti-trash"></i>
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="nextPage d-flex justify-content-end gap-3 me-3 pt-3">
-                    <button type="button" className="btn btn-secondary" onClick={handlePrev}>
-                      Prev
-                    </button>
-                    <button type="button" className="btn btn-primary" onClick={handleNext}>
-                      Next
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 10: PASSWORD & SUBMIT */}
-              {activeTab === 'password' && (
-                <div className="tab-pane fade show active card p-3" id="password" role="tabpanel">
-                  <div className="card-body pb-1">
-                    <div className="border-bottom mb-4 pb-2">
-                      <h4 className="text-dark fw-bold mb-0">Password &amp; Security</h4>
-                    </div>
-
-                    <div className="row">
-                      <div className="col-md-6 mb-3">
-                        <label className="form-label">
-                          Password {!isEditMode && <span className="text-danger">*</span>}
-                        </label>
-                        <input
-                          type="password"
-                          className={`form-control ${errors.password ? 'is-invalid border-danger' : ''}`}
-                          placeholder="Enter password"
-                          value={passwordInfo.password}
-                          onChange={(e) => {
-                            setPasswordInfo({ ...passwordInfo, password: e.target.value });
-                            clearError('password');
-                          }}
-                        />
-                        {errors.password && (
-                          <div className="invalid-feedback">{errors.password}</div>
-                        )}
-                        {isEditMode && !errors.password && (
-                          <small className="text-muted fs-12">Leave blank to keep existing password.</small>
-                        )}
-                      </div>
-
-                      <div className="col-md-6 mb-3">
-                        <label className="form-label">
-                          Confirm Password {!isEditMode && <span className="text-danger">*</span>}
-                        </label>
-                        <input
-                          type="password"
-                          className={`form-control ${
-                            errors.confirm_password ? 'is-invalid border-danger' : ''
-                          }`}
-                          placeholder="Confirm password"
-                          value={passwordInfo.confirm_password}
-                          onChange={(e) => {
-                            setPasswordInfo({ ...passwordInfo, confirm_password: e.target.value });
-                            clearError('confirm_password');
-                          }}
-                        />
-                        {errors.confirm_password && (
-                          <div className="invalid-feedback">{errors.confirm_password}</div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="nextPage d-flex justify-content-end gap-3 me-3 pt-3">
-                    <button type="button" className="btn btn-secondary" onClick={handlePrev}>
-                      Prev
-                    </button>
-                    <button
-                      type="submit"
-                      className="btn btn-success d-inline-flex align-items-center"
-                      disabled={submitting}
-                    >
-                      {submitting ? (
-                        <>
-                          <span className="spinner-border spinner-border-sm me-2" role="status"></span>
-                          {isEditMode ? 'Updating...' : 'Submitting...'}
-                        </>
-                      ) : (
-                        isEditMode ? 'Update Teacher' : 'Submit'
-                      )}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </form>
-        </div>
-      </div>
-
-      {/* Warning Confirmation Modal */}
-      {warningModal.show && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0, 0, 0, 0.55)', zIndex: 1060 }}
-          role="dialog"
-          aria-modal="true"
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">{isEditMode ? 'Edit Teacher' : 'Add Teacher'}</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/teachers' }}>
+              Teachers
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>
+              {isEditMode ? 'Edit Teacher' : 'Add Teacher'}
+            </Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+      </Row>
+
+      {errors.formSubmit && (
+        <Alert variant="danger" className="mb-3 d-flex align-items-center">
+          <i className="ti ti-alert-circle fs-5 me-2"></i>
+          <span>{errors.formSubmit}</span>
+        </Alert>
+      )}
+
+      <Form id="teacher_add_form" onSubmit={handleSubmit}>
+        {/* Step Navigation Tabs */}
+        <Nav
+          variant="tabs"
+          activeKey={activeTab}
+          onSelect={(key) => {
+            if (!key) return;
+            const idx = tabList.findIndex((t) => t.id === key);
+            if (idx <= completedStepIndex) {
+              setActiveTab(key);
+            } else {
+              validateStep(activeTab);
+            }
+          }}
+          className="mb-3 flex-wrap"
         >
-          <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: '480px' }}>
-            <div className="modal-content border-0 shadow-lg rounded-3">
-              <div className="modal-header border-0 pb-0">
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setWarningModal((prev) => ({ ...prev, show: false }))}
-                  aria-label="Close"
-                ></button>
-              </div>
-              <div className="modal-body text-center pt-0 px-4 pb-4">
+          {tabList.map((t, idx) => {
+            const isUnlocked = idx <= completedStepIndex;
+            return (
+              <Nav.Item key={t.id}>
+                <Nav.Link
+                  eventKey={t.id}
+                  disabled={!isUnlocked}
+                  className={!isUnlocked ? 'opacity-50' : ''}
+                >
+                  <i className={`ti ${t.icon} me-2`}></i>
+                  {t.label}
+                </Nav.Link>
+              </Nav.Item>
+            );
+          })}
+        </Nav>
+
+        {/* TAB 1: PERSONAL INFORMATION */}
+        {activeTab === 'personal' && (
+          <Card className="shadow-sm mb-4" id="personal">
+            <Card.Header className="bg-white">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Personal Information
+              </Card.Title>
+            </Card.Header>
+            <Card.Body>
+              {/* Photo Uploader */}
+              <div className="d-flex align-items-center flex-wrap gap-3 mb-4">
                 <div
-                  className="rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+                  className="d-flex align-items-center justify-content-center border rounded overflow-hidden bg-light text-muted flex-shrink-0"
                   style={{
-                    width: '64px',
-                    height: '64px',
-                    backgroundColor: 'rgba(255, 171, 0, 0.15)',
-                    color: '#ffab00',
+                    width: 80,
+                    height: 80,
+                    '--bs-border-style': 'dashed',
+                    borderStyle: 'dashed',
                   }}
                 >
-                  <i className="ti ti-alert-triangle fs-1"></i>
+                  {personalImgPreview ? (
+                    <img
+                      src={personalImgPreview}
+                      alt="Teacher"
+                      className="w-100 h-100 object-fit-cover"
+                    />
+                  ) : (
+                    <i className="ti ti-photo-plus fs-3"></i>
+                  )}
                 </div>
-                <h4 className="mb-2 fw-bold text-dark">{warningModal.title}</h4>
-                <p className="text-dark fw-medium mb-2" style={{ fontSize: '15px' }}>
-                  {warningModal.message}
-                </p>
-                {warningModal.details && (
-                  <p className="text-muted fs-13 mb-4 bg-light p-3 rounded text-start border">
-                    <i className="ti ti-info-circle me-1 text-primary"></i>
-                    {warningModal.details}
+                <div>
+                  <Stack direction="horizontal" gap={2} className="mb-2">
+                    <label
+                      className="btn btn-outline-primary btn-sm mb-0"
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <i className="ti ti-upload me-1"></i>
+                      Upload
+                      <input
+                        type="file"
+                        className="d-none"
+                        accept="image/jpeg,image/png,image/jpg"
+                        onChange={handleImageChange}
+                      />
+                    </label>
+                    <Button
+                      type="button"
+                      variant="outline-secondary"
+                      size="sm"
+                      onClick={removeImage}
+                    >
+                      Remove
+                    </Button>
+                  </Stack>
+                  <p className="small text-muted mb-0">
+                    Upload image size 4MB, Format JPG, PNG, JPEG
                   </p>
-                )}
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light px-4 fw-medium"
-                    onClick={() => setWarningModal((prev) => ({ ...prev, show: false }))}
-                  >
-                    {warningModal.cancelText || 'Cancel'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-warning px-4 fw-semibold text-dark"
-                    onClick={() => warningModal.onConfirm?.()}
-                  >
-                    {warningModal.confirmText || 'Proceed'}
-                  </button>
+                  {errors.picture && (
+                    <div className="text-danger small mt-1">{errors.picture}</div>
+                  )}
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
+
+              {/* Fields Grid */}
+              <Row className="g-3">
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherBranch">
+                    <Form.Label className="fw-semibold">Campus / Branch</Form.Label>
+                    <AppSelect
+                      inputId="teacherBranch"
+                      options={branchOptions}
+                      value={
+                        branchOptions.find(
+                          (o) => String(o.value) === String(personalInfo.branch_id || '')
+                        ) || null
+                      }
+                      onChange={(opt) => handleFormBranchChange(opt ? opt.value : '')}
+                      placeholder="Default / Main Campus"
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherAcademicYear">
+                    <Form.Label className="fw-semibold">
+                      Academic Year <span className="text-danger">*</span>
+                    </Form.Label>
+                    <AppSelect
+                      inputId="teacherAcademicYear"
+                      options={academicYearOptions}
+                      value={
+                        academicYearOptions.find(
+                          (o) => String(o.value) === String(personalInfo.academic_year || '')
+                        ) || null
+                      }
+                      onChange={(opt) => {
+                        setPersonalInfo({
+                          ...personalInfo,
+                          academic_year: opt ? opt.value : '',
+                        });
+                        clearError('academic_year');
+                      }}
+                      placeholder="Select Academic Year"
+                      isInvalid={Boolean(errors.academic_year)}
+                      className={errors.academic_year ? 'is-invalid' : ''}
+                    />
+                    {errors.academic_year && (
+                      <div className="invalid-feedback d-block">{errors.academic_year}</div>
+                    )}
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherId">
+                    <Form.Label className="fw-semibold">
+                      Teacher ID <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Teacher ID"
+                      isInvalid={Boolean(errors.teacher_id)}
+                      value={personalInfo.teacher_id}
+                      onChange={(e) => {
+                        setPersonalInfo({ ...personalInfo, teacher_id: e.target.value });
+                        clearError('teacher_id');
+                      }}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.teacher_id}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherFirstName">
+                    <Form.Label className="fw-semibold">
+                      First Name <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="First Name"
+                      isInvalid={Boolean(errors.first_name)}
+                      value={personalInfo.first_name}
+                      onChange={(e) => {
+                        setPersonalInfo({ ...personalInfo, first_name: e.target.value });
+                        clearError('first_name');
+                      }}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.first_name}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherLastName">
+                    <Form.Label className="fw-semibold">
+                      Last Name <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Last Name"
+                      isInvalid={Boolean(errors.last_name)}
+                      value={personalInfo.last_name}
+                      onChange={(e) => {
+                        setPersonalInfo({ ...personalInfo, last_name: e.target.value });
+                        clearError('last_name');
+                      }}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.last_name}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherClassTeacher">
+                    <Form.Label className="fw-semibold">Class Teacher</Form.Label>
+                    <AppSelect
+                      inputId="teacherClassTeacher"
+                      options={classOptions}
+                      value={
+                        classOptions.find(
+                          (o) => String(o.value) === String(personalInfo.class || '')
+                        ) || null
+                      }
+                      onChange={(opt) => handleClassTeacherChange(opt ? opt.value : '')}
+                      placeholder="Select Class"
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherSection">
+                    <Form.Label className="fw-semibold">Section</Form.Label>
+                    <AppSelect
+                      inputId="teacherSection"
+                      options={classTeacherSectionOptions}
+                      value={
+                        classTeacherSectionOptions.find(
+                          (o) => String(o.value) === String(personalInfo.section_student || '')
+                        ) || null
+                      }
+                      onChange={(opt) =>
+                        setPersonalInfo({
+                          ...personalInfo,
+                          section_student: opt ? opt.value : '',
+                        })
+                      }
+                      placeholder="Select Section"
+                      isDisabled={!personalInfo.class}
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherGender">
+                    <Form.Label className="fw-semibold">
+                      Gender <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Select
+                      isInvalid={Boolean(errors.gender)}
+                      value={personalInfo.gender}
+                      onChange={(e) => {
+                        setPersonalInfo({ ...personalInfo, gender: e.target.value });
+                        clearError('gender');
+                      }}
+                    >
+                      <option value="">Select Gender</option>
+                      {genders.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.gender || g.name}
+                        </option>
+                      ))}
+                    </Form.Select>
+                    <Form.Control.Feedback type="invalid">
+                      {errors.gender}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherPrimaryContact">
+                    <Form.Label className="fw-semibold">
+                      Primary Contact Number <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="number"
+                      min="0"
+                      placeholder="Phone Number"
+                      isInvalid={Boolean(errors.primary_contact_number)}
+                      value={personalInfo.primary_contact_number}
+                      onChange={(e) => {
+                        setPersonalInfo({
+                          ...personalInfo,
+                          primary_contact_number: e.target.value,
+                        });
+                        clearError('primary_contact_number');
+                      }}
+                      onBlur={(e) => handlePhoneBlur(e.target.value)}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.primary_contact_number}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherEmail">
+                    <Form.Label className="fw-semibold">
+                      Email Address <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="email"
+                      placeholder="email@example.com"
+                      isInvalid={Boolean(errors.email_address)}
+                      value={personalInfo.email_address}
+                      onChange={(e) => {
+                        setPersonalInfo({ ...personalInfo, email_address: e.target.value });
+                        clearError('email_address');
+                      }}
+                      onBlur={(e) => handleEmailBlur(e.target.value)}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.email_address}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherBloodGroup">
+                    <Form.Label className="fw-semibold">Blood Group</Form.Label>
+                    <Form.Select
+                      value={personalInfo.blood_group}
+                      onChange={(e) =>
+                        setPersonalInfo({ ...personalInfo, blood_group: e.target.value })
+                      }
+                    >
+                      <option value="">Select Blood Group</option>
+                      {bloodGroups.map((bg) => (
+                        <option key={bg.id} value={bg.id}>
+                          {bg.blood_group || bg.name}
+                        </option>
+                      ))}
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherDateOfJoining">
+                    <Form.Label className="fw-semibold">Date of Joining</Form.Label>
+                    <Form.Control
+                      type="date"
+                      value={personalInfo.date_of_joining}
+                      onChange={(e) =>
+                        setPersonalInfo({ ...personalInfo, date_of_joining: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherFatherName">
+                    <Form.Label className="fw-semibold">Father’s Name</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Father's Name"
+                      value={personalInfo.father_name}
+                      onChange={(e) =>
+                        setPersonalInfo({ ...personalInfo, father_name: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherMotherName">
+                    <Form.Label className="fw-semibold">Mother’s Name</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Mother's Name"
+                      value={personalInfo.mother_name}
+                      onChange={(e) =>
+                        setPersonalInfo({ ...personalInfo, mother_name: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherDateOfBirth">
+                    <Form.Label className="fw-semibold">Date of Birth</Form.Label>
+                    <Form.Control
+                      type="date"
+                      value={personalInfo.date_of_birth}
+                      onChange={(e) =>
+                        setPersonalInfo({ ...personalInfo, date_of_birth: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherMaritalStatus">
+                    <Form.Label className="fw-semibold">
+                      Marital Status <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Select
+                      isInvalid={Boolean(errors.marital_status)}
+                      value={personalInfo.marital_status}
+                      onChange={(e) => {
+                        setPersonalInfo({ ...personalInfo, marital_status: e.target.value });
+                        clearError('marital_status');
+                      }}
+                    >
+                      <option value="">Select Marital Status</option>
+                      {maritalStatuses.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.marital_status}
+                        </option>
+                      ))}
+                    </Form.Select>
+                    <Form.Control.Feedback type="invalid">
+                      {errors.marital_status}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherLanguageKnown">
+                    <Form.Label className="fw-semibold">
+                      Language Known <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="eg: English, Spanish"
+                      isInvalid={Boolean(errors.language_known)}
+                      value={personalInfo.language_known}
+                      onChange={(e) => {
+                        setPersonalInfo({ ...personalInfo, language_known: e.target.value });
+                        clearError('language_known');
+                      }}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.language_known}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherQualification">
+                    <Form.Label className="fw-semibold">
+                      Qualification <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Qualification"
+                      isInvalid={Boolean(errors.qualification)}
+                      value={personalInfo.qualification}
+                      onChange={(e) => {
+                        setPersonalInfo({ ...personalInfo, qualification: e.target.value });
+                        clearError('qualification');
+                      }}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.qualification}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherWorkExperience">
+                    <Form.Label className="fw-semibold">Work Experience</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Work Experience"
+                      value={personalInfo.work_experience}
+                      onChange={(e) =>
+                        setPersonalInfo({ ...personalInfo, work_experience: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherPrevSchoolName">
+                    <Form.Label className="fw-semibold">Previous School if Any</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Previous School Name"
+                      value={personalInfo.previous_school_name}
+                      onChange={(e) =>
+                        setPersonalInfo({
+                          ...personalInfo,
+                          previous_school_name: e.target.value,
+                        })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherPrevSchoolAddress">
+                    <Form.Label className="fw-semibold">Previous School Address</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Previous School Address"
+                      value={personalInfo.previous_school_address}
+                      onChange={(e) =>
+                        setPersonalInfo({
+                          ...personalInfo,
+                          previous_school_address: e.target.value,
+                        })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherPrevSchoolPhone">
+                    <Form.Label className="fw-semibold">Previous School Phone No</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Previous School Phone No"
+                      value={personalInfo.previous_school_phone}
+                      onChange={(e) =>
+                        setPersonalInfo({
+                          ...personalInfo,
+                          previous_school_phone: e.target.value,
+                        })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherPanNumber">
+                    <Form.Label className="fw-semibold">PAN Number / ID Number</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="PAN / National ID"
+                      value={personalInfo.pan_number}
+                      onChange={(e) =>
+                        setPersonalInfo({ ...personalInfo, pan_number: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="teacherStatus">
+                    <Form.Label className="fw-semibold">Status</Form.Label>
+                    <Form.Select
+                      value={personalInfo.status}
+                      onChange={(e) =>
+                        setPersonalInfo({ ...personalInfo, status: e.target.value })
+                      }
+                    >
+                      <option value="1">Active</option>
+                      <option value="2">Inactive</option>
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+
+                <Col xs={12}>
+                  <Form.Group controlId="teacherNotes">
+                    <Form.Label className="fw-semibold">Notes</Form.Label>
+                    <Form.Control
+                      as="textarea"
+                      rows={3}
+                      placeholder="Notes"
+                      value={personalInfo.notes}
+                      onChange={(e) =>
+                        setPersonalInfo({ ...personalInfo, notes: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+              </Row>
+            </Card.Body>
+            <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+              <Button type="button" variant="primary" onClick={handleNext}>
+                Next
+              </Button>
+            </Card.Footer>
+          </Card>
+        )}
+
+        {/* TAB 2: ADDRESS */}
+        {activeTab === 'address' && (
+          <Card className="shadow-sm mb-4" id="address">
+            <Card.Header className="bg-white">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Current Address
+              </Card.Title>
+            </Card.Header>
+            <Card.Body>
+              <Row className="g-3">
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="currentCountry">
+                    <Form.Label className="fw-semibold">
+                      Country <span className="text-danger">*</span>
+                    </Form.Label>
+                    <AppSelect
+                      inputId="currentCountry"
+                      options={countryOptions}
+                      value={
+                        countryOptions.find(
+                          (o) => String(o.value) === String(currentAddress.country || '')
+                        ) || null
+                      }
+                      onChange={(opt) => handleCurrentCountryChange(opt ? opt.value : '')}
+                      placeholder="Select Country"
+                      isInvalid={Boolean(errors.current_country)}
+                      className={errors.current_country ? 'is-invalid' : ''}
+                    />
+                    {errors.current_country && (
+                      <div className="invalid-feedback d-block">{errors.current_country}</div>
+                    )}
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="currentState">
+                    <Form.Label className="fw-semibold">
+                      State <span className="text-danger">*</span>
+                    </Form.Label>
+                    <AppSelect
+                      inputId="currentState"
+                      options={currentStateOptions}
+                      value={
+                        currentStateOptions.find(
+                          (o) => String(o.value) === String(currentAddress.state || '')
+                        ) || null
+                      }
+                      onChange={(opt) => handleCurrentStateChange(opt ? opt.value : '')}
+                      placeholder="Select State"
+                      isDisabled={!currentAddress.country}
+                      isInvalid={Boolean(errors.current_state)}
+                      className={errors.current_state ? 'is-invalid' : ''}
+                    />
+                    {errors.current_state && (
+                      <div className="invalid-feedback d-block">{errors.current_state}</div>
+                    )}
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="currentCity">
+                    <Form.Label className="fw-semibold">
+                      City <span className="text-danger">*</span>
+                    </Form.Label>
+                    <AppSelect
+                      inputId="currentCity"
+                      options={currentCityOptions}
+                      value={
+                        currentCityOptions.find(
+                          (o) => String(o.value) === String(currentAddress.city || '')
+                        ) || null
+                      }
+                      onChange={(opt) => {
+                        setCurrentAddress({
+                          ...currentAddress,
+                          city: opt ? opt.value : '',
+                        });
+                        clearError('current_city');
+                      }}
+                      placeholder="Select City"
+                      isDisabled={!currentAddress.state}
+                      isInvalid={Boolean(errors.current_city)}
+                      className={errors.current_city ? 'is-invalid' : ''}
+                    />
+                    {errors.current_city && (
+                      <div className="invalid-feedback d-block">{errors.current_city}</div>
+                    )}
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="currentPostalCode">
+                    <Form.Label className="fw-semibold">
+                      Postal Code <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="number"
+                      min="0"
+                      placeholder="Postal Code"
+                      isInvalid={Boolean(errors.current_postal_code)}
+                      value={currentAddress.postal_code}
+                      onChange={(e) => {
+                        setCurrentAddress({ ...currentAddress, postal_code: e.target.value });
+                        clearError('current_postal_code');
+                      }}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.current_postal_code}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+
+                <Col md={6}>
+                  <Form.Group controlId="currentAddress1">
+                    <Form.Label className="fw-semibold">
+                      Address 1 <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Street Address, House No."
+                      isInvalid={Boolean(errors.current_address1)}
+                      value={currentAddress.address1}
+                      onChange={(e) => {
+                        setCurrentAddress({ ...currentAddress, address1: e.target.value });
+                        clearError('current_address1');
+                      }}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.current_address1}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+
+                <Col md={6}>
+                  <Form.Group controlId="currentAddress2">
+                    <Form.Label className="fw-semibold">Address 2 (Optional)</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Apartment, Suite, Landmark"
+                      value={currentAddress.address2}
+                      onChange={(e) =>
+                        setCurrentAddress({ ...currentAddress, address2: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xs={12}>
+                  <Form.Label className="fw-semibold d-block mb-2">
+                    Is Permanent Address same as Current Address?
+                  </Form.Label>
+                  <Stack direction="horizontal" gap={4}>
+                    <Form.Check
+                      type="radio"
+                      id="same_yes"
+                      name="same_permanent"
+                      label="Yes"
+                      checked={samePermanent}
+                      onChange={() => setSamePermanent(true)}
+                    />
+                    <Form.Check
+                      type="radio"
+                      id="same_no"
+                      name="same_permanent"
+                      label="No"
+                      checked={!samePermanent}
+                      onChange={() => setSamePermanent(false)}
+                    />
+                  </Stack>
+                </Col>
+              </Row>
+
+              {/* Permanent Address */}
+              {!samePermanent && (
+                <div className="mt-4 pt-4 border-top">
+                  <h5 className="fw-bold mb-3">Permanent Address</h5>
+                  <Row className="g-3">
+                    <Col xl={3} md={6}>
+                      <Form.Group controlId="permanentCountry">
+                        <Form.Label className="fw-semibold">
+                          Country <span className="text-danger">*</span>
+                        </Form.Label>
+                        <AppSelect
+                          inputId="permanentCountry"
+                          options={countryOptions}
+                          value={
+                            countryOptions.find(
+                              (o) => String(o.value) === String(permanentAddress.country || '')
+                            ) || null
+                          }
+                          onChange={(opt) => handlePermanentCountryChange(opt ? opt.value : '')}
+                          placeholder="Select Country"
+                          isInvalid={Boolean(errors.permanent_country)}
+                          className={errors.permanent_country ? 'is-invalid' : ''}
+                        />
+                        {errors.permanent_country && (
+                          <div className="invalid-feedback d-block">
+                            {errors.permanent_country}
+                          </div>
+                        )}
+                      </Form.Group>
+                    </Col>
+
+                    <Col xl={3} md={6}>
+                      <Form.Group controlId="permanentState">
+                        <Form.Label className="fw-semibold">
+                          State <span className="text-danger">*</span>
+                        </Form.Label>
+                        <AppSelect
+                          inputId="permanentState"
+                          options={permanentStateOptions}
+                          value={
+                            permanentStateOptions.find(
+                              (o) => String(o.value) === String(permanentAddress.state || '')
+                            ) || null
+                          }
+                          onChange={(opt) => handlePermanentStateChange(opt ? opt.value : '')}
+                          placeholder="Select State"
+                          isDisabled={!permanentAddress.country}
+                          isInvalid={Boolean(errors.permanent_state)}
+                          className={errors.permanent_state ? 'is-invalid' : ''}
+                        />
+                        {errors.permanent_state && (
+                          <div className="invalid-feedback d-block">
+                            {errors.permanent_state}
+                          </div>
+                        )}
+                      </Form.Group>
+                    </Col>
+
+                    <Col xl={3} md={6}>
+                      <Form.Group controlId="permanentCity">
+                        <Form.Label className="fw-semibold">
+                          City <span className="text-danger">*</span>
+                        </Form.Label>
+                        <AppSelect
+                          inputId="permanentCity"
+                          options={permanentCityOptions}
+                          value={
+                            permanentCityOptions.find(
+                              (o) => String(o.value) === String(permanentAddress.city || '')
+                            ) || null
+                          }
+                          onChange={(opt) => {
+                            setPermanentAddress({
+                              ...permanentAddress,
+                              city: opt ? opt.value : '',
+                            });
+                            clearError('permanent_city');
+                          }}
+                          placeholder="Select City"
+                          isDisabled={!permanentAddress.state}
+                          isInvalid={Boolean(errors.permanent_city)}
+                          className={errors.permanent_city ? 'is-invalid' : ''}
+                        />
+                        {errors.permanent_city && (
+                          <div className="invalid-feedback d-block">
+                            {errors.permanent_city}
+                          </div>
+                        )}
+                      </Form.Group>
+                    </Col>
+
+                    <Col xl={3} md={6}>
+                      <Form.Group controlId="permanentPostalCode">
+                        <Form.Label className="fw-semibold">
+                          Postal Code <span className="text-danger">*</span>
+                        </Form.Label>
+                        <Form.Control
+                          type="number"
+                          min="0"
+                          placeholder="Postal Code"
+                          isInvalid={Boolean(errors.permanent_postal_code)}
+                          value={permanentAddress.postal_code}
+                          onChange={(e) => {
+                            setPermanentAddress({
+                              ...permanentAddress,
+                              postal_code: e.target.value,
+                            });
+                            clearError('permanent_postal_code');
+                          }}
+                        />
+                        <Form.Control.Feedback type="invalid">
+                          {errors.permanent_postal_code}
+                        </Form.Control.Feedback>
+                      </Form.Group>
+                    </Col>
+
+                    <Col md={6}>
+                      <Form.Group controlId="permanentAddress1">
+                        <Form.Label className="fw-semibold">
+                          Address 1 <span className="text-danger">*</span>
+                        </Form.Label>
+                        <Form.Control
+                          type="text"
+                          placeholder="Street Address, House No."
+                          isInvalid={Boolean(errors.permanent_address1)}
+                          value={permanentAddress.address1}
+                          onChange={(e) => {
+                            setPermanentAddress({
+                              ...permanentAddress,
+                              address1: e.target.value,
+                            });
+                            clearError('permanent_address1');
+                          }}
+                        />
+                        <Form.Control.Feedback type="invalid">
+                          {errors.permanent_address1}
+                        </Form.Control.Feedback>
+                      </Form.Group>
+                    </Col>
+
+                    <Col md={6}>
+                      <Form.Group controlId="permanentAddress2">
+                        <Form.Label className="fw-semibold">Address 2 (Optional)</Form.Label>
+                        <Form.Control
+                          type="text"
+                          placeholder="Apartment, Suite, Landmark"
+                          value={permanentAddress.address2}
+                          onChange={(e) =>
+                            setPermanentAddress({
+                              ...permanentAddress,
+                              address2: e.target.value,
+                            })
+                          }
+                        />
+                      </Form.Group>
+                    </Col>
+                  </Row>
+                </div>
+              )}
+            </Card.Body>
+            <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+              <Button type="button" variant="outline-secondary" onClick={handlePrev}>
+                Prev
+              </Button>
+              <Button type="button" variant="primary" onClick={handleNext}>
+                Next
+              </Button>
+            </Card.Footer>
+          </Card>
+        )}
+
+        {/* TAB 3: CLASS ASSIGN */}
+        {activeTab === 'class_assign' && (
+          <Card className="shadow-sm mb-4" id="class_assign">
+            <Card.Header className="bg-white">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Class Assign
+              </Card.Title>
+            </Card.Header>
+            <Card.Body>
+              {classAssignRows.map((row, idx) => {
+                const subjectOptions = (row.availableSubjects || []).map((sub) => ({
+                  value: String(sub.id),
+                  label: String(sub.subject_name ?? ''),
+                }));
+                return (
+                  <Row key={row.id || idx} className="g-3 align-items-start mb-3">
+                    <Col md={5}>
+                      <Form.Group controlId={`classAssignClass_${idx}`}>
+                        <Form.Label className="fw-semibold">
+                          Class <span className="text-danger">*</span>
+                        </Form.Label>
+                        <AppSelect
+                          inputId={`classAssignClass_${idx}`}
+                          options={classOptions}
+                          value={
+                            classOptions.find(
+                              (o) => String(o.value) === String(row.class_id || '')
+                            ) || null
+                          }
+                          onChange={(opt) =>
+                            handleClassAssignClassChange(idx, opt ? opt.value : '')
+                          }
+                          placeholder="Select Class"
+                          isInvalid={Boolean(errors[`class_assign_${idx}`])}
+                          className={errors[`class_assign_${idx}`] ? 'is-invalid' : ''}
+                        />
+                        {errors[`class_assign_${idx}`] && (
+                          <div className="invalid-feedback d-block">
+                            {errors[`class_assign_${idx}`]}
+                          </div>
+                        )}
+                      </Form.Group>
+                    </Col>
+
+                    <Col md={5}>
+                      <Form.Group controlId={`classAssignSubject_${idx}`}>
+                        <Form.Label className="fw-semibold">Subject</Form.Label>
+                        <AppSelect
+                          inputId={`classAssignSubject_${idx}`}
+                          options={subjectOptions}
+                          value={
+                            subjectOptions.find(
+                              (o) => String(o.value) === String(row.subject_id || '')
+                            ) || null
+                          }
+                          onChange={(opt) =>
+                            handleClassAssignSubjectChange(idx, opt ? opt.value : '')
+                          }
+                          placeholder="Select Subject"
+                          isDisabled={!row.class_id}
+                        />
+                      </Form.Group>
+                    </Col>
+
+                    <Col md={2}>
+                      <Form.Label className="d-none d-md-block">&nbsp;</Form.Label>
+                      {(classAssignRows.length > 1 || Boolean(row.class_id)) && (
+                        <div>
+                          <Button
+                            type="button"
+                            variant="outline-danger"
+                            onClick={() => removeClassAssignRow(idx)}
+                            title="Remove Class Assignment"
+                          >
+                            <i className="ti ti-trash"></i>
+                          </Button>
+                        </div>
+                      )}
+                    </Col>
+                  </Row>
+                );
+              })}
+
+              <div className="mt-2">
+                <Button
+                  type="button"
+                  variant="outline-primary"
+                  onClick={addClassAssignRow}
+                >
+                  <i className="ti ti-circle-plus me-2"></i>
+                  Add New
+                </Button>
+              </div>
+            </Card.Body>
+            <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+              <Button type="button" variant="outline-secondary" onClick={handlePrev}>
+                Prev
+              </Button>
+              <Button type="button" variant="primary" onClick={handleNext}>
+                Next
+              </Button>
+            </Card.Footer>
+          </Card>
+        )}
+
+        {/* TAB 4: PAYROLL */}
+        {activeTab === 'payroll' && (
+          <Card className="shadow-sm mb-4" id="payroll">
+            <Card.Header className="bg-white">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Payroll Details
+              </Card.Title>
+            </Card.Header>
+            <Card.Body>
+              <Row className="g-3">
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="payrollEpfNo">
+                    <Form.Label className="fw-semibold">
+                      EPF No <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="EPF Number"
+                      isInvalid={Boolean(errors.epf_no)}
+                      value={payrollInfo.epf_no}
+                      onChange={(e) => {
+                        setPayrollInfo({ ...payrollInfo, epf_no: e.target.value });
+                        clearError('epf_no');
+                      }}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.epf_no}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="payrollBasicSalary">
+                    <Form.Label className="fw-semibold">
+                      Basic Salary <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="number"
+                      min="0"
+                      placeholder="5000"
+                      isInvalid={Boolean(errors.basic_salary)}
+                      value={payrollInfo.basic_salary}
+                      onChange={(e) => {
+                        setPayrollInfo({ ...payrollInfo, basic_salary: e.target.value });
+                        clearError('basic_salary');
+                      }}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.basic_salary}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="payrollContractType">
+                    <Form.Label className="fw-semibold">
+                      Contract Type <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Select
+                      isInvalid={Boolean(errors.contract_type)}
+                      value={payrollInfo.contract_type}
+                      onChange={(e) => {
+                        setPayrollInfo({ ...payrollInfo, contract_type: e.target.value });
+                        clearError('contract_type');
+                      }}
+                    >
+                      <option value="">Select Contract Type</option>
+                      {contractTypes.map((ct) => (
+                        <option key={ct.id} value={ct.id}>
+                          {ct.contract_type}
+                        </option>
+                      ))}
+                    </Form.Select>
+                    <Form.Control.Feedback type="invalid">
+                      {errors.contract_type}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="payrollWorkShift">
+                    <Form.Label className="fw-semibold">
+                      Work Shift <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Select
+                      isInvalid={Boolean(errors.work_shift)}
+                      value={payrollInfo.work_shift}
+                      onChange={(e) => {
+                        setPayrollInfo({ ...payrollInfo, work_shift: e.target.value });
+                        clearError('work_shift');
+                      }}
+                    >
+                      <option value="">Select Work Shift</option>
+                      {workShifts.map((ws) => (
+                        <option key={ws.id} value={ws.id}>
+                          {ws.shift_name}
+                        </option>
+                      ))}
+                    </Form.Select>
+                    <Form.Control.Feedback type="invalid">
+                      {errors.work_shift}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="payrollWorkLocation">
+                    <Form.Label className="fw-semibold">Work Location</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Work Location"
+                      value={payrollInfo.work_location}
+                      onChange={(e) =>
+                        setPayrollInfo({ ...payrollInfo, work_location: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="payrollDateOfLeaving">
+                    <Form.Label className="fw-semibold">Date of Leaving</Form.Label>
+                    <Form.Control
+                      type="date"
+                      value={payrollInfo.date_of_leaving}
+                      onChange={(e) =>
+                        setPayrollInfo({ ...payrollInfo, date_of_leaving: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+              </Row>
+            </Card.Body>
+            <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+              <Button type="button" variant="outline-secondary" onClick={handlePrev}>
+                Prev
+              </Button>
+              <Button type="button" variant="primary" onClick={handleNext}>
+                Next
+              </Button>
+            </Card.Footer>
+          </Card>
+        )}
+
+        {/* TAB 5: BANK ACCOUNT */}
+        {activeTab === 'bank' && (
+          <Card className="shadow-sm mb-4" id="bank">
+            <Card.Header className="bg-white">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Bank Account Detail
+              </Card.Title>
+            </Card.Header>
+            <Card.Body>
+              <Row className="g-3">
+                <Col xl={4} md={6}>
+                  <Form.Group controlId="bankAccountName">
+                    <Form.Label className="fw-semibold">Bank Account Holder Name</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Account Holder Name"
+                      value={bankInfo.account_name}
+                      onChange={(e) => setBankInfo({ ...bankInfo, account_name: e.target.value })}
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={4} md={6}>
+                  <Form.Group controlId="bankAccountNumber">
+                    <Form.Label className="fw-semibold">Bank Account Number</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Account Number"
+                      value={bankInfo.account_number}
+                      onChange={(e) =>
+                        setBankInfo({ ...bankInfo, account_number: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={4} md={6}>
+                  <Form.Group controlId="bankName">
+                    <Form.Label className="fw-semibold">Bank Name</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Bank Name"
+                      value={bankInfo.bank_name}
+                      onChange={(e) => setBankInfo({ ...bankInfo, bank_name: e.target.value })}
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={4} md={6}>
+                  <Form.Group controlId="bankIfscCode">
+                    <Form.Label className="fw-semibold">IFSC Code</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="IFSC Code"
+                      value={bankInfo.ifsc_code}
+                      onChange={(e) => setBankInfo({ ...bankInfo, ifsc_code: e.target.value })}
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={4} md={6}>
+                  <Form.Group controlId="bankBranchName">
+                    <Form.Label className="fw-semibold">Branch Name</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Branch Name"
+                      value={bankInfo.branch_name}
+                      onChange={(e) => setBankInfo({ ...bankInfo, branch_name: e.target.value })}
+                    />
+                  </Form.Group>
+                </Col>
+              </Row>
+            </Card.Body>
+            <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+              <Button type="button" variant="outline-secondary" onClick={handlePrev}>
+                Prev
+              </Button>
+              <Button type="button" variant="primary" onClick={handleNext}>
+                Next
+              </Button>
+            </Card.Footer>
+          </Card>
+        )}
+
+        {/* TAB 6: TRANSPORT */}
+        {activeTab === 'transport' && (
+          <Card className="shadow-sm mb-4" id="transport">
+            <Card.Header className="bg-white">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Transport Information
+              </Card.Title>
+            </Card.Header>
+            <Card.Body>
+              <Row className="g-3">
+                <Col lg={4} md={6}>
+                  <Form.Group controlId="transportRoute">
+                    <Form.Label className="fw-semibold">Route</Form.Label>
+                    <AppSelect
+                      inputId="transportRoute"
+                      options={transportRouteOptions}
+                      value={
+                        transportRouteOptions.find(
+                          (o) => String(o.value) === String(transportInfo.route || '')
+                        ) || null
+                      }
+                      onChange={(opt) =>
+                        setTransportInfo({ ...transportInfo, route: opt ? opt.value : '' })
+                      }
+                      placeholder="Select Route"
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col lg={4} md={6}>
+                  <Form.Group controlId="transportPickupPoint">
+                    <Form.Label className="fw-semibold">Pickup Point</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Pickup Point"
+                      value={transportInfo.pickup_point}
+                      onChange={(e) =>
+                        setTransportInfo({ ...transportInfo, pickup_point: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col lg={4} md={6}>
+                  <Form.Group controlId="transportDropPoint">
+                    <Form.Label className="fw-semibold">Drop Point</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Drop Point"
+                      value={transportInfo.drop_point}
+                      onChange={(e) =>
+                        setTransportInfo({ ...transportInfo, drop_point: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+              </Row>
+            </Card.Body>
+            <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+              <Button type="button" variant="outline-secondary" onClick={handlePrev}>
+                Prev
+              </Button>
+              <Button type="button" variant="primary" onClick={handleNext}>
+                Next
+              </Button>
+            </Card.Footer>
+          </Card>
+        )}
+
+        {/* TAB 7: HOSTEL */}
+        {activeTab === 'hostel' && (
+          <Card className="shadow-sm mb-4" id="hostel">
+            <Card.Header className="bg-white">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Hostel Information
+              </Card.Title>
+            </Card.Header>
+            <Card.Body>
+              <Row className="g-3">
+                <Col md={6}>
+                  <Form.Group controlId="teacherHostel">
+                    <Form.Label className="fw-semibold">Hostel</Form.Label>
+                    <AppSelect
+                      inputId="teacherHostel"
+                      options={hostelOptions}
+                      value={
+                        hostelOptions.find(
+                          (o) => String(o.value) === String(hostelInfo.hostel_name || '')
+                        ) || null
+                      }
+                      onChange={(opt) => handleHostelChange(opt ? opt.value : '')}
+                      placeholder="Select Hostel"
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col md={6}>
+                  <Form.Group controlId="teacherHostelRoom">
+                    <Form.Label className="fw-semibold">Room No</Form.Label>
+                    <AppSelect
+                      inputId="teacherHostelRoom"
+                      options={hostelRoomOptions}
+                      value={
+                        hostelRoomOptions.find(
+                          (o) => String(o.value) === String(hostelInfo.room_no || '')
+                        ) || null
+                      }
+                      onChange={(opt) =>
+                        setHostelInfo({ ...hostelInfo, room_no: opt ? opt.value : '' })
+                      }
+                      placeholder="Select Room"
+                      isDisabled={!hostelInfo.hostel_name}
+                    />
+                  </Form.Group>
+                </Col>
+              </Row>
+            </Card.Body>
+            <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+              <Button type="button" variant="outline-secondary" onClick={handlePrev}>
+                Prev
+              </Button>
+              <Button type="button" variant="primary" onClick={handleNext}>
+                Next
+              </Button>
+            </Card.Footer>
+          </Card>
+        )}
+
+        {/* TAB 8: SOCIAL MEDIA */}
+        {activeTab === 'social' && (
+          <Card className="shadow-sm mb-4" id="social">
+            <Card.Header className="bg-white">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Social Media Links
+              </Card.Title>
+            </Card.Header>
+            <Card.Body>
+              <Row className="g-3">
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="socialFacebook">
+                    <Form.Label className="fw-semibold">Facebook</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="https://facebook.com/..."
+                      value={socialInfo.facebook_link}
+                      onChange={(e) =>
+                        setSocialInfo({ ...socialInfo, facebook_link: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="socialInstagram">
+                    <Form.Label className="fw-semibold">Instagram</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="https://instagram.com/..."
+                      value={socialInfo.instagram_link}
+                      onChange={(e) =>
+                        setSocialInfo({ ...socialInfo, instagram_link: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="socialLinkedin">
+                    <Form.Label className="fw-semibold">Linked In</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="https://linkedin.com/in/..."
+                      value={socialInfo.linkedin_link}
+                      onChange={(e) =>
+                        setSocialInfo({ ...socialInfo, linkedin_link: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="socialYoutube">
+                    <Form.Label className="fw-semibold">Youtube</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="https://youtube.com/..."
+                      value={socialInfo.youtube_link}
+                      onChange={(e) =>
+                        setSocialInfo({ ...socialInfo, youtube_link: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col xl={3} md={6}>
+                  <Form.Group controlId="socialTwitter">
+                    <Form.Label className="fw-semibold">Twitter URL</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="https://twitter.com/..."
+                      value={socialInfo.twitter_link}
+                      onChange={(e) =>
+                        setSocialInfo({ ...socialInfo, twitter_link: e.target.value })
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+              </Row>
+            </Card.Body>
+            <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+              <Button type="button" variant="outline-secondary" onClick={handlePrev}>
+                Prev
+              </Button>
+              <Button type="button" variant="primary" onClick={handleNext}>
+                Next
+              </Button>
+            </Card.Footer>
+          </Card>
+        )}
+
+        {/* TAB 9: DOCUMENTS */}
+        {activeTab === 'documents' && (
+          <Card className="shadow-sm mb-4" id="documents">
+            <Card.Header className="bg-white">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Documents
+              </Card.Title>
+            </Card.Header>
+            <Card.Body>
+              <Row className="g-3 align-items-start mb-4">
+                <Col lg={4} md={6}>
+                  <Form.Group controlId="teacherDocType">
+                    <Form.Label className="fw-semibold">Document Type</Form.Label>
+                    <AppSelect
+                      inputId="teacherDocType"
+                      options={documentTypeOptions}
+                      value={
+                        documentTypeOptions.find(
+                          (o) => String(o.value) === String(docTypeInput || '')
+                        ) || null
+                      }
+                      onChange={(opt) => {
+                        setDocTypeInput(opt ? opt.value : '');
+                        clearError('doc_type');
+                      }}
+                      placeholder="Select Document Type"
+                      isInvalid={Boolean(errors.doc_type)}
+                      className={errors.doc_type ? 'is-invalid' : ''}
+                    />
+                    {errors.doc_type && (
+                      <div className="invalid-feedback d-block">{errors.doc_type}</div>
+                    )}
+                  </Form.Group>
+                </Col>
+
+                <Col lg={6} md={6}>
+                  <Form.Group controlId="teacherDocFile">
+                    <Form.Label className="fw-semibold d-block">
+                      Attachment (PDF only, max 4MB)
+                    </Form.Label>
+                    <div
+                      className={`d-flex align-items-center flex-wrap gap-2 border rounded px-2 py-1 ${
+                        errors.doc_file ? 'border-danger' : ''
+                      }`}
+                      style={{
+                        minHeight: 38,
+                        '--bs-border-style': 'dashed',
+                        borderStyle: 'dashed',
+                      }}
+                    >
+                      <label
+                        className={`btn ${
+                          errors.doc_file ? 'btn-outline-danger' : 'btn-outline-primary'
+                        } btn-sm mb-0`}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <i className="ti ti-file-upload me-1"></i>
+                        Choose File
+                        <input
+                          type="file"
+                          className="d-none"
+                          accept="application/pdf"
+                          onChange={handleDocFileChange}
+                        />
+                      </label>
+                      <span className="text-muted small">{docFileName}</span>
+                    </div>
+                    {errors.doc_file && (
+                      <div className="text-danger small mt-1">{errors.doc_file}</div>
+                    )}
+                  </Form.Group>
+                </Col>
+
+                <Col lg={2} md={12}>
+                  <Form.Label className="d-none d-lg-block">&nbsp;</Form.Label>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    className="w-100"
+                    onClick={addDocumentRow}
+                  >
+                    <i className="ti ti-circle-plus me-1"></i> Add
+                  </Button>
+                </Col>
+              </Row>
+
+              {/* Documents Table */}
+              {documentsList.length > 0 && (
+                <Table striped bordered hover responsive className="align-middle mb-0">
+                  <thead className="table-light">
+                    <tr>
+                      <th>Document Type</th>
+                      <th>File Name</th>
+                      <th style={{ width: '100px' }} className="text-center">
+                        Action
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {documentsList.map((doc) => (
+                      <tr key={doc.id}>
+                        <td className="fw-semibold">{doc.document_type_name}</td>
+                        <td>
+                          <i className="ti ti-file-text text-danger me-1"></i> {doc.file_name}
+                        </td>
+                        <td className="text-center">
+                          <Button
+                            type="button"
+                            variant="outline-danger"
+                            size="sm"
+                            onClick={() => removeDocumentRow(doc.id)}
+                            title="Remove Document"
+                          >
+                            <i className="ti ti-trash"></i>
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              )}
+            </Card.Body>
+            <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+              <Button type="button" variant="outline-secondary" onClick={handlePrev}>
+                Prev
+              </Button>
+              <Button type="button" variant="primary" onClick={handleNext}>
+                Next
+              </Button>
+            </Card.Footer>
+          </Card>
+        )}
+
+        {/* TAB 10: PASSWORD & SUBMIT */}
+        {activeTab === 'password' && (
+          <Card className="shadow-sm mb-4" id="password">
+            <Card.Header className="bg-white">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Password &amp; Security
+              </Card.Title>
+            </Card.Header>
+            <Card.Body>
+              <Row className="g-3">
+                <Col md={6}>
+                  <Form.Group controlId="teacherPassword">
+                    <Form.Label className="fw-semibold">
+                      Password {!isEditMode && <span className="text-danger">*</span>}
+                    </Form.Label>
+                    <Form.Control
+                      type="password"
+                      placeholder="Enter password"
+                      isInvalid={Boolean(errors.password)}
+                      value={passwordInfo.password}
+                      onChange={(e) => {
+                        setPasswordInfo({ ...passwordInfo, password: e.target.value });
+                        clearError('password');
+                      }}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.password}
+                    </Form.Control.Feedback>
+                    {isEditMode && !errors.password && (
+                      <Form.Text className="text-muted">
+                        Leave blank to keep existing password.
+                      </Form.Text>
+                    )}
+                  </Form.Group>
+                </Col>
+
+                <Col md={6}>
+                  <Form.Group controlId="teacherConfirmPassword">
+                    <Form.Label className="fw-semibold">
+                      Confirm Password {!isEditMode && <span className="text-danger">*</span>}
+                    </Form.Label>
+                    <Form.Control
+                      type="password"
+                      placeholder="Confirm password"
+                      isInvalid={Boolean(errors.confirm_password)}
+                      value={passwordInfo.confirm_password}
+                      onChange={(e) => {
+                        setPasswordInfo({ ...passwordInfo, confirm_password: e.target.value });
+                        clearError('confirm_password');
+                      }}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.confirm_password}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+              </Row>
+            </Card.Body>
+            <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+              <Button type="button" variant="outline-secondary" onClick={handlePrev}>
+                Prev
+              </Button>
+              <Button type="submit" variant="success" disabled={submitting}>
+                {submitting ? (
+                  <>
+                    <Spinner animation="border" size="sm" className="me-2" />
+                    {isEditMode ? 'Updating...' : 'Submitting...'}
+                  </>
+                ) : isEditMode ? (
+                  'Update Teacher'
+                ) : (
+                  'Submit'
+                )}
+              </Button>
+            </Card.Footer>
+          </Card>
+        )}
+      </Form>
+
+      {/* Warning Confirmation Modal */}
+      <Modal
+        show={warningModal.show}
+        onHide={() => setWarningModal((prev) => ({ ...prev, show: false }))}
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h5" className="d-flex align-items-center gap-2 fw-bold">
+            <i className="ti ti-alert-triangle text-warning fs-4"></i>
+            {warningModal.title}
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p className="fw-medium mb-2">{warningModal.message}</p>
+          {warningModal.details && (
+            <Alert
+              variant="light"
+              className="border small text-muted mb-0 d-flex align-items-start gap-2"
+            >
+              <i className="ti ti-info-circle text-primary mt-1"></i>
+              <span>{warningModal.details}</span>
+            </Alert>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="outline-secondary"
+            onClick={() => setWarningModal((prev) => ({ ...prev, show: false }))}
+          >
+            {warningModal.cancelText || 'Cancel'}
+          </Button>
+          <Button
+            type="button"
+            variant="warning"
+            className="fw-semibold"
+            onClick={() => warningModal.onConfirm?.()}
+          >
+            {warningModal.confirmText || 'Proceed'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

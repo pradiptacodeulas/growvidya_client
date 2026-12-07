@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import { decodeParam } from '../../../utils/idHelper';
 
@@ -87,12 +88,12 @@ const AddExam = () => {
   };
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1">{isEdit ? 'Edit Exam' : 'Add Exam'}</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">{isEdit ? 'Edit Exam' : 'Add Exam'}</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -105,100 +106,95 @@ const AddExam = () => {
               </li>
             </ol>
           </nav>
-        </div>
-      </div>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
+      <Row>
+        <Col md={12}>
           {loading ? (
-            <div className="card p-5 text-center">
-              <div className="spinner-border text-primary mx-auto" role="status">
-                <span className="visually-hidden">Loading...</span>
-              </div>
-              <p className="mt-2 text-muted">Loading exam details...</p>
-            </div>
+            <Card className="shadow-sm">
+              <Card.Body className="p-5 text-center">
+                <Spinner animation="border" variant="primary" role="status">
+                  <span className="visually-hidden">Loading...</span>
+                </Spinner>
+                <p className="mt-2 mb-0 text-muted">Loading exam details...</p>
+              </Card.Body>
+            </Card>
           ) : (
-            <form onSubmit={handleSubmit}>
+            <Form onSubmit={handleSubmit}>
               {/* Exam Card */}
-              <div className="card shadow-sm">
-                <div className="card-header bg-light">
-                  <div className="d-flex align-items-center">
-                    <h4 className="text-dark mb-0">Exam</h4>
-                  </div>
-                </div>
-                <div className="card-body pb-1">
-                  <div className="row">
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label fw-semibold">
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Exam
+                  </Card.Title>
+                </Card.Header>
+                <Card.Body>
+                  <Row className="g-3">
+                    <Col md={6}>
+                      <Form.Group controlId="exam">
+                        <Form.Label className="fw-semibold">
                           Exam <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control"
                           name="exam_name"
-                          id="exam"
                           value={formData.exam_name}
                           onChange={handleChange}
                           placeholder="e.g. Term-1, Half-Yearly Exam"
                           required
                         />
-                      </div>
-                    </div>
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label fw-semibold">
+                      </Form.Group>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Group controlId="status">
+                        <Form.Label className="fw-semibold">
                           Status <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className="form-select"
+                        </Form.Label>
+                        <Form.Select
                           name="status"
-                          id="status"
                           value={formData.status}
                           onChange={handleChange}
                         >
                           <option value="1">Active</option>
                           <option value="2">Inactive</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                        </Form.Select>
+                      </Form.Group>
+                    </Col>
+                  </Row>
+                </Card.Body>
 
-                <div className="text-end mb-2 pe-3 pb-3">
-                  <button
+                <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+                  <Button
                     type="button"
+                    variant="outline-secondary"
                     onClick={() => navigate('/admin/examinations/exams')}
-                    className="btn btn-light me-3"
                     disabled={saving}
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
-                    className="btn btn-primary d-inline-flex align-items-center"
+                    variant="primary"
                     disabled={saving}
                   >
                     {saving ? (
                       <>
-                        <span
-                          className="spinner-border spinner-border-sm me-2"
-                          role="status"
-                        ></span>
+                        <Spinner animation="border" size="sm" className="me-2" />
                         Submitting...
                       </>
                     ) : (
                       'Submit'
                     )}
-                  </button>
-                </div>
-              </div>
+                  </Button>
+                </Card.Footer>
+              </Card>
               {/* /Exam Card */}
-            </form>
+            </Form>
           )}
-        </div>
-      </div>
+        </Col>
+      </Row>
     </div>
   );
 };

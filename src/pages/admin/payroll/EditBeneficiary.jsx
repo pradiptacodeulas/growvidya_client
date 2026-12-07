@@ -1,6 +1,16 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  Row,
+  Spinner,
+} from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   fetchBeneficiaryByIdApi,
   createBeneficiaryApi,
@@ -27,18 +37,15 @@ const EditBeneficiary = () => {
   });
 
   const [employees, setEmployees] = useState([]);
+  const [employeesLoading, setEmployeesLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
 
-  // Custom searchable scrollable dropdown state
-  const [isNameDropdownOpen, setIsNameDropdownOpen] = useState(false);
-  const [nameSearch, setNameSearch] = useState('');
-  const dropdownRef = useRef(null);
-
   // Load employee list when user_type changes
   const loadEmployees = useCallback(async (type) => {
     try {
+      setEmployeesLoading(true);
       const res = await fetchEmployeesByTypeApi(type);
       if (res?.data?.employees) {
         setEmployees(res.data.employees);
@@ -50,6 +57,8 @@ const EditBeneficiary = () => {
     } catch (err) {
       console.error('Error fetching employees:', err);
       setEmployees([]);
+    } finally {
+      setEmployeesLoading(false);
     }
   }, []);
 
@@ -92,19 +101,6 @@ const EditBeneficiary = () => {
     init();
   }, [id, isEdit, navigate, loadEmployees]);
 
-  // Close dropdown on outside click
-  useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setIsNameDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => {
-      document.removeEventListener('mousedown', handleOutsideClick);
-    };
-  }, []);
-
   const handleUserTypeChange = (e) => {
     const val = e.target.value;
     setFormData((prev) => ({
@@ -130,7 +126,6 @@ const EditBeneficiary = () => {
       delete next.branch_name;
       return next;
     });
-    setNameSearch('');
     if (val) {
       loadEmployees(val);
     } else {
@@ -173,16 +168,19 @@ const EditBeneficiary = () => {
     });
   };
 
-  const filteredEmployees = useMemo(() => {
-    if (!nameSearch.trim()) return employees;
-    const q = nameSearch.toLowerCase();
-    return employees.filter((emp) => (emp.name || '').toLowerCase().includes(q));
-  }, [employees, nameSearch]);
+  const employeeOptions = useMemo(
+    () =>
+      employees.map((emp) => ({
+        value: String(emp.id),
+        label: emp.name || `ID #${emp.id}`,
+      })),
+    [employees]
+  );
 
-  const selectedEmployeeName = useMemo(() => {
-    const emp = employees.find((e) => String(e.id) === String(formData.employee_id));
-    return emp ? emp.name : '';
-  }, [employees, formData.employee_id]);
+  const selectedEmployeeOption = useMemo(
+    () => employeeOptions.find((opt) => opt.value === String(formData.employee_id)) || null,
+    [employeeOptions, formData.employee_id]
+  );
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -279,332 +277,226 @@ const EditBeneficiary = () => {
   };
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1">Benificiary Settings</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/payroll/beneficiaries">Benificiary Settings</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                {isEdit ? 'Edit Benificiary' : 'Add Benificiary'}
-              </li>
-            </ol>
-          </nav>
-        </div>
-      </div>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Beneficiary Settings</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/payroll/beneficiaries' }}>
+              Beneficiary Settings
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>
+              {isEdit ? 'Edit Beneficiary' : 'Add Beneficiary'}
+            </Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
-          {loading ? (
-            <div className="card">
-              <div className="card-body text-center py-5">
-                <div className="spinner-border text-primary me-2" role="status"></div>
-                <span className="text-muted">Loading beneficiary information...</span>
-              </div>
-            </div>
-          ) : (
-            <form noValidate onSubmit={handleSubmit}>
-              {/* Personal Information */}
-              <div className="card">
-                <div className="card-header bg-light">
-                  <div className="d-flex align-items-center">
-                    <h4 className="text-dark mb-0">Benificiary</h4>
-                  </div>
-                </div>
-                <div className="card-body pb-1">
-                  <div className="row row-cols-md-6">
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label" htmlFor="user_type">
-                          Type <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className={`form-select ${errors.user_type ? 'is-invalid' : ''}`}
-                          name="user_type"
-                          id="user_type"
-                          value={formData.user_type}
-                          onChange={handleUserTypeChange}
-                        >
-                          <option value="">Select</option>
-                          <option value="1">Staff</option>
-                          <option value="2">Teacher</option>
-                          <option value="3">Driver</option>
-                        </select>
-                        {errors.user_type && (
-                          <div className="invalid-feedback">{errors.user_type}</div>
-                        )}
-                      </div>
-                    </div>
+      {loading ? (
+        <Card className="shadow-sm">
+          <Card.Body className="text-center py-5">
+            <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+            <span className="text-muted">Loading beneficiary information...</span>
+          </Card.Body>
+        </Card>
+      ) : (
+        <Form noValidate onSubmit={handleSubmit}>
+          <Card className="shadow-sm">
+            <Card.Header className="bg-white">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Beneficiary
+              </Card.Title>
+            </Card.Header>
+            <Card.Body>
+              <Row className="g-3">
+                <Col md={4}>
+                  <Form.Group controlId="user_type">
+                    <Form.Label className="fw-semibold">
+                      Type <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Select
+                      name="user_type"
+                      value={formData.user_type}
+                      onChange={handleUserTypeChange}
+                      isInvalid={Boolean(errors.user_type)}
+                    >
+                      <option value="">Select</option>
+                      <option value="1">Staff</option>
+                      <option value="2">Teacher</option>
+                      <option value="3">Driver</option>
+                    </Form.Select>
+                    <Form.Control.Feedback type="invalid">{errors.user_type}</Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
 
-                    <div className="col-md-4">
-                      <div className="mb-3" ref={dropdownRef} style={{ position: 'relative' }}>
-                        <label className="form-label">
-                          Name <span className="text-danger">*</span>
-                        </label>
-                        <div
-                          className={`form-select d-flex align-items-center justify-content-between cursor-pointer ${
-                            errors.employee_id ? 'is-invalid border-danger' : ''
-                          } ${!formData.employee_id ? 'text-muted' : 'text-dark'}`}
-                          onClick={() => setIsNameDropdownOpen((prev) => !prev)}
-                          style={{
-                            minHeight: '38px',
-                            backgroundColor: '#fff',
-                            userSelect: 'none',
-                          }}
-                        >
-                          <span className="text-truncate">
-                            {selectedEmployeeName || 'Select'}
-                          </span>
-                        </div>
+                <Col md={4}>
+                  <Form.Group controlId="employee_id_select">
+                    <Form.Label className="fw-semibold">
+                      Name <span className="text-danger">*</span>
+                    </Form.Label>
+                    <AppSelect
+                      id="employee_id_select"
+                      options={employeeOptions}
+                      value={selectedEmployeeOption}
+                      isLoading={employeesLoading}
+                      isDisabled={!formData.user_type}
+                      isInvalid={Boolean(errors.employee_id)}
+                      isClearable
+                      placeholder={formData.user_type ? 'Select employee...' : 'Select Type first'}
+                      noOptionsMessage="No matching employees found"
+                      onChange={(opt) => handleSelectEmployee(opt ? opt.value : '')}
+                    />
+                    <input type="hidden" name="employee_id" value={formData.employee_id} />
+                    {errors.employee_id && (
+                      <Form.Control.Feedback type="invalid" className="d-block">
+                        {errors.employee_id}
+                      </Form.Control.Feedback>
+                    )}
+                  </Form.Group>
+                </Col>
 
-                        {/* Custom Searchable Scrollable Dropdown Menu */}
-                        {isNameDropdownOpen && (
-                          <div
-                            className="dropdown-menu show w-100 p-2 shadow-sm border mt-1"
-                            style={{
-                              position: 'absolute',
-                              top: '100%',
-                              left: 0,
-                              zIndex: 1050,
-                              borderRadius: '6px',
-                              backgroundColor: '#fff',
-                            }}
-                          >
-                            {/* Search Filter Input */}
-                            <div className="mb-2">
-                              <input
-                                type="search"
-                                className="form-control form-control-sm"
-                                placeholder="Search employee..."
-                                value={nameSearch}
-                                onChange={(e) => setNameSearch(e.target.value)}
-                                onClick={(e) => e.stopPropagation()}
-                                autoFocus
-                              />
-                            </div>
+                <Col md={4}>
+                  <Form.Group controlId="basic_salary">
+                    <Form.Label className="fw-semibold">
+                      Amount <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      placeholder="Amount"
+                      name="basic_salary"
+                      value={formData.basic_salary}
+                      onWheel={(e) => e.currentTarget.blur()}
+                      onChange={handleChange}
+                      isInvalid={Boolean(errors.basic_salary)}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.basic_salary}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+              </Row>
 
-                            {/* Scrollable Option List */}
-                            <div
-                              style={{
-                                maxHeight: '220px',
-                                overflowY: 'auto',
-                                scrollbarWidth: 'thin',
-                              }}
-                            >
-                              <div
-                                className={`dropdown-item rounded-1 py-2 px-2 cursor-pointer ${
-                                  !formData.employee_id ? 'bg-light text-primary fw-semibold' : ''
-                                }`}
-                                onClick={() => {
-                                  handleSelectEmployee('');
-                                  setIsNameDropdownOpen(false);
-                                  setNameSearch('');
-                                }}
-                              >
-                                Select
-                              </div>
-                              {filteredEmployees.length === 0 ? (
-                                <div className="text-muted text-center py-2 small">
-                                  No matching employees found
-                                </div>
-                              ) : (
-                                filteredEmployees.map((emp) => (
-                                  <div
-                                    key={emp.id}
-                                    className={`dropdown-item rounded-1 py-2 px-2 cursor-pointer d-flex align-items-center justify-content-between ${
-                                      String(formData.employee_id) === String(emp.id)
-                                        ? 'bg-light text-primary fw-semibold'
-                                        : ''
-                                    }`}
-                                    onClick={() => {
-                                      handleSelectEmployee(emp.id);
-                                      setIsNameDropdownOpen(false);
-                                      setNameSearch('');
-                                    }}
-                                  >
-                                    <span>{emp.name}</span>
-                                    {String(formData.employee_id) === String(emp.id) && (
-                                      <i className="ti ti-check text-primary fs-14"></i>
-                                    )}
-                                  </div>
-                                ))
-                              )}
-                            </div>
-                          </div>
-                        )}
-                        <input
-                          type="hidden"
-                          name="employee_id"
-                          value={formData.employee_id}
-                        />
-                        {errors.employee_id && (
-                          <div className="invalid-feedback d-block">{errors.employee_id}</div>
-                        )}
-                      </div>
-                    </div>
+              <hr className="my-4" />
+              <h5 className="fw-bold mb-3">Bank Details</h5>
 
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label" htmlFor="basic_salary">
-                          Amount <span className="text-danger">*</span>
-                        </label>
-                        <div className="date-pic">
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0.01"
-                            className={`form-control ${errors.basic_salary ? 'is-invalid' : ''}`}
-                            placeholder="Amount"
-                            name="basic_salary"
-                            id="basic_salary"
-                            value={formData.basic_salary}
-                            onWheel={(e) => e.currentTarget.blur()}
-                            onChange={handleChange}
-                          />
-                        </div>
-                        {errors.basic_salary && (
-                          <div className="invalid-feedback d-block">{errors.basic_salary}</div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
+              <Row className="g-3">
+                <Col md={4}>
+                  <Form.Group controlId="bank_name">
+                    <Form.Label className="fw-semibold">
+                      Bank Name <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Bank Name"
+                      name="bank_name"
+                      value={formData.bank_name}
+                      onChange={handleChange}
+                      isInvalid={Boolean(errors.bank_name)}
+                    />
+                    <Form.Control.Feedback type="invalid">{errors.bank_name}</Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
 
-                  <div className="row">
-                    <h4 className="text-dark mb-3">Bank Details</h4>
-                    <hr />
+                <Col md={4}>
+                  <Form.Group controlId="account_name">
+                    <Form.Label className="fw-semibold">
+                      Account Name <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Account Name"
+                      name="account_name"
+                      value={formData.account_name}
+                      onChange={handleChange}
+                      isInvalid={Boolean(errors.account_name)}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.account_name}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
 
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label" htmlFor="bank_name">
-                          Bank Name <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className={`form-control ${errors.bank_name ? 'is-invalid' : ''}`}
-                          placeholder="Bank Name"
-                          name="bank_name"
-                          id="bank_name"
-                          value={formData.bank_name}
-                          onChange={handleChange}
-                        />
-                        {errors.bank_name && (
-                          <div className="invalid-feedback">{errors.bank_name}</div>
-                        )}
-                      </div>
-                    </div>
+                <Col md={4}>
+                  <Form.Group controlId="account_no">
+                    <Form.Label className="fw-semibold">
+                      Account No <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Account No"
+                      name="account_no"
+                      value={formData.account_no}
+                      onChange={handleChange}
+                      isInvalid={Boolean(errors.account_no)}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.account_no}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
 
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label" htmlFor="account_name">
-                          Account Name <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className={`form-control ${errors.account_name ? 'is-invalid' : ''}`}
-                          placeholder="Account Name"
-                          name="account_name"
-                          id="account_name"
-                          value={formData.account_name}
-                          onChange={handleChange}
-                        />
-                        {errors.account_name && (
-                          <div className="invalid-feedback">{errors.account_name}</div>
-                        )}
-                      </div>
-                    </div>
+                <Col md={4}>
+                  <Form.Group controlId="ifsc_code">
+                    <Form.Label className="fw-semibold">
+                      IFSC Code <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="IFSC Code"
+                      name="ifsc_code"
+                      value={formData.ifsc_code}
+                      onChange={handleChange}
+                      isInvalid={Boolean(errors.ifsc_code)}
+                    />
+                    <Form.Control.Feedback type="invalid">{errors.ifsc_code}</Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
 
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label" htmlFor="account_no">
-                          Account No <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className={`form-control ${errors.account_no ? 'is-invalid' : ''}`}
-                          placeholder="Account No"
-                          name="account_no"
-                          id="account_no"
-                          value={formData.account_no}
-                          onChange={handleChange}
-                        />
-                        {errors.account_no && (
-                          <div className="invalid-feedback">{errors.account_no}</div>
-                        )}
-                      </div>
-                    </div>
+                <Col md={4}>
+                  <Form.Group controlId="branch_name">
+                    <Form.Label className="fw-semibold">
+                      Branch Name <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Branch Name"
+                      name="branch_name"
+                      value={formData.branch_name}
+                      onChange={handleChange}
+                      isInvalid={Boolean(errors.branch_name)}
+                    />
+                    <Form.Control.Feedback type="invalid">
+                      {errors.branch_name}
+                    </Form.Control.Feedback>
+                  </Form.Group>
+                </Col>
+              </Row>
+            </Card.Body>
 
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label" htmlFor="ifsc_code">
-                          IFSC Code <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className={`form-control ${errors.ifsc_code ? 'is-invalid' : ''}`}
-                          placeholder="IFSC Code"
-                          name="ifsc_code"
-                          id="ifsc_code"
-                          value={formData.ifsc_code}
-                          onChange={handleChange}
-                        />
-                        {errors.ifsc_code && (
-                          <div className="invalid-feedback">{errors.ifsc_code}</div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label" htmlFor="branch_name">
-                          Branch Name <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className={`form-control ${errors.branch_name ? 'is-invalid' : ''}`}
-                          placeholder="Branch Name"
-                          name="branch_name"
-                          id="branch_name"
-                          value={formData.branch_name}
-                          onChange={handleChange}
-                        />
-                        {errors.branch_name && (
-                          <div className="invalid-feedback">{errors.branch_name}</div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="text-end mb-2 p-3">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/admin/payroll/beneficiaries')}
-                    className="btn btn-light me-3"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={submitting}
-                  >
-                    {submitting ? 'Submitting...' : 'Submit'}
-                  </button>
-                </div>
-              </div>
-              {/* /Personal Information */}
-            </form>
-          )}
-        </div>
-      </div>
+            <Card.Footer className="bg-white d-flex justify-content-end gap-2 py-3">
+              <Button
+                type="button"
+                variant="outline-secondary"
+                onClick={() => navigate('/admin/payroll/beneficiaries')}
+                disabled={submitting}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" disabled={submitting}>
+                {submitting && <Spinner animation="border" size="sm" className="me-2" />}
+                {submitting ? 'Submitting...' : 'Submit'}
+              </Button>
+            </Card.Footer>
+          </Card>
+        </Form>
+      )}
     </div>
   );
 };

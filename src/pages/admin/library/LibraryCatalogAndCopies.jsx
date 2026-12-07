@@ -1909,7 +1909,6 @@ const LibraryCatalogAndCopies = () => {
                     <Form.Check
                       type="switch"
                       id="bookRefOnlySwitch"
-                      className="form-check-md"
                       label="Reference Only (Copies stay inside the library and cannot be issued)"
                       checked={bookForm.is_reference_only}
                       disabled={savingBook}
@@ -2110,7 +2109,7 @@ const LibraryCatalogAndCopies = () => {
                 <Form.Check
                   type="switch"
                   id="addCopiesRefOnly"
-                  className="form-check-md mt-3"
+                  className="mt-3"
                   label="Reference Only (Cannot be issued)"
                   checked={addCopiesForm.is_reference_only}
                   disabled={savingCopies}
@@ -2302,7 +2301,6 @@ const LibraryCatalogAndCopies = () => {
                 <Form.Check
                   type="switch"
                   id="editCopyRefOnly"
-                  className="form-check-md"
                   label="Reference Only (Cannot be issued)"
                   checked={editCopyForm.is_reference_only}
                   disabled={savingCopyEdit || isEditCopyLocked}

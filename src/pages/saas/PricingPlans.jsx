@@ -149,11 +149,11 @@ const PricingPlans = () => {
         <div className="container-fluid px-3 px-md-5" style={{ maxWidth: '1440px' }}>
           {/* Hero Banner */}
           <div className="text-center mb-4">
-            <div className="d-inline-flex align-items-center gap-2 bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 fs-12 fw-semibold mb-3">
-              <i className="ti ti-crown fs-14"></i> INSTITUTIONAL SUBSCRIPTIONS • INSTANT ACTIVATION
+            <div className="d-inline-flex align-items-center gap-2 bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold mb-3">
+              <i className="ti ti-crown"></i> INSTITUTIONAL SUBSCRIPTIONS • INSTANT ACTIVATION
             </div>
             <h1 className="fw-bold text-dark display-6 mb-2">Simple, Transparent School Pricing</h1>
-            <p className="text-muted fs-15 mx-auto mb-0" style={{ maxWidth: '680px' }}>
+            <p className="text-muted mx-auto mb-0" style={{ maxWidth: '680px' }}>
               Everything your institution needs to manage admissions, attendance, fees, timetables, examinations, and communication — flat net pricing with zero hidden fees.
             </p>
           </div>
@@ -169,7 +169,7 @@ const PricingPlans = () => {
                     <button
                       key={cycKey}
                       type="button"
-                      className={`btn rounded-pill px-4 py-2 fs-14 fw-semibold transition-all ${
+                      className={`btn rounded-pill px-4 py-2 fw-semibold transition-all ${
                         isActive ? 'btn-primary text-white shadow-sm' : 'btn-light text-dark'
                       }`}
                       onClick={() => setBillingCycle(cycKey)}
@@ -179,7 +179,7 @@ const PricingPlans = () => {
                   );
                 })}
               </div>
-              <div className="text-muted fs-13 mt-2 text-center">
+              <div className="text-muted small mt-2 text-center">
                 Showing <strong>{activeCycleMeta.label}</strong> packages.
                 {trialPlan && (
                   <>
@@ -209,7 +209,7 @@ const PricingPlans = () => {
                     >
                       <div className="position-absolute top-0 start-50 translate-middle">
                         <span
-                          className="badge rounded-pill bg-success text-white px-3 py-1 fs-11 fw-bold shadow-sm text-uppercase"
+                          className="badge rounded-pill bg-success text-white px-3 py-1 small fw-bold shadow-sm text-uppercase"
                           style={{ whiteSpace: 'nowrap' }}
                         >
                           ✨ {trialPlan.plan_name}
@@ -218,8 +218,8 @@ const PricingPlans = () => {
 
                       <div className="card-body p-4 d-flex flex-column">
                         <div className="mb-2">
-                          <h4 className="fw-bold text-dark mb-1 fs-18">{trialPlan.plan_name}</h4>
-                          <p className="text-muted fs-13 mb-0" style={{ minHeight: '44px' }}>
+                          <h4 className="fw-bold text-dark mb-1 fs-5">{trialPlan.plan_name}</h4>
+                          <p className="text-muted small mb-0" style={{ minHeight: '44px' }}>
                             {trialPlan.description || 'Full platform evaluation for your institution.'}
                           </p>
                         </div>
@@ -227,7 +227,7 @@ const PricingPlans = () => {
                         <div className="my-3 pb-3 border-bottom">
                           <div className="d-flex align-items-baseline gap-1">
                             <span className="display-6 fw-bold text-success">₹0</span>
-                            <span className="text-muted fs-13 fw-semibold">
+                            <span className="text-muted small fw-semibold">
                               /{' '}
                               {Number(trialPlan.free_trial_days || trialPlan.duration_days) > 0
                                 ? `${Number(trialPlan.free_trial_days || trialPlan.duration_days)} days access`
@@ -235,19 +235,19 @@ const PricingPlans = () => {
                             </span>
                           </div>
                           <div className="mt-1">
-                            <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1 fs-11 fw-semibold">
+                            <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1 small fw-semibold">
                               <i className="ti ti-check me-1"></i> One-Time Free Trial • No Card Required
                             </span>
                           </div>
                         </div>
 
                         <div className="mb-4 flex-grow-1">
-                          <div className="fw-semibold text-dark fs-12 mb-3 text-uppercase">
+                          <div className="fw-semibold text-dark small mb-3 text-uppercase">
                             Features &amp; Quotas:
                           </div>
-                          <ul className="list-unstyled fs-13 mb-0 d-flex flex-column gap-2">
+                          <ul className="list-unstyled small mb-0 d-flex flex-column gap-2">
                             <li className="d-flex align-items-center">
-                              <i className="ti ti-users text-primary me-2 fs-16"></i>
+                              <i className="ti ti-users text-primary me-2"></i>
                               <span>
                                 <strong>
                                   {trialPlan.max_students > 0
@@ -258,14 +258,14 @@ const PricingPlans = () => {
                               </span>
                             </li>
                             <li className="d-flex align-items-center">
-                              <i className="ti ti-user-check text-primary me-2 fs-16"></i>
+                              <i className="ti ti-user-check text-primary me-2"></i>
                               <span>
                                 <strong>Unlimited</strong> Teachers &amp; Branches
                               </span>
                             </li>
                             {Math.max(0, parseInt(trialPlan.included_storage_gb, 10) || 0) > 0 && (
                               <li className="d-flex align-items-center">
-                                <i className="ti ti-cloud text-info me-2 fs-16"></i>
+                                <i className="ti ti-cloud text-info me-2"></i>
                                 <span>
                                   <strong>{Math.max(0, parseInt(trialPlan.included_storage_gb, 10) || 0)} GB</strong> Cloud Storage
                                 </span>
@@ -273,7 +273,7 @@ const PricingPlans = () => {
                             )}
                             {Math.max(0, parseInt(trialPlan.included_sms_credits, 10) || 0) > 0 && (
                               <li className="d-flex align-items-center">
-                                <i className="ti ti-message text-warning me-2 fs-16"></i>
+                                <i className="ti ti-message text-warning me-2"></i>
                                 <span>
                                   <strong>{Number(trialPlan.included_sms_credits).toLocaleString('en-IN')}</strong> SMS Credits Included
                                 </span>
@@ -281,7 +281,7 @@ const PricingPlans = () => {
                             )}
                             {Math.max(0, parseInt(trialPlan.included_push_credits, 10) || 0) > 0 && (
                               <li className="d-flex align-items-center">
-                                <i className="ti ti-bell text-warning me-2 fs-16"></i>
+                                <i className="ti ti-bell text-warning me-2"></i>
                                 <span>
                                   <strong>{Number(trialPlan.included_push_credits).toLocaleString('en-IN')}</strong> Push Credits Included
                                 </span>
@@ -289,7 +289,7 @@ const PricingPlans = () => {
                             )}
                             {(trialPlan.items || []).map((it) => (
                               <li key={it.id} className="d-flex align-items-center">
-                                <i className="ti ti-check text-success me-2 fs-16"></i>
+                                <i className="ti ti-check text-success me-2"></i>
                                 <span>{it.item_name}</span>
                               </li>
                             ))}
@@ -307,9 +307,9 @@ const PricingPlans = () => {
                                 ? `Start ${Number(trialPlan.free_trial_days || trialPlan.duration_days)}-Day Free Trial`
                                 : `Start ${trialPlan.plan_name}`}
                             </span>
-                            <i className="ti ti-arrow-right ms-2 fs-15"></i>
+                            <i className="ti ti-arrow-right ms-2"></i>
                           </button>
-                          <div className="text-center text-muted fs-11 mt-1">
+                          <div className="text-center text-muted small mt-1">
                             Instant Portal Setup
                           </div>
                         </div>
@@ -339,14 +339,14 @@ const PricingPlans = () => {
                         <div className="position-absolute top-0 start-50 translate-middle">
                           {isPopular ? (
                             <span
-                              className="badge rounded-pill bg-primary text-white px-3 py-1 fs-11 fw-bold shadow-sm text-uppercase"
+                              className="badge rounded-pill bg-primary text-white px-3 py-1 small fw-bold shadow-sm text-uppercase"
                               style={{ whiteSpace: 'nowrap' }}
                             >
                               ★ Most Popular
                             </span>
                           ) : (
                             <span
-                              className="badge rounded-pill bg-light text-muted border px-3 py-1 fs-11 fw-semibold text-uppercase"
+                              className="badge rounded-pill bg-light text-muted border px-3 py-1 small fw-semibold text-uppercase"
                               style={{ whiteSpace: 'nowrap' }}
                             >
                               {plan.plan_name}
@@ -356,8 +356,8 @@ const PricingPlans = () => {
 
                         <div className="card-body p-4 d-flex flex-column">
                           <div className="mb-2">
-                            <h4 className="fw-bold text-dark mb-1 fs-18">{plan.plan_name}</h4>
-                            <p className="text-muted fs-13 mb-0" style={{ minHeight: '44px' }}>
+                            <h4 className="fw-bold text-dark mb-1 fs-5">{plan.plan_name}</h4>
+                            <p className="text-muted small mb-0" style={{ minHeight: '44px' }}>
                               {plan.description || 'Complete cloud ERP suite for institutional management.'}
                             </p>
                           </div>
@@ -366,13 +366,13 @@ const PricingPlans = () => {
                             {Number(plan.original_price) > Number(plan.price) && (
                               <div className="d-flex align-items-center gap-2 mb-1">
                                 <span
-                                  className="fs-14 fw-semibold text-decoration-line-through"
+                                  className="fw-semibold text-decoration-line-through"
                                   style={{ color: '#94a3b8' }}
                                 >
                                   ₹{Number(plan.original_price).toLocaleString('en-IN')}
                                 </span>
                                 <span
-                                  className="badge rounded-pill px-2 py-1 fs-10 fw-bold"
+                                  className="badge rounded-pill px-2 py-1 small fw-bold"
                                   style={{
                                     backgroundColor: '#ecfdf5',
                                     color: '#047857',
@@ -392,19 +392,19 @@ const PricingPlans = () => {
                               <span className={`display-6 fw-bold ${isPopular ? 'text-primary' : 'text-dark'}`}>
                                 ₹{Number(plan.price).toLocaleString('en-IN')}
                               </span>
-                              <span className="text-muted fs-13 fw-semibold">
+                              <span className="text-muted small fw-semibold">
                                 / {cMeta.shortLabel || cMeta.label}
                               </span>
                             </div>
                             <div className="mt-1 d-flex flex-wrap gap-1">
                               {planTrialDays > 0 && (
-                                <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1 fs-11 fw-semibold">
+                                <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1 small fw-semibold">
                                   <i className="ti ti-sparkles me-1"></i>
                                   {planTrialDays}-Day Free Trial
                                 </span>
                               )}
                               <span
-                                className={`badge border rounded-pill px-3 py-1 fs-11 fw-semibold ${
+                                className={`badge border rounded-pill px-3 py-1 small fw-semibold ${
                                   isPopular
                                     ? 'bg-primary-subtle text-primary border-primary-subtle'
                                     : 'bg-light text-muted border-light-subtle'
@@ -417,12 +417,12 @@ const PricingPlans = () => {
                           </div>
 
                           <div className="mb-4 flex-grow-1">
-                            <div className="fw-semibold text-dark fs-12 mb-3 text-uppercase">
+                            <div className="fw-semibold text-dark small mb-3 text-uppercase">
                               Features &amp; Quotas:
                             </div>
-                            <ul className="list-unstyled fs-13 mb-0 d-flex flex-column gap-2">
+                            <ul className="list-unstyled small mb-0 d-flex flex-column gap-2">
                               <li className="d-flex align-items-center">
-                                <i className="ti ti-users text-primary me-2 fs-16"></i>
+                                <i className="ti ti-users text-primary me-2"></i>
                                 <span>
                                   <strong>
                                     {plan.max_students > 0
@@ -433,14 +433,14 @@ const PricingPlans = () => {
                                 </span>
                               </li>
                               <li className="d-flex align-items-center">
-                                <i className="ti ti-user-check text-primary me-2 fs-16"></i>
+                                <i className="ti ti-user-check text-primary me-2"></i>
                                 <span>
                                   <strong>Unlimited</strong> Teachers &amp; Branches
                                 </span>
                               </li>
                               {includedStorage > 0 && (
                                 <li className="d-flex align-items-center">
-                                  <i className="ti ti-cloud text-info me-2 fs-16"></i>
+                                  <i className="ti ti-cloud text-info me-2"></i>
                                   <span>
                                     <strong>{includedStorage} GB</strong> Cloud Storage Included
                                   </span>
@@ -448,7 +448,7 @@ const PricingPlans = () => {
                               )}
                               {includedSms > 0 && (
                                 <li className="d-flex align-items-center">
-                                  <i className="ti ti-message text-warning me-2 fs-16"></i>
+                                  <i className="ti ti-message text-warning me-2"></i>
                                   <span>
                                     <strong>{includedSms.toLocaleString('en-IN')}</strong> SMS Credits Included
                                   </span>
@@ -456,7 +456,7 @@ const PricingPlans = () => {
                               )}
                               {includedPush > 0 && (
                                 <li className="d-flex align-items-center">
-                                  <i className="ti ti-bell text-warning me-2 fs-16"></i>
+                                  <i className="ti ti-bell text-warning me-2"></i>
                                   <span>
                                     <strong>{includedPush.toLocaleString('en-IN')}</strong> Push Credits Included
                                   </span>
@@ -464,7 +464,7 @@ const PricingPlans = () => {
                               )}
                               {customItems.map((it) => (
                                 <li key={it.id} className="d-flex align-items-center">
-                                  <i className="ti ti-check text-success me-2 fs-16"></i>
+                                  <i className="ti ti-check text-success me-2"></i>
                                   <span>{it.item_name}</span>
                                 </li>
                               ))}
@@ -480,9 +480,9 @@ const PricingPlans = () => {
                                   className="btn btn-success py-2 px-3 fw-semibold d-flex align-items-center justify-content-center shadow-sm w-100"
                                 >
                                   <span>Start {planTrialDays}-Day Free Trial</span>
-                                  <i className="ti ti-arrow-right ms-2 fs-15"></i>
+                                  <i className="ti ti-arrow-right ms-2"></i>
                                 </button>
-                                <div className="text-center text-muted fs-11 mt-1">
+                                <div className="text-center text-muted small mt-1">
                                   {planTrialDays} Days Free • Then ₹{Number(plan.price).toLocaleString('en-IN')}/{cMeta.shortLabel || cMeta.label}
                                 </div>
                               </>
@@ -496,9 +496,9 @@ const PricingPlans = () => {
                                   }`}
                                 >
                                   <span>Select {plan.plan_name}</span>
-                                  <i className="ti ti-arrow-right ms-2 fs-15"></i>
+                                  <i className="ti ti-arrow-right ms-2"></i>
                                 </button>
-                                <div className="text-center text-muted fs-11 mt-1">
+                                <div className="text-center text-muted small mt-1">
                                   {cMeta.label} • Configurable Add-ons
                                 </div>
                               </>
@@ -513,7 +513,7 @@ const PricingPlans = () => {
                 {!trialPlan && currentPaidPlans.length === 0 && (
                   <div className="col-12 text-center py-5">
                     <h5 className="fw-bold text-dark">No Subscription Plans Available</h5>
-                    <p className="text-muted fs-14">
+                    <p className="text-muted">
                       There are currently no active plans configured for this billing cycle.
                     </p>
                   </div>
@@ -525,12 +525,12 @@ const PricingPlans = () => {
                 <div className="card border-0 shadow-sm rounded-3 mb-5 overflow-hidden">
                   <div className="card-header bg-white p-4 border-bottom">
                     <h4 className="fw-bold text-dark mb-1">Plan Comparison ({activeCycleMeta.label})</h4>
-                    <p className="text-muted fs-13 mb-0">
+                    <p className="text-muted small mb-0">
                       Compare student capacity, storage allocations, and operational modules side by side.
                     </p>
                   </div>
                   <div className="table-responsive">
-                    <table className="table table-hover align-middle mb-0 fs-13">
+                    <table className="table table-hover align-middle mb-0 small">
                       <thead className="table-light">
                         <tr>
                           <th style={{ width: '28%' }}>Core Capabilities</th>
@@ -589,7 +589,7 @@ const PricingPlans = () => {
       </main>
 
       {footerText && (
-        <footer className="bg-white border-top py-3 text-center text-muted fs-13 mt-auto w-100">
+        <footer className="bg-white border-top py-3 text-center text-muted small mt-auto w-100">
           <div className="container">{footerText}</div>
         </footer>
       )}

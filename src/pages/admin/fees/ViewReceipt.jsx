@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Breadcrumb, Button, Card, Col, Row, Spinner, Stack } from 'react-bootstrap';
 import adminFeesApi from '../../../api/adminFees.api';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
 import { generateFeeReceiptPdfBlob } from '../../../pdf/feeReceiptPdf';
@@ -119,11 +120,11 @@ const ViewReceipt = () => {
   if (loading) {
     return (
       <div className="content">
-        <div className="card border-0 shadow-sm p-5 text-center">
-          <div className="spinner-border text-primary mx-auto mb-3" role="status"></div>
+        <Card className="border-0 shadow-sm p-5 text-center">
+          <Spinner animation="border" variant="primary" className="mx-auto mb-3" />
           <h5 className="fw-bold mb-1">Generating Official Fee Receipt...</h5>
           <p className="text-muted mb-0">Preparing vector PDF receipt in your browser</p>
-        </div>
+        </Card>
       </div>
     );
   }
@@ -131,16 +132,16 @@ const ViewReceipt = () => {
   if (!receipt || !pdfUrl) {
     return (
       <div className="content">
-        <div className="card border-0 shadow-sm p-5 text-center">
-          <i className="ti ti-receipt-off fs-48 text-danger mb-3"></i>
+        <Card className="border-0 shadow-sm p-5 text-center">
+          <i className="ti ti-receipt-off display-4 text-danger mb-3"></i>
           <h4 className="fw-bold">Receipt Not Found</h4>
           <p className="text-muted mb-4">
             The requested payment receipt could not be found or has been removed.
           </p>
-          <Link to="/admin/fees/payments" className="btn btn-primary mx-auto">
+          <Button as={Link} to="/admin/fees/payments" variant="primary" className="mx-auto">
             <i className="ti ti-arrow-left me-1"></i> Back to Fees
-          </Link>
-        </div>
+          </Button>
+        </Card>
       </div>
     );
   }
@@ -148,65 +149,66 @@ const ViewReceipt = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3 no-print">
-        <div>
-          <h3 className="page-title mb-1">
+      <Row className="align-items-center justify-content-between mb-3 g-2 no-print d-print-none">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">
             <i className="ti ti-receipt me-2 text-primary"></i>Fee Receipt
           </h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/fees/dashboard">Fees</Link>
-              </li>
-              <li className="breadcrumb-item active">Payment Receipt</li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-primary"
-            onClick={() =>
-              pdfBlob &&
-              openPdfBlobInTab(pdfBlob, {
-                fallbackFileName: `Fee_Receipt_${String(receipt?.receipt_no || `REC_${id}`).replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`,
-              })
-            }
-          >
-            <i className="ti ti-external-link me-1"></i>Open in New Tab
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline-secondary"
-            onClick={handleDownloadPdf}
-            disabled={downloading}
-          >
-            {downloading ? (
-              <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-            ) : (
-              <i className="ti ti-download me-1"></i>
-            )}
-            Download PDF
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={handlePrint}
-          >
-            <i className="ti ti-printer me-1"></i>Print Receipt
-          </button>
-          <Link to="/admin/fees/payments" className="btn btn-outline-secondary">
-            <i className="ti ti-arrow-left me-1"></i>Back to Fees
-          </Link>
-        </div>
-      </div>
-      {/* /Page Header */}
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/fees/dashboard' }}>
+              Fees
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Payment Receipt</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              type="button"
+              variant="outline-primary"
+              onClick={() =>
+                pdfBlob &&
+                openPdfBlobInTab(pdfBlob, {
+                  fallbackFileName: `Fee_Receipt_${String(receipt?.receipt_no || `REC_${id}`).replace(
+                    /[^a-zA-Z0-9_-]/g,
+                    '_'
+                  )}.pdf`,
+                })
+              }
+            >
+              <i className="ti ti-external-link me-1"></i>Open in New Tab
+            </Button>
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={handleDownloadPdf}
+              disabled={downloading}
+            >
+              {downloading ? (
+                <Spinner animation="border" size="sm" className="me-1" />
+              ) : (
+                <i className="ti ti-download me-1"></i>
+              )}
+              Download PDF
+            </Button>
+            <Button type="button" variant="primary" onClick={handlePrint}>
+              <i className="ti ti-printer me-1"></i>Print Receipt
+            </Button>
+            <Button as={Link} to="/admin/fees/payments" variant="outline-secondary">
+              <i className="ti ti-arrow-left me-1"></i>Back to Fees
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
 
       {/* Client-Generated Vector PDF Preview Container */}
-      <div className="card border-0 shadow-sm mx-auto p-0 overflow-hidden" style={{ maxWidth: '920px', background: '#f8fafc' }}>
+      <Card
+        className="border-0 shadow-sm mx-auto p-0 overflow-hidden"
+        style={{ maxWidth: '920px', background: '#f8fafc' }}
+      >
         <iframe
           ref={iframeRef}
           src={pdfUrl}
@@ -220,7 +222,7 @@ const ViewReceipt = () => {
             background: '#ffffff',
           }}
         />
-      </div>
+      </Card>
     </div>
   );
 };

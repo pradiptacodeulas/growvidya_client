@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import { Badge, Card, Col, Row, Spinner } from 'react-bootstrap';
 import {
   fetchTeacherClassByIdApi,
   fetchTeacherSectionsApi,
@@ -113,9 +114,9 @@ const TeacherAssignmentSubjectView = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Assigned Subjects</h3>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Assigned Subjects</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -134,50 +135,50 @@ const TeacherAssignmentSubjectView = () => {
               </li>
             </ol>
           </nav>
-        </div>
-        <div>
+        </Col>
+        <Col xs="auto">
           <Link
             to={`/teacher/academics/assignments/section/${encodedClassId}`}
             className="btn btn-outline-secondary btn-sm"
           >
-            <i className="fa-solid fa-arrow-left me-1"></i> Back to Sections
+            <i className="ti ti-arrow-left me-1"></i> Back to Sections
           </Link>
-        </div>
-      </div>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
+      <Row>
+        <Col md={12}>
           {/* Section Header Card */}
-          <div className="card shadow-sm border mb-4">
-            <div className="card-header bg-light d-flex align-items-center justify-content-between py-3 px-4 border-bottom">
-              <h5 className="mb-0 text-dark fw-bold d-flex align-items-center">
-                <i className="fa-solid fa-chalkboard-user me-2 text-primary fs-20"></i>
+          <Card className="shadow-sm border mb-4">
+            <Card.Header className="bg-light d-flex align-items-center justify-content-between flex-wrap gap-2 py-3 px-4 border-bottom-0">
+              <Card.Title as="h5" className="mb-0 text-dark fw-bold d-flex align-items-center">
+                <i className="ti ti-chalkboard me-2 text-primary fs-5"></i>
                 Class : {className} - Section {sectionName}
-              </h5>
-              <span className="badge bg-white text-primary border px-3 py-2 fs-13 fw-semibold shadow-2xs">
-                <i className="fa-solid fa-book me-1"></i> {subjects.length} Assigned Subject(s)
-              </span>
-            </div>
-          </div>
+              </Card.Title>
+              <Badge bg="white" text="primary" className="border px-3 py-2 fw-semibold shadow-sm">
+                <i className="ti ti-book me-1"></i> {subjects.length} Assigned Subject(s)
+              </Badge>
+            </Card.Header>
+          </Card>
 
           {/* Subjects Grid */}
           {loading ? (
-            <div className="card p-5 text-center shadow-sm border-0">
-              <div className="spinner-border text-primary mx-auto mb-3" role="status"></div>
+            <Card className="p-5 text-center shadow-sm border-0">
+              <Spinner animation="border" variant="primary" className="mx-auto mb-3" role="status" />
               <p className="text-muted mb-0">Loading assigned subjects...</p>
-            </div>
+            </Card>
           ) : subjects.length === 0 ? (
-            <div className="card p-4 text-center shadow-sm border-0">
+            <Card className="p-4 text-center shadow-sm border-0">
               <NoData
                 title="No Assigned Subjects"
                 message="There are no active subjects assigned for this class and section."
                 imageHeight={110}
                 py={2}
               />
-            </div>
+            </Card>
           ) : (
-            <div className="row g-3">
+            <Row className="g-3">
               {subjects.map((sub) => {
                 const subjectAssignments = assignments.filter(
                   (a) => Number(a.subject_id) === Number(sub.id)
@@ -185,20 +186,20 @@ const TeacherAssignmentSubjectView = () => {
                 const count = subjectAssignments.length;
 
                 return (
-                  <div key={sub.id} className="col-md-6 col-lg-4 col-xl-3">
-                    <div className="card border-0 shadow-sm rounded-3 overflow-hidden h-100 hover-top transition-all">
-                      <div className="card-body p-4 bg-white d-flex flex-column justify-content-between">
+                  <Col key={sub.id} md={6} lg={4} xl={3}>
+                    <Card className="border-0 shadow-sm rounded-3 overflow-hidden h-100">
+                      <Card.Body className="p-4 bg-white d-flex flex-column justify-content-between">
                         <div>
                           <div className="d-flex align-items-center justify-content-between mb-3">
                             <div
-                              className="avatar avatar-md bg-success-subtle text-success rounded-circle d-flex align-items-center justify-content-center"
+                              className="bg-success-subtle text-success rounded-circle d-inline-flex align-items-center justify-content-center"
                               style={{ width: '45px', height: '45px' }}
                             >
-                              <i className="fa-solid fa-book fs-18"></i>
+                              <i className="ti ti-book fs-5"></i>
                             </div>
-                            <span className="badge bg-warning text-dark fs-12 fw-bold px-2.5 py-1">
+                            <Badge bg="warning" text="dark" className="fw-bold px-2 py-1">
                               {count} Assignment(s)
-                            </span>
+                            </Badge>
                           </div>
                           <h5 className="fw-bold text-dark mb-1">{sub.subject_name}</h5>
                           <p className="text-muted small mb-4">
@@ -211,24 +212,24 @@ const TeacherAssignmentSubjectView = () => {
                             to={`/teacher/academics/assignments/addForm/${encodeParam(sub.id)}/${encodedClassId}/${encodedSectionId}`}
                             className="btn btn-sm btn-primary flex-fill rounded-pill fw-semibold"
                           >
-                            <i className="fa-solid fa-plus me-1"></i> Add New
+                            <i className="ti ti-plus me-1"></i> Add New
                           </Link>
                           <Link
                             to={`/teacher/academics/assignments/viewAssignment/${encodeParam(sub.id)}/${encodedClassId}/${encodedSectionId}`}
                             className="btn btn-sm btn-outline-dark flex-fill rounded-pill fw-semibold"
                           >
-                            <i className="fa-solid fa-list me-1"></i> View All
+                            <i className="ti ti-list me-1"></i> View All
                           </Link>
                         </div>
-                      </div>
-                    </div>
-                  </div>
+                      </Card.Body>
+                    </Card>
+                  </Col>
                 );
               })}
-            </div>
+            </Row>
           )}
-        </div>
-      </div>
+        </Col>
+      </Row>
     </div>
   );
 };

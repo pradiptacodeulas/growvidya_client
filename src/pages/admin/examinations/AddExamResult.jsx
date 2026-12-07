@@ -2,10 +2,26 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  Dropdown,
+  Form,
+  InputGroup,
+  Modal,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
+import Avatar from '../../../components/common/Avatar';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import NoData from '../../../components/common/NoData';
-import { resolveImageUrl, maleUserDefault } from '../../../utils/url.util';
 import {
   sortAcademicYearsDesc,
   sortExamsDesc,
@@ -15,19 +31,6 @@ import {
   sortSubjectsDesc,
   sortExamTypesDesc,
 } from '../../../utils/dropdownSort.util';
-
-const getPageNumbers = (current, total) => {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, i) => i + 1);
-  }
-  if (current <= 4) {
-    return [1, 2, 3, 4, 5, '...', total];
-  }
-  if (current >= total - 3) {
-    return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
-  }
-  return [1, '...', current - 1, current, current + 1, '...', total];
-};
 
 const AddExamResult = () => {
   const { teacher, isAuthenticated: isTeacherAuth } = useSelector((state) => state.teacherAuth);
@@ -71,6 +74,7 @@ const AddExamResult = () => {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [sectionsLoading, setSectionsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
 
   // Datatable Search & Server-Side Pagination
@@ -115,6 +119,7 @@ const AddExamResult = () => {
       return;
     }
     try {
+      setSectionsLoading(true);
       const activeBranchId = localStorage.getItem('active_branch_id');
       const branchParam = activeBranchId && activeBranchId !== 'all' ? { branch_id: activeBranchId } : {};
       const res = await adminAcademicApi.fetchSectionsApi({ class_id: classId, status: 1, ...branchParam });
@@ -129,6 +134,8 @@ const AddExamResult = () => {
     } catch (err) {
       console.error('Failed to load sections:', err);
       setSections([]);
+    } finally {
+      setSectionsLoading(false);
     }
   };
 
@@ -262,8 +269,7 @@ const AddExamResult = () => {
     }
   };
 
-  const handleClassChange = async (e) => {
-    const classId = e.target.value;
+  const handleClassChange = async (classId) => {
     setSelectedClass(classId);
     setSelectedSection('');
     setStudents([]);
@@ -363,12 +369,12 @@ const AddExamResult = () => {
     }, 350);
   };
 
-  const handlePageSizeChange = (e) => {
-    const newSize = Number(e.target.value) || 10;
-    setPageSize(newSize);
+  const handleLimitChange = (newSize) => {
+    const resolvedSize = Number(newSize) || 10;
+    setPageSize(resolvedSize);
     setCurrentPage(1);
     if (selectedExam && selectedClass) {
-      performSearch(selectedExam, selectedClass, selectedYear, selectedSection, 1, newSize, searchTerm);
+      performSearch(selectedExam, selectedClass, selectedYear, selectedSection, 1, resolvedSize, searchTerm);
     }
   };
 
@@ -772,677 +778,605 @@ const AddExamResult = () => {
     }
   };
 
+  const yearOptions = useMemo(
+    () =>
+      academicYears.map((y) => ({
+        value: String(y.id),
+        label: y.name || y.academic_year || `Year ${y.id}`,
+      })),
+    [academicYears]
+  );
+
+  const examOptions = useMemo(
+    () =>
+      filteredExams.map((ex) => ({
+        value: String(ex.id),
+        label: ex.exam_name,
+      })),
+    [filteredExams]
+  );
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((cls) => ({
+        value: String(cls.id),
+        label: cls.class_name,
+      })),
+    [classes]
+  );
+
+  const sectionOptions = useMemo(
+    () =>
+      sections.map((sec) => ({
+        value: String(sec.id),
+        label: sec.section_name,
+      })),
+    [sections]
+  );
+
+  const selectedYearOption = useMemo(
+    () => yearOptions.find((o) => String(o.value) === String(selectedYear)) || null,
+    [yearOptions, selectedYear]
+  );
+
+  const selectedExamOption = useMemo(
+    () => examOptions.find((o) => String(o.value) === String(selectedExam)) || null,
+    [examOptions, selectedExam]
+  );
+
+  const selectedClassOption = useMemo(
+    () => classOptions.find((o) => String(o.value) === String(selectedClass)) || null,
+    [classOptions, selectedClass]
+  );
+
+  const selectedSectionOption = useMemo(
+    () => sectionOptions.find((o) => String(o.value) === String(selectedSection)) || null,
+    [sectionOptions, selectedSection]
+  );
+
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Add Exam Result</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Add Exam Result</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to={`${basePath}/dashboard`}>Dashboard</Link>
               </li>
-              <li className="breadcrumb-item">
-                Examination
-              </li>
+              <li className="breadcrumb-item">Examination</li>
               <li className="breadcrumb-item active" aria-current="page">
                 Add Exam Result
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap">
-          <div className="pe-1 mb-2">
-            <button
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
               type="button"
+              variant="outline-primary"
               onClick={handleRefresh}
-              className="btn btn-outline-light bg-white btn-icon me-1"
+              disabled={loading}
               title="Refresh"
             >
-              <i className="ti ti-refresh"></i>
-            </button>
-          </div>
-          <div className="dropdown me-2 mb-2">
-            <button
-              type="button"
-              className="dropdown-toggle btn btn-light fw-medium d-inline-flex align-items-center"
-              data-bs-toggle="dropdown"
-            >
-              <i className="ti ti-file-export me-2"></i>Export
-            </button>
-            <ul className="dropdown-menu dropdown-menu-end p-3">
-              <li>
-                <button
-                  type="button"
-                  onClick={handleExportExcel}
-                  className="dropdown-item rounded-1"
-                >
+              {loading ? (
+                <Spinner animation="border" size="sm" className="me-2" />
+              ) : (
+                <i className="ti ti-refresh me-2"></i>
+              )}
+              Refresh
+            </Button>
+            <Dropdown align="end">
+              <Dropdown.Toggle
+                variant="outline-secondary"
+                id="export-exam-result-dropdown"
+                className="d-inline-flex align-items-center"
+              >
+                <i className="ti ti-file-export me-2"></i>Export
+              </Dropdown.Toggle>
+              <Dropdown.Menu>
+                <Dropdown.Item onClick={handleExportExcel}>
                   <i className="ti ti-file-type-xls me-2"></i>Export as Excel
-                </button>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </div>
+                </Dropdown.Item>
+              </Dropdown.Menu>
+            </Dropdown>
+          </Stack>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
-      {/* Main Student List Card */}
-      <div className="card">
-        <div className="card-header d-flex align-items-center justify-content-between flex-wrap pb-0">
-          <h4 className="mb-3">Add Exam Result</h4>
-        </div>
+      {/* Filter Card */}
+      <Card className="shadow-sm mb-4">
+        <Card.Header className="bg-white">
+          <Card.Title as="h5" className="mb-0 fw-bold">
+            Add Exam Result
+          </Card.Title>
+        </Card.Header>
+        <Card.Body>
+          <Form onSubmit={handleSearchSubmit}>
+            <Row className="g-3 align-items-end">
+              <Col md={3}>
+                <Form.Group controlId="academic_year_id">
+                  <Form.Label className="fw-semibold">
+                    Academic Year <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="academic_year_id"
+                    options={yearOptions}
+                    value={selectedYearOption}
+                    onChange={(opt) => handleYearChange(opt ? opt.value : '')}
+                    isLoading={initialLoading}
+                    isDisabled={initialLoading}
+                    placeholder="Select Year"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-        <div className="bg-white p-3 border rounded-1 d-flex align-items-center justify-content-between flex-wrap mb-4 pb-0">
-          <form onSubmit={handleSearchSubmit} className="w-100">
-            <div className="row w-100">
-              <div className="col-md-3">
-                <div className="mb-3">
-                  <label className="form-label" htmlFor="academic_year_id">
-                    Academic Year <strong className="text-danger">*</strong>
-                  </label>
-                  <select
-                    className="form-select select"
-                    name="academic_year_id"
-                    id="academic_year_id"
-                    required
-                    value={selectedYear}
-                    onChange={(e) => handleYearChange(e.target.value)}
-                  >
-                    <option value="">Select Year</option>
-                    {academicYears.map((y) => (
-                      <option key={y.id} value={y.id}>
-                        {y.name || y.academic_year || `Year ${y.id}`}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="col-md-3">
-                <div className="mb-3">
-                  <label className="form-label" htmlFor="exam_id">
-                    Exam <strong className="text-danger">*</strong>
-                  </label>
-                  <select
-                    className="form-select select"
-                    name="exam_id"
-                    id="exam_id"
-                    required
-                    value={selectedExam}
-                    onChange={(e) => setSelectedExam(e.target.value)}
-                  >
-                    <option value="">
-                      {!selectedYear
+              <Col md={3}>
+                <Form.Group controlId="exam_id">
+                  <Form.Label className="fw-semibold">
+                    Exam <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="exam_id"
+                    options={examOptions}
+                    value={selectedExamOption}
+                    onChange={(opt) => setSelectedExam(opt ? opt.value : '')}
+                    isLoading={initialLoading}
+                    isDisabled={!selectedYear || initialLoading}
+                    placeholder={
+                      !selectedYear
                         ? 'Select Academic Year First'
                         : filteredExams.length === 0
                         ? 'No Exams for Selected Year'
-                        : 'Select Exam'}
-                    </option>
-                    {filteredExams.map((ex) => (
-                      <option key={ex.id} value={ex.id}>
-                        {ex.exam_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+                        : 'Select Exam'
+                    }
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-2">
-                <div className="mb-3">
-                  <label className="form-label" htmlFor="class_id">
-                    Class <strong className="text-danger">*</strong>
-                  </label>
-                  <select
-                    className="form-select select section_class"
-                    name="class_id"
-                    id="class_id"
-                    required
-                    value={selectedClass}
-                    onChange={handleClassChange}
-                  >
-                    <option value="">Select Class</option>
-                    {classes.map((cls) => (
-                      <option key={cls.id} value={cls.id}>
-                        {cls.class_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              <Col md={2}>
+                <Form.Group controlId="class_id">
+                  <Form.Label className="fw-semibold">
+                    Class <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="class_id"
+                    options={classOptions}
+                    value={selectedClassOption}
+                    onChange={(opt) => handleClassChange(opt ? opt.value : '')}
+                    isLoading={initialLoading}
+                    isDisabled={initialLoading}
+                    placeholder="Select Class"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-2">
-                <div className="mb-3">
-                  <label className="form-label" htmlFor="section_id">
-                    Section
-                  </label>
-                  <select
-                    className="form-select select"
-                    name="section_id"
-                    id="section_id"
-                    value={selectedSection}
-                    onChange={(e) => {
-                      const newSec = e.target.value;
+              <Col md={2}>
+                <Form.Group controlId="section_id">
+                  <Form.Label className="fw-semibold">Section</Form.Label>
+                  <AppSelect
+                    inputId="section_id"
+                    options={sectionOptions}
+                    value={selectedSectionOption}
+                    onChange={(opt) => {
+                      const newSec = opt ? opt.value : '';
                       setSelectedSection(newSec);
                       if (selectedExam && selectedClass) {
-                        performSearch(selectedExam, selectedClass, selectedYear, newSec, 1, pageSize, searchTerm);
+                        performSearch(
+                          selectedExam,
+                          selectedClass,
+                          selectedYear,
+                          newSec,
+                          1,
+                          pageSize,
+                          searchTerm
+                        );
                       }
                     }}
-                  >
-                    <option value="">All Sections</option>
-                    {sections.map((sec) => (
-                      <option key={sec.id} value={sec.id}>
-                        {sec.section_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+                    isLoading={sectionsLoading}
+                    isDisabled={!selectedClass || sectionsLoading}
+                    placeholder="All Sections"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-2 d-flex align-items-center">
-                <button
-                  className="btn btn-outline-primary mt-2"
+              <Col md={2}>
+                <Button
+                  variant="outline-primary"
                   type="submit"
+                  className="w-100"
                   disabled={loading}
                 >
                   {loading ? (
                     <>
-                      <span className="spinner-border spinner-border-sm me-1"></span>
+                      <Spinner animation="border" size="sm" className="me-1" />
                       Searching...
                     </>
                   ) : (
                     'Search'
                   )}
-                </button>
-              </div>
-            </div>
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
 
-            {/* Students Table */}
-            <div className="col-md-12">
-              <div className="mb-3" id="studentTableWrapper" style={{ display: 'block' }}>
-                <div
-                  id="DataTables_Table_0_wrapper"
-                  className="dataTables_wrapper dt-bootstrap5 no-footer"
-                >
-                  <div className="row mb-3">
-                    <div className="col-sm-12 col-md-6">
-                      <div className="dataTables_length" id="DataTables_Table_0_length">
-                        <label className="d-flex align-items-center gap-2">
-                          Row Per Page
-                          <select
-                            name="DataTables_Table_0_length"
-                            aria-controls="DataTables_Table_0"
-                            className="form-select form-select-sm"
-                            style={{ width: '80px' }}
-                            value={pageSize}
-                            onChange={handlePageSizeChange}
-                          >
-                            <option value="10">10</option>
-                            <option value="25">25</option>
-                            <option value="50">50</option>
-                            <option value="100">100</option>
-                          </select>
-                          Entries
-                        </label>
-                      </div>
-                    </div>
-                    <div className="col-sm-12 col-md-6">
-                      <div id="DataTables_Table_0_filter" className="dataTables_filter text-md-end">
-                        <label className="d-inline-flex align-items-center gap-2">
-                          <input
-                            type="search"
-                            className="form-control form-control-sm"
-                            placeholder="Search"
-                            aria-controls="DataTables_Table_0"
-                            value={searchTerm}
-                            onChange={handleTableSearchChange}
-                          />
-                        </label>
-                      </div>
-                    </div>
-                  </div>
+      {/* Main Student List Card */}
+      <Card className="shadow-sm" id="studentTableWrapper">
+        <Card.Header className="bg-white">
+          <Row className="align-items-center justify-content-between g-2">
+            <Col xs="auto">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Students List
+              </Card.Title>
+            </Col>
+            <Col sm={5} md={4}>
+              <InputGroup>
+                <InputGroup.Text>
+                  <i className="ti ti-search"></i>
+                </InputGroup.Text>
+                <Form.Control
+                  type="search"
+                  placeholder="Search students..."
+                  value={searchTerm}
+                  onChange={handleTableSearchChange}
+                />
+              </InputGroup>
+            </Col>
+          </Row>
+        </Card.Header>
 
-                  <div className="row dt-row">
-                    <div className="col-sm-12 table-responsive">
-                      <table
-                        className="table datatable dataTable no-footer"
-                        id="DataTables_Table_0"
-                      >
-                        <thead className="thead-light">
-                          <tr>
-                            <th className="text-center" style={{ width: '70px' }}>Sl No.</th>
-                            <th className="text-center" style={{ width: '160px' }}>Admission Number</th>
-                            <th className="text-center">Student Name</th>
-                            <th className="text-center" style={{ width: '90px' }}>Class</th>
-                            <th className="text-center" style={{ width: '90px' }}>Section</th>
-                            <th className="text-center" style={{ width: '140px' }}>Action</th>
-                          </tr>
-                        </thead>
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th className="text-center" style={{ width: '70px' }}>Sl No.</th>
+                <th className="text-center" style={{ width: '160px' }}>Admission Number</th>
+                <th className="text-center">Student Name</th>
+                <th className="text-center" style={{ width: '90px' }}>Class</th>
+                <th className="text-center" style={{ width: '90px' }}>Section</th>
+                <th className="text-center" style={{ width: '140px' }}>Action</th>
+              </tr>
+            </thead>
 
-                        <tbody id="studenttbody">
-                          {initialLoading || loading ? (
-                            <tr>
-                              <td colSpan="6" className="text-center py-4 text-muted">
-                                <div className="spinner-border text-primary spinner-border-sm me-2" role="status"></div>
-                                Loading students...
-                              </td>
-                            </tr>
-                          ) : !hasSearched && students.length === 0 ? (
-                            <tr>
-                              <td colSpan="6" className="text-center py-4">
-                                <NoData
-                                  title="Search Students"
-                                  message="Please select Exam and Class, then click Search."
-                                  imageHeight={80}
-                                  py={2}
-                                />
-                              </td>
-                            </tr>
-                          ) : students.length === 0 ? (
-                            <tr>
-                              <td colSpan="6" className="text-center py-4">
-                                <NoData
-                                  title="No Students Found"
-                                  message="No student records found for this exam and class."
-                                  imageHeight={80}
-                                  py={2}
-                                />
-                              </td>
-                            </tr>
-                          ) : (
-                            students.map((student, idx) => (
-                              <tr key={student.student_id || idx}>
-                                <td className="text-center">
-                                  {(currentPage - 1) * pageSize + idx + 1}
-                                </td>
-                                <td className="text-center">{student.admission_no || '-'}</td>
-
-                                <td className="text-center align-middle">
-                                  <div className="d-flex justify-content-center align-items-center">
-                                    <span className="avatar avatar-md">
-                                      <img
-                                        src={resolveImageUrl(student.picture, maleUserDefault)}
-                                        className="img-fluid rounded-circle"
-                                        alt="img"
-                                        onError={(e) => {
-                                          e.target.onerror = null;
-                                          e.target.src = maleUserDefault;
-                                        }}
-                                      />
-                                    </span>
-                                    <div className="ms-2 text-start">
-                                      <p className="text-dark mb-0 fw-medium">
-                                        {student.first_name} {student.last_name || ''}
-                                      </p>
-                                      <span className="fs-12 text-muted">
-                                        Roll No : {student.roll_no || '-'}
-                                      </span>
-                                    </div>
-                                  </div>
-                                </td>
-
-                                <td className="text-center">{student.class_name || '-'}</td>
-                                <td className="text-center">{student.section_name || '-'}</td>
-
-                                <td className="text-center">
-                                  <div className="d-grid gap-2">
-                                    <button
-                                      type="button"
-                                      className="btn btn-outline-primary btn-sm"
-                                      onClick={() => handleOpenMarksModal(student)}
-                                    >
-                                      Enter Marks
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  {/* Datatable Footer */}
-                  <div className="row mt-3">
-                    <div className="col-sm-12 col-md-5">
-                      {totalRecords > 0 && (
-                        <p className="text-muted fs-13 mb-0">
-                          Showing {(currentPage - 1) * pageSize + 1} to{' '}
-                          {Math.min(currentPage * pageSize, totalRecords)} of{' '}
-                          {totalRecords} entries
-                        </p>
-                      )}
-                    </div>
-                    <div className="col-sm-12 col-md-7">
-                      <div
-                        className="dataTables_paginate paging_simple_numbers float-md-end"
-                        id="DataTables_Table_0_paginate"
-                      >
-                        <ul className="pagination mb-0">
-                          <li
-                            className={`paginate_button page-item previous ${
-                              currentPage === 1 ? 'disabled' : ''
-                            }`}
-                            id="DataTables_Table_0_previous"
-                          >
-                            <button
-                              type="button"
-                              className="page-link"
-                              disabled={currentPage === 1}
-                              onClick={() => handlePageChange(currentPage - 1)}
-                            >
-                              Prev
-                            </button>
-                          </li>
-                          {getPageNumbers(currentPage, totalPages).map(
-                            (pageNum, pIdx) =>
-                              pageNum === '...' ? (
-                                <li key={`ellipsis-${pIdx}`} className="paginate_button page-item disabled">
-                                  <span className="page-link">...</span>
-                                </li>
-                              ) : (
-                                <li
-                                  key={pageNum}
-                                  className={`paginate_button page-item ${
-                                    currentPage === pageNum ? 'active' : ''
-                                  }`}
-                                >
-                                  <button
-                                    type="button"
-                                    className="page-link"
-                                    onClick={() => handlePageChange(pageNum)}
-                                  >
-                                    {pageNum}
-                                  </button>
-                                </li>
-                              )
-                          )}
-                          <li
-                            className={`paginate_button page-item next ${
-                              currentPage === totalPages || totalRecords === 0 ? 'disabled' : ''
-                            }`}
-                            id="DataTables_Table_0_next"
-                          >
-                            <button
-                              type="button"
-                              className="page-link"
-                              disabled={currentPage === totalPages || totalRecords === 0}
-                              onClick={() => handlePageChange(currentPage + 1)}
-                            >
-                              Next
-                            </button>
-                          </li>
-                        </ul>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      {/* Marks Entry Modal */}
-      {showModal && (
-        <div
-          className="modal fade show d-block"
-          style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}
-          tabIndex="-1"
-          role="dialog"
-        >
-          <div className="modal-dialog modal-xl modal-dialog-centered" role="document">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h5 className="modal-title">
-                  <i className="ti ti-notes me-2 text-primary"></i>
-                  Exam Result - {activeStudent?.first_name} {activeStudent?.last_name || ''} (Roll: {activeStudent?.roll_no || '-'})
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setShowModal(false)}
-                ></button>
-              </div>
-
-              <div className="modal-body p-4">
-                {modalLoading ? (
-                  <div className="text-center py-4">
-                    <div className="spinner-border text-primary" role="status"></div>
-                    <p className="mt-2 text-muted">Loading subjects and previously given marks...</p>
-                  </div>
-                ) : subjects.length === 0 ? (
-                  <div className="py-4">
+            <tbody id="studenttbody">
+              {initialLoading || loading ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-4 text-muted">
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                    Loading students...
+                  </td>
+                </tr>
+              ) : !hasSearched && students.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-4">
                     <NoData
-                      title="No Subjects Configured"
-                      message="No subjects configured for this class and exam."
+                      title="Search Students"
+                      message="Please select Exam and Class, then click Search."
                       imageHeight={80}
                       py={2}
                     />
-                  </div>
-                ) : (
-                  <div className="table-responsive">
-                      <table className="table table-bordered text-center align-middle" id="examTable">
-                        <thead>
-                          <tr className="table-light">
-                            <th rowSpan="2" className="align-middle text-center" style={{ width: '180px' }}>
-                              Subject
-                            </th>
-                            <th colSpan={examTypes.length} className="text-center">
-                              {exams.find((e) => `${e.id}` === `${selectedExam}`)?.exam_name || 'Exam'}
-                            </th>
-                            <th rowSpan="2" className="align-middle text-center" style={{ width: '130px' }}>
-                              Marks Obt.
-                            </th>
-                            <th rowSpan="2" className="align-middle text-center" style={{ width: '150px' }}>
-                              Grade
-                            </th>
-                          </tr>
-                          <tr className="table-light">
-                            {examTypes.map((type) => {
-                              const typeId = type.exam_type_id !== undefined ? type.exam_type_id : type.id;
-                              return (
-                                <th key={typeId} className="text-center align-middle">
-                                  {type.exam_type}
-                                </th>
-                              );
-                            })}
-                          </tr>
-                        </thead>
+                  </td>
+                </tr>
+              ) : students.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-4">
+                    <NoData
+                      title="No Students Found"
+                      message="No student records found for this exam and class."
+                      imageHeight={80}
+                      py={2}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                students.map((student, idx) => {
+                  const fullName = `${student.first_name || ''} ${student.last_name || ''}`.trim();
+                  return (
+                    <tr key={student.student_id || idx}>
+                      <td className="text-center">
+                        {(currentPage - 1) * pageSize + idx + 1}
+                      </td>
+                      <td className="text-center">{student.admission_no || '-'}</td>
 
-                        <tbody>
-                          {subjects.map((sub) => {
-                            const attendanceStatus = studentAttendanceMap[sub.subject_id];
-                            const isStudentPresent = Number(attendanceStatus) === 1 || String(attendanceStatus).toLowerCase() === 'present';
-                            const isStudentAbsent = Number(attendanceStatus) === 0 || Number(attendanceStatus) === 2 || String(attendanceStatus).toLowerCase() === 'absent';
-                            const isAttendanceUnmarked = attendanceStatus === undefined || attendanceStatus === null || attendanceStatus === '';
-                            const isSubjectEditable = sub.isEditable !== false;
-                            const hasSubjectAnyEditable =
-                              isSubjectEditable &&
-                              !isAttendanceUnmarked &&
-                              examTypes.some((type) => {
-                                const typeId = type.exam_type_id !== undefined ? type.exam_type_id : type.id;
-                                const isConfigured = !hasPatternConfig || Boolean(configuredMarksMap[`${sub.subject_id}_${typeId}`]);
-                                const isExisting = Boolean(existingMarksMap[`${sub.subject_id}_${typeId}`]);
-                                const isTheory = /theory|written/i.test(String(type.exam_type || type.name || ''));
-                                if (isStudentAbsent && isTheory) return false;
-                                return isConfigured && !isExisting;
-                              });
+                      <td className="text-center">
+                        <div className="d-flex justify-content-center align-items-center gap-2">
+                          <Avatar src={student.picture} name={fullName} size={36} rounded={true} />
+                          <div className="text-start">
+                            <p className="text-dark mb-0 fw-medium">{fullName}</p>
+                            <small className="text-muted">
+                              Roll No : {student.roll_no || '-'}
+                            </small>
+                          </div>
+                        </div>
+                      </td>
 
-                            return (
-                              <tr
-                                key={sub.subject_id}
-                                style={{
-                                  backgroundColor: !isSubjectEditable ? '#f8f9fa' : 'inherit',
-                                }}
-                              >
-                                <td className="text-start fw-medium ps-3">
-                                  <div className="d-flex align-items-center justify-content-between flex-wrap gap-1">
-                                    <span>{sub.subject_name}</span>
-                                    {isStudentPresent ? (
-                                      <span className="badge bg-success-subtle text-success border border-success-subtle fs-11 px-2 py-1">
-                                        <i className="ti ti-check me-1"></i>Present
-                                      </span>
-                                    ) : isStudentAbsent ? (
-                                      <span
-                                        className="badge bg-danger-subtle text-danger border border-danger-subtle fs-11 px-2 py-1"
-                                        title="Student marked absent on theory exam schedule. Theory is locked; assessment/practical marks can be entered."
-                                      >
-                                        <i className="ti ti-x me-1"></i>Exam Absent
-                                      </span>
-                                    ) : (
-                                      <span
-                                        className="badge bg-warning-subtle text-warning border border-warning-subtle fs-11 px-2 py-1"
-                                        title="Exam attendance has not been recorded yet. Please record attendance first."
-                                      >
-                                        <i className="ti ti-clock me-1"></i>No Attendance
-                                      </span>
-                                    )}
-                                  </div>
-                                </td>
+                      <td className="text-center">{student.class_name || '-'}</td>
+                      <td className="text-center">{student.section_name || '-'}</td>
 
-                                {examTypes.map((type) => {
-                                  const typeId = type.exam_type_id !== undefined ? type.exam_type_id : type.id;
-                                  const key = `${sub.subject_id}_${typeId}`;
-                                  const isExisting = Boolean(existingMarksMap[key]);
-                                  const isAssessmentConfigured = !hasPatternConfig || Boolean(configuredMarksMap[key]);
-                                  const maxAllowed = configuredMarksMap[key] ?? type.mark ?? null;
-                                  const typeName = String(type.exam_type || type.name || '').trim();
-                                  const isTheoryType = /theory|written/i.test(typeName);
+                      <td className="text-center">
+                        <Button
+                          type="button"
+                          variant="outline-primary"
+                          size="sm"
+                          onClick={() => handleOpenMarksModal(student)}
+                        >
+                          Enter Marks
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </Table>
+        </Card.Body>
 
-                                  const isFieldReadOnly =
-                                    !isSubjectEditable ||
-                                    isExisting ||
-                                    !isAssessmentConfigured ||
-                                    isAttendanceUnmarked ||
-                                    (isStudentAbsent && isTheoryType);
+        <TablePaginationFooter
+          page={currentPage}
+          limit={pageSize}
+          total={totalRecords}
+          totalPages={totalPages}
+          onPageChange={handlePageChange}
+          onLimitChange={handleLimitChange}
+          pageSizeOptions={[10, 25, 50, 100]}
+          itemLabel="students"
+          loading={loading}
+        />
+      </Card>
 
-                                  let tooltipText = '';
-                                  let placeholderText = '0';
+      {/* Marks Entry Modal */}
+      <Modal
+        show={showModal}
+        onHide={() => !saving && setShowModal(false)}
+        centered
+        size="xl"
+        scrollable
+      >
+        <Modal.Header closeButton={!saving}>
+          <Modal.Title as="h5">
+            <i className="ti ti-notes me-2 text-primary"></i>
+            Exam Result - {activeStudent?.first_name} {activeStudent?.last_name || ''} (Roll: {activeStudent?.roll_no || '-'})
+          </Modal.Title>
+        </Modal.Header>
 
-                                  if (!isAssessmentConfigured) {
-                                    tooltipText = 'No assessment or marks configured for this subject and exam type.';
-                                    placeholderText = 'N/A';
-                                  } else if (isExisting) {
-                                    tooltipText = 'Already submitted marks cannot be modified.';
-                                    placeholderText = '-';
-                                  } else if (!isSubjectEditable) {
-                                    tooltipText = 'You are not assigned to this subject. Marks can only be viewed.';
-                                    placeholderText = '-';
-                                  } else if (isAttendanceUnmarked) {
-                                    tooltipText = 'Attendance has not been recorded for this subject. Please record attendance first.';
-                                    placeholderText = 'No Attn';
-                                  } else if (isStudentAbsent && isTheoryType) {
-                                    tooltipText = 'Student marked absent in theory exam attendance. Theory marks locked to 0 / Absent.';
-                                    placeholderText = 'Absent';
-                                  } else if (isStudentAbsent && !isTheoryType) {
-                                    tooltipText = maxAllowed
-                                      ? `Student absent in theory, but ${typeName} marks can be entered. Max marks: ${maxAllowed}`
-                                      : `Student absent in theory, but ${typeName} marks can be entered.`;
-                                    placeholderText = '0';
-                                  } else if (maxAllowed) {
-                                    tooltipText = `Max marks: ${maxAllowed}`;
-                                    placeholderText = '0';
-                                  }
-
-                                  const rawVal = marksMatrix[sub.subject_id]?.[typeId];
-                                  const displayValue = !isAssessmentConfigured
-                                    ? ''
-                                    : isStudentAbsent && isTheoryType && !isExisting
-                                    ? ''
-                                    : rawVal ?? '';
-
-                                  return (
-                                    <td key={typeId} style={{ minWidth: '125px' }}>
-                                      <div className="d-flex align-items-center justify-content-center gap-1 mx-auto">
-                                        <input
-                                          type={isFieldReadOnly && (isAttendanceUnmarked || (isStudentAbsent && isTheoryType)) ? 'text' : 'number'}
-                                          min="0"
-                                          max={maxAllowed ?? undefined}
-                                          className={`form-control form-control-sm text-center ${
-                                            isFieldReadOnly ? 'bg-light text-muted fw-semibold' : ''
-                                          }`}
-                                          style={{
-                                            width: '68px',
-                                            backgroundColor: !isAssessmentConfigured
-                                              ? '#f1f5f9'
-                                              : isFieldReadOnly
-                                              ? '#f8f9fa'
-                                              : '#fff',
-                                            cursor: isFieldReadOnly ? 'not-allowed' : 'text',
-                                            borderStyle: !isAssessmentConfigured ? 'dashed' : 'solid',
-                                            borderColor: !isAssessmentConfigured ? '#cbd5e1' : undefined,
-                                          }}
-                                          placeholder={placeholderText}
-                                          disabled={isFieldReadOnly}
-                                          readOnly={isFieldReadOnly}
-                                          title={tooltipText}
-                                          value={displayValue}
-                                          onChange={(e) => {
-                                            if (isFieldReadOnly) return;
-                                            handleMarkChange(sub.subject_id, typeId, e.target.value);
-                                          }}
-                                        />
-                                        {isAssessmentConfigured && maxAllowed !== null && maxAllowed !== undefined && (
-                                          <span
-                                            className="text-muted fw-semibold fs-12 text-nowrap user-select-none"
-                                            title={`Full Marks: ${maxAllowed}`}
-                                          >
-                                            / {maxAllowed}
-                                          </span>
-                                        )}
-                                      </div>
-                                    </td>
-                                  );
-                                })}
-
-                                <td className="fw-bold text-primary fs-15">
-                                  {calculateSubjectTotal(sub.subject_id)}
-                                </td>
-
-                                <td className="fw-bold text-dark fs-15">
-                                  {calculateSubjectGrade(sub.subject_id)?.grade_name || '—'}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                )}
-              </div>
-
-              <div className="modal-footer d-flex justify-content-end align-items-center">
-                <div className="d-flex gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light"
-                    onClick={() => setShowModal(false)}
-                  >
-                    Close
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={handleSaveStudentMarks}
-                    disabled={saving || !hasNewMarksToSubmit}
-                  >
-                    {saving ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-2" role="status"></span>
-                        Saving...
-                      </>
-                    ) : (
-                      'Submit Result'
-                    )}
-                  </button>
-                </div>
-              </div>
+        <Modal.Body className="p-4">
+          {modalLoading ? (
+            <div className="text-center py-4">
+              <Spinner animation="border" variant="primary" role="status" />
+              <p className="mt-2 mb-0 text-muted">Loading subjects and previously given marks...</p>
             </div>
-          </div>
-        </div>
-      )}
+          ) : subjects.length === 0 ? (
+            <div className="py-4">
+              <NoData
+                title="No Subjects Configured"
+                message="No subjects configured for this class and exam."
+                imageHeight={80}
+                py={2}
+              />
+            </div>
+          ) : (
+            <Table bordered hover responsive className="text-center align-middle mb-0" id="examTable">
+              <thead className="table-light">
+                <tr>
+                  <th rowSpan={2} className="align-middle text-center" style={{ width: '180px' }}>
+                    Subject
+                  </th>
+                  <th colSpan={examTypes.length} className="text-center">
+                    {exams.find((e) => `${e.id}` === `${selectedExam}`)?.exam_name || 'Exam'}
+                  </th>
+                  <th rowSpan={2} className="align-middle text-center" style={{ width: '130px' }}>
+                    Marks Obt.
+                  </th>
+                  <th rowSpan={2} className="align-middle text-center" style={{ width: '150px' }}>
+                    Grade
+                  </th>
+                </tr>
+                <tr>
+                  {examTypes.map((type) => {
+                    const typeId = type.exam_type_id !== undefined ? type.exam_type_id : type.id;
+                    return (
+                      <th key={typeId} className="text-center align-middle">
+                        {type.exam_type}
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+
+              <tbody>
+                {subjects.map((sub) => {
+                  const attendanceStatus = studentAttendanceMap[sub.subject_id];
+                  const isStudentPresent = Number(attendanceStatus) === 1 || String(attendanceStatus).toLowerCase() === 'present';
+                  const isStudentAbsent = Number(attendanceStatus) === 0 || Number(attendanceStatus) === 2 || String(attendanceStatus).toLowerCase() === 'absent';
+                  const isAttendanceUnmarked = attendanceStatus === undefined || attendanceStatus === null || attendanceStatus === '';
+                  const isSubjectEditable = sub.isEditable !== false;
+
+                  return (
+                    <tr
+                      key={sub.subject_id}
+                      style={{
+                        backgroundColor: !isSubjectEditable ? '#f8f9fa' : 'inherit',
+                      }}
+                    >
+                      <td className="text-start fw-medium ps-3">
+                        <div className="d-flex align-items-center justify-content-between flex-wrap gap-1">
+                          <span>{sub.subject_name}</span>
+                          {isStudentPresent ? (
+                            <Badge
+                              bg="success-subtle"
+                              text="success"
+                              className="border border-success-subtle"
+                            >
+                              <i className="ti ti-check me-1"></i>Present
+                            </Badge>
+                          ) : isStudentAbsent ? (
+                            <Badge
+                              bg="danger-subtle"
+                              text="danger"
+                              className="border border-danger-subtle"
+                              title="Student marked absent on theory exam schedule. Theory is locked; assessment/practical marks can be entered."
+                            >
+                              <i className="ti ti-x me-1"></i>Exam Absent
+                            </Badge>
+                          ) : (
+                            <Badge
+                              bg="warning-subtle"
+                              text="warning"
+                              className="border border-warning-subtle"
+                              title="Exam attendance has not been recorded yet. Please record attendance first."
+                            >
+                              <i className="ti ti-clock me-1"></i>No Attendance
+                            </Badge>
+                          )}
+                        </div>
+                      </td>
+
+                      {examTypes.map((type) => {
+                        const typeId = type.exam_type_id !== undefined ? type.exam_type_id : type.id;
+                        const key = `${sub.subject_id}_${typeId}`;
+                        const isExisting = Boolean(existingMarksMap[key]);
+                        const isAssessmentConfigured = !hasPatternConfig || Boolean(configuredMarksMap[key]);
+                        const maxAllowed = configuredMarksMap[key] ?? type.mark ?? null;
+                        const typeName = String(type.exam_type || type.name || '').trim();
+                        const isTheoryType = /theory|written/i.test(typeName);
+
+                        const isFieldReadOnly =
+                          !isSubjectEditable ||
+                          isExisting ||
+                          !isAssessmentConfigured ||
+                          isAttendanceUnmarked ||
+                          (isStudentAbsent && isTheoryType);
+
+                        let tooltipText = '';
+                        let placeholderText = '0';
+
+                        if (!isAssessmentConfigured) {
+                          tooltipText = 'No assessment or marks configured for this subject and exam type.';
+                          placeholderText = 'N/A';
+                        } else if (isExisting) {
+                          tooltipText = 'Already submitted marks cannot be modified.';
+                          placeholderText = '-';
+                        } else if (!isSubjectEditable) {
+                          tooltipText = 'You are not assigned to this subject. Marks can only be viewed.';
+                          placeholderText = '-';
+                        } else if (isAttendanceUnmarked) {
+                          tooltipText = 'Attendance has not been recorded for this subject. Please record attendance first.';
+                          placeholderText = 'No Attn';
+                        } else if (isStudentAbsent && isTheoryType) {
+                          tooltipText = 'Student marked absent in theory exam attendance. Theory marks locked to 0 / Absent.';
+                          placeholderText = 'Absent';
+                        } else if (isStudentAbsent && !isTheoryType) {
+                          tooltipText = maxAllowed
+                            ? `Student absent in theory, but ${typeName} marks can be entered. Max marks: ${maxAllowed}`
+                            : `Student absent in theory, but ${typeName} marks can be entered.`;
+                          placeholderText = '0';
+                        } else if (maxAllowed) {
+                          tooltipText = `Max marks: ${maxAllowed}`;
+                          placeholderText = '0';
+                        }
+
+                        const rawVal = marksMatrix[sub.subject_id]?.[typeId];
+                        const displayValue = !isAssessmentConfigured
+                          ? ''
+                          : isStudentAbsent && isTheoryType && !isExisting
+                          ? ''
+                          : rawVal ?? '';
+
+                        return (
+                          <td key={typeId} style={{ minWidth: '125px' }}>
+                            <div className="d-flex align-items-center justify-content-center gap-1 mx-auto">
+                              <Form.Control
+                                type={isFieldReadOnly && (isAttendanceUnmarked || (isStudentAbsent && isTheoryType)) ? 'text' : 'number'}
+                                min="0"
+                                max={maxAllowed ?? undefined}
+                                size="sm"
+                                className={`text-center ${
+                                  isFieldReadOnly ? 'bg-light text-muted fw-semibold' : ''
+                                }`}
+                                style={{
+                                  width: '68px',
+                                  backgroundColor: !isAssessmentConfigured
+                                    ? '#f1f5f9'
+                                    : isFieldReadOnly
+                                    ? '#f8f9fa'
+                                    : '#fff',
+                                  cursor: isFieldReadOnly ? 'not-allowed' : 'text',
+                                  borderStyle: !isAssessmentConfigured ? 'dashed' : 'solid',
+                                  borderColor: !isAssessmentConfigured ? '#cbd5e1' : undefined,
+                                }}
+                                placeholder={placeholderText}
+                                disabled={isFieldReadOnly}
+                                readOnly={isFieldReadOnly}
+                                title={tooltipText}
+                                value={displayValue}
+                                onChange={(e) => {
+                                  if (isFieldReadOnly) return;
+                                  handleMarkChange(sub.subject_id, typeId, e.target.value);
+                                }}
+                              />
+                              {isAssessmentConfigured && maxAllowed !== null && maxAllowed !== undefined && (
+                                <span
+                                  className="text-muted fw-semibold small text-nowrap user-select-none"
+                                  title={`Full Marks: ${maxAllowed}`}
+                                >
+                                  / {maxAllowed}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                        );
+                      })}
+
+                      <td className="fw-bold text-primary fs-6">
+                        {calculateSubjectTotal(sub.subject_id)}
+                      </td>
+
+                      <td className="fw-bold text-dark fs-6">
+                        {calculateSubjectGrade(sub.subject_id)?.grade_name || '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
+          )}
+        </Modal.Body>
+
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="outline-secondary"
+            onClick={() => setShowModal(false)}
+            disabled={saving}
+          >
+            Close
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={handleSaveStudentMarks}
+            disabled={saving || !hasNewMarksToSubmit}
+          >
+            {saving ? (
+              <>
+                <Spinner animation="border" size="sm" className="me-2" />
+                Saving...
+              </>
+            ) : (
+              'Submit Result'
+            )}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

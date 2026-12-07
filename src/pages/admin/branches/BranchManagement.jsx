@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { Modal } from 'react-bootstrap';
+import { Badge, Button, Card, Col, Form, InputGroup, Modal, Row, Spinner, Table } from 'react-bootstrap';
 import { toast } from 'react-toastify';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   fetchBranchesSummaryApi,
   createBranchApi,
@@ -34,22 +35,22 @@ const renderAttendanceLocationBadge = (branch) => {
   const loc = pickBranchLocation(branch);
   if (!hasCoordinates(loc)) {
     return (
-      <span className="badge bg-warning-subtle text-warning border border-warning-subtle fs-11">
+      <Badge bg="warning-subtle" text="warning-emphasis" className="border border-warning-subtle">
         <i className="ti ti-map-pin-off me-1"></i>Not set
-      </span>
+      </Badge>
     );
   }
   if (Number(loc.geo_attendance_enabled) !== 1) {
     return (
-      <span className="badge bg-light text-muted border fs-11">
+      <Badge bg="light" text="dark" className="border">
         <i className="ti ti-map-pin me-1"></i>Disabled
-      </span>
+      </Badge>
     );
   }
   return (
-    <span className="badge bg-success-subtle text-success border border-success-subtle fs-11">
+    <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle">
       <i className="ti ti-map-pin-check me-1"></i>Set · {loc.attendance_radius_m} m
-    </span>
+    </Badge>
   );
 };
 
@@ -700,13 +701,51 @@ const BranchManagement = () => {
     );
   });
 
+  const headCandidateOptions = useMemo(
+    () =>
+      (headCandidates || [])
+        .filter((staff) => Number(staff.admin_type) !== 1)
+        .map((staff) => ({
+          value: String(staff.id),
+          label: `${staff.full_name}${staff.role_name ? ` (${staff.role_name})` : ''}`,
+        })),
+    [headCandidates]
+  );
+
+  const countryOptions = useMemo(
+    () =>
+      (countries || []).map((c) => ({
+        value: String(c.id),
+        label: c.name || c.country || c.country_name || '',
+      })),
+    [countries]
+  );
+
+  const stateOptions = useMemo(
+    () =>
+      (states || []).map((st) => ({
+        value: String(st.id || st.id_state),
+        label: st.state || st.name || '',
+      })),
+    [states]
+  );
+
+  const cityOptions = useMemo(
+    () =>
+      (cities || []).map((ct) => ({
+        value: String(ct.id),
+        label: ct.name || ct.city || '',
+      })),
+    [cities]
+  );
+
   return (
-    <div className="content container-fluid">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1 text-dark fw-bold">Campus & Branch Management</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-4 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Campus &amp; Branch Management</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -717,117 +756,120 @@ const BranchManagement = () => {
               </li>
             </ol>
           </nav>
-        </div>
+        </Col>
         {isMultiBranchSchool && (
-          <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-            <button
+          <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+            <Button
               type="button"
-              className="btn btn-primary d-flex align-items-center gap-1 shadow-sm"
+              variant="primary"
+              className="d-flex align-items-center gap-1"
               onClick={handleOpenAdd}
             >
-              <i className="ti ti-plus fs-16"></i>
+              <i className="ti ti-plus"></i>
               <span>Add New Campus</span>
-            </button>
-          </div>
+            </Button>
+          </Col>
         )}
-      </div>
+      </Row>
 
       {/* Overview Stat Cards */}
-      <div className="row g-3 mb-4">
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-body d-flex align-items-center gap-3">
+      <Row className="g-3 mb-4">
+        <Col xs={12} sm={6} xl={3}>
+          <Card className="shadow-sm border-0 h-100">
+            <Card.Body className="d-flex align-items-center gap-3">
               <div
-                className="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center flex-shrink-0"
+                className="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center flex-shrink-0"
                 style={{ width: '48px', height: '48px' }}
               >
-                <i className="ti ti-building-community fs-24"></i>
+                <i className="ti ti-building-community fs-4"></i>
               </div>
               <div>
-                <p className="text-muted fs-12 mb-1 fw-medium">Total Campuses</p>
+                <p className="text-muted small mb-1 fw-medium">Total Campuses</p>
                 <h4 className="mb-0 fw-bold text-dark">{totalBranches}</h4>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-body d-flex align-items-center gap-3">
+        <Col xs={12} sm={6} xl={3}>
+          <Card className="shadow-sm border-0 h-100">
+            <Card.Body className="d-flex align-items-center gap-3">
               <div
-                className="rounded-circle bg-success bg-opacity-10 text-success d-flex align-items-center justify-content-center flex-shrink-0"
+                className="rounded-circle bg-success-subtle text-success d-flex align-items-center justify-content-center flex-shrink-0"
                 style={{ width: '48px', height: '48px' }}
               >
-                <i className="ti ti-crown fs-24"></i>
+                <i className="ti ti-crown fs-4"></i>
               </div>
               <div className="overflow-hidden">
-                <p className="text-muted fs-12 mb-1 fw-medium">Primary Campus</p>
+                <p className="text-muted small mb-1 fw-medium">Primary Campus</p>
                 <h6 className="mb-0 fw-bold text-dark text-truncate" title={mainCampus}>
                   {mainCampus}
                 </h6>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-body d-flex align-items-center gap-3">
+        <Col xs={12} sm={6} xl={3}>
+          <Card className="shadow-sm border-0 h-100">
+            <Card.Body className="d-flex align-items-center gap-3">
               <div
-                className="rounded-circle bg-info bg-opacity-10 text-info d-flex align-items-center justify-content-center flex-shrink-0"
+                className="rounded-circle bg-info-subtle text-info d-flex align-items-center justify-content-center flex-shrink-0"
                 style={{ width: '48px', height: '48px' }}
               >
-                <i className="ti ti-school fs-24"></i>
+                <i className="ti ti-school fs-4"></i>
               </div>
               <div>
-                <p className="text-muted fs-12 mb-1 fw-medium">Total Students</p>
+                <p className="text-muted small mb-1 fw-medium">Total Students</p>
                 <h4 className="mb-0 fw-bold text-dark">{totalStudentsAcrossBranches}</h4>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-body d-flex align-items-center gap-3">
+        <Col xs={12} sm={6} xl={3}>
+          <Card className="shadow-sm border-0 h-100">
+            <Card.Body className="d-flex align-items-center gap-3">
               <div
-                className="rounded-circle bg-warning bg-opacity-10 text-warning d-flex align-items-center justify-content-center flex-shrink-0"
+                className="rounded-circle bg-warning-subtle text-warning d-flex align-items-center justify-content-center flex-shrink-0"
                 style={{ width: '48px', height: '48px' }}
               >
-                <i className="ti ti-users fs-24"></i>
+                <i className="ti ti-users fs-4"></i>
               </div>
               <div>
-                <p className="text-muted fs-12 mb-1 fw-medium">Total Teachers</p>
+                <p className="text-muted small mb-1 fw-medium">Total Teachers</p>
                 <h4 className="mb-0 fw-bold text-dark">{totalTeachersAcrossBranches}</h4>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
       {/* Main Table Card */}
-      <div className="card shadow-sm border-0">
-        <div className="card-header bg-white border-bottom py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-          <div className="d-flex align-items-center gap-2">
-            <h5 className="card-title mb-0 fw-bold text-dark">Campuses & Branches</h5>
-            <span className="badge bg-light text-muted border px-2 py-1 fs-11">
+      <Card className="shadow-sm border-0">
+        <Card.Header className="bg-white border-bottom py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div className="d-flex align-items-center flex-wrap gap-2">
+            <Card.Title as="h5" className="mb-0 fw-bold text-dark">Campuses &amp; Branches</Card.Title>
+            <Badge bg="light" text="dark" className="border px-2 py-1">
               {filteredBranches.length} {filteredBranches.length === 1 ? 'Campus' : 'Campuses'}
-            </span>
+            </Badge>
             {!loading && branchesWithoutLocation > 0 && (
-              <span
-                className="badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-1 fs-11"
+              <Badge
+                bg="warning-subtle"
+                text="warning-emphasis"
+                className="border border-warning-subtle px-2 py-1"
                 title="Teachers of these campuses cannot self check-in from the Teacher App"
               >
                 <i className="ti ti-map-pin-off me-1"></i>
                 {branchesWithoutLocation} without attendance location
-              </span>
+              </Badge>
             )}
           </div>
 
           <div className="d-flex align-items-center gap-2 flex-wrap">
             {/* Status Filter */}
-            <select
-              className="form-select form-select-sm"
+            <Form.Select
+              size="sm"
               style={{ width: '160px' }}
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
@@ -835,268 +877,268 @@ const BranchManagement = () => {
               <option value="all">All Statuses</option>
               <option value="1">Active</option>
               <option value="2">Inactive</option>
-            </select>
+            </Form.Select>
 
             {/* Search Input */}
-            <div className="position-relative" style={{ width: '240px' }}>
-              <i
-                className="ti ti-search position-absolute text-muted"
-                style={{ top: '50%', left: '12px', transform: 'translateY(-50%)' }}
-              ></i>
-              <input
+            <InputGroup size="sm" style={{ width: '240px' }}>
+              <InputGroup.Text>
+                <i className="ti ti-search"></i>
+              </InputGroup.Text>
+              <Form.Control
                 type="text"
-                className="form-control form-control-sm ps-5"
                 placeholder="Search branch or city..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                style={{ borderRadius: '20px' }}
               />
-            </div>
+            </InputGroup>
           </div>
-        </div>
+        </Card.Header>
 
-        <div className="card-body p-0">
-          <div className="table-responsive">
-            <table className="table table-hover table-nowrap align-middle mb-0">
-              <thead className="table-light">
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0 text-nowrap">
+            <thead className="table-light">
+              <tr>
+                <th className="ps-3">Branch Name</th>
+                <th>Code</th>
+                <th>Location</th>
+                <th>Attendance Location</th>
+                <th>Campus Head</th>
+                <th>Contact Info</th>
+                <th>Enrollments</th>
+                <th>Status</th>
+                <th className="text-end pe-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
                 <tr>
-                  <th className="ps-3">Branch Name</th>
-                  <th>Code</th>
-                  <th>Location</th>
-                  <th>Attendance Location</th>
-                  <th>Campus Head</th>
-                  <th>Contact Info</th>
-                  <th>Enrollments</th>
-                  <th>Status</th>
-                  <th className="text-end pe-3">Actions</th>
+                  <td colSpan="9" className="text-center py-5 text-muted">
+                    <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+                    Loading school branches...
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan="9" className="text-center py-5 text-muted">
-                      <div className="spinner-border spinner-border-sm text-primary me-2" role="status" />
-                      Loading school branches...
-                    </td>
-                  </tr>
-                ) : filteredBranches.length === 0 ? (
-                  <tr>
-                    <td colSpan="9" className="py-5">
-                      <NoData message="No campuses found matching your search." />
-                    </td>
-                  </tr>
-                ) : (
-                  filteredBranches.map((branch) => (
-                    <tr key={branch.id}>
-                      {/* Name & Main Badge */}
-                      <td className="ps-3">
-                        <div className="d-flex align-items-center gap-2">
-                          <div
-                            className="rounded-circle bg-light border d-flex align-items-center justify-content-center text-primary flex-shrink-0"
-                            style={{ width: '36px', height: '36px' }}
-                          >
-                            <i className="ti ti-building fs-18"></i>
-                          </div>
-                          <div>
-                            <span className="fw-bold text-dark d-block fs-13">
-                              {branch.branch_name}
-                            </span>
-                            {branch.is_main_branch === 1 && (
-                              <span className="badge bg-success-subtle text-success border border-success-subtle fs-10 py-0 px-1">
-                                Primary Campus
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Code */}
-                      <td>
-                        <span className="badge bg-light text-dark border font-monospace fs-11">
-                          {branch.branch_code}
-                        </span>
-                      </td>
-
-                      {/* Location */}
-                      <td>
-                        <span className="fs-12 text-secondary">
-                          {branch.city || branch.state || branch.country ? (
-                            <>
-                              <i className="ti ti-map-pin text-muted me-1"></i>
-                              {[branch.city, branch.state, branch.country].filter(Boolean).join(', ')}
-                            </>
-                          ) : (
-                            <span className="text-muted fst-italic">Not specified</span>
-                          )}
-                        </span>
-                      </td>
-
-                      {/* Attendance Location (Teacher App geofence) */}
-                      <td>
-                        <button
-                          type="button"
-                          className="btn btn-link p-0 text-decoration-none"
-                          onClick={() => handleOpenLocation(branch)}
-                          title="Manage attendance location"
+              ) : filteredBranches.length === 0 ? (
+                <tr>
+                  <td colSpan="9" className="py-5">
+                    <NoData message="No campuses found matching your search." />
+                  </td>
+                </tr>
+              ) : (
+                filteredBranches.map((branch) => (
+                  <tr key={branch.id}>
+                    {/* Name & Main Badge */}
+                    <td className="ps-3">
+                      <div className="d-flex align-items-center gap-2">
+                        <div
+                          className="rounded-circle bg-light border d-flex align-items-center justify-content-center text-primary flex-shrink-0"
+                          style={{ width: '36px', height: '36px' }}
                         >
-                          {renderAttendanceLocationBadge(branch)}
-                        </button>
-                      </td>
+                          <i className="ti ti-building fs-5"></i>
+                        </div>
+                        <div>
+                          <span className="fw-bold text-dark d-block small">
+                            {branch.branch_name}
+                          </span>
+                          {branch.is_main_branch === 1 && (
+                            <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle">
+                              Primary Campus
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    </td>
 
-                      {/* Principal / Campus Head */}
-                      <td>
-                        {(() => {
-                          const headName = branch.head_name || branch.principal_name;
-                          const isFemale = branch.head_gender === 2 || branch.head_gender === '2' || String(branch.head_gender || '').toLowerCase() === 'female';
-                          const defaultAvatar = isFemale ? femaleUserDefault : maleUserDefault;
+                    {/* Code */}
+                    <td>
+                      <Badge bg="light" text="dark" className="border font-monospace">
+                        {branch.branch_code}
+                      </Badge>
+                    </td>
 
-                          if (!headName) {
-                            return (
-                              <div className="d-flex align-items-center gap-2">
-                                <img
-                                  src={defaultAvatar}
-                                  alt="Default Avatar"
-                                  className="rounded-circle border"
-                                  style={{ width: '32px', height: '32px', objectFit: 'cover', opacity: 0.6 }}
-                                />
-                                <span className="text-muted fst-italic fs-13">Unassigned</span>
-                              </div>
-                            );
-                          }
+                    {/* Location */}
+                    <td>
+                      <span className="small text-secondary">
+                        {branch.city || branch.state || branch.country ? (
+                          <>
+                            <i className="ti ti-map-pin text-muted me-1"></i>
+                            {[branch.city, branch.state, branch.country].filter(Boolean).join(', ')}
+                          </>
+                        ) : (
+                          <span className="text-muted fst-italic">Not specified</span>
+                        )}
+                      </span>
+                    </td>
 
-                          const avatarUrl = resolveImageUrl(branch.head_picture, defaultAvatar);
+                    {/* Attendance Location (Teacher App geofence) */}
+                    <td>
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="p-0 text-decoration-none"
+                        onClick={() => handleOpenLocation(branch)}
+                        title="Manage attendance location"
+                      >
+                        {renderAttendanceLocationBadge(branch)}
+                      </Button>
+                    </td>
 
+                    {/* Principal / Campus Head */}
+                    <td>
+                      {(() => {
+                        const headName = branch.head_name || branch.principal_name;
+                        const isFemale = branch.head_gender === 2 || branch.head_gender === '2' || String(branch.head_gender || '').toLowerCase() === 'female';
+                        const defaultAvatar = isFemale ? femaleUserDefault : maleUserDefault;
+
+                        if (!headName) {
                           return (
                             <div className="d-flex align-items-center gap-2">
                               <img
-                                src={avatarUrl}
-                                alt={headName}
-                                className="rounded-circle border flex-shrink-0"
-                                style={{ width: '32px', height: '32px', objectFit: 'cover' }}
-                                onError={(e) => {
-                                  e.target.onerror = null;
-                                  e.target.src = defaultAvatar;
-                                }}
+                                src={defaultAvatar}
+                                alt="Default Avatar"
+                                className="rounded-circle border"
+                                style={{ width: '32px', height: '32px', objectFit: 'cover', opacity: 0.6 }}
                               />
-                              <div>
-                                <div className="fs-13 text-dark fw-semibold">
-                                  {headName}
-                                </div>
-                                {branch.head_role && (
-                                  <div className="mt-0.5">
-                                    <span className="badge bg-primary-subtle text-primary border border-primary-subtle fs-10 px-1.5 py-0">
-                                      {branch.head_role}
-                                    </span>
-                                  </div>
-                                )}
-                              </div>
+                              <span className="text-muted fst-italic small">Unassigned</span>
                             </div>
                           );
-                        })()}
-                      </td>
+                        }
 
-                      {/* Contact */}
-                      <td>
-                        <div className="fs-11 text-muted">
-                          {branch.phone && (
-                            <div className="d-flex align-items-center gap-1">
-                              <i className="ti ti-phone fs-12 text-muted"></i>
-                              <span>{branch.phone}</span>
+                        const avatarUrl = resolveImageUrl(branch.head_picture, defaultAvatar);
+
+                        return (
+                          <div className="d-flex align-items-center gap-2">
+                            <img
+                              src={avatarUrl}
+                              alt={headName}
+                              className="rounded-circle border flex-shrink-0"
+                              style={{ width: '32px', height: '32px', objectFit: 'cover' }}
+                              onError={(e) => {
+                                e.target.onerror = null;
+                                e.target.src = defaultAvatar;
+                              }}
+                            />
+                            <div>
+                              <div className="small text-dark fw-semibold">
+                                {headName}
+                              </div>
+                              {branch.head_role && (
+                                <div className="mt-1">
+                                  <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle">
+                                    {branch.head_role}
+                                  </Badge>
+                                </div>
+                              )}
                             </div>
-                          )}
-                          {branch.email && (
-                            <div className="d-flex align-items-center gap-1">
-                              <i className="ti ti-mail fs-12 text-muted"></i>
-                              <span className="text-truncate" style={{ maxWidth: '140px' }}>
-                                {branch.email}
-                              </span>
-                            </div>
-                          )}
-                          {!branch.phone && !branch.email && (
-                            <span className="text-muted fst-italic">—</span>
-                          )}
-                        </div>
-                      </td>
+                          </div>
+                        );
+                      })()}
+                    </td>
 
-                      {/* Counts */}
-                      <td>
-                        <div className="d-flex gap-1">
-                          <span
-                            className="badge bg-primary bg-opacity-10 text-primary fs-11"
-                            title="Active Enrolled Students"
-                          >
-                            <i className="ti ti-school me-1"></i>
-                            {branch.student_count || 0}
-                          </span>
-                          <span
-                            className="badge bg-warning bg-opacity-10 text-warning fs-11"
-                            title="Assigned Teachers"
-                          >
-                            <i className="ti ti-user me-1"></i>
-                            {branch.teacher_count || 0}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Status */}
-                      <td>
-                        {Number(branch.status) === 1 ? (
-                          <span className="badge bg-success-subtle text-success border border-success-subtle fs-11">
-                            Active
-                          </span>
-                        ) : (
-                          <span className="badge bg-warning-subtle text-warning border border-warning-subtle fs-11">
-                            Inactive
-                          </span>
+                    {/* Contact */}
+                    <td>
+                      <div className="small text-muted">
+                        {branch.phone && (
+                          <div className="d-flex align-items-center gap-1">
+                            <i className="ti ti-phone text-muted"></i>
+                            <span>{branch.phone}</span>
+                          </div>
                         )}
-                      </td>
+                        {branch.email && (
+                          <div className="d-flex align-items-center gap-1">
+                            <i className="ti ti-mail text-muted"></i>
+                            <span className="text-truncate" style={{ maxWidth: '140px' }}>
+                              {branch.email}
+                            </span>
+                          </div>
+                        )}
+                        {!branch.phone && !branch.email && (
+                          <span className="text-muted fst-italic">—</span>
+                        )}
+                      </div>
+                    </td>
 
-                      {/* Actions */}
-                      <td className="text-end pe-3">
-                        <TableActionMenu
-                          menuWidth="205px"
-                          items={[
+                    {/* Counts */}
+                    <td>
+                      <div className="d-flex gap-1">
+                        <Badge
+                          bg="primary-subtle"
+                          text="primary-emphasis"
+                          className="border border-primary-subtle"
+                          title="Active Enrolled Students"
+                        >
+                          <i className="ti ti-school me-1"></i>
+                          {branch.student_count || 0}
+                        </Badge>
+                        <Badge
+                          bg="warning-subtle"
+                          text="warning-emphasis"
+                          className="border border-warning-subtle"
+                          title="Assigned Teachers"
+                        >
+                          <i className="ti ti-user me-1"></i>
+                          {branch.teacher_count || 0}
+                        </Badge>
+                      </div>
+                    </td>
+
+                    {/* Status */}
+                    <td>
+                      {Number(branch.status) === 1 ? (
+                        <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle">
+                          Active
+                        </Badge>
+                      ) : (
+                        <Badge bg="warning-subtle" text="warning-emphasis" className="border border-warning-subtle">
+                          Inactive
+                        </Badge>
+                      )}
+                    </td>
+
+                    {/* Actions */}
+                    <td className="text-end pe-3">
+                      <TableActionMenu
+                        menuWidth="205px"
+                        items={[
+                          isMultiBranchSchool &&
+                            branch.is_main_branch !== 1 && {
+                              key: 'set-main',
+                              label: 'Set as Main Campus',
+                              icon: 'ti ti-crown',
+                              variant: 'success',
+                              onClick: () => handleSetMain(branch),
+                            },
+                          {
+                            key: 'edit',
+                            label: 'Edit Campus',
+                            icon: 'ti ti-edit',
+                            onClick: () => handleOpenEdit(branch),
+                          },
+                          {
+                            key: 'location',
+                            label: 'Manage Location',
+                            icon: 'ti ti-map-pin',
+                            variant: 'primary',
+                            onClick: () => handleOpenLocation(branch),
+                          },
+                          isSuperAdminUser &&
                             isMultiBranchSchool &&
-                              branch.is_main_branch !== 1 && {
-                                key: 'set-main',
-                                label: 'Set as Main Campus',
-                                icon: 'ti ti-crown',
-                                variant: 'success',
-                                onClick: () => handleSetMain(branch),
-                              },
-                            {
-                              key: 'edit',
-                              label: 'Edit Campus',
-                              icon: 'ti ti-edit',
-                              onClick: () => handleOpenEdit(branch),
+                            branch.is_main_branch !== 1 && {
+                              key: 'delete',
+                              label: 'Delete Campus',
+                              icon: 'ti ti-trash',
+                              variant: 'danger',
+                              onClick: () => handleOpenDelete(branch),
                             },
-                            {
-                              key: 'location',
-                              label: 'Manage Location',
-                              icon: 'ti ti-map-pin',
-                              variant: 'primary',
-                              onClick: () => handleOpenLocation(branch),
-                            },
-                            isSuperAdminUser &&
-                              isMultiBranchSchool &&
-                              branch.is_main_branch !== 1 && {
-                                key: 'delete',
-                                label: 'Delete Campus',
-                                icon: 'ti ti-trash',
-                                variant: 'danger',
-                                onClick: () => handleOpenDelete(branch),
-                              },
-                          ]}
-                        />
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+                        ]}
+                      />
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </Table>
+        </Card.Body>
+      </Card>
 
       {/* Add / Edit Branch Modal */}
       <Modal
@@ -1107,309 +1149,302 @@ const BranchManagement = () => {
         scrollable
       >
         <Modal.Header closeButton className="border-bottom py-3 px-4 flex-shrink-0">
-          <Modal.Title className="fs-16 fw-bold text-dark d-flex align-items-center gap-2">
-            <i className="ti ti-building-community text-primary fs-18"></i>
+          <Modal.Title as="h5" className="fw-bold text-dark d-flex align-items-center gap-2">
+            <i className="ti ti-building-community text-primary fs-5"></i>
             <span>{modalMode === 'add' ? 'Add New School Campus' : 'Edit Campus Details'}</span>
           </Modal.Title>
         </Modal.Header>
         <Modal.Body className="p-4" style={{ overflowY: 'auto', minHeight: 0 }}>
-          <form id="branch-campus-form" onSubmit={handleSubmit}>
-            <div className="row g-3">
+          <Form id="branch-campus-form" onSubmit={handleSubmit}>
+            <Row className="g-3">
               {/* Branch Name */}
-              <div className="col-12 col-md-8">
-                <label className="form-label fs-12 fw-semibold text-dark">
-                  Campus / Branch Name <span className="text-danger">*</span>
-                </label>
-                <input
-                  type="text"
-                  name="branch_name"
-                  className="form-control form-control-sm"
-                  placeholder="e.g. St. Xavier's North Campus"
-                  value={formData.branch_name}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
+              <Col xs={12} md={8}>
+                <Form.Group controlId="branchNameInput">
+                  <Form.Label className="small fw-semibold text-dark">
+                    Campus / Branch Name <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    size="sm"
+                    name="branch_name"
+                    placeholder="e.g. St. Xavier's North Campus"
+                    value={formData.branch_name}
+                    onChange={handleChange}
+                    required
+                  />
+                </Form.Group>
+              </Col>
 
               {/* Branch Code */}
-              <div className="col-12 col-md-4">
-                <label className="form-label fs-12 fw-semibold text-dark">
-                  Branch Code <span className="text-danger">*</span>
-                </label>
-                <input
-                  type="text"
-                  name="branch_code"
-                  className="form-control form-control-sm font-monospace text-uppercase"
-                  placeholder="e.g. NC-01"
-                  value={formData.branch_code}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
+              <Col xs={12} md={4}>
+                <Form.Group controlId="branchCodeInput">
+                  <Form.Label className="small fw-semibold text-dark">
+                    Branch Code <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    size="sm"
+                    name="branch_code"
+                    className="font-monospace text-uppercase"
+                    placeholder="e.g. NC-01"
+                    value={formData.branch_code}
+                    onChange={handleChange}
+                    required
+                  />
+                </Form.Group>
+              </Col>
 
               {/* Principal / Campus Head */}
-              <div className="col-12 col-md-6">
-                <label className="form-label fs-12 fw-semibold text-dark">
-                  Principal / Campus Head
-                </label>
-                <select
-                  name="head_user_id"
-                  className="form-select form-select-sm"
-                  value={formData.head_user_id || ''}
-                  disabled={loadingCandidates}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    const selectedUser = headCandidates.find((c) => String(c.id) === String(val));
-                    if (selectedUser) {
-                      const userPhone = selectedUser.phone || selectedUser.head_phone || selectedUser.mobile || selectedUser.contact_no || '';
-                      const userEmail = selectedUser.email || selectedUser.email_address || '';
-                      setFormData((prev) => ({
-                        ...prev,
-                        head_user_id: val,
-                        principal_name: selectedUser.full_name || `${selectedUser.first_name || ''} ${selectedUser.last_name || ''}`.trim(),
-                        phone: userPhone,
-                        email: userEmail,
-                      }));
-                    } else {
-                      setFormData((prev) => ({
-                        ...prev,
-                        head_user_id: '',
-                        principal_name: '',
-                        phone: modalMode === 'edit' ? (selectedBranch?.phone || '') : '',
-                        email: modalMode === 'edit' ? (selectedBranch?.email || '') : '',
-                      }));
+              <Col xs={12} md={6}>
+                <Form.Group controlId="branchHeadSelect">
+                  <Form.Label className="small fw-semibold text-dark">
+                    Principal / Campus Head
+                  </Form.Label>
+                  <AppSelect
+                    inputId="branchHeadSelect"
+                    size="sm"
+                    options={headCandidateOptions}
+                    value={
+                      headCandidateOptions.find(
+                        (o) => String(o.value) === String(formData.head_user_id || '')
+                      ) || null
                     }
-                  }}
-                >
-                  <option value="">
-                    {loadingCandidates ? 'Loading staff members...' : '-- Select Staff Member (Optional) --'}
-                  </option>
-                  {headCandidates
-                    .filter((staff) => Number(staff.admin_type) !== 1)
-                    .map((staff) => (
-                      <option key={staff.id} value={staff.id}>
-                        {staff.full_name} {staff.role_name ? `(${staff.role_name})` : ''}
-                      </option>
-                    ))}
-                </select>
-                {formData.head_user_id && (() => {
-                  const selectedUser = headCandidates.find((c) => String(c.id) === String(formData.head_user_id));
-                  const candidateName = selectedUser?.full_name || formData.principal_name;
-                  const isFemale = selectedUser?.gender === 2 || selectedUser?.gender === '2' || String(selectedUser?.gender || '').toLowerCase() === 'female';
-                  const defAvatar = isFemale ? femaleUserDefault : maleUserDefault;
-                  const picUrl = resolveImageUrl(selectedUser?.picture, defAvatar);
-                  return (
-                    <div className="d-flex align-items-center gap-2 mt-2 p-2 rounded bg-light border">
-                      <img
-                        src={picUrl}
-                        alt={candidateName}
-                        className="rounded-circle border flex-shrink-0"
-                        style={{ width: '32px', height: '32px', objectFit: 'cover' }}
-                        onError={(e) => {
-                          e.target.onerror = null;
-                          e.target.src = defAvatar;
-                        }}
-                      />
-                      <div>
-                        <div className="fs-12 fw-bold text-dark">{candidateName}</div>
-                        <div className="fs-11 text-muted">{selectedUser?.role_name || 'Campus Head'}</div>
+                    isLoading={loadingCandidates}
+                    isDisabled={loadingCandidates}
+                    placeholder="-- Select Staff Member (Optional) --"
+                    onChange={(opt) => {
+                      const val = opt ? String(opt.value) : '';
+                      const selectedUser = headCandidates.find((c) => String(c.id) === String(val));
+                      if (selectedUser) {
+                        const userPhone = selectedUser.phone || selectedUser.head_phone || selectedUser.mobile || selectedUser.contact_no || '';
+                        const userEmail = selectedUser.email || selectedUser.email_address || '';
+                        setFormData((prev) => ({
+                          ...prev,
+                          head_user_id: val,
+                          principal_name: selectedUser.full_name || `${selectedUser.first_name || ''} ${selectedUser.last_name || ''}`.trim(),
+                          phone: userPhone,
+                          email: userEmail,
+                        }));
+                      } else {
+                        setFormData((prev) => ({
+                          ...prev,
+                          head_user_id: '',
+                          principal_name: '',
+                          phone: modalMode === 'edit' ? (selectedBranch?.phone || '') : '',
+                          email: modalMode === 'edit' ? (selectedBranch?.email || '') : '',
+                        }));
+                      }
+                    }}
+                  />
+                  {formData.head_user_id && (() => {
+                    const selectedUser = headCandidates.find((c) => String(c.id) === String(formData.head_user_id));
+                    const candidateName = selectedUser?.full_name || formData.principal_name;
+                    const isFemale = selectedUser?.gender === 2 || selectedUser?.gender === '2' || String(selectedUser?.gender || '').toLowerCase() === 'female';
+                    const defAvatar = isFemale ? femaleUserDefault : maleUserDefault;
+                    const picUrl = resolveImageUrl(selectedUser?.picture, defAvatar);
+                    return (
+                      <div className="d-flex align-items-center gap-2 mt-2 p-2 rounded bg-light border">
+                        <img
+                          src={picUrl}
+                          alt={candidateName}
+                          className="rounded-circle border flex-shrink-0"
+                          style={{ width: '32px', height: '32px', objectFit: 'cover' }}
+                          onError={(e) => {
+                            e.target.onerror = null;
+                            e.target.src = defAvatar;
+                          }}
+                        />
+                        <div>
+                          <div className="small fw-bold text-dark">{candidateName}</div>
+                          <div className="small text-muted">{selectedUser?.role_name || 'Campus Head'}</div>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })()}
-                <div className="fs-11 text-muted mt-1">
-                  <i className="ti ti-shield-check text-primary me-1"></i>
-                  Assigning a staff member as Campus Head automatically grants them the <strong>Branch Head</strong> role with full operational administrative access scoped strictly to this campus.
-                </div>
-              </div>
+                    );
+                  })()}
+                  <div className="small text-muted mt-1">
+                    <i className="ti ti-shield-check text-primary me-1"></i>
+                    Assigning a staff member as Campus Head automatically grants them the <strong>Branch Head</strong> role with full operational administrative access scoped strictly to this campus.
+                  </div>
+                </Form.Group>
+              </Col>
 
               {/* Phone & Email stacked alongside Principal / Campus Head */}
-              <div className="col-12 col-md-6">
+              <Col xs={12} md={6}>
                 <div className="d-flex flex-column gap-3">
-                  <div>
-                    <label className="form-label fs-12 fw-semibold text-dark d-flex align-items-center justify-content-between">
+                  <Form.Group controlId="branchPhoneInput">
+                    <Form.Label className="small fw-semibold text-dark d-flex align-items-center justify-content-between">
                       <span>Contact Phone</span>
                       {formData.head_user_id && formData.phone && (
-                        <span className="text-muted fw-normal fs-11">
+                        <span className="text-muted fw-normal small">
                           <i className="ti ti-check text-success me-1"></i>From Principal
                         </span>
                       )}
-                    </label>
-                    <input
+                    </Form.Label>
+                    <Form.Control
                       type="tel"
+                      size="sm"
                       name="phone"
-                      className="form-control form-control-sm"
                       placeholder="e.g. +91 98765 43210"
                       value={formData.phone}
                       onChange={handleChange}
                     />
-                  </div>
+                  </Form.Group>
 
-                  <div>
-                    <label className="form-label fs-12 fw-semibold text-dark d-flex align-items-center justify-content-between">
+                  <Form.Group controlId="branchEmailInput">
+                    <Form.Label className="small fw-semibold text-dark d-flex align-items-center justify-content-between">
                       <span>Campus Email</span>
                       {formData.head_user_id && formData.email && (
-                        <span className="text-muted fw-normal fs-11">
+                        <span className="text-muted fw-normal small">
                           <i className="ti ti-check text-success me-1"></i>From Principal
                         </span>
                       )}
-                    </label>
-                    <input
+                    </Form.Label>
+                    <Form.Control
                       type="email"
+                      size="sm"
                       name="email"
-                      className="form-control form-control-sm"
                       placeholder="e.g. north@school.edu"
                       value={formData.email}
                       onChange={handleChange}
                     />
-                  </div>
+                  </Form.Group>
                 </div>
-              </div>
+              </Col>
 
               {/* Street Address */}
-              <div className="col-12 col-md-8">
-                <label className="form-label fs-12 fw-semibold text-dark">Street Address</label>
-                <input
-                  type="text"
-                  name="address"
-                  className="form-control form-control-sm"
-                  placeholder="Plot 45, Sector 5, Block B"
-                  value={formData.address}
-                  onChange={handleChange}
-                />
-              </div>
-
-              {/* Pincode */}
-              <div className="col-12 col-md-4">
-                <label className="form-label fs-12 fw-semibold text-dark">Pincode / Postal Code</label>
-                <input
-                  type="text"
-                  name="pincode"
-                  className="form-control form-control-sm"
-                  placeholder="e.g. 110001"
-                  value={formData.pincode}
-                  onChange={handleChange}
-                />
-              </div>
-
-              {/* Country */}
-              <div className="col-12 col-md-4">
-                <label className="form-label fs-12 fw-semibold text-dark">Country</label>
-                <select
-                  name="country"
-                  className="form-select form-select-sm"
-                  value={selectedCountryId}
-                  onChange={(e) => handleCountryChange(e.target.value)}
-                  disabled={loadingCountries}
-                >
-                  <option value="">{loadingCountries ? 'Loading Countries...' : 'Select Country'}</option>
-                  {countries.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name || c.country || c.country_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* State (Dependent on Country) */}
-              <div className="col-12 col-md-4">
-                <label className="form-label fs-12 fw-semibold text-dark">State</label>
-                <select
-                  name="state"
-                  className="form-select form-select-sm"
-                  value={selectedStateId}
-                  onChange={(e) => handleStateChange(e.target.value)}
-                  disabled={!selectedCountryId || loadingStates}
-                >
-                  <option value="">
-                    {loadingStates
-                      ? 'Loading States...'
-                      : !selectedCountryId
-                      ? 'Select Country first'
-                      : 'Select State'}
-                  </option>
-                  {states.map((st) => (
-                    <option key={st.id || st.id_state} value={st.id || st.id_state}>
-                      {st.state || st.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* City (Dependent on State) */}
-              <div className="col-12 col-md-4">
-                <label className="form-label fs-12 fw-semibold text-dark">City</label>
-                <select
-                  name="city"
-                  className="form-select form-select-sm"
-                  value={selectedCityId}
-                  onChange={(e) => handleCityChange(e.target.value)}
-                  disabled={!selectedStateId || loadingCities}
-                >
-                  <option value="">
-                    {loadingCities
-                      ? 'Loading Cities...'
-                      : !selectedStateId
-                      ? 'Select State first'
-                      : 'Select City'}
-                  </option>
-                  {cities.map((ct) => (
-                    <option key={ct.id} value={ct.id}>
-                      {ct.name || ct.city}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Status */}
-              <div className="col-12 col-md-6">
-                <label className="form-label fs-12 fw-semibold text-dark" htmlFor="status">
-                  Status <span className="text-danger">*</span>
-                </label>
-                <select
-                  id="status"
-                  name="status"
-                  className="form-select form-select-sm"
-                  value={Number(formData.status)}
-                  onChange={(e) =>
-                    setFormData((p) => ({ ...p, status: Number(e.target.value) }))
-                  }
-                >
-                  <option value={1}>Active</option>
-                  <option value={2}>Inactive</option>
-                </select>
-              </div>
-
-              {/* Main Campus Checkbox */}
-              <div className="col-12 col-md-6 d-flex align-items-end pb-1">
-                <div className="form-check form-switch">
-                  <input
-                    type="checkbox"
-                    className="form-check-input"
-                    id="is_main_branch"
-                    name="is_main_branch"
-                    checked={formData.is_main_branch === 1}
+              <Col xs={12} md={8}>
+                <Form.Group controlId="branchAddressInput">
+                  <Form.Label className="small fw-semibold text-dark">Street Address</Form.Label>
+                  <Form.Control
+                    type="text"
+                    size="sm"
+                    name="address"
+                    placeholder="Plot 45, Sector 5, Block B"
+                    value={formData.address}
                     onChange={handleChange}
                   />
-                  <label className="form-check-label fs-12 fw-medium text-dark ms-1" htmlFor="is_main_branch">
-                    Designate as Primary Campus
-                  </label>
-                </div>
-              </div>
+                </Form.Group>
+              </Col>
+
+              {/* Pincode */}
+              <Col xs={12} md={4}>
+                <Form.Group controlId="branchPincodeInput">
+                  <Form.Label className="small fw-semibold text-dark">Pincode / Postal Code</Form.Label>
+                  <Form.Control
+                    type="text"
+                    size="sm"
+                    name="pincode"
+                    placeholder="e.g. 110001"
+                    value={formData.pincode}
+                    onChange={handleChange}
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Country */}
+              <Col xs={12} md={4}>
+                <Form.Group controlId="branchCountrySelect">
+                  <Form.Label className="small fw-semibold text-dark">Country</Form.Label>
+                  <AppSelect
+                    inputId="branchCountrySelect"
+                    size="sm"
+                    options={countryOptions}
+                    value={
+                      countryOptions.find((o) => String(o.value) === String(selectedCountryId)) ||
+                      null
+                    }
+                    isLoading={loadingCountries}
+                    isDisabled={loadingCountries}
+                    placeholder="Select Country"
+                    onChange={(opt) => handleCountryChange(opt ? String(opt.value) : '')}
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* State (Dependent on Country) */}
+              <Col xs={12} md={4}>
+                <Form.Group controlId="branchStateSelect">
+                  <Form.Label className="small fw-semibold text-dark">State</Form.Label>
+                  <AppSelect
+                    inputId="branchStateSelect"
+                    size="sm"
+                    options={stateOptions}
+                    value={
+                      stateOptions.find((o) => String(o.value) === String(selectedStateId)) ||
+                      null
+                    }
+                    isLoading={loadingStates}
+                    isDisabled={!selectedCountryId || loadingStates}
+                    placeholder={!selectedCountryId ? 'Select Country first' : 'Select State'}
+                    onChange={(opt) => handleStateChange(opt ? String(opt.value) : '')}
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* City (Dependent on State) */}
+              <Col xs={12} md={4}>
+                <Form.Group controlId="branchCitySelect">
+                  <Form.Label className="small fw-semibold text-dark">City</Form.Label>
+                  <AppSelect
+                    inputId="branchCitySelect"
+                    size="sm"
+                    options={cityOptions}
+                    value={
+                      cityOptions.find((o) => String(o.value) === String(selectedCityId)) || null
+                    }
+                    isLoading={loadingCities}
+                    isDisabled={!selectedStateId || loadingCities}
+                    placeholder={!selectedStateId ? 'Select State first' : 'Select City'}
+                    onChange={(opt) => handleCityChange(opt ? String(opt.value) : '')}
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Status */}
+              <Col xs={12} md={6}>
+                <Form.Group controlId="status">
+                  <Form.Label className="small fw-semibold text-dark">
+                    Status <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    size="sm"
+                    name="status"
+                    value={Number(formData.status)}
+                    onChange={(e) =>
+                      setFormData((p) => ({ ...p, status: Number(e.target.value) }))
+                    }
+                  >
+                    <option value={1}>Active</option>
+                    <option value={2}>Inactive</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+
+              {/* Main Campus Checkbox */}
+              <Col xs={12} md={6} className="d-flex align-items-end pb-1">
+                <Form.Check
+                  type="switch"
+                  id="is_main_branch"
+                  name="is_main_branch"
+                  label={<span className="small fw-medium text-dark">Designate as Primary Campus</span>}
+                  checked={formData.is_main_branch === 1}
+                  onChange={handleChange}
+                />
+              </Col>
 
               {/* Attendance Location (Teacher App) */}
-              <div className="col-12">
+              <Col xs={12}>
                 <div className="border-top pt-3 mt-1">
                   <h6 className="fw-bold text-dark mb-1 d-flex align-items-center gap-2">
-                    <i className="ti ti-map-pin text-primary fs-16"></i>
+                    <i className="ti ti-map-pin text-primary"></i>
                     <span>Attendance Location (Teacher App)</span>
                   </h6>
-                  <p className="fs-11 text-muted mb-3">
+                  <p className="small text-muted mb-3">
                     Pin the campus on the map and set the radius within which teachers can mark their own attendance.
                   </p>
                   {loadingBranchLocation ? (
-                    <div className="text-center py-4 text-muted fs-12">
-                      <div className="spinner-border spinner-border-sm text-primary me-2" role="status" />
+                    <div className="text-center py-4 text-muted small">
+                      <Spinner animation="border" variant="primary" size="sm" className="me-2" />
                       Loading attendance location...
                     </div>
                   ) : (
@@ -1421,27 +1456,31 @@ const BranchManagement = () => {
                     />
                   )}
                 </div>
-              </div>
-            </div>
-          </form>
+              </Col>
+            </Row>
+          </Form>
         </Modal.Body>
         <Modal.Footer className="border-top py-3 px-4 bg-white d-flex align-items-center justify-content-end gap-2 flex-shrink-0">
-          <button
+          <Button
             type="button"
-            className="btn btn-sm btn-light border px-3"
+            size="sm"
+            variant="outline-secondary"
+            className="px-3"
             onClick={() => setShowModal(false)}
             disabled={submitting}
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
             form="branch-campus-form"
-            className="btn btn-sm btn-primary shadow-sm px-3"
+            size="sm"
+            variant="primary"
+            className="px-3"
             disabled={submitting}
           >
             {submitting ? 'Saving...' : modalMode === 'add' ? 'Create Campus' : 'Update Campus'}
-          </button>
+          </Button>
         </Modal.Footer>
       </Modal>
 
@@ -1454,15 +1493,15 @@ const BranchManagement = () => {
         scrollable
       >
         <Modal.Header closeButton className="border-bottom py-3 px-4 flex-shrink-0">
-          <Modal.Title className="fs-16 fw-bold text-dark d-flex align-items-center gap-2">
-            <i className="ti ti-map-pin text-primary fs-18"></i>
+          <Modal.Title as="h5" className="fw-bold text-dark d-flex align-items-center gap-2">
+            <i className="ti ti-map-pin text-primary fs-5"></i>
             <span>Attendance Location{locationBranch ? ` – ${locationBranch.branch_name}` : ''}</span>
           </Modal.Title>
         </Modal.Header>
         <Modal.Body className="p-4" style={{ overflowY: 'auto', minHeight: 0 }}>
           {loadingLocationModal ? (
-            <div className="text-center py-5 text-muted fs-12">
-              <div className="spinner-border spinner-border-sm text-primary me-2" role="status" />
+            <div className="text-center py-5 text-muted small">
+              <Spinner animation="border" variant="primary" size="sm" className="me-2" />
               Loading attendance location...
             </div>
           ) : (
@@ -1483,30 +1522,34 @@ const BranchManagement = () => {
           )}
         </Modal.Body>
         <Modal.Footer className="border-top py-3 px-4 bg-white d-flex align-items-center justify-content-end gap-2 flex-shrink-0">
-          <button
+          <Button
             type="button"
-            className="btn btn-sm btn-light border px-3"
+            size="sm"
+            variant="outline-secondary"
+            className="px-3"
             onClick={() => setShowLocationModal(false)}
             disabled={savingLocation}
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn btn-sm btn-primary shadow-sm px-3"
+            size="sm"
+            variant="primary"
+            className="px-3"
             onClick={handleSaveLocation}
             disabled={savingLocation || loadingLocationModal}
           >
             {savingLocation ? 'Saving...' : 'Save Location'}
-          </button>
+          </Button>
         </Modal.Footer>
       </Modal>
 
       {/* 3-Step Super Admin Permanent Branch Deletion Modal */}
       <Modal show={showDeleteModal} onHide={handleCloseDeleteModal} centered>
         <Modal.Header closeButton={!requestingDeleteOtp && !deleting} className="border-bottom py-3 px-4">
-          <Modal.Title className="fs-16 fw-bold text-danger d-flex align-items-center gap-2">
-            <i className="ti ti-alert-triangle fs-20"></i>
+          <Modal.Title as="h5" className="fw-bold text-danger d-flex align-items-center gap-2">
+            <i className="ti ti-alert-triangle fs-5"></i>
             <span>
               {deleteStep === 'warning'
                 ? 'Permanent Branch Deletion Warning'
@@ -1519,74 +1562,77 @@ const BranchManagement = () => {
         <Modal.Body className="p-4">
           {deleteStep === 'warning' && (
             <div>
-              <div className="p-3 rounded-3 bg-danger bg-opacity-10 border border-danger border-opacity-25 mb-3">
+              <div className="p-3 rounded-3 bg-danger-subtle border border-danger-subtle mb-3">
                 <h6 className="fw-bold text-danger mb-1">
-                  You are about to permanently delete "{branchToDelete?.branch_name}" (
+                  You are about to permanently delete &quot;{branchToDelete?.branch_name}&quot; (
                   {branchToDelete?.branch_code})
                 </h6>
-                <p className="fs-13 text-dark mb-0">
+                <p className="small text-dark mb-0">
                   Deleting this branch will <strong>permanently delete</strong> the branch along with{' '}
                   <strong>all students, teachers, staff, classes, fee records, attendance records, and all campus data</strong>{' '}
                   belonging to this branch. This action cannot be undone.
                 </p>
               </div>
 
-              <div className="row g-2 mb-4 text-center">
-                <div className="col-4">
+              <Row className="g-2 mb-4 text-center">
+                <Col xs={4}>
                   <div className="p-2 rounded bg-light border">
-                    <div className="fs-18 fw-bold text-dark">{branchToDelete?.student_count || 0}</div>
-                    <div className="fs-11 text-muted">Students</div>
+                    <div className="fs-5 fw-bold text-dark">{branchToDelete?.student_count || 0}</div>
+                    <div className="small text-muted">Students</div>
                   </div>
-                </div>
-                <div className="col-4">
+                </Col>
+                <Col xs={4}>
                   <div className="p-2 rounded bg-light border">
-                    <div className="fs-18 fw-bold text-dark">{branchToDelete?.teacher_count || 0}</div>
-                    <div className="fs-11 text-muted">Teachers</div>
+                    <div className="fs-5 fw-bold text-dark">{branchToDelete?.teacher_count || 0}</div>
+                    <div className="small text-muted">Teachers</div>
                   </div>
-                </div>
-                <div className="col-4">
+                </Col>
+                <Col xs={4}>
                   <div className="p-2 rounded bg-light border">
-                    <div className="fs-18 fw-bold text-dark">{branchToDelete?.class_count || 0}</div>
-                    <div className="fs-11 text-muted">Classes</div>
+                    <div className="fs-5 fw-bold text-dark">{branchToDelete?.class_count || 0}</div>
+                    <div className="small text-muted">Classes</div>
                   </div>
-                </div>
-              </div>
+                </Col>
+              </Row>
 
               <div className="d-flex justify-content-end gap-2">
-                <button
+                <Button
                   type="button"
-                  className="btn btn-sm btn-light border px-3"
+                  size="sm"
+                  variant="outline-secondary"
+                  className="px-3"
                   onClick={handleCloseDeleteModal}
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className="btn btn-sm btn-danger px-3 fw-semibold"
+                  size="sm"
+                  variant="danger"
+                  className="px-3 fw-semibold"
                   onClick={() => setDeleteStep('password')}
                 >
                   I Understand, Continue
-                </button>
+                </Button>
               </div>
             </div>
           )}
 
           {deleteStep === 'password' && (
-            <form onSubmit={handleRequestDeleteOtp}>
-              <p className="fs-13 text-muted mb-3">
+            <Form onSubmit={handleRequestDeleteOtp}>
+              <p className="small text-muted mb-3">
                 To confirm permanent deletion of{' '}
-                <strong className="text-dark">"{branchToDelete?.branch_name}"</strong> and all its records,
+                <strong className="text-dark">&quot;{branchToDelete?.branch_name}&quot;</strong> and all its records,
                 please enter your <strong>Super Admin account password</strong>. We will send a 6-digit
                 confirmation OTP to your registered email address.
               </p>
 
-              <div className="mb-3">
-                <label className="form-label fs-12 fw-semibold text-dark">
+              <Form.Group className="mb-3" controlId="deleteBranchPassword">
+                <Form.Label className="small fw-semibold text-dark">
                   Super Admin Password <span className="text-danger">*</span>
-                </label>
-                <input
+                </Form.Label>
+                <Form.Control
                   type="password"
-                  className="form-control"
                   placeholder="Enter your account password"
                   value={deletePassword}
                   onChange={(e) => setDeletePassword(e.target.value)}
@@ -1594,56 +1640,62 @@ const BranchManagement = () => {
                   autoFocus
                   required
                 />
-              </div>
+              </Form.Group>
 
               <div className="d-flex justify-content-between align-items-center pt-2">
-                <button
+                <Button
                   type="button"
-                  className="btn btn-sm btn-light border px-3"
+                  size="sm"
+                  variant="outline-secondary"
+                  className="px-3"
                   onClick={() => setDeleteStep('warning')}
                   disabled={requestingDeleteOtp}
                 >
                   Back
-                </button>
+                </Button>
                 <div className="d-flex gap-2">
-                  <button
+                  <Button
                     type="button"
-                    className="btn btn-sm btn-light border px-3"
+                    size="sm"
+                    variant="outline-secondary"
+                    className="px-3"
                     onClick={handleCloseDeleteModal}
                     disabled={requestingDeleteOtp}
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
-                    className="btn btn-sm btn-danger px-3 fw-semibold"
+                    size="sm"
+                    variant="danger"
+                    className="px-3 fw-semibold"
                     disabled={requestingDeleteOtp}
                   >
                     {requestingDeleteOtp ? 'Verifying & Sending OTP...' : 'Verify Password & Send OTP'}
-                  </button>
+                  </Button>
                 </div>
               </div>
-            </form>
+            </Form>
           )}
 
           {deleteStep === 'otp' && (
-            <form onSubmit={handleConfirmDelete}>
+            <Form onSubmit={handleConfirmDelete}>
               <div className="p-3 rounded-3 bg-light border mb-3">
-                <p className="fs-13 text-dark mb-0">
+                <p className="small text-dark mb-0">
                   A 6-digit confirmation OTP has been sent to{' '}
                   <strong>{deleteOtpMeta?.maskedEmail || 'your registered email'}</strong>.
                 </p>
               </div>
 
-              <div className="mb-3">
-                <label className="form-label fs-12 fw-semibold text-dark">
+              <Form.Group className="mb-3" controlId="deleteBranchOtp">
+                <Form.Label className="small fw-semibold text-dark">
                   Enter 6-Digit OTP <span className="text-danger">*</span>
-                </label>
-                <input
+                </Form.Label>
+                <Form.Control
                   type="text"
                   inputMode="numeric"
                   maxLength={6}
-                  className="form-control font-monospace text-center fs-18 fw-bold"
+                  className="font-monospace text-center fs-5 fw-bold"
                   style={{ letterSpacing: '6px' }}
                   placeholder="••••••"
                   value={deleteOtp}
@@ -1652,36 +1704,42 @@ const BranchManagement = () => {
                   autoFocus
                   required
                 />
-              </div>
+              </Form.Group>
 
               <div className="d-flex justify-content-between align-items-center pt-2">
-                <button
+                <Button
                   type="button"
-                  className="btn btn-sm btn-light border px-3"
+                  size="sm"
+                  variant="outline-secondary"
+                  className="px-3"
                   onClick={() => setDeleteStep('password')}
                   disabled={deleting}
                 >
                   Back
-                </button>
+                </Button>
                 <div className="d-flex gap-2">
-                  <button
+                  <Button
                     type="button"
-                    className="btn btn-sm btn-light border px-3"
+                    size="sm"
+                    variant="outline-secondary"
+                    className="px-3"
                     onClick={handleCloseDeleteModal}
                     disabled={deleting}
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
-                    className="btn btn-sm btn-danger px-3 fw-semibold"
+                    size="sm"
+                    variant="danger"
+                    className="px-3 fw-semibold"
                     disabled={deleting || deleteOtp.length !== 6}
                   >
                     {deleting ? 'Permanently Deleting...' : 'Verify OTP & Delete Branch'}
-                  </button>
+                  </Button>
                 </div>
               </div>
-            </form>
+            </Form>
           )}
         </Modal.Body>
       </Modal>

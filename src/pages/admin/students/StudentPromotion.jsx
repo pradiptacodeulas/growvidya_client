@@ -1,11 +1,25 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  ProgressBar,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
 import apiClient from '../../../api/axios.config';
 import {
   promoteStudentsApi,
   fetchPromotionTargetStatusApi,
 } from '../../../api/adminStudent.api';
+import AppSelect from '../../../components/common/AppSelect';
 import Avatar from '../../../components/common/Avatar';
 import NoData from '../../../components/common/NoData';
 import { encodeParam } from '../../../utils/idHelper';
@@ -125,6 +139,7 @@ const StudentPromotion = () => {
   const [academicYears, setAcademicYears] = useState([]);
   const [classList, setClassList] = useState([]);
   const [fromSections, setFromSections] = useState([]);
+  const [loadingFromSections, setLoadingFromSections] = useState(false);
   const [toSections, setToSections] = useState([]);
 
   // Current (From) Filters
@@ -348,9 +363,11 @@ const StudentPromotion = () => {
     }
     if (!classId) {
       setFromSections([]);
+      setLoadingFromSections(false);
       return;
     }
     try {
+      setLoadingFromSections(true);
       const res = await apiClient.get('/admin/academics/sections', {
         params: { classId, activeOnly: true },
       });
@@ -360,6 +377,8 @@ const StudentPromotion = () => {
       setFromSections(secs);
     } catch {
       setFromSections([]);
+    } finally {
+      setLoadingFromSections(false);
     }
   };
 
@@ -635,6 +654,7 @@ const StudentPromotion = () => {
     setManualOverrides({});
 
     try {
+      setLoadingFromSections(true);
       const res = await apiClient.get('/admin/academics/sections', {
         params: { classId: targetClsStr, activeOnly: true },
       });
@@ -644,6 +664,8 @@ const StudentPromotion = () => {
       setFromSections(secs);
     } catch {
       setFromSections([]);
+    } finally {
+      setLoadingFromSections(false);
     }
 
     await handleFetchStudents(null, {
@@ -916,8 +938,75 @@ const StudentPromotion = () => {
     }
   };
 
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((y) => ({
+        value: String(y.id),
+        label: y.academic_year || y.name,
+      })),
+    [academicYears]
+  );
+
+  const futureAcademicYearOptions = useMemo(
+    () =>
+      futureAcademicYears.map((y) => ({
+        value: String(y.id),
+        label: y.academic_year || y.name,
+      })),
+    [futureAcademicYears]
+  );
+
+  const selectedToAcademicYearOption = useMemo(() => {
+    if (!toAcademicYear) return null;
+    return (
+      futureAcademicYearOptions.find((opt) => String(opt.value) === String(toAcademicYear)) ||
+      academicYearOptions.find((opt) => String(opt.value) === String(toAcademicYear)) ||
+      null
+    );
+  }, [toAcademicYear, futureAcademicYearOptions, academicYearOptions]);
+
+  const classOptions = useMemo(
+    () =>
+      classList.map((c) => ({
+        value: String(c.id),
+        label: c.class_name,
+      })),
+    [classList]
+  );
+
+  const fromSectionOptions = useMemo(
+    () => [
+      { value: 'unassigned', label: 'On Hold' },
+      ...fromSections.map((s) => ({
+        value: String(s.id),
+        label: s.section_name,
+      })),
+    ],
+    [fromSections]
+  );
+
+  const targetClassOptions = useMemo(
+    () =>
+      availableTargetClasses.map((c) => ({
+        value: String(c.id),
+        label: c.class_name,
+      })),
+    [availableTargetClasses]
+  );
+
+  const toSectionOptions = useMemo(
+    () =>
+      toSections.map((s) => ({
+        value: String(s.id),
+        label: s.section_name,
+      })),
+    [toSections]
+  );
+
+  const currentToClassValue = universalAction === 2 ? fromClassId : toClassId;
+
   return (
-    <div className="content content-two position-relative">
+    <div className="content position-relative">
       {/* Gear Transaction Loader Overlay */}
       {promoting && (
         <div
@@ -932,8 +1021,8 @@ const StudentPromotion = () => {
             justifyContent: 'center',
           }}
         >
-          <div
-            className="card border-0 shadow-lg text-center p-4"
+          <Card
+            className="border-0 shadow-lg text-center p-4"
             style={{ maxWidth: '380px', width: '90%', borderRadius: '14px' }}
           >
             <div className="d-flex justify-content-center align-items-center mb-3">
@@ -945,9 +1034,10 @@ const StudentPromotion = () => {
                 }}
               ></i>
               <i
-                className="ti ti-settings text-success ms-n2 mt-3"
+                className="ti ti-settings text-success mt-3"
                 style={{
                   fontSize: '30px',
+                  marginLeft: '-8px',
                   animation: 'spin 1.6s linear infinite reverse',
                 }}
               ></i>
@@ -956,7 +1046,7 @@ const StudentPromotion = () => {
             <p className="text-muted small mb-0">
               Please wait while student records and section assignments are being updated...
             </p>
-          </div>
+          </Card>
           <style>
             {`
               @keyframes spin {
@@ -969,170 +1059,172 @@ const StudentPromotion = () => {
       )}
 
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Student Promotion</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/students">Students</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Student Promotion
-              </li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <Link to="/admin/students" className="btn btn-outline-light bg-white text-dark">
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Student Promotion</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/students' }}>
+              Students
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Student Promotion</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+          <Button as={Link} to="/admin/students" variant="outline-secondary" className="bg-white">
             <i className="ti ti-arrow-left me-2"></i>Back to Students
-          </Link>
-        </div>
-      </div>
+          </Button>
+        </Col>
+      </Row>
 
       {/* Promotion Selection Card */}
-      <div className="card mb-4">
-        <div className="card-header bg-light d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <h5 className="mb-0 text-dark fw-bold">Select Promotion Criteria</h5>
+      <Card className="shadow-sm mb-4">
+        <Card.Header className="bg-white d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <Card.Title as="h5" className="mb-0 fw-bold">
+            Select Promotion Criteria
+          </Card.Title>
           {targetStatus.heldCount > 0 && toAcademicYear && effectiveTargetClassId && (
-            <button
+            <Button
               type="button"
-              className="btn btn-sm btn-warning text-dark fw-semibold d-flex align-items-center"
+              size="sm"
+              variant="warning"
+              className="text-dark fw-semibold d-inline-flex align-items-center"
               onClick={handleLoadHeldStudentsInTarget}
             >
               <i className="ti ti-user-pause me-1"></i>
               View {targetStatus.heldCount} On-Hold Student(s) in Target Class
-            </button>
+            </Button>
           )}
-        </div>
-        <div className="card-body">
-          <form onSubmit={handleFetchStudents}>
-            <div className="row g-3">
-              <div className="col-12">
+        </Card.Header>
+        <Card.Body>
+          <Form onSubmit={handleFetchStudents}>
+            <Row className="g-3">
+              <Col xs={12}>
                 <h6 className="fw-semibold text-primary mb-1">Current Session (Promote From)</h6>
-              </div>
-              <div className="col-md-4">
-                <label className="form-label fw-semibold">
-                  Current Academic Year <span className="text-danger">*</span>
-                </label>
-                <select
-                  className="form-select"
-                  value={fromAcademicYear}
-                  onChange={(e) => handleFromAcademicYearChange(e.target.value)}
-                  required
-                >
-                  <option value="">Select Academic Year</option>
-                  {academicYears.map((y) => (
-                    <option key={y.id} value={y.id}>
-                      {y.academic_year || y.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-md-4">
-                <label className="form-label fw-semibold">
-                  Current Class <span className="text-danger">*</span>
-                </label>
-                <select
-                  className="form-select"
-                  value={fromClassId}
-                  onChange={(e) => handleFromClassChange(e.target.value)}
-                  required
-                >
-                  <option value="">Select Class</option>
-                  {classList.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.class_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-md-4">
-                <label className="form-label fw-semibold">Current Section</label>
-                <select
-                  className="form-select"
-                  value={fromSectionId}
-                  onChange={(e) => setFromSectionId(e.target.value)}
-                >
-                  <option value="">All Sections</option>
-                  <option value="unassigned">On Hold</option>
-                  {fromSections.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.section_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              </Col>
+              <Col md={4}>
+                <Form.Group controlId="promotion-from-year">
+                  <Form.Label className="fw-semibold">
+                    Current Academic Year <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="promotion-from-year"
+                    options={academicYearOptions}
+                    value={
+                      academicYearOptions.find(
+                        (opt) => String(opt.value) === String(fromAcademicYear)
+                      ) || null
+                    }
+                    onChange={(opt) => handleFromAcademicYearChange(opt ? opt.value : '')}
+                    placeholder="Select Academic Year"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={4}>
+                <Form.Group controlId="promotion-from-class">
+                  <Form.Label className="fw-semibold">
+                    Current Class <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="promotion-from-class"
+                    options={classOptions}
+                    value={
+                      classOptions.find((opt) => String(opt.value) === String(fromClassId)) || null
+                    }
+                    onChange={(opt) => handleFromClassChange(opt ? opt.value : '')}
+                    placeholder="Select Class"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={4}>
+                <Form.Group controlId="promotion-from-section">
+                  <Form.Label className="fw-semibold">Current Section</Form.Label>
+                  <AppSelect
+                    inputId="promotion-from-section"
+                    options={fromSectionOptions}
+                    value={
+                      fromSectionOptions.find(
+                        (opt) => String(opt.value) === String(fromSectionId)
+                      ) || null
+                    }
+                    onChange={(opt) => setFromSectionId(opt ? opt.value : '')}
+                    placeholder="All Sections"
+                    isDisabled={!fromClassId}
+                    isLoading={loadingFromSections}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-              <div className="col-12 mt-4">
+              <Col xs={12} className="mt-4">
                 <h6 className="fw-semibold text-success mb-1">Next Session (Promote To)</h6>
-              </div>
-              <div className="col-md-4">
-                <label className="form-label fw-semibold">
-                  Promote To Academic Year <span className="text-danger">*</span>
-                </label>
-                <select
-                  className="form-select"
-                  value={toAcademicYear}
-                  onChange={(e) => handleToAcademicYearChange(e.target.value)}
-                >
-                  <option value="">Select Academic Year</option>
-                  {futureAcademicYears.map((y) => (
-                    <option key={y.id} value={y.id}>
-                      {y.academic_year || y.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-md-4">
-                <label className="form-label fw-semibold">
-                  Promote To Class{' '}
-                  {universalAction === 1 && <span className="text-danger">*</span>}
-                </label>
-                <select
-                  className="form-select"
-                  value={universalAction === 2 ? fromClassId : toClassId}
-                  onChange={(e) => handleToClassChange(e.target.value)}
-                  disabled={[2, 4].includes(universalAction)}
-                >
-                  <option value="">Select Class</option>
-                  {availableTargetClasses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.class_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-md-4">
-                <label className="form-label fw-semibold">Promote To Section</label>
-                <select
-                  className="form-select"
-                  value={toSectionId}
-                  onChange={(e) => handleToSectionChange(e.target.value)}
-                  disabled={[3, 4].includes(universalAction)}
-                >
-                  <option value="">All Sections</option>
-                  {toSections.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.section_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              </Col>
+              <Col md={4}>
+                <Form.Group controlId="promotion-to-year">
+                  <Form.Label className="fw-semibold">
+                    Promote To Academic Year <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="promotion-to-year"
+                    options={futureAcademicYearOptions}
+                    value={selectedToAcademicYearOption}
+                    onChange={(opt) => handleToAcademicYearChange(opt ? opt.value : '')}
+                    placeholder="Select Academic Year"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={4}>
+                <Form.Group controlId="promotion-to-class">
+                  <Form.Label className="fw-semibold">
+                    Promote To Class{' '}
+                    {universalAction === 1 && <span className="text-danger">*</span>}
+                  </Form.Label>
+                  <AppSelect
+                    inputId="promotion-to-class"
+                    options={targetClassOptions}
+                    value={
+                      targetClassOptions.find(
+                        (opt) => String(opt.value) === String(currentToClassValue)
+                      ) || null
+                    }
+                    onChange={(opt) => handleToClassChange(opt ? opt.value : '')}
+                    isDisabled={[2, 4].includes(universalAction)}
+                    placeholder="Select Class"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={4}>
+                <Form.Group controlId="promotion-to-section">
+                  <Form.Label className="fw-semibold">Promote To Section</Form.Label>
+                  <AppSelect
+                    inputId="promotion-to-section"
+                    options={toSectionOptions}
+                    value={
+                      toSectionOptions.find((opt) => String(opt.value) === String(toSectionId)) ||
+                      null
+                    }
+                    onChange={(opt) => handleToSectionChange(opt ? opt.value : '')}
+                    isDisabled={[3, 4].includes(universalAction) || !effectiveTargetClassId}
+                    isLoading={loadingTargetStatus}
+                    placeholder="All Sections"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
               {/* Target Class Live Section Capacity & Allocation Overview */}
               {effectiveTargetClassId && universalAction !== 4 && (
-                <div className="col-12 mt-3">
+                <Col xs={12} className="mt-3">
                   <div className="p-3 rounded-3 border bg-light">
                     {loadingTargetStatus ? (
                       <div className="d-flex align-items-center text-muted small py-1">
-                        <div
-                          className="spinner-border spinner-border-sm text-primary me-2"
-                          role="status"
-                        ></div>
+                        <Spinner animation="border" size="sm" variant="primary" className="me-2" />
                         Loading target class section capacity...
                       </div>
                     ) : toSections.length === 0 ? (
@@ -1174,9 +1266,13 @@ const StudentPromotion = () => {
                                   Allocation Preview
                                 </span>
                                 {targetStatus.heldCount > 0 && (
-                                  <span className="badge bg-warning-transparent text-dark">
+                                  <Badge
+                                    bg="warning-subtle"
+                                    text="dark"
+                                    className="border border-warning-subtle"
+                                  >
                                     {targetStatus.heldCount} Student(s) On Hold
-                                  </span>
+                                  </Badge>
                                 )}
                               </div>
                               <div className="d-flex align-items-center flex-wrap gap-3 small">
@@ -1197,9 +1293,9 @@ const StudentPromotion = () => {
                                   <strong className="text-success">{totalVacantAfter}</strong>
                                 </span>
                                 {capacityValidation.overflowCount > 0 && (
-                                  <span className="badge bg-danger text-white">
+                                  <Badge bg="danger">
                                     {capacityValidation.overflowCount} Exceeding Capacity
-                                  </span>
+                                  </Badge>
                                 )}
                               </div>
                             </div>
@@ -1207,7 +1303,7 @@ const StudentPromotion = () => {
                         })()}
 
                         {/* Per-Section Visual Cards */}
-                        <div className="row g-2">
+                        <Row className="g-2">
                           {toSections.map((sec) => {
                             const isTargetSecFiltered =
                               toSectionId && String(toSectionId) !== String(sec.id);
@@ -1233,11 +1329,11 @@ const StudentPromotion = () => {
                                 : 0;
 
                             return (
-                              <div
+                              <Col
                                 key={sec.id}
-                                className={`col-xl-4 col-md-6 ${
-                                  isTargetSecFiltered ? 'opacity-50' : ''
-                                }`}
+                                xl={4}
+                                md={6}
+                                className={isTargetSecFiltered ? 'opacity-50' : ''}
                               >
                                 <div
                                   className={`p-3 rounded-3 bg-white border ${
@@ -1253,48 +1349,58 @@ const StudentPromotion = () => {
                                       Section {sec.section_name}
                                     </span>
                                     {isExceeded ? (
-                                      <span className="badge bg-danger text-white">
+                                      <Badge bg="danger">
                                         Over Capacity (+{assigningNow - remBefore})
-                                      </span>
+                                      </Badge>
                                     ) : isFullAfter ? (
-                                      <span className="badge bg-warning-transparent text-dark">
+                                      <Badge
+                                        bg="warning-subtle"
+                                        text="dark"
+                                        className="border border-warning-subtle"
+                                      >
                                         100% Full ({maxCap}/{maxCap})
-                                      </span>
+                                      </Badge>
                                     ) : assigningNow > 0 ? (
-                                      <span className="badge bg-primary-transparent text-primary">
+                                      <Badge
+                                        bg="primary-subtle"
+                                        text="primary"
+                                        className="border border-primary-subtle"
+                                      >
                                         +{assigningNow} Assigned • {vacantAfter} Left
-                                      </span>
+                                      </Badge>
                                     ) : (
-                                      <span className="badge bg-success-transparent text-success">
+                                      <Badge
+                                        bg="success-subtle"
+                                        text="success"
+                                        className="border border-success-subtle"
+                                      >
                                         {vacantAfter} Seats Available
-                                      </span>
+                                      </Badge>
                                     )}
                                   </div>
 
                                   {/* Visual Stacked Seat Bar */}
-                                  <div
-                                    className="progress mb-2"
+                                  <ProgressBar
+                                    className="mb-2"
                                     style={{ height: '7px', backgroundColor: '#e9ecef' }}
                                   >
                                     {enrolledPct > 0 && (
-                                      <div
-                                        className="progress-bar bg-secondary"
-                                        role="progressbar"
-                                        style={{ width: `${enrolledPct}%` }}
+                                      <ProgressBar
+                                        variant="secondary"
+                                        now={enrolledPct}
+                                        key="enrolled"
                                         title={`Already Enrolled: ${alreadyEnrolled}`}
                                       />
                                     )}
                                     {assigningPct > 0 && (
-                                      <div
-                                        className={`progress-bar ${
-                                          isExceeded ? 'bg-danger' : 'bg-primary'
-                                        }`}
-                                        role="progressbar"
-                                        style={{ width: `${assigningPct}%` }}
+                                      <ProgressBar
+                                        variant={isExceeded ? 'danger' : 'primary'}
+                                        now={assigningPct}
+                                        key="assigning"
                                         title={`Promoting Now: ${assigningNow}`}
                                       />
                                     )}
-                                  </div>
+                                  </ProgressBar>
 
                                   {/* Clear 4-Metric Breakdown */}
                                   <div className="d-flex align-items-center justify-content-between text-center pt-1 small">
@@ -1342,84 +1448,96 @@ const StudentPromotion = () => {
                                     </div>
                                   </div>
                                 </div>
-                              </div>
+                              </Col>
                             );
                           })}
-                        </div>
+                        </Row>
                       </>
                     )}
                   </div>
-                </div>
+                </Col>
               )}
 
-              <div className="col-12 text-end mt-3">
-                <button type="submit" className="btn btn-primary" disabled={loading || promoting}>
-                  <i className="ti ti-search me-2"></i>
+              <Col xs={12} className="text-end mt-3">
+                <Button type="submit" variant="primary" disabled={loading || promoting}>
+                  {loading ? (
+                    <Spinner animation="border" size="sm" className="me-2" />
+                  ) : (
+                    <i className="ti ti-search me-2"></i>
+                  )}
                   {loading ? 'Loading...' : 'Get Students'}
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
 
       {/* Students Table & Universal Header Toolbar */}
       {hasSearched && (
-        <div className="card">
-          <div className="card-header bg-white border-bottom">
-            <div className="row g-3 align-items-center justify-content-between">
+        <Card className="shadow-sm">
+          <Card.Header className="bg-white border-bottom">
+            <Row className="g-3 align-items-center justify-content-between">
               {/* Left: Selection Summary & Quick Result Filters */}
-              <div className="col-xl-4 col-lg-12">
-                <h5 className="mb-1 fw-bold">
+              <Col xl={4} lg={12}>
+                <Card.Title as="h5" className="mb-1 fw-bold">
                   Students List ({selectedIds.length} of {students.length} selected)
-                </h5>
+                </Card.Title>
                 {students.length > 0 && (
-                  <div className="d-flex align-items-center flex-wrap gap-1 mt-1">
+                  <Stack direction="horizontal" gap={1} className="flex-wrap mt-1">
                     <span className="text-muted small me-1">Quick Select:</span>
-                    <button
+                    <Button
                       type="button"
-                      className="btn btn-xs btn-outline-secondary py-0 px-2"
+                      size="sm"
+                      variant="outline-secondary"
+                      className="py-0 px-2"
                       onClick={() => handleQuickFilterSelect('all')}
                     >
                       All ({studentCountsSummary.total})
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
-                      className="btn btn-xs btn-outline-success py-0 px-2"
+                      size="sm"
+                      variant="outline-success"
+                      className="py-0 px-2"
                       onClick={() => handleQuickFilterSelect('passed')}
                     >
                       Passed ({studentCountsSummary.passed})
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
-                      className="btn btn-xs btn-outline-danger py-0 px-2"
+                      size="sm"
+                      variant="outline-danger"
+                      className="py-0 px-2"
                       onClick={() => handleQuickFilterSelect('failed')}
                     >
                       Failed ({studentCountsSummary.failed})
-                    </button>
+                    </Button>
                     {studentCountsSummary.held > 0 && (
-                      <button
+                      <Button
                         type="button"
-                        className="btn btn-xs btn-outline-warning py-0 px-2"
+                        size="sm"
+                        variant="outline-warning"
+                        className="py-0 px-2"
                         onClick={() => handleQuickFilterSelect('hold')}
                       >
                         On Hold ({studentCountsSummary.held})
-                      </button>
+                      </Button>
                     )}
-                  </div>
+                  </Stack>
                 )}
-              </div>
+              </Col>
 
               {/* Right: Universal Promotion Action + Universal Roll Assignment Method + Promote Button */}
               {students.length > 0 && (
-                <div className="col-xl-8 col-lg-12">
+                <Col xl={8} lg={12}>
                   <div className="d-flex align-items-end justify-content-xl-end flex-wrap gap-2">
                     <div style={{ minWidth: '220px' }}>
-                      <label className="form-label small fw-semibold text-muted mb-1">
+                      <Form.Label className="small fw-semibold text-muted mb-1">
                         Universal Promotion Action
-                      </label>
-                      <select
-                        className="form-select form-select-sm"
+                      </Form.Label>
+                      <Form.Select
+                        size="sm"
                         value={universalAction}
                         onChange={(e) => handleUniversalActionChange(Number(e.target.value))}
                         disabled={promoting}
@@ -1433,15 +1551,15 @@ const StudentPromotion = () => {
                           </option>
                         )}
                         <option value={4}>Pass Out / Alumni</option>
-                      </select>
+                      </Form.Select>
                     </div>
 
                     <div style={{ minWidth: '250px' }}>
-                      <label className="form-label small fw-semibold text-muted mb-1">
+                      <Form.Label className="small fw-semibold text-muted mb-1">
                         Roll No. &amp; Section Assignment Mode
-                      </label>
-                      <select
-                        className="form-select form-select-sm"
+                      </Form.Label>
+                      <Form.Select
+                        size="sm"
                         value={rollAssignMode}
                         onChange={(e) => handleRollAssignModeChange(e.target.value)}
                         disabled={promoting || [3, 4].includes(universalAction)}
@@ -1453,29 +1571,31 @@ const StudentPromotion = () => {
                           Auto-Assign by Merit (Top Marks Rank)
                         </option>
                         <option value="manual">Manual Roll Entry</option>
-                      </select>
+                      </Form.Select>
                     </div>
 
-                    <button
+                    <Button
                       type="button"
-                      className="btn btn-success btn-sm d-flex align-items-center px-3"
-                      style={{ height: '34px' }}
+                      variant="success"
+                      size="sm"
+                      className="d-inline-flex align-items-center px-3"
+                      style={{ height: '31px' }}
                       onClick={handlePromoteSubmit}
                       disabled={promoting}
                     >
                       <i className="ti ti-arrows-up-right me-1"></i>
                       {promoting ? 'Promoting...' : 'Promote'}
-                    </button>
+                    </Button>
                   </div>
-                </div>
+                </Col>
               )}
-            </div>
-          </div>
+            </Row>
+          </Card.Header>
 
-          <div className="card-body p-0">
+          <Card.Body className="p-0">
             {loading ? (
               <div className="text-center py-5">
-                <div className="spinner-border text-primary" role="status"></div>
+                <Spinner animation="border" variant="primary" role="status" />
               </div>
             ) : displayedStudents.length === 0 ? (
               <NoData
@@ -1485,197 +1605,227 @@ const StudentPromotion = () => {
                 py={4}
               />
             ) : (
-              <div className="table-responsive">
-                <table className="table table-hover align-middle mb-0">
-                  <thead className="table-light">
-                    <tr>
-                      <th style={{ width: '48px' }} className="text-center">
-                        <input
-                          type="checkbox"
-                          className="form-check-input"
-                          checked={
-                            displayedStudents.length > 0 &&
-                            selectedIds.length === displayedStudents.length
-                          }
-                          onChange={handleSelectAll}
-                        />
+              <Table striped bordered hover responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr>
+                    <th style={{ width: '48px' }} className="text-center">
+                      <Form.Check
+                        type="checkbox"
+                        className="d-inline-block mb-0"
+                        checked={
+                          displayedStudents.length > 0 &&
+                          selectedIds.length === displayedStudents.length
+                        }
+                        onChange={handleSelectAll}
+                        aria-label="Select all students"
+                      />
+                    </th>
+                    {rollAssignMode === 'merit' && (
+                      <th style={{ width: '75px' }} className="text-center">
+                        Merit #
                       </th>
-                      {rollAssignMode === 'merit' && (
-                        <th style={{ width: '75px' }} className="text-center">
-                          Merit #
-                        </th>
-                      )}
-                      <th>Admission No</th>
-                      <th>Student Name</th>
-                      <th>Current Class</th>
-                      <th>Current Section</th>
-                      <th>Current Roll No</th>
-                      <th>Obtained / Full Marks</th>
-                      <th>Result</th>
-                      <th style={{ width: '175px' }}>Target Section</th>
-                      <th style={{ width: '145px' }}>New Roll No</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {displayedStudents.map((student, index) => {
-                      const isSelected = selectedIds.includes(student.id);
-                      const edit = studentEdits[student.id] || {
-                        to_section_id: '',
-                        roll_number: '',
-                        is_overflow: false,
-                      };
-                      const requiresSeat = [1, 2, 5].includes(universalAction);
-                      const hasExam =
-                        Number(student.has_exam_result) === 1 &&
-                        student.full_marks !== null &&
-                        Number(student.full_marks) > 0;
-                      const resultStatus = Number(student.result_status) || 0;
-                      const isCurrentlyHeld =
-                        !student.section_id ||
-                        !student.roll_number ||
-                        String(student.roll_number).trim() === '';
+                    )}
+                    <th>Admission No</th>
+                    <th>Student Name</th>
+                    <th>Current Class</th>
+                    <th>Current Section</th>
+                    <th>Current Roll No</th>
+                    <th>Obtained / Full Marks</th>
+                    <th>Result</th>
+                    <th style={{ minWidth: '185px' }}>Target Section</th>
+                    <th style={{ minWidth: '130px' }}>New Roll No</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {displayedStudents.map((student, index) => {
+                    const isSelected = selectedIds.includes(student.id);
+                    const edit = studentEdits[student.id] || {
+                      to_section_id: '',
+                      roll_number: '',
+                      is_overflow: false,
+                    };
+                    const requiresSeat = [1, 2, 5].includes(universalAction);
+                    const hasExam =
+                      Number(student.has_exam_result) === 1 &&
+                      student.full_marks !== null &&
+                      Number(student.full_marks) > 0;
+                    const resultStatus = Number(student.result_status) || 0;
+                    const isCurrentlyHeld =
+                      !student.section_id ||
+                      !student.roll_number ||
+                      String(student.roll_number).trim() === '';
 
-                      return (
-                        <tr
-                          key={student.id}
-                          className={
-                            isSelected && requiresSeat && edit.is_overflow ? 'table-warning' : ''
-                          }
-                        >
+                    return (
+                      <tr
+                        key={student.id}
+                        className={
+                          isSelected && requiresSeat && edit.is_overflow ? 'table-warning' : ''
+                        }
+                      >
+                        <td className="text-center">
+                          <Form.Check
+                            type="checkbox"
+                            className="d-inline-block mb-0"
+                            checked={isSelected}
+                            onChange={() => handleSelectStudent(student.id)}
+                            aria-label={`Select ${student.full_name}`}
+                          />
+                        </td>
+                        {rollAssignMode === 'merit' && (
                           <td className="text-center">
-                            <input
-                              type="checkbox"
-                              className="form-check-input"
-                              checked={isSelected}
-                              onChange={() => handleSelectStudent(student.id)}
+                            <Badge bg="light" text="dark" className="border fw-semibold">
+                              #{index + 1}
+                            </Badge>
+                          </td>
+                        )}
+                        <td>
+                          <Link
+                            to={`/admin/students/${encodeParam(student.id)}`}
+                            className="link-primary fw-semibold text-decoration-none"
+                          >
+                            {student.admission_number}
+                          </Link>
+                        </td>
+                        <td>
+                          <div className="d-flex align-items-center gap-2">
+                            <Avatar
+                              src={student.picture}
+                              name={student.full_name}
+                              size={34}
+                              rounded={true}
                             />
-                          </td>
-                          {rollAssignMode === 'merit' && (
-                            <td className="text-center">
-                              <span className="badge bg-light text-dark border fw-semibold">
-                                #{index + 1}
-                              </span>
-                            </td>
-                          )}
-                          <td>
-                            <Link
-                              to={`/admin/students/${encodeParam(student.id)}`}
-                              className="link-primary fw-semibold"
+                            <span className="fw-medium text-dark">{student.full_name}</span>
+                          </div>
+                        </td>
+                        <td>{student.class_name || '—'}</td>
+                        <td>
+                          {student.section_name ? (
+                            <span className="fw-medium">{student.section_name}</span>
+                          ) : (
+                            <Badge
+                              bg="warning-subtle"
+                              text="dark"
+                              className="border border-warning-subtle"
                             >
-                              {student.admission_number}
-                            </Link>
-                          </td>
-                          <td>
-                            <div className="d-flex align-items-center gap-2">
-                              <Avatar
-                                src={student.picture}
-                                name={student.full_name}
-                                size={34}
-                                rounded={true}
-                              />
-                              <span className="fw-medium text-dark">{student.full_name}</span>
+                              On Hold
+                            </Badge>
+                          )}
+                        </td>
+                        <td>
+                          {!isCurrentlyHeld ? (
+                            <span className="fw-medium">{student.roll_number}</span>
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                        </td>
+                        <td>
+                          {hasExam ? (
+                            <div>
+                              <span className="fw-semibold text-dark">
+                                {Number(student.obtained_marks || 0)} /{' '}
+                                {Number(student.full_marks || 0)}
+                              </span>
+                              {student.exam_percentage !== null &&
+                                student.exam_percentage !== undefined && (
+                                  <span className="text-muted small ms-1">
+                                    ({Number(student.exam_percentage)}%)
+                                  </span>
+                                )}
                             </div>
-                          </td>
-                          <td>{student.class_name || '—'}</td>
-                          <td>
-                            {student.section_name ? (
-                              <span className="fw-medium">{student.section_name}</span>
-                            ) : (
-                              <span className="badge bg-warning-transparent text-dark">
-                                On Hold
-                              </span>
-                            )}
-                          </td>
-                          <td>
-                            {!isCurrentlyHeld ? (
-                              <span className="fw-medium">{student.roll_number}</span>
-                            ) : (
-                              <span className="text-muted">—</span>
-                            )}
-                          </td>
-                          <td>
-                            {hasExam ? (
-                              <div>
-                                <span className="fw-semibold text-dark">
-                                  {Number(student.obtained_marks || 0)} /{' '}
-                                  {Number(student.full_marks || 0)}
-                                </span>
-                                {student.exam_percentage !== null &&
-                                  student.exam_percentage !== undefined && (
-                                    <span className="text-muted small ms-1">
-                                      ({Number(student.exam_percentage)}%)
-                                    </span>
-                                  )}
-                              </div>
-                            ) : (
-                              <span className="text-muted">—</span>
-                            )}
-                          </td>
-                          <td>
-                            {resultStatus === 1 ? (
-                              <span className="badge badge-soft-success d-inline-flex align-items-center">
-                                <i className="ti ti-circle-filled fs-5 me-1"></i>Pass
-                              </span>
-                            ) : resultStatus === 2 ? (
-                              <span className="badge badge-soft-danger d-inline-flex align-items-center">
-                                <i className="ti ti-circle-filled fs-5 me-1"></i>Fail
-                              </span>
-                            ) : (
-                              <span className="badge bg-light text-muted">N/A</span>
-                            )}
-                          </td>
-                          <td>
-                            {!requiresSeat ? (
-                              <span className="text-muted small">
-                                {universalAction === 3 ? 'On Hold' : '—'}
-                              </span>
-                            ) : isSelected && edit.is_overflow ? (
-                              <span className="badge bg-danger-transparent text-danger">
-                                Capacity Exceeded
-                              </span>
-                            ) : (
-                              <select
-                                className="form-select form-select-sm"
-                                value={edit.to_section_id || ''}
-                                onChange={(e) =>
-                                  handleRowEditChange(student.id, 'to_section_id', e.target.value)
-                                }
-                                disabled={!isSelected || toSections.length === 0}
-                              >
-                                <option value="">Select Section</option>
-                                {toSections.map((sec) => (
-                                  <option key={sec.id} value={sec.id}>
-                                    {sec.section_name}
-                                  </option>
-                                ))}
-                              </select>
-                            )}
-                          </td>
-                          <td>
-                            {!requiresSeat ? (
-                              <span className="text-muted small">—</span>
-                            ) : (
-                              <input
-                                type="text"
-                                className="form-control form-control-sm"
-                                value={edit.roll_number || ''}
-                                onChange={(e) =>
-                                  handleRowEditChange(student.id, 'roll_number', e.target.value)
-                                }
-                                disabled={!isSelected || edit.is_overflow}
-                                placeholder={edit.is_overflow ? 'Full' : 'Roll No'}
-                              />
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                        </td>
+                        <td>
+                          {resultStatus === 1 ? (
+                            <Badge
+                              bg="success-subtle"
+                              text="success"
+                              className="border border-success-subtle d-inline-flex align-items-center"
+                            >
+                              <i
+                                className="ti ti-circle-filled me-1"
+                                style={{ fontSize: '0.45rem' }}
+                              ></i>
+                              Pass
+                            </Badge>
+                          ) : resultStatus === 2 ? (
+                            <Badge
+                              bg="danger-subtle"
+                              text="danger"
+                              className="border border-danger-subtle d-inline-flex align-items-center"
+                            >
+                              <i
+                                className="ti ti-circle-filled me-1"
+                                style={{ fontSize: '0.45rem' }}
+                              ></i>
+                              Fail
+                            </Badge>
+                          ) : (
+                            <Badge bg="light" text="dark" className="border text-muted">
+                              N/A
+                            </Badge>
+                          )}
+                        </td>
+                        <td>
+                          {!requiresSeat ? (
+                            <span className="text-muted small">
+                              {universalAction === 3 ? 'On Hold' : '—'}
+                            </span>
+                          ) : isSelected && edit.is_overflow ? (
+                            <Badge
+                              bg="danger-subtle"
+                              text="danger"
+                              className="border border-danger-subtle"
+                            >
+                              Capacity Exceeded
+                            </Badge>
+                          ) : (
+                            <AppSelect
+                              size="sm"
+                              options={toSectionOptions}
+                              value={
+                                toSectionOptions.find(
+                                  (opt) => String(opt.value) === String(edit.to_section_id || '')
+                                ) || null
+                              }
+                              onChange={(opt) =>
+                                handleRowEditChange(
+                                  student.id,
+                                  'to_section_id',
+                                  opt ? opt.value : ''
+                                )
+                              }
+                              isDisabled={!isSelected || toSections.length === 0}
+                              placeholder="Select Section"
+                              isClearable
+                            />
+                          )}
+                        </td>
+                        <td>
+                          {!requiresSeat ? (
+                            <span className="text-muted small">—</span>
+                          ) : (
+                            <Form.Control
+                              type="text"
+                              size="sm"
+                              value={edit.roll_number || ''}
+                              onChange={(e) =>
+                                handleRowEditChange(student.id, 'roll_number', e.target.value)
+                              }
+                              disabled={!isSelected || edit.is_overflow}
+                              placeholder={edit.is_overflow ? 'Full' : 'Roll No'}
+                            />
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
             )}
-          </div>
-        </div>
+          </Card.Body>
+        </Card>
       )}
     </div>
   );

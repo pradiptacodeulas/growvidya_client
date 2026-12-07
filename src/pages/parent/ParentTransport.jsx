@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { Alert, Badge, Card, Col, Row, Spinner } from 'react-bootstrap';
 import { fetchChildTransportApi } from '../../api/parentChild.api';
 import { resolveImageUrl } from '../../utils/url.util';
 import Avatar from '../../components/common/Avatar';
@@ -41,37 +42,37 @@ const ParentTransport = () => {
   const rollNumber = activeChild?.roll_number || '-';
 
   return (
-    <div className="content content-two">
-      {/* Student Profile Card (Clean Light Theme) */}
-      <div className="card border shadow-sm rounded-3 mb-4 bg-white">
-        <div className="card-body p-3 p-md-4">
-          <div className="d-md-flex align-items-center justify-content-between">
+    <div className="content">
+      {/* Student Profile Card */}
+      <Card className="shadow-sm mb-4">
+        <Card.Body className="p-3 p-md-4">
+          <div className="d-md-flex align-items-center justify-content-between gap-3">
             <div className="d-flex align-items-center mb-3 mb-md-0">
               <Avatar
                 src={photo}
                 name={fullName}
                 size={60}
                 rounded={true}
-                className="rounded-circle border border-2 border-primary border-opacity-25 flex-shrink-0 me-3 shadow-2xs"
+                className="rounded-circle border border-2 border-primary border-opacity-25 flex-shrink-0 me-3"
               />
               <div>
                 <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                  <h4 className="fw-bold text-dark mb-0 fs-18">{fullName}</h4>
-                  <span className="badge bg-primary-subtle text-primary border border-primary-subtle fs-12 fw-semibold px-2 py-1">
-                    <i className="fa-solid fa-id-badge me-1"></i>Adm: {admNo}
-                  </span>
+                  <h5 className="fw-bold text-dark mb-0">{fullName}</h5>
+                  <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle">
+                    <i className="ti ti-id-badge me-1"></i>Adm: {admNo}
+                  </Badge>
                 </div>
-                <div className="d-flex align-items-center flex-wrap gap-3 fs-13 text-muted">
-                  <span className="d-flex align-items-center">
-                    <i className="fa-solid fa-graduation-cap me-1 text-primary"></i>
+                <div className="d-flex align-items-center flex-wrap gap-3 small text-muted">
+                  <span className="d-inline-flex align-items-center">
+                    <i className="ti ti-school me-1 text-primary"></i>
                     Class:{' '}
                     <strong className="text-dark ms-1">
                       {className} {sectionName !== '-' ? `(${sectionName})` : ''}
                     </strong>
                   </span>
-                  <span className="text-muted opacity-50">•</span>
-                  <span className="d-flex align-items-center">
-                    <i className="fa-solid fa-list-ol me-1 text-info"></i>
+                  <span className="text-muted opacity-50">&bull;</span>
+                  <span className="d-inline-flex align-items-center">
+                    <i className="ti ti-list-numbers me-1 text-info"></i>
                     Roll No: <strong className="text-dark ms-1">{rollNumber}</strong>
                   </span>
                 </div>
@@ -81,237 +82,282 @@ const ParentTransport = () => {
             <div className="d-flex gap-2">
               <Link
                 to="/parent/dashboard"
-                className="btn btn-outline-secondary btn-sm fw-semibold shadow-2xs d-flex align-items-center px-3"
+                className="btn btn-outline-secondary btn-sm fw-semibold d-inline-flex align-items-center"
               >
-                <i className="fa-solid fa-arrow-left me-1"></i> Back to Dashboard
+                <i className="ti ti-arrow-left me-1"></i> Back to Dashboard
               </Link>
             </div>
           </div>
-        </div>
-      </div>
-      {/* /Student Profile Card */}
+        </Card.Body>
+      </Card>
 
       {/* Main Transport Content */}
       {loading ? (
-        <div className="card border-0 shadow-sm rounded-3 text-center py-5">
-          <div className="spinner-border text-primary me-2" role="status"></div>
-          <span className="text-muted fw-semibold">Loading transport details...</span>
-        </div>
+        <Card className="shadow-sm text-center py-5">
+          <Card.Body className="text-muted">
+            <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+            <span className="fw-semibold">Loading transport details...</span>
+          </Card.Body>
+        </Card>
       ) : !transport ? (
-        <div className="card border-0 shadow-sm rounded-3 text-center py-5">
-          <div
-            className="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
-            style={{
-              width: '72px',
-              height: '72px',
-              backgroundColor: 'rgba(13, 110, 253, 0.08)',
-              color: '#0d6efd',
-              fontSize: '32px',
-            }}
-          >
-            <i className="fa-solid fa-bus"></i>
-          </div>
-          <p className="fs-14 text-muted fw-semibold mb-0 mx-auto" style={{ maxWidth: '420px' }}>
-            No transport facility assigned to this student.
-          </p>
-        </div>
+        <Card className="shadow-sm text-center py-5">
+          <Card.Body>
+            <div
+              className="mx-auto mb-3 d-inline-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary-emphasis"
+              style={{ width: '72px', height: '72px' }}
+            >
+              <i className="ti ti-bus fs-1"></i>
+            </div>
+            <p className="text-muted fw-semibold mb-0 mx-auto" style={{ maxWidth: '420px' }}>
+              No transport facility assigned to this student.
+            </p>
+          </Card.Body>
+        </Card>
       ) : (
         <>
           {/* Journey Overview Visual Banner */}
-          <div className="card border-0 shadow-sm rounded-3 mb-4 overflow-hidden">
-            <div className="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
-              <h5 className="fw-bold text-dark mb-0 fs-16 d-flex align-items-center">
-                <i className="fa-solid fa-bus-simple me-2 text-primary"></i>
+          <Card className="shadow-sm mb-4 overflow-hidden">
+            <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <Card.Title as="h5" className="fw-bold text-dark mb-0 d-flex align-items-center">
+                <i className="ti ti-bus me-2 text-primary"></i>
                 Transport &amp; Bus Route Details
-              </h5>
-              <span className="badge bg-success bg-opacity-10 text-success border border-success border-opacity-20 px-3 py-1 fs-12 fw-semibold rounded-pill">
-                <i className="fa-solid fa-circle-check me-1"></i>Active Subscription
-              </span>
-            </div>
+              </Card.Title>
+              <Badge
+                pill
+                bg="success-subtle"
+                text="success-emphasis"
+                className="border border-success-subtle px-3 py-2"
+              >
+                <i className="ti ti-circle-check me-1"></i>Active Subscription
+              </Badge>
+            </Card.Header>
 
-            <div className="card-body p-4 bg-light bg-opacity-50">
-              {/* Route Path Flow */}
-              <div className="p-4 bg-white rounded-3 border shadow-2xs">
+            <Card.Body className="p-4 bg-light">
+              <div className="p-4 bg-white rounded-3 border">
                 <div className="d-flex align-items-center justify-content-between flex-wrap gap-3">
                   {/* Origin / Pickup Point */}
                   <div className="d-flex align-items-center gap-3">
                     <div
-                      className="rounded-circle bg-success bg-opacity-10 text-success d-flex align-items-center justify-content-center flex-shrink-0"
+                      className="rounded-circle bg-success-subtle text-success-emphasis d-inline-flex align-items-center justify-content-center flex-shrink-0"
                       style={{ width: '48px', height: '48px' }}
                     >
-                      <i className="fa-solid fa-location-dot fs-20"></i>
+                      <i className="ti ti-map-pin fs-4"></i>
                     </div>
                     <div>
-                      <span className="fs-11 text-uppercase fw-bold text-muted d-block">Pickup Point</span>
-                      <h5 className="fw-bold text-dark mb-0 fs-16">{transport.pickup_point || 'Assigned Stop'}</h5>
+                      <small className="text-uppercase fw-bold text-muted d-block">
+                        Pickup Point
+                      </small>
+                      <h5 className="fw-bold text-dark mb-0">
+                        {transport.pickup_point || 'Assigned Stop'}
+                      </h5>
                     </div>
                   </div>
 
                   {/* Route Connection Track */}
-                  <div className="d-none d-md-flex flex-column align-items-center flex-fill px-4" style={{ minWidth: '180px' }}>
-                    <span className="badge bg-primary-subtle text-primary fw-semibold fs-12 px-3 py-1 rounded-pill mb-2">
-                      <i className="fa-solid fa-bus me-1"></i>
+                  <div
+                    className="d-none d-md-flex flex-column align-items-center flex-fill px-4"
+                    style={{ minWidth: '180px' }}
+                  >
+                    <Badge
+                      pill
+                      bg="primary-subtle"
+                      text="primary-emphasis"
+                      className="border border-primary-subtle px-3 py-1 mb-2"
+                    >
+                      <i className="ti ti-bus me-1"></i>
                       {transport.transport_route || 'Daily Bus Route'}
-                    </span>
+                    </Badge>
                     <div className="w-100 position-relative d-flex align-items-center">
-                      <div className="w-100" style={{ height: '3px', backgroundColor: '#cbd5e1', borderStyle: 'dashed' }}></div>
-                      <i className="fa-solid fa-chevron-right position-absolute end-0 text-muted fs-12"></i>
+                      <div
+                        className="w-100"
+                        style={{ borderTop: '2px dashed #94a3b8' }}
+                      ></div>
+                      <i className="ti ti-chevron-right position-absolute end-0 text-muted small"></i>
                     </div>
                   </div>
 
                   {/* Destination / Drop Point */}
                   <div className="d-flex align-items-center gap-3">
                     <div
-                      className="rounded-circle bg-danger bg-opacity-10 text-danger d-flex align-items-center justify-content-center flex-shrink-0"
+                      className="rounded-circle bg-danger-subtle text-danger-emphasis d-inline-flex align-items-center justify-content-center flex-shrink-0"
                       style={{ width: '48px', height: '48px' }}
                     >
-                      <i className="fa-solid fa-flag-checkered fs-20"></i>
+                      <i className="ti ti-flag fs-4"></i>
                     </div>
                     <div>
-                      <span className="fs-11 text-uppercase fw-bold text-muted d-block">Drop Point</span>
-                      <h5 className="fw-bold text-dark mb-0 fs-16">{transport.drop_point || 'Destination Stop'}</h5>
+                      <small className="text-uppercase fw-bold text-muted d-block">
+                        Drop Point
+                      </small>
+                      <h5 className="fw-bold text-dark mb-0">
+                        {transport.drop_point || 'Destination Stop'}
+                      </h5>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
+            </Card.Body>
+          </Card>
 
           {/* 4 Detail Stat Cards */}
-          <div className="row g-3 mb-4">
+          <Row className="g-3 mb-4">
             {/* Route Name Card */}
-            <div className="col-md-6 col-xl-3">
-              <div className="card border shadow-sm rounded-3 h-100 bg-white p-3 hover-elevate transition-all">
-                <div className="d-flex align-items-center mb-3">
-                  <div
-                    className="avatar avatar-md rounded-circle bg-dark bg-opacity-10 text-dark me-3 flex-shrink-0 d-flex align-items-center justify-content-center"
-                    style={{ width: '46px', height: '46px' }}
-                  >
-                    <i className="fa-solid fa-route fs-20"></i>
+            <Col md={6} xl={3}>
+              <Card className="shadow-sm h-100">
+                <Card.Body className="p-3">
+                  <div className="d-flex align-items-center mb-3">
+                    <div
+                      className="rounded-circle bg-secondary-subtle text-dark me-3 flex-shrink-0 d-inline-flex align-items-center justify-content-center"
+                      style={{ width: '46px', height: '46px' }}
+                    >
+                      <i className="ti ti-route fs-5"></i>
+                    </div>
+                    <div className="overflow-hidden">
+                      <small className="text-muted text-uppercase fw-bold d-block">
+                        Transport Route
+                      </small>
+                      <h6
+                        className="fw-bold text-dark mb-0 text-truncate"
+                        title={transport.transport_route}
+                      >
+                        {transport.transport_route || 'N/A'}
+                      </h6>
+                    </div>
                   </div>
-                  <div>
-                    <span className="fs-11 text-muted text-uppercase fw-bold d-block">Transport Route</span>
-                    <h6 className="fw-bold text-dark mb-0 fs-15 text-truncate" style={{ maxWidth: '160px' }} title={transport.transport_route}>
-                      {transport.transport_route || 'N/A'}
-                    </h6>
-                  </div>
-                </div>
-                {transport.fare && Number(transport.fare) > 0 && (
-                  <div className="pt-2 border-top d-flex align-items-center justify-content-between fs-12">
-                    <span className="text-muted">Monthly Fare:</span>
-                    <strong className="text-primary">₹{transport.fare} / mo</strong>
-                  </div>
-                )}
-              </div>
-            </div>
+                  {transport.fare && Number(transport.fare) > 0 && (
+                    <div className="pt-2 border-top d-flex align-items-center justify-content-between small">
+                      <span className="text-muted">Monthly Fare:</span>
+                      <strong className="text-primary">₹{transport.fare} / mo</strong>
+                    </div>
+                  )}
+                </Card.Body>
+              </Card>
+            </Col>
 
             {/* Vehicle Number Card */}
-            <div className="col-md-6 col-xl-3">
-              <div className="card border shadow-sm rounded-3 h-100 bg-white p-3 hover-elevate transition-all">
-                <div className="d-flex align-items-center mb-3">
-                  <div
-                    className="avatar avatar-md rounded-circle bg-primary bg-opacity-10 text-primary me-3 flex-shrink-0 d-flex align-items-center justify-content-center"
-                    style={{ width: '46px', height: '46px' }}
-                  >
-                    <i className="fa-solid fa-bus fs-20"></i>
+            <Col md={6} xl={3}>
+              <Card className="shadow-sm h-100">
+                <Card.Body className="p-3">
+                  <div className="d-flex align-items-center mb-3">
+                    <div
+                      className="rounded-circle bg-primary-subtle text-primary-emphasis me-3 flex-shrink-0 d-inline-flex align-items-center justify-content-center"
+                      style={{ width: '46px', height: '46px' }}
+                    >
+                      <i className="ti ti-bus fs-5"></i>
+                    </div>
+                    <div>
+                      <small className="text-muted text-uppercase fw-bold d-block">
+                        Vehicle / Plate No.
+                      </small>
+                      <Badge bg="primary" className="px-2 py-1">
+                        {transport.number_plate || transport.vehicle_number || 'N/A'}
+                      </Badge>
+                    </div>
                   </div>
-                  <div>
-                    <span className="fs-11 text-muted text-uppercase fw-bold d-block">Vehicle / Plate No.</span>
-                    <span className="badge bg-primary text-white fs-13 px-2 py-1">
-                      {transport.number_plate || transport.vehicle_number || 'N/A'}
+                  <div className="pt-2 border-top d-flex align-items-center justify-content-between small">
+                    <span className="text-muted">Vehicle:</span>
+                    <span className="text-dark fw-semibold">
+                      {transport.bus_name || transport.vehicle_name || 'School Bus'}
                     </span>
                   </div>
-                </div>
-                <div className="pt-2 border-top d-flex align-items-center justify-content-between fs-12">
-                  <span className="text-muted">Vehicle:</span>
-                  <span className="text-dark fw-semibold">{transport.bus_name || transport.vehicle_name || 'School Bus'}</span>
-                </div>
-              </div>
-            </div>
+                </Card.Body>
+              </Card>
+            </Col>
 
             {/* Pickup Stop Card */}
-            <div className="col-md-6 col-xl-3">
-              <div className="card border shadow-sm rounded-3 h-100 bg-white p-3 hover-elevate transition-all">
-                <div className="d-flex align-items-center mb-3">
-                  <div
-                    className="avatar avatar-md rounded-circle bg-success bg-opacity-10 text-success me-3 flex-shrink-0 d-flex align-items-center justify-content-center"
-                    style={{ width: '46px', height: '46px' }}
-                  >
-                    <i className="fa-solid fa-location-dot fs-20"></i>
+            <Col md={6} xl={3}>
+              <Card className="shadow-sm h-100">
+                <Card.Body className="p-3">
+                  <div className="d-flex align-items-center mb-3">
+                    <div
+                      className="rounded-circle bg-success-subtle text-success-emphasis me-3 flex-shrink-0 d-inline-flex align-items-center justify-content-center"
+                      style={{ width: '46px', height: '46px' }}
+                    >
+                      <i className="ti ti-map-pin fs-5"></i>
+                    </div>
+                    <div className="overflow-hidden">
+                      <small className="text-muted text-uppercase fw-bold d-block">
+                        Pickup Stop
+                      </small>
+                      <h6
+                        className="fw-bold text-dark mb-0 text-truncate"
+                        title={transport.pickup_point}
+                      >
+                        {transport.pickup_point || 'N/A'}
+                      </h6>
+                    </div>
                   </div>
-                  <div>
-                    <span className="fs-11 text-muted text-uppercase fw-bold d-block">Pickup Stop</span>
-                    <h6 className="fw-bold text-dark mb-0 fs-15 text-truncate" style={{ maxWidth: '160px' }} title={transport.pickup_point}>
-                      {transport.pickup_point || 'N/A'}
-                    </h6>
+                  <div className="pt-2 border-top d-flex align-items-center justify-content-between small">
+                    <span className="text-muted">Direction:</span>
+                    <Badge bg="success-subtle" text="success-emphasis">
+                      To School
+                    </Badge>
                   </div>
-                </div>
-                <div className="pt-2 border-top d-flex align-items-center justify-content-between fs-12">
-                  <span className="text-muted">Direction:</span>
-                  <span className="badge bg-success-subtle text-success fs-11">To School</span>
-                </div>
-              </div>
-            </div>
+                </Card.Body>
+              </Card>
+            </Col>
 
             {/* Drop Stop Card */}
-            <div className="col-md-6 col-xl-3">
-              <div className="card border shadow-sm rounded-3 h-100 bg-white p-3 hover-elevate transition-all">
-                <div className="d-flex align-items-center mb-3">
-                  <div
-                    className="avatar avatar-md rounded-circle bg-danger bg-opacity-10 text-danger me-3 flex-shrink-0 d-flex align-items-center justify-content-center"
-                    style={{ width: '46px', height: '46px' }}
-                  >
-                    <i className="fa-solid fa-flag-checkered fs-20"></i>
+            <Col md={6} xl={3}>
+              <Card className="shadow-sm h-100">
+                <Card.Body className="p-3">
+                  <div className="d-flex align-items-center mb-3">
+                    <div
+                      className="rounded-circle bg-danger-subtle text-danger-emphasis me-3 flex-shrink-0 d-inline-flex align-items-center justify-content-center"
+                      style={{ width: '46px', height: '46px' }}
+                    >
+                      <i className="ti ti-flag fs-5"></i>
+                    </div>
+                    <div className="overflow-hidden">
+                      <small className="text-muted text-uppercase fw-bold d-block">
+                        Drop Stop
+                      </small>
+                      <h6
+                        className="fw-bold text-dark mb-0 text-truncate"
+                        title={transport.drop_point}
+                      >
+                        {transport.drop_point || 'N/A'}
+                      </h6>
+                    </div>
                   </div>
-                  <div>
-                    <span className="fs-11 text-muted text-uppercase fw-bold d-block">Drop Stop</span>
-                    <h6 className="fw-bold text-dark mb-0 fs-15 text-truncate" style={{ maxWidth: '160px' }} title={transport.drop_point}>
-                      {transport.drop_point || 'N/A'}
-                    </h6>
+                  <div className="pt-2 border-top d-flex align-items-center justify-content-between small">
+                    <span className="text-muted">Direction:</span>
+                    <Badge bg="danger-subtle" text="danger-emphasis">
+                      From School
+                    </Badge>
                   </div>
-                </div>
-                <div className="pt-2 border-top d-flex align-items-center justify-content-between fs-12">
-                  <span className="text-muted">Direction:</span>
-                  <span className="badge bg-danger-subtle text-danger fs-11">From School</span>
-                </div>
-              </div>
-            </div>
-          </div>
+                </Card.Body>
+              </Card>
+            </Col>
+          </Row>
 
           {/* Safety & Guidelines Notice */}
-          <div className="card border-0 bg-primary bg-opacity-10 border-start border-4 border-primary shadow-2xs rounded-3">
-            <div className="card-body p-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-              <div className="d-flex align-items-center">
-                <i className="fa-solid fa-shield-halved fs-24 text-primary me-3 flex-shrink-0"></i>
-                <div>
-                  <h6 className="fw-bold text-dark mb-1 fs-14">School Bus Safety &amp; Tracking Assistance</h6>
-                  <p className="text-muted fs-12 mb-0">
-                    Students are requested to be at their designated pickup stop 5 minutes prior to scheduled bus arrival.
-                  </p>
-                </div>
+          <Alert
+            variant="primary"
+            className="border-0 border-start border-4 border-primary shadow-sm mb-0 d-flex align-items-center justify-content-between flex-wrap gap-2"
+          >
+            <div className="d-flex align-items-center">
+              <i className="ti ti-shield-check fs-3 text-primary me-3 flex-shrink-0"></i>
+              <div>
+                <h6 className="fw-bold text-dark mb-1">School Bus Safety &amp; Tracking Assistance</h6>
+                <p className="text-muted small mb-0">
+                  Students are requested to be at their designated pickup stop 5 minutes prior to
+                  scheduled bus arrival.
+                </p>
               </div>
-              {(transport?.driver_phone || transport?.driver_contact || transport?.school_phone) && (
-                <a
-                  href={`tel:${transport.driver_phone || transport.driver_contact || transport.school_phone}`}
-                  className="btn btn-sm btn-primary d-inline-flex align-items-center rounded-pill px-3"
-                >
-                  <i className="fa-solid fa-phone me-1"></i> Contact Transport
-                </a>
-              )}
             </div>
-          </div>
+            {(transport?.driver_phone || transport?.driver_contact || transport?.school_phone) && (
+              <a
+                href={`tel:${
+                  transport.driver_phone || transport.driver_contact || transport.school_phone
+                }`}
+                className="btn btn-sm btn-primary d-inline-flex align-items-center rounded-pill px-3"
+              >
+                <i className="ti ti-phone me-1"></i> Contact Transport
+              </a>
+            )}
+          </Alert>
         </>
       )}
-
-      <style>{`
-        .hover-elevate {
-          transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-        .hover-elevate:hover {
-          transform: translateY(-3px);
-          box-shadow: 0 8px 16px rgba(0, 0, 0, 0.08) !important;
-        }
-      `}</style>
     </div>
   );
 };

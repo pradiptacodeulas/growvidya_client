@@ -3,6 +3,18 @@ import { confirmAction } from '../../../utils/confirmModal';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  ListGroup,
+  Modal,
+  Row,
+  Spinner,
+} from 'react-bootstrap';
+import {
   fetchSchoolSupportTicketById,
   replyToSchoolSupportTicket,
   updateSchoolSupportTicketStatus,
@@ -19,17 +31,17 @@ const CATEGORY_LABELS = {
 };
 
 const PRIORITY_BADGES = {
-  low: { label: 'Low', className: 'badge bg-secondary-subtle text-secondary border border-secondary-subtle' },
-  medium: { label: 'Medium', className: 'badge bg-info-subtle text-info border border-info-subtle' },
-  high: { label: 'High', className: 'badge bg-warning-subtle text-warning border border-warning-subtle' },
-  urgent: { label: 'Urgent', className: 'badge bg-danger-subtle text-danger border border-danger-subtle' },
+  low: { label: 'Low', bg: 'secondary-subtle', text: 'secondary-emphasis', border: 'border-secondary-subtle' },
+  medium: { label: 'Medium', bg: 'info-subtle', text: 'info-emphasis', border: 'border-info-subtle' },
+  high: { label: 'High', bg: 'warning-subtle', text: 'warning-emphasis', border: 'border-warning-subtle' },
+  urgent: { label: 'Urgent', bg: 'danger-subtle', text: 'danger-emphasis', border: 'border-danger-subtle' },
 };
 
 const STATUS_BADGES = {
-  open: { label: 'Open', className: 'badge bg-primary-subtle text-primary border border-primary-subtle' },
-  in_progress: { label: 'In Progress', className: 'badge bg-warning-subtle text-warning border border-warning-subtle' },
-  resolved: { label: 'Resolved', className: 'badge bg-success-subtle text-success border border-success-subtle' },
-  closed: { label: 'Closed', className: 'badge bg-secondary-subtle text-secondary border border-secondary-subtle' },
+  open: { label: 'Open', bg: 'primary-subtle', text: 'primary-emphasis', border: 'border-primary-subtle' },
+  in_progress: { label: 'In Progress', bg: 'warning-subtle', text: 'warning-emphasis', border: 'border-warning-subtle' },
+  resolved: { label: 'Resolved', bg: 'success-subtle', text: 'success-emphasis', border: 'border-success-subtle' },
+  closed: { label: 'Closed', bg: 'secondary-subtle', text: 'secondary-emphasis', border: 'border-secondary-subtle' },
 };
 
 const SupportTicketDetails = () => {
@@ -153,12 +165,12 @@ const SupportTicketDetails = () => {
   if (loading) {
     return (
       <div className="content">
-        <div className="card border shadow-sm">
-          <div className="card-body text-center py-5">
-            <div className="spinner-border text-primary spinner-border-sm me-2" role="status"></div>
+        <Card className="border shadow-sm">
+          <Card.Body className="text-center py-5">
+            <Spinner animation="border" variant="primary" size="sm" className="me-2" />
             <span className="text-muted">Loading ticket conversation...</span>
-          </div>
-        </div>
+          </Card.Body>
+        </Card>
       </div>
     );
   }
@@ -166,14 +178,14 @@ const SupportTicketDetails = () => {
   if (!ticket) {
     return (
       <div className="content">
-        <div className="card border shadow-sm">
-          <div className="card-body text-center py-5">
+        <Card className="border shadow-sm">
+          <Card.Body className="text-center py-5">
             <h5 className="mb-2">Support Ticket Not Found</h5>
-            <Link to="/admin/help-support" className="btn btn-primary btn-sm">
+            <Button as={Link} to="/admin/help-support" variant="primary" size="sm">
               Back to Help &amp; Support
-            </Link>
-          </div>
-        </div>
+            </Button>
+          </Card.Body>
+        </Card>
       </div>
     );
   }
@@ -185,72 +197,75 @@ const SupportTicketDetails = () => {
   return (
     <div className="content">
       {/* Top Breadcrumb & Actions */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <div className="d-flex align-items-center gap-2 mb-1">
-            <Link to="/admin/help-support" className="btn btn-sm btn-light border">
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <div className="d-flex align-items-center flex-wrap gap-2 mb-1">
+            <Button as={Link} to="/admin/help-support" size="sm" variant="light" className="border">
               <i className="ti ti-arrow-left me-1"></i>
               Back
-            </Link>
-            <span className="badge bg-light text-dark border font-monospace fs-13">
+            </Button>
+            <Badge bg="light" text="dark" className="border font-monospace">
               {ticket.ticket_number}
-            </span>
-            <span className={sBadge.className}>{sBadge.label}</span>
-            <span className={pBadge.className}>{pBadge.label} Priority</span>
+            </Badge>
+            <Badge bg={sBadge.bg} text={sBadge.text} className={`border ${sBadge.border}`}>
+              {sBadge.label}
+            </Badge>
+            <Badge bg={pBadge.bg} text={pBadge.text} className={`border ${pBadge.border}`}>
+              {pBadge.label} Priority
+            </Badge>
           </div>
-          <h4 className="page-title mb-0 mt-2">{ticket.subject}</h4>
-        </div>
+          <h3 className="mb-0 mt-2 fw-bold">{ticket.subject}</h3>
+        </Col>
 
-        <div className="d-flex align-items-center gap-2">
-          <button
+        <Col xs="auto" className="d-flex align-items-center gap-2">
+          <Button
             type="button"
-            className="btn btn-light border"
+            variant="outline-primary"
             onClick={loadTicket}
             disabled={loading}
           >
             <i className="ti ti-refresh me-1"></i>
             Refresh
-          </button>
+          </Button>
           {ticket.status !== 'closed' ? (
-            <button
+            <Button
               type="button"
-              className="btn btn-outline-danger"
+              variant="outline-danger"
               onClick={() => setShowCloseConfirmModal(true)}
               disabled={updatingStatus}
             >
               <i className="ti ti-circle-x me-1"></i>
               Close Ticket
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
               type="button"
-              className="btn btn-outline-primary"
+              variant="outline-primary"
               onClick={() => handleToggleTicketStatus('open')}
               disabled={updatingStatus}
             >
               <i className="ti ti-rotate-clockwise me-1"></i>
               Reopen Ticket
-            </button>
+            </Button>
           )}
-        </div>
-      </div>
+        </Col>
+      </Row>
 
-      <div className="row g-3">
+      <Row className="g-3">
         {/* Conversation Thread Column */}
-        <div className="col-xl-8 col-lg-7">
-          <div className="card border shadow-sm mb-3">
-            <div className="card-header bg-white border-bottom d-flex align-items-center justify-content-between py-3">
+        <Col xl={8} lg={7}>
+          <Card className="border shadow-sm mb-3">
+            <Card.Header className="bg-white border-bottom d-flex align-items-center justify-content-between py-3">
               <h6 className="mb-0 fw-bold">
                 <i className="ti ti-messages text-primary me-2"></i>
                 Conversation Thread ({messages.length})
               </h6>
-              <span className="text-muted fs-12">
+              <span className="text-muted small">
                 Created {formatDateTime(ticket.created_at)}
               </span>
-            </div>
+            </Card.Header>
 
-            <div
-              className="card-body"
+            <Card.Body
               style={{ maxHeight: '560px', overflowY: 'auto', backgroundColor: '#f8fafc' }}
             >
               {messages.map((msg) => {
@@ -271,26 +286,22 @@ const SupportTicketDetails = () => {
                     >
                       <div className="d-flex align-items-center justify-content-between gap-3 mb-2 border-bottom pb-1">
                         <div className="d-flex align-items-center gap-2">
-                          <span className="fw-bold fs-13 text-dark">
+                          <span className="fw-bold small text-dark">
                             {msg.sender_name}
                           </span>
                           {isSupport ? (
-                            <span className="badge bg-primary text-white fs-10">
-                              Growvidya Support
-                            </span>
+                            <Badge bg="primary">Growvidya Support</Badge>
                           ) : (
-                            <span className="badge bg-secondary text-white fs-10">
-                              School Admin
-                            </span>
+                            <Badge bg="secondary">School Admin</Badge>
                           )}
                         </div>
-                        <span className="text-muted fs-11">
+                        <span className="text-muted small">
                           {formatDateTime(msg.created_at)}
                         </span>
                       </div>
 
                       <div
-                        className="text-dark fs-14"
+                        className="text-dark"
                         style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
                       >
                         {msg.message}
@@ -298,16 +309,19 @@ const SupportTicketDetails = () => {
 
                       {fileUrl && (
                         <div className="mt-2 pt-2 border-top">
-                          <a
+                          <Button
+                            as="a"
                             href={fileUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="btn btn-sm btn-light border d-inline-flex align-items-center gap-1 text-primary"
+                            size="sm"
+                            variant="light"
+                            className="border d-inline-flex align-items-center gap-1 text-primary"
                           >
                             <i className="ti ti-paperclip"></i>
                             <span>{msg.attachment_name || 'View Attachment'}</span>
                             <i className="ti ti-external-link ms-1"></i>
-                          </a>
+                          </Button>
                         </div>
                       )}
                     </div>
@@ -315,67 +329,70 @@ const SupportTicketDetails = () => {
                 );
               })}
               <div ref={threadEndRef} />
-            </div>
+            </Card.Body>
 
             {/* Reply Composer */}
-            <div className="card-footer bg-white border-top p-3">
+            <Card.Footer className="bg-white border-top p-3">
               {ticket.status === 'closed' ? (
-                <div className="alert alert-secondary mb-0 d-flex align-items-center justify-content-between">
+                <Alert variant="secondary" className="mb-0 d-flex align-items-center justify-content-between">
                   <div>
                     <i className="ti ti-lock me-2"></i>
                     This ticket is currently closed. Reopen the ticket if you need further assistance.
                   </div>
-                  <button
+                  <Button
                     type="button"
-                    className="btn btn-sm btn-primary"
+                    size="sm"
+                    variant="primary"
                     onClick={() => handleToggleTicketStatus('open')}
                     disabled={updatingStatus}
                   >
                     Reopen Ticket
-                  </button>
-                </div>
+                  </Button>
+                </Alert>
               ) : (
-                <form onSubmit={handleSendReply}>
-                  <div className="mb-2">
-                    <textarea
-                      className="form-control"
+                <Form onSubmit={handleSendReply}>
+                  <Form.Group className="mb-2" controlId="supportReplyTextarea">
+                    <Form.Control
+                      as="textarea"
                       rows={3}
                       placeholder="Write your reply to Growvidya Support..."
                       value={replyText}
                       onChange={(e) => setReplyText(e.target.value)}
-                    ></textarea>
-                  </div>
+                    />
+                  </Form.Group>
                   <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
                     <div className="d-flex align-items-center gap-2">
-                      <input
+                      <Form.Control
                         ref={fileInputRef}
                         type="file"
-                        className="form-control form-control-sm"
+                        size="sm"
                         style={{ maxWidth: '280px' }}
                         accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.txt,.csv,.xls,.xlsx"
                         onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}
                       />
                       {attachmentFile && (
-                        <button
+                        <Button
                           type="button"
-                          className="btn btn-sm btn-light border text-danger"
+                          size="sm"
+                          variant="light"
+                          className="border text-danger"
                           onClick={() => {
                             setAttachmentFile(null);
                             if (fileInputRef.current) fileInputRef.current.value = '';
                           }}
                         >
                           <i className="ti ti-x"></i>
-                        </button>
+                        </Button>
                       )}
                     </div>
-                    <button
+                    <Button
                       type="submit"
-                      className="btn btn-primary"
+                      variant="primary"
                       disabled={sendingReply}
                     >
                       {sendingReply ? (
                         <>
-                          <span className="spinner-border spinner-border-sm me-2"></span>
+                          <Spinner animation="border" size="sm" className="me-2" />
                           Sending...
                         </>
                       ) : (
@@ -384,142 +401,137 @@ const SupportTicketDetails = () => {
                           Send Reply
                         </>
                       )}
-                    </button>
+                    </Button>
                   </div>
-                </form>
+                </Form>
               )}
-            </div>
-          </div>
-        </div>
+            </Card.Footer>
+          </Card>
+        </Col>
 
         {/* Ticket Info Sidebar */}
-        <div className="col-xl-4 col-lg-5">
-          <div className="card border shadow-sm">
-            <div className="card-header bg-white border-bottom py-3">
+        <Col xl={4} lg={5}>
+          <Card className="border shadow-sm">
+            <Card.Header className="bg-white border-bottom py-3">
               <h6 className="mb-0 fw-bold">
                 <i className="ti ti-info-circle text-primary me-2"></i>
                 Ticket Details
               </h6>
-            </div>
-            <div className="card-body">
-              <ul className="list-group list-group-flush">
-                <li className="list-group-item px-0 d-flex justify-content-between align-items-center">
+            </Card.Header>
+            <Card.Body>
+              <ListGroup variant="flush">
+                <ListGroup.Item className="px-0 d-flex justify-content-between align-items-center">
                   <span className="text-muted">Ticket Number</span>
                   <span className="fw-bold font-monospace">{ticket.ticket_number}</span>
-                </li>
-                <li className="list-group-item px-0 d-flex justify-content-between align-items-center">
+                </ListGroup.Item>
+                <ListGroup.Item className="px-0 d-flex justify-content-between align-items-center">
                   <span className="text-muted">Status</span>
-                  <span className={sBadge.className}>{sBadge.label}</span>
-                </li>
-                <li className="list-group-item px-0 d-flex justify-content-between align-items-center">
+                  <Badge bg={sBadge.bg} text={sBadge.text} className={`border ${sBadge.border}`}>
+                    {sBadge.label}
+                  </Badge>
+                </ListGroup.Item>
+                <ListGroup.Item className="px-0 d-flex justify-content-between align-items-center">
                   <span className="text-muted">Priority</span>
-                  <span className={pBadge.className}>{pBadge.label}</span>
-                </li>
-                <li className="list-group-item px-0 d-flex justify-content-between align-items-center">
+                  <Badge bg={pBadge.bg} text={pBadge.text} className={`border ${pBadge.border}`}>
+                    {pBadge.label}
+                  </Badge>
+                </ListGroup.Item>
+                <ListGroup.Item className="px-0 d-flex justify-content-between align-items-center">
                   <span className="text-muted">Category</span>
                   <span className="fw-medium">
                     {CATEGORY_LABELS[ticket.category] || ticket.category}
                   </span>
-                </li>
+                </ListGroup.Item>
                 {ticket.branch_name && (
-                  <li className="list-group-item px-0 d-flex justify-content-between align-items-center">
+                  <ListGroup.Item className="px-0 d-flex justify-content-between align-items-center">
                     <span className="text-muted">Branch</span>
                     <span className="fw-medium">{ticket.branch_name}</span>
-                  </li>
+                  </ListGroup.Item>
                 )}
-                <li className="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <ListGroup.Item className="px-0 d-flex justify-content-between align-items-center">
                   <span className="text-muted">Raised By</span>
                   <span className="fw-medium">{ticket.created_by_name || 'School Admin'}</span>
-                </li>
-                <li className="list-group-item px-0 d-flex justify-content-between align-items-center">
+                </ListGroup.Item>
+                <ListGroup.Item className="px-0 d-flex justify-content-between align-items-center">
                   <span className="text-muted">Assigned Support Agent</span>
                   <span className="fw-medium">
                     {ticket.assigned_admin_name || 'Support Team'}
                   </span>
-                </li>
-                <li className="list-group-item px-0 d-flex justify-content-between align-items-center">
+                </ListGroup.Item>
+                <ListGroup.Item className="px-0 d-flex justify-content-between align-items-center">
                   <span className="text-muted">Created At</span>
-                  <span className="fs-13">{formatDateTime(ticket.created_at)}</span>
-                </li>
-                <li className="list-group-item px-0 d-flex justify-content-between align-items-center">
+                  <span className="small">{formatDateTime(ticket.created_at)}</span>
+                </ListGroup.Item>
+                <ListGroup.Item className="px-0 d-flex justify-content-between align-items-center">
                   <span className="text-muted">Last Activity</span>
-                  <span className="fs-13">
+                  <span className="small">
                     {formatDateTime(ticket.last_reply_at || ticket.updated_at)}
                   </span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </div>
+                </ListGroup.Item>
+              </ListGroup>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
       {/* Close Ticket Confirmation Modal */}
-      {showCloseConfirmModal && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0 shadow-lg">
-              <div className="modal-header border-bottom">
-                <h5 className="modal-title fw-bold">
-                  <i className="ti ti-alert-triangle text-danger me-2"></i>
-                  Close Support Ticket
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => !updatingStatus && setShowCloseConfirmModal(false)}
-                ></button>
-              </div>
-              <div className="modal-body">
-                <p className="mb-2 text-dark">
-                  Are you sure you want to close ticket{' '}
-                  <span className="fw-bold font-monospace">{ticket.ticket_number}</span>?
-                </p>
-                <div className="p-3 bg-light rounded border mb-3">
-                  <div className="fw-semibold text-dark fs-14">{ticket.subject}</div>
-                  <div className="text-muted fs-12 mt-1">
-                    {CATEGORY_LABELS[ticket.category] || ticket.category}
-                  </div>
-                </div>
-                <p className="text-muted fs-13 mb-0">
-                  Closing this ticket marks your request as completed. You can reopen it anytime later if you need additional assistance.
-                </p>
-              </div>
-              <div className="modal-footer border-top gap-2">
-                <button
-                  type="button"
-                  className="btn btn-light border me-2"
-                  onClick={() => setShowCloseConfirmModal(false)}
-                  disabled={updatingStatus}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-danger"
-                  onClick={() => handleToggleTicketStatus('closed')}
-                  disabled={updatingStatus}
-                >
-                  {updatingStatus ? (
-                    <>
-                      <span className="spinner-border spinner-border-sm me-2"></span>
-                      Closing...
-                    </>
-                  ) : (
-                    <>
-                      <i className="ti ti-circle-x me-1"></i>
-                      Yes, Close Ticket
-                    </>
-                  )}
-                </button>
-              </div>
+      <Modal
+        show={showCloseConfirmModal}
+        onHide={() => {
+          if (!updatingStatus) setShowCloseConfirmModal(false);
+        }}
+        centered
+      >
+        <Modal.Header closeButton={!updatingStatus} className="border-bottom">
+          <Modal.Title as="h5" className="fw-bold">
+            <i className="ti ti-alert-triangle text-danger me-2"></i>
+            Close Support Ticket
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p className="mb-2 text-dark">
+            Are you sure you want to close ticket{' '}
+            <span className="fw-bold font-monospace">{ticket.ticket_number}</span>?
+          </p>
+          <div className="p-3 bg-light rounded border mb-3">
+            <div className="fw-semibold text-dark">{ticket.subject}</div>
+            <div className="text-muted small mt-1">
+              {CATEGORY_LABELS[ticket.category] || ticket.category}
             </div>
           </div>
-        </div>
-      )}
+          <p className="text-muted small mb-0">
+            Closing this ticket marks your request as completed. You can reopen it anytime later if you need additional assistance.
+          </p>
+        </Modal.Body>
+        <Modal.Footer className="border-top gap-2">
+          <Button
+            type="button"
+            variant="outline-secondary"
+            onClick={() => setShowCloseConfirmModal(false)}
+            disabled={updatingStatus}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            onClick={() => handleToggleTicketStatus('closed')}
+            disabled={updatingStatus}
+          >
+            {updatingStatus ? (
+              <>
+                <Spinner animation="border" size="sm" className="me-2" />
+                Closing...
+              </>
+            ) : (
+              <>
+                <i className="ti ti-circle-x me-1"></i>
+                Yes, Close Ticket
+              </>
+            )}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

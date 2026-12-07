@@ -1,13 +1,15 @@
-import { getServerBaseUrl, resolveImageUrl, maleUserDefault, femaleUserDefault } from '../../../utils/url.util';
-import { confirmAction } from '../../../utils/confirmModal';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Alert, Badge, Breadcrumb, Button, Card, Col, Row, Spinner } from 'react-bootstrap';
+import { getServerBaseUrl } from '../../../utils/url.util';
+import { confirmAction } from '../../../utils/confirmModal';
 import {
   fetchLeaveByIdApi,
   updateLeaveStatusApi,
   updateLeaveDateStatusApi,
 } from '../../../api/adminLeave.api';
+import Avatar from '../../../components/common/Avatar';
 import DataTable from '../../../components/common/DataTable';
 import NoData from '../../../components/common/NoData';
 import { decodeParam } from '../../../utils/idHelper';
@@ -150,11 +152,7 @@ const LeaveDetails = () => {
         accessorKey: 'formatted_date',
         header: 'Leave Date',
         sortable: true,
-        cell: ({ value }) => (
-          <span className="text-dark fw-semibold" style={{ fontSize: '13.5px' }}>
-            {value}
-          </span>
-        ),
+        cell: ({ value }) => <span className="text-dark fw-semibold">{value}</span>,
       },
       {
         accessorKey: 'status',
@@ -166,22 +164,34 @@ const LeaveDetails = () => {
           const s = Number(value);
           if (s === 2) {
             return (
-              <span className="badge badge-soft-success d-inline-flex align-items-center">
-                <i className="ti ti-circle-check fs-12 me-1"></i>Approved
-              </span>
+              <Badge
+                bg="success-subtle"
+                text="success-emphasis"
+                className="border border-success-subtle d-inline-flex align-items-center"
+              >
+                <i className="ti ti-circle-check me-1"></i>Approved
+              </Badge>
             );
           }
           if (s === 3) {
             return (
-              <span className="badge badge-soft-danger d-inline-flex align-items-center">
-                <i className="ti ti-circle-x fs-12 me-1"></i>Rejected
-              </span>
+              <Badge
+                bg="danger-subtle"
+                text="danger-emphasis"
+                className="border border-danger-subtle d-inline-flex align-items-center"
+              >
+                <i className="ti ti-circle-x me-1"></i>Rejected
+              </Badge>
             );
           }
           return (
-            <span className="badge badge-soft-warning d-inline-flex align-items-center">
-              <i className="ti ti-clock fs-12 me-1"></i>Pending
-            </span>
+            <Badge
+              bg="warning-subtle"
+              text="warning-emphasis"
+              className="border border-warning-subtle d-inline-flex align-items-center"
+            >
+              <i className="ti ti-clock me-1"></i>Pending
+            </Badge>
           );
         },
       },
@@ -196,9 +206,11 @@ const LeaveDetails = () => {
           return (
             <div className="d-inline-flex align-items-center gap-2">
               {s !== 2 && (
-                <button
+                <Button
                   type="button"
-                  className="btn btn-sm btn-outline-success d-inline-flex align-items-center px-2.5 py-1"
+                  size="sm"
+                  variant="outline-success"
+                  className="d-inline-flex align-items-center"
                   disabled={processing}
                   onClick={() => {
                     if (leave?.is_quota_exceeded) {
@@ -211,17 +223,19 @@ const LeaveDetails = () => {
                   }}
                 >
                   <i className="ti ti-check me-1"></i>Approve
-                </button>
+                </Button>
               )}
               {s !== 3 && (
-                <button
+                <Button
                   type="button"
-                  className="btn btn-sm btn-outline-danger d-inline-flex align-items-center px-2.5 py-1"
+                  size="sm"
+                  variant="outline-danger"
+                  className="d-inline-flex align-items-center"
                   disabled={processing}
                   onClick={() => handleDateStatusChange(row.id, 3)}
                 >
                   <i className="ti ti-x me-1"></i>Reject
-                </button>
+                </Button>
               )}
             </div>
           );
@@ -234,7 +248,7 @@ const LeaveDetails = () => {
   if (loading) {
     return (
       <div className="content py-5 text-center">
-        <div className="spinner-border text-primary" role="status"></div>
+        <Spinner animation="border" variant="primary" role="status" />
         <p className="mt-2 text-muted">Loading leave details...</p>
       </div>
     );
@@ -247,9 +261,9 @@ const LeaveDetails = () => {
           title="Leave Record Not Found"
           message="The requested leave record could not be found."
           action={
-            <Link to="/admin/leaves" className="btn btn-primary mt-3">
+            <Button as={Link} to="/admin/leaves" variant="primary" className="mt-3">
               Back to Applied Leaves
-            </Link>
+            </Button>
           }
         />
       </div>
@@ -262,84 +276,80 @@ const LeaveDetails = () => {
       : `${SERVER_BASE_URL}/${leave.document.replace(/^\//, '')}`
     : null;
 
-  const isFemale = leave.gender === 'Female' || leave.gender === 2 || leave.gender === '2';
-  const defaultAvatar = isFemale ? femaleUserDefault : maleUserDefault;
-  const avatarUrl = resolveImageUrl(leave.person_picture, defaultAvatar);
   const effectiveStatus = Number(leave.leave_status ?? leave.status);
+  const availableApprovalQuota = leave.remaining_approval_quota ?? leave.remaining_quota ?? 0;
 
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Leave Application Details</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/leaves">Applied Leaves</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Review Application
-              </li>
-            </ol>
-          </nav>
-        </div>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Leave Application Details</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/leaves' }}>
+              Applied Leaves
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Review Application</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
 
-        <div className="d-flex align-items-center flex-wrap gap-2">
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
           {effectiveStatus !== 2 && (
-            <button
+            <Button
               type="button"
-              className="btn btn-success d-inline-flex align-items-center"
+              variant="success"
+              className="d-inline-flex align-items-center"
               disabled={processing}
               onClick={() => handleOverallStatusChange(2)}
             >
               <i className="ti ti-circle-check me-1"></i>
               {datesList.length > 1 ? 'Approve All Dates' : 'Approve Leave'}
-            </button>
+            </Button>
           )}
           {effectiveStatus !== 3 && (
-            <button
+            <Button
               type="button"
-              className="btn btn-danger d-inline-flex align-items-center"
+              variant="danger"
+              className="d-inline-flex align-items-center"
               disabled={processing}
               onClick={() => handleOverallStatusChange(3)}
             >
               <i className="ti ti-circle-x me-1"></i>
               {datesList.length > 1 ? 'Reject All Dates' : 'Reject Leave'}
-            </button>
+            </Button>
           )}
-          <Link to="/admin/leaves" className="btn btn-light border d-inline-flex align-items-center">
+          <Button
+            as={Link}
+            to="/admin/leaves"
+            variant="outline-secondary"
+            className="d-inline-flex align-items-center"
+          >
             <i className="ti ti-arrow-left me-1"></i>Back to List
-          </Link>
-        </div>
-      </div>
+          </Button>
+        </Col>
+      </Row>
 
       {/* Applicant Summary Card */}
-      <div className="card border shadow-2xs mb-4">
-        <div className="card-body p-4">
+      <Card className="shadow-sm mb-4">
+        <Card.Body className="p-4">
           <div className="d-flex align-items-center justify-content-between flex-wrap gap-3 pb-3 mb-3 border-bottom">
             <div className="d-flex align-items-center gap-3">
-              <img
-                src={avatarUrl}
-                alt=""
-                className="rounded-circle border"
-                style={{ width: '52px', height: '52px', objectFit: 'cover' }}
-                onError={(e) => {
-                  e.target.onerror = null;
-                  e.target.src = defaultAvatar;
-                }}
-              />
+              <Avatar src={leave.person_picture} name={leave.person_name} size={52} />
               <div>
                 <h5 className="mb-1 fw-bold text-dark">{leave.person_name || '—'}</h5>
                 <div className="d-flex align-items-center gap-2 flex-wrap">
-                  <span className="badge bg-light text-dark border">
+                  <Badge bg="light" text="dark" className="border">
                     {leave.role_label ||
-                      (Number(leave.role) === 2 ? 'Teacher' : Number(leave.role) === 3 ? 'Driver' : 'Staff')}
-                  </span>
-                  <span className="text-muted fs-12">
+                      (Number(leave.role) === 2
+                        ? 'Teacher'
+                        : Number(leave.role) === 3
+                        ? 'Driver'
+                        : 'Staff')}
+                  </Badge>
+                  <span className="text-muted small">
                     Applied on {formatLocalDate(leave.created_date || leave.created_at)}
                   </span>
                 </div>
@@ -348,112 +358,145 @@ const LeaveDetails = () => {
 
             <div>
               {effectiveStatus === 2 ? (
-                <span className="badge badge-soft-success fs-13 px-3 py-2 d-inline-flex align-items-center">
+                <Badge
+                  bg="success-subtle"
+                  text="success-emphasis"
+                  className="border border-success-subtle fs-6 px-3 py-2 d-inline-flex align-items-center"
+                >
                   <i className="ti ti-circle-check me-1"></i>Approved
-                </span>
+                </Badge>
               ) : effectiveStatus === 3 ? (
-                <span className="badge badge-soft-danger fs-13 px-3 py-2 d-inline-flex align-items-center">
+                <Badge
+                  bg="danger-subtle"
+                  text="danger-emphasis"
+                  className="border border-danger-subtle fs-6 px-3 py-2 d-inline-flex align-items-center"
+                >
                   <i className="ti ti-circle-x me-1"></i>Rejected
-                </span>
+                </Badge>
               ) : (
-                <span className="badge badge-soft-warning fs-13 px-3 py-2 d-inline-flex align-items-center">
+                <Badge
+                  bg="warning-subtle"
+                  text="warning-emphasis"
+                  className="border border-warning-subtle fs-6 px-3 py-2 d-inline-flex align-items-center"
+                >
                   <i className="ti ti-clock me-1"></i>Pending Review
-                </span>
+                </Badge>
               )}
             </div>
           </div>
 
-          <div className="row g-3">
-            <div className="col-md-4">
-              <span className="text-muted fs-12 d-block mb-1">Leave Type & Category</span>
-              <div className="d-flex align-items-center gap-2">
-                <span className="fw-semibold text-dark fs-14">{leave.leave_name || '—'}</span>
+          <Row className="g-3">
+            <Col md={4}>
+              <span className="text-muted small d-block mb-1">Leave Type &amp; Category</span>
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <span className="fw-semibold text-dark">{leave.leave_name || '—'}</span>
                 {Number(leave.is_paid) === 0 ? (
-                  <span className="badge bg-warning-transparent text-warning border border-warning fs-11">
+                  <Badge
+                    bg="warning-subtle"
+                    text="warning-emphasis"
+                    className="border border-warning-subtle"
+                  >
                     Non-Paid
-                  </span>
+                  </Badge>
                 ) : (
-                  <span className="badge bg-success-transparent text-success border border-success fs-11">
+                  <Badge
+                    bg="success-subtle"
+                    text="success-emphasis"
+                    className="border border-success-subtle"
+                  >
                     Paid
-                  </span>
+                  </Badge>
                 )}
               </div>
-            </div>
+            </Col>
 
-            <div className="col-md-4">
-              <span className="text-muted fs-12 d-block mb-1">Duration</span>
-              <span className="fw-semibold text-dark fs-14">
+            <Col md={4}>
+              <span className="text-muted small d-block mb-1">Duration</span>
+              <span className="fw-semibold text-dark">
                 {leave.duration_label ||
                   (Number(leave.duration) === 1
                     ? 'Full Day'
                     : Number(leave.duration) === 2
                     ? 'Half Day'
                     : 'Multiple')}
-                {datesList.length > 0 ? ` (${datesList.length} ${datesList.length === 1 ? 'Day' : 'Days'})` : ''}
+                {datesList.length > 0
+                  ? ` (${datesList.length} ${datesList.length === 1 ? 'Day' : 'Days'})`
+                  : ''}
               </span>
-            </div>
+            </Col>
 
-            <div className="col-md-4">
-              <span className="text-muted fs-12 d-block mb-1">Supporting Document</span>
+            <Col md={4}>
+              <span className="text-muted small d-block mb-1">Supporting Document</span>
               {documentUrl ? (
-                <a
+                <Button
+                  as="a"
                   href={documentUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn btn-outline-primary btn-sm d-inline-flex align-items-center"
+                  variant="outline-primary"
+                  size="sm"
+                  className="d-inline-flex align-items-center"
                 >
                   <i className="ti ti-file-download me-1"></i>View / Download Document
-                </a>
+                </Button>
               ) : (
-                <span className="text-muted fs-13">No document attached</span>
+                <span className="text-muted small">No document attached</span>
               )}
-            </div>
+            </Col>
 
-            <div className="col-md-12">
-              <span className="text-muted fs-12 d-block mb-1">Leave Balance & Quota</span>
+            <Col xs={12}>
+              <span className="text-muted small d-block mb-1">Leave Balance &amp; Quota</span>
               <div className="d-flex align-items-center flex-wrap gap-2">
-                <span className="badge bg-light text-dark border px-2.5 py-1.5">
+                <Badge bg="light" text="dark" className="border px-2 py-2 fw-normal">
                   Allowed Quota: <strong>{leave.total_quota ?? 0}</strong> Days
-                </span>
-                <span className="badge bg-light text-success border border-success px-2.5 py-1.5">
-                  Approved: <strong>{leave.approved_days ?? 0}</strong> Days
-                </span>
-                {Number(leave.pending_days || 0) > 0 && (
-                  <span className="badge bg-light text-warning border border-warning px-2.5 py-1.5">
-                    Pending: <strong>{leave.pending_days}</strong> Days
-                  </span>
-                )}
-                <span
-                  className={`badge px-2.5 py-1.5 ${
-                    (leave.remaining_approval_quota ?? leave.remaining_quota ?? 0) > 0
-                      ? 'bg-light text-primary border border-primary'
-                      : 'bg-light text-danger border border-danger'
-                  }`}
+                </Badge>
+                <Badge
+                  bg="success-subtle"
+                  text="success-emphasis"
+                  className="border border-success-subtle px-2 py-2 fw-normal"
                 >
-                  Available for Approval: <strong>{leave.remaining_approval_quota ?? leave.remaining_quota ?? 0}</strong> Days
-                </span>
+                  Approved: <strong>{leave.approved_days ?? 0}</strong> Days
+                </Badge>
+                {Number(leave.pending_days || 0) > 0 && (
+                  <Badge
+                    bg="warning-subtle"
+                    text="warning-emphasis"
+                    className="border border-warning-subtle px-2 py-2 fw-normal"
+                  >
+                    Pending: <strong>{leave.pending_days}</strong> Days
+                  </Badge>
+                )}
+                <Badge
+                  bg={availableApprovalQuota > 0 ? 'primary-subtle' : 'danger-subtle'}
+                  text={availableApprovalQuota > 0 ? 'primary-emphasis' : 'danger-emphasis'}
+                  className={`border ${
+                    availableApprovalQuota > 0 ? 'border-primary-subtle' : 'border-danger-subtle'
+                  } px-2 py-2 fw-normal`}
+                >
+                  Available for Approval: <strong>{availableApprovalQuota}</strong> Days
+                </Badge>
               </div>
-            </div>
+            </Col>
 
-            <div className="col-md-12">
-              <span className="text-muted fs-12 d-block mb-1">Reason for Absence</span>
-              <div className="p-3 bg-light rounded border text-dark fs-13">
+            <Col xs={12}>
+              <span className="text-muted small d-block mb-1">Reason for Absence</span>
+              <div className="p-3 bg-light rounded border text-dark">
                 {leave.leave_reason || 'No reason provided.'}
               </div>
-            </div>
-          </div>
+            </Col>
+          </Row>
 
           {leave.is_quota_exceeded && (
-            <div className="alert alert-warning d-flex align-items-center mb-0 mt-3" role="alert">
+            <Alert variant="warning" className="d-flex align-items-center mb-0 mt-3">
               <i className="ti ti-alert-triangle fs-4 me-2 text-warning"></i>
               <div>
-                <strong>Quota Limit Reached:</strong> This applicant has reached their maximum quota of{' '}
-                {leave.total_quota} approved day(s) for {leave.leave_name || 'this leave type'}.
+                <strong>Quota Limit Reached:</strong> This applicant has reached their maximum quota
+                of {leave.total_quota} approved day(s) for {leave.leave_name || 'this leave type'}.
               </div>
-            </div>
+            </Alert>
           )}
-        </div>
-      </div>
+        </Card.Body>
+      </Card>
 
       {/* Requested Leave Dates DataTable */}
       <DataTable

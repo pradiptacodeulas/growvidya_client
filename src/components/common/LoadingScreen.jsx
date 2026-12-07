@@ -1,9 +1,9 @@
-import React from 'react';
+import { Spinner } from 'react-bootstrap';
 import logoDark from '../../assets/logo_dark.png';
 
 const LoadingScreen = ({ message = 'Loading, please wait...' }) => {
   return (
-    <div className="main-wrapper bg-light min-vh-100 d-flex flex-column justify-content-center align-items-center py-4">
+    <div className="bg-light min-vh-100 d-flex flex-column justify-content-center align-items-center py-4">
       <div className="text-center">
         <div className="mb-3">
           <img
@@ -18,15 +18,16 @@ const LoadingScreen = ({ message = 'Loading, please wait...' }) => {
           />
         </div>
         <div className="d-flex justify-content-center align-items-center my-3">
-          <div
-            className="spinner-border text-primary"
+          <Spinner
+            animation="border"
+            variant="primary"
             role="status"
-            style={{ width: '2.5rem', height: '2.5rem', borderWidth: '0.25em' }}
+            style={{ width: '2.5rem', height: '2.5rem' }}
           >
             <span className="visually-hidden">Loading...</span>
-          </div>
+          </Spinner>
         </div>
-        <p className="text-muted fs-14 fw-medium mb-0">{message}</p>
+        <p className="text-muted small fw-medium mb-0">{message}</p>
       </div>
     </div>
   );

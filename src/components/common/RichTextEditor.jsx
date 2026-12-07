@@ -1,4 +1,5 @@
-import React, { useRef, useEffect } from 'react';
+import { useRef, useEffect } from 'react';
+import { Button, Form } from 'react-bootstrap';
 import { promptInput } from '../../utils/confirmModal';
 
 const RichTextEditor = ({ value, onChange, placeholder = 'Write details here...' }) => {
@@ -37,11 +38,7 @@ const RichTextEditor = ({ value, onChange, placeholder = 'Write details here...'
   };
 
   const handleFormatBlock = (tag) => {
-    if (tag === 'p') {
-      exec('formatBlock', '<p>');
-    } else {
-      exec('formatBlock', `<${tag}>`);
-    }
+    exec('formatBlock', tag === 'p' ? '<p>' : `<${tag}>`);
   };
 
   const handleInsertLink = async () => {
@@ -77,158 +74,83 @@ const RichTextEditor = ({ value, onChange, placeholder = 'Write details here...'
   };
 
   return (
-    <div
-      className="ck ck-reset ck-editor ck-rounded-corners border rounded"
-      style={{ borderColor: '#d1d5db', background: '#ffffff', overflow: 'hidden' }}
-    >
-      {/* Toolbar */}
-      <div
-        className="d-flex align-items-center flex-wrap gap-1 p-2 border-bottom bg-light"
-        style={{ borderBottomColor: '#e5e7eb' }}
-      >
-        {/* Undo / Redo */}
-        <button
-          type="button"
-          className="btn btn-sm btn-light border bg-white px-2 py-1"
-          onClick={() => exec('undo')}
-          title="Undo (Ctrl+Z)"
-        >
-          <i className="ti ti-arrow-back-up fs-15 text-dark"></i>
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-light border bg-white px-2 py-1"
-          onClick={() => exec('redo')}
-          title="Redo (Ctrl+Y)"
-        >
-          <i className="ti ti-arrow-forward-up fs-15 text-dark"></i>
-        </button>
+    <div className="border rounded bg-white overflow-hidden">
+      <div className="d-flex align-items-center flex-wrap gap-1 p-2 border-bottom bg-light">
+        <Button size="sm" variant="outline-secondary" type="button" onClick={() => exec('undo')} title="Undo (Ctrl+Z)">
+          <i className="ti ti-arrow-back-up"></i>
+        </Button>
+        <Button size="sm" variant="outline-secondary" type="button" onClick={() => exec('redo')} title="Redo (Ctrl+Y)">
+          <i className="ti ti-arrow-forward-up"></i>
+        </Button>
 
-        <div className="vr mx-1 my-1"></div>
+        <div className="vr mx-1"></div>
 
-        {/* Heading Dropdown */}
-        <select
-          className="form-select form-select-sm"
-          style={{ width: '130px', height: '31px', fontSize: '13px' }}
+        <Form.Select
+          size="sm"
+          style={{ width: '130px' }}
           onChange={(e) => handleFormatBlock(e.target.value)}
           defaultValue="p"
+          aria-label="Text format"
         >
           <option value="p">Paragraph</option>
           <option value="h3">Heading 1</option>
           <option value="h4">Heading 2</option>
           <option value="h5">Heading 3</option>
-        </select>
+        </Form.Select>
 
-        <div className="vr mx-1 my-1"></div>
+        <div className="vr mx-1"></div>
 
-        {/* Formatting Buttons */}
-        <button
-          type="button"
-          className="btn btn-sm btn-light border bg-white px-2 py-1"
-          onClick={() => exec('bold')}
-          title="Bold (Ctrl+B)"
-        >
-          <i className="ti ti-bold fs-15 text-dark"></i>
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-light border bg-white px-2 py-1"
-          onClick={() => exec('italic')}
-          title="Italic (Ctrl+I)"
-        >
-          <i className="ti ti-italic fs-15 text-dark"></i>
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-light border bg-white px-2 py-1"
-          onClick={() => exec('underline')}
-          title="Underline (Ctrl+U)"
-        >
-          <i className="ti ti-underline fs-15 text-dark"></i>
-        </button>
+        <Button size="sm" variant="outline-secondary" type="button" onClick={() => exec('bold')} title="Bold (Ctrl+B)">
+          <i className="ti ti-bold"></i>
+        </Button>
+        <Button size="sm" variant="outline-secondary" type="button" onClick={() => exec('italic')} title="Italic (Ctrl+I)">
+          <i className="ti ti-italic"></i>
+        </Button>
+        <Button size="sm" variant="outline-secondary" type="button" onClick={() => exec('underline')} title="Underline (Ctrl+U)">
+          <i className="ti ti-underline"></i>
+        </Button>
 
-        <div className="vr mx-1 my-1"></div>
+        <div className="vr mx-1"></div>
 
-        {/* Link & Table & Blockquote */}
-        <button
-          type="button"
-          className="btn btn-sm btn-light border bg-white px-2 py-1"
-          onClick={handleInsertLink}
-          title="Insert Link"
-        >
-          <i className="ti ti-link fs-15 text-dark"></i>
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-light border bg-white px-2 py-1"
-          onClick={handleInsertTable}
-          title="Insert Table"
-        >
-          <i className="ti ti-table fs-15 text-dark"></i>
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-light border bg-white px-2 py-1"
-          onClick={() => exec('formatBlock', '<blockquote>')}
-          title="Blockquote"
-        >
-          <i className="ti ti-quote fs-15 text-dark"></i>
-        </button>
+        <Button size="sm" variant="outline-secondary" type="button" onClick={handleInsertLink} title="Insert Link">
+          <i className="ti ti-link"></i>
+        </Button>
+        <Button size="sm" variant="outline-secondary" type="button" onClick={handleInsertTable} title="Insert Table">
+          <i className="ti ti-table"></i>
+        </Button>
+        <Button size="sm" variant="outline-secondary" type="button" onClick={() => exec('formatBlock', '<blockquote>')} title="Blockquote">
+          <i className="ti ti-quote"></i>
+        </Button>
 
-        <div className="vr mx-1 my-1"></div>
+        <div className="vr mx-1"></div>
 
-        {/* Lists */}
-        <button
-          type="button"
-          className="btn btn-sm btn-light border bg-white px-2 py-1"
-          onClick={() => exec('insertUnorderedList')}
-          title="Bulleted List"
-        >
-          <i className="ti ti-list fs-15 text-dark"></i>
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-light border bg-white px-2 py-1"
-          onClick={() => exec('insertOrderedList')}
-          title="Numbered List"
-        >
-          <i className="ti ti-list-numbers fs-15 text-dark"></i>
-        </button>
+        <Button size="sm" variant="outline-secondary" type="button" onClick={() => exec('insertUnorderedList')} title="Bulleted List">
+          <i className="ti ti-list"></i>
+        </Button>
+        <Button size="sm" variant="outline-secondary" type="button" onClick={() => exec('insertOrderedList')} title="Numbered List">
+          <i className="ti ti-list-numbers"></i>
+        </Button>
 
-        <div className="vr mx-1 my-1"></div>
+        <div className="vr mx-1"></div>
 
-        {/* Indentation */}
-        <button
-          type="button"
-          className="btn btn-sm btn-light border bg-white px-2 py-1"
-          onClick={() => exec('outdent')}
-          title="Decrease Indent"
-        >
-          <i className="ti ti-indent-decrease fs-15 text-dark"></i>
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-light border bg-white px-2 py-1"
-          onClick={() => exec('indent')}
-          title="Increase Indent"
-        >
-          <i className="ti ti-indent-increase fs-15 text-dark"></i>
-        </button>
+        <Button size="sm" variant="outline-secondary" type="button" onClick={() => exec('outdent')} title="Decrease Indent">
+          <i className="ti ti-indent-decrease"></i>
+        </Button>
+        <Button size="sm" variant="outline-secondary" type="button" onClick={() => exec('indent')} title="Increase Indent">
+          <i className="ti ti-indent-increase"></i>
+        </Button>
       </div>
 
-      {/* Editable Area */}
       <div
         ref={editorRef}
         contentEditable
         onInput={handleInput}
         onPaste={handlePaste}
-        className="p-3 text-dark"
+        className="p-3"
         style={{
           minHeight: '200px',
           outline: 'none',
-          fontSize: '14px',
           lineHeight: '1.6',
-          color: '#000000',
         }}
         data-placeholder={placeholder}
       />

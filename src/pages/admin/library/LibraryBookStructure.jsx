@@ -2229,7 +2229,6 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
                             <Form.Check
                               type="switch"
                               id={`gov-${sw.key}`}
-                              className="form-check-md"
                               label={sw.label}
                               checked={Number(settings[sw.key]) === 1}
                               disabled={!canEditSettings || savingSettings}
@@ -2768,7 +2767,6 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
                 <Form.Check
                   type="switch"
                   id="polAllowSelfRenewal"
-                  className="form-check-md"
                   label="Allow members to self-renew active loans from their portal"
                   checked={polForm.allow_self_renewal}
                   disabled={savingPol}

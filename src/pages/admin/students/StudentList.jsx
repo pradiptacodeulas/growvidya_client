@@ -1,8 +1,21 @@
 import { getServerBaseUrl, resolveImageUrl } from '../../../utils/url.util';
 import { confirmAction } from '../../../utils/confirmModal';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Modal,
+  Row,
+  Spinner,
+  Stack,
+} from 'react-bootstrap';
 import apiClient from '../../../api/axios.config';
 import {
   downloadStudentTemplateApi,
@@ -11,8 +24,10 @@ import {
 } from '../../../api/adminStudent.api';
 import maleUser from '../../../assets/male-user.png';
 import femaleUser from '../../../assets/female-user.png';
+import AppSelect from '../../../components/common/AppSelect';
 import Avatar from '../../../components/common/Avatar';
 import TableActionMenu from '../../../components/common/TableActionMenu';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import NoData from '../../../components/common/NoData';
 import { encodeParam } from '../../../utils/idHelper';
 
@@ -36,6 +51,7 @@ const StudentList = () => {
   const [classList, setClassList] = useState([]);
   const [sectionList, setSectionList] = useState([]);
   const [filteredSections, setFilteredSections] = useState([]);
+  const [loadingSections, setLoadingSections] = useState(false);
 
   // Active Dropdown for Cards
   const [activeDropdown, setActiveDropdown] = useState(null);
@@ -148,6 +164,7 @@ const StudentList = () => {
     setSectionId('');
     if (selectedClassId) {
       try {
+        setLoadingSections(true);
         const res = await apiClient.get('/admin/academics/sections', {
           params: { classId: selectedClassId },
         });
@@ -156,6 +173,8 @@ const StudentList = () => {
       } catch (err) {
         console.error('Failed to fetch sections for selected class:', err);
         setFilteredSections([]);
+      } finally {
+        setLoadingSections(false);
       }
     } else {
       setFilteredSections([]);
@@ -360,222 +379,264 @@ const StudentList = () => {
     }
   };
 
+  const academicYearOptions = useMemo(
+    () =>
+      academicYearList.map((y) => ({
+        value: String(y.id),
+        label: y.academic_year || y.name,
+      })),
+    [academicYearList]
+  );
+
+  const classOptions = useMemo(
+    () =>
+      classList.map((c) => ({
+        value: String(c.id),
+        label: c.class_name,
+      })),
+    [classList]
+  );
+
+  const sectionOptions = useMemo(
+    () =>
+      filteredSections.map((s) => ({
+        value: String(s.id),
+        label: s.section_name,
+      })),
+    [filteredSections]
+  );
+
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Students</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">Ward</li>
-              <li className="breadcrumb-item active" aria-current="page">Students</li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <div className="mb-2">
-            <Link
-              to="/admin/students/promote"
-              className="btn btn-outline-success bg-white d-flex align-items-center fw-semibold"
-            >
-              <i className="ti ti-arrows-up-right me-2"></i>Promote Students
-            </Link>
-          </div>
-          <div className="mb-2">
-            <Link
-              to="/admin/students/activities"
-              className="btn btn-outline-primary bg-white d-flex align-items-center fw-semibold"
-            >
-              <i className="ti ti-activity-heartbeat me-2"></i>Student Activities
-            </Link>
-          </div>
-          <div className="mb-2">
-            <button
-              type="button"
-              className="btn btn-light fw-medium d-inline-flex align-items-center"
-              onClick={handleOpenImportModal}
-            >
-              <i className="ti ti-file-import me-2"></i>Import
-            </button>
-          </div>
-          <div className="mb-2">
-            <button
-              className="btn btn-primary d-flex align-items-center"
-              onClick={() => navigate('/admin/students/add')}
-            >
-              <i className="ti ti-square-rounded-plus me-2"></i>Add Student
-            </button>
-          </div>
-        </div>
-      </div>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Students</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs="span">Ward</Breadcrumb.Item>
+            <Breadcrumb.Item active>Students</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+          <Button
+            as={Link}
+            to="/admin/students/promote"
+            variant="outline-success"
+            className="bg-white d-inline-flex align-items-center fw-semibold"
+          >
+            <i className="ti ti-arrows-up-right me-2"></i>Promote Students
+          </Button>
+          <Button
+            as={Link}
+            to="/admin/students/activities"
+            variant="outline-primary"
+            className="bg-white d-inline-flex align-items-center fw-semibold"
+          >
+            <i className="ti ti-activity-heartbeat me-2"></i>Student Activities
+          </Button>
+          <Button
+            type="button"
+            variant="outline-secondary"
+            className="bg-white fw-medium d-inline-flex align-items-center"
+            onClick={handleOpenImportModal}
+          >
+            <i className="ti ti-file-import me-2"></i>Import
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            className="d-inline-flex align-items-center"
+            onClick={() => navigate('/admin/students/add')}
+          >
+            <i className="ti ti-square-rounded-plus me-2"></i>Add Student
+          </Button>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
       {/* Filter */}
-      <div className="bg-white p-3 border rounded-1 d-flex align-items-center justify-content-between flex-wrap mb-4 pb-0">
-        <form onSubmit={handleSearchSubmit} className="row w-100">
-          <div className="col-md-2 col-sm-6">
-            <div className="mb-3">
-              <label className="form-label fw-semibold">Search</label>
-              <div className="input-group">
-                <span className="input-group-text bg-white border-end-0">
-                  <i className="ti ti-search text-muted"></i>
-                </span>
-                <input
-                  type="text"
-                  name="name"
-                  className="form-control border-start-0 ps-0"
-                  placeholder="Search by Full Name, ID, Phone..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-                {search && (
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary border-start-0"
-                    onClick={() => setSearch('')}
-                    title="Clear search"
+      <Card className="shadow-sm mb-4 ">
+        <Card.Body>
+          <Form onSubmit={handleSearchSubmit}>
+            <Row className="g-3 align-items-end">
+              <Col xs={12} md={6} lg={4}>
+                <Form.Group controlId="student-filter-search">
+                  <Form.Label className="fw-semibold">Search</Form.Label>
+                  <InputGroup>
+                    <InputGroup.Text className="bg-white border-end-0">
+                      <i className="ti ti-search text-muted"></i>
+                    </InputGroup.Text>
+                    <Form.Control
+                      type="text"
+                      name="name"
+                      className="border-start-0 ps-0"
+                      placeholder="Search by Full Name, ID, Phone..."
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                    {search && (
+                      <Button
+                        type="button"
+                        variant="outline-secondary"
+                        className="border-start-0"
+                        onClick={() => setSearch('')}
+                        title="Clear search"
+                      >
+                        <i className="ti ti-x"></i>
+                      </Button>
+                    )}
+                  </InputGroup>
+                </Form.Group>
+              </Col>
+
+              <Col xs={12} sm={6} md={6} lg={4}>
+                <Form.Group controlId="academic_year">
+                  <Form.Label className="fw-semibold">Academic Year</Form.Label>
+                  <AppSelect
+                    inputId="academic_year"
+                    name="academic_year"
+                    options={academicYearOptions}
+                    value={
+                      academicYearOptions.find((opt) => String(opt.value) === String(academicYear)) ||
+                      null
+                    }
+                    onChange={(opt) => setAcademicYear(opt ? opt.value : '')}
+                    placeholder="All Academic Years"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col xs={12} sm={6} md={4} lg={4}>
+                <Form.Group controlId="class">
+                  <Form.Label className="fw-semibold">Class</Form.Label>
+                  <AppSelect
+                    inputId="class"
+                    name="class"
+                    options={classOptions}
+                    value={
+                      classOptions.find((opt) => String(opt.value) === String(classId)) || null
+                    }
+                    onChange={(opt) => handleClassChange(opt ? opt.value : '')}
+                    placeholder="All Classes"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col xs={12} sm={6} md={4} lg={4}>
+                <Form.Group controlId="section">
+                  <Form.Label className="fw-semibold">Section</Form.Label>
+                  <AppSelect
+                    inputId="section"
+                    name="section"
+                    options={sectionOptions}
+                    value={
+                      sectionOptions.find((opt) => String(opt.value) === String(sectionId)) || null
+                    }
+                    onChange={(opt) => setSectionId(opt ? opt.value : '')}
+                    placeholder="All Sections"
+                    isDisabled={!classId}
+                    isLoading={loadingSections}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col xs={12} sm={6} md={4} lg={3}>
+                <Form.Group controlId="student-filter-status">
+                  <Form.Label className="fw-semibold">Status</Form.Label>
+                  <Form.Select
+                    name="status"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
                   >
-                    <i className="ti ti-x"></i>
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-          <div className="col-md-2 col-sm-6">
-            <div className="mb-3">
-              <label className="form-label fw-semibold">Academic Year</label>
-              <select
-                className="form-select"
-                name="academic_year"
-                id="academic_year"
-                value={academicYear}
-                onChange={(e) => setAcademicYear(e.target.value)}
-              >
-                <option value="">All Academic Years</option>
-                {academicYearList.map((y) => (
-                  <option key={y.id} value={y.id}>
-                    {y.academic_year || y.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="col-md-2 col-sm-6">
-            <div className="mb-3">
-              <label className="form-label fw-semibold">Class</label>
-              <select
-                className="form-select"
-                name="class"
-                id="class"
-                value={classId}
-                onChange={(e) => handleClassChange(e.target.value)}
-              >
-                <option value="">All Classes</option>
-                {classList.map((c) => (
-                  <option key={c.id} value={c.id}>{c.class_name}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="col-md-2 col-sm-6">
-            <div className="mb-3">
-              <label className="form-label fw-semibold">Section</label>
-              <select
-                className="form-select"
-                name="section"
-                id="section"
-                value={sectionId}
-                onChange={(e) => setSectionId(e.target.value)}
-              >
-                <option value="">All Sections</option>
-                {filteredSections.map((s) => (
-                  <option key={s.id} value={s.id}>{s.section_name}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="col-md-1 col-sm-6">
-            <div className="mb-3">
-              <label className="form-label fw-semibold">Status</label>
-              <select
-                className="form-select"
-                name="status"
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-              >
-                <option value="">All</option>
-                <option value="1">Active</option>
-                <option value="2">Inactive</option>
-              </select>
-            </div>
-          </div>
-          <div className="col-md-2 col-sm-6">
-            <div className="mb-3">
-              <label className="form-label fw-semibold">Admission Date</label>
-              <input
-                type="date"
-                name="date"
-                id="date"
-                className="form-control"
-                value={admissionDate}
-                onChange={(e) => setAdmissionDate(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="col-md-1 col-sm-6 d-flex align-items-center mb-3">
-            <button
-              type="button"
-              className="btn btn-outline-secondary w-100"
-              onClick={handleResetFilters}
-              title="Reset all filters"
-            >
-              <i className="ti ti-rotate-clockwise"></i>
-            </button>
-          </div>
-        </form>
-      </div>
+                    <option value="">All</option>
+                    <option value="1">Active</option>
+                    <option value="2">Inactive</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+
+              <Col xs={12} sm={6} md={6} lg={3}>
+                <Form.Group controlId="date">
+                  <Form.Label className="fw-semibold">Admission Date</Form.Label>
+                  <Form.Control
+                    type="date"
+                    name="date"
+                    value={admissionDate}
+                    onChange={(e) => setAdmissionDate(e.target.value)}
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col xs={12} sm={6} md={6} lg={2}>
+                <Button
+                  type="button"
+                  variant="outline-secondary"
+                  className="w-100 d-inline-flex align-items-center justify-content-center"
+                  onClick={handleResetFilters}
+                  title="Reset all filters"
+                >
+                  <i className="ti ti-rotate-clockwise me-1"></i>Reset
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
       {/* /Filter */}
 
       {/* Student Cards Grid */}
-      <div className="row" id="studentCardDiv">
+      <Row className="g-3" id="studentCardDiv">
         {loading ? (
-          <div className="col-12 text-center py-5">
-            <div className="spinner-border text-primary" role="status">
+          <Col xs={12} className="text-center py-5">
+            <Spinner animation="border" variant="primary" role="status">
               <span className="visually-hidden">Loading students...</span>
-            </div>
-          </div>
+            </Spinner>
+          </Col>
         ) : students.length === 0 ? (
-          <div className="col-12">
+          <Col xs={12}>
             <NoData
               title="No Students Found"
               message="No student records found matching your filters."
               imageHeight={120}
               py={4}
             />
-          </div>
+          </Col>
         ) : (
           students.map((student) => (
-            <div className="col-xxl-3 col-xl-4 col-md-6 d-flex" key={student.id}>
+            <Col xxl={3} xl={4} md={6} className="d-flex" key={student.id}>
               <input type="hidden" name="student" className="studentId" value={student.id} />
-              <div className="card flex-fill">
-                <div className="card-header d-flex align-items-center justify-content-between">
-                  <Link to={`/admin/students/${encodeParam(student.id)}`} className="link-primary fw-semibold">
+              <Card className="shadow-sm flex-fill">
+                <Card.Header className="bg-white d-flex align-items-center justify-content-between">
+                  <Link
+                    to={`/admin/students/${encodeParam(student.id)}`}
+                    className="link-primary fw-semibold text-decoration-none"
+                  >
                     {student.admission_number}
                   </Link>
-                  <div className="d-flex align-items-center gap-2">
-                    <span
-                      className={`badge ${
-                        Number(student.status) === 1 ? 'badge-soft-success' : 'badge-soft-danger'
+                  <Stack direction="horizontal" gap={2}>
+                    <Badge
+                      bg={Number(student.status) === 1 ? 'success-subtle' : 'danger-subtle'}
+                      text={Number(student.status) === 1 ? 'success' : 'danger'}
+                      className={`border ${
+                        Number(student.status) === 1
+                          ? 'border-success-subtle'
+                          : 'border-danger-subtle'
                       } d-inline-flex align-items-center`}
                     >
-                      <i className="ti ti-circle-filled fs-5 me-1"></i>
+                      <i
+                        className="ti ti-circle-filled me-1"
+                        style={{ fontSize: '0.45rem' }}
+                      ></i>
                       {Number(student.status) === 1 ? 'Active' : 'Inactive'}
-                    </span>
+                    </Badge>
                     <TableActionMenu
+                      inline={false}
                       items={[
                         {
                           label: 'Edit',
@@ -590,31 +651,35 @@ const StudentList = () => {
                         },
                       ]}
                     />
-                  </div>
-                </div>
-                <div className="card-body">
-                  <div className="bg-light-300 rounded-2 p-3 mb-3">
+                  </Stack>
+                </Card.Header>
+                <Card.Body>
+                  <div className="bg-light border rounded-2 p-3 mb-3">
                     <div className="d-flex align-items-center">
                       <Avatar
                         src={student.picture}
                         name={student.full_name}
                         size={45}
                         rounded={true}
-                        className="me-2 flex-shrink-0"
+                        className="me-2 shrink-0"
                       />
-                      <div className="ms-2">
-                        <h5 className="mb-0 fs-15 font-weight-bold">
-                          <Link to={`/admin/students/${encodeParam(student.id)}`} className="text-dark">
+                      <div className="ms-2 overflow-hidden">
+                        <h5 className="mb-0 fs-6 fw-bold text-truncate">
+                          <Link
+                            to={`/admin/students/${encodeParam(student.id)}`}
+                            className="text-dark text-decoration-none"
+                          >
                             {student.full_name}
                           </Link>
                         </h5>
-                        <p className="text-muted mb-0 fs-13">
-                          {student.class_name || 'N/A'}{student.section_name ? `, ${student.section_name}` : ''}
+                        <p className="text-muted mb-0 small text-truncate">
+                          {student.class_name || 'N/A'}
+                          {student.section_name ? `, ${student.section_name}` : ''}
                         </p>
                       </div>
                     </div>
                   </div>
-                  <div className="d-flex align-items-center justify-content-between gx-2 fs-13">
+                  <div className="d-flex align-items-center justify-content-between gap-2 small">
                     <div>
                       <p className="mb-0 text-muted">Roll No</p>
                       <p className="text-dark fw-medium mb-0">{student.roll_number || 'N/A'}</p>
@@ -625,14 +690,16 @@ const StudentList = () => {
                     </div>
                     <div>
                       <p className="mb-0 text-muted">Joined On</p>
-                      <p className="text-dark fw-medium mb-0">{formatDate(student.admission_date)}</p>
+                      <p className="text-dark fw-medium mb-0">
+                        {formatDate(student.admission_date)}
+                      </p>
                     </div>
                   </div>
-                </div>
-                <div className="card-footer d-flex align-items-center justify-content-between">
+                </Card.Body>
+                <Card.Footer className="bg-white d-flex align-items-center justify-content-between">
                   {student.branch_name ? (
                     <span
-                      className="text-muted fs-12 text-truncate me-2 d-inline-flex align-items-center"
+                      className="text-muted small text-truncate me-2 d-inline-flex align-items-center"
                       title={`Campus: ${student.branch_name}`}
                       style={{ maxWidth: '160px' }}
                     >
@@ -642,325 +709,330 @@ const StudentList = () => {
                   ) : (
                     <span></span>
                   )}
-                  <Link
+                  <Button
+                    as={Link}
                     to={`/admin/students/${encodeParam(student.id)}`}
-                    className="btn btn-outline-success btn-sm fw-semibold flex-shrink-0"
+                    variant="outline-success"
+                    size="sm"
+                    className="fw-semibold flex-shrink-0"
                   >
                     View Details
-                  </Link>
-                </div>
-              </div>
-            </div>
+                  </Button>
+                </Card.Footer>
+              </Card>
+            </Col>
           ))
         )}
-      </div>
+      </Row>
 
       {/* Pagination Footer */}
       {!loading && students.length > 0 && (
-        <div className="d-flex align-items-center justify-content-between my-4 px-2">
-          <div className="fs-14 text-muted">
-            Showing {((pagination.page - 1) * pagination.limit) + 1} to {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total} students
-          </div>
-          <ul className="pagination pagination-sm m-0">
-            <li className={`page-item ${pagination.page === 1 ? 'disabled' : ''}`}>
-              <button className="page-link" onClick={() => handlePageChange(pagination.page - 1)}>Previous</button>
-            </li>
-            {Array.from({ length: pagination.totalPages }, (_, i) => i + 1).map((p) => (
-              <li key={p} className={`page-item ${pagination.page === p ? 'active' : ''}`}>
-                <button className="page-link" onClick={() => handlePageChange(p)}>{p}</button>
-              </li>
-            ))}
-            <li className={`page-item ${pagination.page === pagination.totalPages ? 'disabled' : ''}`}>
-              <button className="page-link" onClick={() => handlePageChange(pagination.page + 1)}>Next</button>
-            </li>
-          </ul>
-        </div>
+        <TablePaginationFooter
+          asCardFooter={false}
+          className="my-4 px-2"
+          page={pagination.page}
+          limit={pagination.limit}
+          total={pagination.total}
+          totalPages={pagination.totalPages}
+          onPageChange={handlePageChange}
+          itemLabel="students"
+          loading={loading}
+        />
       )}
 
       {/* Add / Edit Student Modal */}
-      {showModal && (
-        <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }} tabIndex="-1">
-          <div className="modal-dialog modal-dialog-centered modal-lg">
-            <div className="modal-content border-0 shadow">
-              <div className="modal-header border-bottom">
-                <h5 className="modal-title fw-bold text-dark">
-                  {editingStudent ? 'Edit Student Record' : 'Add New Student'}
-                </h5>
-                <button type="button" className="btn-close" onClick={() => setShowModal(false)}></button>
-              </div>
-              <form onSubmit={handleSubmit}>
-                <div className="modal-body p-4">
-                  <div className="row g-3">
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">First Name <span className="text-danger">*</span></label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        required
-                        value={formData.first_name}
-                        onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
-                        placeholder="Enter first name"
-                      />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Last Name</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        value={formData.last_name}
-                        onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
-                        placeholder="Enter last name"
-                      />
-                    </div>
+      <Modal show={showModal} onHide={() => setShowModal(false)} centered size="lg">
+        <Modal.Header closeButton>
+          <Modal.Title as="h5" className="fw-bold">
+            {editingStudent ? 'Edit Student Record' : 'Add New Student'}
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleSubmit}>
+          <Modal.Body className="p-4">
+            <Row className="g-3">
+              <Col md={6}>
+                <Form.Group controlId="modal-first-name">
+                  <Form.Label className="fw-semibold">
+                    First Name <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    required
+                    value={formData.first_name}
+                    onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
+                    placeholder="Enter first name"
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group controlId="modal-last-name">
+                  <Form.Label className="fw-semibold">Last Name</Form.Label>
+                  <Form.Control
+                    type="text"
+                    value={formData.last_name}
+                    onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
+                    placeholder="Enter last name"
+                  />
+                </Form.Group>
+              </Col>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Admission Number</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        value={formData.admission_number}
-                        onChange={(e) => setFormData({ ...formData, admission_number: e.target.value })}
-                      />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Roll Number</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        value={formData.roll_number}
-                        onChange={(e) => setFormData({ ...formData, roll_number: e.target.value })}
-                        placeholder="e.g. 101"
-                      />
-                    </div>
+              <Col md={6}>
+                <Form.Group controlId="modal-admission-number">
+                  <Form.Label className="fw-semibold">Admission Number</Form.Label>
+                  <Form.Control
+                    type="text"
+                    value={formData.admission_number}
+                    onChange={(e) => setFormData({ ...formData, admission_number: e.target.value })}
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group controlId="modal-roll-number">
+                  <Form.Label className="fw-semibold">Roll Number</Form.Label>
+                  <Form.Control
+                    type="text"
+                    value={formData.roll_number}
+                    onChange={(e) => setFormData({ ...formData, roll_number: e.target.value })}
+                    placeholder="e.g. 101"
+                  />
+                </Form.Group>
+              </Col>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Class <span className="text-danger">*</span></label>
-                      <select
-                        className="form-select"
-                        required
-                        value={formData.class_id}
-                        onChange={(e) => setFormData({ ...formData, class_id: e.target.value })}
-                      >
-                        <option value="">Select Class</option>
-                        {classList.map((c) => (
-                          <option key={c.id} value={c.id}>{c.class_name}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Section</label>
-                      <select
-                        className="form-select"
-                        value={formData.section_id}
-                        onChange={(e) => setFormData({ ...formData, section_id: e.target.value })}
-                      >
-                        <option value="">Select Section</option>
-                        {filteredSections.map((s) => (
-                          <option key={s.id} value={s.id}>{s.section_name}</option>
-                        ))}
-                      </select>
-                    </div>
+              <Col md={6}>
+                <Form.Group controlId="modal-class">
+                  <Form.Label className="fw-semibold">
+                    Class <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="modal-class"
+                    options={classOptions}
+                    value={
+                      classOptions.find((opt) => String(opt.value) === String(formData.class_id)) ||
+                      null
+                    }
+                    onChange={(opt) =>
+                      setFormData({ ...formData, class_id: opt ? opt.value : '' })
+                    }
+                    placeholder="Select Class"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group controlId="modal-section">
+                  <Form.Label className="fw-semibold">Section</Form.Label>
+                  <AppSelect
+                    inputId="modal-section"
+                    options={sectionOptions}
+                    value={
+                      sectionOptions.find(
+                        (opt) => String(opt.value) === String(formData.section_id)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData({ ...formData, section_id: opt ? opt.value : '' })
+                    }
+                    placeholder="Select Section"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-                    <div className="col-md-4">
-                      <label className="form-label fw-semibold">Gender</label>
-                      <select
-                        className="form-select"
-                        value={formData.gender}
-                        onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                      >
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
-                        <option value="Other">Other</option>
-                      </select>
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label fw-semibold">Date of Birth</label>
-                      <input
-                        type="date"
-                        className="form-control"
-                        value={formData.date_of_birth}
-                        onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label fw-semibold">Blood Group</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="e.g. O+, A+"
-                        value={formData.blood_group}
-                        onChange={(e) => setFormData({ ...formData, blood_group: e.target.value })}
-                      />
-                    </div>
+              <Col md={4}>
+                <Form.Group controlId="modal-gender">
+                  <Form.Label className="fw-semibold">Gender</Form.Label>
+                  <Form.Select
+                    value={formData.gender}
+                    onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+                  >
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+              <Col md={4}>
+                <Form.Group controlId="modal-dob">
+                  <Form.Label className="fw-semibold">Date of Birth</Form.Label>
+                  <Form.Control
+                    type="date"
+                    value={formData.date_of_birth}
+                    onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={4}>
+                <Form.Group controlId="modal-blood-group">
+                  <Form.Label className="fw-semibold">Blood Group</Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="e.g. O+, A+"
+                    value={formData.blood_group}
+                    onChange={(e) => setFormData({ ...formData, blood_group: e.target.value })}
+                  />
+                </Form.Group>
+              </Col>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Primary Contact Phone</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="Enter phone number"
-                        value={formData.primary_contact_number}
-                        onChange={(e) => setFormData({ ...formData, primary_contact_number: e.target.value })}
-                      />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Email Address</label>
-                      <input
-                        type="email"
-                        className="form-control"
-                        placeholder="Enter email address"
-                        value={formData.email_address}
-                        onChange={(e) => setFormData({ ...formData, email_address: e.target.value })}
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div className="modal-footer border-top px-4 py-3">
-                  <button type="button" className="btn btn-light" onClick={() => setShowModal(false)}>Cancel</button>
-                  <button type="submit" className="btn btn-primary px-4">
-                    {editingStudent ? 'Save Changes' : 'Create Student'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+              <Col md={6}>
+                <Form.Group controlId="modal-phone">
+                  <Form.Label className="fw-semibold">Primary Contact Phone</Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="Enter phone number"
+                    value={formData.primary_contact_number}
+                    onChange={(e) =>
+                      setFormData({ ...formData, primary_contact_number: e.target.value })
+                    }
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group controlId="modal-email">
+                  <Form.Label className="fw-semibold">Email Address</Form.Label>
+                  <Form.Control
+                    type="email"
+                    placeholder="Enter email address"
+                    value={formData.email_address}
+                    onChange={(e) => setFormData({ ...formData, email_address: e.target.value })}
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button type="button" variant="outline-secondary" onClick={() => setShowModal(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" className="px-4">
+              {editingStudent ? 'Save Changes' : 'Create Student'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
 
       {/* Import Students Modal */}
-      {showImportModal && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0 shadow">
-              <div className="modal-header">
-                <h5 className="modal-title fw-bold">Import Students</h5>
-                <button
-                  type="button"
-                  className="btn-close custom-btn-close"
-                  onClick={() => setShowImportModal(false)}
-                >
-                  <i className="ti ti-x"></i>
-                </button>
+      <Modal
+        show={showImportModal}
+        onHide={() => !importing && setShowImportModal(false)}
+        centered
+      >
+        <Modal.Header closeButton={!importing}>
+          <Modal.Title as="h5" className="fw-bold">
+            Import Students
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleUploadCsv}>
+          <Modal.Body className="p-4">
+            <div className="d-flex align-items-center justify-content-between gap-3 bg-light border p-3 rounded-2 mb-3">
+              <div>
+                <h6 className="mb-1 fw-semibold">Download Sample Template</h6>
+                <p className="text-muted small mb-0">
+                  Download the Excel template to see required columns.
+                </p>
               </div>
-              <form onSubmit={handleUploadCsv}>
-                <div className="modal-body p-4">
-                  <div className="d-flex align-items-center justify-content-between gap-3 bg-light border p-3 rounded-2 mb-3">
-                    <div>
-                      <h6 className="mb-1 fw-semibold">Download Sample Template</h6>
-                      <p className="text-muted fs-12 mb-0">
-                        Download the Excel template to see required columns.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-outline-primary btn-sm d-inline-flex align-items-center flex-shrink-0 text-nowrap"
-                      onClick={handleDownloadTemplate}
-                      disabled={downloadingTemplate}
-                    >
-                      <i className="ti ti-download me-1"></i>
-                      {downloadingTemplate ? 'Downloading...' : 'Download Template'}
-                    </button>
-                  </div>
-
-                  <div className="mb-2">
-                    <label className="form-label fw-semibold">
-                      Upload Excel / CSV File <span className="text-danger">*</span>
-                    </label>
-                    <label
-                      htmlFor="import-students-file-input"
-                      className="d-flex flex-column align-items-center justify-content-center border rounded-2 p-4 text-center bg-light w-100 mb-0"
-                      style={{ borderStyle: 'dashed', cursor: 'pointer' }}
-                    >
-                      <i className="ti ti-cloud-upload fs-28 text-primary mb-2"></i>
-                      {importFile ? (
-                        <div>
-                          <span className="fw-semibold text-dark d-block">{importFile.name}</span>
-                          <span className="text-muted fs-12">
-                            {(importFile.size / 1024).toFixed(1)} KB — Click to change file
-                          </span>
-                        </div>
-                      ) : (
-                        <div>
-                          <span className="fw-semibold text-dark d-block">
-                            Click to choose a file
-                          </span>
-                          <span className="text-muted fs-12">
-                            Supports .xlsx, .xls, or .csv files
-                          </span>
-                        </div>
-                      )}
-                      <input
-                        id="import-students-file-input"
-                        type="file"
-                        className="d-none"
-                        accept=".xlsx,.xls,.csv"
-                        onChange={(e) => setImportFile(e.target.files?.[0] || null)}
-                      />
-                    </label>
-                  </div>
-
-                  {importResult && (
-                    <div className="border rounded-2 p-3 bg-light mt-3">
-                      <div className="d-flex justify-content-around text-center">
-                        <div>
-                          <span className="text-muted fs-12 d-block">Total</span>
-                          <strong className="fs-15">{importResult.total_students ?? 0}</strong>
-                        </div>
-                        <div>
-                          <span className="text-muted fs-12 d-block">Uploaded</span>
-                          <strong className="text-success fs-15">
-                            {importResult.successfully_uploaded ?? 0}
-                          </strong>
-                        </div>
-                        <div>
-                          <span className="text-muted fs-12 d-block">Failed</span>
-                          <strong className="text-danger fs-15">
-                            {importResult.remaining_failed ?? 0}
-                          </strong>
-                        </div>
-                      </div>
-
-                      {Number(importResult.remaining_failed) > 0 && (
-                        <div className="text-end mt-3 pt-2 border-top">
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-danger d-inline-flex align-items-center text-nowrap"
-                            onClick={handleDownloadFailedCsv}
-                            disabled={downloadingFailed}
-                          >
-                            <i className="ti ti-file-alert me-1"></i>
-                            {downloadingFailed ? 'Downloading...' : 'Download Failed CSV'}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-                <div className="modal-footer gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light"
-                    onClick={() => setShowImportModal(false)}
-                  >
-                    Close
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={importing || !importFile}
-                  >
-                    {importing ? 'Uploading...' : 'Upload & Import'}
-                  </button>
-                </div>
-              </form>
+              <Button
+                type="button"
+                variant="outline-primary"
+                size="sm"
+                className="d-inline-flex align-items-center flex-shrink-0 text-nowrap"
+                onClick={handleDownloadTemplate}
+                disabled={downloadingTemplate}
+              >
+                <i className="ti ti-download me-1"></i>
+                {downloadingTemplate ? 'Downloading...' : 'Download Template'}
+              </Button>
             </div>
-          </div>
-        </div>
-      )}
+
+            <div className="mb-2">
+              <Form.Label className="fw-semibold">
+                Upload Excel / CSV File <span className="text-danger">*</span>
+              </Form.Label>
+              <label
+                htmlFor="import-students-file-input"
+                className="d-flex flex-column align-items-center justify-content-center border rounded-2 p-4 text-center bg-light w-100 mb-0"
+                style={{ borderStyle: 'dashed', cursor: 'pointer' }}
+              >
+                <i className="ti ti-cloud-upload fs-2 text-primary mb-2"></i>
+                {importFile ? (
+                  <div>
+                    <span className="fw-semibold text-dark d-block">{importFile.name}</span>
+                    <span className="text-muted small">
+                      {(importFile.size / 1024).toFixed(1)} KB — Click to change file
+                    </span>
+                  </div>
+                ) : (
+                  <div>
+                    <span className="fw-semibold text-dark d-block">Click to choose a file</span>
+                    <span className="text-muted small">
+                      Supports .xlsx, .xls, or .csv files
+                    </span>
+                  </div>
+                )}
+                <input
+                  id="import-students-file-input"
+                  type="file"
+                  className="d-none"
+                  accept=".xlsx,.xls,.csv"
+                  onChange={(e) => setImportFile(e.target.files?.[0] || null)}
+                />
+              </label>
+            </div>
+
+            {importResult && (
+              <div className="border rounded-2 p-3 bg-light mt-3">
+                <div className="d-flex justify-content-around text-center">
+                  <div>
+                    <span className="text-muted small d-block">Total</span>
+                    <strong className="fs-6">{importResult.total_students ?? 0}</strong>
+                  </div>
+                  <div>
+                    <span className="text-muted small d-block">Uploaded</span>
+                    <strong className="text-success fs-6">
+                      {importResult.successfully_uploaded ?? 0}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-muted small d-block">Failed</span>
+                    <strong className="text-danger fs-6">
+                      {importResult.remaining_failed ?? 0}
+                    </strong>
+                  </div>
+                </div>
+
+                {Number(importResult.remaining_failed) > 0 && (
+                  <div className="text-end mt-3 pt-2 border-top">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline-danger"
+                      className="d-inline-flex align-items-center text-nowrap"
+                      onClick={handleDownloadFailedCsv}
+                      disabled={downloadingFailed}
+                    >
+                      <i className="ti ti-file-alert me-1"></i>
+                      {downloadingFailed ? 'Downloading...' : 'Download Failed CSV'}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </Modal.Body>
+          <Modal.Footer className="gap-2">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => setShowImportModal(false)}
+              disabled={importing}
+            >
+              Close
+            </Button>
+            <Button type="submit" variant="primary" disabled={importing || !importFile}>
+              {importing && <Spinner animation="border" size="sm" className="me-2" />}
+              {importing ? 'Uploading...' : 'Upload & Import'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </div>
   );
 };

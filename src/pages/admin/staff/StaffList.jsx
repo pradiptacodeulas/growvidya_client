@@ -2,6 +2,16 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Col,
+  Form,
+  Modal,
+  Row,
+  Spinner,
+} from 'react-bootstrap';
+import {
   fetchStaffApi,
   deleteStaffApi,
   downloadUserTemplateApi,
@@ -255,9 +265,9 @@ const StaffList = () => {
           const roleText =
             Number(row.admin_type) === 1 ? 'Super Admin' : row.role_name || 'Staff';
           return (
-            <span className="badge bg-light text-dark border fs-12 px-2 py-1 fw-medium">
+            <Badge bg="light" text="dark" className="border fw-medium px-2 py-1">
               {roleText}
-            </span>
+            </Badge>
           );
         },
       },
@@ -267,12 +277,15 @@ const StaffList = () => {
         sortable: false,
         cell: ({ row }) =>
           row.branch_name ? (
-            <span className="badge bg-primary-transparent text-primary fs-12 px-2 py-1 fw-medium">
+            <Badge
+              bg="primary-subtle"
+              className="text-primary border border-primary-subtle px-2 py-1 fw-medium"
+            >
               <i className="ti ti-building me-1"></i>
               {row.branch_name}
-            </span>
+            </Badge>
           ) : (
-            <span className="text-muted fs-13">Main Campus</span>
+            <span className="text-muted small">Main Campus</span>
           ),
       },
       {
@@ -283,9 +296,12 @@ const StaffList = () => {
         align: 'center',
         cell: ({ value }) =>
           value ? (
-            <span className="badge badge-soft-danger fs-12 px-2 py-1 fw-semibold">
+            <Badge
+              bg="danger-subtle"
+              className="text-danger border border-danger-subtle px-2 py-1 fw-semibold"
+            >
               {value}
-            </span>
+            </Badge>
           ) : (
             <span className="text-muted">—</span>
           ),
@@ -299,10 +315,17 @@ const StaffList = () => {
         cell: ({ value }) => {
           const isActive = Number(value) === 1;
           return (
-            <span className={isActive ? 'badge-soft-success' : 'badge-soft-danger'}>
-              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} fs-12 me-1`}></i>
+            <Badge
+              bg={isActive ? 'success-subtle' : 'danger-subtle'}
+              className={`${
+                isActive
+                  ? 'text-success border-success-subtle'
+                  : 'text-danger border-danger-subtle'
+              } border d-inline-flex align-items-center px-2 py-1`}
+            >
+              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} me-1`}></i>
               {isActive ? 'Active' : 'Inactive'}
-            </span>
+            </Badge>
           );
         },
       },
@@ -343,55 +366,57 @@ const StaffList = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Users List</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">User Management</li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Users
-              </li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
+      <Row className="align-items-center justify-content-between mb-4 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Users List</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs="span" className="text-muted">
+              User Management
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Users</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+          <Button
             type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
+            variant="outline-secondary"
             onClick={() => loadStaff(1, pagination.limit, search)}
             title="Refresh"
           >
             <i className="ti ti-refresh"></i>
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
-            className="btn btn-light fw-medium d-inline-flex align-items-center"
+            variant="outline-secondary"
+            className="d-inline-flex align-items-center"
             onClick={handleExportCSV}
           >
             <i className="ti ti-file-export me-2"></i>Export
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
-            className="btn btn-light fw-medium d-inline-flex align-items-center"
+            variant="outline-secondary"
+            className="d-inline-flex align-items-center"
             onClick={handleOpenImportModal}
           >
             <i className="ti ti-file-import me-2"></i>Import
-          </button>
+          </Button>
 
-          <Link
+          <Button
+            as={Link}
             to="/admin/users/add"
-            className="btn btn-primary d-flex align-items-center"
+            variant="primary"
+            className="d-inline-flex align-items-center"
           >
             <i className="ti ti-square-rounded-plus me-2"></i>Add User
-          </Link>
-        </div>
-      </div>
+          </Button>
+        </Col>
+      </Row>
 
       {/* Main DataTable */}
       <DataTable
@@ -416,187 +441,165 @@ const StaffList = () => {
       />
 
       {/* Delete User Modal */}
-      {deleteModal.show && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0">
-              <div className="modal-header border-0 pb-0">
-                <button
-                  type="button"
-                  className="btn-close custom-btn-close"
-                  onClick={() => setDeleteModal({ show: false, id: null, name: '' })}
-                >
-                  <i className="ti ti-x"></i>
-                </button>
-              </div>
-              <div className="modal-body text-center pt-0 pb-4">
-                <div className="text-danger mb-3">
-                  <i className="ti ti-trash-x fs-48"></i>
-                </div>
-                <h4 className="mb-2">Delete User</h4>
-                <p className="text-muted mb-4">
-                  Are you sure you want to delete <strong>{deleteModal.name}</strong>? This action cannot be undone.
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light px-4"
-                    onClick={() => setDeleteModal({ show: false, id: null, name: '' })}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger px-4"
-                    onClick={confirmDelete}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            </div>
+      <Modal
+        show={deleteModal.show}
+        onHide={() => setDeleteModal({ show: false, id: null, name: '' })}
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h5">Delete User</Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="text-center py-4">
+          <div className="text-danger mb-3">
+            <i className="ti ti-trash-x fs-1"></i>
           </div>
-        </div>
-      )}
+          <h5 className="mb-2">Delete User</h5>
+          <p className="text-muted mb-0">
+            Are you sure you want to delete <strong>{deleteModal.name}</strong>? This action cannot be undone.
+          </p>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="outline-secondary"
+            onClick={() => setDeleteModal({ show: false, id: null, name: '' })}
+          >
+            Cancel
+          </Button>
+          <Button type="button" variant="danger" onClick={confirmDelete}>
+            Delete
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       {/* Import Users Modal */}
-      {showImportModal && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0 shadow">
-              <div className="modal-header">
-                <h5 className="modal-title fw-bold">Import Users</h5>
-                <button
-                  type="button"
-                  className="btn-close custom-btn-close"
-                  onClick={() => setShowImportModal(false)}
-                >
-                  <i className="ti ti-x"></i>
-                </button>
+      <Modal
+        show={showImportModal}
+        onHide={() => setShowImportModal(false)}
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h5" className="fw-bold">
+            Import Users
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleUploadCsv}>
+          <Modal.Body className="p-4">
+            <div className="d-flex align-items-center justify-content-between gap-3 bg-light border p-3 rounded-2 mb-3">
+              <div>
+                <h6 className="mb-1 fw-semibold">Download Sample Template</h6>
+                <p className="text-muted small mb-0">
+                  Download the Excel template to see required columns.
+                </p>
               </div>
-              <form onSubmit={handleUploadCsv}>
-                <div className="modal-body p-4">
-                  <div className="d-flex align-items-center justify-content-between gap-3 bg-light border p-3 rounded-2 mb-3">
-                    <div>
-                      <h6 className="mb-1 fw-semibold">Download Sample Template</h6>
-                      <p className="text-muted fs-12 mb-0">
-                        Download the Excel template to see required columns.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-outline-primary btn-sm d-inline-flex align-items-center flex-shrink-0 text-nowrap"
-                      onClick={handleDownloadTemplate}
-                      disabled={downloadingTemplate}
-                    >
-                      <i className="ti ti-download me-1"></i>
-                      {downloadingTemplate ? 'Downloading...' : 'Download Template'}
-                    </button>
-                  </div>
-
-                  <div className="mb-2">
-                    <label className="form-label fw-semibold">
-                      Upload Excel / CSV File <span className="text-danger">*</span>
-                    </label>
-                    <label
-                      htmlFor="import-users-file-input"
-                      className="d-flex flex-column align-items-center justify-content-center border rounded-2 p-4 text-center bg-light w-100 mb-0"
-                      style={{ borderStyle: 'dashed', cursor: 'pointer' }}
-                    >
-                      <i className="ti ti-cloud-upload fs-28 text-primary mb-2"></i>
-                      {importFile ? (
-                        <div>
-                          <span className="fw-semibold text-dark d-block">{importFile.name}</span>
-                          <span className="text-muted fs-12">
-                            {(importFile.size / 1024).toFixed(1)} KB — Click to change file
-                          </span>
-                        </div>
-                      ) : (
-                        <div>
-                          <span className="fw-semibold text-dark d-block">
-                            Click to choose a file
-                          </span>
-                          <span className="text-muted fs-12">
-                            Supports .xlsx, .xls, or .csv files
-                          </span>
-                        </div>
-                      )}
-                      <input
-                        id="import-users-file-input"
-                        type="file"
-                        className="d-none"
-                        accept=".xlsx,.xls,.csv"
-                        onChange={(e) => setImportFile(e.target.files?.[0] || null)}
-                      />
-                    </label>
-                  </div>
-
-                  {importResult && (
-                    <div className="border rounded-2 p-3 bg-light mt-3">
-                      <div className="d-flex justify-content-around text-center">
-                        <div>
-                          <span className="text-muted fs-12 d-block">Total</span>
-                          <strong className="fs-15">{importResult.total_users ?? 0}</strong>
-                        </div>
-                        <div>
-                          <span className="text-muted fs-12 d-block">Uploaded</span>
-                          <strong className="text-success fs-15">
-                            {importResult.successfully_uploaded ?? 0}
-                          </strong>
-                        </div>
-                        <div>
-                          <span className="text-muted fs-12 d-block">Failed</span>
-                          <strong className="text-danger fs-15">
-                            {importResult.remaining_failed ?? 0}
-                          </strong>
-                        </div>
-                      </div>
-
-                      {Number(importResult.remaining_failed) > 0 && (
-                        <div className="text-end mt-3 pt-2 border-top">
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-danger d-inline-flex align-items-center text-nowrap"
-                            onClick={handleDownloadFailedCsv}
-                            disabled={downloadingFailed}
-                          >
-                            <i className="ti ti-file-alert me-1"></i>
-                            {downloadingFailed ? 'Downloading...' : 'Download Failed CSV'}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-                <div className="modal-footer gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light"
-                    onClick={() => setShowImportModal(false)}
-                  >
-                    Close
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={importing || !importFile}
-                  >
-                    {importing ? 'Uploading...' : 'Upload & Import'}
-                  </button>
-                </div>
-              </form>
+              <Button
+                type="button"
+                variant="outline-primary"
+                size="sm"
+                className="d-inline-flex align-items-center flex-shrink-0 text-nowrap"
+                onClick={handleDownloadTemplate}
+                disabled={downloadingTemplate}
+              >
+                <i className="ti ti-download me-1"></i>
+                {downloadingTemplate ? 'Downloading...' : 'Download Template'}
+              </Button>
             </div>
-          </div>
-        </div>
-      )}
+
+            <div className="mb-2">
+              <Form.Label className="fw-semibold">
+                Upload Excel / CSV File <span className="text-danger">*</span>
+              </Form.Label>
+              <label
+                htmlFor="import-users-file-input"
+                className="d-flex flex-column align-items-center justify-content-center border rounded-2 p-4 text-center bg-light w-100 mb-0"
+                style={{ borderStyle: 'dashed', cursor: 'pointer' }}
+              >
+                <i className="ti ti-cloud-upload fs-2 text-primary mb-2"></i>
+                {importFile ? (
+                  <div>
+                    <span className="fw-semibold text-dark d-block">{importFile.name}</span>
+                    <span className="text-muted small">
+                      {(importFile.size / 1024).toFixed(1)} KB — Click to change file
+                    </span>
+                  </div>
+                ) : (
+                  <div>
+                    <span className="fw-semibold text-dark d-block">
+                      Click to choose a file
+                    </span>
+                    <span className="text-muted small">
+                      Supports .xlsx, .xls, or .csv files
+                    </span>
+                  </div>
+                )}
+                <input
+                  id="import-users-file-input"
+                  type="file"
+                  className="d-none"
+                  accept=".xlsx,.xls,.csv"
+                  onChange={(e) => setImportFile(e.target.files?.[0] || null)}
+                />
+              </label>
+            </div>
+
+            {importResult && (
+              <div className="border rounded-2 p-3 bg-light mt-3">
+                <div className="d-flex justify-content-around text-center">
+                  <div>
+                    <span className="text-muted small d-block">Total</span>
+                    <strong className="fs-6">{importResult.total_users ?? 0}</strong>
+                  </div>
+                  <div>
+                    <span className="text-muted small d-block">Uploaded</span>
+                    <strong className="text-success fs-6">
+                      {importResult.successfully_uploaded ?? 0}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-muted small d-block">Failed</span>
+                    <strong className="text-danger fs-6">
+                      {importResult.remaining_failed ?? 0}
+                    </strong>
+                  </div>
+                </div>
+
+                {Number(importResult.remaining_failed) > 0 && (
+                  <div className="text-end mt-3 pt-2 border-top">
+                    <Button
+                      type="button"
+                      variant="outline-danger"
+                      size="sm"
+                      className="d-inline-flex align-items-center text-nowrap"
+                      onClick={handleDownloadFailedCsv}
+                      disabled={downloadingFailed}
+                    >
+                      <i className="ti ti-file-alert me-1"></i>
+                      {downloadingFailed ? 'Downloading...' : 'Download Failed CSV'}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => setShowImportModal(false)}
+            >
+              Close
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={importing || !importFile}
+            >
+              {importing && <Spinner animation="border" size="sm" className="me-2" />}
+              {importing ? 'Uploading...' : 'Upload & Import'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </div>
   );
 };

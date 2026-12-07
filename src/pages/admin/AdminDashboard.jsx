@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { Badge, Button, ButtonGroup, Card, Col, ProgressBar, Row } from 'react-bootstrap';
 import Chart from 'chart.js/auto';
 import { fetchDashboardStatsApi } from '../../api/adminDashboard.api';
 import Avatar from '../../components/common/Avatar';
@@ -457,8 +458,8 @@ const AdminDashboard = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
+      <Row className="align-items-center justify-content-between mb-4 g-2">
+        <Col xs="auto">
           <div className="d-flex align-items-center">
             {schoolLogo ? (
               <img
@@ -468,20 +469,23 @@ const AdminDashboard = () => {
                 style={{ width: '46px', height: '46px', objectFit: 'contain' }}
               />
             ) : (
-              <div className="avatar avatar-lg bg-primary-transparent text-primary rounded me-3 d-flex align-items-center justify-content-center fw-bold fs-4">
+              <div
+                className="d-inline-flex align-items-center justify-content-center bg-primary-subtle text-primary rounded me-3 fw-bold fs-4 flex-shrink-0"
+                style={{ width: '48px', height: '48px' }}
+              >
                 {(activeBranchLabel || schoolName || 'B').charAt(0).toUpperCase()}
               </div>
             )}
             <div>
               <div className="d-flex align-items-center gap-2 flex-wrap">
-                <h3 className="page-title mb-0 fw-bold">
+                <h3 className="mb-0 fw-bold">
                   {isMultiBranch || isBranchView ? 'Branch Dashboard' : 'Admin Dashboard'}
                 </h3>
-                <span
-                  className={`badge ${
-                    activeBranchLabel
-                      ? 'bg-info-transparent text-info border border-info'
-                      : 'bg-success-transparent text-success border border-success'
+                <Badge
+                  bg={activeBranchLabel ? 'info-subtle' : 'success-subtle'}
+                  text={activeBranchLabel ? 'info-emphasis' : 'success-emphasis'}
+                  className={`border ${
+                    activeBranchLabel ? 'border-info-subtle' : 'border-success-subtle'
                   }`}
                 >
                   <i className="ti ti-map-pin me-1"></i>
@@ -492,9 +496,9 @@ const AdminDashboard = () => {
                     : isMultiBranch
                     ? 'All Campuses (Consolidated)'
                     : schoolName || 'Main Campus'}
-                </span>
+                </Badge>
               </div>
-              <nav className="mt-1">
+              <nav className="mt-1" aria-label="breadcrumb">
                 <ol className="breadcrumb mb-0">
                   <li className="breadcrumb-item">
                     <Link
@@ -514,48 +518,57 @@ const AdminDashboard = () => {
               </nav>
             </div>
           </div>
-        </div>
+        </Col>
 
         {/* Header Quick Actions */}
         {isSchoolSuperAdmin && (
-          <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
+          <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
             {isMultiBranch && (
-              <Link
+              <Button
+                as={Link}
                 to="/admin/settings/branches"
-                className="btn btn-outline-primary btn-sm d-flex align-items-center"
+                variant="outline-primary"
+                size="sm"
+                className="d-flex align-items-center"
               >
                 <i className="ti ti-building-community me-1"></i> Manage Branches
-              </Link>
+              </Button>
             )}
-            <Link
+            <Button
+              as={Link}
               to="/admin/super-admin/dashboard"
-              className="btn btn-primary btn-sm d-flex align-items-center shadow-sm"
+              variant="primary"
+              size="sm"
+              className="d-flex align-items-center"
             >
               <i className="ti ti-chart-pie me-1"></i> Organization Dashboard
-            </Link>
-          </div>
+            </Button>
+          </Col>
         )}
-      </div>
+      </Row>
       {/* /Page Header */}
 
       {/* Row 1: 4 Metric Cards (Total Students, Teachers, Staff, Parents) */}
-      <div className="row g-3 mb-4">
+      <Row className="g-3 mb-4">
         {/* Total Students */}
-        <div className="col-xxl-3 col-sm-6 d-flex">
-          <div className="card flex-fill animate-card border-0 shadow-sm mb-0">
+        <Col xxl={3} sm={6} className="d-flex">
+          <Card className="flex-fill border-0 shadow-sm mb-0">
             <Link to="/admin/students" className="text-decoration-none">
-              <div className="card-body">
+              <Card.Body>
                 <div className="d-flex align-items-center justify-content-between mb-3">
-                  <div className="avatar avatar-lg bg-danger-transparent p-2 rounded d-flex align-items-center justify-content-center">
+                  <div
+                    className="d-inline-flex align-items-center justify-content-center bg-danger-subtle rounded flex-shrink-0"
+                    style={{ width: '48px', height: '48px' }}
+                  >
                     <img
                       src={studentSvg}
                       alt="student"
                       style={{ width: '28px', height: '28px' }}
                     />
                   </div>
-                  <span className="badge bg-danger text-white">Students</span>
+                  <Badge bg="danger">Students</Badge>
                 </div>
-                <h3 className="counter mb-1 text-dark fw-bold">
+                <h3 className="mb-1 text-dark fw-bold">
                   {loading ? '...' : stats?.students?.total ?? 0}
                 </h3>
                 <p className="text-muted small mb-3">Total Enrolled Students</p>
@@ -568,27 +581,30 @@ const AdminDashboard = () => {
                     Inactive: {stats?.students?.inactive ?? 0}
                   </span>
                 </div>
-              </div>
+              </Card.Body>
             </Link>
-          </div>
-        </div>
+          </Card>
+        </Col>
 
         {/* Total Teachers */}
-        <div className="col-xxl-3 col-sm-6 d-flex">
-          <div className="card flex-fill animate-card border-0 shadow-sm mb-0">
+        <Col xxl={3} sm={6} className="d-flex">
+          <Card className="flex-fill border-0 shadow-sm mb-0">
             <Link to="/admin/teachers" className="text-decoration-none">
-              <div className="card-body">
+              <Card.Body>
                 <div className="d-flex align-items-center justify-content-between mb-3">
-                  <div className="avatar avatar-lg bg-secondary-transparent p-2 rounded d-flex align-items-center justify-content-center">
+                  <div
+                    className="d-inline-flex align-items-center justify-content-center bg-secondary-subtle rounded flex-shrink-0"
+                    style={{ width: '48px', height: '48px' }}
+                  >
                     <img
                       src={teacherSvg}
                       alt="teacher"
                       style={{ width: '28px', height: '28px' }}
                     />
                   </div>
-                  <span className="badge bg-skyblue text-white">Teachers</span>
+                  <Badge bg="info" text="dark">Teachers</Badge>
                 </div>
-                <h3 className="counter mb-1 text-dark fw-bold">
+                <h3 className="mb-1 text-dark fw-bold">
                   {loading ? '...' : stats?.teachers?.total ?? 0}
                 </h3>
                 <p className="text-muted small mb-3">Total Faculty / Teachers</p>
@@ -601,27 +617,30 @@ const AdminDashboard = () => {
                     Inactive: {stats?.teachers?.inactive ?? 0}
                   </span>
                 </div>
-              </div>
+              </Card.Body>
             </Link>
-          </div>
-        </div>
+          </Card>
+        </Col>
 
         {/* Total Staff */}
-        <div className="col-xxl-3 col-sm-6 d-flex">
-          <div className="card flex-fill animate-card border-0 shadow-sm mb-0">
+        <Col xxl={3} sm={6} className="d-flex">
+          <Card className="flex-fill border-0 shadow-sm mb-0">
             <Link to="/admin/staff" className="text-decoration-none">
-              <div className="card-body">
+              <Card.Body>
                 <div className="d-flex align-items-center justify-content-between mb-3">
-                  <div className="avatar avatar-lg bg-warning-transparent p-2 rounded d-flex align-items-center justify-content-center">
+                  <div
+                    className="d-inline-flex align-items-center justify-content-center bg-warning-subtle rounded flex-shrink-0"
+                    style={{ width: '48px', height: '48px' }}
+                  >
                     <img
                       src={staffSvg}
                       alt="staff"
                       style={{ width: '28px', height: '28px' }}
                     />
                   </div>
-                  <span className="badge bg-warning text-dark">Staff</span>
+                  <Badge bg="warning" text="dark">Staff</Badge>
                 </div>
-                <h3 className="counter mb-1 text-dark fw-bold">
+                <h3 className="mb-1 text-dark fw-bold">
                   {loading ? '...' : stats?.staff?.total ?? 0}
                 </h3>
                 <p className="text-muted small mb-3">Total Administrative Staff</p>
@@ -634,23 +653,26 @@ const AdminDashboard = () => {
                     Inactive: {stats?.staff?.inactive ?? 0}
                   </span>
                 </div>
-              </div>
+              </Card.Body>
             </Link>
-          </div>
-        </div>
+          </Card>
+        </Col>
 
         {/* Total Parents */}
-        <div className="col-xxl-3 col-sm-6 d-flex">
-          <div className="card flex-fill animate-card border-0 shadow-sm mb-0">
+        <Col xxl={3} sm={6} className="d-flex">
+          <Card className="flex-fill border-0 shadow-sm mb-0">
             <Link to="/admin/parents" className="text-decoration-none">
-              <div className="card-body">
+              <Card.Body>
                 <div className="d-flex align-items-center justify-content-between mb-3">
-                  <div className="avatar avatar-lg bg-success-transparent p-2 rounded d-flex align-items-center justify-content-center">
-                    <i className="ti ti-users fs-24 text-success"></i>
+                  <div
+                    className="d-inline-flex align-items-center justify-content-center bg-success-subtle rounded flex-shrink-0"
+                    style={{ width: '48px', height: '48px' }}
+                  >
+                    <i className="ti ti-users fs-4 text-success"></i>
                   </div>
-                  <span className="badge bg-success text-white">Parents</span>
+                  <Badge bg="success">Parents</Badge>
                 </div>
-                <h3 className="counter mb-1 text-dark fw-bold">
+                <h3 className="mb-1 text-dark fw-bold">
                   {loading ? '...' : stats?.parents?.total ?? 0}
                 </h3>
                 <p className="text-muted small mb-3">Total Registered Parents</p>
@@ -663,157 +685,185 @@ const AdminDashboard = () => {
                     Inactive: {stats?.parents?.inactive ?? 0}
                   </span>
                 </div>
-              </div>
+              </Card.Body>
             </Link>
-          </div>
-        </div>
-      </div>
+          </Card>
+        </Col>
+      </Row>
       {/* /Row 1 */}
 
       {/* Row 2: 4 Action Links */}
-      <div className="row">
+      <Row className="g-3 mb-4">
         {/* View Attendance */}
-        <div className="col-xl-3 col-md-6 d-flex">
-          <Link
+        <Col xl={3} md={6} className="d-flex">
+          <Card
+            as={Link}
             to="/admin/attendance/student"
-            className="card bg-warning-transparent border border-5 border-white animate-card flex-fill text-decoration-none shadow-sm"
+            className="bg-warning-subtle border border-warning-subtle flex-fill text-decoration-none shadow-sm mb-0"
           >
-            <div className="card-body">
+            <Card.Body>
               <div className="d-flex align-items-center justify-content-between">
                 <div className="d-flex align-items-center">
-                  <span className="avatar avatar-lg bg-warning rounded flex-shrink-0 me-2 d-flex align-items-center justify-content-center">
-                    <i className="ti ti-calendar-share fs-24 text-white"></i>
+                  <span
+                    className="d-inline-flex align-items-center justify-content-center bg-warning rounded flex-shrink-0 me-2"
+                    style={{ width: '48px', height: '48px' }}
+                  >
+                    <i className="ti ti-calendar-share fs-4 text-white"></i>
                   </span>
                   <div className="overflow-hidden">
-                    <h6 className="fw-semibold text-default mb-0">
+                    <h6 className="fw-semibold text-dark mb-0">
                       View Attendance
                     </h6>
                   </div>
                 </div>
-                <span className="btn btn-white warning-btn-hover avatar avatar-sm p-0 flex-shrink-0 rounded-circle d-flex align-items-center justify-content-center">
-                  <i className="ti ti-chevron-right fs-14"></i>
+                <span
+                  className="btn btn-light border p-0 flex-shrink-0 rounded-circle d-inline-flex align-items-center justify-content-center"
+                  style={{ width: '32px', height: '32px' }}
+                >
+                  <i className="ti ti-chevron-right"></i>
                 </span>
               </div>
-            </div>
-          </Link>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
         {/* New Events */}
-        <div className="col-xl-3 col-md-6 d-flex">
-          <Link
+        <Col xl={3} md={6} className="d-flex">
+          <Card
+            as={Link}
             to="/admin/announcement/event"
-            className="card bg-success-transparent border border-5 border-white animate-card flex-fill text-decoration-none shadow-sm"
+            className="bg-success-subtle border border-success-subtle flex-fill text-decoration-none shadow-sm mb-0"
           >
-            <div className="card-body">
+            <Card.Body>
               <div className="d-flex align-items-center justify-content-between">
                 <div className="d-flex align-items-center">
-                  <span className="avatar avatar-lg bg-success rounded flex-shrink-0 me-2 d-flex align-items-center justify-content-center">
-                    <i className="ti ti-speakerphone fs-24 text-white"></i>
+                  <span
+                    className="d-inline-flex align-items-center justify-content-center bg-success rounded flex-shrink-0 me-2"
+                    style={{ width: '48px', height: '48px' }}
+                  >
+                    <i className="ti ti-speakerphone fs-4 text-white"></i>
                   </span>
                   <div className="overflow-hidden">
-                    <h6 className="fw-semibold text-default mb-0">
+                    <h6 className="fw-semibold text-dark mb-0">
                       New Events
                     </h6>
                   </div>
                 </div>
-                <span className="btn btn-white success-btn-hover avatar avatar-sm p-0 flex-shrink-0 rounded-circle d-flex align-items-center justify-content-center">
-                  <i className="ti ti-chevron-right fs-14"></i>
+                <span
+                  className="btn btn-light border p-0 flex-shrink-0 rounded-circle d-inline-flex align-items-center justify-content-center"
+                  style={{ width: '32px', height: '32px' }}
+                >
+                  <i className="ti ti-chevron-right"></i>
                 </span>
               </div>
-            </div>
-          </Link>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
         {/* Holiday */}
-        <div className="col-xl-3 col-md-6 d-flex">
-          <Link
+        <Col xl={3} md={6} className="d-flex">
+          <Card
+            as={Link}
             to="/admin/announcement/holiday"
-            className="card bg-danger-transparent border border-5 border-white animate-card flex-fill text-decoration-none shadow-sm"
+            className="bg-danger-subtle border border-danger-subtle flex-fill text-decoration-none shadow-sm mb-0"
           >
-            <div className="card-body">
+            <Card.Body>
               <div className="d-flex align-items-center justify-content-between">
                 <div className="d-flex align-items-center">
-                  <span className="avatar avatar-lg bg-danger rounded flex-shrink-0 me-2 d-flex align-items-center justify-content-center">
-                    <i className="ti ti-calendar-event fs-24 text-white"></i>
+                  <span
+                    className="d-inline-flex align-items-center justify-content-center bg-danger rounded flex-shrink-0 me-2"
+                    style={{ width: '48px', height: '48px' }}
+                  >
+                    <i className="ti ti-calendar-event fs-4 text-white"></i>
                   </span>
                   <div className="overflow-hidden">
-                    <h6 className="fw-semibold text-default mb-0">Holiday</h6>
+                    <h6 className="fw-semibold text-dark mb-0">Holiday</h6>
                   </div>
                 </div>
-                <span className="btn btn-white avatar avatar-sm p-0 flex-shrink-0 rounded-circle danger-btn-hover d-flex align-items-center justify-content-center">
-                  <i className="ti ti-chevron-right fs-14"></i>
+                <span
+                  className="btn btn-light border p-0 flex-shrink-0 rounded-circle d-inline-flex align-items-center justify-content-center"
+                  style={{ width: '32px', height: '32px' }}
+                >
+                  <i className="ti ti-chevron-right"></i>
                 </span>
               </div>
-            </div>
-          </Link>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
         {/* Finance & Accounts */}
-        <div className="col-xl-3 col-md-6 d-flex">
-          <Link
+        <Col xl={3} md={6} className="d-flex">
+          <Card
+            as={Link}
             to="/admin/fees/dashboard"
-            className="card bg-secondary-transparent border border-5 border-white animate-card flex-fill text-decoration-none shadow-sm"
+            className="bg-secondary-subtle border border-secondary-subtle flex-fill text-decoration-none shadow-sm mb-0"
           >
-            <div className="card-body">
+            <Card.Body>
               <div className="d-flex align-items-center justify-content-between">
                 <div className="d-flex align-items-center">
-                  <span className="avatar avatar-lg bg-secondary rounded flex-shrink-0 me-2 d-flex align-items-center justify-content-center">
-                    <i className="ti ti-moneybag fs-24 text-white"></i>
+                  <span
+                    className="d-inline-flex align-items-center justify-content-center bg-secondary rounded flex-shrink-0 me-2"
+                    style={{ width: '48px', height: '48px' }}
+                  >
+                    <i className="ti ti-moneybag fs-4 text-white"></i>
                   </span>
                   <div className="overflow-hidden">
-                    <h6 className="fw-semibold text-default mb-0">
+                    <h6 className="fw-semibold text-dark mb-0">
                       Finance &amp; Accounts
                     </h6>
                   </div>
                 </div>
-                <span className="btn btn-white secondary-btn-hover avatar avatar-sm p-0 flex-shrink-0 rounded-circle d-flex align-items-center justify-content-center">
-                  <i className="ti ti-chevron-right fs-14"></i>
+                <span
+                  className="btn btn-light border p-0 flex-shrink-0 rounded-circle d-inline-flex align-items-center justify-content-center"
+                  style={{ width: '32px', height: '32px' }}
+                >
+                  <i className="ti ti-chevron-right"></i>
                 </span>
               </div>
-            </div>
-          </Link>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
       {/* /Row 2 */}
 
       {/* Row 3: Visual Analytics — Today's Attendance Doughnut + Fees Collection Charts */}
-      <div className="row g-3 mb-4">
+      <Row className="g-3 mb-4">
         {/* Today's Attendance Doughnut Chart Widget */}
-        <div className="col-xxl-4 col-xl-5 col-md-12 d-flex flex-column">
-          <div className="card flex-fill border-0 shadow-sm mb-0">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+        <Col xxl={4} xl={5} md={12} className="d-flex flex-column">
+          <Card className="flex-fill border-0 shadow-sm mb-0">
+            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
               <div className="d-flex align-items-center">
                 <i className="ti ti-chart-donut-3 text-primary fs-4 me-2"></i>
                 <div>
-                  <h5 className="card-title mb-0 fw-bold">Today&apos;s Attendance</h5>
+                  <Card.Title as="h5" className="mb-0 fw-bold">Today&apos;s Attendance</Card.Title>
                   <span className="text-muted small">Live daily attendance breakdown</span>
                 </div>
               </div>
-              <span className="badge bg-primary-transparent text-primary border border-primary">
+              <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle">
                 {attRate}% Rate
-              </span>
-            </div>
+              </Badge>
+            </Card.Header>
 
-            <div className="card-body d-flex flex-column justify-content-between">
+            <Card.Body className="d-flex flex-column justify-content-between">
               {/* Role Filter Pills */}
-              <div className="d-flex justify-content-center gap-1 mb-3">
+              <div className="d-flex justify-content-center gap-1 mb-3 flex-wrap">
                 {[
                   { key: 'students', label: 'Students' },
                   { key: 'teachers', label: 'Teachers' },
                   { key: 'staff', label: 'Staff' },
                   { key: 'all', label: 'All' },
                 ].map((item) => (
-                  <button
+                  <Button
                     key={item.key}
                     type="button"
-                    className={`btn btn-sm ${
-                      attendanceTab === item.key ? 'btn-primary' : 'btn-light border'
-                    } py-1 px-3 fw-medium`}
+                    size="sm"
+                    variant={attendanceTab === item.key ? 'primary' : 'light'}
+                    className={`${attendanceTab === item.key ? '' : 'border'} py-1 px-3 fw-medium`}
                     style={{ fontSize: '12px' }}
                     onClick={() => setAttendanceTab(item.key)}
                   >
                     {item.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
 
@@ -830,9 +880,9 @@ const AdminDashboard = () => {
               </div>
 
               {/* 4 Attendance Metric Boxes (Present, Late, Half Day, Absent) */}
-              <div className="row g-2 mt-2 pt-2 border-top text-center">
-                <div className="col-3">
-                  <div className="p-2 rounded bg-success-transparent border border-success">
+              <Row className="g-2 mt-2 pt-2 border-top text-center">
+                <Col xs={3}>
+                  <div className="p-2 rounded bg-success-subtle border border-success-subtle">
                     <h6 className="mb-0 fw-bold text-success">
                       {currentAttendance.present}
                     </h6>
@@ -840,9 +890,9 @@ const AdminDashboard = () => {
                       Present
                     </span>
                   </div>
-                </div>
-                <div className="col-3">
-                  <div className="p-2 rounded bg-warning-transparent border border-warning">
+                </Col>
+                <Col xs={3}>
+                  <div className="p-2 rounded bg-warning-subtle border border-warning-subtle">
                     <h6 className="mb-0 fw-bold text-warning">
                       {currentAttendance.late}
                     </h6>
@@ -850,9 +900,9 @@ const AdminDashboard = () => {
                       Late
                     </span>
                   </div>
-                </div>
-                <div className="col-3">
-                  <div className="p-2 rounded bg-info-transparent border border-info">
+                </Col>
+                <Col xs={3}>
+                  <div className="p-2 rounded bg-info-subtle border border-info-subtle">
                     <h6 className="mb-0 fw-bold text-info">
                       {currentAttendance.halfday}
                     </h6>
@@ -860,9 +910,9 @@ const AdminDashboard = () => {
                       Half Day
                     </span>
                   </div>
-                </div>
-                <div className="col-3">
-                  <div className="p-2 rounded bg-danger-transparent border border-danger">
+                </Col>
+                <Col xs={3}>
+                  <div className="p-2 rounded bg-danger-subtle border border-danger-subtle">
                     <h6 className="mb-0 fw-bold text-danger">
                       {currentAttendance.absent}
                     </h6>
@@ -870,20 +920,20 @@ const AdminDashboard = () => {
                       Absent
                     </span>
                   </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+                </Col>
+              </Row>
+            </Card.Body>
+          </Card>
+        </Col>
 
         {/* Fees Collection & Class-wise Analytics */}
-        <div className="col-xxl-8 col-xl-7 col-md-12 d-flex">
-          <div className="card flex-fill border-0 shadow-sm mb-0">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <Col xxl={8} xl={7} md={12} className="d-flex">
+          <Card className="flex-fill border-0 shadow-sm mb-0">
+            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
               <div className="d-flex align-items-center">
                 <i className="ti ti-chart-bar text-success fs-4 me-2"></i>
                 <div>
-                  <h5 className="card-title mb-0 fw-bold">Fees Collection Analytics</h5>
+                  <Card.Title as="h5" className="mb-0 fw-bold">Fees Collection Analytics</Card.Title>
                   <span className="text-muted small">
                     Invoiced vs. collected fee revenue across classes
                   </span>
@@ -892,94 +942,91 @@ const AdminDashboard = () => {
 
               {canViewFees && (
                 <div className="d-flex align-items-center gap-2">
-                  <div className="btn-group btn-group-sm" role="group">
-                    <button
+                  <ButtonGroup size="sm">
+                    <Button
                       type="button"
-                      className={`btn ${
-                        feesViewMode === 'charts' ? 'btn-primary' : 'btn-outline-primary'
-                      }`}
+                      variant={feesViewMode === 'charts' ? 'primary' : 'outline-primary'}
                       onClick={() => setFeesViewMode('charts')}
                     >
                       <i className="ti ti-chart-pie me-1"></i>Visual Charts
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
-                      className={`btn ${
-                        feesViewMode === 'list' ? 'btn-primary' : 'btn-outline-primary'
-                      }`}
+                      variant={feesViewMode === 'list' ? 'primary' : 'outline-primary'}
                       onClick={() => setFeesViewMode('list')}
                     >
                       <i className="ti ti-list-details me-1"></i>Class Progress
-                    </button>
-                  </div>
-                  <Link
-                    to="/admin/fees/dashboard"
-                    className="btn btn-outline-secondary btn-sm"
-                  >
+                    </Button>
+                  </ButtonGroup>
+                  <Button as={Link} to="/admin/fees/dashboard" variant="outline-secondary" size="sm">
                     View All &rarr;
-                  </Link>
+                  </Button>
                 </div>
               )}
-            </div>
+            </Card.Header>
 
-            <div className="card-body d-flex flex-column justify-content-between">
+            <Card.Body className="d-flex flex-column justify-content-between">
               {!canViewFees ? (
                 <div className="text-center py-5 text-muted my-auto">
-                  <i className="ti ti-lock fs-36 text-warning mb-2 d-block"></i>
+                  <i className="ti ti-lock fs-1 text-warning mb-2 d-block"></i>
                   <h5 className="fw-semibold text-dark mb-1">Permission Required</h5>
-                  <p className="mb-0 text-muted fs-14">
+                  <p className="mb-0 text-muted">
                     You do not have permission to view fees collection records.
                   </p>
                 </div>
               ) : (
                 <>
                   {/* Fee Metric Summary Boxes */}
-                  <div className="row g-3 mb-3">
-                    <div className="col-md-4">
-                      <div className="border rounded p-3 bg-primary-transparent d-flex align-items-center justify-content-between">
+                  <Row className="g-3 mb-3">
+                    <Col md={4}>
+                      <div className="border rounded p-3 bg-primary-subtle d-flex align-items-center justify-content-between">
                         <div>
-                          <p className="text-muted fs-12 mb-1">Total Invoiced</p>
+                          <p className="text-muted small mb-1">Total Invoiced</p>
                           <h4 className="fw-bold mb-0 text-primary">
                             {formatINR(feesTotal)}
                           </h4>
                         </div>
-                        <span className="avatar avatar-md bg-primary text-white rounded-circle d-flex align-items-center justify-content-center">
-                          <i className="ti ti-file-invoice fs-18"></i>
+                        <span
+                          className="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded-circle flex-shrink-0"
+                          style={{ width: '40px', height: '40px' }}
+                        >
+                          <i className="ti ti-file-invoice fs-5"></i>
                         </span>
                       </div>
-                    </div>
-                    <div className="col-md-4">
-                      <div className="border rounded p-3 bg-success-transparent d-flex align-items-center justify-content-between">
+                    </Col>
+                    <Col md={4}>
+                      <div className="border rounded p-3 bg-success-subtle d-flex align-items-center justify-content-between">
                         <div>
-                          <p className="text-muted fs-12 mb-1">Total Collected</p>
+                          <p className="text-muted small mb-1">Total Collected</p>
                           <h4 className="fw-bold mb-0 text-success">
                             {formatINR(feesPaid)}
                           </h4>
                         </div>
-                        <span className="badge bg-success text-white">
-                          {feeCollectionRate}%
-                        </span>
+                        <Badge bg="success">{feeCollectionRate}%</Badge>
                       </div>
-                    </div>
-                    <div className="col-md-4">
-                      <div className="border rounded p-3 bg-danger-transparent d-flex align-items-center justify-content-between">
+                    </Col>
+                    <Col md={4}>
+                      <div className="border rounded p-3 bg-danger-subtle d-flex align-items-center justify-content-between">
                         <div>
-                          <p className="text-muted fs-12 mb-1">Total Outstanding</p>
+                          <p className="text-muted small mb-1">Total Outstanding</p>
                           <h4 className="fw-bold mb-0 text-danger">
                             {formatINR(feesDue)}
                           </h4>
                         </div>
-                        <span className="avatar avatar-md bg-danger text-white rounded-circle d-flex align-items-center justify-content-center">
-                          <i className="ti ti-alert-circle fs-18"></i>
+                        <span
+                          className="d-inline-flex align-items-center justify-content-center bg-danger text-white rounded-circle flex-shrink-0"
+                          style={{ width: '40px', height: '40px' }}
+                        >
+                          <i className="ti ti-alert-circle fs-5"></i>
                         </span>
                       </div>
-                    </div>
-                  </div>
+                    </Col>
+                  </Row>
 
                   {/* Toggleable Visual Charts OR Class Breakdown Progress List */}
                   {feesViewMode === 'charts' ? (
-                    <div className="row g-3 align-items-center my-auto">
-                      <div className="col-lg-5 border-end-lg">
+                    <Row className="g-3 align-items-center my-auto">
+                      <Col lg={5}>
                         <ChartCanvas
                           type="doughnut"
                           data={feeDoughnutData}
@@ -988,19 +1035,19 @@ const AdminDashboard = () => {
                           centerSubtext="Collected"
                           height={205}
                         />
-                      </div>
-                      <div className="col-lg-7">
+                      </Col>
+                      <Col lg={7}>
                         <ChartCanvas
                           type="bar"
                           data={classFeeBarData}
                           options={classFeeBarOptions}
                           height={205}
                         />
-                      </div>
-                    </div>
+                      </Col>
+                    </Row>
                   ) : (
-                    <div
-                      className="row g-2 my-auto"
+                    <Row
+                      className="g-2 my-auto"
                       style={{ maxHeight: '215px', overflowY: 'auto' }}
                     >
                       {feesByClass.length > 0 ? (
@@ -1011,28 +1058,23 @@ const AdminDashboard = () => {
                           const clsPct =
                             clsTotal > 0 ? Math.round((clsPaid / clsTotal) * 100) : 0;
                           return (
-                            <div className="col-md-6" key={idx}>
-                              <div className="p-2 border rounded bg-light-300">
+                            <Col md={6} key={idx}>
+                              <div className="p-2 border rounded bg-light">
                                 <div className="d-flex justify-content-between align-items-center mb-1">
-                                  <span className="fw-bold fs-13 text-dark">
+                                  <span className="fw-bold small text-dark">
                                     Class {cls.class_name || cls.className}
                                   </span>
-                                  <span className="badge bg-success-transparent text-success">
+                                  <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle">
                                     {clsPct}% Paid
-                                  </span>
+                                  </Badge>
                                 </div>
-                                <div className="d-flex justify-content-between fs-11 text-muted mb-1">
+                                <div className="d-flex justify-content-between small text-muted mb-1">
                                   <span>Paid: {formatINR(clsPaid)}</span>
                                   <span>Due: {formatINR(clsDue)}</span>
                                 </div>
-                                <div className="progress" style={{ height: '6px' }}>
-                                  <div
-                                    className="progress-bar bg-success"
-                                    style={{ width: `${clsPct}%` }}
-                                  ></div>
-                                </div>
+                                <ProgressBar now={clsPct} variant="success" style={{ height: '6px' }} />
                               </div>
-                            </div>
+                            </Col>
                           );
                         })
                       ) : (
@@ -1040,7 +1082,7 @@ const AdminDashboard = () => {
                           No class-wise fee invoice data available.
                         </div>
                       )}
-                    </div>
+                    </Row>
                   )}
 
                   {/* Recent Fee Payment Highlight Banner (from stats.recentAlert) */}
@@ -1057,9 +1099,9 @@ const AdminDashboard = () => {
                           />
                           <div>
                             <div className="d-flex align-items-center gap-2 flex-wrap">
-                              <span className="badge bg-success-transparent text-success border border-success" style={{ fontSize: '10px' }}>
+                              <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle">
                                 Latest Fee Payment
-                              </span>
+                              </Badge>
                               <span className="fw-bold text-dark small">
                                 {stats.recentAlert.studentName}
                               </span>
@@ -1085,7 +1127,7 @@ const AdminDashboard = () => {
                           </div>
                         </div>
                         <div className="text-end">
-                          <span className="fw-bold text-success fs-15">
+                          <span className="fw-bold text-success">
                             +{formatINR(stats.recentAlert.amountPaid)}
                           </span>
                         </div>
@@ -1094,47 +1136,47 @@ const AdminDashboard = () => {
                   )}
                 </>
               )}
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
       {/* /Row 3 */}
 
       {/* Integrated Inventory & Asset Management Section */}
       {canViewInventory && (
-        <div className="card border-0 shadow-sm mb-4">
-          <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <Card className="border-0 shadow-sm mb-4">
+          <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
             <div className="d-flex align-items-center">
               <i className="ti ti-package text-primary fs-4 me-2"></i>
               <div>
-                <h5 className="card-title mb-0 fw-bold">Inventory &amp; Asset Management</h5>
+                <Card.Title as="h5" className="mb-0 fw-bold">Inventory &amp; Asset Management</Card.Title>
                 <span className="text-muted small">
                   Live stock valuation, campus stores, procurement pipeline &amp; serialized fixed assets
                 </span>
               </div>
             </div>
             <div className="d-flex align-items-center flex-wrap gap-2">
-              <Link to="/admin/inventory/stock" className="btn btn-sm btn-outline-primary">
-                <i className="ti ti-Replace me-1"></i>Live Stock
-              </Link>
-              <Link to="/admin/inventory/issuance" className="btn btn-sm btn-outline-success">
+              <Button as={Link} to="/admin/inventory/stock" size="sm" variant="outline-primary">
+                <i className="ti ti-replace me-1"></i>Live Stock
+              </Button>
+              <Button as={Link} to="/admin/inventory/issuance" size="sm" variant="outline-success">
                 <i className="ti ti-arrows-right-left me-1"></i>Issue Stock / Kits
-              </Link>
-              <Link to="/admin/inventory/purchase-orders" className="btn btn-sm btn-outline-secondary">
+              </Button>
+              <Button as={Link} to="/admin/inventory/purchase-orders" size="sm" variant="outline-secondary">
                 <i className="ti ti-shopping-cart me-1"></i>Procurement
-              </Link>
-              <Link to="/admin/inventory/masters" className="btn btn-sm btn-primary">
+              </Button>
+              <Button as={Link} to="/admin/inventory/masters" size="sm" variant="primary">
                 <i className="ti ti-box me-1"></i>Catalog &amp; Stores
-              </Link>
+              </Button>
             </div>
-          </div>
+          </Card.Header>
 
-          <div className="card-body">
-            <div className="row g-3 mb-3">
-              <div className="col-xl-3 col-sm-6">
-                <div className="border rounded p-3 bg-primary-transparent h-100 d-flex align-items-center justify-content-between">
+          <Card.Body>
+            <Row className="g-3 mb-3">
+              <Col xl={3} sm={6}>
+                <div className="border rounded p-3 bg-primary-subtle h-100 d-flex align-items-center justify-content-between">
                   <div>
-                    <p className="text-muted fs-12 mb-1">Total Stock Valuation</p>
+                    <p className="text-muted small mb-1">Total Stock Valuation</p>
                     <h4 className="fw-bold mb-1 text-primary">
                       {formatINR(stats?.inventorySummary?.totalValuation || 0)}
                     </h4>
@@ -1143,16 +1185,19 @@ const AdminDashboard = () => {
                       {stats?.inventorySummary?.totalStores || 0} Store(s)
                     </span>
                   </div>
-                  <span className="avatar avatar-md bg-primary text-white rounded-circle d-flex align-items-center justify-content-center">
-                    <i className="ti ti-building-warehouse fs-18"></i>
+                  <span
+                    className="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded-circle flex-shrink-0"
+                    style={{ width: '40px', height: '40px' }}
+                  >
+                    <i className="ti ti-building-warehouse fs-5"></i>
                   </span>
                 </div>
-              </div>
+              </Col>
 
-              <div className="col-xl-3 col-sm-6">
-                <div className="border rounded p-3 bg-info-transparent h-100 d-flex align-items-center justify-content-between">
+              <Col xl={3} sm={6}>
+                <div className="border rounded p-3 bg-info-subtle h-100 d-flex align-items-center justify-content-between">
                   <div>
-                    <p className="text-muted fs-12 mb-1">Catalog &amp; Fixed Assets</p>
+                    <p className="text-muted small mb-1">Catalog &amp; Fixed Assets</p>
                     <h4 className="fw-bold mb-1 text-info">
                       {stats?.inventorySummary?.totalItems || 0} Items
                     </h4>
@@ -1161,16 +1206,19 @@ const AdminDashboard = () => {
                       {stats?.inventorySummary?.assets?.issued || 0})
                     </span>
                   </div>
-                  <span className="avatar avatar-md bg-info text-white rounded-circle d-flex align-items-center justify-content-center">
-                    <i className="ti ti-qrcode fs-18"></i>
+                  <span
+                    className="d-inline-flex align-items-center justify-content-center bg-info text-white rounded-circle flex-shrink-0"
+                    style={{ width: '40px', height: '40px' }}
+                  >
+                    <i className="ti ti-qrcode fs-5"></i>
                   </span>
                 </div>
-              </div>
+              </Col>
 
-              <div className="col-xl-3 col-sm-6">
-                <div className="border rounded p-3 bg-warning-transparent h-100 d-flex align-items-center justify-content-between">
+              <Col xl={3} sm={6}>
+                <div className="border rounded p-3 bg-warning-subtle h-100 d-flex align-items-center justify-content-between">
                   <div>
-                    <p className="text-muted fs-12 mb-1">Procurement Pipeline</p>
+                    <p className="text-muted small mb-1">Procurement Pipeline</p>
                     <h4 className="fw-bold mb-1 text-warning">
                       {stats?.inventorySummary?.openPurchaseOrders || 0} Open POs
                     </h4>
@@ -1179,16 +1227,19 @@ const AdminDashboard = () => {
                       {formatINR(stats?.inventorySummary?.openPoValue || 0)}
                     </span>
                   </div>
-                  <span className="avatar avatar-md bg-warning text-dark rounded-circle d-flex align-items-center justify-content-center">
-                    <i className="ti ti-truck-delivery fs-18"></i>
+                  <span
+                    className="d-inline-flex align-items-center justify-content-center bg-warning text-dark rounded-circle flex-shrink-0"
+                    style={{ width: '40px', height: '40px' }}
+                  >
+                    <i className="ti ti-truck-delivery fs-5"></i>
                   </span>
                 </div>
-              </div>
+              </Col>
 
-              <div className="col-xl-3 col-sm-6">
-                <div className="border rounded p-3 bg-danger-transparent h-100 d-flex align-items-center justify-content-between">
+              <Col xl={3} sm={6}>
+                <div className="border rounded p-3 bg-danger-subtle h-100 d-flex align-items-center justify-content-between">
                   <div>
-                    <p className="text-muted fs-12 mb-1">Low-Stock Reorder Alerts</p>
+                    <p className="text-muted small mb-1">Low-Stock Reorder Alerts</p>
                     <h4 className="fw-bold mb-1 text-danger">
                       {stats?.inventorySummary?.lowStockCount || 0} Alerts
                     </h4>
@@ -1196,12 +1247,15 @@ const AdminDashboard = () => {
                       Items at or below reorder threshold
                     </span>
                   </div>
-                  <span className="avatar avatar-md bg-danger text-white rounded-circle d-flex align-items-center justify-content-center">
-                    <i className="ti ti-alert-triangle fs-18"></i>
+                  <span
+                    className="d-inline-flex align-items-center justify-content-center bg-danger text-white rounded-circle flex-shrink-0"
+                    style={{ width: '40px', height: '40px' }}
+                  >
+                    <i className="ti ti-alert-triangle fs-5"></i>
                   </span>
                 </div>
-              </div>
-            </div>
+              </Col>
+            </Row>
 
             {Array.isArray(stats?.inventorySummary?.lowStockAlerts) &&
               stats.inventorySummary.lowStockAlerts.length > 0 && (
@@ -1214,9 +1268,9 @@ const AdminDashboard = () => {
                       View All Stock &rarr;
                     </Link>
                   </div>
-                  <div className="row g-2">
+                  <Row className="g-2">
                     {stats.inventorySummary.lowStockAlerts.slice(0, 4).map((al) => (
-                      <div className="col-md-3 col-sm-6" key={al.id}>
+                      <Col md={3} sm={6} key={al.id}>
                         <div className="p-2 border rounded bg-light d-flex justify-content-between align-items-center">
                           <div className="text-truncate me-2">
                             <span className="fw-bold text-dark d-block small text-truncate">
@@ -1226,54 +1280,54 @@ const AdminDashboard = () => {
                               {al.store_name} ({al.sku_code})
                             </span>
                           </div>
-                          <span className="badge bg-danger text-white flex-shrink-0">
+                          <Badge bg="danger" className="flex-shrink-0">
                             {Number(al.available_qty || 0)} {al.unit_symbol || ''}
-                          </span>
+                          </Badge>
                         </div>
-                      </div>
+                      </Col>
                     ))}
-                  </div>
+                  </Row>
                 </div>
               )}
-          </div>
-        </div>
+          </Card.Body>
+        </Card>
       )}
 
       {/* Integrated Library Management Section */}
       {canViewLibrary && (
-        <div className="card border-0 shadow-sm mb-4">
-          <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <Card className="border-0 shadow-sm mb-4">
+          <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
             <div className="d-flex align-items-center">
               <i className="ti ti-books text-primary fs-4 me-2"></i>
               <div>
-                <h5 className="card-title mb-0 fw-bold">Library &amp; Circulation Management</h5>
+                <Card.Title as="h5" className="mb-0 fw-bold">Library &amp; Circulation Management</Card.Title>
                 <span className="text-muted small">
                   Live bibliographic catalog, physical accession copies, active loans, overdue alerts &amp; library fines
                 </span>
               </div>
             </div>
             <div className="d-flex align-items-center flex-wrap gap-2">
-              <Link to="/admin/library/circulation" className="btn btn-sm btn-outline-primary">
+              <Button as={Link} to="/admin/library/circulation" size="sm" variant="outline-primary">
                 <i className="ti ti-arrows-left-right me-1"></i>Circulation Desk
-              </Link>
-              <Link to="/admin/library/members" className="btn btn-sm btn-outline-success">
+              </Button>
+              <Button as={Link} to="/admin/library/members" size="sm" variant="outline-success">
                 <i className="ti ti-id-badge-2 me-1"></i>Members
-              </Link>
-              <Link to="/admin/library/fines" className="btn btn-sm btn-outline-danger">
+              </Button>
+              <Button as={Link} to="/admin/library/fines" size="sm" variant="outline-danger">
                 <i className="ti ti-receipt-2 me-1"></i>Fines &amp; No-Dues
-              </Link>
-              <Link to="/admin/library/catalog" className="btn btn-sm btn-primary">
+              </Button>
+              <Button as={Link} to="/admin/library/catalog" size="sm" variant="primary">
                 <i className="ti ti-books me-1"></i>Catalog &amp; Copies
-              </Link>
+              </Button>
             </div>
-          </div>
+          </Card.Header>
 
-          <div className="card-body">
-            <div className="row g-3">
-              <div className="col-xl-3 col-sm-6">
-                <div className="border rounded p-3 bg-primary-transparent h-100 d-flex align-items-center justify-content-between">
+          <Card.Body>
+            <Row className="g-3">
+              <Col xl={3} sm={6}>
+                <div className="border rounded p-3 bg-primary-subtle h-100 d-flex align-items-center justify-content-between">
                   <div>
-                    <p className="text-muted fs-12 mb-1">Catalog Titles &amp; Copies</p>
+                    <p className="text-muted small mb-1">Catalog Titles &amp; Copies</p>
                     <h4 className="fw-bold mb-1 text-primary">
                       {stats?.librarySummary?.totalTitles || 0} Titles
                     </h4>
@@ -1281,16 +1335,19 @@ const AdminDashboard = () => {
                       {stats?.librarySummary?.totalCopies || 0} Copies ({stats?.librarySummary?.availableCopies || 0} Available)
                     </span>
                   </div>
-                  <span className="avatar avatar-md bg-primary text-white rounded-circle d-flex align-items-center justify-content-center">
-                    <i className="ti ti-books fs-18"></i>
+                  <span
+                    className="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded-circle flex-shrink-0"
+                    style={{ width: '40px', height: '40px' }}
+                  >
+                    <i className="ti ti-books fs-5"></i>
                   </span>
                 </div>
-              </div>
+              </Col>
 
-              <div className="col-xl-3 col-sm-6">
-                <div className="border rounded p-3 bg-info-transparent h-100 d-flex align-items-center justify-content-between">
+              <Col xl={3} sm={6}>
+                <div className="border rounded p-3 bg-info-subtle h-100 d-flex align-items-center justify-content-between">
                   <div>
-                    <p className="text-muted fs-12 mb-1">Active Circulation &amp; Holds</p>
+                    <p className="text-muted small mb-1">Active Circulation &amp; Holds</p>
                     <h4 className="fw-bold mb-1 text-info">
                       {stats?.librarySummary?.issuedCopies || 0} Issued
                     </h4>
@@ -1299,16 +1356,19 @@ const AdminDashboard = () => {
                       {stats?.librarySummary?.activeReservationsCount || 0}
                     </span>
                   </div>
-                  <span className="avatar avatar-md bg-info text-white rounded-circle d-flex align-items-center justify-content-center">
-                    <i className="ti ti-id-badge-2 fs-18"></i>
+                  <span
+                    className="d-inline-flex align-items-center justify-content-center bg-info text-white rounded-circle flex-shrink-0"
+                    style={{ width: '40px', height: '40px' }}
+                  >
+                    <i className="ti ti-id-badge-2 fs-5"></i>
                   </span>
                 </div>
-              </div>
+              </Col>
 
-              <div className="col-xl-3 col-sm-6">
-                <div className="border rounded p-3 bg-warning-transparent h-100 d-flex align-items-center justify-content-between">
+              <Col xl={3} sm={6}>
+                <div className="border rounded p-3 bg-warning-subtle h-100 d-flex align-items-center justify-content-between">
                   <div>
-                    <p className="text-muted fs-12 mb-1">Overdue Loans</p>
+                    <p className="text-muted small mb-1">Overdue Loans</p>
                     <h4 className="fw-bold mb-1 text-warning">
                       {stats?.librarySummary?.overdueLoansCount || 0} Overdue
                     </h4>
@@ -1316,16 +1376,19 @@ const AdminDashboard = () => {
                       Past due date across {stats?.librarySummary?.totalLibraries || 0} Library(s)
                     </span>
                   </div>
-                  <span className="avatar avatar-md bg-warning text-dark rounded-circle d-flex align-items-center justify-content-center">
-                    <i className="ti ti-clock-exclamation fs-18"></i>
+                  <span
+                    className="d-inline-flex align-items-center justify-content-center bg-warning text-dark rounded-circle flex-shrink-0"
+                    style={{ width: '40px', height: '40px' }}
+                  >
+                    <i className="ti ti-clock-exclamation fs-5"></i>
                   </span>
                 </div>
-              </div>
+              </Col>
 
-              <div className="col-xl-3 col-sm-6">
-                <div className="border rounded p-3 bg-danger-transparent h-100 d-flex align-items-center justify-content-between">
+              <Col xl={3} sm={6}>
+                <div className="border rounded p-3 bg-danger-subtle h-100 d-flex align-items-center justify-content-between">
                   <div>
-                    <p className="text-muted fs-12 mb-1">Unpaid Library Fines</p>
+                    <p className="text-muted small mb-1">Unpaid Library Fines</p>
                     <h4 className="fw-bold mb-1 text-danger">
                       {formatINR(stats?.librarySummary?.unpaidFinesAmount || 0)}
                     </h4>
@@ -1333,36 +1396,39 @@ const AdminDashboard = () => {
                       Collected: {formatINR(stats?.librarySummary?.collectedFinesAmount || 0)}
                     </span>
                   </div>
-                  <span className="avatar avatar-md bg-danger text-white rounded-circle d-flex align-items-center justify-content-center">
-                    <i className="ti ti-receipt-2 fs-18"></i>
+                  <span
+                    className="d-inline-flex align-items-center justify-content-center bg-danger text-white rounded-circle flex-shrink-0"
+                    style={{ width: '40px', height: '40px' }}
+                  >
+                    <i className="ti ti-receipt-2 fs-5"></i>
                   </span>
                 </div>
-              </div>
-            </div>
-          </div>
-        </div>
+              </Col>
+            </Row>
+          </Card.Body>
+        </Card>
       )}
 
       {/* Row 4: Quick Links + Leave Requests */}
-      <div className="row g-3 mb-4">
+      <Row className="g-3 mb-4">
         {/* Quick Links */}
-        <div className="col-xxl-6 col-md-12 d-flex flex-column">
-          <div className="card flex-fill border-0 shadow-sm mb-0">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+        <Col xxl={6} md={12} className="d-flex flex-column">
+          <Card className="flex-fill border-0 shadow-sm mb-0">
+            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
               <div className="d-flex align-items-center">
                 <i className="ti ti-bolt text-primary fs-4 me-2"></i>
-                <h5 className="card-title mb-0 fw-bold">Quick Links</h5>
+                <Card.Title as="h5" className="mb-0 fw-bold">Quick Links</Card.Title>
               </div>
-              <span className="badge bg-light text-muted border">Shortcuts</span>
-            </div>
-            <div className="card-body d-flex flex-column justify-content-center">
-              <div className="row g-3">
+              <Badge bg="light" text="dark" className="border">Shortcuts</Badge>
+            </Card.Header>
+            <Card.Body className="d-flex flex-column justify-content-center">
+              <Row className="g-3">
                 {[
                   {
                     title: 'Calendar',
                     to: '/admin/reports/calendar-report',
                     icon: 'ti ti-calendar',
-                    colorClass: 'bg-success-transparent',
+                    colorClass: 'bg-success-subtle',
                     borderClass: 'border-success',
                     bgClass: 'bg-success',
                   },
@@ -1370,7 +1436,7 @@ const AdminDashboard = () => {
                     title: 'Fees',
                     to: '/admin/fees/dashboard',
                     icon: 'ti ti-report-money',
-                    colorClass: 'bg-secondary-transparent',
+                    colorClass: 'bg-secondary-subtle',
                     borderClass: 'border-secondary',
                     bgClass: 'bg-secondary',
                   },
@@ -1378,7 +1444,7 @@ const AdminDashboard = () => {
                     title: 'Routines',
                     to: '/admin/academics/routines',
                     icon: 'ti ti-calendar-time',
-                    colorClass: 'bg-primary-transparent',
+                    colorClass: 'bg-primary-subtle',
                     borderClass: 'border-primary',
                     bgClass: 'bg-primary',
                   },
@@ -1386,7 +1452,7 @@ const AdminDashboard = () => {
                     title: 'Home Works',
                     to: '/admin/academics/assignments',
                     icon: 'ti ti-clipboard-list',
-                    colorClass: 'bg-danger-transparent',
+                    colorClass: 'bg-danger-subtle',
                     borderClass: 'border-danger',
                     bgClass: 'bg-danger',
                   },
@@ -1394,7 +1460,7 @@ const AdminDashboard = () => {
                     title: 'Attendance',
                     to: '/admin/attendance/student',
                     icon: 'ti ti-user-check',
-                    colorClass: 'bg-warning-transparent',
+                    colorClass: 'bg-warning-subtle',
                     borderClass: 'border-warning',
                     bgClass: 'bg-warning',
                   },
@@ -1402,117 +1468,121 @@ const AdminDashboard = () => {
                     title: 'Reports',
                     to: '/admin/reports/class-report',
                     icon: 'ti ti-file-analytics',
-                    colorClass: 'bg-skyblue-transparent',
-                    borderClass: 'border-skyblue',
-                    bgClass: 'bg-skyblue',
+                    colorClass: 'bg-info-subtle',
+                    borderClass: 'border-info',
+                    bgClass: 'bg-info',
                   },
                 ].map((item) => (
-                  <div className="col-md-4 col-sm-6" key={item.title}>
+                  <Col md={4} sm={6} key={item.title}>
                     <Link
                       to={item.to}
-                      className={`d-block ${item.colorClass} rounded p-3 text-center class-hover text-decoration-none`}
+                      className={`d-block ${item.colorClass} rounded p-3 text-center text-decoration-none`}
                     >
                       <div
-                        className={`avatar avatar-lg border p-1 ${item.borderClass} rounded-circle mb-2 mx-auto d-flex align-items-center justify-content-center`}
+                        className={`border p-1 ${item.borderClass} rounded-circle mb-2 mx-auto d-flex align-items-center justify-content-center`}
+                        style={{ width: '48px', height: '48px' }}
                       >
                         <span
                           className={`d-inline-flex align-items-center justify-content-center w-100 h-100 ${item.bgClass} rounded-circle text-white`}
                         >
-                          <i className={`${item.icon} fs-20`}></i>
+                          <i className={`${item.icon} fs-5`}></i>
                         </span>
                       </div>
                       <p className="text-dark fw-semibold mb-0">{item.title}</p>
                     </Link>
-                  </div>
+                  </Col>
                 ))}
-              </div>
-            </div>
-          </div>
-        </div>
+              </Row>
+            </Card.Body>
+          </Card>
+        </Col>
 
         {/* Leave Requests */}
-        <div className="col-xxl-6 col-xl-6 d-flex">
-          <div className="card flex-fill border-0 shadow-sm mb-0">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <Col xxl={6} xl={6} className="d-flex">
+          <Card className="flex-fill border-0 shadow-sm mb-0">
+            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
               <div className="d-flex align-items-center">
                 <i className="ti ti-calendar-exclamation text-warning fs-4 me-2"></i>
-                <h5 className="card-title mb-0 fw-bold">Leave Requests</h5>
+                <Card.Title as="h5" className="mb-0 fw-bold">Leave Requests</Card.Title>
               </div>
               <div className="d-flex align-items-center gap-2">
                 {leaveCounts.pending > 0 && (
-                  <span className="badge bg-warning-transparent text-warning border border-warning">
+                  <Badge bg="warning-subtle" text="warning-emphasis" className="border border-warning-subtle">
                     {leaveCounts.pending} Pending
-                  </span>
+                  </Badge>
                 )}
-                <span className="badge bg-light text-muted border fw-normal">
+                <Badge bg="light" text="dark" className="border fw-normal">
                   {leaveCounts.total} Recent
-                </span>
+                </Badge>
               </div>
-            </div>
-            <div
-              className="card-body p-3"
+            </Card.Header>
+            <Card.Body
+              className="p-3"
               style={{ maxHeight: '340px', overflowY: 'auto' }}
             >
               {stats.leaveRequests && stats.leaveRequests.length > 0 ? (
-                stats.leaveRequests.map((req) => (
-                  <div className="card mb-2 border shadow-none" key={req.id}>
-                    <div className="card-body p-3">
-                      <div className="d-flex align-items-center justify-content-between mb-2">
-                        <div className="d-flex align-items-center overflow-hidden me-2">
-                          <span className="avatar avatar-lg flex-shrink-0 me-2">
+                stats.leaveRequests.map((req) => {
+                  const statusTone =
+                    req.status === 'Approved'
+                      ? 'success'
+                      : req.status === 'Rejected'
+                      ? 'danger'
+                      : 'warning';
+                  return (
+                    <Card className="mb-2 border shadow-none" key={req.id}>
+                      <Card.Body className="p-3">
+                        <div className="d-flex align-items-center justify-content-between mb-2">
+                          <div className="d-flex align-items-center overflow-hidden me-2">
                             <Avatar
                               src={req.picture}
                               name={req.name}
                               size={42}
                               rounded={true}
+                              className="flex-shrink-0 me-2"
                             />
-                          </span>
-                          <div className="overflow-hidden">
-                            <h6 className="mb-1 text-truncate fw-bold">
-                              <span className="text-dark">{req.name}</span>
-                              <span className="badge badge-soft-danger ms-2">
-                                {req.leaveType}
-                              </span>
-                            </h6>
-                            <p className="text-muted text-xs mb-0 text-truncate text-capitalize">
-                              {req.role}
-                            </p>
+                            <div className="overflow-hidden">
+                              <h6 className="mb-1 text-truncate fw-bold">
+                                <span className="text-dark">{req.name}</span>
+                                <Badge bg="danger-subtle" text="danger-emphasis" className="border border-danger-subtle ms-2">
+                                  {req.leaveType}
+                                </Badge>
+                              </h6>
+                              <p className="text-muted small mb-0 text-truncate text-capitalize">
+                                {req.role}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="d-flex gap-1 flex-shrink-0">
+                            <Badge
+                              bg={`${statusTone}-subtle`}
+                              text={`${statusTone}-emphasis`}
+                              className={`border border-${statusTone}-subtle d-inline-flex align-items-center`}
+                            >
+                              <i className="ti ti-circle-filled me-1" style={{ fontSize: '6px' }}></i>
+                              {req.status}
+                            </Badge>
                           </div>
                         </div>
 
-                        <div className="d-flex gap-1 flex-shrink-0">
-                          <span
-                            className={`badge badge-soft-${
-                              req.status === 'Approved'
-                                ? 'success'
-                                : req.status === 'Rejected'
-                                ? 'danger'
-                                : 'warning'
-                            } d-inline-flex align-items-center`}
-                          >
-                            <i className="ti ti-circle-filled fs-5 me-1"></i>
-                            {req.status}
-                          </span>
+                        <div className="d-flex align-items-center justify-content-between border-top pt-2 mt-2 small text-muted">
+                          <p className="mb-0">
+                            Leave :{' '}
+                            <span className="fw-semibold text-dark">
+                              {req.dates}
+                            </span>
+                          </p>
+                          <p className="mb-0">
+                            Apply on :{' '}
+                            <span className="fw-semibold text-dark">
+                              {req.appliedOn}
+                            </span>
+                          </p>
                         </div>
-                      </div>
-
-                      <div className="d-flex align-items-center justify-content-between border-top pt-2 mt-2 fs-12 text-muted">
-                        <p className="mb-0">
-                          Leave :{' '}
-                          <span className="fw-semibold text-dark">
-                            {req.dates}
-                          </span>
-                        </p>
-                        <p className="mb-0">
-                          Apply on :{' '}
-                          <span className="fw-semibold text-dark">
-                            {req.appliedOn}
-                          </span>
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ))
+                      </Card.Body>
+                    </Card>
+                  );
+                })
               ) : (
                 <div className="py-2">
                   <NoData
@@ -1523,103 +1593,103 @@ const AdminDashboard = () => {
                   />
                 </div>
               )}
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
       {/* /Row 4 */}
 
       {/* Row 5: Notice Board + Student Activity */}
-      <div className="row g-3">
+      <Row className="g-3">
         {/* Notice Board (Real Database Rows) */}
-        <div className="col-xxl-6 col-xl-12 d-flex">
-          <div className="card flex-fill border-0 shadow-sm mb-0">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
-              <h5 className="card-title mb-0 fw-bold">Notice Board</h5>
-              <Link to="/admin/announcement/notice" className="fw-medium fs-13">
+        <Col xxl={6} xl={12} className="d-flex">
+          <Card className="flex-fill border-0 shadow-sm mb-0">
+            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+              <Card.Title as="h5" className="mb-0 fw-bold">Notice Board</Card.Title>
+              <Link to="/admin/announcement/notice" className="fw-medium small">
                 View All &rarr;
               </Link>
-            </div>
-            <div className="card-body">
-              <div className="notice-widget">
-                {stats.notices && stats.notices.length > 0 ? (
-                  stats.notices.map((notice) => (
-                    <div
-                      className="d-sm-flex align-items-center justify-content-between mb-3 pb-3 border-bottom"
-                      key={notice.id}
-                    >
-                      <div className="d-flex align-items-center overflow-hidden me-2 mb-2 mb-sm-0">
-                        <span className="bg-primary-transparent avatar avatar-md me-2 rounded-circle flex-shrink-0 d-flex align-items-center justify-content-center">
-                          <i className="ti ti-note fs-18 text-primary"></i>
-                        </span>
-                        <div className="overflow-hidden">
-                          <h6 className="text-truncate mb-1 fw-bold text-dark">
-                            {notice.title}
-                          </h6>
-                          <p className="text-muted text-xs mb-0">
-                            <i className="ti ti-calendar me-1"></i>
-                            Added on : {notice.publishOn || notice.noticeDate}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="badge bg-light text-dark border flex-shrink-0">
-                        <i className="ti ti-clock me-1"></i>
-                        {notice.daysDiff} Days {notice.isFuture ? 'Left' : 'Ago'}
+            </Card.Header>
+            <Card.Body>
+              {stats.notices && stats.notices.length > 0 ? (
+                stats.notices.map((notice) => (
+                  <div
+                    className="d-sm-flex align-items-center justify-content-between mb-3 pb-3 border-bottom"
+                    key={notice.id}
+                  >
+                    <div className="d-flex align-items-center overflow-hidden me-2 mb-2 mb-sm-0">
+                      <span
+                        className="d-inline-flex align-items-center justify-content-center bg-primary-subtle me-2 rounded-circle flex-shrink-0"
+                        style={{ width: '40px', height: '40px' }}
+                      >
+                        <i className="ti ti-note fs-5 text-primary"></i>
                       </span>
+                      <div className="overflow-hidden">
+                        <h6 className="text-truncate mb-1 fw-bold text-dark">
+                          {notice.title}
+                        </h6>
+                        <p className="text-muted small mb-0">
+                          <i className="ti ti-calendar me-1"></i>
+                          Added on : {notice.publishOn || notice.noticeDate}
+                        </p>
+                      </div>
                     </div>
-                  ))
-                ) : (
-                  <div className="py-2">
-                    <NoData
-                      title="No Notices Available"
-                      message="No notices available."
-                      imageHeight={70}
-                      py={2}
-                    />
+                    <Badge bg="light" text="dark" className="border flex-shrink-0">
+                      <i className="ti ti-clock me-1"></i>
+                      {notice.daysDiff} Days {notice.isFuture ? 'Left' : 'Ago'}
+                    </Badge>
                   </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+                ))
+              ) : (
+                <div className="py-2">
+                  <NoData
+                    title="No Notices Available"
+                    message="No notices available."
+                    imageHeight={70}
+                    py={2}
+                  />
+                </div>
+              )}
+            </Card.Body>
+          </Card>
+        </Col>
 
         {/* Student Activity (Real Database Rows) */}
-        <div className="col-xxl-6 col-xl-6 d-flex">
-          <div className="card flex-fill border-0 shadow-sm mb-0">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
-              <h5 className="card-title mb-0 fw-bold">Student Activity</h5>
-              <span className="badge bg-light text-muted border fw-normal">
+        <Col xxl={6} xl={6} className="d-flex">
+          <Card className="flex-fill border-0 shadow-sm mb-0">
+            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+              <Card.Title as="h5" className="mb-0 fw-bold">Student Activity</Card.Title>
+              <Badge bg="light" text="dark" className="border fw-normal">
                 {stats.studentActivities?.length || 0} Recent
-              </span>
-            </div>
-            <div
-              className="card-body p-3"
+              </Badge>
+            </Card.Header>
+            <Card.Body
+              className="p-3"
               style={{ maxHeight: '340px', overflowY: 'auto' }}
             >
               {stats.studentActivities && stats.studentActivities.length > 0 ? (
                 stats.studentActivities.map((act) => (
                   <div
-                    className="d-flex align-items-center overflow-hidden p-3 mb-2 border rounded bg-light-300"
+                    className="d-flex align-items-center overflow-hidden p-3 mb-2 border rounded bg-light"
                     key={act.id}
                   >
-                    <span className="avatar avatar-lg flex-shrink-0 rounded me-3">
-                      <Avatar
-                        src={act.picture}
-                        name={act.name}
-                        size={42}
-                        rounded={true}
-                      />
-                    </span>
+                    <Avatar
+                      src={act.picture}
+                      name={act.name}
+                      size={42}
+                      rounded={true}
+                      className="flex-shrink-0 me-3"
+                    />
                     <div className="overflow-hidden flex-fill">
                       <div className="d-flex justify-content-between align-items-center mb-1">
                         <h6 className="mb-0 text-truncate fw-bold text-dark">
                           {act.name}
                         </h6>
                         {act.date && (
-                          <span className="text-muted text-xs">{act.date}</span>
+                          <span className="text-muted small">{act.date}</span>
                         )}
                       </div>
-                      <p className="text-muted fs-13 mb-0 text-truncate">
+                      <p className="text-muted small mb-0 text-truncate">
                         {act.description || '-'}
                       </p>
                     </div>
@@ -1635,10 +1705,10 @@ const AdminDashboard = () => {
                   />
                 </div>
               )}
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
       {/* /Row 5 */}
     </div>
   );

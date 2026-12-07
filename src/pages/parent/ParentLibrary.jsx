@@ -2,8 +2,9 @@ import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { Badge, Button, Card, Col, Row, Spinner, Table } from 'react-bootstrap';
+import { Badge, Button, Card, Col, Row, Spinner, Tab, Table, Tabs } from 'react-bootstrap';
 import { fetchParentChildLibraryOverviewApi } from '../../api/parentLibrary.api';
+import TablePaginationFooter from '../../components/common/TablePaginationFooter';
 
 const EMPTY_LIBRARY_DATA = {
   studentId: null,
@@ -136,7 +137,12 @@ const getFineStatusMeta = (fine) => {
     };
   }
   if (fineStatus === 'PARTIAL') {
-    return { label: 'Partially Paid', tone: 'warning', isPendingVerification: false, isSettled: false };
+    return {
+      label: 'Partially Paid',
+      tone: 'warning',
+      isPendingVerification: false,
+      isSettled: false,
+    };
   }
   return { label: 'Unpaid', tone: 'danger', isPendingVerification: false, isSettled: false };
 };
@@ -159,7 +165,8 @@ const getDueHelperText = (dueDate, effectiveStatus) => {
   if (diffDays === 0) {
     return {
       text: statusUpper === 'OVERDUE' ? 'Overdue' : 'Due today',
-      className: statusUpper === 'OVERDUE' ? 'text-danger fw-semibold' : 'text-warning fw-semibold',
+      className:
+        statusUpper === 'OVERDUE' ? 'text-danger fw-semibold' : 'text-warning fw-semibold',
     };
   }
   if (statusUpper === 'OVERDUE') {
@@ -191,6 +198,14 @@ const ParentLibrary = () => {
   const [data, setData] = useState(EMPTY_LIBRARY_DATA);
   const reqSeqRef = useRef(0);
 
+  // Client-side pagination state per tab
+  const [borrowedPage, setBorrowedPage] = useState(1);
+  const [borrowedLimit, setBorrowedLimit] = useState(10);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyLimit, setHistoryLimit] = useState(10);
+  const [finesPage, setFinesPage] = useState(1);
+  const [finesLimit, setFinesLimit] = useState(10);
+
   const loadData = useCallback(
     async ({ resetBeforeFetch = false } = {}) => {
       const seq = ++reqSeqRef.current;
@@ -217,6 +232,9 @@ const ParentLibrary = () => {
             fines: Array.isArray(res.data.fines) ? res.data.fines : [],
             noDues: res.data.noDues || null,
           });
+          setBorrowedPage(1);
+          setHistoryPage(1);
+          setFinesPage(1);
         } else {
           setData(EMPTY_LIBRARY_DATA);
         }
@@ -282,6 +300,37 @@ const ParentLibrary = () => {
     return unpaidFines.reduce((sum, f) => sum + (Number(f.balance_amount) || 0), 0);
   }, [data.noDues, unpaidFines]);
 
+  const allFines = useMemo(() => data.fines || [], [data.fines]);
+
+  const borrowedTotalPages = Math.max(1, Math.ceil(activeCirculations.length / borrowedLimit));
+  const safeBorrowedPage = Math.min(borrowedPage, borrowedTotalPages);
+  const paginatedBorrowed = useMemo(
+    () =>
+      activeCirculations.slice(
+        (safeBorrowedPage - 1) * borrowedLimit,
+        safeBorrowedPage * borrowedLimit
+      ),
+    [activeCirculations, safeBorrowedPage, borrowedLimit]
+  );
+
+  const historyTotalPages = Math.max(1, Math.ceil(historyCirculations.length / historyLimit));
+  const safeHistoryPage = Math.min(historyPage, historyTotalPages);
+  const paginatedHistory = useMemo(
+    () =>
+      historyCirculations.slice(
+        (safeHistoryPage - 1) * historyLimit,
+        safeHistoryPage * historyLimit
+      ),
+    [historyCirculations, safeHistoryPage, historyLimit]
+  );
+
+  const finesTotalPages = Math.max(1, Math.ceil(allFines.length / finesLimit));
+  const safeFinesPage = Math.min(finesPage, finesTotalPages);
+  const paginatedFines = useMemo(
+    () => allFines.slice((safeFinesPage - 1) * finesLimit, safeFinesPage * finesLimit),
+    [allFines, safeFinesPage, finesLimit]
+  );
+
   const handlePayFine = (fine) => {
     if (fine?.fee_invoice_id) {
       navigate('/parent/fees', {
@@ -298,14 +347,15 @@ const ParentLibrary = () => {
   return (
     <div className="content">
       {/* Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
-        <div>
-          <h3 className="page-title mb-1 fw-bold">School Library — Borrowed Books &amp; Dues</h3>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col md>
+          <h3 className="mb-1 fw-bold">School Library — Borrowed Books &amp; Dues</h3>
           <p className="text-muted small mb-0">
-            Track your child&apos;s currently borrowed books, past borrowing history, and any book damage or fine dues.
+            Track your child&apos;s currently borrowed books, past borrowing history, and any book
+            damage or fine dues.
           </p>
-        </div>
-        <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
+        </Col>
+        <Col md="auto" className="d-flex align-items-center gap-2 flex-wrap">
           {data.member ? (
             <div className="d-flex flex-column align-items-md-end">
               <SoftBadge tone="primary" className="px-3 py-2">
@@ -313,7 +363,8 @@ const ParentLibrary = () => {
                 Library Card: {data.member.library_card_no}
               </SoftBadge>
               <small className="text-muted mt-1">
-                Limit: {data.member.max_books_allowed || 0} books &middot; {data.member.max_loan_days || 0} days loan
+                Limit: {data.member.max_books_allowed || 0} books &middot;{' '}
+                {data.member.max_loan_days || 0} days loan
               </small>
             </div>
           ) : (
@@ -324,13 +375,26 @@ const ParentLibrary = () => {
               </SoftBadge>
             )
           )}
-        </div>
-      </div>
+          <Button
+            variant="outline-primary"
+            size="sm"
+            onClick={() => loadData()}
+            disabled={loading}
+          >
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-1" />
+            ) : (
+              <i className="ti ti-refresh me-1"></i>
+            )}
+            Refresh
+          </Button>
+        </Col>
+      </Row>
 
       {/* Summary KPI Cards */}
       <Row className="g-3 mb-4">
         <Col xl={3} sm={6}>
-          <Card className="border-0 shadow-sm mb-0 h-100">
+          <Card className="shadow-sm mb-0 h-100">
             <Card.Body className="d-flex align-items-center justify-content-between">
               <div>
                 <p className="text-muted small mb-1">Currently Borrowed</p>
@@ -344,34 +408,44 @@ const ParentLibrary = () => {
                   <small className="text-danger fw-semibold">{overdueCount} overdue</small>
                 )}
               </div>
-              <span className="avatar avatar-md bg-primary-subtle text-primary-emphasis rounded-circle">
-                <i className="ti ti-books"></i>
+              <span
+                className="d-inline-flex align-items-center justify-content-center bg-primary-subtle text-primary-emphasis rounded-circle flex-shrink-0"
+                style={{ width: '44px', height: '44px' }}
+              >
+                <i className="ti ti-books fs-5"></i>
               </span>
             </Card.Body>
           </Card>
         </Col>
 
         <Col xl={3} sm={6}>
-          <Card className="border-0 shadow-sm mb-0 h-100">
+          <Card className="shadow-sm mb-0 h-100">
             <Card.Body className="d-flex align-items-center justify-content-between">
               <div>
                 <p className="text-muted small mb-1">Past Loans &amp; History</p>
                 <h4 className="fw-bold mb-0 text-dark">{historyCirculations.length}</h4>
                 <small className="text-muted">Returned, damaged or lost history</small>
               </div>
-              <span className="avatar avatar-md bg-info-subtle text-info-emphasis rounded-circle">
-                <i className="ti ti-history"></i>
+              <span
+                className="d-inline-flex align-items-center justify-content-center bg-info-subtle text-info-emphasis rounded-circle flex-shrink-0"
+                style={{ width: '44px', height: '44px' }}
+              >
+                <i className="ti ti-history fs-5"></i>
               </span>
             </Card.Body>
           </Card>
         </Col>
 
         <Col xl={3} sm={6}>
-          <Card className="border-0 shadow-sm mb-0 h-100">
+          <Card className="shadow-sm mb-0 h-100">
             <Card.Body className="d-flex align-items-center justify-content-between">
               <div>
                 <p className="text-muted small mb-1">Unpaid Fines / Damages</p>
-                <h4 className={`fw-bold mb-0 ${unpaidFinesTotal > 0 ? 'text-danger' : 'text-success'}`}>
+                <h4
+                  className={`fw-bold mb-0 ${
+                    unpaidFinesTotal > 0 ? 'text-danger' : 'text-success'
+                  }`}
+                >
                   ₹{formatCurrency(unpaidFinesTotal)}
                 </h4>
                 <small className="text-muted">
@@ -380,15 +454,18 @@ const ParentLibrary = () => {
                     : 'No pending dues'}
                 </small>
               </div>
-              <span className="avatar avatar-md bg-danger-subtle text-danger-emphasis rounded-circle">
-                <i className="ti ti-receipt-2"></i>
+              <span
+                className="d-inline-flex align-items-center justify-content-center bg-danger-subtle text-danger-emphasis rounded-circle flex-shrink-0"
+                style={{ width: '44px', height: '44px' }}
+              >
+                <i className="ti ti-receipt-2 fs-5"></i>
               </span>
             </Card.Body>
           </Card>
         </Col>
 
         <Col xl={3} sm={6}>
-          <Card className="border-0 shadow-sm mb-0 h-100">
+          <Card className="shadow-sm mb-0 h-100">
             <Card.Body className="d-flex align-items-center justify-content-between">
               {loading && data.noDues === null ? (
                 <>
@@ -397,8 +474,11 @@ const ParentLibrary = () => {
                     <h5 className="fw-bold mb-0 text-muted">Checking status...</h5>
                     <small className="text-muted">Verifying clearance status</small>
                   </div>
-                  <span className="avatar avatar-md rounded-circle bg-secondary-subtle text-secondary-emphasis">
-                    <i className="ti ti-clock"></i>
+                  <span
+                    className="d-inline-flex align-items-center justify-content-center rounded-circle bg-secondary-subtle text-secondary-emphasis flex-shrink-0"
+                    style={{ width: '44px', height: '44px' }}
+                  >
+                    <i className="ti ti-clock fs-5"></i>
                   </span>
                 </>
               ) : data.noDues === null ? (
@@ -408,29 +488,43 @@ const ParentLibrary = () => {
                     <h5 className="fw-bold mb-0 text-muted">Unavailable</h5>
                     <small className="text-muted">Refresh to retry</small>
                   </div>
-                  <span className="avatar avatar-md rounded-circle bg-secondary-subtle text-secondary-emphasis">
-                    <i className="ti ti-info-circle"></i>
+                  <span
+                    className="d-inline-flex align-items-center justify-content-center rounded-circle bg-secondary-subtle text-secondary-emphasis flex-shrink-0"
+                    style={{ width: '44px', height: '44px' }}
+                  >
+                    <i className="ti ti-info-circle fs-5"></i>
                   </span>
                 </>
               ) : (
                 <>
                   <div>
                     <p className="text-muted small mb-1">TC Library No-Dues</p>
-                    <h5 className={`fw-bold mb-0 ${data.noDues.isCleared ? 'text-success' : 'text-warning'}`}>
+                    <h5
+                      className={`fw-bold mb-0 ${
+                        data.noDues.isCleared ? 'text-success' : 'text-warning'
+                      }`}
+                    >
                       {data.noDues.isCleared ? 'Cleared (No Dues)' : 'Pending Return / Fine'}
                     </h5>
                     <small className="text-muted">
-                      {data.noDues.isCleared ? 'Eligible for TC clearance' : 'Clear books & fines first'}
+                      {data.noDues.isCleared
+                        ? 'Eligible for TC clearance'
+                        : 'Clear books & fines first'}
                     </small>
                   </div>
                   <span
-                    className={`avatar avatar-md rounded-circle ${
+                    className={`d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0 ${
                       data.noDues.isCleared
                         ? 'bg-success-subtle text-success-emphasis'
                         : 'bg-warning-subtle text-warning-emphasis'
                     }`}
+                    style={{ width: '44px', height: '44px' }}
                   >
-                    <i className={`ti ${data.noDues.isCleared ? 'ti-circle-check' : 'ti-alert-circle'}`}></i>
+                    <i
+                      className={`ti fs-5 ${
+                        data.noDues.isCleared ? 'ti-circle-check' : 'ti-alert-circle'
+                      }`}
+                    ></i>
                   </span>
                 </>
               )}
@@ -441,16 +535,17 @@ const ParentLibrary = () => {
 
       {/* Pending Fines Alert Card */}
       {unpaidFines.length > 0 && (
-        <Card className="border border-danger-subtle shadow-sm mb-4">
-          <Card.Header className="bg-danger-subtle border-bottom border-danger-subtle py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <Card className="border-danger-subtle shadow-sm mb-4">
+          <Card.Header className="bg-danger-subtle border-danger-subtle py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
             <div className="d-flex align-items-center gap-2">
-              <i className="ti ti-alert-triangle text-danger"></i>
+              <i className="ti ti-alert-triangle text-danger fs-5"></i>
               <div>
-                <h5 className="card-title mb-0 fw-bold text-danger-emphasis">
+                <Card.Title as="h5" className="mb-0 fw-bold text-danger-emphasis">
                   Book Problems, Damages &amp; Pending Fines ({unpaidFines.length})
-                </h5>
+                </Card.Title>
                 <small className="text-muted">
-                  Please review the librarian remarks below and clear any pending fine via the Fees &amp; Payments portal.
+                  Please review the librarian remarks below and clear any pending fine via the Fees
+                  &amp; Payments portal.
                 </small>
               </div>
             </div>
@@ -463,157 +558,105 @@ const ParentLibrary = () => {
             </Button>
           </Card.Header>
           <Card.Body className="p-0">
-            <div className="table-responsive">
-              <Table hover className="align-middle mb-0">
-                <thead className="table-light">
-                  <tr className="small text-muted text-uppercase">
-                    <th>Issue Type</th>
-                    <th>Book &amp; Accession</th>
-                    <th>Problem / Librarian Remarks</th>
-                    <th className="text-end">Balance Due</th>
-                    <th>Status</th>
-                    <th className="text-end">Payment</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {unpaidFines.map((fine) => {
-                    const typeMeta = getFineTypeMeta(fine.fine_type);
-                    const statusMeta = getFineStatusMeta(fine);
-                    const remarkText =
-                      fine.remarks || fine.circulation_remarks || 'Assessed by school librarian.';
-                    return (
-                      <tr key={fine.id}>
-                        <td>
-                          <SoftBadge tone={typeMeta.tone}>{typeMeta.label}</SoftBadge>
-                          {fine.fine_no && (
-                            <small className="d-block text-muted mt-1">{fine.fine_no}</small>
-                          )}
-                        </td>
-                        <td>
-                          <span className="fw-semibold text-dark d-block">
-                            {fine.book_title || '-'}
-                          </span>
-                          <small className="text-primary">{fine.accession_no || '-'}</small>
-                          {fine.invoice_no && (
-                            <small className="d-block text-muted">Invoice: {fine.invoice_no}</small>
-                          )}
-                        </td>
-                        <td className="small text-dark" style={{ maxWidth: 280 }}>
-                          {remarkText}
-                        </td>
-                        <td className="text-end">
-                          <span className="fw-bold text-danger d-block">
-                            ₹{formatCurrency(fine.balance_amount)}
-                          </span>
-                          <small className="text-muted">
-                            Assessed: ₹{formatCurrency(fine.assessed_amount)}
-                            {Number(fine.paid_amount) > 0
-                              ? ` · Paid: ₹${formatCurrency(fine.paid_amount)}`
-                              : ''}
-                            {Number(fine.waived_amount) > 0
-                              ? ` · Waived: ₹${formatCurrency(fine.waived_amount)}`
-                              : ''}
-                          </small>
-                        </td>
-                        <td>
-                          <SoftBadge tone={statusMeta.tone}>{statusMeta.label}</SoftBadge>
-                        </td>
-                        <td className="text-end">
-                          {statusMeta.isPendingVerification ? (
-                            <Button
-                              variant="outline-warning"
-                              size="sm"
-                              onClick={() => navigate('/parent/fees')}
-                            >
-                              View Status
-                            </Button>
-                          ) : fine.fee_invoice_id ? (
-                            <Button
-                              variant="danger"
-                              size="sm"
-                              onClick={() => handlePayFine(fine)}
-                            >
-                              Pay Fine
-                            </Button>
-                          ) : (
-                            <SoftBadge tone="secondary">Pay at School Office</SoftBadge>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </Table>
-            </div>
+            <Table striped bordered hover responsive className="align-middle mb-0">
+              <thead className="table-light">
+                <tr className="small text-muted text-uppercase">
+                  <th>Issue Type</th>
+                  <th>Book &amp; Accession</th>
+                  <th>Problem / Librarian Remarks</th>
+                  <th className="text-end">Balance Due</th>
+                  <th>Status</th>
+                  <th className="text-end">Payment</th>
+                </tr>
+              </thead>
+              <tbody>
+                {unpaidFines.map((fine) => {
+                  const typeMeta = getFineTypeMeta(fine.fine_type);
+                  const statusMeta = getFineStatusMeta(fine);
+                  const remarkText =
+                    fine.remarks || fine.circulation_remarks || 'Assessed by school librarian.';
+                  return (
+                    <tr key={fine.id}>
+                      <td>
+                        <SoftBadge tone={typeMeta.tone}>{typeMeta.label}</SoftBadge>
+                        {fine.fine_no && (
+                          <small className="d-block text-muted mt-1">{fine.fine_no}</small>
+                        )}
+                      </td>
+                      <td>
+                        <span className="fw-semibold text-dark d-block">
+                          {fine.book_title || '-'}
+                        </span>
+                        <small className="text-primary">{fine.accession_no || '-'}</small>
+                        {fine.invoice_no && (
+                          <small className="d-block text-muted">Invoice: {fine.invoice_no}</small>
+                        )}
+                      </td>
+                      <td className="small text-dark" style={{ maxWidth: 280 }}>
+                        {remarkText}
+                      </td>
+                      <td className="text-end">
+                        <span className="fw-bold text-danger d-block">
+                          ₹{formatCurrency(fine.balance_amount)}
+                        </span>
+                        <small className="text-muted">
+                          Assessed: ₹{formatCurrency(fine.assessed_amount)}
+                          {Number(fine.paid_amount) > 0
+                            ? ` · Paid: ₹${formatCurrency(fine.paid_amount)}`
+                            : ''}
+                          {Number(fine.waived_amount) > 0
+                            ? ` · Waived: ₹${formatCurrency(fine.waived_amount)}`
+                            : ''}
+                        </small>
+                      </td>
+                      <td>
+                        <SoftBadge tone={statusMeta.tone}>{statusMeta.label}</SoftBadge>
+                      </td>
+                      <td className="text-end">
+                        {statusMeta.isPendingVerification ? (
+                          <Button
+                            variant="outline-warning"
+                            size="sm"
+                            onClick={() => navigate('/parent/fees')}
+                          >
+                            View Status
+                          </Button>
+                        ) : fine.fee_invoice_id ? (
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            onClick={() => handlePayFine(fine)}
+                          >
+                            Pay Fine
+                          </Button>
+                        ) : (
+                          <SoftBadge tone="secondary">Pay at School Office</SoftBadge>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
           </Card.Body>
         </Card>
       )}
 
-      {/* Main Tabbed Card */}
-      <Card className="border-0 shadow-sm">
-        <Card.Header className="bg-white border-bottom pt-3 pb-0">
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <ul className="nav nav-tabs nav-tabs-bottom border-bottom-0 mb-0">
-              <li className="nav-item">
-                <button
-                  type="button"
-                  className={`nav-link fw-semibold ${
-                    activeTab === 'borrowed' ? 'active text-primary' : 'text-muted'
-                  }`}
-                  onClick={() => setActiveTab('borrowed')}
-                >
-                  Currently Borrowed ({activeCirculations.length})
-                </button>
-              </li>
-              <li className="nav-item">
-                <button
-                  type="button"
-                  className={`nav-link fw-semibold ${
-                    activeTab === 'history' ? 'active text-primary' : 'text-muted'
-                  }`}
-                  onClick={() => setActiveTab('history')}
-                >
-                  Past Borrowed History ({historyCirculations.length})
-                </button>
-              </li>
-              <li className="nav-item">
-                <button
-                  type="button"
-                  className={`nav-link fw-semibold ${
-                    activeTab === 'fines' ? 'active text-primary' : 'text-muted'
-                  }`}
-                  onClick={() => setActiveTab('fines')}
-                >
-                  Damages &amp; Fines ({(data.fines || []).length})
-                  {unpaidFines.length > 0 && (
-                    <SoftBadge tone="danger" className="ms-1">
-                      {unpaidFines.length}
-                    </SoftBadge>
-                  )}
-                </button>
-              </li>
-            </ul>
-            <Button
-              variant="outline-secondary"
-              size="sm"
-              className="mb-2"
-              onClick={() => loadData()}
-              disabled={loading}
-            >
-              {loading ? (
-                <Spinner animation="border" size="sm" className="me-1" />
-              ) : (
-                <i className="ti ti-refresh me-1"></i>
-              )}
-              Refresh
-            </Button>
-          </div>
-        </Card.Header>
-
-        <Card.Body className="p-0">
-          {activeTab === 'borrowed' && (
-            <div className="table-responsive">
-              <Table hover className="align-middle mb-0">
+      {/* Official React-Bootstrap Tabs */}
+      <Tabs
+        id="parent-library-tabs"
+        activeKey={activeTab}
+        onSelect={(key) => key && setActiveTab(key)}
+        className="mb-3"
+      >
+        {/* Tab 1: Currently Borrowed */}
+        <Tab
+          eventKey="borrowed"
+          title={`Currently Borrowed (${activeCirculations.length})`}
+        >
+          <Card className="shadow-sm">
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
                 <thead className="table-light">
                   <tr className="small text-muted text-uppercase">
                     <th>Book Title &amp; Accession</th>
@@ -627,17 +670,18 @@ const ParentLibrary = () => {
                   {loading ? (
                     <tr>
                       <td colSpan={5} className="text-center py-5 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2 text-primary" />
                         Loading borrowed books...
                       </td>
                     </tr>
-                  ) : activeCirculations.length === 0 ? (
+                  ) : paginatedBorrowed.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="text-center py-5 text-muted">
                         No books are currently borrowed.
                       </td>
                     </tr>
                   ) : (
-                    activeCirculations.map((c) => {
+                    paginatedBorrowed.map((c) => {
                       const effectiveStatus = getEffectiveLoanStatus(c);
                       const statusMeta = getLoanStatusMeta(effectiveStatus);
                       const dueHelper = getDueHelperText(c.due_date, effectiveStatus);
@@ -661,7 +705,9 @@ const ParentLibrary = () => {
                             <span className="d-block fw-medium text-dark">
                               {formatDate(c.due_date)}
                             </span>
-                            {dueHelper && <small className={dueHelper.className}>{dueHelper.text}</small>}
+                            {dueHelper && (
+                              <small className={dueHelper.className}>{dueHelper.text}</small>
+                            )}
                           </td>
                           <td>
                             <SoftBadge tone={statusMeta.tone}>{statusMeta.label}</SoftBadge>
@@ -672,12 +718,31 @@ const ParentLibrary = () => {
                   )}
                 </tbody>
               </Table>
-            </div>
-          )}
+            </Card.Body>
+            <TablePaginationFooter
+              page={safeBorrowedPage}
+              limit={borrowedLimit}
+              total={activeCirculations.length}
+              totalPages={borrowedTotalPages}
+              onPageChange={setBorrowedPage}
+              onLimitChange={(nextLimit) => {
+                setBorrowedLimit(nextLimit);
+                setBorrowedPage(1);
+              }}
+              itemLabel="books"
+              loading={loading}
+            />
+          </Card>
+        </Tab>
 
-          {activeTab === 'history' && (
-            <div className="table-responsive">
-              <Table hover className="align-middle mb-0">
+        {/* Tab 2: Past Borrowed History */}
+        <Tab
+          eventKey="history"
+          title={`Past Borrowed History (${historyCirculations.length})`}
+        >
+          <Card className="shadow-sm">
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
                 <thead className="table-light">
                   <tr className="small text-muted text-uppercase">
                     <th>Book Title &amp; Accession</th>
@@ -692,18 +757,21 @@ const ParentLibrary = () => {
                   {loading ? (
                     <tr>
                       <td colSpan={6} className="text-center py-5 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2 text-primary" />
                         Loading past borrowing history...
                       </td>
                     </tr>
-                  ) : historyCirculations.length === 0 ? (
+                  ) : paginatedHistory.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="text-center py-5 text-muted">
                         No past borrowed book history yet.
                       </td>
                     </tr>
                   ) : (
-                    historyCirculations.map((c) => {
-                      const statusMeta = getLoanStatusMeta(c.effective_loan_status || c.loan_status);
+                    paginatedHistory.map((c) => {
+                      const statusMeta = getLoanStatusMeta(
+                        c.effective_loan_status || c.loan_status
+                      );
                       const condMeta = getConditionMeta(c.return_condition);
                       return (
                         <tr key={c.id}>
@@ -740,12 +808,40 @@ const ParentLibrary = () => {
                   )}
                 </tbody>
               </Table>
-            </div>
-          )}
+            </Card.Body>
+            <TablePaginationFooter
+              page={safeHistoryPage}
+              limit={historyLimit}
+              total={historyCirculations.length}
+              totalPages={historyTotalPages}
+              onPageChange={setHistoryPage}
+              onLimitChange={(nextLimit) => {
+                setHistoryLimit(nextLimit);
+                setHistoryPage(1);
+              }}
+              itemLabel="records"
+              loading={loading}
+            />
+          </Card>
+        </Tab>
 
-          {activeTab === 'fines' && (
-            <div className="table-responsive">
-              <Table hover className="align-middle mb-0">
+        {/* Tab 3: Damages & Fines */}
+        <Tab
+          eventKey="fines"
+          title={
+            <span>
+              Damages &amp; Fines ({allFines.length})
+              {unpaidFines.length > 0 && (
+                <SoftBadge tone="danger" className="ms-1">
+                  {unpaidFines.length}
+                </SoftBadge>
+              )}
+            </span>
+          }
+        >
+          <Card className="shadow-sm">
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
                 <thead className="table-light">
                   <tr className="small text-muted text-uppercase">
                     <th>Issue Type</th>
@@ -762,17 +858,18 @@ const ParentLibrary = () => {
                   {loading ? (
                     <tr>
                       <td colSpan={8} className="text-center py-5 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2 text-primary" />
                         Loading damages &amp; fines...
                       </td>
                     </tr>
-                  ) : (data.fines || []).length === 0 ? (
+                  ) : paginatedFines.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="text-center py-5 text-muted">
                         No book damage, lost book, or overdue fine records.
                       </td>
                     </tr>
                   ) : (
-                    (data.fines || []).map((fine) => {
+                    paginatedFines.map((fine) => {
                       const typeMeta = getFineTypeMeta(fine.fine_type);
                       const statusMeta = getFineStatusMeta(fine);
                       const remarkText = fine.remarks || fine.circulation_remarks || '-';
@@ -855,10 +952,23 @@ const ParentLibrary = () => {
                   )}
                 </tbody>
               </Table>
-            </div>
-          )}
-        </Card.Body>
-      </Card>
+            </Card.Body>
+            <TablePaginationFooter
+              page={safeFinesPage}
+              limit={finesLimit}
+              total={allFines.length}
+              totalPages={finesTotalPages}
+              onPageChange={setFinesPage}
+              onLimitChange={(nextLimit) => {
+                setFinesLimit(nextLimit);
+                setFinesPage(1);
+              }}
+              itemLabel="fines"
+              loading={loading}
+            />
+          </Card>
+        </Tab>
+      </Tabs>
     </div>
   );
 };

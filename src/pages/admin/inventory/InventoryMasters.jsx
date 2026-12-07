@@ -1,6 +1,20 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  Row,
+  Spinner,
+  Stack,
+  Tab,
+  Table,
+  Tabs,
+} from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   fetchInventoryCategoriesApi,
   createInventoryCategoryApi,
@@ -32,6 +46,11 @@ import {
 } from '../../../api/adminInventory.api';
 import { fetchClassesApi, fetchAcademicYearsApi } from '../../../api/adminAcademic.api';
 import adminFeesApi from '../../../api/adminFees.api';
+
+const findOption = (options, value) =>
+  value !== '' && value !== null && value !== undefined
+    ? options.find((opt) => String(opt.value) === String(value)) || null
+    : null;
 
 const InventoryMasters = ({ defaultTab = 'items' }) => {
   const location = useLocation();
@@ -130,6 +149,37 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
     items: [{ item_id: '', quantity: 1, unit_price_allocated: 0 }],
   });
 
+  // Memoized AppSelect Options
+  const categoryOptions = useMemo(
+    () => categories.map((c) => ({ value: String(c.id), label: c.category_name })),
+    [categories]
+  );
+
+  const unitOptions = useMemo(
+    () => units.map((u) => ({ value: String(u.id), label: `${u.unit_name} (${u.unit_symbol})` })),
+    [units]
+  );
+
+  const feeComponentOptions = useMemo(
+    () => feeComponents.map((fc) => ({ value: String(fc.id), label: fc.name })),
+    [feeComponents]
+  );
+
+  const classOptions = useMemo(
+    () => classes.map((c) => ({ value: String(c.id), label: `Class ${c.class_name}` })),
+    [classes]
+  );
+
+  const academicYearOptions = useMemo(
+    () => academicYears.map((ay) => ({ value: String(ay.id), label: ay.academic_year })),
+    [academicYears]
+  );
+
+  const itemOptions = useMemo(
+    () => items.map((it) => ({ value: String(it.id), label: `${it.item_name} (${it.sku_code})` })),
+    [items]
+  );
+
   useEffect(() => {
     setActiveTab(resolveTabFromPath(location.pathname));
   }, [location.pathname]);
@@ -137,20 +187,31 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
   const loadAllMasters = useCallback(async () => {
     try {
       setLoading(true);
-      const [catRes, unitRes, storeRes, itemRes, supRes, kitRes, setRes, clsRes, ayRes, feeRes, optRes] =
-        await Promise.all([
-          fetchInventoryCategoriesApi().catch(() => ({ data: [] })),
-          fetchInventoryUnitsApi().catch(() => ({ data: [] })),
-          fetchInventoryStoresApi().catch(() => ({ data: [] })),
-          fetchInventoryItemsApi().catch(() => ({ data: [] })),
-          fetchInventorySuppliersApi().catch(() => ({ data: [] })),
-          fetchInventoryKitsApi().catch(() => ({ data: [] })),
-          fetchInventorySettingsApi().catch(() => ({ data: null })),
-          fetchClassesApi().catch(() => ({ data: [] })),
-          fetchAcademicYearsApi().catch(() => ({ data: [] })),
-          adminFeesApi.getAllComponents().catch(() => ({ data: [] })),
-          fetchInventoryOptionsApi().catch(() => ({ data: null })),
-        ]);
+      const [
+        catRes,
+        unitRes,
+        storeRes,
+        itemRes,
+        supRes,
+        kitRes,
+        setRes,
+        clsRes,
+        ayRes,
+        feeRes,
+        optRes,
+      ] = await Promise.all([
+        fetchInventoryCategoriesApi().catch(() => ({ data: [] })),
+        fetchInventoryUnitsApi().catch(() => ({ data: [] })),
+        fetchInventoryStoresApi().catch(() => ({ data: [] })),
+        fetchInventoryItemsApi().catch(() => ({ data: [] })),
+        fetchInventorySuppliersApi().catch(() => ({ data: [] })),
+        fetchInventoryKitsApi().catch(() => ({ data: [] })),
+        fetchInventorySettingsApi().catch(() => ({ data: null })),
+        fetchClassesApi().catch(() => ({ data: [] })),
+        fetchAcademicYearsApi().catch(() => ({ data: [] })),
+        adminFeesApi.getAllComponents().catch(() => ({ data: [] })),
+        fetchInventoryOptionsApi().catch(() => ({ data: null })),
+      ]);
 
       if (optRes?.data) {
         setDbOptions(optRes.data);
@@ -164,7 +225,9 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
       setKits(Array.isArray(kitRes?.data) ? kitRes.data : []);
       if (setRes?.data) setSettings(setRes.data);
       setClasses(Array.isArray(clsRes?.data) ? clsRes.data : Array.isArray(clsRes) ? clsRes : []);
-      setAcademicYears(Array.isArray(ayRes?.data) ? ayRes.data : Array.isArray(ayRes) ? ayRes : []);
+      setAcademicYears(
+        Array.isArray(ayRes?.data) ? ayRes.data : Array.isArray(ayRes) ? ayRes : []
+      );
       const feeCompList = Array.isArray(feeRes?.data?.components)
         ? feeRes.data.components
         : Array.isArray(feeRes?.components)
@@ -355,177 +418,203 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
 
   return (
     <div className="content">
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1 fw-bold">Inventory Masters, Kits &amp; Suppliers</h3>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col>
+          <h3 className="mb-1 fw-bold">Inventory Masters, Kits &amp; Suppliers</h3>
           <p className="text-muted small mb-0">
-            Manage catalog SKUs, campus stores, categories, UOMs, suppliers, academic kit bundles &amp; rules
+            Manage catalog SKUs, campus stores, categories, UOMs, suppliers, academic kit bundles
+            &amp; rules
           </p>
-        </div>
-      </div>
+        </Col>
+        <Col xs="auto">
+          <Button variant="outline-primary" size="sm" onClick={loadAllMasters} disabled={loading}>
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-2" />
+            ) : (
+              <i className="ti ti-refresh me-2"></i>
+            )}
+            Refresh
+          </Button>
+        </Col>
+      </Row>
 
       {/* Navigation Tabs */}
-      <ul className="nav nav-tabs nav-tabs-solid mb-4">
-        {[
-          { key: 'items', label: `Catalog Items (${items.length})`, icon: 'ti ti-box' },
-          { key: 'stores', label: `Campus Stores (${stores.length})`, icon: 'ti ti-building-warehouse' },
-          { key: 'categories', label: `Categories (${categories.length})`, icon: 'ti ti-category' },
-          { key: 'units', label: `Units / UOM (${units.length})`, icon: 'ti ti-ruler-2' },
-          { key: 'suppliers', label: `Suppliers (${suppliers.length})`, icon: 'ti ti-truck' },
-          { key: 'kits', label: `Academic Kits (${kits.length})`, icon: 'ti ti-package' },
-          { key: 'settings', label: 'Tenant Rules & Prefixes', icon: 'ti ti-settings' },
-        ].map((t) => (
-          <li className="nav-item" key={t.key}>
-            <button
-              type="button"
-              className={`nav-link ${activeTab === t.key ? 'active' : ''}`}
-              onClick={() => setActiveTab(t.key)}
-            >
-              <i className={`${t.icon} me-1`}></i>
-              {t.label}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <Tabs
+        id="inventory-masters-tabs"
+        activeKey={activeTab}
+        onSelect={(key) => key && setActiveTab(key)}
+        className="mb-3"
+      >
+        {/* TAB 1: CATALOG ITEMS */}
+        <Tab
+          eventKey="items"
+          title={
+            <>
+              <i className="ti ti-box me-1"></i>
+              Catalog Items ({items.length})
+            </>
+          }
+        >
+          <Row className="g-3">
+            <Col lg={4}>
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white d-flex align-items-center justify-content-between">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    {itemForm.id ? 'Edit Catalog Item' : 'Add Catalog Item'}
+                  </Card.Title>
+                  {itemForm.id && (
+                    <Badge bg="info" text="dark">
+                      Editing
+                    </Badge>
+                  )}
+                </Card.Header>
+                <Card.Body>
+                  <Form onSubmit={handleSaveItem}>
+                    <Form.Group className="mb-2" controlId="itemSkuCode">
+                      <Form.Label className="small fw-semibold">
+                        SKU Code <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Control
+                        type="text"
+                        size="sm"
+                        value={itemForm.sku_code}
+                        onChange={(e) => setItemForm({ ...itemForm, sku_code: e.target.value })}
+                        required
+                      />
+                    </Form.Group>
 
-      {/* TAB 1: CATALOG ITEMS */}
-      {activeTab === 'items' && (
-        <div className="row g-3">
-          <div className="col-lg-4">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white">
-                <h5 className="card-title mb-0 fw-bold">
-                  {itemForm.id ? 'Edit Catalog Item' : 'Add Catalog Item'}
-                </h5>
-              </div>
-              <div className="card-body">
-                <form onSubmit={handleSaveItem}>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">SKU Code *</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={itemForm.sku_code}
-                      onChange={(e) => setItemForm({ ...itemForm, sku_code: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Item Name *</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={itemForm.item_name}
-                      onChange={(e) => setItemForm({ ...itemForm, item_name: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="row g-2 mb-2">
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Category *</label>
-                      <select
-                        className="form-select form-select-sm"
-                        value={itemForm.category_id}
-                        onChange={(e) => setItemForm({ ...itemForm, category_id: e.target.value })}
+                    <Form.Group className="mb-2" controlId="itemName">
+                      <Form.Label className="small fw-semibold">
+                        Item Name <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Control
+                        type="text"
+                        size="sm"
+                        value={itemForm.item_name}
+                        onChange={(e) => setItemForm({ ...itemForm, item_name: e.target.value })}
                         required
+                      />
+                    </Form.Group>
+
+                    <Row className="g-2 mb-2">
+                      <Col xs={6}>
+                        <Form.Group controlId="itemCategory">
+                          <Form.Label className="small fw-semibold">
+                            Category <span className="text-danger">*</span>
+                          </Form.Label>
+                          <AppSelect
+                            id="itemCategory"
+                            size="sm"
+                            options={categoryOptions}
+                            value={findOption(categoryOptions, itemForm.category_id)}
+                            onChange={(opt) =>
+                              setItemForm({ ...itemForm, category_id: opt ? opt.value : '' })
+                            }
+                            placeholder="Select Category"
+                            required
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col xs={6}>
+                        <Form.Group controlId="itemBaseUnit">
+                          <Form.Label className="small fw-semibold">
+                            Base UOM <span className="text-danger">*</span>
+                          </Form.Label>
+                          <AppSelect
+                            id="itemBaseUnit"
+                            size="sm"
+                            options={unitOptions}
+                            value={findOption(unitOptions, itemForm.base_unit_id)}
+                            onChange={(opt) =>
+                              setItemForm({ ...itemForm, base_unit_id: opt ? opt.value : '' })
+                            }
+                            placeholder="Select UOM"
+                            required
+                          />
+                        </Form.Group>
+                      </Col>
+                    </Row>
+
+                    <Form.Group className="mb-2" controlId="itemType">
+                      <Form.Label className="small fw-semibold">Item Type</Form.Label>
+                      <Form.Select
+                        size="sm"
+                        value={itemForm.item_type}
+                        onChange={(e) => setItemForm({ ...itemForm, item_type: e.target.value })}
                       >
-                        <option value="">Select Category</option>
-                        {categories.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.category_name}
+                        {(dbOptions.itemTypes || []).map((opt) => (
+                          <option key={opt.code} value={opt.code}>
+                            {opt.label}
                           </option>
                         ))}
-                      </select>
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Base UOM *</label>
-                      <select
-                        className="form-select form-select-sm"
-                        value={itemForm.base_unit_id}
-                        onChange={(e) => setItemForm({ ...itemForm, base_unit_id: e.target.value })}
-                        required
-                      >
-                        <option value="">Select UOM</option>
-                        {units.map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.unit_name} ({u.unit_symbol})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Item Type</label>
-                    <select
-                      className="form-select form-select-sm"
-                      value={itemForm.item_type}
-                      onChange={(e) => setItemForm({ ...itemForm, item_type: e.target.value })}
-                    >
-                      {(dbOptions.itemTypes || []).map((opt) => (
-                        <option key={opt.code} value={opt.code}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="row g-2 mb-2">
-                    <div className="col-4">
-                      <label className="form-label small fw-semibold">Purchase Cost (₹)</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        className="form-control form-control-sm"
-                        value={itemForm.standard_purchase_price}
-                        onChange={(e) =>
-                          setItemForm({ ...itemForm, standard_purchase_price: e.target.value })
+                      </Form.Select>
+                    </Form.Group>
+
+                    <Row className="g-2 mb-2">
+                      <Col xs={4}>
+                        <Form.Group controlId="itemPurchasePrice">
+                          <Form.Label className="small fw-semibold">Purchase Cost (₹)</Form.Label>
+                          <Form.Control
+                            type="number"
+                            size="sm"
+                            step="0.01"
+                            value={itemForm.standard_purchase_price}
+                            onChange={(e) =>
+                              setItemForm({ ...itemForm, standard_purchase_price: e.target.value })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col xs={4}>
+                        <Form.Group controlId="itemSellingPrice">
+                          <Form.Label className="small fw-semibold">Selling Price (₹)</Form.Label>
+                          <Form.Control
+                            type="number"
+                            size="sm"
+                            step="0.01"
+                            value={itemForm.student_selling_price}
+                            onChange={(e) =>
+                              setItemForm({ ...itemForm, student_selling_price: e.target.value })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col xs={4}>
+                        <Form.Group controlId="itemReorderLevel">
+                          <Form.Label className="small fw-semibold">Reorder Level</Form.Label>
+                          <Form.Control
+                            type="number"
+                            size="sm"
+                            step="0.01"
+                            value={itemForm.min_reorder_level}
+                            onChange={(e) =>
+                              setItemForm({ ...itemForm, min_reorder_level: e.target.value })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
+                    </Row>
+
+                    <Form.Group className="mb-2" controlId="itemFeeComponent">
+                      <Form.Label className="small fw-semibold">
+                        Linked Fee Heading (Optional)
+                      </Form.Label>
+                      <AppSelect
+                        id="itemFeeComponent"
+                        size="sm"
+                        options={feeComponentOptions}
+                        value={findOption(feeComponentOptions, itemForm.fee_component_id)}
+                        onChange={(opt) =>
+                          setItemForm({ ...itemForm, fee_component_id: opt ? opt.value : '' })
                         }
+                        placeholder="None"
+                        isClearable
                       />
-                    </div>
-                    <div className="col-4">
-                      <label className="form-label small fw-semibold">Selling Price (₹)</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        className="form-control form-control-sm"
-                        value={itemForm.student_selling_price}
-                        onChange={(e) =>
-                          setItemForm({ ...itemForm, student_selling_price: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="col-4">
-                      <label className="form-label small fw-semibold">Reorder Level</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        className="form-control form-control-sm"
-                        value={itemForm.min_reorder_level}
-                        onChange={(e) =>
-                          setItemForm({ ...itemForm, min_reorder_level: e.target.value })
-                        }
-                      />
-                    </div>
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Linked Fee Heading (Optional)</label>
-                    <select
-                      className="form-select form-select-sm"
-                      value={itemForm.fee_component_id || ''}
-                      onChange={(e) => setItemForm({ ...itemForm, fee_component_id: e.target.value })}
-                    >
-                      <option value="">None</option>
-                      {feeComponents.map((fc) => (
-                        <option key={fc.id} value={fc.id}>
-                          {fc.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="d-flex gap-3 mb-3 pt-1">
-                    <div className="form-check">
-                      <input
+                    </Form.Group>
+
+                    <Stack direction="horizontal" gap={3} className="mb-3 pt-1 flex-wrap">
+                      <Form.Check
                         type="checkbox"
-                        className="form-check-input"
                         id="chkSerialized"
                         checked={Boolean(itemForm.is_serialized)}
                         onChange={(e) =>
@@ -535,15 +624,10 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
                             is_batch_tracked: e.target.checked ? 0 : itemForm.is_batch_tracked,
                           })
                         }
+                        label={<span className="small">Serialized Asset Tags</span>}
                       />
-                      <label className="form-check-label small" htmlFor="chkSerialized">
-                        Serialized Asset Tags
-                      </label>
-                    </div>
-                    <div className="form-check">
-                      <input
+                      <Form.Check
                         type="checkbox"
-                        className="form-check-input"
                         id="chkBatch"
                         checked={Boolean(itemForm.is_batch_tracked)}
                         onChange={(e) =>
@@ -553,62 +637,63 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
                             is_serialized: e.target.checked ? 0 : itemForm.is_serialized,
                           })
                         }
+                        label={<span className="small">Batch / Expiry (FEFO)</span>}
                       />
-                      <label className="form-check-label small" htmlFor="chkBatch">
-                        Batch / Expiry (FEFO)
-                      </label>
-                    </div>
-                  </div>
-                  <div className="d-flex gap-2">
-                    <button type="submit" className="btn btn-primary btn-sm flex-fill">
-                      {itemForm.id ? 'Update Item' : 'Create Item'}
-                    </button>
-                    {itemForm.id && (
-                      <button
-                        type="button"
-                        className="btn btn-light btn-sm"
-                        onClick={() =>
-                          setItemForm({
-                            id: null,
-                            sku_code: '',
-                            item_name: '',
-                            category_id: '',
-                            base_unit_id: '',
-                            item_type: 'CONSUMABLE',
-                            is_serialized: 0,
-                            is_batch_tracked: 0,
-                            standard_purchase_price: '',
-                            student_selling_price: '',
-                            tax_rate_pct: '',
-                            fee_component_id: '',
-                            min_reorder_level: '',
-                          })
-                        }
-                      >
-                        Cancel
-                      </button>
-                    )}
-                  </div>
-                </form>
-              </div>
-            </div>
-          </div>
+                    </Stack>
 
-          <div className="col-lg-8">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white d-flex justify-content-between align-items-center">
-                <h5 className="card-title mb-0 fw-bold">Catalog Items</h5>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-primary"
-                  onClick={() => navigate('/admin/inventory/stock')}
-                >
-                  Post Opening Stock &rarr;
-                </button>
-              </div>
-              <div className="card-body p-0">
-                <div className="table-responsive">
-                  <table className="table table-hover align-middle mb-0">
+                    <Stack direction="horizontal" gap={2}>
+                      <Button type="submit" variant="primary" size="sm" className="flex-fill">
+                        {itemForm.id ? 'Update Item' : 'Create Item'}
+                      </Button>
+                      {itemForm.id && (
+                        <Button
+                          type="button"
+                          variant="outline-secondary"
+                          size="sm"
+                          onClick={() =>
+                            setItemForm({
+                              id: null,
+                              sku_code: '',
+                              item_name: '',
+                              category_id: '',
+                              base_unit_id: '',
+                              item_type: 'CONSUMABLE',
+                              is_serialized: 0,
+                              is_batch_tracked: 0,
+                              standard_purchase_price: '',
+                              student_selling_price: '',
+                              tax_rate_pct: '',
+                              fee_component_id: '',
+                              min_reorder_level: '',
+                            })
+                          }
+                        >
+                          Cancel
+                        </Button>
+                      )}
+                    </Stack>
+                  </Form>
+                </Card.Body>
+              </Card>
+            </Col>
+
+            <Col lg={8}>
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Catalog Items
+                  </Card.Title>
+                  <Button
+                    type="button"
+                    variant="outline-primary"
+                    size="sm"
+                    onClick={() => navigate('/admin/inventory/stock')}
+                  >
+                    Post Opening Stock &rarr;
+                  </Button>
+                </Card.Header>
+                <Card.Body className="p-0">
+                  <Table striped bordered hover responsive className="align-middle mb-0">
                     <thead className="table-light">
                       <tr className="small text-muted">
                         <th>SKU</th>
@@ -623,173 +708,238 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
                     <tbody>
                       {items.length === 0 ? (
                         <tr>
-                          <td colSpan="7" className="text-center py-4 text-muted">
-                            {loading ? 'Loading items...' : 'No catalog items found in database.'}
+                          <td colSpan={7} className="text-center py-4 text-muted">
+                            {loading ? (
+                              <>
+                                <Spinner animation="border" size="sm" className="me-2" />
+                                Loading items...
+                              </>
+                            ) : (
+                              'No catalog items found in database.'
+                            )}
                           </td>
                         </tr>
                       ) : (
-                        items.map((it) => (
-                          <tr key={it.id}>
-                            <td className="fw-semibold text-primary">{it.sku_code}</td>
-                            <td className="fw-bold text-dark">{it.item_name}</td>
-                            <td>{it.category_name}</td>
-                            <td>
-                              <span className="badge bg-light text-dark border me-1">
-                                {it.item_type}
-                              </span>
-                              {Number(it.is_serialized) === 1 && (
-                                <span className="badge bg-info-transparent text-info">Serialized</span>
-                              )}
-                              {Number(it.is_batch_tracked) === 1 && (
-                                <span className="badge bg-warning-transparent text-warning">Batch</span>
-                              )}
-                            </td>
-                            <td className="text-end">
-                              ₹{Number(it.standard_purchase_price || 0).toLocaleString('en-IN')} / ₹
-                              {Number(it.student_selling_price || 0).toLocaleString('en-IN')}
-                            </td>
-                            <td className="text-end fw-bold">
-                              {Number(it.total_on_hand || 0)} {it.base_unit_symbol}
-                            </td>
-                            <td className="text-end">
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-light me-1"
-                                onClick={() =>
-                                  setItemForm({
-                                    id: it.id,
-                                    sku_code: it.sku_code,
-                                    item_name: it.item_name,
-                                    category_id: it.category_id,
-                                    base_unit_id: it.base_unit_id,
-                                    item_type: it.item_type,
-                                    is_serialized: it.is_serialized,
-                                    is_batch_tracked: it.is_batch_tracked,
-                                    standard_purchase_price: it.standard_purchase_price,
-                                    student_selling_price: it.student_selling_price,
-                                    tax_rate_pct: it.tax_rate_pct,
-                                    fee_component_id: it.fee_component_id || '',
-                                    min_reorder_level: it.min_reorder_level,
-                                  })
-                                }
-                              >
-                                <i className="ti ti-edit"></i>
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-outline-danger"
-                                onClick={async () => {
-                                  try {
-                                    await deleteInventoryItemApi(it.id);
-                                    toast.success('Item deleted.');
-                                    loadAllMasters();
-                                  } catch (err) {
-                                    toast.error(err?.response?.data?.message || 'Delete failed.');
-                                  }
-                                }}
-                              >
-                                <i className="ti ti-trash"></i>
-                              </button>
-                            </td>
-                          </tr>
-                        ))
+                        items.map((it) => {
+                          const isEditingRow = Number(itemForm.id) === Number(it.id);
+                          return (
+                            <tr key={it.id} className={isEditingRow ? 'table-primary' : ''}>
+                              <td className="fw-semibold text-primary">{it.sku_code}</td>
+                              <td className="fw-bold text-dark">{it.item_name}</td>
+                              <td>{it.category_name}</td>
+                              <td>
+                                <Badge bg="light" text="dark" className="border me-1">
+                                  {it.item_type}
+                                </Badge>
+                                {Number(it.is_serialized) === 1 && (
+                                  <Badge bg="info" text="dark">
+                                    Serialized
+                                  </Badge>
+                                )}
+                                {Number(it.is_batch_tracked) === 1 && (
+                                  <Badge bg="warning" text="dark">
+                                    Batch
+                                  </Badge>
+                                )}
+                              </td>
+                              <td className="text-end">
+                                ₹{Number(it.standard_purchase_price || 0).toLocaleString('en-IN')} /
+                                ₹{Number(it.student_selling_price || 0).toLocaleString('en-IN')}
+                              </td>
+                              <td className="text-end fw-bold">
+                                {Number(it.total_on_hand || 0)} {it.base_unit_symbol}
+                              </td>
+                              <td className="text-end">
+                                <Stack
+                                  direction="horizontal"
+                                  gap={1}
+                                  className="justify-content-end"
+                                >
+                                  <Button
+                                    type="button"
+                                    variant={isEditingRow ? 'primary' : 'outline-secondary'}
+                                    size="sm"
+                                    title="Edit Item"
+                                    onClick={() =>
+                                      setItemForm({
+                                        id: it.id,
+                                        sku_code: it.sku_code,
+                                        item_name: it.item_name,
+                                        category_id: it.category_id,
+                                        base_unit_id: it.base_unit_id,
+                                        item_type: it.item_type,
+                                        is_serialized: it.is_serialized,
+                                        is_batch_tracked: it.is_batch_tracked,
+                                        standard_purchase_price: it.standard_purchase_price,
+                                        student_selling_price: it.student_selling_price,
+                                        tax_rate_pct: it.tax_rate_pct,
+                                        fee_component_id: it.fee_component_id || '',
+                                        min_reorder_level: it.min_reorder_level,
+                                      })
+                                    }
+                                  >
+                                    <i className="ti ti-edit"></i>
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline-danger"
+                                    size="sm"
+                                    title="Delete Item"
+                                    onClick={async () => {
+                                      try {
+                                        await deleteInventoryItemApi(it.id);
+                                        toast.success('Item deleted.');
+                                        loadAllMasters();
+                                      } catch (err) {
+                                        toast.error(
+                                          err?.response?.data?.message || 'Delete failed.'
+                                        );
+                                      }
+                                    }}
+                                  >
+                                    <i className="ti ti-trash"></i>
+                                  </Button>
+                                </Stack>
+                              </td>
+                            </tr>
+                          );
+                        })
                       )}
                     </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+                  </Table>
+                </Card.Body>
+              </Card>
+            </Col>
+          </Row>
+        </Tab>
 
-      {/* TAB 2: CAMPUS STORES */}
-      {activeTab === 'stores' && (
-        <div className="row g-3">
-          <div className="col-lg-4">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white">
-                <h5 className="card-title mb-0 fw-bold">
-                  {storeForm.id ? 'Edit Campus Store' : 'Add Campus Store'}
-                </h5>
-              </div>
-              <div className="card-body">
-                <form onSubmit={handleSaveStore}>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Store Code *</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={storeForm.store_code}
-                      onChange={(e) => setStoreForm({ ...storeForm, store_code: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Store Name *</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={storeForm.store_name}
-                      onChange={(e) => setStoreForm({ ...storeForm, store_name: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Store Type</label>
-                    <select
-                      className="form-select form-select-sm"
-                      value={storeForm.store_type}
-                      onChange={(e) => setStoreForm({ ...storeForm, store_type: e.target.value })}
-                    >
-                      {(dbOptions.storeTypes || []).map((opt) => (
-                        <option key={opt.code} value={opt.code}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Location Details</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={storeForm.location_details}
-                      onChange={(e) =>
-                        setStoreForm({ ...storeForm, location_details: e.target.value })
-                      }
-                    />
-                  </div>
-                  <div className="form-check mb-3">
-                    <input
+        {/* TAB 2: CAMPUS STORES */}
+        <Tab
+          eventKey="stores"
+          title={
+            <>
+              <i className="ti ti-building-warehouse me-1"></i>
+              Campus Stores ({stores.length})
+            </>
+          }
+        >
+          <Row className="g-3">
+            <Col lg={4}>
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white d-flex align-items-center justify-content-between">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    {storeForm.id ? 'Edit Campus Store' : 'Add Campus Store'}
+                  </Card.Title>
+                  {storeForm.id && (
+                    <Badge bg="info" text="dark">
+                      Editing
+                    </Badge>
+                  )}
+                </Card.Header>
+                <Card.Body>
+                  <Form onSubmit={handleSaveStore}>
+                    <Form.Group className="mb-2" controlId="storeCode">
+                      <Form.Label className="small fw-semibold">
+                        Store Code <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Control
+                        type="text"
+                        size="sm"
+                        value={storeForm.store_code}
+                        onChange={(e) => setStoreForm({ ...storeForm, store_code: e.target.value })}
+                        required
+                      />
+                    </Form.Group>
+
+                    <Form.Group className="mb-2" controlId="storeName">
+                      <Form.Label className="small fw-semibold">
+                        Store Name <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Control
+                        type="text"
+                        size="sm"
+                        value={storeForm.store_name}
+                        onChange={(e) => setStoreForm({ ...storeForm, store_name: e.target.value })}
+                        required
+                      />
+                    </Form.Group>
+
+                    <Form.Group className="mb-2" controlId="storeType">
+                      <Form.Label className="small fw-semibold">Store Type</Form.Label>
+                      <Form.Select
+                        size="sm"
+                        value={storeForm.store_type}
+                        onChange={(e) => setStoreForm({ ...storeForm, store_type: e.target.value })}
+                      >
+                        {(dbOptions.storeTypes || []).map((opt) => (
+                          <option key={opt.code} value={opt.code}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </Form.Select>
+                    </Form.Group>
+
+                    <Form.Group className="mb-2" controlId="storeLocation">
+                      <Form.Label className="small fw-semibold">Location Details</Form.Label>
+                      <Form.Control
+                        type="text"
+                        size="sm"
+                        value={storeForm.location_details}
+                        onChange={(e) =>
+                          setStoreForm({ ...storeForm, location_details: e.target.value })
+                        }
+                      />
+                    </Form.Group>
+
+                    <Form.Check
                       type="checkbox"
-                      className="form-check-input"
                       id="chkDefaultStore"
+                      className="mb-3"
                       checked={Boolean(storeForm.is_default_store)}
                       onChange={(e) =>
                         setStoreForm({ ...storeForm, is_default_store: e.target.checked ? 1 : 0 })
                       }
+                      label={<span className="small">Set as Default Campus Store</span>}
                     />
-                    <label className="form-check-label small" htmlFor="chkDefaultStore">
-                      Set as Default Campus Store
-                    </label>
-                  </div>
-                  <button type="submit" className="btn btn-primary btn-sm w-100">
-                    {storeForm.id ? 'Update Store' : 'Create Store'}
-                  </button>
-                </form>
-              </div>
-            </div>
-          </div>
 
-          <div className="col-lg-8">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white">
-                <h5 className="card-title mb-0 fw-bold">Campus Stores &amp; Warehouses</h5>
-              </div>
-              <div className="card-body p-0">
-                <div className="table-responsive">
-                  <table className="table table-hover align-middle mb-0">
+                    <Stack direction="horizontal" gap={2}>
+                      <Button type="submit" variant="primary" size="sm" className="flex-fill">
+                        {storeForm.id ? 'Update Store' : 'Create Store'}
+                      </Button>
+                      {storeForm.id && (
+                        <Button
+                          type="button"
+                          variant="outline-secondary"
+                          size="sm"
+                          onClick={() =>
+                            setStoreForm({
+                              id: null,
+                              store_code: '',
+                              store_name: '',
+                              store_type: 'CENTRAL_WAREHOUSE',
+                              location_details: '',
+                              is_default_store: 0,
+                            })
+                          }
+                        >
+                          Cancel
+                        </Button>
+                      )}
+                    </Stack>
+                  </Form>
+                </Card.Body>
+              </Card>
+            </Col>
+
+            <Col lg={8}>
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Campus Stores &amp; Warehouses
+                  </Card.Title>
+                </Card.Header>
+                <Card.Body className="p-0">
+                  <Table striped bordered hover responsive className="align-middle mb-0">
                     <thead className="table-light">
                       <tr className="small text-muted">
                         <th>Code</th>
@@ -801,850 +951,1165 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
                       </tr>
                     </thead>
                     <tbody>
-                      {stores.map((s) => (
-                        <tr key={s.id}>
-                          <td className="fw-semibold">{s.store_code}</td>
-                          <td className="fw-bold text-dark">
-                            {s.store_name}
-                            {Number(s.is_default_store) === 1 && (
-                              <span className="badge bg-primary-transparent text-primary ms-2">
-                                Default
-                              </span>
-                            )}
-                          </td>
-                          <td>{s.store_type}</td>
-                          <td>{s.branch_name || 'Main Campus'}</td>
-                          <td className="text-end fw-bold text-success">
-                            ₹{Number(s.total_stock_value || 0).toLocaleString('en-IN')}
-                          </td>
-                          <td className="text-end">
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-light me-1"
-                              onClick={() =>
-                                setStoreForm({
-                                  id: s.id,
-                                  store_code: s.store_code,
-                                  store_name: s.store_name,
-                                  store_type: s.store_type,
-                                  location_details: s.location_details || '',
-                                  is_default_store: s.is_default_store,
-                                })
-                              }
-                            >
-                              <i className="ti ti-edit"></i>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-danger"
-                              onClick={async () => {
-                                try {
-                                  await deleteInventoryStoreApi(s.id);
-                                  toast.success('Store deleted.');
-                                  loadAllMasters();
-                                } catch (err) {
-                                  toast.error(err?.response?.data?.message || 'Delete failed.');
-                                }
-                              }}
-                            >
-                              <i className="ti ti-trash"></i>
-                            </button>
+                      {stores.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="text-center py-4 text-muted">
+                            No campus stores configured yet.
                           </td>
                         </tr>
-                      ))}
+                      ) : (
+                        stores.map((s) => {
+                          const isEditingRow = Number(storeForm.id) === Number(s.id);
+                          return (
+                            <tr key={s.id} className={isEditingRow ? 'table-primary' : ''}>
+                              <td className="fw-semibold">{s.store_code}</td>
+                              <td className="fw-bold text-dark">
+                                {s.store_name}
+                                {Number(s.is_default_store) === 1 && (
+                                  <Badge bg="primary" className="ms-2">
+                                    Default
+                                  </Badge>
+                                )}
+                              </td>
+                              <td>{s.store_type}</td>
+                              <td>{s.branch_name || 'Main Campus'}</td>
+                              <td className="text-end fw-bold text-success">
+                                ₹{Number(s.total_stock_value || 0).toLocaleString('en-IN')}
+                              </td>
+                              <td className="text-end">
+                                <Stack
+                                  direction="horizontal"
+                                  gap={1}
+                                  className="justify-content-end"
+                                >
+                                  <Button
+                                    type="button"
+                                    variant={isEditingRow ? 'primary' : 'outline-secondary'}
+                                    size="sm"
+                                    title="Edit Store"
+                                    onClick={() =>
+                                      setStoreForm({
+                                        id: s.id,
+                                        store_code: s.store_code,
+                                        store_name: s.store_name,
+                                        store_type: s.store_type,
+                                        location_details: s.location_details || '',
+                                        is_default_store: s.is_default_store,
+                                      })
+                                    }
+                                  >
+                                    <i className="ti ti-edit"></i>
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline-danger"
+                                    size="sm"
+                                    title="Delete Store"
+                                    onClick={async () => {
+                                      try {
+                                        await deleteInventoryStoreApi(s.id);
+                                        toast.success('Store deleted.');
+                                        loadAllMasters();
+                                      } catch (err) {
+                                        toast.error(
+                                          err?.response?.data?.message || 'Delete failed.'
+                                        );
+                                      }
+                                    }}
+                                  >
+                                    <i className="ti ti-trash"></i>
+                                  </Button>
+                                </Stack>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
                     </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+                  </Table>
+                </Card.Body>
+              </Card>
+            </Col>
+          </Row>
+        </Tab>
 
-      {/* TAB 3: CATEGORIES */}
-      {activeTab === 'categories' && (
-        <div className="row g-3">
-          <div className="col-lg-4">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white">
-                <h5 className="card-title mb-0 fw-bold">
-                  {catForm.id ? 'Edit Category' : 'Add Category'}
-                </h5>
-              </div>
-              <div className="card-body">
-                <form onSubmit={handleSaveCategory}>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Category Code *</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={catForm.category_code}
-                      onChange={(e) => setCatForm({ ...catForm, category_code: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Category Name *</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={catForm.category_name}
-                      onChange={(e) => setCatForm({ ...catForm, category_name: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="mb-3">
-                    <label className="form-label small fw-semibold">Default Item Classification</label>
-                    <select
-                      className="form-select form-select-sm"
-                      value={catForm.default_item_type}
-                      onChange={(e) => setCatForm({ ...catForm, default_item_type: e.target.value })}
-                    >
-                      {(dbOptions.categoryItemTypes || []).map((opt) => (
-                        <option key={opt.code} value={opt.code}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <button type="submit" className="btn btn-primary btn-sm w-100">
-                    {catForm.id ? 'Update Category' : 'Create Category'}
-                  </button>
-                </form>
-              </div>
-            </div>
-          </div>
+        {/* TAB 3: CATEGORIES */}
+        <Tab
+          eventKey="categories"
+          title={
+            <>
+              <i className="ti ti-category me-1"></i>
+              Categories ({categories.length})
+            </>
+          }
+        >
+          <Row className="g-3">
+            <Col lg={4}>
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white d-flex align-items-center justify-content-between">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    {catForm.id ? 'Edit Category' : 'Add Category'}
+                  </Card.Title>
+                  {catForm.id && (
+                    <Badge bg="info" text="dark">
+                      Editing
+                    </Badge>
+                  )}
+                </Card.Header>
+                <Card.Body>
+                  <Form onSubmit={handleSaveCategory}>
+                    <Form.Group className="mb-2" controlId="catCode">
+                      <Form.Label className="small fw-semibold">
+                        Category Code <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Control
+                        type="text"
+                        size="sm"
+                        value={catForm.category_code}
+                        onChange={(e) => setCatForm({ ...catForm, category_code: e.target.value })}
+                        required
+                      />
+                    </Form.Group>
 
-          <div className="col-lg-8">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white">
-                <h5 className="card-title mb-0 fw-bold">Item Categories</h5>
-              </div>
-              <div className="card-body p-0">
-                <table className="table table-hover align-middle mb-0">
-                  <thead className="table-light">
-                    <tr className="small text-muted">
-                      <th>Code</th>
-                      <th>Category Name</th>
-                      <th>Default Type</th>
-                      <th className="text-center">Items</th>
-                      <th className="text-end">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {categories.map((c) => (
-                      <tr key={c.id}>
-                        <td className="fw-semibold">{c.category_code}</td>
-                        <td className="fw-bold">{c.category_name}</td>
-                        <td>{c.default_item_type}</td>
-                        <td className="text-center">{c.item_count || 0}</td>
-                        <td className="text-end">
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-light me-1"
-                            onClick={() =>
-                              setCatForm({
-                                id: c.id,
-                                category_code: c.category_code,
-                                category_name: c.category_name,
-                                default_item_type: c.default_item_type,
-                                description: c.description || '',
-                              })
-                            }
-                          >
-                            <i className="ti ti-edit"></i>
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-danger"
-                            onClick={async () => {
-                              try {
-                                await deleteInventoryCategoryApi(c.id);
-                                toast.success('Category deleted.');
-                                loadAllMasters();
-                              } catch (err) {
-                                toast.error(err?.response?.data?.message || 'Delete failed.');
-                              }
-                            }}
-                          >
-                            <i className="ti ti-trash"></i>
-                          </button>
-                        </td>
+                    <Form.Group className="mb-2" controlId="catName">
+                      <Form.Label className="small fw-semibold">
+                        Category Name <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Control
+                        type="text"
+                        size="sm"
+                        value={catForm.category_name}
+                        onChange={(e) => setCatForm({ ...catForm, category_name: e.target.value })}
+                        required
+                      />
+                    </Form.Group>
+
+                    <Form.Group className="mb-3" controlId="catDefaultType">
+                      <Form.Label className="small fw-semibold">
+                        Default Item Classification
+                      </Form.Label>
+                      <Form.Select
+                        size="sm"
+                        value={catForm.default_item_type}
+                        onChange={(e) =>
+                          setCatForm({ ...catForm, default_item_type: e.target.value })
+                        }
+                      >
+                        {(dbOptions.categoryItemTypes || []).map((opt) => (
+                          <option key={opt.code} value={opt.code}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </Form.Select>
+                    </Form.Group>
+
+                    <Stack direction="horizontal" gap={2}>
+                      <Button type="submit" variant="primary" size="sm" className="flex-fill">
+                        {catForm.id ? 'Update Category' : 'Create Category'}
+                      </Button>
+                      {catForm.id && (
+                        <Button
+                          type="button"
+                          variant="outline-secondary"
+                          size="sm"
+                          onClick={() =>
+                            setCatForm({
+                              id: null,
+                              category_code: '',
+                              category_name: '',
+                              default_item_type: 'CONSUMABLE',
+                              description: '',
+                            })
+                          }
+                        >
+                          Cancel
+                        </Button>
+                      )}
+                    </Stack>
+                  </Form>
+                </Card.Body>
+              </Card>
+            </Col>
+
+            <Col lg={8}>
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Item Categories
+                  </Card.Title>
+                </Card.Header>
+                <Card.Body className="p-0">
+                  <Table striped bordered hover responsive className="align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted">
+                        <th>Code</th>
+                        <th>Category Name</th>
+                        <th>Default Type</th>
+                        <th className="text-center">Items</th>
+                        <th className="text-end">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+                    </thead>
+                    <tbody>
+                      {categories.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="text-center py-4 text-muted">
+                            No categories configured yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        categories.map((c) => {
+                          const isEditingRow = Number(catForm.id) === Number(c.id);
+                          return (
+                            <tr key={c.id} className={isEditingRow ? 'table-primary' : ''}>
+                              <td className="fw-semibold">{c.category_code}</td>
+                              <td className="fw-bold">{c.category_name}</td>
+                              <td>{c.default_item_type}</td>
+                              <td className="text-center">{c.item_count || 0}</td>
+                              <td className="text-end">
+                                <Stack
+                                  direction="horizontal"
+                                  gap={1}
+                                  className="justify-content-end"
+                                >
+                                  <Button
+                                    type="button"
+                                    variant={isEditingRow ? 'primary' : 'outline-secondary'}
+                                    size="sm"
+                                    title="Edit Category"
+                                    onClick={() =>
+                                      setCatForm({
+                                        id: c.id,
+                                        category_code: c.category_code,
+                                        category_name: c.category_name,
+                                        default_item_type: c.default_item_type,
+                                        description: c.description || '',
+                                      })
+                                    }
+                                  >
+                                    <i className="ti ti-edit"></i>
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline-danger"
+                                    size="sm"
+                                    title="Delete Category"
+                                    onClick={async () => {
+                                      try {
+                                        await deleteInventoryCategoryApi(c.id);
+                                        toast.success('Category deleted.');
+                                        loadAllMasters();
+                                      } catch (err) {
+                                        toast.error(
+                                          err?.response?.data?.message || 'Delete failed.'
+                                        );
+                                      }
+                                    }}
+                                  >
+                                    <i className="ti ti-trash"></i>
+                                  </Button>
+                                </Stack>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </Table>
+                </Card.Body>
+              </Card>
+            </Col>
+          </Row>
+        </Tab>
 
-      {/* TAB 4: UNITS OF MEASURE */}
-      {activeTab === 'units' && (
-        <div className="row g-3">
-          <div className="col-lg-4">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white">
-                <h5 className="card-title mb-0 fw-bold">
-                  {unitForm.id ? 'Edit UOM' : 'Add UOM'}
-                </h5>
-              </div>
-              <div className="card-body">
-                <form onSubmit={handleSaveUnit}>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Unit Name *</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={unitForm.unit_name}
-                      onChange={(e) => setUnitForm({ ...unitForm, unit_name: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Unit Symbol *</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={unitForm.unit_symbol}
-                      onChange={(e) => setUnitForm({ ...unitForm, unit_symbol: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="form-check mb-3">
-                    <input
+        {/* TAB 4: UNITS OF MEASURE */}
+        <Tab
+          eventKey="units"
+          title={
+            <>
+              <i className="ti ti-ruler-2 me-1"></i>
+              Units / UOM ({units.length})
+            </>
+          }
+        >
+          <Row className="g-3">
+            <Col lg={4}>
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white d-flex align-items-center justify-content-between">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    {unitForm.id ? 'Edit UOM' : 'Add UOM'}
+                  </Card.Title>
+                  {unitForm.id && (
+                    <Badge bg="info" text="dark">
+                      Editing
+                    </Badge>
+                  )}
+                </Card.Header>
+                <Card.Body>
+                  <Form onSubmit={handleSaveUnit}>
+                    <Form.Group className="mb-2" controlId="unitName">
+                      <Form.Label className="small fw-semibold">
+                        Unit Name <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Control
+                        type="text"
+                        size="sm"
+                        value={unitForm.unit_name}
+                        onChange={(e) => setUnitForm({ ...unitForm, unit_name: e.target.value })}
+                        required
+                      />
+                    </Form.Group>
+
+                    <Form.Group className="mb-2" controlId="unitSymbol">
+                      <Form.Label className="small fw-semibold">
+                        Unit Symbol <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Control
+                        type="text"
+                        size="sm"
+                        value={unitForm.unit_symbol}
+                        onChange={(e) => setUnitForm({ ...unitForm, unit_symbol: e.target.value })}
+                        required
+                      />
+                    </Form.Group>
+
+                    <Form.Check
                       type="checkbox"
-                      className="form-check-input"
                       id="chkDecimal"
+                      className="mb-3"
                       checked={Boolean(unitForm.allow_decimal)}
                       onChange={(e) =>
                         setUnitForm({ ...unitForm, allow_decimal: e.target.checked ? 1 : 0 })
                       }
+                      label={<span className="small">Allow Fractional / Decimal Quantities</span>}
                     />
-                    <label className="form-check-label small" htmlFor="chkDecimal">
-                      Allow Fractional / Decimal Quantities
-                    </label>
-                  </div>
-                  <button type="submit" className="btn btn-primary btn-sm w-100">
-                    {unitForm.id ? 'Update Unit' : 'Create Unit'}
-                  </button>
-                </form>
-              </div>
-            </div>
-          </div>
-          <div className="col-lg-8">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white">
-                <h5 className="card-title mb-0 fw-bold">Units of Measure (UOM)</h5>
-              </div>
-              <div className="card-body p-0">
-                <table className="table table-hover align-middle mb-0">
-                  <thead className="table-light">
-                    <tr className="small text-muted">
-                      <th>Symbol</th>
-                      <th>Unit Name</th>
-                      <th>Decimal Allowed</th>
-                      <th className="text-end">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {units.map((u) => (
-                      <tr key={u.id}>
-                        <td className="fw-bold text-primary">{u.unit_symbol}</td>
-                        <td>{u.unit_name}</td>
-                        <td>{Number(u.allow_decimal) === 1 ? 'Yes' : 'Whole Numbers'}</td>
-                        <td className="text-end">
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-light me-1"
-                            onClick={() =>
-                              setUnitForm({
-                                id: u.id,
-                                unit_name: u.unit_name,
-                                unit_symbol: u.unit_symbol,
-                                allow_decimal: u.allow_decimal,
-                              })
+
+                    <Stack direction="horizontal" gap={2}>
+                      <Button type="submit" variant="primary" size="sm" className="flex-fill">
+                        {unitForm.id ? 'Update Unit' : 'Create Unit'}
+                      </Button>
+                      {unitForm.id && (
+                        <Button
+                          type="button"
+                          variant="outline-secondary"
+                          size="sm"
+                          onClick={() =>
+                            setUnitForm({ id: null, unit_name: '', unit_symbol: '', allow_decimal: 0 })
+                          }
+                        >
+                          Cancel
+                        </Button>
+                      )}
+                    </Stack>
+                  </Form>
+                </Card.Body>
+              </Card>
+            </Col>
+
+            <Col lg={8}>
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Units of Measure (UOM)
+                  </Card.Title>
+                </Card.Header>
+                <Card.Body className="p-0">
+                  <Table striped bordered hover responsive className="align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted">
+                        <th>Symbol</th>
+                        <th>Unit Name</th>
+                        <th>Decimal Allowed</th>
+                        <th className="text-end">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {units.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="text-center py-4 text-muted">
+                            No units of measure configured yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        units.map((u) => {
+                          const isEditingRow = Number(unitForm.id) === Number(u.id);
+                          return (
+                            <tr key={u.id} className={isEditingRow ? 'table-primary' : ''}>
+                              <td className="fw-bold text-primary">{u.unit_symbol}</td>
+                              <td>{u.unit_name}</td>
+                              <td>{Number(u.allow_decimal) === 1 ? 'Yes' : 'Whole Numbers'}</td>
+                              <td className="text-end">
+                                <Stack
+                                  direction="horizontal"
+                                  gap={1}
+                                  className="justify-content-end"
+                                >
+                                  <Button
+                                    type="button"
+                                    variant={isEditingRow ? 'primary' : 'outline-secondary'}
+                                    size="sm"
+                                    title="Edit Unit"
+                                    onClick={() =>
+                                      setUnitForm({
+                                        id: u.id,
+                                        unit_name: u.unit_name,
+                                        unit_symbol: u.unit_symbol,
+                                        allow_decimal: u.allow_decimal,
+                                      })
+                                    }
+                                  >
+                                    <i className="ti ti-edit"></i>
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline-danger"
+                                    size="sm"
+                                    title="Delete Unit"
+                                    onClick={async () => {
+                                      try {
+                                        await deleteInventoryUnitApi(u.id);
+                                        toast.success('Unit deleted.');
+                                        loadAllMasters();
+                                      } catch (err) {
+                                        toast.error(
+                                          err?.response?.data?.message || 'Delete failed.'
+                                        );
+                                      }
+                                    }}
+                                  >
+                                    <i className="ti ti-trash"></i>
+                                  </Button>
+                                </Stack>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </Table>
+                </Card.Body>
+              </Card>
+            </Col>
+          </Row>
+        </Tab>
+
+        {/* TAB 5: SUPPLIERS */}
+        <Tab
+          eventKey="suppliers"
+          title={
+            <>
+              <i className="ti ti-truck me-1"></i>
+              Suppliers ({suppliers.length})
+            </>
+          }
+        >
+          <Row className="g-3">
+            <Col lg={4}>
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white d-flex align-items-center justify-content-between">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    {supplierForm.id ? 'Edit Supplier' : 'Add Supplier'}
+                  </Card.Title>
+                  {supplierForm.id && (
+                    <Badge bg="info" text="dark">
+                      Editing
+                    </Badge>
+                  )}
+                </Card.Header>
+                <Card.Body>
+                  <Form onSubmit={handleSaveSupplier}>
+                    <Form.Group className="mb-2" controlId="supplierCode">
+                      <Form.Label className="small fw-semibold">
+                        Supplier Code <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Control
+                        type="text"
+                        size="sm"
+                        value={supplierForm.supplier_code}
+                        onChange={(e) =>
+                          setSupplierForm({ ...supplierForm, supplier_code: e.target.value })
+                        }
+                        required
+                      />
+                    </Form.Group>
+
+                    <Form.Group className="mb-2" controlId="supplierCompany">
+                      <Form.Label className="small fw-semibold">
+                        Company Name <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Control
+                        type="text"
+                        size="sm"
+                        value={supplierForm.company_name}
+                        onChange={(e) =>
+                          setSupplierForm({ ...supplierForm, company_name: e.target.value })
+                        }
+                        required
+                      />
+                    </Form.Group>
+
+                    <Row className="g-2 mb-2">
+                      <Col xs={6}>
+                        <Form.Group controlId="supplierContact">
+                          <Form.Label className="small fw-semibold">Contact Person</Form.Label>
+                          <Form.Control
+                            type="text"
+                            size="sm"
+                            value={supplierForm.contact_person}
+                            onChange={(e) =>
+                              setSupplierForm({ ...supplierForm, contact_person: e.target.value })
                             }
-                          >
-                            <i className="ti ti-edit"></i>
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-danger"
-                            onClick={async () => {
-                              try {
-                                await deleteInventoryUnitApi(u.id);
-                                toast.success('Unit deleted.');
-                                loadAllMasters();
-                              } catch (err) {
-                                toast.error(err?.response?.data?.message || 'Delete failed.');
-                              }
-                            }}
-                          >
-                            <i className="ti ti-trash"></i>
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 5: SUPPLIERS */}
-      {activeTab === 'suppliers' && (
-        <div className="row g-3">
-          <div className="col-lg-4">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white">
-                <h5 className="card-title mb-0 fw-bold">
-                  {supplierForm.id ? 'Edit Supplier' : 'Add Supplier'}
-                </h5>
-              </div>
-              <div className="card-body">
-                <form onSubmit={handleSaveSupplier}>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Supplier Code *</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={supplierForm.supplier_code}
-                      onChange={(e) =>
-                        setSupplierForm({ ...supplierForm, supplier_code: e.target.value })
-                      }
-                      required
-                    />
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Company Name *</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={supplierForm.company_name}
-                      onChange={(e) =>
-                        setSupplierForm({ ...supplierForm, company_name: e.target.value })
-                      }
-                      required
-                    />
-                  </div>
-                  <div className="row g-2 mb-2">
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Contact Person</label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        value={supplierForm.contact_person}
-                        onChange={(e) =>
-                          setSupplierForm({ ...supplierForm, contact_person: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Phone</label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        value={supplierForm.phone}
-                        onChange={(e) =>
-                          setSupplierForm({ ...supplierForm, phone: e.target.value })
-                        }
-                      />
-                    </div>
-                  </div>
-                  <div className="row g-2 mb-2">
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Email</label>
-                      <input
-                        type="email"
-                        className="form-control form-control-sm"
-                        value={supplierForm.email}
-                        onChange={(e) =>
-                          setSupplierForm({ ...supplierForm, email: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">GST / Tax Reg No</label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        value={supplierForm.tax_reg_no}
-                        onChange={(e) =>
-                          setSupplierForm({ ...supplierForm, tax_reg_no: e.target.value })
-                        }
-                      />
-                    </div>
-                  </div>
-                  <button type="submit" className="btn btn-primary btn-sm w-100 mt-2">
-                    {supplierForm.id ? 'Update Supplier' : 'Register Supplier'}
-                  </button>
-                </form>
-              </div>
-            </div>
-          </div>
-
-          <div className="col-lg-8">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white">
-                <h5 className="card-title mb-0 fw-bold">Registered Suppliers &amp; Quality Ratings</h5>
-              </div>
-              <div className="card-body p-0">
-                <table className="table table-hover align-middle mb-0">
-                  <thead className="table-light">
-                    <tr className="small text-muted">
-                      <th>Code</th>
-                      <th>Company</th>
-                      <th>Contact</th>
-                      <th>GST / Tax No</th>
-                      <th className="text-center">GRN Rating</th>
-                      <th className="text-end">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {suppliers.length === 0 ? (
-                      <tr>
-                        <td colSpan="6" className="text-center py-4 text-muted">
-                          No suppliers registered yet.
-                        </td>
-                      </tr>
-                    ) : (
-                      suppliers.map((sup) => (
-                        <tr key={sup.id}>
-                          <td className="fw-semibold">{sup.supplier_code}</td>
-                          <td className="fw-bold text-dark">{sup.company_name}</td>
-                          <td className="small">
-                            {sup.contact_person || '-'}
-                            {sup.phone ? ` (${sup.phone})` : ''}
-                          </td>
-                          <td>{sup.tax_reg_no || '-'}</td>
-                          <td className="text-center">
-                            <span className="badge bg-success-transparent text-success">
-                              ★ {Number(sup.rating || 5).toFixed(1)}
-                            </span>
-                          </td>
-                          <td className="text-end">
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-light me-1"
-                              onClick={() =>
-                                setSupplierForm({
-                                  id: sup.id,
-                                  supplier_code: sup.supplier_code,
-                                  company_name: sup.company_name,
-                                  contact_person: sup.contact_person || '',
-                                  phone: sup.phone || '',
-                                  email: sup.email || '',
-                                  tax_reg_no: sup.tax_reg_no || '',
-                                  payment_terms_days: sup.payment_terms_days || 30,
-                                  billing_address: sup.billing_address || '',
-                                })
-                              }
-                            >
-                              <i className="ti ti-edit"></i>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-danger"
-                              onClick={async () => {
-                                try {
-                                  await deleteInventorySupplierApi(sup.id);
-                                  toast.success('Supplier removed.');
-                                  loadAllMasters();
-                                } catch (err) {
-                                  toast.error(err?.response?.data?.message || 'Delete failed.');
-                                }
-                              }}
-                            >
-                              <i className="ti ti-trash"></i>
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 6: ACADEMIC KIT BUNDLES */}
-      {activeTab === 'kits' && (
-        <div className="row g-3">
-          <div className="col-lg-5">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white">
-                <h5 className="card-title mb-0 fw-bold">
-                  {kitForm.id ? 'Edit Academic Kit Bundle' : 'Create Academic Kit Bundle'}
-                </h5>
-              </div>
-              <div className="card-body">
-                <form onSubmit={handleSaveKit}>
-                  <div className="row g-2 mb-2">
-                    <div className="col-5">
-                      <label className="form-label small fw-semibold">Bundle Code *</label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        value={kitForm.bundle_code}
-                        onChange={(e) => setKitForm({ ...kitForm, bundle_code: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div className="col-7">
-                      <label className="form-label small fw-semibold">Bundle Name *</label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        value={kitForm.bundle_name}
-                        onChange={(e) => setKitForm({ ...kitForm, bundle_name: e.target.value })}
-                        required
-                      />
-                    </div>
-                  </div>
-                  <div className="row g-2 mb-2">
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Class</label>
-                      <select
-                        className="form-select form-select-sm"
-                        value={kitForm.class_id}
-                        onChange={(e) => setKitForm({ ...kitForm, class_id: e.target.value })}
-                      >
-                        <option value="">All Classes</option>
-                        {classes.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            Class {c.class_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Academic Year</label>
-                      <select
-                        className="form-select form-select-sm"
-                        value={kitForm.academic_year_id}
-                        onChange={(e) =>
-                          setKitForm({ ...kitForm, academic_year_id: e.target.value })
-                        }
-                      >
-                        <option value="">All Sessions</option>
-                        {academicYears.map((ay) => (
-                          <option key={ay.id} value={ay.id}>
-                            {ay.academic_year}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="row g-2 mb-3">
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Selling Price (₹)</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        className="form-control form-control-sm"
-                        value={kitForm.bundle_selling_price}
-                        onChange={(e) =>
-                          setKitForm({ ...kitForm, bundle_selling_price: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Fee Heading</label>
-                      <select
-                        className="form-select form-select-sm"
-                        value={kitForm.fee_component_id}
-                        onChange={(e) =>
-                          setKitForm({ ...kitForm, fee_component_id: e.target.value })
-                        }
-                      >
-                        <option value="">Default Heading</option>
-                        {feeComponents.map((fc) => (
-                          <option key={fc.id} value={fc.id}>
-                            {fc.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="border-top pt-2 mb-2">
-                    <div className="d-flex justify-content-between align-items-center mb-2">
-                      <span className="small fw-bold">Bundle Items Composition</span>
-                      <button
-                        type="button"
-                        className="btn btn-xs btn-outline-primary"
-                        onClick={() =>
-                          setKitForm({
-                            ...kitForm,
-                            items: [
-                              ...kitForm.items,
-                              { item_id: '', quantity: 1, unit_price_allocated: 0 },
-                            ],
-                          })
-                        }
-                      >
-                        + Add Line
-                      </button>
-                    </div>
-                    {kitForm.items.map((row, idx) => (
-                      <div className="row g-1 mb-1 align-items-center" key={idx}>
-                        <div className="col-7">
-                          <select
-                            className="form-select form-select-sm"
-                            value={row.item_id}
-                            onChange={(e) => {
-                              const next = [...kitForm.items];
-                              next[idx].item_id = e.target.value;
-                              setKitForm({ ...kitForm, items: next });
-                            }}
-                            required
-                          >
-                            <option value="">Select Item</option>
-                            {items.map((it) => (
-                              <option key={it.id} value={it.id}>
-                                {it.item_name} ({it.sku_code})
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div className="col-3">
-                          <input
-                            type="number"
-                            min="1"
-                            step="1"
-                            className="form-control form-control-sm"
-                            placeholder="Qty"
-                            value={row.quantity}
-                            onChange={(e) => {
-                              const next = [...kitForm.items];
-                              next[idx].quantity = e.target.value;
-                              setKitForm({ ...kitForm, items: next });
-                            }}
                           />
-                        </div>
-                        <div className="col-2 text-end">
-                          {kitForm.items.length > 1 && (
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-danger"
-                              onClick={() =>
-                                setKitForm({
-                                  ...kitForm,
-                                  items: kitForm.items.filter((_, i) => i !== idx),
-                                })
-                              }
-                            >
-                              &times;
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                        </Form.Group>
+                      </Col>
+                      <Col xs={6}>
+                        <Form.Group controlId="supplierPhone">
+                          <Form.Label className="small fw-semibold">Phone</Form.Label>
+                          <Form.Control
+                            type="text"
+                            size="sm"
+                            value={supplierForm.phone}
+                            onChange={(e) =>
+                              setSupplierForm({ ...supplierForm, phone: e.target.value })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
+                    </Row>
 
-                  <button type="submit" className="btn btn-primary btn-sm w-100 mt-2">
-                    {kitForm.id ? 'Update Kit Bundle' : 'Save Kit Bundle'}
-                  </button>
-                </form>
-              </div>
-            </div>
-          </div>
+                    <Row className="g-2 mb-3">
+                      <Col xs={6}>
+                        <Form.Group controlId="supplierEmail">
+                          <Form.Label className="small fw-semibold">Email</Form.Label>
+                          <Form.Control
+                            type="email"
+                            size="sm"
+                            value={supplierForm.email}
+                            onChange={(e) =>
+                              setSupplierForm({ ...supplierForm, email: e.target.value })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col xs={6}>
+                        <Form.Group controlId="supplierTaxNo">
+                          <Form.Label className="small fw-semibold">GST / Tax Reg No</Form.Label>
+                          <Form.Control
+                            type="text"
+                            size="sm"
+                            value={supplierForm.tax_reg_no}
+                            onChange={(e) =>
+                              setSupplierForm({ ...supplierForm, tax_reg_no: e.target.value })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
+                    </Row>
 
-          <div className="col-lg-7">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white">
-                <h5 className="card-title mb-0 fw-bold">Configured Academic Kit Bundles</h5>
-              </div>
-              <div className="card-body p-0">
-                <table className="table table-hover align-middle mb-0">
-                  <thead className="table-light">
-                    <tr className="small text-muted">
-                      <th>Code</th>
-                      <th>Bundle Name</th>
-                      <th>Class / Session</th>
-                      <th>Composition</th>
-                      <th className="text-end">Price (₹)</th>
-                      <th className="text-end">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {kits.length === 0 ? (
-                      <tr>
-                        <td colSpan="6" className="text-center py-4 text-muted">
-                          No academic kit bundles configured yet.
-                        </td>
+                    <Stack direction="horizontal" gap={2}>
+                      <Button type="submit" variant="primary" size="sm" className="flex-fill">
+                        {supplierForm.id ? 'Update Supplier' : 'Register Supplier'}
+                      </Button>
+                      {supplierForm.id && (
+                        <Button
+                          type="button"
+                          variant="outline-secondary"
+                          size="sm"
+                          onClick={() =>
+                            setSupplierForm({
+                              id: null,
+                              supplier_code: '',
+                              company_name: '',
+                              contact_person: '',
+                              phone: '',
+                              email: '',
+                              tax_reg_no: '',
+                              payment_terms_days: 30,
+                              billing_address: '',
+                            })
+                          }
+                        >
+                          Cancel
+                        </Button>
+                      )}
+                    </Stack>
+                  </Form>
+                </Card.Body>
+              </Card>
+            </Col>
+
+            <Col lg={8}>
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Registered Suppliers &amp; Quality Ratings
+                  </Card.Title>
+                </Card.Header>
+                <Card.Body className="p-0">
+                  <Table striped bordered hover responsive className="align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted">
+                        <th>Code</th>
+                        <th>Company</th>
+                        <th>Contact</th>
+                        <th>GST / Tax No</th>
+                        <th className="text-center">GRN Rating</th>
+                        <th className="text-end">Actions</th>
                       </tr>
-                    ) : (
-                      kits.map((k) => (
-                        <tr key={k.id}>
-                          <td className="fw-semibold">{k.bundle_code}</td>
-                          <td className="fw-bold text-dark">{k.bundle_name}</td>
-                          <td>
-                            {k.class_name ? `Class ${k.class_name}` : 'All Classes'}
-                            {k.academic_year ? ` (${k.academic_year})` : ''}
-                          </td>
-                          <td className="small">
-                            {(k.items || [])
-                              .map((ki) => `${ki.item_name} × ${Number(ki.quantity)}`)
-                              .join(', ') || '-'}
-                          </td>
-                          <td className="text-end fw-bold">
-                            ₹{Number(k.bundle_selling_price || 0).toLocaleString('en-IN')}
-                          </td>
-                          <td className="text-end">
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-danger"
-                              onClick={async () => {
-                                try {
-                                  await deleteInventoryKitApi(k.id);
-                                  toast.success('Kit bundle deleted.');
-                                  loadAllMasters();
-                                } catch (err) {
-                                  toast.error(err?.response?.data?.message || 'Delete failed.');
-                                }
-                              }}
-                            >
-                              <i className="ti ti-trash"></i>
-                            </button>
+                    </thead>
+                    <tbody>
+                      {suppliers.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="text-center py-4 text-muted">
+                            No suppliers registered yet.
                           </td>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+                      ) : (
+                        suppliers.map((sup) => {
+                          const isEditingRow = Number(supplierForm.id) === Number(sup.id);
+                          return (
+                            <tr key={sup.id} className={isEditingRow ? 'table-primary' : ''}>
+                              <td className="fw-semibold">{sup.supplier_code}</td>
+                              <td className="fw-bold text-dark">{sup.company_name}</td>
+                              <td className="small">
+                                {sup.contact_person || '-'}
+                                {sup.phone ? ` (${sup.phone})` : ''}
+                              </td>
+                              <td>{sup.tax_reg_no || '-'}</td>
+                              <td className="text-center">
+                                <Badge bg="success">★ {Number(sup.rating || 5).toFixed(1)}</Badge>
+                              </td>
+                              <td className="text-end">
+                                <Stack
+                                  direction="horizontal"
+                                  gap={1}
+                                  className="justify-content-end"
+                                >
+                                  <Button
+                                    type="button"
+                                    variant={isEditingRow ? 'primary' : 'outline-secondary'}
+                                    size="sm"
+                                    title="Edit Supplier"
+                                    onClick={() =>
+                                      setSupplierForm({
+                                        id: sup.id,
+                                        supplier_code: sup.supplier_code,
+                                        company_name: sup.company_name,
+                                        contact_person: sup.contact_person || '',
+                                        phone: sup.phone || '',
+                                        email: sup.email || '',
+                                        tax_reg_no: sup.tax_reg_no || '',
+                                        payment_terms_days: sup.payment_terms_days || 30,
+                                        billing_address: sup.billing_address || '',
+                                      })
+                                    }
+                                  >
+                                    <i className="ti ti-edit"></i>
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline-danger"
+                                    size="sm"
+                                    title="Delete Supplier"
+                                    onClick={async () => {
+                                      try {
+                                        await deleteInventorySupplierApi(sup.id);
+                                        toast.success('Supplier removed.');
+                                        loadAllMasters();
+                                      } catch (err) {
+                                        toast.error(
+                                          err?.response?.data?.message || 'Delete failed.'
+                                        );
+                                      }
+                                    }}
+                                  >
+                                    <i className="ti ti-trash"></i>
+                                  </Button>
+                                </Stack>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </Table>
+                </Card.Body>
+              </Card>
+            </Col>
+          </Row>
+        </Tab>
 
-      {/* TAB 7: TENANT SETTINGS */}
-      {activeTab === 'settings' && settings && (
-        <div className="card border-0 shadow-sm" style={{ maxWidth: '720px' }}>
-          <div className="card-header bg-white">
-            <h5 className="card-title mb-0 fw-bold">Tenant Inventory &amp; Asset Governance Settings</h5>
-          </div>
-          <div className="card-body">
-            <form onSubmit={handleSaveSettings}>
-              <div className="row g-3 mb-3">
-                <div className="col-md-6">
-                  <label className="form-label small fw-semibold">Stock Valuation Method</label>
-                  <select
-                    className="form-select form-select-sm"
-                    value={settings.valuation_method || 'WEIGHTED_AVG'}
+        {/* TAB 6: ACADEMIC KIT BUNDLES */}
+        <Tab
+          eventKey="kits"
+          title={
+            <>
+              <i className="ti ti-package me-1"></i>
+              Academic Kits ({kits.length})
+            </>
+          }
+        >
+          <Row className="g-3">
+            <Col lg={5}>
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white d-flex align-items-center justify-content-between">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    {kitForm.id ? 'Edit Academic Kit Bundle' : 'Create Academic Kit Bundle'}
+                  </Card.Title>
+                  {kitForm.id && (
+                    <Badge bg="info" text="dark">
+                      Editing
+                    </Badge>
+                  )}
+                </Card.Header>
+                <Card.Body>
+                  <Form onSubmit={handleSaveKit}>
+                    <Row className="g-2 mb-2">
+                      <Col xs={5}>
+                        <Form.Group controlId="kitBundleCode">
+                          <Form.Label className="small fw-semibold">
+                            Bundle Code <span className="text-danger">*</span>
+                          </Form.Label>
+                          <Form.Control
+                            type="text"
+                            size="sm"
+                            value={kitForm.bundle_code}
+                            onChange={(e) =>
+                              setKitForm({ ...kitForm, bundle_code: e.target.value })
+                            }
+                            required
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col xs={7}>
+                        <Form.Group controlId="kitBundleName">
+                          <Form.Label className="small fw-semibold">
+                            Bundle Name <span className="text-danger">*</span>
+                          </Form.Label>
+                          <Form.Control
+                            type="text"
+                            size="sm"
+                            value={kitForm.bundle_name}
+                            onChange={(e) =>
+                              setKitForm({ ...kitForm, bundle_name: e.target.value })
+                            }
+                            required
+                          />
+                        </Form.Group>
+                      </Col>
+                    </Row>
+
+                    <Row className="g-2 mb-2">
+                      <Col xs={6}>
+                        <Form.Group controlId="kitClass">
+                          <Form.Label className="small fw-semibold">Class</Form.Label>
+                          <AppSelect
+                            id="kitClass"
+                            size="sm"
+                            options={classOptions}
+                            value={findOption(classOptions, kitForm.class_id)}
+                            onChange={(opt) =>
+                              setKitForm({ ...kitForm, class_id: opt ? opt.value : '' })
+                            }
+                            placeholder="All Classes"
+                            isClearable
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col xs={6}>
+                        <Form.Group controlId="kitAcademicYear">
+                          <Form.Label className="small fw-semibold">Academic Year</Form.Label>
+                          <AppSelect
+                            id="kitAcademicYear"
+                            size="sm"
+                            options={academicYearOptions}
+                            value={findOption(academicYearOptions, kitForm.academic_year_id)}
+                            onChange={(opt) =>
+                              setKitForm({ ...kitForm, academic_year_id: opt ? opt.value : '' })
+                            }
+                            placeholder="All Sessions"
+                            isClearable
+                          />
+                        </Form.Group>
+                      </Col>
+                    </Row>
+
+                    <Row className="g-2 mb-3">
+                      <Col xs={6}>
+                        <Form.Group controlId="kitSellingPrice">
+                          <Form.Label className="small fw-semibold">Selling Price (₹)</Form.Label>
+                          <Form.Control
+                            type="number"
+                            size="sm"
+                            step="0.01"
+                            value={kitForm.bundle_selling_price}
+                            onChange={(e) =>
+                              setKitForm({ ...kitForm, bundle_selling_price: e.target.value })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col xs={6}>
+                        <Form.Group controlId="kitFeeHeading">
+                          <Form.Label className="small fw-semibold">Fee Heading</Form.Label>
+                          <AppSelect
+                            id="kitFeeHeading"
+                            size="sm"
+                            options={feeComponentOptions}
+                            value={findOption(feeComponentOptions, kitForm.fee_component_id)}
+                            onChange={(opt) =>
+                              setKitForm({ ...kitForm, fee_component_id: opt ? opt.value : '' })
+                            }
+                            placeholder="Default Heading"
+                            isClearable
+                          />
+                        </Form.Group>
+                      </Col>
+                    </Row>
+
+                    <div className="border-top pt-2 mb-2">
+                      <div className="d-flex justify-content-between align-items-center mb-2">
+                        <span className="small fw-bold">Bundle Items Composition</span>
+                        <Button
+                          type="button"
+                          variant="outline-primary"
+                          size="sm"
+                          onClick={() =>
+                            setKitForm({
+                              ...kitForm,
+                              items: [
+                                ...kitForm.items,
+                                { item_id: '', quantity: 1, unit_price_allocated: 0 },
+                              ],
+                            })
+                          }
+                        >
+                          + Add Line
+                        </Button>
+                      </div>
+                      {kitForm.items.map((row, idx) => (
+                        <Row className="g-1 mb-2 align-items-center" key={idx}>
+                          <Col xs={7}>
+                            <AppSelect
+                              size="sm"
+                              options={itemOptions}
+                              value={findOption(itemOptions, row.item_id)}
+                              onChange={(opt) => {
+                                const next = [...kitForm.items];
+                                next[idx] = { ...next[idx], item_id: opt ? opt.value : '' };
+                                setKitForm({ ...kitForm, items: next });
+                              }}
+                              placeholder="Select Item"
+                              required
+                            />
+                          </Col>
+                          <Col xs={3}>
+                            <Form.Control
+                              type="number"
+                              size="sm"
+                              min="1"
+                              step="1"
+                              placeholder="Qty"
+                              value={row.quantity}
+                              onChange={(e) => {
+                                const next = [...kitForm.items];
+                                next[idx] = { ...next[idx], quantity: e.target.value };
+                                setKitForm({ ...kitForm, items: next });
+                              }}
+                            />
+                          </Col>
+                          <Col xs={2} className="text-end">
+                            {kitForm.items.length > 1 && (
+                              <Button
+                                type="button"
+                                variant="outline-danger"
+                                size="sm"
+                                title="Remove Line"
+                                onClick={() =>
+                                  setKitForm({
+                                    ...kitForm,
+                                    items: kitForm.items.filter((_, i) => i !== idx),
+                                  })
+                                }
+                              >
+                                &times;
+                              </Button>
+                            )}
+                          </Col>
+                        </Row>
+                      ))}
+                    </div>
+
+                    <Stack direction="horizontal" gap={2} className="mt-2">
+                      <Button type="submit" variant="primary" size="sm" className="flex-fill">
+                        {kitForm.id ? 'Update Kit Bundle' : 'Save Kit Bundle'}
+                      </Button>
+                      {kitForm.id && (
+                        <Button
+                          type="button"
+                          variant="outline-secondary"
+                          size="sm"
+                          onClick={() =>
+                            setKitForm({
+                              id: null,
+                              bundle_code: '',
+                              bundle_name: '',
+                              class_id: '',
+                              academic_year_id: '',
+                              applicable_gender: 'ALL',
+                              bundle_selling_price: '',
+                              fee_component_id: '',
+                              items: [{ item_id: '', quantity: 1, unit_price_allocated: 0 }],
+                            })
+                          }
+                        >
+                          Cancel
+                        </Button>
+                      )}
+                    </Stack>
+                  </Form>
+                </Card.Body>
+              </Card>
+            </Col>
+
+            <Col lg={7}>
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Configured Academic Kit Bundles
+                  </Card.Title>
+                </Card.Header>
+                <Card.Body className="p-0">
+                  <Table striped bordered hover responsive className="align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted">
+                        <th>Code</th>
+                        <th>Bundle Name</th>
+                        <th>Class / Session</th>
+                        <th>Composition</th>
+                        <th className="text-end">Price (₹)</th>
+                        <th className="text-end">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {kits.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="text-center py-4 text-muted">
+                            No academic kit bundles configured yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        kits.map((k) => (
+                          <tr key={k.id}>
+                            <td className="fw-semibold">{k.bundle_code}</td>
+                            <td className="fw-bold text-dark">{k.bundle_name}</td>
+                            <td>
+                              {k.class_name ? `Class ${k.class_name}` : 'All Classes'}
+                              {k.academic_year ? ` (${k.academic_year})` : ''}
+                            </td>
+                            <td className="small">
+                              {(k.items || [])
+                                .map((ki) => `${ki.item_name} × ${Number(ki.quantity)}`)
+                                .join(', ') || '-'}
+                            </td>
+                            <td className="text-end fw-bold">
+                              ₹{Number(k.bundle_selling_price || 0).toLocaleString('en-IN')}
+                            </td>
+                            <td className="text-end">
+                              <Button
+                                type="button"
+                                variant="outline-danger"
+                                size="sm"
+                                title="Delete Kit Bundle"
+                                onClick={async () => {
+                                  try {
+                                    await deleteInventoryKitApi(k.id);
+                                    toast.success('Kit bundle deleted.');
+                                    loadAllMasters();
+                                  } catch (err) {
+                                    toast.error(err?.response?.data?.message || 'Delete failed.');
+                                  }
+                                }}
+                              >
+                                <i className="ti ti-trash"></i>
+                              </Button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </Table>
+                </Card.Body>
+              </Card>
+            </Col>
+          </Row>
+        </Tab>
+
+        {/* TAB 7: TENANT SETTINGS */}
+        <Tab
+          eventKey="settings"
+          title={
+            <>
+              <i className="ti ti-settings me-1"></i>
+              Tenant Rules &amp; Prefixes
+            </>
+          }
+        >
+          {settings ? (
+            <Card className="shadow-sm" style={{ maxWidth: '720px' }}>
+              <Card.Header className="bg-white">
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  Tenant Inventory &amp; Asset Governance Settings
+                </Card.Title>
+              </Card.Header>
+              <Card.Body>
+                <Form onSubmit={handleSaveSettings}>
+                  <Row className="g-3 mb-3">
+                    <Col md={6}>
+                      <Form.Group controlId="settingsValuationMethod">
+                        <Form.Label className="small fw-semibold">
+                          Stock Valuation Method
+                        </Form.Label>
+                        <Form.Select
+                          size="sm"
+                          value={settings.valuation_method || 'WEIGHTED_AVG'}
+                          onChange={(e) =>
+                            setSettings({ ...settings, valuation_method: e.target.value })
+                          }
+                        >
+                          {(dbOptions.valuationMethods || []).map((opt) => (
+                            <option key={opt.code} value={opt.code}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </Form.Select>
+                      </Form.Group>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Group controlId="settingsPoAutoApprove">
+                        <Form.Label className="small fw-semibold">
+                          PO Auto-Approve Limit (₹)
+                        </Form.Label>
+                        <Form.Control
+                          type="number"
+                          size="sm"
+                          step="0.01"
+                          value={settings.po_auto_approve_limit ?? 0}
+                          onChange={(e) =>
+                            setSettings({ ...settings, po_auto_approve_limit: e.target.value })
+                          }
+                        />
+                      </Form.Group>
+                    </Col>
+                    <Col md={3}>
+                      <Form.Group controlId="settingsPoPrefix">
+                        <Form.Label className="small fw-semibold">PO Prefix</Form.Label>
+                        <Form.Control
+                          type="text"
+                          size="sm"
+                          value={settings.po_prefix || 'PO'}
+                          onChange={(e) => setSettings({ ...settings, po_prefix: e.target.value })}
+                        />
+                      </Form.Group>
+                    </Col>
+                    <Col md={3}>
+                      <Form.Group controlId="settingsGrnPrefix">
+                        <Form.Label className="small fw-semibold">GRN Prefix</Form.Label>
+                        <Form.Control
+                          type="text"
+                          size="sm"
+                          value={settings.grn_prefix || 'GRN'}
+                          onChange={(e) => setSettings({ ...settings, grn_prefix: e.target.value })}
+                        />
+                      </Form.Group>
+                    </Col>
+                    <Col md={3}>
+                      <Form.Group controlId="settingsIssuePrefix">
+                        <Form.Label className="small fw-semibold">Issue Prefix</Form.Label>
+                        <Form.Control
+                          type="text"
+                          size="sm"
+                          value={settings.issue_prefix || 'ISS'}
+                          onChange={(e) =>
+                            setSettings({ ...settings, issue_prefix: e.target.value })
+                          }
+                        />
+                      </Form.Group>
+                    </Col>
+                    <Col md={3}>
+                      <Form.Group controlId="settingsTransferPrefix">
+                        <Form.Label className="small fw-semibold">Transfer Prefix</Form.Label>
+                        <Form.Control
+                          type="text"
+                          size="sm"
+                          value={settings.transfer_prefix || 'TRF'}
+                          onChange={(e) =>
+                            setSettings({ ...settings, transfer_prefix: e.target.value })
+                          }
+                        />
+                      </Form.Group>
+                    </Col>
+                  </Row>
+
+                  <Form.Check
+                    type="checkbox"
+                    id="chkAutoInv"
+                    className="mb-2"
+                    checked={Number(settings.auto_create_student_invoice) === 1}
                     onChange={(e) =>
-                      setSettings({ ...settings, valuation_method: e.target.value })
+                      setSettings({
+                        ...settings,
+                        auto_create_student_invoice: e.target.checked ? 1 : 0,
+                      })
                     }
-                  >
-                    {(dbOptions.valuationMethods || []).map((opt) => (
-                      <option key={opt.code} value={opt.code}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label small fw-semibold">PO Auto-Approve Limit (₹)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    className="form-control form-control-sm"
-                    value={settings.po_auto_approve_limit ?? 0}
+                    label={
+                      <span className="small">
+                        Automatically generate a 1:1 Fee Invoice when issuing chargeable kits/items
+                        to students
+                      </span>
+                    }
+                  />
+
+                  <Form.Check
+                    type="checkbox"
+                    id="chkBlockTc"
+                    className="mb-3"
+                    checked={Number(settings.block_tc_on_unreturned_asset) === 1}
                     onChange={(e) =>
-                      setSettings({ ...settings, po_auto_approve_limit: e.target.value })
+                      setSettings({
+                        ...settings,
+                        block_tc_on_unreturned_asset: e.target.checked ? 1 : 0,
+                      })
+                    }
+                    label={
+                      <span className="small">
+                        Block Student Transfer Certificate (TC) generation if unreturned assets or
+                        unpaid kit invoices exist
+                      </span>
                     }
                   />
-                </div>
-                <div className="col-md-3">
-                  <label className="form-label small fw-semibold">PO Prefix</label>
-                  <input
-                    type="text"
-                    className="form-control form-control-sm"
-                    value={settings.po_prefix || 'PO'}
-                    onChange={(e) => setSettings({ ...settings, po_prefix: e.target.value })}
-                  />
-                </div>
-                <div className="col-md-3">
-                  <label className="form-label small fw-semibold">GRN Prefix</label>
-                  <input
-                    type="text"
-                    className="form-control form-control-sm"
-                    value={settings.grn_prefix || 'GRN'}
-                    onChange={(e) => setSettings({ ...settings, grn_prefix: e.target.value })}
-                  />
-                </div>
-                <div className="col-md-3">
-                  <label className="form-label small fw-semibold">Issue Prefix</label>
-                  <input
-                    type="text"
-                    className="form-control form-control-sm"
-                    value={settings.issue_prefix || 'ISS'}
-                    onChange={(e) => setSettings({ ...settings, issue_prefix: e.target.value })}
-                  />
-                </div>
-                <div className="col-md-3">
-                  <label className="form-label small fw-semibold">Transfer Prefix</label>
-                  <input
-                    type="text"
-                    className="form-control form-control-sm"
-                    value={settings.transfer_prefix || 'TRF'}
-                    onChange={(e) =>
-                      setSettings({ ...settings, transfer_prefix: e.target.value })
-                    }
-                  />
-                </div>
-              </div>
 
-              <div className="form-check mb-2">
-                <input
-                  type="checkbox"
-                  className="form-check-input"
-                  id="chkAutoInv"
-                  checked={Number(settings.auto_create_student_invoice) === 1}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      auto_create_student_invoice: e.target.checked ? 1 : 0,
-                    })
-                  }
-                />
-                <label className="form-check-label small" htmlFor="chkAutoInv">
-                  Automatically generate a 1:1 Fee Invoice when issuing chargeable kits/items to students
-                </label>
-              </div>
-
-              <div className="form-check mb-3">
-                <input
-                  type="checkbox"
-                  className="form-check-input"
-                  id="chkBlockTc"
-                  checked={Number(settings.block_tc_on_unreturned_asset) === 1}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      block_tc_on_unreturned_asset: e.target.checked ? 1 : 0,
-                    })
-                  }
-                />
-                <label className="form-check-label small" htmlFor="chkBlockTc">
-                  Block Student Transfer Certificate (TC) generation if unreturned assets or unpaid kit invoices exist
-                </label>
-              </div>
-
-              <button type="submit" className="btn btn-primary btn-sm">
-                Save Inventory Governance Rules
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
+                  <Button type="submit" variant="primary" size="sm">
+                    Save Inventory Governance Rules
+                  </Button>
+                </Form>
+              </Card.Body>
+            </Card>
+          ) : (
+            <Card className="shadow-sm" style={{ maxWidth: '720px' }}>
+              <Card.Body className="text-center py-4 text-muted">
+                {loading ? (
+                  <>
+                    <Spinner animation="border" size="sm" className="me-2" />
+                    Loading inventory governance settings...
+                  </>
+                ) : (
+                  'Inventory governance settings are unavailable.'
+                )}
+              </Card.Body>
+            </Card>
+          )}
+        </Tab>
+      </Tabs>
     </div>
   );
 };

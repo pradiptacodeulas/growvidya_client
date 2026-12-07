@@ -1,19 +1,17 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
+import { Alert, Badge, Button, Dropdown, ListGroup } from 'react-bootstrap';
 import { clearAllUnread } from '../../store/slices/messageNotificationSlice';
 import { resolveImageUrl } from '../../utils/url.util';
 import { encodeParam } from '../../utils/idHelper';
+import Avatar from './Avatar';
 import {
   isWebPushSupported,
   getNotificationPermission,
   subscribeToWebPush,
 } from '../../services/webPush.service';
 
-/**
- * Modern unified Navbar Notification Dropdown
- * Combines School Notices and Direct Chat Message Notifications with tabbed switching.
- */
 const NavbarNotificationDropdown = ({
   messagesPath = '/admin/message',
   noticesPath = '/admin/announcement/notice',
@@ -21,12 +19,25 @@ const NavbarNotificationDropdown = ({
 }) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const notificationRef = useRef(null);
 
   const [isOpen, setIsOpen] = useState(false);
   const [hasNoticeUnread, setHasNoticeUnread] = useState(true);
   const [pushPerm, setPushPerm] = useState(() => getNotificationPermission());
   const [subscribingPush, setSubscribingPush] = useState(false);
+
+  const { unreadCount: messageUnreadCount, unreadConversations } = useSelector(
+    (state) => state.messageNotification || { unreadCount: 0, unreadConversations: [] }
+  );
+
+  const [activeTab, setActiveTab] = useState(() =>
+    messageUnreadCount > 0 ? 'messages' : 'notices'
+  );
+
+  useEffect(() => {
+    if (notices.length > 0) {
+      setHasNoticeUnread(true);
+    }
+  }, [notices.length]);
 
   const handleEnablePush = async () => {
     setSubscribingPush(true);
@@ -40,43 +51,12 @@ const NavbarNotificationDropdown = ({
     }
   };
 
-  // Read message notification state from Redux
-  const { unreadCount: messageUnreadCount, unreadConversations } = useSelector(
-    (state) => state.messageNotification || { unreadCount: 0, unreadConversations: [] }
-  );
-
-  // Default active tab
-  const [activeTab, setActiveTab] = useState(() => (messageUnreadCount > 0 ? 'messages' : 'notices'));
-
-  // Re-flag unread dot when new notices arrive
-  useEffect(() => {
-    if (notices.length > 0) {
-      setHasNoticeUnread(true);
+  const handleToggle = (nextShow) => {
+    setIsOpen(nextShow);
+    if (nextShow && messageUnreadCount > 0) {
+      setActiveTab('messages');
     }
-  }, [notices.length]);
-
-  const toggleDropdown = () => {
-    setIsOpen((prev) => {
-      const next = !prev;
-      if (next && messageUnreadCount > 0) {
-        setActiveTab('messages');
-      }
-      return next;
-    });
   };
-
-  // Close dropdown on click outside
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (notificationRef.current && !notificationRef.current.contains(event.target)) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
 
   const handleOpenConversation = (contact) => {
     setIsOpen(false);
@@ -121,9 +101,7 @@ const NavbarNotificationDropdown = ({
     try {
       const date = new Date(timeStr);
       if (isNaN(date.getTime())) return timeStr;
-      const now = new Date();
-      const diffMs = now - date;
-      const diffMins = Math.floor(diffMs / 60000);
+      const diffMins = Math.floor((Date.now() - date.getTime()) / 60000);
       if (diffMins < 1) return 'Just now';
       if (diffMins < 60) return `${diffMins}m ago`;
       const diffHours = Math.floor(diffMins / 60);
@@ -137,304 +115,237 @@ const NavbarNotificationDropdown = ({
   const hasAnyUnread = messageUnreadCount > 0 || (hasNoticeUnread && notices.length > 0);
 
   return (
-    <div
-      className={`pe-1 position-relative ${isOpen ? 'notification-item-show' : ''}`}
-      id="notification_item"
-      ref={notificationRef}
-    >
-      {/* Bell Trigger Button */}
-      <button
-        type="button"
-        className="btn btn-outline-light bg-white btn-icon position-relative me-1"
+    <Dropdown show={isOpen} onToggle={handleToggle} align="end" className="me-1">
+      <Dropdown.Toggle
+        as={Button}
+        variant="outline-secondary"
+        size="sm"
         id="notification_popup"
-        onClick={toggleDropdown}
         title="Notifications"
-        aria-expanded={isOpen}
+        className="no-caret position-relative d-inline-flex align-items-center justify-content-center p-0"
+        style={{ width: '34px', height: '34px' }}
       >
         <i className="ti ti-bell"></i>
         {messageUnreadCount > 0 ? (
-          <span
-            className="badge rounded-pill bg-danger position-absolute text-white fw-bold shadow-xs"
-            style={{
-              fontSize: '10px',
-              minWidth: '17px',
-              height: '17px',
-              top: '2px',
-              right: '2px',
-              padding: messageUnreadCount > 9 ? '0 4px' : '0',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              lineHeight: 1,
-            }}
+          <Badge
+            bg="danger"
+            pill
+            className="position-absolute top-0 start-100 translate-middle"
+            style={{ fontSize: '0.65rem' }}
           >
             {messageUnreadCount > 99 ? '99+' : messageUnreadCount}
-          </span>
+          </Badge>
         ) : hasNoticeUnread && notices.length > 0 ? (
-          <span className="notification-status-dot"></span>
+          <span
+            className="position-absolute top-0 start-100 translate-middle p-1 bg-danger border border-light rounded-circle"
+          >
+            <span className="visually-hidden">New notices</span>
+          </span>
         ) : null}
-      </button>
+      </Dropdown.Toggle>
 
-      {/* Dropdown Menu */}
-      {isOpen && (
-        <div
-          className="dropdown-menu dropdown-menu-end notification-dropdown p-3 shadow-lg border show"
-          style={{
-            position: 'absolute',
-            top: '100%',
-            right: 0,
-            left: 'auto',
-            minWidth: '340px',
-            maxWidth: 'calc(100vw - 30px)',
-            width: '360px',
-            display: 'block',
-            zIndex: 1050,
-          }}
-        >
-          {/* Header Title & Mark All Read */}
-          <div className="d-flex align-items-center justify-content-between pb-2 mb-2 border-bottom">
-            <h5 className="notification-title mb-0 fs-15 fw-bold text-dark">
-              Notifications
-            </h5>
-            {hasAnyUnread && (
-              <button
-                type="button"
-                onClick={handleMarkAllRead}
-                className="btn btn-link text-primary p-0 fs-12 text-decoration-none fw-medium"
-              >
-                Mark all as read
-              </button>
-            )}
-          </div>
-
-          {/* Web Push Prompt (if supported and permission not yet granted) */}
-          {isWebPushSupported() && pushPerm === 'default' && (
-            <div className="alert alert-primary py-2 px-2 d-flex align-items-center justify-content-between mb-2 fs-11 rounded-2 border border-primary-subtle">
-              <div className="d-flex align-items-center gap-1 text-primary">
-                <i className="ti ti-bell-ringing fs-14"></i>
-                <span className="fw-medium">Enable desktop alerts</span>
-              </div>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm px-2 py-0 fs-11 fw-semibold"
-                onClick={handleEnablePush}
-                disabled={subscribingPush}
-              >
-                {subscribingPush ? 'Enabling...' : 'Enable'}
-              </button>
-            </div>
-          )}
-
-          {/* Web Push Active Status */}
-          {isWebPushSupported() && pushPerm === 'granted' && (
-            <div className="alert alert-light py-1 px-2 d-flex align-items-center mb-2 fs-11 rounded-2 border text-success">
-              <i className="ti ti-bell-check fs-13 me-1"></i>
-              <span className="fw-medium">Desktop alerts enabled</span>
-            </div>
-          )}
-
-          {/* Segmented Tab Navigation */}
-          <div className="p-1 bg-light rounded d-flex mb-3 gap-1">
-            <button
-              type="button"
-              className={`btn btn-sm flex-fill fw-medium d-flex align-items-center justify-content-center gap-1 border-0 py-1 ${
-                activeTab === 'messages' ? 'bg-white shadow-xs text-primary fw-bold' : 'text-muted'
-              }`}
-              onClick={() => setActiveTab('messages')}
+      <Dropdown.Menu
+        className="notification-dropdown p-3 shadow border"
+        style={{ minWidth: '340px', width: '360px', maxWidth: 'calc(100vw - 24px)' }}
+      >
+        <div className="d-flex align-items-center justify-content-between pb-2 mb-2 border-bottom">
+          <h6 className="mb-0 fw-bold">Notifications</h6>
+          {hasAnyUnread && (
+            <Button
+              variant="link"
+              size="sm"
+              className="p-0 text-decoration-none"
+              onClick={handleMarkAllRead}
             >
-              <i className="ti ti-message-dots fs-14"></i>
-              <span>Messages</span>
-              {messageUnreadCount > 0 && (
-                <span className="badge rounded-pill bg-danger text-white ms-1 px-1 py-0 fs-10">
-                  {messageUnreadCount > 99 ? '99+' : messageUnreadCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              className={`btn btn-sm flex-fill fw-medium d-flex align-items-center justify-content-center gap-1 border-0 py-1 ${
-                activeTab === 'notices' ? 'bg-white shadow-xs text-primary fw-bold' : 'text-muted'
-              }`}
-              onClick={() => setActiveTab('notices')}
-            >
-              <i className="ti ti-speakerphone fs-14"></i>
-              <span>Notices</span>
-              {notices.length > 0 && (
-                <span className="badge rounded-pill bg-light-300 text-dark ms-1 px-1 py-0 fs-10">
-                  {notices.length}
-                </span>
-              )}
-            </button>
-          </div>
-
-          {/* Tab Content Container */}
-          <div className="noti-content" style={{ maxHeight: '280px', overflowY: 'auto' }}>
-            {activeTab === 'messages' ? (
-              /* ================= MESSAGES TAB ================= */
-              unreadConversations.length > 0 ? (
-                <div className="d-flex flex-column gap-2">
-                  {unreadConversations.map((contact) => (
-                    <div
-                      key={`${contact.role}_${contact.id}`}
-                      className="p-2 rounded border bg-light-300 transition-all hover-bg cursor-pointer"
-                      style={{ cursor: 'pointer' }}
-                      onClick={() => handleOpenConversation(contact)}
-                    >
-                      <div className="d-flex align-items-center gap-2">
-                        {/* Avatar */}
-                        <div className="position-relative flex-shrink-0">
-                          {contact.picture ? (
-                            <img
-                              src={resolveImageUrl(contact.picture)}
-                              alt={contact.name}
-                              className="rounded-circle border"
-                              style={{ width: '36px', height: '36px', objectFit: 'cover' }}
-                              onError={(e) => {
-                                e.currentTarget.onerror = null;
-                                e.currentTarget.style.display = 'none';
-                                e.currentTarget.nextElementSibling.style.display = 'flex';
-                              }}
-                            />
-                          ) : null}
-                          <span
-                            className="avatar avatar-sm bg-primary-transparent text-primary rounded-circle fw-bold d-flex align-items-center justify-content-center"
-                            style={{
-                              width: '36px',
-                              height: '36px',
-                              fontSize: '13px',
-                              display: contact.picture ? 'none' : 'flex',
-                            }}
-                          >
-                            {(contact.name || 'U').charAt(0).toUpperCase()}
-                          </span>
-                        </div>
-
-                        {/* Details */}
-                        <div className="overflow-hidden flex-fill">
-                          <div className="d-flex align-items-center justify-content-between mb-0">
-                            <span className="fs-13 fw-bold text-dark text-truncate">
-                              {contact.name}
-                            </span>
-                            <span className="fs-10 text-muted flex-shrink-0 ms-1">
-                              {formatMessageTime(contact.last_message_time)}
-                            </span>
-                          </div>
-
-                          <div className="d-flex align-items-center justify-content-between mt-1">
-                            <p className="mb-0 fs-12 text-muted text-truncate" style={{ maxWidth: '190px' }}>
-                              {contact.last_message || 'New message'}
-                            </p>
-                            {contact.unread_count > 0 && (
-                              <span
-                                className="badge rounded-pill bg-danger text-white fw-bold ms-1 flex-shrink-0"
-                                style={{ fontSize: '10px', padding: '2px 6px' }}
-                              >
-                                {contact.unread_count > 99 ? '99+' : contact.unread_count} new
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-4">
-                  <div
-                    className="avatar avatar-md bg-light-300 rounded-circle text-primary mx-auto mb-2 d-flex align-items-center justify-content-center"
-                    style={{ width: '48px', height: '48px' }}
-                  >
-                    <i className="ti ti-message-check fs-24"></i>
-                  </div>
-                  <p className="fs-13 text-muted fw-semibold mb-3">No unread messages</p>
-                  <Link
-                    to={messagesPath}
-                    className="btn btn-sm btn-outline-primary px-3"
-                    onClick={() => setIsOpen(false)}
-                  >
-                    Start a Chat
-                  </Link>
-                </div>
-              )
-            ) : (
-              /* ================= NOTICES TAB ================= */
-              notices.length > 0 ? (
-                <div className="d-flex flex-column gap-2">
-                  {notices.slice(0, 6).map((notice, idx) => (
-                    <div
-                      key={notice.id || idx}
-                      className="p-2 rounded border-bottom bg-light-300 transition-all hover-bg"
-                      style={{ cursor: 'pointer' }}
-                      onClick={() => handleOpenNotice(notice)}
-                    >
-                      <div className="d-flex align-items-start gap-2">
-                        <span className="avatar avatar-sm bg-primary-transparent text-primary rounded-circle flex-shrink-0 mt-1 d-flex align-items-center justify-content-center">
-                          <i className="ti ti-note fs-14"></i>
-                        </span>
-                        <div className="overflow-hidden flex-fill">
-                          <p
-                            className="mb-1 fs-13 fw-semibold text-dark text-truncate"
-                            style={{ lineHeight: '1.6', paddingTop: '2px', paddingBottom: '1px' }}
-                          >
-                            {notice.title}
-                          </p>
-                          {notice.message && (
-                            <p
-                              className="mb-1 fs-12 text-muted text-truncate"
-                              style={{ lineHeight: '1.6', paddingTop: '2px', paddingBottom: '1px' }}
-                            >
-                              {String(notice.message).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim()}
-                            </p>
-                          )}
-                          <span className="fs-11 text-muted d-block">
-                            <i className="ti ti-calendar me-1"></i>
-                            {String(notice.publish_on || notice.notice_date || '').split('T')[0] || 'Recent'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-4">
-                  <div
-                    className="avatar avatar-md bg-light-300 rounded-circle text-muted mx-auto mb-2 d-flex align-items-center justify-content-center"
-                    style={{ width: '48px', height: '48px' }}
-                  >
-                    <i className="ti ti-bell-off fs-24"></i>
-                  </div>
-                  <p className="fs-13 text-muted fw-semibold mb-0">No new notices at this moment</p>
-                </div>
-              )
-            )}
-          </div>
-
-          {/* Footer Action Button */}
-          <div className="pt-2 mt-2 border-top">
-            {activeTab === 'messages' ? (
-              <Link
-                to={messagesPath}
-                className="btn btn-primary btn-sm w-100 fw-medium d-flex align-items-center justify-content-center gap-1"
-                onClick={() => setIsOpen(false)}
-              >
-                <i className="ti ti-messages fs-14"></i>
-                <span>Open All Messages</span>
-              </Link>
-            ) : (
-              <Link
-                to={noticesPath}
-                className="btn btn-primary btn-sm w-100 fw-medium d-flex align-items-center justify-content-center gap-1"
-                onClick={() => setIsOpen(false)}
-              >
-                <i className="ti ti-list-details fs-14"></i>
-                <span>View All Notices</span>
-              </Link>
-            )}
-          </div>
+              Mark all as read
+            </Button>
+          )}
         </div>
-      )}
-    </div>
+
+        {isWebPushSupported() && pushPerm === 'default' && (
+          <Alert
+            variant="primary"
+            className="py-2 px-2 d-flex align-items-center justify-content-between mb-2 small"
+          >
+            <span className="d-flex align-items-center gap-1">
+              <i className="ti ti-bell-ringing"></i>
+              <span>Enable desktop alerts</span>
+            </span>
+            <Button
+              size="sm"
+              variant="primary"
+              className="py-0 px-2"
+              onClick={handleEnablePush}
+              disabled={subscribingPush}
+            >
+              {subscribingPush ? 'Enabling...' : 'Enable'}
+            </Button>
+          </Alert>
+        )}
+
+        {isWebPushSupported() && pushPerm === 'granted' && (
+          <div className="bg-light border rounded py-1 px-2 d-flex align-items-center mb-2 small text-success">
+            <i className="ti ti-bell-check me-1"></i>
+            <span>Desktop alerts enabled</span>
+          </div>
+        )}
+
+        <div className="p-1 bg-light rounded d-flex mb-3 gap-1">
+          <Button
+            size="sm"
+            variant={activeTab === 'messages' ? 'primary' : 'light'}
+            className="flex-fill d-flex align-items-center justify-content-center gap-1"
+            onClick={() => setActiveTab('messages')}
+          >
+            <i className="ti ti-message-dots"></i>
+            <span>Messages</span>
+            {messageUnreadCount > 0 && (
+              <Badge bg="danger" pill>
+                {messageUnreadCount > 99 ? '99+' : messageUnreadCount}
+              </Badge>
+            )}
+          </Button>
+          <Button
+            size="sm"
+            variant={activeTab === 'notices' ? 'primary' : 'light'}
+            className="flex-fill d-flex align-items-center justify-content-center gap-1"
+            onClick={() => setActiveTab('notices')}
+          >
+            <i className="ti ti-speakerphone"></i>
+            <span>Notices</span>
+            {notices.length > 0 && (
+              <Badge bg="secondary" pill>
+                {notices.length}
+              </Badge>
+            )}
+          </Button>
+        </div>
+
+        <div style={{ maxHeight: '280px', overflowY: 'auto' }}>
+          {activeTab === 'messages' ? (
+            unreadConversations.length > 0 ? (
+              <ListGroup variant="flush">
+                {unreadConversations.map((contact) => (
+                  <ListGroup.Item
+                    key={`${contact.role}_${contact.id}`}
+                    action
+                    className="px-2 py-2 d-flex align-items-center gap-2"
+                    onClick={() => handleOpenConversation(contact)}
+                  >
+                    <Avatar
+                      src={resolveImageUrl(contact.picture)}
+                      name={contact.name || 'User'}
+                      size={36}
+                      rounded
+                    />
+                    <div className="overflow-hidden flex-fill">
+                      <div className="d-flex align-items-center justify-content-between">
+                        <span className="small fw-bold text-truncate">{contact.name}</span>
+                        <span className="text-muted flex-shrink-0 ms-1" style={{ fontSize: '0.75rem' }}>
+                          {formatMessageTime(contact.last_message_time)}
+                        </span>
+                      </div>
+                      <div className="d-flex align-items-center justify-content-between mt-1">
+                        <span className="small text-muted text-truncate">
+                          {contact.last_message || 'New message'}
+                        </span>
+                        {contact.unread_count > 0 && (
+                          <Badge bg="danger" pill className="ms-1 flex-shrink-0">
+                            {contact.unread_count > 99 ? '99+' : contact.unread_count} new
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  </ListGroup.Item>
+                ))}
+              </ListGroup>
+            ) : (
+              <div className="text-center py-4">
+                <div
+                  className="bg-light rounded-circle text-primary mx-auto mb-2 d-flex align-items-center justify-content-center"
+                  style={{ width: '48px', height: '48px' }}
+                >
+                  <i className="ti ti-message-check fs-4"></i>
+                </div>
+                <p className="small text-muted fw-semibold mb-3">No unread messages</p>
+                <Button
+                  as={Link}
+                  to={messagesPath}
+                  size="sm"
+                  variant="outline-primary"
+                  onClick={() => setIsOpen(false)}
+                >
+                  Start a Chat
+                </Button>
+              </div>
+            )
+          ) : notices.length > 0 ? (
+            <ListGroup variant="flush">
+              {notices.slice(0, 6).map((notice, idx) => (
+                <ListGroup.Item
+                  key={notice.id || idx}
+                  action
+                  className="px-2 py-2"
+                  onClick={() => handleOpenNotice(notice)}
+                >
+                  <div className="d-flex align-items-start gap-2">
+                    <span
+                      className="bg-primary-subtle text-primary rounded-circle flex-shrink-0 d-inline-flex align-items-center justify-content-center mt-1"
+                      style={{ width: '28px', height: '28px' }}
+                    >
+                      <i className="ti ti-note small"></i>
+                    </span>
+                    <div className="overflow-hidden flex-fill">
+                      <div className="small fw-semibold text-truncate">{notice.title}</div>
+                      {notice.message && (
+                        <div className="small text-muted text-truncate">
+                          {String(notice.message)
+                            .replace(/<[^>]*>/g, ' ')
+                            .replace(/&nbsp;/gi, ' ')
+                            .replace(/\s+/g, ' ')
+                            .trim()}
+                        </div>
+                      )}
+                      <small className="text-muted">
+                        <i className="ti ti-calendar me-1"></i>
+                        {String(notice.publish_on || notice.notice_date || '').split('T')[0] ||
+                          'Recent'}
+                      </small>
+                    </div>
+                  </div>
+                </ListGroup.Item>
+              ))}
+            </ListGroup>
+          ) : (
+            <div className="text-center py-4">
+              <div
+                className="bg-light rounded-circle text-muted mx-auto mb-2 d-flex align-items-center justify-content-center"
+                style={{ width: '48px', height: '48px' }}
+              >
+                <i className="ti ti-bell-off fs-4"></i>
+              </div>
+              <p className="small text-muted fw-semibold mb-0">No new notices at this moment</p>
+            </div>
+          )}
+        </div>
+
+        <div className="pt-2 mt-2 border-top">
+          <Button
+            as={Link}
+            to={activeTab === 'messages' ? messagesPath : noticesPath}
+            variant="primary"
+            size="sm"
+            className="w-100"
+            onClick={() => setIsOpen(false)}
+          >
+            <i
+              className={`ti ${activeTab === 'messages' ? 'ti-messages' : 'ti-list-details'} me-1`}
+            ></i>
+            {activeTab === 'messages' ? 'Open All Messages' : 'View All Notices'}
+          </Button>
+        </div>
+      </Dropdown.Menu>
+    </Dropdown>
   );
 };
 

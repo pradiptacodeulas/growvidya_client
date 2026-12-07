@@ -1,46 +1,72 @@
-import { getServerBaseUrl } from '../../../utils/url.util';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  Row,
+  Spinner,
+  Stack,
+} from 'react-bootstrap';
 import { fetchStaffAttendanceListApi } from '../../../api/adminAttendance.api';
 import Avatar from '../../../components/common/Avatar';
 import DataTable from '../../../components/common/DataTable';
-import TableActionMenu from '../../../components/common/TableActionMenu';
 
 const getAttendanceBadge = (status) => {
   const s = String(status !== null && status !== undefined ? status : '').toLowerCase().trim();
   if (s === 'present' || s === '1') {
     return (
-      <span className="badge-soft-success">
-        <i className="ti ti-circle-check fs-12 me-1"></i>Present
-      </span>
+      <Badge
+        bg="success-subtle"
+        text="success"
+        className="border border-success-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-circle-check"></i>Present
+      </Badge>
     );
   }
   if (s === 'absent' || s === '0') {
     return (
-      <span className="badge-soft-danger">
-        <i className="ti ti-circle-x fs-12 me-1"></i>Absent
-      </span>
+      <Badge
+        bg="danger-subtle"
+        text="danger"
+        className="border border-danger-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-circle-x"></i>Absent
+      </Badge>
     );
   }
   if (s === 'late' || s === '2') {
     return (
-      <span className="badge-soft-warning">
-        <i className="ti ti-clock fs-12 me-1"></i>Late
-      </span>
+      <Badge
+        bg="warning-subtle"
+        className="text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-clock"></i>Late
+      </Badge>
     );
   }
   if (s === 'halfday' || s === 'half_day' || s === '3') {
     return (
-      <span className="badge-soft-info">
-        <i className="ti ti-hourglass-empty fs-12 me-1"></i>Half Day
-      </span>
+      <Badge
+        bg="info-subtle"
+        className="text-info-emphasis border border-info-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-hourglass-empty"></i>Half Day
+      </Badge>
     );
   }
   return (
-    <span className="badge-soft-secondary">
-      <i className="ti ti-minus fs-12 me-1"></i>Not Marked
-    </span>
+    <Badge
+      bg="secondary-subtle"
+      className="text-secondary-emphasis border border-secondary-subtle d-inline-flex align-items-center gap-1 fw-medium"
+    >
+      <i className="ti ti-minus"></i>Not Marked
+    </Badge>
   );
 };
 
@@ -157,7 +183,9 @@ const StaffAttendanceList = () => {
         header: 'Department / Role',
         sortable: true,
         cell: ({ value }) => (
-          <span className="badge bg-light text-dark border px-2.5 py-1.5">{value || 'Staff'}</span>
+          <Badge bg="light" text="dark" className="border fw-medium">
+            {value || 'Staff'}
+          </Badge>
         ),
       },
       {
@@ -177,7 +205,7 @@ const StaffAttendanceList = () => {
       {
         accessorKey: 'notes',
         header: 'Note',
-        cell: ({ value }) => <span className="text-muted fs-13">{value || '—'}</span>,
+        cell: ({ value }) => <span className="text-muted small">{value || '—'}</span>,
       },
     ],
     []
@@ -186,54 +214,62 @@ const StaffAttendanceList = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Staff Attendance</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">Attendance</li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Staff Attendance
-              </li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
-            onClick={() => loadAttendance(1, pageSize, search)}
-            title="Refresh"
-          >
-            <i className="ti ti-refresh"></i>
-          </button>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Staff Attendance</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <li className="breadcrumb-item">Attendance</li>
+            <Breadcrumb.Item active>Staff Attendance</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              variant="outline-primary"
+              onClick={() => loadAttendance(1, pageSize, search)}
+              disabled={loading}
+              title="Refresh"
+            >
+              {loading ? (
+                <Spinner animation="border" size="sm" className="me-2" />
+              ) : (
+                <i className="ti ti-refresh me-2"></i>
+              )}
+              Refresh
+            </Button>
 
-          <Link
-            to="/admin/attendance/staff/add"
-            className="btn btn-primary d-flex align-items-center"
-          >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Attendance
-          </Link>
-        </div>
-      </div>
+            <Button
+              as={Link}
+              to="/admin/attendance/staff/add"
+              variant="primary"
+              className="d-inline-flex align-items-center"
+            >
+              <i className="ti ti-square-rounded-plus me-2"></i>Add Attendance
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
 
       {/* Date Filter Bar */}
-      <div className="bg-white p-3 border rounded-3 d-flex align-items-center justify-content-between flex-wrap mb-4 shadow-2xs">
-        <div className="row g-3 align-items-end w-100">
-          <div className="col-md-3 col-sm-6">
-            <label className="form-label fw-semibold fs-13 mb-1">Attendance Date</label>
-            <input
-              type="date"
-              className="form-control"
-              value={targetDate}
-              onChange={(e) => setTargetDate(e.target.value)}
-            />
-          </div>
-        </div>
-      </div>
+      <Card className="shadow-sm mb-4">
+        <Card.Body>
+          <Row className="g-3 align-items-end">
+            <Col md={3} sm={6}>
+              <Form.Group controlId="staffAttendanceDate">
+                <Form.Label className="fw-semibold small mb-1">Attendance Date</Form.Label>
+                <Form.Control
+                  type="date"
+                  value={targetDate}
+                  onChange={(e) => setTargetDate(e.target.value)}
+                />
+              </Form.Group>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
 
       {/* Main DataTable */}
       <DataTable

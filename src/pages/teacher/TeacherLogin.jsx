@@ -250,13 +250,13 @@ const TeacherLogin = () => {
               <div className="card shadow-sm border-0 rounded-4 w-100">
                 <div className="card-body p-4 p-md-5">
                   <div className="text-center mb-4">
-                    <span className="badge bg-primary-subtle text-primary mb-2 px-3 py-1 fs-12 fw-bold">
+                    <span className="badge bg-primary-subtle text-primary mb-2 px-3 py-1 small fw-bold">
                       <i className="ti ti-user-star me-1"></i>Teacher Portal
                     </span>
-                    <h3 className="fw-bold mb-1" style={{ color: '#0a2d52' }}>
+                    <h3 className="fw-bold mb-1" >
                       {authMethod === 'forgot' ? 'Reset Teacher Password' : 'Teacher Login'}
                     </h3>
-                    <p className="text-muted fs-13 mb-0">
+                    <p className="text-muted small mb-0">
                       {authMethod === 'passcode'
                         ? step === 1
                           ? 'Enter your registered Email or Teacher ID to receive a 6-digit OTP on your email.'
@@ -272,11 +272,11 @@ const TeacherLogin = () => {
                   </div>
 
                   {missingEmailWarning && (
-                    <div className="alert alert-warning border-warning d-flex flex-column gap-2 mb-4 py-2.5 px-3 fs-13 bg-warning-subtle">
+                    <div className="alert alert-warning border-warning d-flex flex-column gap-2 mb-4 py-2 px-3 small bg-warning-subtle">
                       <div className="d-flex align-items-start">
-                        <i className="ti ti-alert-triangle fs-18 text-warning-emphasis me-2 mt-0.5 flex-shrink-0"></i>
+                        <i className="ti ti-alert-triangle fs-5 text-warning-emphasis me-2 mt-1 flex-shrink-0"></i>
                         <div>
-                          <strong className="d-block text-dark mb-0.5">Email Not Linked to Teacher ID</strong>
+                          <strong className="d-block text-dark mb-1">Email Not Linked to Teacher ID</strong>
                           <span className="text-secondary">{missingEmailWarning}</span>
                         </div>
                       </div>
@@ -304,7 +304,7 @@ const TeacherLogin = () => {
                       {step === 1 ? (
                         <form onSubmit={handleRequestPasscode}>
                           <div className="mb-4">
-                            <label className="form-label fs-13 fw-semibold text-dark">
+                            <label className="form-label small fw-semibold text-dark">
                               Email Address or Teacher ID <span className="text-danger">*</span>
                             </label>
                             <div className="input-group">
@@ -332,7 +332,7 @@ const TeacherLogin = () => {
                             <button
                               type="submit"
                               disabled={requestingPasscode}
-                              className="btn btn-primary btn-lg rounded-3 fw-bold fs-15 shadow-sm"
+                              className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm"
                             >
                               {requestingPasscode ? (
                                 <>
@@ -350,7 +350,7 @@ const TeacherLogin = () => {
                       ) : (
                         <form onSubmit={handleVerifyPasscode}>
                           <div className="mb-4">
-                            <label className="form-label fs-13 fw-semibold text-dark text-center d-block">
+                            <label className="form-label small fw-semibold text-dark text-center d-block">
                               Enter 6-Digit Email OTP <span className="text-danger">*</span>
                             </label>
                             <input
@@ -358,7 +358,7 @@ const TeacherLogin = () => {
                               inputMode="numeric"
                               pattern="[0-9]*"
                               maxLength="6"
-                              className="form-control form-control-lg text-center fw-bold fs-22 py-2"
+                              className="form-control form-control-lg text-center fw-bold fs-4 py-2"
                               style={{ letterSpacing: '8px', fontFamily: 'monospace' }}
                               placeholder="••••••"
                               value={passcode}
@@ -369,7 +369,7 @@ const TeacherLogin = () => {
                             <div className="d-flex justify-content-between align-items-center mt-2 px-1">
                               <button
                                 type="button"
-                                className="btn btn-link p-0 text-decoration-none text-muted fs-12"
+                                className="btn btn-link p-0 text-decoration-none text-muted small"
                                 onClick={() => {
                                   setStep(1);
                                   setPasscode('');
@@ -379,7 +379,7 @@ const TeacherLogin = () => {
                               </button>
                               <button
                                 type="button"
-                                className="btn btn-link p-0 text-decoration-none fs-12 fw-semibold"
+                                className="btn btn-link p-0 text-decoration-none small fw-semibold"
                                 disabled={resendCooldown > 0 || requestingPasscode}
                                 onClick={handleRequestPasscode}
                               >
@@ -396,7 +396,7 @@ const TeacherLogin = () => {
                             <button
                               type="submit"
                               disabled={loading || passcode.length !== 6}
-                              className="btn btn-primary btn-lg rounded-3 fw-bold fs-15 shadow-sm"
+                              className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm"
                             >
                               {loading ? (
                                 <>
@@ -416,7 +416,7 @@ const TeacherLogin = () => {
                       <div className="text-center pt-2">
                         <button
                           type="button"
-                          className="btn btn-link text-decoration-none text-muted fs-13"
+                          className="btn btn-link text-decoration-none text-muted small"
                           onClick={() => {
                             setAuthMethod('password');
                             setStep(1);
@@ -435,7 +435,7 @@ const TeacherLogin = () => {
                   {authMethod === 'password' && (
                     <form onSubmit={handlePasswordSubmit}>
                       <div className="mb-3">
-                        <label className="form-label fs-13 fw-semibold text-dark">
+                        <label className="form-label small fw-semibold text-dark">
                           Email Address or Teacher ID <span className="text-danger">*</span>
                         </label>
                         <div className="input-group">
@@ -458,7 +458,7 @@ const TeacherLogin = () => {
 
                       <div className="mb-3">
                         <div className="d-flex justify-content-between align-items-center mb-1">
-                          <label className="form-label fs-13 fw-semibold text-dark mb-0">
+                          <label className="form-label small fw-semibold text-dark mb-0">
                             Password <span className="text-danger">*</span>
                           </label>
                           <button
@@ -470,7 +470,7 @@ const TeacherLogin = () => {
                               setResetToken('');
                               setMissingEmailWarning(null);
                             }}
-                            className="btn btn-link p-0 link-danger text-decoration-none fs-12 fw-semibold"
+                            className="btn btn-link p-0 link-danger text-decoration-none small fw-semibold"
                           >
                             Forgot Password?
                           </button>
@@ -504,7 +504,7 @@ const TeacherLogin = () => {
                         <button
                           type="submit"
                           disabled={loading}
-                          className="btn btn-primary btn-lg rounded-3 fw-bold fs-15 shadow-sm"
+                          className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm"
                         >
                           {loading ? (
                             <>
@@ -522,7 +522,7 @@ const TeacherLogin = () => {
                       <div className="text-center pt-2">
                         <button
                           type="button"
-                          className="btn btn-link text-decoration-none text-primary fs-13 fw-semibold"
+                          className="btn btn-link text-decoration-none text-primary small fw-semibold"
                           onClick={() => {
                             setAuthMethod('passcode');
                             setStep(1);
@@ -543,7 +543,7 @@ const TeacherLogin = () => {
                       {forgotStep === 1 && (
                         <form onSubmit={handleRequestForgotOtp}>
                           <div className="mb-4">
-                            <label className="form-label fs-13 fw-semibold text-dark">
+                            <label className="form-label small fw-semibold text-dark">
                               Email Address or Teacher ID <span className="text-danger">*</span>
                             </label>
                             <div className="input-group">
@@ -569,7 +569,7 @@ const TeacherLogin = () => {
                             <button
                               type="submit"
                               disabled={forgotLoading}
-                              className="btn btn-primary btn-lg rounded-3 fw-bold fs-15 shadow-sm"
+                              className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm"
                             >
                               {forgotLoading ? (
                                 <>
@@ -589,7 +589,7 @@ const TeacherLogin = () => {
                       {forgotStep === 2 && (
                         <form onSubmit={handleVerifyForgotOtp}>
                           <div className="mb-4">
-                            <label className="form-label fs-13 fw-semibold text-dark text-center d-block">
+                            <label className="form-label small fw-semibold text-dark text-center d-block">
                               Enter 6-Digit Reset OTP <span className="text-danger">*</span>
                             </label>
                             <input
@@ -597,7 +597,7 @@ const TeacherLogin = () => {
                               inputMode="numeric"
                               pattern="[0-9]*"
                               maxLength="6"
-                              className="form-control form-control-lg text-center fw-bold fs-22 py-2"
+                              className="form-control form-control-lg text-center fw-bold fs-4 py-2"
                               style={{ letterSpacing: '8px', fontFamily: 'monospace' }}
                               placeholder="••••••"
                               value={forgotOtp}
@@ -608,7 +608,7 @@ const TeacherLogin = () => {
                             <div className="d-flex justify-content-between align-items-center mt-2 px-1">
                               <button
                                 type="button"
-                                className="btn btn-link p-0 text-decoration-none text-muted fs-12"
+                                className="btn btn-link p-0 text-decoration-none text-muted small"
                                 onClick={() => {
                                   setForgotStep(1);
                                   setForgotOtp('');
@@ -618,7 +618,7 @@ const TeacherLogin = () => {
                               </button>
                               <button
                                 type="button"
-                                className="btn btn-link p-0 text-decoration-none fs-12 fw-semibold"
+                                className="btn btn-link p-0 text-decoration-none small fw-semibold"
                                 disabled={resendCooldown > 0 || forgotLoading}
                                 onClick={handleRequestForgotOtp}
                               >
@@ -635,7 +635,7 @@ const TeacherLogin = () => {
                             <button
                               type="submit"
                               disabled={forgotLoading || forgotOtp.length !== 6}
-                              className="btn btn-primary btn-lg rounded-3 fw-bold fs-15 shadow-sm"
+                              className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm"
                             >
                               {forgotLoading ? (
                                 <>
@@ -655,7 +655,7 @@ const TeacherLogin = () => {
                       {forgotStep === 3 && (
                         <form onSubmit={handleResetPasswordSubmit}>
                           <div className="mb-3">
-                            <label className="form-label fs-13 fw-semibold text-dark">
+                            <label className="form-label small fw-semibold text-dark">
                               New Password <span className="text-danger">*</span>
                             </label>
                             <div className="input-group">
@@ -683,7 +683,7 @@ const TeacherLogin = () => {
                           </div>
 
                           <div className="mb-4">
-                            <label className="form-label fs-13 fw-semibold text-dark">
+                            <label className="form-label small fw-semibold text-dark">
                               Confirm New Password <span className="text-danger">*</span>
                             </label>
                             <div className="input-group">
@@ -713,7 +713,7 @@ const TeacherLogin = () => {
                             <button
                               type="submit"
                               disabled={forgotLoading}
-                              className="btn btn-primary btn-lg rounded-3 fw-bold fs-15 shadow-sm"
+                              className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm"
                             >
                               {forgotLoading ? (
                                 <>
@@ -733,7 +733,7 @@ const TeacherLogin = () => {
                       <div className="text-center pt-2">
                         <button
                           type="button"
-                          className="btn btn-link text-decoration-none text-muted fs-13"
+                          className="btn btn-link text-decoration-none text-muted small"
                           onClick={() => {
                             setAuthMethod('password');
                             setForgotStep(1);
@@ -749,7 +749,7 @@ const TeacherLogin = () => {
                   )}
 
                   <div className="text-center pt-3 border-top mt-3">
-                    <Link to="/" className="text-decoration-none text-muted fs-13 d-inline-flex align-items-center hover-primary">
+                    <Link to="/" className="text-decoration-none text-muted small d-inline-flex align-items-center hover-primary">
                       <i className="ti ti-arrow-left me-1"></i>Switch to Another Portal
                     </Link>
                   </div>
@@ -757,7 +757,7 @@ const TeacherLogin = () => {
               </div>
 
               <div className="p-3 text-center">
-                <p className="mb-0 text-muted fs-13">
+                <p className="mb-0 text-muted small">
                   Copyright &copy; {new Date().getFullYear()} Growvidya ERP. All rights reserved.
                 </p>
               </div>

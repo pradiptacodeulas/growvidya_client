@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import { Alert, Button, Card, Col, Form, Row, Spinner, Table } from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import {
@@ -49,6 +51,7 @@ const AddExamSchedule = () => {
   const [existingScheduleCount, setExistingScheduleCount] = useState(0);
 
   const [loading, setLoading] = useState(true);
+  const [examsLoading, setExamsLoading] = useState(false);
   const [tableLoading, setTableLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -189,11 +192,12 @@ const AddExamSchedule = () => {
     }
   };
 
-  const handleAcademicYearChange = async (e) => {
-    const yearId = e.target.value;
+  const handleAcademicYearChange = async (selectedOpt) => {
+    const yearId = selectedOpt ? selectedOpt.value : '';
     setSelectedAcademicYearId(yearId);
 
     try {
+      setExamsLoading(true);
       setTableLoading(true);
       const activeBranchId = localStorage.getItem('active_branch_id');
       const branchParam = activeBranchId && activeBranchId !== 'all' ? { branch_id: activeBranchId } : {};
@@ -224,23 +228,32 @@ const AddExamSchedule = () => {
     } catch (err) {
       console.error('Failed to reload exams for academic year:', err);
     } finally {
+      setExamsLoading(false);
       setTableLoading(false);
     }
   };
 
-  const handleExamChange = (e) => {
-    const val = e.target.value;
+  const handleExamChange = (selectedOpt) => {
+    const val = selectedOpt ? selectedOpt.value : '';
     setSelectedExamId(val);
     if (val && selectedClassId) {
       loadScheduleMatrix(val, selectedClassId, selectedAcademicYearId);
+    } else {
+      setSubjects([]);
+      setScheduleEntries({});
+      setExistingScheduleCount(0);
     }
   };
 
-  const handleClassChange = (e) => {
-    const val = e.target.value;
+  const handleClassChange = (selectedOpt) => {
+    const val = selectedOpt ? selectedOpt.value : '';
     setSelectedClassId(val);
     if (selectedExamId && val) {
       loadScheduleMatrix(selectedExamId, val, selectedAcademicYearId);
+    } else {
+      setSubjects([]);
+      setScheduleEntries({});
+      setExistingScheduleCount(0);
     }
   };
 
@@ -299,15 +312,57 @@ const AddExamSchedule = () => {
     }
   };
 
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((ay) => ({
+        value: String(ay.id),
+        label: ay.name || ay.academic_year || ay.academic_year_name || ay.year || `Year ${ay.id}`,
+      })),
+    [academicYears]
+  );
+
+  const examOptions = useMemo(
+    () =>
+      exams.map((exam) => ({
+        value: String(exam.id),
+        label: exam.exam_name,
+      })),
+    [exams]
+  );
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((cls) => ({
+        value: String(cls.id),
+        label: cls.class_name,
+      })),
+    [classes]
+  );
+
+  const selectedAcademicYearOption = useMemo(
+    () => academicYearOptions.find((o) => String(o.value) === String(selectedAcademicYearId)) || null,
+    [academicYearOptions, selectedAcademicYearId]
+  );
+
+  const selectedExamOption = useMemo(
+    () => examOptions.find((o) => String(o.value) === String(selectedExamId)) || null,
+    [examOptions, selectedExamId]
+  );
+
+  const selectedClassOption = useMemo(
+    () => classOptions.find((o) => String(o.value) === String(selectedClassId)) || null,
+    [classOptions, selectedClassId]
+  );
+
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1">
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">
             {existingScheduleCount > 0 ? 'Edit Exam Schedule' : 'Add Exam Schedule'}
           </h3>
-          <nav>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to={`${basePath}/dashboard`}>Dashboard</Link>
@@ -320,228 +375,212 @@ const AddExamSchedule = () => {
               </li>
             </ol>
           </nav>
-        </div>
-      </div>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
-          <form onSubmit={handleSubmit}>
-            <div className="card">
-              <div className="card-header bg-light">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark">Exam Schedule</h4>
-                </div>
-              </div>
+      <Row>
+        <Col md={12}>
+          <Form onSubmit={handleSubmit}>
+            <Card className="shadow-sm">
+              <Card.Header className="bg-white">
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  Exam Schedule
+                </Card.Title>
+              </Card.Header>
 
               {/* Filters Box */}
-              <div className="bg-white p-3 border-bottom d-flex align-items-center justify-content-between flex-wrap pb-0">
-                <div className="row w-100">
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label">
+              <Card.Body className="border-bottom">
+                <Row className="g-3">
+                  <Col md={3}>
+                    <Form.Group controlId="academic_year_id">
+                      <Form.Label className="fw-semibold">
                         Academic Year <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        name="academic_year_id"
-                        id="academic_year_id"
-                        required
-                        value={selectedAcademicYearId}
+                      </Form.Label>
+                      <AppSelect
+                        inputId="academic_year_id"
+                        options={academicYearOptions}
+                        value={selectedAcademicYearOption}
                         onChange={handleAcademicYearChange}
-                      >
-                        <option value="">Select Academic Year</option>
-                        {academicYears.map((ay) => (
-                          <option key={ay.id} value={ay.id}>
-                            {ay.name || ay.academic_year || ay.academic_year_name || ay.year}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label">
+                        isLoading={loading}
+                        isDisabled={loading || saving}
+                        placeholder="Select Academic Year"
+                        isClearable
+                      />
+                    </Form.Group>
+                  </Col>
+                  <Col md={3}>
+                    <Form.Group controlId="exam_id">
+                      <Form.Label className="fw-semibold">
                         Exam <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        name="exam_id"
-                        id="exam_id"
-                        required
-                        value={selectedExamId}
+                      </Form.Label>
+                      <AppSelect
+                        inputId="exam_id"
+                        options={examOptions}
+                        value={selectedExamOption}
                         onChange={handleExamChange}
-                      >
-                        <option value="">Select Exam</option>
-                        {exams.map((exam) => (
-                          <option key={exam.id} value={exam.id}>
-                            {exam.exam_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label">
+                        isLoading={loading || examsLoading}
+                        isDisabled={loading || examsLoading || saving}
+                        placeholder="Select Exam"
+                        isClearable
+                      />
+                    </Form.Group>
+                  </Col>
+                  <Col md={3}>
+                    <Form.Group controlId="class_id">
+                      <Form.Label className="fw-semibold">
                         Class <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        name="class_id"
-                        id="class_id"
-                        required
-                        value={selectedClassId}
+                      </Form.Label>
+                      <AppSelect
+                        inputId="class_id"
+                        options={classOptions}
+                        value={selectedClassOption}
                         onChange={handleClassChange}
-                      >
-                        <option value="">Select Class</option>
-                        {classes.map((cls) => (
-                          <option key={cls.id} value={cls.id}>
-                            {cls.class_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              </div>
+                        isLoading={loading}
+                        isDisabled={loading || saving}
+                        placeholder="Select Class"
+                        isClearable
+                      />
+                    </Form.Group>
+                  </Col>
+                </Row>
+              </Card.Body>
 
               {/* Card Body */}
-              <div className="card-body pb-1">
+              <Card.Body>
                 {existingScheduleCount > 0 && (
-                  <div className="alert alert-info d-flex align-items-center mb-3" role="alert" style={{ gap: '10px' }}>
-                    <i className="fa fa-info-circle"></i>
+                  <Alert variant="info" className="d-flex align-items-center gap-2 mb-3">
+                    <i className="ti ti-info-circle fs-5"></i>
                     <div>
                       Exam schedule is already created. Updating the fields below will modify existing timetable entries.
                     </div>
-                  </div>
+                  </Alert>
                 )}
 
                 <div id="examScheduleDiv">
                   {loading || tableLoading ? (
                     <div className="text-center py-5">
-                      <div className="spinner-border text-primary" role="status">
+                      <Spinner animation="border" variant="primary" role="status">
                         <span className="visually-hidden">Loading...</span>
-                      </div>
-                      <p className="mt-2 text-muted">Loading subjects and timetable...</p>
+                      </Spinner>
+                      <p className="mt-2 mb-0 text-muted">Loading subjects and timetable...</p>
                     </div>
                   ) : subjects.length === 0 ? (
                     <div className="text-center py-5 text-muted">
-                      <i className="ti ti-calendar-event fs-36 mb-2 d-block"></i>
-                      <p>
+                      <i className="ti ti-calendar-event fs-1 mb-2 d-block"></i>
+                      <p className="mb-0">
                         {selectedExamId && selectedClassId
                           ? 'No exam subjects or marks have been configured for this class and exam yet.'
                           : 'Please select an Exam and Class to view the schedule timetable.'}
                       </p>
                     </div>
                   ) : (
-                    <div className="table-responsive mt-3">
-                      <table className="table table-bordered table-hover">
-                        <thead className="table-light text-center">
-                          <tr>
-                            <th rowSpan="2" className="text-center" style={{ width: '80px' }}>
-                              Sl No.
-                            </th>
-                            <th rowSpan="2" className="text-center">
-                              Subject
-                            </th>
-                            <th rowSpan="2" className="text-center" style={{ width: '220px' }}>
-                              Date
-                            </th>
-                            <th colSpan="2" className="text-center">
-                              Time
-                            </th>
-                          </tr>
-                          <tr>
-                            <th className="text-center" style={{ width: '180px' }}>
-                              Start
-                            </th>
-                            <th className="text-center" style={{ width: '180px' }}>
-                              End
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody id="examScheduleTbody">
-                          {subjects.map((sub, idx) => {
-                            const entry = scheduleEntries[sub.subject_id] || {
-                              date: new Date().toISOString().split('T')[0],
-                              start_time: '08:00',
-                              end_time: '10:00',
-                            };
-                            return (
-                              <tr key={sub.subject_id}>
-                                <td className="text-center">{idx + 1}</td>
-                                <td className="text-center fw-medium">{sub.subject_name}</td>
-                                <td className="text-center">
-                                  <input
-                                    type="date"
-                                    className="form-control text-center"
-                                    value={entry.date || ''}
-                                    onChange={(e) =>
-                                      handleFieldChange(sub.subject_id, 'date', e.target.value)
-                                    }
-                                    required
-                                  />
-                                </td>
-                                <td className="text-center">
-                                  <input
-                                    type="time"
-                                    className="form-control text-center"
-                                    value={entry.start_time || ''}
-                                    onChange={(e) =>
-                                      handleFieldChange(sub.subject_id, 'start_time', e.target.value)
-                                    }
-                                    required
-                                  />
-                                </td>
-                                <td className="text-center">
-                                  <input
-                                    type="time"
-                                    className="form-control text-center"
-                                    value={entry.end_time || ''}
-                                    onChange={(e) =>
-                                      handleFieldChange(sub.subject_id, 'end_time', e.target.value)
-                                    }
-                                    required
-                                  />
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                    <Table striped bordered hover responsive className="align-middle mb-0">
+                      <thead className="table-light text-center">
+                        <tr>
+                          <th rowSpan={2} className="text-center" style={{ width: '80px' }}>
+                            Sl No.
+                          </th>
+                          <th rowSpan={2} className="text-center">
+                            Subject
+                          </th>
+                          <th rowSpan={2} className="text-center" style={{ width: '220px' }}>
+                            Date
+                          </th>
+                          <th colSpan={2} className="text-center">
+                            Time
+                          </th>
+                        </tr>
+                        <tr>
+                          <th className="text-center" style={{ width: '180px' }}>
+                            Start
+                          </th>
+                          <th className="text-center" style={{ width: '180px' }}>
+                            End
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody id="examScheduleTbody">
+                        {subjects.map((sub, idx) => {
+                          const entry = scheduleEntries[sub.subject_id] || {
+                            date: new Date().toISOString().split('T')[0],
+                            start_time: '08:00',
+                            end_time: '10:00',
+                          };
+                          return (
+                            <tr key={sub.subject_id}>
+                              <td className="text-center">{idx + 1}</td>
+                              <td className="text-center fw-medium">{sub.subject_name}</td>
+                              <td className="text-center">
+                                <Form.Control
+                                  type="date"
+                                  className="text-center"
+                                  value={entry.date || ''}
+                                  onChange={(e) =>
+                                    handleFieldChange(sub.subject_id, 'date', e.target.value)
+                                  }
+                                  required
+                                />
+                              </td>
+                              <td className="text-center">
+                                <Form.Control
+                                  type="time"
+                                  className="text-center"
+                                  value={entry.start_time || ''}
+                                  onChange={(e) =>
+                                    handleFieldChange(sub.subject_id, 'start_time', e.target.value)
+                                  }
+                                  required
+                                />
+                              </td>
+                              <td className="text-center">
+                                <Form.Control
+                                  type="time"
+                                  className="text-center"
+                                  value={entry.end_time || ''}
+                                  onChange={(e) =>
+                                    handleFieldChange(sub.subject_id, 'end_time', e.target.value)
+                                  }
+                                  required
+                                />
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </Table>
                   )}
                 </div>
+              </Card.Body>
 
-                <div className="text-end mb-2 mt-4">
-                  <button
-                    type="button"
-                    onClick={() => navigate(`${basePath}/examinations/schedules`)}
-                    className="btn btn-light me-3"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={saving || tableLoading || subjects.length === 0}
-                  >
-                    {saving ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-2" role="status"></span>
-                        Saving...
-                      </>
-                    ) : (
-                      'Submit'
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+              <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline-secondary"
+                  onClick={() => navigate(`${basePath}/examinations/schedules`)}
+                  disabled={saving}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={saving || tableLoading || subjects.length === 0}
+                >
+                  {saving ? (
+                    <>
+                      <Spinner animation="border" size="sm" className="me-2" />
+                      Saving...
+                    </>
+                  ) : (
+                    'Submit'
+                  )}
+                </Button>
+              </Card.Footer>
+            </Card>
+          </Form>
+        </Col>
+      </Row>
     </div>
   );
 };

@@ -1,12 +1,30 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Alert,
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Modal,
+  Row,
+  Spinner,
+  Stack,
+  Tab,
+  Table,
+  Tabs,
+} from 'react-bootstrap';
 import adminFeesApi from '../../../api/adminFees.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import { fetchStudentsApi } from '../../../api/adminStudent.api';
-import { getPaginationRange } from '../../../utils/pagination.util';
 import { encodeParam } from '../../../utils/idHelper';
+import AppSelect from '../../../components/common/AppSelect';
 import NoData from '../../../components/common/NoData';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import {
   openBatchFeeInvoicesInTab,
   openFeeInvoiceByIdInTab,
@@ -15,6 +33,11 @@ import {
 const getLocalDateStr = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+const formatCurrency = (amount) => {
+  const num = parseFloat(amount || 0);
+  return `₹${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+
 const FeesInvoices = () => {
   const todayStr = getLocalDateStr();
   const [invoices, setInvoices] = useState([]);
@@ -22,6 +45,7 @@ const FeesInvoices = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [classes, setClasses] = useState([]);
   const [sections, setSections] = useState([]);
+  const [loadingFilterSections, setLoadingFilterSections] = useState(false);
   const [structures, setStructures] = useState([]);
   const [academicYears, setAcademicYears] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -43,6 +67,7 @@ const FeesInvoices = () => {
   const [showGenModal, setShowGenModal] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [genSections, setGenSections] = useState([]);
+  const [loadingGenSections, setLoadingGenSections] = useState(false);
   const [genFormData, setGenFormData] = useState({
     academic_year_id: '',
     class_id: '',
@@ -259,10 +284,12 @@ const FeesInvoices = () => {
     }
 
     if (!classId) {
+      setLoadingFilterSections(false);
       return;
     }
 
     try {
+      setLoadingFilterSections(true);
       const secRes = await adminAcademicApi.getSectionsByClass(classId);
       if (reqId !== filterSectionReqIdRef.current) return;
       const secList = Array.isArray(secRes?.data)
@@ -286,6 +313,10 @@ const FeesInvoices = () => {
       if (reqId === filterSectionReqIdRef.current) {
         console.error('Failed to load sections for class:', err);
         setSections([]);
+      }
+    } finally {
+      if (reqId === filterSectionReqIdRef.current) {
+        setLoadingFilterSections(false);
       }
     }
   };
@@ -367,6 +398,58 @@ const FeesInvoices = () => {
     return availableGenStructures.find((st) => String(st.id) === String(genFormData.fee_structure_id)) || null;
   }, [availableGenStructures, genFormData.fee_structure_id]);
 
+  // AppSelect Option Lists
+  const academicYearOptions = useMemo(
+    () => academicYears.map((ay) => ({ value: String(ay.id), label: ay.academic_year })),
+    [academicYears]
+  );
+
+  const classOptions = useMemo(
+    () => classes.map((cls) => ({ value: String(cls.id), label: cls.class_name })),
+    [classes]
+  );
+
+  const filterSectionOptions = useMemo(
+    () => sections.map((sec) => ({ value: String(sec.id), label: sec.section_name })),
+    [sections]
+  );
+
+  const filterStructureOptions = useMemo(
+    () => filteredFilterStructures.map((st) => ({ value: String(st.id), label: st.name })),
+    [filteredFilterStructures]
+  );
+
+  const genSectionOptions = useMemo(
+    () => genSections.map((sec) => ({ value: String(sec.id), label: sec.section_name })),
+    [genSections]
+  );
+
+  const genStudentOptions = useMemo(
+    () =>
+      classStudents.map((st) => {
+        const isAlreadyInvoiced = alreadyInvoicedStudentIds.includes(st.id);
+        const sectionLabel = st.section_name || '';
+        return {
+          value: String(st.id),
+          label: `${st.first_name} ${st.last_name || ''}${
+            st.admission_number ? ` (${st.admission_number})` : ''
+          }${st.roll_number ? ` [Roll: ${st.roll_number}]` : ''}${
+            sectionLabel ? ` (Sec: ${sectionLabel})` : ''
+          }${isAlreadyInvoiced ? ' [Already Invoiced]' : ''}`.trim(),
+        };
+      }),
+    [classStudents, alreadyInvoicedStudentIds]
+  );
+
+  const genStructureOptions = useMemo(
+    () =>
+      availableGenStructures.map((st) => ({
+        value: String(st.id),
+        label: `${st.name} (${st.frequency} - ${formatCurrency(st.total_amount)})`,
+      })),
+    [availableGenStructures]
+  );
+
   // Open Generate Batch Invoices Modal
   const handleOpenGenerateModal = () => {
     const currentYear =
@@ -374,10 +457,14 @@ const FeesInvoices = () => {
       academicYears[0];
     const initialClassId = filterClass
       ? String(filterClass)
-      : (classes.length > 0 ? String(classes[0].id) : '');
+      : classes.length > 0
+      ? String(classes[0].id)
+      : '';
     const preferredYearId = filterYear
       ? String(filterYear)
-      : (currentYear ? String(currentYear.id) : '');
+      : currentYear
+      ? String(currentYear.id)
+      : '';
 
     const matchingStructs = structures.filter((st) => {
       if (Number(st.is_published) !== 1 || Number(st.status) === 4 || Number(st.status) === 2) return false;
@@ -413,9 +500,11 @@ const FeesInvoices = () => {
     const reqId = ++sectionReqIdRef.current;
     setGenSections([]);
     if (!classId) {
+      setLoadingGenSections(false);
       return;
     }
     try {
+      setLoadingGenSections(true);
       const secRes = await adminAcademicApi.getSectionsByClass(classId);
       if (reqId !== sectionReqIdRef.current) return;
       const secList = Array.isArray(secRes?.data)
@@ -438,6 +527,10 @@ const FeesInvoices = () => {
     } catch (err) {
       if (reqId === sectionReqIdRef.current) {
         setGenSections([]);
+      }
+    } finally {
+      if (reqId === sectionReqIdRef.current) {
+        setLoadingGenSections(false);
       }
     }
   };
@@ -492,7 +585,12 @@ const FeesInvoices = () => {
         }
         if (academicYearId) {
           const stYearId = st.academic_year_id ?? st.academic_year;
-          if (stYearId !== undefined && stYearId !== null && String(stYearId) !== '' && String(stYearId) !== String(academicYearId)) {
+          if (
+            stYearId !== undefined &&
+            stYearId !== null &&
+            String(stYearId) !== '' &&
+            String(stYearId) !== String(academicYearId)
+          ) {
             return false;
           }
         }
@@ -527,7 +625,7 @@ const FeesInvoices = () => {
       const isCurrentStructValid = matchingStructs.some((st) => String(st.id) === String(prev.fee_structure_id));
       const nextStruct = isCurrentStructValid
         ? matchingStructs.find((st) => String(st.id) === String(prev.fee_structure_id))
-        : (matchingStructs[0] || null);
+        : matchingStructs[0] || null;
       return {
         ...prev,
         academic_year_id: yearId,
@@ -553,7 +651,7 @@ const FeesInvoices = () => {
       const isCurrentStructValid = matchingStructs.some((st) => String(st.id) === String(prev.fee_structure_id));
       const nextStruct = isCurrentStructValid
         ? matchingStructs.find((st) => String(st.id) === String(prev.fee_structure_id))
-        : (matchingStructs[0] || null);
+        : matchingStructs[0] || null;
       const nextStructId = nextStruct ? String(nextStruct.id) : '';
       resolvedYearId = nextStruct?.academic_year_id ? String(nextStruct.academic_year_id) : prev.academic_year_id;
       return {
@@ -583,7 +681,7 @@ const FeesInvoices = () => {
       const isCurrentStructValid = matchingStructs.some((st) => String(st.id) === String(prev.fee_structure_id));
       const nextStruct = isCurrentStructValid
         ? matchingStructs.find((st) => String(st.id) === String(prev.fee_structure_id))
-        : (matchingStructs[0] || null);
+        : matchingStructs[0] || null;
       return {
         ...prev,
         section_id: sectionId,
@@ -596,6 +694,11 @@ const FeesInvoices = () => {
 
   const handleGenerateSubmit = async (e) => {
     e.preventDefault();
+
+    if (academicYears.length > 0 && !genFormData.academic_year_id) {
+      toast.warning('Please select Academic Year.');
+      return;
+    }
 
     if (!genFormData.class_id || !genFormData.fee_structure_id) {
       toast.warning('Please select Target Class and Fee Structure.');
@@ -642,7 +745,7 @@ const FeesInvoices = () => {
     const currentYear =
       academicYears.find((y) => Number(y.is_current) === 1 || String(y.is_current) === '1' || y.isCurrent) ||
       academicYears[0];
-    const defaultYear = currentYear ? currentYear.id : '';
+    const defaultYear = currentYear ? String(currentYear.id) : '';
     setBulkFormData({
       academic_year_id: defaultYear,
       title: `${new Date().toLocaleString('default', { month: 'long' })} ${new Date().getFullYear()} Monthly Fees`,
@@ -654,6 +757,11 @@ const FeesInvoices = () => {
 
   const handleBulkGenerateSubmit = async (e) => {
     e.preventDefault();
+
+    if (academicYears.length > 0 && !bulkFormData.academic_year_id) {
+      toast.warning('Please select Academic Year.');
+      return;
+    }
 
     if (bulkFormData.issue_date && bulkFormData.issue_date < todayStr) {
       toast.error('Issue Date cannot be earlier than today.');
@@ -692,7 +800,9 @@ const FeesInvoices = () => {
       if (count > 0) {
         toast.success(
           `Bulk invoice generation completed. Generated ${count} invoice(s).` +
-            (skippedCount > 0 ? ` (${skippedCount} structure(s) skipped as fees were already created or had no students).` : '')
+            (skippedCount > 0
+              ? ` (${skippedCount} structure(s) skipped as fees were already created or had no students).`
+              : '')
         );
       } else {
         toast.warning(
@@ -719,941 +829,857 @@ const FeesInvoices = () => {
     }
   };
 
-  const formatCurrency = (amount) => {
-    const num = parseFloat(amount || 0);
-    return `₹${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  };
-
   const getStatusBadge = (status) => {
     const st = String(status || '').toLowerCase();
     if (st === 'paid') {
-      return <span className="badge bg-success">PAID</span>;
+      return <Badge bg="success">PAID</Badge>;
     }
     if (st === 'partial') {
-      return <span className="badge bg-warning">PARTIAL</span>;
+      return (
+        <Badge bg="warning" text="dark">
+          PARTIAL
+        </Badge>
+      );
     }
-    return <span className="badge bg-danger">UNPAID</span>;
+    return <Badge bg="danger">UNPAID</Badge>;
   };
+
+  const publishedStructuresCount = structures.filter((st) => Number(st.is_published) === 1).length;
 
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">
             <i className="ti ti-file-invoice me-2 text-primary"></i>Fee Invoices &amp; Demands
           </h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/fees/dashboard">Fees</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">Invoices</li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-secondary d-flex align-items-center"
-            disabled={!invoices || invoices.length === 0}
-            onClick={async () => {
-              const ids = (invoices || []).map((inv) => inv.id).filter(Boolean);
-              if (ids.length === 0) {
-                toast.warning('No invoices on this page to export.');
-                return;
-              }
-              try {
-                await openBatchFeeInvoicesInTab(ids);
-              } catch (err) {
-                console.error('Batch invoice PDF error:', err);
-                toast.error(err?.response?.data?.message || err?.message || 'Failed to generate batch invoices PDF.');
-              }
-            }}
-            title="Open all currently listed invoices as a multi-page PDF in a new tab"
-          >
-            <i className="ti ti-file-type-pdf me-1 text-danger"></i>Batch PDF ({invoices.length})
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline-primary d-flex align-items-center"
-            onClick={handleOpenBulkGenerateModal}
-          >
-            <i className="ti ti-files me-1"></i>Bulk Generate Invoices
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary d-flex align-items-center"
-            onClick={handleOpenGenerateModal}
-          >
-            <i className="ti ti-plus me-1"></i>Generate Batch Invoices
-          </button>
-        </div>
-      </div>
-      {/* /Page Header */}
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/fees/dashboard' }}>
+              Fees
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Invoices</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              disabled={!invoices || invoices.length === 0}
+              onClick={async () => {
+                const ids = (invoices || []).map((inv) => inv.id).filter(Boolean);
+                if (ids.length === 0) {
+                  toast.warning('No invoices on this page to export.');
+                  return;
+                }
+                try {
+                  await openBatchFeeInvoicesInTab(ids);
+                } catch (err) {
+                  console.error('Batch invoice PDF error:', err);
+                  toast.error(
+                    err?.response?.data?.message || err?.message || 'Failed to generate batch invoices PDF.'
+                  );
+                }
+              }}
+              title="Open all currently listed invoices as a multi-page PDF in a new tab"
+            >
+              <i className="ti ti-file-type-pdf me-1 text-danger"></i>Batch PDF ({invoices.length})
+            </Button>
+            <Button type="button" variant="outline-primary" onClick={handleOpenBulkGenerateModal}>
+              <i className="ti ti-files me-1"></i>Bulk Generate Invoices
+            </Button>
+            <Button type="button" variant="primary" onClick={handleOpenGenerateModal}>
+              <i className="ti ti-plus me-1"></i>Generate Batch Invoices
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
 
       {/* Filters Card */}
-      <div className="card shadow-sm border mb-4">
-        <div className="card-header bg-white py-3">
-          <h5 className="mb-0 text-dark fw-bold">
+      <Card className="shadow-sm mb-4">
+        <Card.Header className="bg-white py-3">
+          <Card.Title as="h5" className="mb-0 fw-bold">
             <i className="ti ti-filter me-2 text-primary"></i>Filter Invoices
-          </h5>
-        </div>
-        <div className="card-body py-3">
-          <form onSubmit={handleFilterSubmit} className="row g-3 align-items-end">
-            <div className="col-12 col-sm-6 col-md-4 col-xl-2">
-              <label className="form-label fw-bold fs-13 mb-1">
-                <i className="ti ti-calendar me-1"></i>Academic Year
-              </label>
-              <select
-                name="academic_year_id"
-                className="form-select form-select-sm"
-                value={filterYear}
-                onChange={(e) => {
-                  setFilterYear(e.target.value);
-                  setCurrentPage(1);
-                }}
-              >
-                <option value="">All Academic Years</option>
-                {academicYears.map((ay) => (
-                  <option key={ay.id} value={ay.id}>
-                    {ay.academic_year}
-                  </option>
-                ))}
-              </select>
-            </div>
+          </Card.Title>
+        </Card.Header>
+        <Card.Body className="py-3">
+          <Form onSubmit={handleFilterSubmit}>
+            <Row className="g-3 align-items-end">
+              <Col xs={12} sm={6} md={4} xl={2}>
+                <Form.Group controlId="filter_year">
+                  <Form.Label className="fw-semibold small mb-1">
+                    <i className="ti ti-calendar me-1"></i>Academic Year
+                  </Form.Label>
+                  <AppSelect
+                    id="filter_year"
+                    size="sm"
+                    options={academicYearOptions}
+                    value={academicYearOptions.find((o) => String(o.value) === String(filterYear)) || null}
+                    onChange={(opt) => {
+                      setFilterYear(opt ? opt.value : '');
+                      setCurrentPage(1);
+                    }}
+                    placeholder="All Academic Years"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-            <div className="col-12 col-sm-6 col-md-4 col-xl-2">
-              <label className="form-label fw-bold fs-13 mb-1">
-                <i className="ti ti-school me-1"></i>Class
-              </label>
-              <select
-                id="filter_class"
-                name="class_id"
-                className="form-select form-select-sm"
-                value={filterClass}
-                onChange={(e) => handleClassChange(e.target.value)}
-              >
-                <option value="">All Classes</option>
-                {classes.map((cls) => (
-                  <option key={cls.id} value={cls.id}>
-                    {cls.class_name}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <Col xs={12} sm={6} md={4} xl={2}>
+                <Form.Group controlId="filter_class">
+                  <Form.Label className="fw-semibold small mb-1">
+                    <i className="ti ti-school me-1"></i>Class
+                  </Form.Label>
+                  <AppSelect
+                    id="filter_class"
+                    size="sm"
+                    options={classOptions}
+                    value={classOptions.find((o) => String(o.value) === String(filterClass)) || null}
+                    onChange={(opt) => handleClassChange(opt ? opt.value : '')}
+                    placeholder="All Classes"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-            <div className="col-12 col-sm-6 col-md-4 col-xl-2">
-              <label className="form-label fw-bold fs-13 mb-1">
-                <i className="ti ti-layout-grid me-1"></i>Section
-              </label>
-              <select
-                id="filter_section"
-                name="section_id"
-                className="form-select form-select-sm"
-                value={filterSection}
-                onChange={(e) => {
-                  setFilterSection(e.target.value);
-                  setCurrentPage(1);
-                }}
-              >
-                <option value="">All Sections</option>
-                {sections.map((sec) => (
-                  <option key={sec.id} value={sec.id}>
-                    {sec.section_name}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <Col xs={12} sm={6} md={4} xl={2}>
+                <Form.Group controlId="filter_section">
+                  <Form.Label className="fw-semibold small mb-1">
+                    <i className="ti ti-layout-grid me-1"></i>Section
+                  </Form.Label>
+                  <AppSelect
+                    id="filter_section"
+                    size="sm"
+                    options={filterSectionOptions}
+                    value={filterSectionOptions.find((o) => String(o.value) === String(filterSection)) || null}
+                    onChange={(opt) => {
+                      setFilterSection(opt ? opt.value : '');
+                      setCurrentPage(1);
+                    }}
+                    placeholder="All Sections"
+                    isDisabled={!filterClass}
+                    isLoading={loadingFilterSections}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-            <div className="col-12 col-sm-6 col-md-4 col-xl-2">
-              <label className="form-label fw-bold fs-13 mb-1">
-                <i className="ti ti-layers-difference me-1"></i>Fee Structure
-              </label>
-              <select
-                name="structure_id"
-                className="form-select form-select-sm"
-                value={filterStructure}
-                onChange={(e) => {
-                  setFilterStructure(e.target.value);
-                  setCurrentPage(1);
-                }}
-              >
-                <option value="">All Structures</option>
-                {filteredFilterStructures.map((st) => (
-                  <option key={st.id} value={st.id}>
-                    {st.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <Col xs={12} sm={6} md={4} xl={2}>
+                <Form.Group controlId="filter_structure">
+                  <Form.Label className="fw-semibold small mb-1">
+                    <i className="ti ti-layers-difference me-1"></i>Fee Structure
+                  </Form.Label>
+                  <AppSelect
+                    id="filter_structure"
+                    size="sm"
+                    options={filterStructureOptions}
+                    value={
+                      filterStructureOptions.find((o) => String(o.value) === String(filterStructure)) || null
+                    }
+                    onChange={(opt) => {
+                      setFilterStructure(opt ? opt.value : '');
+                      setCurrentPage(1);
+                    }}
+                    placeholder="All Structures"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-            <div className="col-12 col-sm-6 col-md-4 col-xl-2">
-              <label className="form-label fw-bold fs-13 mb-1">
-                <i className="ti ti-chart-pie me-1"></i>Status
-              </label>
-              <select
-                name="status"
-                className="form-select form-select-sm"
-                value={filterStatus}
-                onChange={(e) => {
-                  setFilterStatus(e.target.value);
-                  setActiveTabStatus(e.target.value);
-                  setCurrentPage(1);
-                }}
-              >
-                <option value="">All Statuses</option>
-                <option value="unpaid">Unpaid</option>
-                <option value="partial">Partial</option>
-                <option value="paid">Paid</option>
-              </select>
-            </div>
+              <Col xs={12} sm={6} md={4} xl={2}>
+                <Form.Group controlId="filter_status">
+                  <Form.Label className="fw-semibold small mb-1">
+                    <i className="ti ti-chart-pie me-1"></i>Status
+                  </Form.Label>
+                  <Form.Select
+                    name="status"
+                    size="sm"
+                    value={filterStatus}
+                    onChange={(e) => {
+                      setFilterStatus(e.target.value);
+                      setActiveTabStatus(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                  >
+                    <option value="">All Statuses</option>
+                    <option value="unpaid">Unpaid</option>
+                    <option value="partial">Partial</option>
+                    <option value="paid">Paid</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
 
-            <div className="col-12 col-sm-6 col-md-4 col-xl-2 d-flex gap-2">
-              <button
-                type="submit"
-                className="btn btn-sm btn-primary w-100 d-flex align-items-center justify-content-center"
-              >
-                <i className="ti ti-search me-1"></i>Filter
-              </button>
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="btn btn-sm btn-light border w-100 d-flex align-items-center justify-content-center"
-              >
-                <i className="ti ti-refresh me-1"></i>Reset
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
+              <Col xs={12} sm={6} md={4} xl={2} className="d-flex gap-2">
+                <Button type="submit" size="sm" variant="primary" className="w-100">
+                  <i className="ti ti-search me-1"></i>Filter
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline-secondary"
+                  onClick={handleResetFilters}
+                  className="w-100"
+                >
+                  <i className="ti ti-refresh me-1"></i>Reset
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
+
+      {/* Status Tabs */}
+      <Tabs
+        id="fee-invoices-status-tabs"
+        activeKey={activeTabStatus || 'all'}
+        onSelect={(key) => handleTabChange(key === 'all' ? '' : key)}
+        className="mb-3"
+      >
+        <Tab eventKey="all" title="All Invoices" />
+        <Tab eventKey="unpaid" title="Unpaid" />
+        <Tab eventKey="partial" title="Partial" />
+        <Tab eventKey="paid" title="Paid" />
+      </Tabs>
 
       {/* Invoices List Card */}
-      <div className="card shadow-sm border">
-        <div className="card-header bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <h5 className="mb-0 text-dark fw-bold">
-            <i className="ti ti-list-details me-2 text-primary"></i>All Student Invoices
-          </h5>
-          <div className="btn-group btn-group-sm flex-wrap">
-            <button
-              type="button"
-              className={`btn btn-outline-secondary ${activeTabStatus === '' ? 'active' : ''}`}
-              onClick={() => handleTabChange('')}
-            >
-              All
-            </button>
-            <button
-              type="button"
-              className={`btn btn-outline-danger ${activeTabStatus === 'unpaid' ? 'active' : ''}`}
-              onClick={() => handleTabChange('unpaid')}
-            >
-              Unpaid
-            </button>
-            <button
-              type="button"
-              className={`btn btn-outline-warning ${activeTabStatus === 'partial' ? 'active' : ''}`}
-              onClick={() => handleTabChange('partial')}
-            >
-              Partial
-            </button>
-            <button
-              type="button"
-              className={`btn btn-outline-success ${activeTabStatus === 'paid' ? 'active' : ''}`}
-              onClick={() => handleTabChange('paid')}
-            >
-              Paid
-            </button>
-          </div>
-        </div>
+      <Card className="shadow-sm">
+        <Card.Header className="bg-white py-3">
+          <Row className="align-items-center justify-content-between g-2">
+            <Col xs="auto">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                <i className="ti ti-list-details me-2 text-primary"></i>All Student Invoices
+              </Card.Title>
+            </Col>
+            <Col sm={5} md={4}>
+              <InputGroup>
+                <InputGroup.Text>
+                  <i className="ti ti-search"></i>
+                </InputGroup.Text>
+                <Form.Control
+                  type="search"
+                  placeholder="Search invoice or student..."
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+                {searchTerm && (
+                  <Button
+                    variant="outline-secondary"
+                    type="button"
+                    onClick={() => {
+                      setSearchTerm('');
+                      setCurrentPage(1);
+                    }}
+                    title="Clear search"
+                  >
+                    <i className="ti ti-x"></i>
+                  </Button>
+                )}
+              </InputGroup>
+            </Col>
+          </Row>
+        </Card.Header>
 
-        <div className="card-body p-0 py-3">
-          <div className="custom-datatable-filter">
-            <div id="DataTables_Table_0_wrapper" className="dataTables_wrapper dt-bootstrap5 no-footer">
-              <div className="row px-3 mb-3 align-items-center">
-                <div className="col-sm-12 col-md-6 mb-2 mb-md-0">
-                  <div className="dataTables_length" id="DataTables_Table_0_length">
-                    <label className="d-inline-flex align-items-center gap-2 mb-0 fs-13">
-                      Row Per Page
-                      <select
-                        name="DataTables_Table_0_length"
-                        aria-controls="DataTables_Table_0"
-                        className="form-select form-select-sm"
-                        style={{ width: '80px', display: 'inline-block' }}
-                        value={pageSize}
-                        onChange={(e) => {
-                          setPageSize(parseInt(e.target.value, 10));
-                          setCurrentPage(1);
-                        }}
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th className="text-nowrap" style={{ minWidth: '130px' }}>
+                  Invoice #
+                </th>
+                <th className="text-nowrap" style={{ minWidth: '170px' }}>
+                  Student
+                </th>
+                <th className="text-nowrap" style={{ minWidth: '110px' }}>
+                  Class &amp; Sec
+                </th>
+                <th className="text-nowrap" style={{ minWidth: '160px' }}>
+                  Fee Title
+                </th>
+                <th className="text-nowrap" style={{ minWidth: '105px' }}>
+                  Issue Date
+                </th>
+                <th className="text-nowrap" style={{ minWidth: '105px' }}>
+                  Due Date
+                </th>
+                <th className="text-end text-nowrap" style={{ minWidth: '100px' }}>
+                  Total Amount
+                </th>
+                <th className="text-end text-nowrap" style={{ minWidth: '100px' }}>
+                  Paid
+                </th>
+                <th className="text-end text-nowrap" style={{ minWidth: '110px' }}>
+                  Balance Due
+                </th>
+                <th className="text-center text-nowrap" style={{ minWidth: '90px' }}>
+                  Status
+                </th>
+                <th className="text-center text-nowrap" style={{ minWidth: '90px' }}>
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={11} className="text-center py-5 text-muted">
+                    <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+                    <span>Loading invoices...</span>
+                  </td>
+                </tr>
+              ) : invoices.length === 0 ? (
+                <tr>
+                  <td colSpan={11} className="text-center py-4">
+                    <NoData
+                      title="No Invoices Found"
+                      message={
+                        filterClass
+                          ? `No fee invoices or records found for the selected class${
+                              classes.find((c) => String(c.id) === String(filterClass))?.class_name
+                                ? ` (${classes.find((c) => String(c.id) === String(filterClass)).class_name})`
+                                : ''
+                            }.`
+                          : 'No invoices found matching the selected filters.'
+                      }
+                      imageHeight={100}
+                      py={2}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                invoices.map((inv) => (
+                  <tr key={inv.id}>
+                    <td className="fw-bold text-nowrap">
+                      <Link
+                        to={`/admin/fees/invoices/view/${encodeParam(inv.id)}`}
+                        className="text-primary text-decoration-none"
                       >
-                        <option value="10">10</option>
-                        <option value="25">25</option>
-                        <option value="50">50</option>
-                        <option value="100">100</option>
-                      </select>
-                      Entries
-                    </label>
-                  </div>
-                </div>
-                <div className="col-sm-12 col-md-6 d-flex justify-content-md-end">
-                  <div id="DataTables_Table_0_filter" className="dataTables_filter w-100 w-md-auto">
-                    <label className="d-flex align-items-center gap-2 mb-0 fs-13 justify-content-md-end">
-                      <span className="d-none d-sm-inline">Search:</span>
-                      <input
-                        type="search"
-                        className="form-control form-control-sm"
-                        placeholder="Search invoice or student..."
-                        aria-controls="DataTables_Table_0"
-                        style={{ maxWidth: '250px' }}
-                        value={searchTerm}
-                        onChange={(e) => {
-                          setSearchTerm(e.target.value);
-                          setCurrentPage(1);
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              <div className="row dt-row">
-                <div className="col-sm-12 table-responsive">
-                  <table className="table datatable table-hover align-middle mb-0 dataTable no-footer">
-                    <thead className="thead-light">
-                      <tr>
-                        <th className="text-nowrap" style={{ minWidth: '130px' }}>Invoice #</th>
-                        <th className="text-nowrap" style={{ minWidth: '170px' }}>Student</th>
-                        <th className="text-nowrap" style={{ minWidth: '110px' }}>Class &amp; Sec</th>
-                        <th className="text-nowrap" style={{ minWidth: '160px' }}>Fee Title</th>
-                        <th className="text-nowrap" style={{ minWidth: '105px' }}>Issue Date</th>
-                        <th className="text-nowrap" style={{ minWidth: '105px' }}>Due Date</th>
-                        <th className="text-end text-nowrap" style={{ minWidth: '100px' }}>Total Amount</th>
-                        <th className="text-end text-nowrap" style={{ minWidth: '100px' }}>Paid</th>
-                        <th className="text-end text-nowrap" style={{ minWidth: '110px' }}>Balance Due</th>
-                        <th className="text-center text-nowrap" style={{ minWidth: '90px' }}>Status</th>
-                        <th className="text-center text-nowrap" style={{ minWidth: '90px' }}>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {loading ? (
-                        <tr>
-                          <td colSpan="11" className="text-center py-5 text-muted">
-                            <div className="spinner-border text-primary spinner-border-sm me-2" role="status"></div>
-                            <span>Loading invoices...</span>
-                          </td>
-                        </tr>
-                      ) : invoices.length === 0 ? (
-                        <tr>
-                          <td colSpan="11" className="text-center py-4">
-                            <NoData
-                              title="No Invoices Found"
-                              message={
-                                filterClass
-                                  ? `No fee invoices or records found for the selected class${
-                                      classes.find((c) => String(c.id) === String(filterClass))?.class_name
-                                        ? ` (${classes.find((c) => String(c.id) === String(filterClass)).class_name})`
-                                        : ''
-                                    }.`
-                                  : 'No invoices found matching the selected filters.'
-                              }
-                              imageHeight={100}
-                              py={2}
-                            />
-                          </td>
-                        </tr>
-                      ) : (
-                        invoices.map((inv, idx) => (
-                          <tr key={inv.id} className={idx % 2 === 0 ? 'odd' : 'even'}>
-                            <td className="fw-bold text-nowrap">
-                              <Link
-                                to={`/admin/fees/invoices/view/${encodeParam(inv.id)}`}
-                                className="text-primary text-decoration-none"
-                              >
-                                {inv.invoice_no}
-                              </Link>
-                            </td>
-                            <td className="text-nowrap">
-                              <span className="fw-semibold text-dark d-block">
-                                {inv.first_name} {inv.last_name || ''}
-                              </span>
-                              <small className="text-muted d-block fs-12">
-                                Adm: {inv.admission_number || 'N/A'}
-                              </small>
-                            </td>
-                            <td className="text-nowrap">
-                              <span className="badge bg-light text-dark border">
-                                {inv.class_name || '-'}{inv.section_name ? ` (${inv.section_name})` : ''}
-                              </span>
-                            </td>
-                            <td className="text-nowrap text-muted fs-13">
-                              {inv.title || 'Tuition Fees'}
-                            </td>
-                            <td className="text-nowrap fs-13">{formatDate(inv.issue_date)}</td>
-                            <td className="text-nowrap fs-13">{formatDate(inv.due_date)}</td>
-                            <td className="text-end fw-bold text-dark text-nowrap">
-                              {formatCurrency(inv.total_amount)}
-                            </td>
-                            <td className="text-end text-success fw-semibold text-nowrap">
-                              {formatCurrency(inv.paid_amount)}
-                            </td>
-                            <td className="text-end text-danger fw-bold text-nowrap">
-                              {formatCurrency(inv.due_amount)}
-                            </td>
-                            <td className="text-center text-nowrap">
-                              {getStatusBadge(inv.status)}
-                            </td>
-                            <td className="text-center text-nowrap">
-                              <div className="d-inline-flex align-items-center gap-1">
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-outline-primary d-inline-flex align-items-center"
-                                  title="Open Invoice PDF in New Tab"
-                                  onClick={async () => {
-                                    try {
-                                      await openFeeInvoiceByIdInTab(inv.id, { invoiceNo: inv.invoice_no });
-                                    } catch (err) {
-                                      console.error('Open invoice PDF error:', err);
-                                      toast.error(err?.response?.data?.message || err?.message || 'Failed to open invoice PDF.');
-                                    }
-                                  }}
-                                >
-                                  <i className="ti ti-file-type-pdf me-1"></i>PDF
-                                </button>
-                                <Link
-                                  to={`/admin/fees/invoices/view/${encodeParam(inv.id)}`}
-                                  className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center"
-                                  title="View Invoice Details"
-                                >
-                                  <i className="ti ti-eye me-1"></i>View
-                                </Link>
-                              </div>
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Bottom Pagination */}
-              {totalRecords > 0 && (
-                <div className="row px-3 mt-3 align-items-center">
-                  <div className="col-sm-12 col-md-5 mb-2 mb-md-0 text-center text-md-start">
-                    <span className="text-muted fs-13">
-                      Showing {(currentPage - 1) * pageSize + 1} to{' '}
-                      {Math.min(currentPage * pageSize, totalRecords)} of {totalRecords} entries
-                    </span>
-                  </div>
-                  <div className="col-sm-12 col-md-7">
-                    <div className="dataTables_paginate paging_simple_numbers d-flex justify-content-center justify-content-md-end">
-                      <ul className="pagination pagination-sm mb-0 flex-wrap justify-content-center">
-                        <li className={`paginate_button page-item previous ${currentPage === 1 ? 'disabled' : ''}`}>
-                          <button
-                            className="page-link"
-                            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                            disabled={currentPage === 1}
-                          >
-                            Prev
-                          </button>
-                        </li>
-                        {getPaginationRange(currentPage, totalPages).map((p, idx) =>
-                          p === '...' ? (
-                            <li key={`ellipsis-${idx}`} className="paginate_button page-item disabled">
-                              <span className="page-link">…</span>
-                            </li>
-                          ) : (
-                            <li
-                              key={`page-${p}`}
-                              className={`paginate_button page-item ${currentPage === p ? 'active' : ''}`}
-                            >
-                              <button className="page-link" onClick={() => setCurrentPage(p)}>
-                                {p}
-                              </button>
-                            </li>
-                          )
-                        )}
-                        <li className={`paginate_button page-item next ${currentPage === totalPages ? 'disabled' : ''}`}>
-                          <button
-                            className="page-link"
-                            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                            disabled={currentPage === totalPages}
-                          >
-                            Next
-                          </button>
-                        </li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
+                        {inv.invoice_no}
+                      </Link>
+                    </td>
+                    <td className="text-nowrap">
+                      <span className="fw-semibold text-dark d-block">
+                        {inv.first_name} {inv.last_name || ''}
+                      </span>
+                      <small className="text-muted d-block">
+                        Adm: {inv.admission_number || 'N/A'}
+                      </small>
+                    </td>
+                    <td className="text-nowrap">
+                      <Badge bg="light" text="dark" className="border">
+                        {inv.class_name || '-'}
+                        {inv.section_name ? ` (${inv.section_name})` : ''}
+                      </Badge>
+                    </td>
+                    <td className="text-nowrap text-muted small">
+                      {inv.title || 'Tuition Fees'}
+                    </td>
+                    <td className="text-nowrap small">{formatDate(inv.issue_date)}</td>
+                    <td className="text-nowrap small">{formatDate(inv.due_date)}</td>
+                    <td className="text-end fw-bold text-dark text-nowrap">
+                      {formatCurrency(inv.total_amount)}
+                    </td>
+                    <td className="text-end text-success fw-semibold text-nowrap">
+                      {formatCurrency(inv.paid_amount)}
+                    </td>
+                    <td className="text-end text-danger fw-bold text-nowrap">
+                      {formatCurrency(inv.due_amount)}
+                    </td>
+                    <td className="text-center text-nowrap">{getStatusBadge(inv.status)}</td>
+                    <td className="text-center text-nowrap">
+                      <Stack direction="horizontal" gap={1} className="justify-content-center">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline-primary"
+                          title="Open Invoice PDF in New Tab"
+                          onClick={async () => {
+                            try {
+                              await openFeeInvoiceByIdInTab(inv.id, { invoiceNo: inv.invoice_no });
+                            } catch (err) {
+                              console.error('Open invoice PDF error:', err);
+                              toast.error(
+                                err?.response?.data?.message || err?.message || 'Failed to open invoice PDF.'
+                              );
+                            }
+                          }}
+                        >
+                          <i className="ti ti-file-type-pdf me-1"></i>PDF
+                        </Button>
+                        <Button
+                          as={Link}
+                          to={`/admin/fees/invoices/view/${encodeParam(inv.id)}`}
+                          size="sm"
+                          variant="outline-secondary"
+                          title="View Invoice Details"
+                        >
+                          <i className="ti ti-eye me-1"></i>View
+                        </Button>
+                      </Stack>
+                    </td>
+                  </tr>
+                ))
               )}
-            </div>
-          </div>
-        </div>
-      </div>
+            </tbody>
+          </Table>
+        </Card.Body>
+
+        <TablePaginationFooter
+          page={currentPage}
+          limit={pageSize}
+          total={totalRecords}
+          totalPages={totalPages}
+          onPageChange={(p) => setCurrentPage(p)}
+          onLimitChange={(lim) => {
+            setPageSize(lim);
+            setCurrentPage(1);
+          }}
+          itemLabel="invoices"
+          loading={loading}
+        />
+      </Card>
 
       {/* Generate Batch Invoices Modal */}
-      {showGenModal && (
-        <div
-          className="modal fade show d-block"
-          id="generateInvoicesModal"
-          tabIndex="-1"
-          aria-modal="true"
-          role="dialog"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', paddingLeft: '0px' }}
-        >
-          <div
-            className="modal-dialog modal-dialog-centered"
-            role="document"
-            style={{ maxWidth: '620px', width: '95%' }}
-          >
-            <div className="modal-content border-0 shadow-lg">
-              <form onSubmit={handleGenerateSubmit}>
-                <div className="modal-header bg-primary text-white">
-                  <h5 className="modal-title text-white fw-bold">
-                    <i className="ti ti-file-plus me-2"></i>Generate Batch Invoices
-                  </h5>
-                  <button
-                    type="button"
-                    className="btn-close btn-close-white"
-                    onClick={() => setShowGenModal(false)}
-                    aria-label="Close"
-                  ></button>
-                </div>
+      <Modal
+        show={showGenModal}
+        onHide={() => !generating && setShowGenModal(false)}
+        centered
+        size="lg"
+        id="generateInvoicesModal"
+      >
+        <Form onSubmit={handleGenerateSubmit}>
+          <Modal.Header closeButton={!generating} closeVariant="white" className="bg-primary text-white">
+            <Modal.Title as="h5" className="text-white fw-bold">
+              <i className="ti ti-file-plus me-2"></i>Generate Batch Invoices
+            </Modal.Title>
+          </Modal.Header>
 
-                <div className="modal-body p-4">
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">
-                      Academic Year <span className="text-danger">*</span>
-                    </label>
-                    <select
-                      name="academic_year_id"
-                      className="form-select"
-                      required
-                      value={genFormData.academic_year_id}
-                      onChange={(e) => handleGenYearChange(e.target.value)}
-                    >
-                      <option value="">-- Select Year --</option>
-                      {academicYears.map((ay) => (
-                        <option key={ay.id} value={ay.id}>
-                          {ay.academic_year}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+          <Modal.Body className="p-4">
+            <Form.Group className="mb-3" controlId="gen_year">
+              <Form.Label className="fw-semibold">
+                Academic Year <span className="text-danger">*</span>
+              </Form.Label>
+              <AppSelect
+                id="gen_year"
+                options={academicYearOptions}
+                value={
+                  academicYearOptions.find(
+                    (o) => String(o.value) === String(genFormData.academic_year_id)
+                  ) || null
+                }
+                onChange={(opt) => handleGenYearChange(opt ? opt.value : '')}
+                placeholder="-- Select Year --"
+                isDisabled={generating}
+                isClearable
+              />
+            </Form.Group>
 
-                  <div className="row g-2 mb-3">
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">
-                        Target Class <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        id="gen_class"
-                        name="class_id"
-                        className="form-select"
-                        required
-                        value={genFormData.class_id}
-                        onChange={(e) => handleGenClassChange(e.target.value)}
-                      >
-                        <option value="">-- Class --</option>
-                        {classes.map((cls) => (
-                          <option key={cls.id} value={cls.id}>
-                            {cls.class_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Target Section</label>
-                      <select
-                        id="gen_section"
-                        name="section_id"
-                        className="form-select"
-                        value={genFormData.section_id}
-                        onChange={(e) => handleGenSectionChange(e.target.value)}
-                      >
-                        <option value="">All Sections</option>
-                        {genSections.map((sec) => (
-                          <option key={sec.id} value={sec.id}>
-                            {sec.section_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">Target Student (Optional)</label>
-                    <select
-                      id="gen_student"
-                      name="student_id"
-                      className="form-select"
-                      value={genFormData.student_id}
-                      onChange={(e) =>
-                        setGenFormData({ ...genFormData, student_id: e.target.value })
-                      }
-                      disabled={loadingStudents || !genFormData.class_id || classStudents.length === 0}
-                    >
-                      <option value="">
-                        {!genFormData.class_id
-                          ? '-- Select Target Class First --'
-                          : loadingStudents
-                          ? 'Loading students...'
-                          : classStudents.length === 0
-                          ? '-- No Students Available in Selected Class --'
-                          : `-- All Students in Target Class / Section (${classStudents.length}) --`}
-                      </option>
-                      {classStudents.map((st) => {
-                        const isAlreadyInvoiced = alreadyInvoicedStudentIds.includes(st.id);
-                        const sectionLabel = st.section_name || '';
-                        return (
-                          <option key={st.id} value={st.id}>
-                            {st.first_name} {st.last_name || ''}
-                            {st.admission_number ? ` (${st.admission_number})` : ''}
-                            {st.roll_number ? ` [Roll: ${st.roll_number}]` : ''}
-                            {sectionLabel ? ` (Sec: ${sectionLabel})` : ''}
-                            {isAlreadyInvoiced ? ' [Already Invoiced]' : ''}
-                          </option>
-                        );
-                      })}
-                    </select>
-                    {genFormData.class_id && !loadingStudents && classStudents.length === 0 && (
-                      <div className="alert alert-warning py-2 px-3 fs-12 mt-2 mb-0">
-                        <i className="ti ti-alert-triangle me-1"></i>
-                        No active students found for the selected class{genFormData.section_id ? '/section' : ''}.
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">
-                      Fee Structure <span className="text-danger">*</span>
-                    </label>
-                    {genFormData.class_id && availableGenStructures.length === 0 && (
-                      <div className="alert alert-warning py-2 fs-12 mb-2">
-                        <i className="ti ti-alert-triangle me-1"></i>
-                        No published fee structures found for the selected class. Please publish a fee structure configured for this class first.
-                      </div>
-                    )}
-                    <select
-                      id="gen_structure"
-                      name="fee_structure_id"
-                      className="form-select"
-                      required
-                      value={genFormData.fee_structure_id}
-                      onChange={(e) => {
-                        const sId = e.target.value;
-                        const sObj = availableGenStructures.find((st) => String(st.id) === String(sId));
-                        setGenFormData((prev) => ({
-                          ...prev,
-                          fee_structure_id: sId,
-                          academic_year_id: sObj?.academic_year_id ? String(sObj.academic_year_id) : prev.academic_year_id,
-                        }));
-                      }}
-                      disabled={!genFormData.class_id || availableGenStructures.length === 0}
-                    >
-                      <option value="">-- Choose Fee Structure --</option>
-                      {availableGenStructures.map((st) => (
-                        <option key={st.id} value={st.id}>
-                          {st.name} ({st.frequency} - {formatCurrency(st.total_amount)})
-                        </option>
-                      ))}
-                    </select>
-
-                    {selectedGenStructure && (
-                      <div className="border rounded bg-light p-3 mt-2">
-                        <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                          <span className="fw-bold text-dark fs-13">
-                            <i className="ti ti-receipt me-1 text-primary"></i>
-                            Applicable Fee Details ({selectedGenStructure.name})
-                          </span>
-                          <div className="d-flex align-items-center gap-1 flex-wrap">
-                            <span className="badge bg-primary-subtle text-primary border border-primary-subtle">
-                              {selectedGenStructure.frequency}
-                            </span>
-                            <span
-                              className={`badge border ${
-                                Number(selectedGenStructure.allow_partial_payment) === 1
-                                  ? 'bg-success-subtle text-success border-success-subtle'
-                                  : 'bg-danger-subtle text-danger border-danger-subtle'
-                              }`}
-                            >
-                              {Number(selectedGenStructure.allow_partial_payment) === 1
-                                ? 'Partial Payment Allowed'
-                                : 'Full Payment Only'}
-                            </span>
-                          </div>
-                        </div>
-                        {Array.isArray(selectedGenStructure.components) && selectedGenStructure.components.length > 0 ? (
-                          <div className="border-top pt-2">
-                            {selectedGenStructure.components.map((comp, cIdx) => (
-                              <div
-                                key={comp.id || `${comp.fee_component_id}-${cIdx}`}
-                                className="d-flex justify-content-between align-items-center fs-12 py-1 text-muted"
-                              >
-                                <span>{comp.component_name || comp.name}</span>
-                                <span className="fw-medium text-dark">{formatCurrency(comp.amount)}</span>
-                              </div>
-                            ))}
-                            <div className="d-flex justify-content-between align-items-center fs-13 fw-bold border-top pt-2 mt-1 text-dark">
-                              <span>Total Applicable Fee</span>
-                              <span className="text-primary">{formatCurrency(selectedGenStructure.total_amount)}</span>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="d-flex justify-content-between align-items-center fs-13 fw-bold border-top pt-2 text-dark">
-                            <span>Total Applicable Fee</span>
-                            <span className="text-primary">{formatCurrency(selectedGenStructure.total_amount)}</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">
-                      Invoice Title / Description <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      name="title"
-                      className="form-control"
-                      placeholder="e.g. July 2026 Monthly Tuition Fee"
-                      required
-                      value={genFormData.title}
-                      onChange={(e) =>
-                        setGenFormData({ ...genFormData, title: e.target.value })
-                      }
-                    />
-                  </div>
-
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">
-                      Issue Date <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="date"
-                      id="gen_issue_date"
-                      name="issue_date"
-                      className="form-control"
-                      required
-                      min={todayStr}
-                      value={genFormData.issue_date}
-                      onChange={(e) =>
-                        setGenFormData({ ...genFormData, issue_date: e.target.value })
-                      }
-                    />
-                  </div>
-
-                  {checkingDuplicate && (
-                    <div className="text-muted fs-12 mt-2 d-flex align-items-center">
-                      <span className="spinner-border spinner-border-sm me-1.5" role="status"></span>
-                      Checking for existing invoices...
-                    </div>
-                  )}
-
-                  {duplicateWarning && (
-                    <div
-                      className={`alert py-2 px-3 fs-13 mt-3 d-flex align-items-center mb-0 shadow-sm border ${
-                        invoicedDetails?.exists ? 'alert-danger' : 'alert-info'
-                      }`}
-                    >
-                      <i
-                        className={`ti fs-18 me-2 flex-shrink-0 ${
-                          invoicedDetails?.exists ? 'ti-alert-circle text-danger' : 'ti-info-circle text-info'
-                        }`}
-                      ></i>
-                      <div>
-                        {invoicedDetails?.exists && <strong>Duplicate Invoice Prevented: </strong>}
-                        {duplicateWarning}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="modal-footer bg-light gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => setShowGenModal(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={
-                      generating ||
-                      checkingDuplicate ||
-                      loadingStudents ||
-                      !genFormData.class_id ||
-                      !genFormData.fee_structure_id ||
-                      classStudents.length === 0 ||
-                      availableGenStructures.length === 0 ||
-                      Boolean(invoicedDetails?.exists)
+            <Row className="g-2 mb-3">
+              <Col md={6}>
+                <Form.Group controlId="gen_class">
+                  <Form.Label className="fw-semibold">
+                    Target Class <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="gen_class"
+                    options={classOptions}
+                    value={
+                      classOptions.find((o) => String(o.value) === String(genFormData.class_id)) ||
+                      null
                     }
-                  >
-                    {generating ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1"></span>
-                        Generating...
-                      </>
-                    ) : (
-                      <>
-                        <i className="ti ti-check me-1"></i>
-                        Generate Invoices Now
-                      </>
-                    )}
-                  </button>
+                    onChange={(opt) => handleGenClassChange(opt ? opt.value : '')}
+                    placeholder="-- Class --"
+                    isDisabled={generating}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={6}>
+                <Form.Group controlId="gen_section">
+                  <Form.Label className="fw-semibold">Target Section</Form.Label>
+                  <AppSelect
+                    id="gen_section"
+                    options={genSectionOptions}
+                    value={
+                      genSectionOptions.find(
+                        (o) => String(o.value) === String(genFormData.section_id)
+                      ) || null
+                    }
+                    onChange={(opt) => handleGenSectionChange(opt ? opt.value : '')}
+                    placeholder="All Sections"
+                    isDisabled={generating || !genFormData.class_id}
+                    isLoading={loadingGenSections}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+
+            <Form.Group className="mb-3" controlId="gen_student">
+              <Form.Label className="fw-semibold">Target Student (Optional)</Form.Label>
+              <AppSelect
+                id="gen_student"
+                options={genStudentOptions}
+                value={
+                  genStudentOptions.find(
+                    (o) => String(o.value) === String(genFormData.student_id)
+                  ) || null
+                }
+                onChange={(opt) =>
+                  setGenFormData((prev) => ({ ...prev, student_id: opt ? opt.value : '' }))
+                }
+                isDisabled={
+                  generating || loadingStudents || !genFormData.class_id || classStudents.length === 0
+                }
+                isLoading={loadingStudents}
+                isClearable
+                placeholder={
+                  !genFormData.class_id
+                    ? '-- Select Target Class First --'
+                    : loadingStudents
+                    ? 'Loading students...'
+                    : classStudents.length === 0
+                    ? '-- No Students Available in Selected Class --'
+                    : `-- All Students in Target Class / Section (${classStudents.length}) --`
+                }
+              />
+              {genFormData.class_id && !loadingStudents && classStudents.length === 0 && (
+                <Alert variant="warning" className="py-2 px-3 small mt-2 mb-0">
+                  <i className="ti ti-alert-triangle me-1"></i>
+                  No active students found for the selected class
+                  {genFormData.section_id ? '/section' : ''}.
+                </Alert>
+              )}
+            </Form.Group>
+
+            <Form.Group className="mb-3" controlId="gen_structure">
+              <Form.Label className="fw-semibold">
+                Fee Structure <span className="text-danger">*</span>
+              </Form.Label>
+              {genFormData.class_id && availableGenStructures.length === 0 && (
+                <Alert variant="warning" className="py-2 small mb-2">
+                  <i className="ti ti-alert-triangle me-1"></i>
+                  No published fee structures found for the selected class. Please publish a fee structure
+                  configured for this class first.
+                </Alert>
+              )}
+              <AppSelect
+                id="gen_structure"
+                options={genStructureOptions}
+                value={
+                  genStructureOptions.find(
+                    (o) => String(o.value) === String(genFormData.fee_structure_id)
+                  ) || null
+                }
+                onChange={(opt) => {
+                  const sId = opt ? opt.value : '';
+                  const sObj = availableGenStructures.find((st) => String(st.id) === String(sId));
+                  setGenFormData((prev) => ({
+                    ...prev,
+                    fee_structure_id: sId,
+                    academic_year_id: sObj?.academic_year_id
+                      ? String(sObj.academic_year_id)
+                      : prev.academic_year_id,
+                  }));
+                }}
+                placeholder="-- Choose Fee Structure --"
+                isDisabled={generating || !genFormData.class_id || availableGenStructures.length === 0}
+                isClearable
+              />
+
+              {selectedGenStructure && (
+                <div className="border rounded bg-light p-3 mt-2">
+                  <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                    <span className="fw-bold text-dark small">
+                      <i className="ti ti-receipt me-1 text-primary"></i>
+                      Applicable Fee Details ({selectedGenStructure.name})
+                    </span>
+                    <div className="d-flex align-items-center gap-1 flex-wrap">
+                      <Badge
+                        bg=""
+                        className="bg-primary-subtle text-primary border border-primary-subtle"
+                      >
+                        {selectedGenStructure.frequency}
+                      </Badge>
+                      <Badge
+                        bg=""
+                        className={`border ${
+                          Number(selectedGenStructure.allow_partial_payment) === 1
+                            ? 'bg-success-subtle text-success border-success-subtle'
+                            : 'bg-danger-subtle text-danger border-danger-subtle'
+                        }`}
+                      >
+                        {Number(selectedGenStructure.allow_partial_payment) === 1
+                          ? 'Partial Payment Allowed'
+                          : 'Full Payment Only'}
+                      </Badge>
+                    </div>
+                  </div>
+                  {Array.isArray(selectedGenStructure.components) &&
+                  selectedGenStructure.components.length > 0 ? (
+                    <div className="border-top pt-2">
+                      {selectedGenStructure.components.map((comp, cIdx) => (
+                        <div
+                          key={comp.id || `${comp.fee_component_id}-${cIdx}`}
+                          className="d-flex justify-content-between align-items-center small py-1 text-muted"
+                        >
+                          <span>{comp.component_name || comp.name}</span>
+                          <span className="fw-medium text-dark">{formatCurrency(comp.amount)}</span>
+                        </div>
+                      ))}
+                      <div className="d-flex justify-content-between align-items-center small fw-bold border-top pt-2 mt-1 text-dark">
+                        <span>Total Applicable Fee</span>
+                        <span className="text-primary">
+                          {formatCurrency(selectedGenStructure.total_amount)}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="d-flex justify-content-between align-items-center small fw-bold border-top pt-2 text-dark">
+                      <span>Total Applicable Fee</span>
+                      <span className="text-primary">
+                        {formatCurrency(selectedGenStructure.total_amount)}
+                      </span>
+                    </div>
+                  )}
                 </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+              )}
+            </Form.Group>
+
+            <Form.Group className="mb-3" controlId="gen_title">
+              <Form.Label className="fw-semibold">
+                Invoice Title / Description <span className="text-danger">*</span>
+              </Form.Label>
+              <Form.Control
+                type="text"
+                name="title"
+                placeholder="e.g. July 2026 Monthly Tuition Fee"
+                required
+                disabled={generating}
+                value={genFormData.title}
+                onChange={(e) => setGenFormData({ ...genFormData, title: e.target.value })}
+              />
+            </Form.Group>
+
+            <Form.Group className="mb-3" controlId="gen_issue_date">
+              <Form.Label className="fw-semibold">
+                Issue Date <span className="text-danger">*</span>
+              </Form.Label>
+              <Form.Control
+                type="date"
+                name="issue_date"
+                required
+                disabled={generating}
+                min={todayStr}
+                value={genFormData.issue_date}
+                onChange={(e) => setGenFormData({ ...genFormData, issue_date: e.target.value })}
+              />
+            </Form.Group>
+
+            {checkingDuplicate && (
+              <div className="text-muted small mt-2 d-flex align-items-center">
+                <Spinner animation="border" size="sm" className="me-2" />
+                Checking for existing invoices...
+              </div>
+            )}
+
+            {duplicateWarning && (
+              <Alert
+                variant={invoicedDetails?.exists ? 'danger' : 'info'}
+                className="py-2 px-3 small mt-3 d-flex align-items-center mb-0 shadow-sm"
+              >
+                <i
+                  className={`ti fs-5 me-2 flex-shrink-0 ${
+                    invoicedDetails?.exists ? 'ti-alert-circle text-danger' : 'ti-info-circle text-info'
+                  }`}
+                ></i>
+                <div>
+                  {invoicedDetails?.exists && <strong>Duplicate Invoice Prevented: </strong>}
+                  {duplicateWarning}
+                </div>
+              </Alert>
+            )}
+          </Modal.Body>
+
+          <Modal.Footer className="bg-light gap-2">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => setShowGenModal(false)}
+              disabled={generating}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={
+                generating ||
+                checkingDuplicate ||
+                loadingStudents ||
+                !genFormData.class_id ||
+                !genFormData.fee_structure_id ||
+                classStudents.length === 0 ||
+                availableGenStructures.length === 0 ||
+                Boolean(invoicedDetails?.exists)
+              }
+            >
+              {generating ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-1" />
+                  Generating...
+                </>
+              ) : (
+                <>
+                  <i className="ti ti-check me-1"></i>
+                  Generate Invoices Now
+                </>
+              )}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
 
       {/* Bulk Auto-Generate Invoices Modal */}
-      {showBulkGenModal && (
-        <div
-          className="modal fade show d-block"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
-          tabIndex="-1"
-          role="dialog"
-        >
-          <div className="modal-dialog modal-dialog-centered" role="document">
-            <div className="modal-content border-0 shadow-lg">
-              <form onSubmit={handleBulkGenerateSubmit}>
-                <div className="modal-header py-3 px-4 border-bottom">
-                  <h5 className="modal-title text-dark fw-bold">
-                    <i className="ti ti-files me-2 text-primary"></i>Bulk Auto-Generate Invoices
-                  </h5>
-                  <button
-                    type="button"
-                    className="btn-close"
-                    onClick={() => setShowBulkGenModal(false)}
-                    aria-label="Close"
-                  ></button>
-                </div>
+      <Modal
+        show={showBulkGenModal}
+        onHide={() => !bulkGenerating && setShowBulkGenModal(false)}
+        centered
+      >
+        <Form onSubmit={handleBulkGenerateSubmit}>
+          <Modal.Header closeButton={!bulkGenerating}>
+            <Modal.Title as="h5" className="fw-bold">
+              <i className="ti ti-files me-2 text-primary"></i>Bulk Auto-Generate Invoices
+            </Modal.Title>
+          </Modal.Header>
 
-                <div className="modal-body p-4">
-                  <div className="alert alert-info py-2 fs-13 mb-3">
-                    <i className="ti ti-info-circle me-1"></i>
-                    This will automatically create demand invoices for <strong>all active students</strong> across all classes according to their assigned <strong>Published</strong> fee structures ({structures.filter((st) => Number(st.is_published) === 1).length} published structure(s) active). Draft fee structures are excluded.
-                  </div>
+          <Modal.Body className="p-4">
+            <Alert variant="info" className="py-2 small mb-3">
+              <i className="ti ti-info-circle me-1"></i>
+              This will automatically create demand invoices for <strong>all active students</strong> across
+              all classes according to their assigned <strong>Published</strong> fee structures (
+              {publishedStructuresCount} published structure(s) active). Draft fee structures are excluded.
+            </Alert>
 
-                  {structures.filter((st) => Number(st.is_published) === 1).length === 0 && (
-                    <div className="alert alert-warning py-2 fs-12 mb-3">
-                      <i className="ti ti-alert-triangle me-1"></i>
-                      No published fee structures found. Invoices can only be generated for <strong>Published</strong> structures. Please go to <Link to="/admin/fees/structures" className="alert-link">Master Fee Structure</Link> to publish one first.
-                    </div>
-                  )}
+            {publishedStructuresCount === 0 && (
+              <Alert variant="warning" className="py-2 small mb-3">
+                <i className="ti ti-alert-triangle me-1"></i>
+                No published fee structures found. Invoices can only be generated for{' '}
+                <strong>Published</strong> structures. Please go to{' '}
+                <Link to="/admin/fees/structures" className="alert-link">
+                  Master Fee Structure
+                </Link>{' '}
+                to publish one first.
+              </Alert>
+            )}
 
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">
-                      Academic Year <span className="text-danger">*</span>
-                    </label>
-                    <select
-                      className="form-select"
-                      required
-                      value={bulkFormData.academic_year_id}
-                      onChange={(e) =>
-                        setBulkFormData({ ...bulkFormData, academic_year_id: e.target.value })
-                      }
-                    >
-                      <option value="">-- Select Year --</option>
-                      {academicYears.map((ay) => (
-                        <option key={ay.id} value={ay.id}>
-                          {ay.academic_year}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+            <Form.Group className="mb-3" controlId="bulk_year">
+              <Form.Label className="fw-semibold">
+                Academic Year <span className="text-danger">*</span>
+              </Form.Label>
+              <AppSelect
+                id="bulk_year"
+                options={academicYearOptions}
+                value={
+                  academicYearOptions.find(
+                    (o) => String(o.value) === String(bulkFormData.academic_year_id)
+                  ) || null
+                }
+                onChange={(opt) =>
+                  setBulkFormData((prev) => ({ ...prev, academic_year_id: opt ? opt.value : '' }))
+                }
+                placeholder="-- Select Year --"
+                isDisabled={bulkGenerating}
+                isClearable
+              />
+            </Form.Group>
 
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">
-                      Invoice Title / Cycle Name <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g. August 2026 Monthly Fees"
-                      required
-                      value={bulkFormData.title}
-                      onChange={(e) =>
-                        setBulkFormData({ ...bulkFormData, title: e.target.value })
-                      }
-                    />
-                  </div>
+            <Form.Group className="mb-3" controlId="bulk_title">
+              <Form.Label className="fw-semibold">
+                Invoice Title / Cycle Name <span className="text-danger">*</span>
+              </Form.Label>
+              <Form.Control
+                type="text"
+                placeholder="e.g. August 2026 Monthly Fees"
+                required
+                disabled={bulkGenerating}
+                value={bulkFormData.title}
+                onChange={(e) => setBulkFormData({ ...bulkFormData, title: e.target.value })}
+              />
+            </Form.Group>
 
-                  <div className="row g-2">
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Issue Date</label>
-                      <input
-                        type="date"
-                        className="form-control"
-                        min={todayStr}
-                        value={bulkFormData.issue_date}
-                        onChange={(e) =>
-                          setBulkFormData({ ...bulkFormData, issue_date: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Due Date</label>
-                      <input
-                        type="date"
-                        className="form-control"
-                        min={bulkFormData.issue_date || todayStr}
-                        value={bulkFormData.due_date}
-                        onChange={(e) =>
-                          setBulkFormData({ ...bulkFormData, due_date: e.target.value })
-                        }
-                      />
-                    </div>
-                  </div>
+            <Row className="g-2">
+              <Col md={6}>
+                <Form.Group controlId="bulk_issue_date">
+                  <Form.Label className="fw-semibold">Issue Date</Form.Label>
+                  <Form.Control
+                    type="date"
+                    min={todayStr}
+                    disabled={bulkGenerating}
+                    value={bulkFormData.issue_date}
+                    onChange={(e) => setBulkFormData({ ...bulkFormData, issue_date: e.target.value })}
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group controlId="bulk_due_date">
+                  <Form.Label className="fw-semibold">Due Date</Form.Label>
+                  <Form.Control
+                    type="date"
+                    min={bulkFormData.issue_date || todayStr}
+                    disabled={bulkGenerating}
+                    value={bulkFormData.due_date}
+                    onChange={(e) => setBulkFormData({ ...bulkFormData, due_date: e.target.value })}
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
 
-                  <div className="alert alert-info py-2 px-3 fs-12 mt-3 mb-0 d-flex align-items-center">
-                    <i className="ti ti-shield-check fs-16 me-2 text-info flex-shrink-0"></i>
-                    <div>
-                      <strong>Duplicate Prevention:</strong> Fee structures that already have fees created for this Issue Date will be automatically skipped to prevent duplicate entries.
-                    </div>
-                  </div>
-                </div>
+            <Alert variant="info" className="py-2 px-3 small mt-3 mb-0 d-flex align-items-center">
+              <i className="ti ti-shield-check fs-5 me-2 text-info flex-shrink-0"></i>
+              <div>
+                <strong>Duplicate Prevention:</strong> Fee structures that already have fees created for
+                this Issue Date will be automatically skipped to prevent duplicate entries.
+              </div>
+            </Alert>
+          </Modal.Body>
 
-                <div className="modal-footer bg-light">
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => setShowBulkGenModal(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={bulkGenerating || structures.filter((st) => Number(st.is_published) === 1).length === 0}
-                  >
-                    {bulkGenerating ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1"></span>
-                        Processing Bulk Generation...
-                      </>
-                    ) : (
-                      <>
-                        <i className="ti ti-bolt me-1"></i>
-                        Start Bulk Generation
-                      </>
-                    )}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+          <Modal.Footer className="bg-light">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => setShowBulkGenModal(false)}
+              disabled={bulkGenerating}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={bulkGenerating || publishedStructuresCount === 0}
+            >
+              {bulkGenerating ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-1" />
+                  Processing Bulk Generation...
+                </>
+              ) : (
+                <>
+                  <i className="ti ti-bolt me-1"></i>
+                  Start Bulk Generation
+                </>
+              )}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </div>
   );
 };

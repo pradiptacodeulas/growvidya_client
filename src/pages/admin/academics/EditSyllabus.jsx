@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import {
   fetchSyllabusByIdApi,
@@ -79,20 +80,20 @@ const EditSyllabus = () => {
     return (
       <div className="content">
         <div className="d-flex justify-content-center align-items-center py-5">
-          <div className="spinner-border text-primary" role="status">
+          <Spinner animation="border" variant="primary" role="status">
             <span className="visually-hidden">Loading...</span>
-          </div>
+          </Spinner>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
         <div className="my-auto mb-2">
-          <h3 className="mb-1">Edit Syllabus</h3>
+          <h3 className="mb-1 fw-bold">Edit Syllabus</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -110,122 +111,107 @@ const EditSyllabus = () => {
       </div>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
-          <form onSubmit={handleSubmit}>
-            {/* Syllabus Information */}
-            <div className="card shadow-sm border-0">
-              <div className="card-header bg-light">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark mb-0 fw-bold">Syllabus</h4>
-                </div>
-              </div>
-              <div className="card-body pb-1">
-                <div className="row row-cols-md-6">
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">
-                        Academic Year <span className="text-danger">*</span>
-                      </label>
-                      <span className="form-control bg-light text-dark fw-medium">
-                        {syllabus?.academic_year_name || `Academic Year ${syllabus?.academic_year || ''}`}
-                      </span>
-                    </div>
+      <Form onSubmit={handleSubmit}>
+        <Card className="shadow-sm">
+          <Card.Header className="bg-white">
+            <Card.Title as="h5" className="mb-0 fw-bold">
+              Syllabus
+            </Card.Title>
+          </Card.Header>
+          <Card.Body>
+            <Row className="g-3">
+              <Col md={3}>
+                <Form.Group>
+                  <Form.Label className="fw-semibold">
+                    Academic Year <span className="text-danger">*</span>
+                  </Form.Label>
+                  <div className="form-control bg-light text-dark fw-medium">
+                    {syllabus?.academic_year_name || `Academic Year ${syllabus?.academic_year || ''}`}
                   </div>
+                </Form.Group>
+              </Col>
 
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">
-                        Class <span className="text-danger">*</span>
-                      </label>
-                      <span className="form-control bg-light text-dark fw-medium">
-                        {syllabus?.class_name || syllabus?.class_id || ''}
-                      </span>
-                    </div>
+              <Col md={3}>
+                <Form.Group>
+                  <Form.Label className="fw-semibold">
+                    Class <span className="text-danger">*</span>
+                  </Form.Label>
+                  <div className="form-control bg-light text-dark fw-medium">
+                    {syllabus?.class_name || syllabus?.class_id || ''}
                   </div>
+                </Form.Group>
+              </Col>
 
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">
-                        Subject <span className="text-danger">*</span>
-                      </label>
-                      <span className="form-control bg-light text-dark fw-medium">
-                        {syllabus?.subject_name || syllabus?.subject_id || ''}
-                      </span>
-                    </div>
+              <Col md={3}>
+                <Form.Group>
+                  <Form.Label className="fw-semibold">
+                    Subject <span className="text-danger">*</span>
+                  </Form.Label>
+                  <div className="form-control bg-light text-dark fw-medium">
+                    {syllabus?.subject_name || syllabus?.subject_id || ''}
                   </div>
+                </Form.Group>
+              </Col>
 
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">
-                        Status <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        name="status"
-                        id="status"
-                        value={status}
-                        onChange={(e) => setStatus(e.target.value)}
-                        required
-                      >
-                        <option value="1">Pending</option>
-                        <option value="2">Progress</option>
-                        <option value="3">Complete</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="row row-cols-md-6 syllabus-row">
-                  <div className="col-md-12">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">
-                        Lession <span className="text-danger">*</span>
-                      </label>
-                      <textarea
-                        className="form-control"
-                        name="lession"
-                        id="lession"
-                        rows="4"
-                        value={lession}
-                        onChange={(e) => setLession(e.target.value)}
-                        placeholder="Enter lesson unit or topic..."
-                        required
-                      ></textarea>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="text-end mb-3">
-                  <button
-                    type="button"
-                    onClick={() => navigate(`${basePath}/academics/syllabus`)}
-                    className="btn btn-light me-3"
-                    disabled={submitting}
+              <Col md={3}>
+                <Form.Group controlId="status">
+                  <Form.Label className="fw-semibold">
+                    Status <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    name="status"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                    required
                   >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={submitting}
-                  >
-                    {submitting ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        Updating...
-                      </>
-                    ) : (
-                      'Submit'
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-            {/* /Syllabus Information */}
-          </form>
-        </div>
-      </div>
+                    <option value="1">Pending</option>
+                    <option value="2">Progress</option>
+                    <option value="3">Complete</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+
+              <Col xs={12}>
+                <Form.Group controlId="lession">
+                  <Form.Label className="fw-semibold">
+                    Lession <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    as="textarea"
+                    name="lession"
+                    rows={4}
+                    value={lession}
+                    onChange={(e) => setLession(e.target.value)}
+                    placeholder="Enter lesson unit or topic..."
+                    required
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+          </Card.Body>
+
+          <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => navigate(`${basePath}/academics/syllabus`)}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={submitting}>
+              {submitting ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-1" />
+                  Updating...
+                </>
+              ) : (
+                'Submit'
+              )}
+            </Button>
+          </Card.Footer>
+        </Card>
+      </Form>
     </div>
   );
 };

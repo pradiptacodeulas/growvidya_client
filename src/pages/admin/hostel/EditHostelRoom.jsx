@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Breadcrumb, Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   fetchHostelRoomByIdApi,
   createHostelRoomApi,
@@ -58,6 +60,20 @@ const EditHostelRoom = () => {
     initData();
   }, [id, isEdit]);
 
+  const hostelOptions = useMemo(
+    () =>
+      hostels.map((h) => ({
+        value: String(h.id),
+        label: h.hostel_name || `Hostel #${h.id}`,
+      })),
+    [hostels]
+  );
+
+  const selectedHostelOption = useMemo(
+    () => hostelOptions.find((opt) => String(opt.value) === String(formData.hostel_id)) || null,
+    [hostelOptions, formData.hostel_id]
+  );
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -93,146 +109,137 @@ const EditHostelRoom = () => {
   };
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1">{isEdit ? 'Edit Hostel Rooms' : 'Add Hostel Rooms'}</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/hostel/rooms">Hostel Rooms</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                {isEdit ? 'Edit Hostel Rooms' : 'Add Hostel Rooms'}
-              </li>
-            </ol>
-          </nav>
-        </div>
-      </div>
-      {/* /Page Header */}
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">{isEdit ? 'Edit Hostel Rooms' : 'Add Hostel Rooms'}</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/hostel/rooms' }}>
+              Hostel Rooms
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>
+              {isEdit ? 'Edit Hostel Rooms' : 'Add Hostel Rooms'}
+            </Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+      </Row>
 
-      <div className="row">
-        <div className="col-md-12">
-          <form onSubmit={handleSubmit}>
-            <div className="card">
-              <div className="card-header bg-light">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark mb-0">Hostel Rooms</h4>
-                </div>
-              </div>
-              <div className="card-body pb-1">
+      <Row>
+        <Col md={12}>
+          <Form onSubmit={handleSubmit}>
+            <Card className="shadow-sm">
+              <Card.Header className="bg-white">
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  Hostel Room Details
+                </Card.Title>
+              </Card.Header>
+              <Card.Body>
                 {loading ? (
-                  <div className="text-center py-5">
-                    <div
-                      className="spinner-border spinner-border-sm text-primary me-2"
-                      role="status"
-                    ></div>
-                    <span className="text-muted">Loading room details...</span>
+                  <div className="text-center py-5 text-muted">
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                    Loading room details...
                   </div>
                 ) : (
-                  <div className="row">
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label">
+                  <Row className="g-3">
+                    <Col md={6}>
+                      <Form.Group controlId="hostel_id">
+                        <Form.Label className="fw-semibold">
                           Hostel Name <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className="form-select"
-                          name="hostel_id"
-                          value={formData.hostel_id}
-                          onChange={handleChange}
-                          required
-                        >
-                          <option value="">Select Hostel</option>
-                          {hostels.map((h) => (
-                            <option key={h.id} value={h.id}>
-                              {h.hostel_name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
+                        </Form.Label>
+                        <AppSelect
+                          id="hostel_id"
+                          options={hostelOptions}
+                          value={selectedHostelOption}
+                          onChange={(opt) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              hostel_id: opt ? String(opt.value) : '',
+                            }))
+                          }
+                          placeholder="Select Hostel"
+                          isDisabled={loading || submitting}
+                          isClearable
+                        />
+                      </Form.Group>
+                    </Col>
 
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label">
+                    <Col md={6}>
+                      <Form.Group controlId="room_number">
+                        <Form.Label className="fw-semibold">
                           Room Number <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control"
                           name="room_number"
                           value={formData.room_number}
                           onChange={handleChange}
                           placeholder="e.g. 101, 102"
+                          disabled={submitting}
                           required
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label">
+                    <Col md={6}>
+                      <Form.Group controlId="sort_order">
+                        <Form.Label className="fw-semibold">
                           Sort Order <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="number"
-                          className="form-control"
                           name="sort_order"
                           value={formData.sort_order}
                           onChange={handleChange}
                           placeholder="1"
+                          disabled={submitting}
                           required
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label">
+                    <Col md={6}>
+                      <Form.Group controlId="status">
+                        <Form.Label className="fw-semibold">
                           Status <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className="form-select"
+                        </Form.Label>
+                        <Form.Select
                           name="status"
                           value={formData.status}
                           onChange={handleChange}
+                          disabled={submitting}
                           required
                         >
                           <option value="1">Active</option>
                           <option value="2">Inactive</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
+                        </Form.Select>
+                      </Form.Group>
+                    </Col>
+                  </Row>
                 )}
-              </div>
+              </Card.Body>
 
-              <div className="card-footer bg-white border-top text-end py-3">
-                <button
+              <Card.Footer className="bg-white d-flex justify-content-end gap-2 py-3">
+                <Button
                   type="button"
+                  variant="outline-secondary"
                   onClick={() => navigate('/admin/hostel/rooms')}
-                  className="btn btn-light me-3"
                   disabled={submitting}
                 >
                   Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={submitting || loading}
-                >
+                </Button>
+                <Button type="submit" variant="primary" disabled={submitting || loading}>
+                  {submitting && <Spinner animation="border" size="sm" className="me-2" />}
                   {submitting ? 'Saving...' : 'Submit'}
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+                </Button>
+              </Card.Footer>
+            </Card>
+          </Form>
+        </Col>
+      </Row>
     </div>
   );
 };

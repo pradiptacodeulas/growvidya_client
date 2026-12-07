@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Badge, Button, Col, Modal, Row, Spinner, Stack } from 'react-bootstrap';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
@@ -124,10 +125,14 @@ const ExamList = () => {
         cell: ({ value }) => {
           const isActive = Number(value) === 1;
           return (
-            <span className={isActive ? 'badge-soft-success' : 'badge-soft-danger'}>
-              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} fs-12 me-1`}></i>
+            <Badge
+              bg={isActive ? 'success-subtle' : 'danger-subtle'}
+              text={isActive ? 'success' : 'danger'}
+              className={`border ${isActive ? 'border-success-subtle' : 'border-danger-subtle'}`}
+            >
+              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} me-1`}></i>
               {isActive ? 'Active' : 'Inactive'}
-            </span>
+            </Badge>
           );
         },
       },
@@ -162,10 +167,10 @@ const ExamList = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Exam List</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Exam List</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -176,40 +181,48 @@ const ExamList = () => {
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
-            onClick={fetchExams}
-            title="Refresh"
-          >
-            <i className="ti ti-refresh"></i>
-          </button>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              variant="outline-secondary"
+              onClick={fetchExams}
+              disabled={loading}
+              title="Refresh"
+            >
+              {loading ? (
+                <Spinner animation="border" size="sm" />
+              ) : (
+                <i className="ti ti-refresh"></i>
+              )}
+            </Button>
 
-          <TableActionMenu
-            trigger={
-              <span className="btn btn-light fw-medium d-inline-flex align-items-center">
-                <i className="ti ti-file-export me-2"></i>Export
-              </span>
-            }
-            items={[
-              {
-                label: 'Export as Excel',
-                icon: 'ti ti-file-type-xls text-success',
-                onClick: handleExportCSV,
-              },
-            ]}
-          />
+            <TableActionMenu
+              trigger={
+                <Button variant="outline-secondary" className="d-inline-flex align-items-center">
+                  <i className="ti ti-file-export me-2"></i>Export
+                </Button>
+              }
+              items={[
+                {
+                  label: 'Export as Excel',
+                  icon: 'ti ti-file-type-xls text-success',
+                  onClick: handleExportCSV,
+                },
+              ]}
+            />
 
-          <Link
-            to="/admin/examinations/exams/add"
-            className="btn btn-primary d-flex align-items-center"
-          >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Exam
-          </Link>
-        </div>
-      </div>
+            <Button
+              as={Link}
+              to="/admin/examinations/exams/add"
+              variant="primary"
+              className="d-inline-flex align-items-center"
+            >
+              <i className="ti ti-square-rounded-plus me-2"></i>Add Exam
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
 
       {/* Main DataTable */}
       <DataTable
@@ -227,60 +240,32 @@ const ExamList = () => {
       />
 
       {/* Delete Modal */}
-      {showDeleteModal && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0">
-              <div className="modal-header border-0 pb-0">
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setShowDeleteModal(false)}
-                  disabled={isDeleting}
-                ></button>
-              </div>
-              <div className="modal-body text-center pt-0 pb-4">
-                <div className="text-danger mb-3">
-                  <i className="ti ti-trash-x fs-48"></i>
-                </div>
-                <h4 className="mb-2">Delete Exam</h4>
-                <p className="text-muted mb-4">
-                  Are you sure you want to delete <strong>{deletingExam?.exam_name}</strong>? This action cannot be undone.
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light px-4"
-                    onClick={() => setShowDeleteModal(false)}
-                    disabled={isDeleting}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger px-4"
-                    onClick={handleConfirmDelete}
-                    disabled={isDeleting}
-                  >
-                    {isDeleting ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        Deleting...
-                      </>
-                    ) : (
-                      'Delete'
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        show={showDeleteModal}
+        onHide={() => !isDeleting && setShowDeleteModal(false)}
+        centered
+      >
+        <Modal.Header closeButton={!isDeleting}>
+          <Modal.Title as="h5">Delete Exam</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          Are you sure you want to delete <strong>{deletingExam?.exam_name}</strong>? This action
+          cannot be undone.
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="outline-secondary"
+            onClick={() => setShowDeleteModal(false)}
+            disabled={isDeleting}
+          >
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={handleConfirmDelete} disabled={isDeleting}>
+            {isDeleting && <Spinner animation="border" size="sm" className="me-2" />}
+            {isDeleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

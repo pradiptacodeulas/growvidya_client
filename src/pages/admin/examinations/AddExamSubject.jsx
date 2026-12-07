@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Alert, Badge, Button, Card, Col, Form, Row, Spinner, Table } from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import { decodeParam } from '../../../utils/idHelper';
@@ -26,6 +28,7 @@ const AddExamSubject = () => {
   const [selectedClassId, setSelectedClassId] = useState(decodeParam(rawClassParam) || '');
 
   const [loading, setLoading] = useState(false);
+  const [optionsLoading, setOptionsLoading] = useState(false);
   const [matrixData, setMatrixData] = useState({
     subjects: [],
     examTypes: [],
@@ -41,6 +44,7 @@ const AddExamSubject = () => {
 
   const fetchExamsAndClasses = async () => {
     try {
+      setOptionsLoading(true);
       const activeBranchId = localStorage.getItem('active_branch_id');
       const examParams = {};
       const classParams = {};
@@ -85,6 +89,8 @@ const AddExamSubject = () => {
     } catch (err) {
       console.error('Failed to load initial data:', err);
       toast.error(err.message || 'Failed to load exams and classes');
+    } finally {
+      setOptionsLoading(false);
     }
   };
 
@@ -128,19 +134,35 @@ const AddExamSubject = () => {
     }
   };
 
-  const handleExamChange = (e) => {
-    const val = e.target.value;
+  const handleExamChange = (opt) => {
+    const val = opt ? opt.value : '';
     setSelectedExamId(val);
     if (val && selectedClassId) {
       loadConfigMatrix(val, selectedClassId);
+    } else {
+      setMatrixData({
+        subjects: [],
+        examTypes: [],
+        configuredMarks: [],
+        examSubjectMasterId: null,
+      });
+      setMatrixState({});
     }
   };
 
-  const handleClassChange = (e) => {
-    const val = e.target.value;
+  const handleClassChange = (opt) => {
+    const val = opt ? opt.value : '';
     setSelectedClassId(val);
     if (selectedExamId && val) {
       loadConfigMatrix(selectedExamId, val);
+    } else {
+      setMatrixData({
+        subjects: [],
+        examTypes: [],
+        configuredMarks: [],
+        examSubjectMasterId: null,
+      });
+      setMatrixState({});
     }
   };
 
@@ -239,18 +261,46 @@ const AddExamSubject = () => {
     }
   };
 
+  const examOptions = useMemo(
+    () =>
+      exams.map((ex) => ({
+        value: String(ex.id),
+        label: ex.exam_name,
+      })),
+    [exams]
+  );
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((cls) => ({
+        value: String(cls.id),
+        label: cls.class_name,
+      })),
+    [classes]
+  );
+
+  const selectedExamOption = useMemo(
+    () => examOptions.find((o) => String(o.value) === String(selectedExamId)) || null,
+    [examOptions, selectedExamId]
+  );
+
+  const selectedClassOption = useMemo(
+    () => classOptions.find((o) => String(o.value) === String(selectedClassId)) || null,
+    [classOptions, selectedClassId]
+  );
+
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1 d-flex align-items-center flex-wrap gap-2">
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold d-flex align-items-center flex-wrap gap-2">
             {matrixData.isLocked ? (
               <>
                 <span>View Exam Subject Configuration</span>
-                <span className="badge bg-warning text-dark fs-12 fw-normal">
+                <Badge bg="warning" text="dark" className="fw-normal small">
                   <i className="ti ti-lock me-1"></i>Locked (Exam Done)
-                </span>
+                </Badge>
               </>
             ) : matrixData.examSubjectMasterId ? (
               'Edit Exam Subject'
@@ -258,7 +308,7 @@ const AddExamSubject = () => {
               'Add Exam Subject'
             )}
           </h3>
-          <nav>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -271,100 +321,92 @@ const AddExamSubject = () => {
               </li>
             </ol>
           </nav>
-        </div>
-      </div>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
-          <form onSubmit={handleSubmit}>
-            <div className="card shadow-sm">
-              <div className="card-header bg-light">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark mb-0">Exam Subject Configuration</h4>
-                </div>
-              </div>
+      <Row>
+        <Col md={12}>
+          <Form onSubmit={handleSubmit}>
+            <Card className="shadow-sm">
+              <Card.Header className="bg-white">
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  Exam Subject Configuration
+                </Card.Title>
+              </Card.Header>
 
               {/* Filter Top Controls */}
-              <div className="bg-white p-3 border-bottom d-flex align-items-center justify-content-between flex-wrap">
-                <div className="row w-100">
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">
+              <Card.Body className="border-bottom">
+                <Row className="g-3">
+                  <Col md={3}>
+                    <Form.Group controlId="exam_id">
+                      <Form.Label className="fw-semibold">
                         Exam <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        name="exam_id"
-                        id="exam_id"
-                        value={selectedExamId}
+                      </Form.Label>
+                      <AppSelect
+                        inputId="exam_id"
+                        options={examOptions}
+                        value={selectedExamOption}
                         onChange={handleExamChange}
-                        required
-                      >
-                        <option value="">Select</option>
-                        {exams.map((ex) => (
-                          <option key={ex.id} value={ex.id}>
-                            {ex.exam_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                        isLoading={optionsLoading}
+                        isDisabled={optionsLoading || saving}
+                        placeholder="Select Exam"
+                        isClearable
+                      />
+                    </Form.Group>
+                  </Col>
 
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">
+                  <Col md={3}>
+                    <Form.Group controlId="class_id">
+                      <Form.Label className="fw-semibold">
                         Class <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        name="class_id"
-                        id="class_id"
-                        value={selectedClassId}
+                      </Form.Label>
+                      <AppSelect
+                        inputId="class_id"
+                        options={classOptions}
+                        value={selectedClassOption}
                         onChange={handleClassChange}
-                        required
-                      >
-                        <option value="">Select</option>
-                        {classes.map((cls) => (
-                          <option key={cls.id} value={cls.id}>
-                            {cls.class_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              </div>
+                        isLoading={optionsLoading}
+                        isDisabled={optionsLoading || saving}
+                        placeholder="Select Class"
+                        isClearable
+                      />
+                    </Form.Group>
+                  </Col>
+                </Row>
+              </Card.Body>
 
               {/* Subject Marks Matrix */}
-              <div className="card-body pb-1">
+              <Card.Body>
                 {matrixData.isLocked ? (
-                  <div className="alert alert-warning border border-warning d-flex align-items-start mb-4" role="alert">
-                    <i className="ti ti-lock fs-20 me-2 mt-1 text-warning"></i>
+                  <Alert variant="warning" className="d-flex align-items-start gap-2 mb-4">
+                    <i className="ti ti-lock fs-5 mt-1 text-warning"></i>
                     <div>
-                      <h6 className="alert-heading fw-bold mb-1 text-dark">Exam Pattern Locked (Read Only)</h6>
-                      <p className="mb-1 text-dark fs-13">{matrixData.lockReason}</p>
-                      <div className="fs-12 text-muted">
+                      <Alert.Heading as="h6" className="fw-bold mb-1">
+                        Exam Pattern Locked (Read Only)
+                      </Alert.Heading>
+                      <p className="mb-1 small">{matrixData.lockReason}</p>
+                      <div className="small text-muted">
                         To protect academic data integrity and previously recorded student results, subject marks and exam type allocations cannot be edited for this exam.
                       </div>
                     </div>
-                  </div>
+                  </Alert>
                 ) : matrixData.examSubjectMasterId ? (
-                  <div className="alert alert-info d-flex align-items-center mb-4" role="alert">
-                    <i className="ti ti-info-circle me-2 fs-18"></i>
+                  <Alert variant="info" className="d-flex align-items-center gap-2 mb-4">
+                    <i className="ti ti-info-circle fs-5"></i>
                     <div>
                       Exam subject configuration is already configured for this Class and Exam. You
                       can modify marks below and click <strong>Submit</strong> to update.
                     </div>
-                  </div>
+                  </Alert>
                 ) : null}
 
                 {loading ? (
                   <div className="text-center py-5">
-                    <div className="spinner-border text-primary" role="status">
+                    <Spinner animation="border" variant="primary" role="status">
                       <span className="visually-hidden">Loading...</span>
-                    </div>
-                    <p className="mt-2 text-muted">Loading subject marks matrix...</p>
+                    </Spinner>
+                    <p className="mt-2 mb-0 text-muted">Loading subject marks matrix...</p>
                   </div>
                 ) : matrixData.subjects.length === 0 ? (
                   <div className="py-4">
@@ -374,119 +416,115 @@ const AddExamSubject = () => {
                     />
                   </div>
                 ) : (
-                  <div className="table-responsive mb-4">
-                    <table className="table table-bordered mb-0">
-                      <thead className="thead-light">
-                        <tr>
-                          <th style={{ width: '30%' }}>Subject</th>
-                          {matrixData.examTypes.map((et) => (
-                            <th
-                              key={et.exam_type_id}
-                              className="text-center"
-                              style={{ minWidth: '150px' }}
-                            >
-                              {et.exam_type} (Marks)
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {matrixData.subjects.map((sub) => (
-                          <tr key={sub.subject_id}>
-                            <td className="align-middle fw-semibold text-dark">
-                              {sub.subject_name}
-                            </td>
-                            {matrixData.examTypes.map((et) => {
-                              const key = `${sub.subject_id}_${et.exam_type_id}`;
-                              const cell = matrixState[key] || { isCheck: false, mark: '' };
-                              return (
-                                <td key={et.exam_type_id} className="text-center align-middle">
-                                  <div className="d-flex align-items-center justify-content-center gap-2">
-                                    <input
-                                      type="checkbox"
-                                      className="form-check-input"
-                                      checked={cell.isCheck}
-                                      disabled={Boolean(matrixData.isLocked)}
-                                      onChange={(e) =>
-                                        handleMatrixCellChange(
-                                          sub.subject_id,
-                                          et.exam_type_id,
-                                          'isCheck',
-                                          e.target.checked
-                                        )
-                                      }
-                                    />
-                                    <input
-                                      type="number"
-                                      min="0"
-                                      className={`form-control form-control-sm text-center ${!cell.isCheck ? 'bg-light text-muted' : ''}`}
-                                      style={{ width: '80px' }}
-                                      placeholder="Marks"
-                                      value={cell.mark}
-                                      disabled={Boolean(matrixData.isLocked) || !cell.isCheck}
-                                      onChange={(e) =>
-                                        handleMatrixCellChange(
-                                          sub.subject_id,
-                                          et.exam_type_id,
-                                          'mark',
-                                          e.target.value
-                                        )
-                                      }
-                                    />
-                                  </div>
-                                </td>
-                              );
-                            })}
-                          </tr>
+                  <Table striped bordered hover responsive className="align-middle mb-0">
+                    <thead className="table-light">
+                      <tr>
+                        <th style={{ width: '30%' }}>Subject</th>
+                        {matrixData.examTypes.map((et) => (
+                          <th
+                            key={et.exam_type_id}
+                            className="text-center"
+                            style={{ minWidth: '150px' }}
+                          >
+                            {et.exam_type} (Marks)
+                          </th>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {matrixData.subjects.map((sub) => (
+                        <tr key={sub.subject_id}>
+                          <td className="fw-semibold text-dark">
+                            {sub.subject_name}
+                          </td>
+                          {matrixData.examTypes.map((et) => {
+                            const key = `${sub.subject_id}_${et.exam_type_id}`;
+                            const cell = matrixState[key] || { isCheck: false, mark: '' };
+                            return (
+                              <td key={et.exam_type_id} className="text-center">
+                                <div className="d-flex align-items-center justify-content-center gap-2">
+                                  <Form.Check
+                                    type="checkbox"
+                                    checked={cell.isCheck}
+                                    disabled={Boolean(matrixData.isLocked)}
+                                    aria-label={`${sub.subject_name} ${et.exam_type}`}
+                                    onChange={(e) =>
+                                      handleMatrixCellChange(
+                                        sub.subject_id,
+                                        et.exam_type_id,
+                                        'isCheck',
+                                        e.target.checked
+                                      )
+                                    }
+                                  />
+                                  <Form.Control
+                                    type="number"
+                                    min="0"
+                                    size="sm"
+                                    className={`text-center ${!cell.isCheck ? 'bg-light text-muted' : ''}`}
+                                    style={{ width: '80px' }}
+                                    placeholder="Marks"
+                                    value={cell.mark}
+                                    disabled={Boolean(matrixData.isLocked) || !cell.isCheck}
+                                    onChange={(e) =>
+                                      handleMatrixCellChange(
+                                        sub.subject_id,
+                                        et.exam_type_id,
+                                        'mark',
+                                        e.target.value
+                                      )
+                                    }
+                                  />
+                                </div>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
                 )}
+              </Card.Body>
 
-                <div className="text-end mb-2 pe-3 pb-3">
-                  <button
+              <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline-secondary"
+                  onClick={() => navigate('/admin/examinations/exam-subjects')}
+                  disabled={saving}
+                >
+                  Cancel
+                </Button>
+                {matrixData.isLocked ? (
+                  <Button
                     type="button"
-                    onClick={() => navigate('/admin/examinations/exam-subjects')}
-                    className="btn btn-light me-3"
-                    disabled={saving}
+                    variant="secondary"
+                    disabled
+                    title="Configuration is locked because the exam is done or marks are recorded."
                   >
-                    Cancel
-                  </button>
-                  {matrixData.isLocked ? (
-                    <button
-                      type="button"
-                      className="btn btn-secondary d-inline-flex align-items-center"
-                      disabled
-                      title="Configuration is locked because the exam is done or marks are recorded."
-                    >
-                      <i className="ti ti-lock me-1"></i> Locked (Read Only)
-                    </button>
-                  ) : (
-                    <button
-                      type="submit"
-                      className="btn btn-primary d-inline-flex align-items-center"
-                      disabled={saving || matrixData.subjects.length === 0}
-                    >
-                      {saving ? (
-                        <>
-                          <span
-                            className="spinner-border spinner-border-sm me-2"
-                            role="status"
-                          ></span>
-                          Submitting...
-                        </>
-                      ) : (
-                        'Submit'
-                      )}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+                    <i className="ti ti-lock me-1"></i> Locked (Read Only)
+                  </Button>
+                ) : (
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={saving || matrixData.subjects.length === 0}
+                  >
+                    {saving ? (
+                      <>
+                        <Spinner animation="border" size="sm" className="me-2" />
+                        Submitting...
+                      </>
+                    ) : (
+                      'Submit'
+                    )}
+                  </Button>
+                )}
+              </Card.Footer>
+            </Card>
+          </Form>
+        </Col>
+      </Row>
     </div>
   );
 };

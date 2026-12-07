@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Modal } from 'react-bootstrap';
+import { Badge, Button, Card, Col, Form, InputGroup, Modal, Row, Spinner, Table } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import {
   getReligionsApi,
@@ -18,6 +18,7 @@ import {
   deleteCategoryApi,
 } from '../../../api/adminMiscSetting.api';
 import TableActionMenu from '../../../components/common/TableActionMenu';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import NoData from '../../../components/common/NoData';
 
 const MiscManagement = () => {
@@ -75,24 +76,6 @@ const MiscManagement = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState({ type: '', id: null, name: '' });
   const [deleting, setDeleting] = useState(false);
-
-  // Active open action dropdown row ID per table
-  const [activeReligionDropdown, setActiveReligionDropdown] = useState(null);
-  const [activeTongueDropdown, setActiveTongueDropdown] = useState(null);
-  const [activeCategoryDropdown, setActiveCategoryDropdown] = useState(null);
-
-  // Close dropdown on outside click
-  useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (!e.target.closest('.action-dropdown-container')) {
-        setActiveReligionDropdown(null);
-        setActiveTongueDropdown(null);
-        setActiveCategoryDropdown(null);
-      }
-    };
-    document.addEventListener('click', handleOutsideClick);
-    return () => document.removeEventListener('click', handleOutsideClick);
-  }, []);
 
   // ==================== FETCH HANDLERS ====================
 
@@ -206,7 +189,6 @@ const MiscManagement = () => {
   };
 
   const handleEditReligion = (item) => {
-    setActiveReligionDropdown(null);
     setReligionEditItem(item);
     setReligionFormData({
       religion: item.religion,
@@ -250,7 +232,6 @@ const MiscManagement = () => {
   };
 
   const handleEditTongue = (item) => {
-    setActiveTongueDropdown(null);
     setTongueEditItem(item);
     setTongueFormData({
       mother_tongue: item.mother_tongue,
@@ -294,7 +275,6 @@ const MiscManagement = () => {
   };
 
   const handleEditCategory = (item) => {
-    setActiveCategoryDropdown(null);
     setCategoryEditItem(item);
     setCategoryFormData({
       category: item.category,
@@ -332,9 +312,6 @@ const MiscManagement = () => {
   // ==================== DELETE ACTION ====================
 
   const confirmDelete = (type, item) => {
-    setActiveReligionDropdown(null);
-    setActiveTongueDropdown(null);
-    setActiveCategoryDropdown(null);
     setDeleteTarget({
       type,
       id: item.id,
@@ -369,739 +346,634 @@ const MiscManagement = () => {
     }
   };
 
-  // Helper for pagination numbers
-  const renderPagination = (currentPage, totalItems, pageSize, onPageChange, idPrefix) => {
-    const totalPages = Math.ceil(totalItems / pageSize) || 1;
-    return (
-      <div className="row align-items-center mt-3 g-2">
-        <div className="col-12 col-md-5 text-center text-md-start">
-          <div className="dataTables_info fs-12 text-muted" role="status" aria-live="polite">
-            Showing {totalItems === 0 ? 0 : (currentPage - 1) * pageSize + 1} to{' '}
-            {Math.min(currentPage * pageSize, totalItems)} of {totalItems} entries
-          </div>
-        </div>
-        <div className="col-12 col-md-7">
-          <div className="dataTables_paginate paging_simple_numbers d-flex justify-content-center justify-content-md-end" id={`${idPrefix}_paginate`}>
-            <ul className="pagination pagination-sm mb-0 flex-wrap justify-content-center">
-              <li className={`paginate_button page-item previous ${currentPage <= 1 ? 'disabled' : ''}`}>
-                <button
-                  type="button"
-                  className="page-link"
-                  onClick={() => currentPage > 1 && onPageChange(currentPage - 1)}
-                  disabled={currentPage <= 1}
-                >
-                  Prev
-                </button>
-              </li>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <li key={p} className={`paginate_button page-item ${p === currentPage ? 'active' : ''}`}>
-                  <button type="button" className="page-link" onClick={() => onPageChange(p)}>
-                    {p}
-                  </button>
-                </li>
-              ))}
-              <li className={`paginate_button page-item next ${currentPage >= totalPages ? 'disabled' : ''}`}>
-                <button
-                  type="button"
-                  className="page-link"
-                  onClick={() => currentPage < totalPages && onPageChange(currentPage + 1)}
-                  disabled={currentPage >= totalPages}
-                >
-                  Next
-                </button>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="page-header mb-4">
-        <div className="row">
-          <div className="col">
-            <h3 className="page-title text-dark fw-bold">Misc Management</h3>
-          </div>
-        </div>
-      </div>
+      <Row className="align-items-center justify-content-between mb-4 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Misc Management</h3>
+          <nav aria-label="breadcrumb">
+            <ol className="breadcrumb mb-0">
+              <li className="breadcrumb-item">
+                <Link to="/admin/dashboard">Dashboard</Link>
+              </li>
+              <li className="breadcrumb-item active" aria-current="page">
+                Misc Management
+              </li>
+            </ol>
+          </nav>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
       {/* ROW 1: RELIGION & MOTHER TONGUE */}
-      <div className="row">
+      <Row className="g-4 mb-4">
         {/* RELIGION CARD */}
-        <div className="col-lg-6 mb-4">
-          <div className="card h-100 shadow-sm border-0">
-            <div className="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-              <h5 className="card-title mb-0 text-dark fw-bold">Religion</h5>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm rounded-1 d-inline-flex align-items-center"
-                onClick={handleOpenAddReligion}
-              >
-                <i className="ti ti-square-rounded-plus me-2 fs-16"></i>Add Religion
-              </button>
-            </div>
-
-            <div className="card-body">
-              <div id="religionTable_wrapper" className="dataTables_wrapper dt-bootstrap5 no-footer">
-                <div className="row mb-3 align-items-center g-2">
-                  <div className="col-12 col-sm-6">
-                    <div className="dataTables_length" id="religionTable_length">
-                      <label className="d-flex align-items-center gap-1 fs-13 text-muted flex-wrap">
-                        Row Per Page
-                        <select
-                          name="religionTable_length"
-                          className="form-select form-select-sm d-inline-block w-auto ms-1 me-1"
-                          value={religionLimit}
-                          onChange={(e) => {
-                            setReligionLimit(Number(e.target.value));
-                            setReligionPage(1);
-                          }}
-                        >
-                          <option value="10">10</option>
-                          <option value="25">25</option>
-                          <option value="50">50</option>
-                          <option value="100">100</option>
-                        </select>
-                        Entries
-                      </label>
-                    </div>
-                  </div>
-                  <div className="col-12 col-sm-6 text-sm-end">
-                    <div id="religionTable_filter" className="dataTables_filter">
-                      <label className="d-inline-flex align-items-center gap-1 w-100 justify-content-sm-end">
-                        <input
-                          type="search"
-                          className="form-control form-control-sm"
-                          placeholder="Search"
-                          value={religionSearch}
-                          onChange={(e) => {
-                            setReligionSearch(e.target.value);
-                            setReligionPage(1);
-                          }}
-                        />
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="row dt-row">
-                  <div className="col-12">
-                    <div className="table-responsive" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', minHeight: '180px' }}>
-                      <table className="table datatable table-striped align-middle mb-0 dataTable no-footer w-100" id="religionTable" style={{ width: '100%' }}>
-                        <thead>
-                          <tr>
-                            <th className="text-center text-nowrap" style={{ minWidth: '60px', width: '15%' }}>Sl No.</th>
-                            <th className="text-center text-nowrap" style={{ minWidth: '130px', width: '35%' }}>Religion</th>
-                            <th className="text-center text-nowrap" style={{ minWidth: '90px', width: '20%' }}>Sort Order</th>
-                            <th className="text-center text-nowrap" style={{ minWidth: '90px', width: '15%' }}>Status</th>
-                            <th className="text-center text-nowrap" style={{ minWidth: '70px', width: '15%' }}>Action</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {religionLoading ? (
-                            <tr>
-                              <td colSpan="5" className="text-center py-4 text-muted">
-                                <span className="spinner-border spinner-border-sm me-2"></span>Loading religions...
-                              </td>
-                            </tr>
-                          ) : religions.length === 0 ? (
-                            <tr>
-                              <td colSpan="5" className="text-center py-4">
-                                <NoData title="No Religions Found" message="No religion records found." imageHeight={80} py={2} />
-                              </td>
-                            </tr>
-                          ) : (
-                            religions.map((item, idx) => (
-                              <tr key={item.id} id={`religionTableRow_${item.id}`} className={idx % 2 === 0 ? 'odd' : 'even'}>
-                                <td className="text-center text-nowrap">{(religionPage - 1) * religionLimit + idx + 1}</td>
-                                <td className="text-center fw-medium text-dark" id={`religion_${item.id}`}>{item.religion}</td>
-                                <td className="text-center text-nowrap" id={`sort_order_${item.id}`}>{item.sort_order}</td>
-                                <td className="text-center text-nowrap" id={`status_${item.id}`}>
-                                  {Number(item.status) === 1 ? (
-                                    <span className="text-success fw-medium">Active</span>
-                                  ) : (
-                                    <span className="text-danger fw-medium">Inactive</span>
-                                  )}
-                                </td>
-                                <td className="text-center text-nowrap">
-                                  <TableActionMenu
-                                    items={[
-                                      {
-                                        label: 'Edit',
-                                        icon: 'ti ti-edit-circle text-primary',
-                                        onClick: () => handleEditReligion(item),
-                                      },
-                                      {
-                                        label: 'Delete',
-                                        icon: 'ti ti-trash-x',
-                                        variant: 'danger',
-                                        onClick: () => confirmDelete('religion', item),
-                                      },
-                                    ]}
-                                  />
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-
-                {renderPagination(religionPage, religionTotal, religionLimit, setReligionPage, 'religionTable')}
+        <Col lg={6}>
+          <Card className="h-100 shadow-sm border-0">
+            <Card.Header className="bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Religion
+              </Card.Title>
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <InputGroup size="sm" style={{ width: '180px' }}>
+                  <InputGroup.Text>
+                    <i className="ti ti-search"></i>
+                  </InputGroup.Text>
+                  <Form.Control
+                    type="search"
+                    placeholder="Search..."
+                    value={religionSearch}
+                    onChange={(e) => {
+                      setReligionSearch(e.target.value);
+                      setReligionPage(1);
+                    }}
+                  />
+                </InputGroup>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  className="d-inline-flex align-items-center"
+                  onClick={handleOpenAddReligion}
+                >
+                  <i className="ti ti-square-rounded-plus me-1"></i>Add Religion
+                </Button>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Header>
+
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0" id="religionTable">
+                <thead className="table-light">
+                  <tr>
+                    <th className="text-center text-nowrap" style={{ width: '14%' }}>Sl No.</th>
+                    <th className="text-center text-nowrap" style={{ width: '36%' }}>Religion</th>
+                    <th className="text-center text-nowrap" style={{ width: '18%' }}>Sort Order</th>
+                    <th className="text-center text-nowrap" style={{ width: '16%' }}>Status</th>
+                    <th className="text-center text-nowrap" style={{ width: '16%' }}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {religionLoading ? (
+                    <tr>
+                      <td colSpan="5" className="text-center py-4 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2" />Loading religions...
+                      </td>
+                    </tr>
+                  ) : religions.length === 0 ? (
+                    <tr>
+                      <td colSpan="5" className="text-center py-4">
+                        <NoData title="No Religions Found" message="No religion records found." imageHeight={80} py={2} />
+                      </td>
+                    </tr>
+                  ) : (
+                    religions.map((item, idx) => (
+                      <tr key={item.id} id={`religionTableRow_${item.id}`}>
+                        <td className="text-center text-nowrap">{(religionPage - 1) * religionLimit + idx + 1}</td>
+                        <td className="text-center fw-medium text-dark" id={`religion_${item.id}`}>{item.religion}</td>
+                        <td className="text-center text-nowrap" id={`sort_order_${item.id}`}>{item.sort_order}</td>
+                        <td className="text-center text-nowrap" id={`status_${item.id}`}>
+                          {Number(item.status) === 1 ? (
+                            <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle">
+                              Active
+                            </Badge>
+                          ) : (
+                            <Badge bg="danger-subtle" text="danger-emphasis" className="border border-danger-subtle">
+                              Inactive
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="text-center text-nowrap">
+                          <TableActionMenu
+                            items={[
+                              {
+                                label: 'Edit',
+                                icon: 'ti ti-edit-circle text-primary',
+                                onClick: () => handleEditReligion(item),
+                              },
+                              {
+                                label: 'Delete',
+                                icon: 'ti ti-trash-x',
+                                variant: 'danger',
+                                onClick: () => confirmDelete('religion', item),
+                              },
+                            ]}
+                          />
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </Table>
+            </Card.Body>
+
+            <TablePaginationFooter
+              page={religionPage}
+              limit={religionLimit}
+              total={religionTotal}
+              totalPages={Math.ceil(religionTotal / religionLimit) || 1}
+              onPageChange={setReligionPage}
+              onLimitChange={(val) => {
+                setReligionLimit(val);
+                setReligionPage(1);
+              }}
+              itemLabel="entries"
+              loading={religionLoading}
+            />
+          </Card>
+        </Col>
 
         {/* MOTHER TONGUE CARD */}
-        <div className="col-lg-6 mb-4">
-          <div className="card h-100 shadow-sm border-0">
-            <div className="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-              <h5 className="card-title mb-0 text-dark fw-bold">Mother Tongue</h5>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm rounded-1 d-inline-flex align-items-center"
-                onClick={handleOpenAddTongue}
-              >
-                <i className="ti ti-square-rounded-plus me-2 fs-16"></i>Add Mother Tongue
-              </button>
-            </div>
-
-            <div className="card-body">
-              <div id="motherTongueTable_wrapper" className="dataTables_wrapper dt-bootstrap5 no-footer">
-                <div className="row mb-3 align-items-center g-2">
-                  <div className="col-12 col-sm-6">
-                    <div className="dataTables_length" id="motherTongueTable_length">
-                      <label className="d-flex align-items-center gap-1 fs-13 text-muted flex-wrap">
-                        Row Per Page
-                        <select
-                          name="motherTongueTable_length"
-                          className="form-select form-select-sm d-inline-block w-auto ms-1 me-1"
-                          value={tongueLimit}
-                          onChange={(e) => {
-                            setTongueLimit(Number(e.target.value));
-                            setTonguePage(1);
-                          }}
-                        >
-                          <option value="10">10</option>
-                          <option value="25">25</option>
-                          <option value="50">50</option>
-                          <option value="100">100</option>
-                        </select>
-                        Entries
-                      </label>
-                    </div>
-                  </div>
-                  <div className="col-12 col-sm-6 text-sm-end">
-                    <div id="motherTongueTable_filter" className="dataTables_filter">
-                      <label className="d-inline-flex align-items-center gap-1 w-100 justify-content-sm-end">
-                        <input
-                          type="search"
-                          className="form-control form-control-sm"
-                          placeholder="Search"
-                          value={tongueSearch}
-                          onChange={(e) => {
-                            setTongueSearch(e.target.value);
-                            setTonguePage(1);
-                          }}
-                        />
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="row dt-row">
-                  <div className="col-12">
-                    <div className="table-responsive" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', minHeight: '180px' }}>
-                      <table className="table datatable table-striped align-middle mb-0 dataTable no-footer w-100" id="motherTongueTable" style={{ width: '100%' }}>
-                        <thead>
-                          <tr>
-                            <th className="text-center text-nowrap" style={{ minWidth: '60px', width: '15%' }}>Sl No.</th>
-                            <th className="text-center text-nowrap" style={{ minWidth: '130px', width: '35%' }}>Mother Tongue</th>
-                            <th className="text-center text-nowrap" style={{ minWidth: '90px', width: '20%' }}>Sort Order</th>
-                            <th className="text-center text-nowrap" style={{ minWidth: '90px', width: '15%' }}>Status</th>
-                            <th className="text-center text-nowrap" style={{ minWidth: '70px', width: '15%' }}>Action</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {tongueLoading ? (
-                            <tr>
-                              <td colSpan="5" className="text-center py-4 text-muted">
-                                <span className="spinner-border spinner-border-sm me-2"></span>Loading mother tongues...
-                              </td>
-                            </tr>
-                          ) : motherTongues.length === 0 ? (
-                            <tr>
-                              <td colSpan="5" className="text-center py-4">
-                                <NoData title="No Mother Tongues Found" message="No mother tongue records found." imageHeight={80} py={2} />
-                              </td>
-                            </tr>
-                          ) : (
-                            motherTongues.map((item, idx) => (
-                              <tr key={item.id} id={`motherTongueTablerow_${item.id}`} className={idx % 2 === 0 ? 'odd' : 'even'}>
-                                <td className="text-center text-nowrap">{(tonguePage - 1) * tongueLimit + idx + 1}</td>
-                                <td className="text-center fw-medium text-dark" id={`mother_tongue_${item.id}`}>{item.mother_tongue}</td>
-                                <td className="text-center text-nowrap" id={`sort_order_tongue_${item.id}`}>{item.sort_order}</td>
-                                <td className="text-center text-nowrap" id={`status_tongue_${item.id}`}>
-                                  {Number(item.status) === 1 ? (
-                                    <span className="text-success fw-medium">Active</span>
-                                  ) : (
-                                    <span className="text-danger fw-medium">Inactive</span>
-                                  )}
-                                </td>
-                                <td className="text-center text-nowrap">
-                                  <TableActionMenu
-                                    items={[
-                                      {
-                                        label: 'Edit',
-                                        icon: 'ti ti-edit-circle text-primary',
-                                        onClick: () => handleEditTongue(item),
-                                      },
-                                      {
-                                        label: 'Delete',
-                                        icon: 'ti ti-trash-x',
-                                        variant: 'danger',
-                                        onClick: () => confirmDelete('mother_tongue', item),
-                                      },
-                                    ]}
-                                  />
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-
-                {renderPagination(tonguePage, tongueTotal, tongueLimit, setTonguePage, 'motherTongueTable')}
+        <Col lg={6}>
+          <Card className="h-100 shadow-sm border-0">
+            <Card.Header className="bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Mother Tongue
+              </Card.Title>
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <InputGroup size="sm" style={{ width: '180px' }}>
+                  <InputGroup.Text>
+                    <i className="ti ti-search"></i>
+                  </InputGroup.Text>
+                  <Form.Control
+                    type="search"
+                    placeholder="Search..."
+                    value={tongueSearch}
+                    onChange={(e) => {
+                      setTongueSearch(e.target.value);
+                      setTonguePage(1);
+                    }}
+                  />
+                </InputGroup>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  className="d-inline-flex align-items-center"
+                  onClick={handleOpenAddTongue}
+                >
+                  <i className="ti ti-square-rounded-plus me-1"></i>Add Mother Tongue
+                </Button>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Header>
+
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0" id="motherTongueTable">
+                <thead className="table-light">
+                  <tr>
+                    <th className="text-center text-nowrap" style={{ width: '14%' }}>Sl No.</th>
+                    <th className="text-center text-nowrap" style={{ width: '36%' }}>Mother Tongue</th>
+                    <th className="text-center text-nowrap" style={{ width: '18%' }}>Sort Order</th>
+                    <th className="text-center text-nowrap" style={{ width: '16%' }}>Status</th>
+                    <th className="text-center text-nowrap" style={{ width: '16%' }}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tongueLoading ? (
+                    <tr>
+                      <td colSpan="5" className="text-center py-4 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2" />Loading mother tongues...
+                      </td>
+                    </tr>
+                  ) : motherTongues.length === 0 ? (
+                    <tr>
+                      <td colSpan="5" className="text-center py-4">
+                        <NoData title="No Mother Tongues Found" message="No mother tongue records found." imageHeight={80} py={2} />
+                      </td>
+                    </tr>
+                  ) : (
+                    motherTongues.map((item, idx) => (
+                      <tr key={item.id} id={`motherTongueTablerow_${item.id}`}>
+                        <td className="text-center text-nowrap">{(tonguePage - 1) * tongueLimit + idx + 1}</td>
+                        <td className="text-center fw-medium text-dark" id={`mother_tongue_${item.id}`}>{item.mother_tongue}</td>
+                        <td className="text-center text-nowrap" id={`sort_order_tongue_${item.id}`}>{item.sort_order}</td>
+                        <td className="text-center text-nowrap" id={`status_tongue_${item.id}`}>
+                          {Number(item.status) === 1 ? (
+                            <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle">
+                              Active
+                            </Badge>
+                          ) : (
+                            <Badge bg="danger-subtle" text="danger-emphasis" className="border border-danger-subtle">
+                              Inactive
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="text-center text-nowrap">
+                          <TableActionMenu
+                            items={[
+                              {
+                                label: 'Edit',
+                                icon: 'ti ti-edit-circle text-primary',
+                                onClick: () => handleEditTongue(item),
+                              },
+                              {
+                                label: 'Delete',
+                                icon: 'ti ti-trash-x',
+                                variant: 'danger',
+                                onClick: () => confirmDelete('mother_tongue', item),
+                              },
+                            ]}
+                          />
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </Table>
+            </Card.Body>
+
+            <TablePaginationFooter
+              page={tonguePage}
+              limit={tongueLimit}
+              total={tongueTotal}
+              totalPages={Math.ceil(tongueTotal / tongueLimit) || 1}
+              onPageChange={setTonguePage}
+              onLimitChange={(val) => {
+                setTongueLimit(val);
+                setTonguePage(1);
+              }}
+              itemLabel="entries"
+              loading={tongueLoading}
+            />
+          </Card>
+        </Col>
+      </Row>
 
       {/* ROW 2: GENDER & CATEGORY */}
-      <div className="row">
+      <Row className="g-4">
         {/* GENDER CARD */}
-        <div className="col-lg-6 mb-4">
-          <div className="card h-100 shadow-sm border-0">
-            <div className="card-header">
-              <h5 className="card-title mb-0 text-dark fw-bold">Gender</h5>
-            </div>
+        <Col lg={6}>
+          <Card className="h-100 shadow-sm border-0">
+            <Card.Header className="bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Gender
+              </Card.Title>
+              <InputGroup size="sm" style={{ width: '180px' }}>
+                <InputGroup.Text>
+                  <i className="ti ti-search"></i>
+                </InputGroup.Text>
+                <Form.Control
+                  type="search"
+                  placeholder="Search..."
+                  value={genderSearch}
+                  onChange={(e) => {
+                    setGenderSearch(e.target.value);
+                    setGenderPage(1);
+                  }}
+                />
+              </InputGroup>
+            </Card.Header>
 
-            <div className="card-body">
-              <div id="DataTables_Table_0_wrapper" className="dataTables_wrapper dt-bootstrap5 no-footer">
-                <div className="row mb-3 align-items-center g-2">
-                  <div className="col-12 col-sm-6">
-                    <div className="dataTables_length" id="DataTables_Table_0_length">
-                      <label className="d-flex align-items-center gap-1 fs-13 text-muted flex-wrap">
-                        Row Per Page
-                        <select
-                          name="DataTables_Table_0_length"
-                          className="form-select form-select-sm d-inline-block w-auto ms-1 me-1"
-                          value={genderLimit}
-                          onChange={(e) => {
-                            setGenderLimit(Number(e.target.value));
-                            setGenderPage(1);
-                          }}
-                        >
-                          <option value="10">10</option>
-                          <option value="25">25</option>
-                          <option value="50">50</option>
-                          <option value="100">100</option>
-                        </select>
-                        Entries
-                      </label>
-                    </div>
-                  </div>
-                  <div className="col-12 col-sm-6 text-sm-end">
-                    <div id="DataTables_Table_0_filter" className="dataTables_filter">
-                      <label className="d-inline-flex align-items-center gap-1 w-100 justify-content-sm-end">
-                        <input
-                          type="search"
-                          className="form-control form-control-sm"
-                          placeholder="Search"
-                          value={genderSearch}
-                          onChange={(e) => {
-                            setGenderSearch(e.target.value);
-                            setGenderPage(1);
-                          }}
-                        />
-                      </label>
-                    </div>
-                  </div>
-                </div>
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0" id="genderTable">
+                <thead className="table-light">
+                  <tr>
+                    <th className="text-center text-nowrap" style={{ width: '30%' }}>Sl No.</th>
+                    <th className="text-center text-nowrap" style={{ width: '70%' }}>Gender</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {genderLoading ? (
+                    <tr>
+                      <td colSpan="2" className="text-center py-4 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2" />Loading genders...
+                      </td>
+                    </tr>
+                  ) : genders.length === 0 ? (
+                    <tr>
+                      <td colSpan="2" className="text-center py-4">
+                        <NoData title="No Genders Found" message="No gender records found." imageHeight={80} py={2} />
+                      </td>
+                    </tr>
+                  ) : (
+                    genders.map((item, idx) => (
+                      <tr key={item.id}>
+                        <td className="text-center text-nowrap">{(genderPage - 1) * genderLimit + idx + 1}</td>
+                        <td className="text-center fw-medium text-dark">{item.gender}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </Table>
+            </Card.Body>
 
-                <div className="row dt-row">
-                  <div className="col-12">
-                    <div className="table-responsive" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', minHeight: '180px' }}>
-                      <table className="table datatable table-striped align-middle mb-0 dataTable no-footer w-100" id="DataTables_Table_0" style={{ width: '100%' }}>
-                        <thead>
-                          <tr>
-                            <th className="text-center text-nowrap" style={{ minWidth: '80px', width: '30%' }}>Sl No.</th>
-                            <th className="text-center text-nowrap" style={{ minWidth: '150px', width: '70%' }}>Gender</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {genderLoading ? (
-                            <tr>
-                              <td colSpan="2" className="text-center py-4 text-muted">
-                                <span className="spinner-border spinner-border-sm me-2"></span>Loading genders...
-                              </td>
-                            </tr>
-                          ) : genders.length === 0 ? (
-                            <tr>
-                              <td colSpan="2" className="text-center py-4">
-                                <NoData title="No Genders Found" message="No gender records found." imageHeight={80} py={2} />
-                              </td>
-                            </tr>
-                          ) : (
-                            genders.map((item, idx) => (
-                              <tr key={item.id} className={idx % 2 === 0 ? 'odd' : 'even'}>
-                                <td className="text-center text-nowrap">{(genderPage - 1) * genderLimit + idx + 1}</td>
-                                <td className="text-center fw-medium text-dark">{item.gender}</td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-
-                {renderPagination(genderPage, genderTotal, genderLimit, setGenderPage, 'DataTables_Table_0')}
-              </div>
-            </div>
-          </div>
-        </div>
+            <TablePaginationFooter
+              page={genderPage}
+              limit={genderLimit}
+              total={genderTotal}
+              totalPages={Math.ceil(genderTotal / genderLimit) || 1}
+              onPageChange={setGenderPage}
+              onLimitChange={(val) => {
+                setGenderLimit(val);
+                setGenderPage(1);
+              }}
+              itemLabel="entries"
+              loading={genderLoading}
+            />
+          </Card>
+        </Col>
 
         {/* CATEGORY CARD */}
-        <div className="col-lg-6 mb-4">
-          <div className="card h-100 shadow-sm border-0">
-            <div className="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-              <h5 className="card-title mb-0 text-dark fw-bold">Category</h5>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm rounded-1 d-inline-flex align-items-center"
-                onClick={handleOpenAddCategory}
-              >
-                <i className="ti ti-square-rounded-plus me-2 fs-16"></i>Add Category
-              </button>
-            </div>
-
-            <div className="card-body">
-              <div id="categoryTable_wrapper" className="dataTables_wrapper dt-bootstrap5 no-footer">
-                <div className="row mb-3 align-items-center g-2">
-                  <div className="col-12 col-sm-6">
-                    <div className="dataTables_length" id="categoryTable_length">
-                      <label className="d-flex align-items-center gap-1 fs-13 text-muted flex-wrap">
-                        Row Per Page
-                        <select
-                          name="categoryTable_length"
-                          className="form-select form-select-sm d-inline-block w-auto ms-1 me-1"
-                          value={categoryLimit}
-                          onChange={(e) => {
-                            setCategoryLimit(Number(e.target.value));
-                            setCategoryPage(1);
-                          }}
-                        >
-                          <option value="10">10</option>
-                          <option value="25">25</option>
-                          <option value="50">50</option>
-                          <option value="100">100</option>
-                        </select>
-                        Entries
-                      </label>
-                    </div>
-                  </div>
-                  <div className="col-12 col-sm-6 text-sm-end">
-                    <div id="categoryTable_filter" className="dataTables_filter">
-                      <label className="d-inline-flex align-items-center gap-1 w-100 justify-content-sm-end">
-                        <input
-                          type="search"
-                          className="form-control form-control-sm"
-                          placeholder="Search"
-                          value={categorySearch}
-                          onChange={(e) => {
-                            setCategorySearch(e.target.value);
-                            setCategoryPage(1);
-                          }}
-                        />
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="row dt-row">
-                  <div className="col-12">
-                    <div className="table-responsive" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', minHeight: '180px' }}>
-                      <table className="table datatable table-striped align-middle mb-0 dataTable no-footer w-100" id="categoryTable" style={{ width: '100%' }}>
-                        <thead>
-                          <tr>
-                            <th className="text-center text-nowrap" style={{ minWidth: '60px', width: '15%' }}>Sl No.</th>
-                            <th className="text-center text-nowrap" style={{ minWidth: '130px', width: '35%' }}>Category</th>
-                            <th className="text-center text-nowrap" style={{ minWidth: '90px', width: '20%' }}>Sort Order</th>
-                            <th className="text-center text-nowrap" style={{ minWidth: '90px', width: '15%' }}>Status</th>
-                            <th className="text-center text-nowrap" style={{ minWidth: '70px', width: '15%' }}>Action</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {categoryLoading ? (
-                            <tr>
-                              <td colSpan="5" className="text-center py-4 text-muted">
-                                <span className="spinner-border spinner-border-sm me-2"></span>Loading categories...
-                              </td>
-                            </tr>
-                          ) : categories.length === 0 ? (
-                            <tr>
-                              <td colSpan="5" className="text-center py-4">
-                                <NoData title="No Categories Found" message="No category records found." imageHeight={80} py={2} />
-                              </td>
-                            </tr>
-                          ) : (
-                            categories.map((item, idx) => (
-                              <tr key={item.id} id={`categoryTableRow_${item.id}`} className={idx % 2 === 0 ? 'odd' : 'even'}>
-                                <td className="text-center text-nowrap">{(categoryPage - 1) * categoryLimit + idx + 1}</td>
-                                <td className="text-center fw-medium text-dark" id={`category_${item.id}`}>{item.category}</td>
-                                <td className="text-center text-nowrap" id={`sort_order_cat_${item.id}`}>{item.sort_order}</td>
-                                <td className="text-center text-nowrap" id={`status_cat_${item.id}`}>
-                                  {Number(item.status) === 1 ? (
-                                    <span className="text-success fw-medium">Active</span>
-                                  ) : (
-                                    <span className="text-danger fw-medium">Inactive</span>
-                                  )}
-                                </td>
-                                <td className="text-center text-nowrap">
-                                  <TableActionMenu
-                                    items={[
-                                      {
-                                        label: 'Edit',
-                                        icon: 'ti ti-edit-circle text-primary',
-                                        onClick: () => handleEditCategory(item),
-                                      },
-                                      {
-                                        label: 'Delete',
-                                        icon: 'ti ti-trash-x',
-                                        variant: 'danger',
-                                        onClick: () => confirmDelete('category', item),
-                                      },
-                                    ]}
-                                  />
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-
-                {renderPagination(categoryPage, categoryTotal, categoryLimit, setCategoryPage, 'categoryTable')}
+        <Col lg={6}>
+          <Card className="h-100 shadow-sm border-0">
+            <Card.Header className="bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Category
+              </Card.Title>
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <InputGroup size="sm" style={{ width: '180px' }}>
+                  <InputGroup.Text>
+                    <i className="ti ti-search"></i>
+                  </InputGroup.Text>
+                  <Form.Control
+                    type="search"
+                    placeholder="Search..."
+                    value={categorySearch}
+                    onChange={(e) => {
+                      setCategorySearch(e.target.value);
+                      setCategoryPage(1);
+                    }}
+                  />
+                </InputGroup>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  className="d-inline-flex align-items-center"
+                  onClick={handleOpenAddCategory}
+                >
+                  <i className="ti ti-square-rounded-plus me-1"></i>Add Category
+                </Button>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Header>
+
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0" id="categoryTable">
+                <thead className="table-light">
+                  <tr>
+                    <th className="text-center text-nowrap" style={{ width: '14%' }}>Sl No.</th>
+                    <th className="text-center text-nowrap" style={{ width: '36%' }}>Category</th>
+                    <th className="text-center text-nowrap" style={{ width: '18%' }}>Sort Order</th>
+                    <th className="text-center text-nowrap" style={{ width: '16%' }}>Status</th>
+                    <th className="text-center text-nowrap" style={{ width: '16%' }}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {categoryLoading ? (
+                    <tr>
+                      <td colSpan="5" className="text-center py-4 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2" />Loading categories...
+                      </td>
+                    </tr>
+                  ) : categories.length === 0 ? (
+                    <tr>
+                      <td colSpan="5" className="text-center py-4">
+                        <NoData title="No Categories Found" message="No category records found." imageHeight={80} py={2} />
+                      </td>
+                    </tr>
+                  ) : (
+                    categories.map((item, idx) => (
+                      <tr key={item.id} id={`categoryTableRow_${item.id}`}>
+                        <td className="text-center text-nowrap">{(categoryPage - 1) * categoryLimit + idx + 1}</td>
+                        <td className="text-center fw-medium text-dark" id={`category_${item.id}`}>{item.category}</td>
+                        <td className="text-center text-nowrap" id={`sort_order_cat_${item.id}`}>{item.sort_order}</td>
+                        <td className="text-center text-nowrap" id={`status_cat_${item.id}`}>
+                          {Number(item.status) === 1 ? (
+                            <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle">
+                              Active
+                            </Badge>
+                          ) : (
+                            <Badge bg="danger-subtle" text="danger-emphasis" className="border border-danger-subtle">
+                              Inactive
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="text-center text-nowrap">
+                          <TableActionMenu
+                            items={[
+                              {
+                                label: 'Edit',
+                                icon: 'ti ti-edit-circle text-primary',
+                                onClick: () => handleEditCategory(item),
+                              },
+                              {
+                                label: 'Delete',
+                                icon: 'ti ti-trash-x',
+                                variant: 'danger',
+                                onClick: () => confirmDelete('category', item),
+                              },
+                            ]}
+                          />
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </Table>
+            </Card.Body>
+
+            <TablePaginationFooter
+              page={categoryPage}
+              limit={categoryLimit}
+              total={categoryTotal}
+              totalPages={Math.ceil(categoryTotal / categoryLimit) || 1}
+              onPageChange={setCategoryPage}
+              onLimitChange={(val) => {
+                setCategoryLimit(val);
+                setCategoryPage(1);
+              }}
+              itemLabel="entries"
+              loading={categoryLoading}
+            />
+          </Card>
+        </Col>
+      </Row>
 
       {/* ==================== RELIGION MODAL ==================== */}
       <Modal show={showReligionModal} onHide={() => setShowReligionModal(false)} centered>
-        <form onSubmit={handleSaveReligion}>
+        <Form onSubmit={handleSaveReligion}>
           <Modal.Header closeButton>
-            <Modal.Title className="fs-16 fw-bold text-dark">
+            <Modal.Title as="h5" className="fw-bold text-dark">
               {religionEditItem ? 'Edit Religion' : 'Add Religion'}
             </Modal.Title>
           </Modal.Header>
           <Modal.Body>
-            <div className="mb-3">
-              <label className="form-label text-dark fw-medium fs-13">
+            <Form.Group className="mb-3" controlId="religionNameInput">
+              <Form.Label className="text-dark fw-medium small">
                 Religion Name <span className="text-danger">*</span>
-              </label>
-              <input
+              </Form.Label>
+              <Form.Control
                 type="text"
-                className="form-control"
                 placeholder="e.g. Hinduism, Islam, Christianity"
                 value={religionFormData.religion}
                 onChange={(e) => setReligionFormData({ ...religionFormData, religion: e.target.value })}
                 required
               />
-            </div>
-            <div className="mb-3">
-              <label className="form-label text-dark fw-medium fs-13">Sort Order</label>
-              <input
+            </Form.Group>
+            <Form.Group className="mb-3" controlId="religionSortOrder">
+              <Form.Label className="text-dark fw-medium small">Sort Order</Form.Label>
+              <Form.Control
                 type="number"
                 min="1"
-                className="form-control"
                 value={religionFormData.sort_order}
                 onChange={(e) => setReligionFormData({ ...religionFormData, sort_order: Number(e.target.value) })}
               />
-            </div>
-            <div className="mb-3">
-              <label className="form-label text-dark fw-medium fs-13">Status</label>
-              <select
-                className="form-select"
+            </Form.Group>
+            <Form.Group className="mb-3" controlId="religionStatus">
+              <Form.Label className="text-dark fw-medium small">Status</Form.Label>
+              <Form.Select
                 value={religionFormData.status}
                 onChange={(e) => setReligionFormData({ ...religionFormData, status: Number(e.target.value) })}
               >
                 <option value={1}>Active</option>
                 <option value={2}>Inactive</option>
-              </select>
-            </div>
+              </Form.Select>
+            </Form.Group>
           </Modal.Body>
           <Modal.Footer>
-            <button type="button" className="btn btn-light btn-sm" onClick={() => setShowReligionModal(false)}>
+            <Button type="button" variant="outline-secondary" size="sm" onClick={() => setShowReligionModal(false)}>
               Cancel
-            </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={submittingReligion}>
+            </Button>
+            <Button type="submit" variant="primary" size="sm" disabled={submittingReligion}>
               {submittingReligion ? 'Saving...' : religionEditItem ? 'Save Changes' : 'Add Religion'}
-            </button>
+            </Button>
           </Modal.Footer>
-        </form>
+        </Form>
       </Modal>
 
       {/* ==================== MOTHER TONGUE MODAL ==================== */}
       <Modal show={showTongueModal} onHide={() => setShowTongueModal(false)} centered>
-        <form onSubmit={handleSaveTongue}>
+        <Form onSubmit={handleSaveTongue}>
           <Modal.Header closeButton>
-            <Modal.Title className="fs-16 fw-bold text-dark">
+            <Modal.Title as="h5" className="fw-bold text-dark">
               {tongueEditItem ? 'Edit Mother Tongue' : 'Add Mother Tongue'}
             </Modal.Title>
           </Modal.Header>
           <Modal.Body>
-            <div className="mb-3">
-              <label className="form-label text-dark fw-medium fs-13">
+            <Form.Group className="mb-3" controlId="tongueNameInput">
+              <Form.Label className="text-dark fw-medium small">
                 Mother Tongue Name <span className="text-danger">*</span>
-              </label>
-              <input
+              </Form.Label>
+              <Form.Control
                 type="text"
-                className="form-control"
                 placeholder="e.g. Bengali, English, Hindi"
                 value={tongueFormData.mother_tongue}
                 onChange={(e) => setTongueFormData({ ...tongueFormData, mother_tongue: e.target.value })}
                 required
               />
-            </div>
-            <div className="mb-3">
-              <label className="form-label text-dark fw-medium fs-13">Sort Order</label>
-              <input
+            </Form.Group>
+            <Form.Group className="mb-3" controlId="tongueSortOrder">
+              <Form.Label className="text-dark fw-medium small">Sort Order</Form.Label>
+              <Form.Control
                 type="number"
                 min="1"
-                className="form-control"
                 value={tongueFormData.sort_order}
                 onChange={(e) => setTongueFormData({ ...tongueFormData, sort_order: Number(e.target.value) })}
               />
-            </div>
-            <div className="mb-3">
-              <label className="form-label text-dark fw-medium fs-13">Status</label>
-              <select
-                className="form-select"
+            </Form.Group>
+            <Form.Group className="mb-3" controlId="tongueStatus">
+              <Form.Label className="text-dark fw-medium small">Status</Form.Label>
+              <Form.Select
                 value={tongueFormData.status}
                 onChange={(e) => setTongueFormData({ ...tongueFormData, status: Number(e.target.value) })}
               >
                 <option value={1}>Active</option>
                 <option value={2}>Inactive</option>
-              </select>
-            </div>
+              </Form.Select>
+            </Form.Group>
           </Modal.Body>
           <Modal.Footer>
-            <button type="button" className="btn btn-light btn-sm" onClick={() => setShowTongueModal(false)}>
+            <Button type="button" variant="outline-secondary" size="sm" onClick={() => setShowTongueModal(false)}>
               Cancel
-            </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={submittingTongue}>
+            </Button>
+            <Button type="submit" variant="primary" size="sm" disabled={submittingTongue}>
               {submittingTongue ? 'Saving...' : tongueEditItem ? 'Save Changes' : 'Add Mother Tongue'}
-            </button>
+            </Button>
           </Modal.Footer>
-        </form>
+        </Form>
       </Modal>
 
       {/* ==================== CATEGORY MODAL ==================== */}
       <Modal show={showCategoryModal} onHide={() => setShowCategoryModal(false)} centered>
-        <form onSubmit={handleSaveCategory}>
+        <Form onSubmit={handleSaveCategory}>
           <Modal.Header closeButton>
-            <Modal.Title className="fs-16 fw-bold text-dark">
+            <Modal.Title as="h5" className="fw-bold text-dark">
               {categoryEditItem ? 'Edit Category' : 'Add Category'}
             </Modal.Title>
           </Modal.Header>
           <Modal.Body>
-            <div className="mb-3">
-              <label className="form-label text-dark fw-medium fs-13">
+            <Form.Group className="mb-3" controlId="categoryNameInput">
+              <Form.Label className="text-dark fw-medium small">
                 Category Name <span className="text-danger">*</span>
-              </label>
-              <input
+              </Form.Label>
+              <Form.Control
                 type="text"
-                className="form-control"
                 placeholder="e.g. General, SC, ST, OBC"
                 value={categoryFormData.category}
                 onChange={(e) => setCategoryFormData({ ...categoryFormData, category: e.target.value })}
                 required
               />
-            </div>
-            <div className="mb-3">
-              <label className="form-label text-dark fw-medium fs-13">Sort Order</label>
-              <input
+            </Form.Group>
+            <Form.Group className="mb-3" controlId="categorySortOrder">
+              <Form.Label className="text-dark fw-medium small">Sort Order</Form.Label>
+              <Form.Control
                 type="number"
                 min="1"
-                className="form-control"
                 value={categoryFormData.sort_order}
                 onChange={(e) => setCategoryFormData({ ...categoryFormData, sort_order: Number(e.target.value) })}
               />
-            </div>
-            <div className="mb-3">
-              <label className="form-label text-dark fw-medium fs-13">Status</label>
-              <select
-                className="form-select"
+            </Form.Group>
+            <Form.Group className="mb-3" controlId="categoryStatus">
+              <Form.Label className="text-dark fw-medium small">Status</Form.Label>
+              <Form.Select
                 value={categoryFormData.status}
                 onChange={(e) => setCategoryFormData({ ...categoryFormData, status: Number(e.target.value) })}
               >
                 <option value={1}>Active</option>
                 <option value={2}>Inactive</option>
-              </select>
-            </div>
+              </Form.Select>
+            </Form.Group>
           </Modal.Body>
           <Modal.Footer>
-            <button type="button" className="btn btn-light btn-sm" onClick={() => setShowCategoryModal(false)}>
+            <Button type="button" variant="outline-secondary" size="sm" onClick={() => setShowCategoryModal(false)}>
               Cancel
-            </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={submittingCategory}>
+            </Button>
+            <Button type="submit" variant="primary" size="sm" disabled={submittingCategory}>
               {submittingCategory ? 'Saving...' : categoryEditItem ? 'Save Changes' : 'Add Category'}
-            </button>
+            </Button>
           </Modal.Footer>
-        </form>
+        </Form>
       </Modal>
 
       {/* ==================== DELETE CONFIRMATION MODAL ==================== */}
       <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)} centered size="sm">
         <Modal.Body className="text-center py-4">
-          <i className="ti ti-alert-triangle text-danger fs-48 d-block mb-3"></i>
+          <i className="ti ti-alert-triangle text-danger fs-1 d-block mb-3"></i>
           <h5 className="text-dark fw-bold mb-2">Delete Confirmation</h5>
-          <p className="text-muted fs-13 mb-4">
+          <p className="text-muted small mb-4">
             Are you sure you want to delete <strong className="text-dark">{deleteTarget.name}</strong>? This action cannot be undone.
           </p>
           <div className="d-flex justify-content-center gap-2">
-            <button
+            <Button
               type="button"
-              className="btn btn-light btn-sm px-3"
+              variant="outline-secondary"
+              size="sm"
+              className="px-3"
               onClick={() => setShowDeleteModal(false)}
               disabled={deleting}
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="btn btn-danger btn-sm px-3"
+              variant="danger"
+              size="sm"
+              className="px-3"
               onClick={handleExecuteDelete}
               disabled={deleting}
             >
               {deleting ? 'Deleting...' : 'Delete'}
-            </button>
+            </Button>
           </div>
         </Modal.Body>
       </Modal>

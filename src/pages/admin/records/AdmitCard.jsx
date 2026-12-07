@@ -1,10 +1,24 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
 import apiClient from '../../../api/axios.config';
 import adminExaminationApi from '../../../api/adminExamination.api';
+import AppSelect from '../../../components/common/AppSelect';
 import Avatar from '../../../components/common/Avatar';
 import NoData from '../../../components/common/NoData';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 
 // Helper to format academic year with month duration (e.g. "January 2026 - November 2026")
 const formatYearDuration = (yearObj) => {
@@ -86,6 +100,9 @@ const AdmitCard = () => {
 
   const [downloading, setDownloading] = useState(false);
   const [openingStudentId, setOpeningStudentId] = useState(null);
+  const [dropdownsLoading, setDropdownsLoading] = useState(false);
+  const [examsLoading, setExamsLoading] = useState(false);
+  const [sectionsLoading, setSectionsLoading] = useState(false);
 
   useEffect(() => {
     fetchInitialDropdowns();
@@ -93,6 +110,7 @@ const AdmitCard = () => {
 
   const fetchInitialDropdowns = async () => {
     try {
+      setDropdownsLoading(true);
       const [yearRes, examRes, classRes] = await Promise.all([
         apiClient.get('/admin/academics/years').catch(() => null),
         apiClient.get('/admin/examinations/exams', { params: { status: 1 } }).catch(() => null),
@@ -125,6 +143,8 @@ const AdmitCard = () => {
     } catch (err) {
       console.error('Failed to load initial dropdowns:', err);
       toast.error('Failed to load filter dropdowns');
+    } finally {
+      setDropdownsLoading(false);
     }
   };
 
@@ -135,6 +155,7 @@ const AdmitCard = () => {
       return;
     }
     try {
+      setSectionsLoading(true);
       const res = await apiClient.get('/admin/academics/sections', { params: { classId } });
       const secList = extractArray(res, ['sections', 'sectionList']).filter(
         (s) => s.status === 1 || s.status === '1' || s.status === undefined
@@ -149,6 +170,8 @@ const AdmitCard = () => {
       console.error('Failed to load sections:', err);
       setSections([]);
       setSelectedSection('');
+    } finally {
+      setSectionsLoading(false);
     }
   };
 
@@ -156,6 +179,7 @@ const AdmitCard = () => {
     setSelectedYear(yearId);
     if (!yearId) return;
     try {
+      setExamsLoading(true);
       const res = await apiClient.get('/admin/examinations/exams', {
         params: { academic_year: yearId, status: 1 },
       });
@@ -170,6 +194,8 @@ const AdmitCard = () => {
       }
     } catch (err) {
       console.error('Failed to filter exams by academic year:', err);
+    } finally {
+      setExamsLoading(false);
     }
   };
 
@@ -465,260 +491,355 @@ const AdmitCard = () => {
     } catch (e) { return dateStr; }
   };
 
+  const yearOptions = useMemo(
+    () => academicYears.map((ay) => ({ value: String(ay.id), label: formatYearDuration(ay) })),
+    [academicYears]
+  );
+
+  const examOptions = useMemo(
+    () => exams.map((ex) => ({ value: String(ex.id), label: ex.exam || ex.exam_name || '' })),
+    [exams]
+  );
+
+  const classOptions = useMemo(
+    () => classes.map((c) => ({ value: String(c.id), label: c.class_name })),
+    [classes]
+  );
+
+  const sectionOptions = useMemo(
+    () => sections.map((s) => ({ value: String(s.id), label: s.section_name })),
+    [sections]
+  );
+
+  const selectedYearOption = useMemo(
+    () => yearOptions.find((o) => o.value === String(selectedYear)) || null,
+    [yearOptions, selectedYear]
+  );
+
+  const selectedExamOption = useMemo(
+    () => examOptions.find((o) => o.value === String(selectedExam)) || null,
+    [examOptions, selectedExam]
+  );
+
+  const selectedClassOption = useMemo(
+    () => classOptions.find((o) => o.value === String(selectedClass)) || null,
+    [classOptions, selectedClass]
+  );
+
+  const selectedSectionOption = useMemo(
+    () => sectionOptions.find((o) => o.value === String(selectedSection)) || null,
+    [sectionOptions, selectedSection]
+  );
+
   const isAllCurrentPageSelected =
     students.length > 0 && students.every((s) => selectedStudentIds.includes(s.id));
 
   return (
-    <div className="content content-two">
+    <div className="content">
+      {/* Page Header */}
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Admit Card</h3>
+          <nav aria-label="breadcrumb">
+            <ol className="breadcrumb mb-0">
+              <li className="breadcrumb-item">
+                <Link to="/admin/dashboard">Dashboard</Link>
+              </li>
+              <li className="breadcrumb-item active" aria-current="page">
+                Admit Card
+              </li>
+            </ol>
+          </nav>
+        </Col>
+      </Row>
 
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Admit Card</h3>
-          <nav><ol className="breadcrumb mb-0"><li className="breadcrumb-item"><Link to="/admin/dashboard">Dashboard</Link></li><li className="breadcrumb-item active">Admit Card</li></ol></nav>
-        </div>
-      </div>
+      {/* Filter Card */}
+      <Card className="shadow-sm mb-4">
+        <Card.Body>
+          <Form onSubmit={handleSubmit}>
+            <Row className="g-3 align-items-end">
+              <Col md={6} lg={3}>
+                <Form.Group controlId="admitAcademicYear">
+                  <Form.Label className="fw-semibold">Academic Year</Form.Label>
+                  <AppSelect
+                    inputId="admitAcademicYear"
+                    options={yearOptions}
+                    value={selectedYearOption}
+                    onChange={(opt) => handleYearChange(opt ? opt.value : '')}
+                    placeholder="Select Academic Year"
+                    isLoading={dropdownsLoading}
+                    isDisabled={dropdownsLoading}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-      <div className="bg-white p-3 border rounded-1 d-flex align-items-center justify-content-between flex-wrap mb-4 pb-0">
-        <form onSubmit={handleSubmit} className="row w-100">
-          <div className="col-md-2 mb-3"><label className="form-label">Academic Year</label><select className="form-select" value={selectedYear} onChange={(e) => handleYearChange(e.target.value)}><option value="">Select</option>{academicYears.map((ay) => <option key={ay.id} value={ay.id}>{formatYearDuration(ay)}</option>)}</select></div>
-          <div className="col-md-2 mb-3"><label className="form-label">Exam</label><select className="form-select" value={selectedExam} onChange={(e) => setSelectedExam(e.target.value)}><option value="">Select</option>{exams.map((ex) => <option key={ex.id} value={ex.id}>{ex.exam || ex.exam_name}</option>)}</select></div>
-          <div className="col-md-2 mb-3"><label className="form-label">Class</label><select className="form-select" value={selectedClass} onChange={(e) => handleClassChange(e.target.value)}><option value="">Select</option>{classes.map((c) => <option key={c.id} value={c.id}>{c.class_name}</option>)}</select></div>
-          <div className="col-md-2 mb-3"><label className="form-label">Section</label><select className="form-select" value={selectedSection} onChange={(e) => setSelectedSection(e.target.value)}><option value="">Select</option>{sections.map((s) => <option key={s.id} value={s.id}>{s.section_name}</option>)}</select></div>
-          <div className="col-md-2 d-flex align-items-end mb-3"><button type="submit" className="btn btn-outline-primary w-100" disabled={loading}>Show</button></div>
-        </form>
-      </div>
+              <Col md={6} lg={3}>
+                <Form.Group controlId="admitExam">
+                  <Form.Label className="fw-semibold">Exam</Form.Label>
+                  <AppSelect
+                    inputId="admitExam"
+                    options={examOptions}
+                    value={selectedExamOption}
+                    onChange={(opt) => setSelectedExam(opt ? opt.value : '')}
+                    placeholder="Select Exam"
+                    isLoading={dropdownsLoading || examsLoading}
+                    isDisabled={dropdownsLoading || examsLoading}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-      <div className="row">
-        <div className="custom-datatable-filter table-responsive">
-          {hasSearched && (
-            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-              <div className="d-flex align-items-center gap-2">
-                <label className="fs-13 text-muted mb-0">Show</label>
-                <select className="form-select form-select-sm" style={{ width: '75px' }} value={pagination.limit} onChange={(e) => handleLimitChange(e.target.value)}><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select>
-                <span className="fs-13 text-muted">entries</span>
-              </div>
-              <div className="d-flex align-items-center gap-2">
-                <input type="search" className="form-control form-control-sm" placeholder="Search..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && fetchStudentsData(1, pagination.limit, searchTerm)} />
-                <button className="btn btn-sm btn-outline-secondary" onClick={() => fetchStudentsData(1, pagination.limit, searchTerm)}><i className="ti ti-search"></i></button>
-              </div>
-            </div>
-          )}
+              <Col md={4} lg={2}>
+                <Form.Group controlId="admitClass">
+                  <Form.Label className="fw-semibold">Class</Form.Label>
+                  <AppSelect
+                    inputId="admitClass"
+                    options={classOptions}
+                    value={selectedClassOption}
+                    onChange={(opt) => handleClassChange(opt ? opt.value : '')}
+                    placeholder="Select Class"
+                    isLoading={dropdownsLoading}
+                    isDisabled={dropdownsLoading}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-          <div className="mb-3 border rounded shadow-sm bg-white" style={{ height: 'calc(100vh - 365px)', minHeight: '300px', overflowY: 'auto' }}>
-            <table className="table datatable table-hover align-middle mb-0">
-              <thead className="thead-light" style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: '#f8f9fa' }}>
-                <tr>
-                  <th className="no-sort text-center" style={{ width: '50px' }}>
-                    <div className="form-check form-check-md d-flex justify-content-center">
-                      <input
-                        className="form-check-input"
-                        type="checkbox"
-                        id="select-all"
-                        checked={isAllCurrentPageSelected}
-                        onChange={handleSelectAll}
-                      />
-                    </div>
-                  </th>
-                  <th>Sl No.</th>
-                  <th>Admission No.</th>
-                  <th>Name</th>
-                  <th>Phone</th>
-                  <th>Email</th>
-                  <th>Gender</th>
-                  <th>Class</th>
-                  <th>Section</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan="10" className="text-center py-5 text-muted">
-                      <div className="spinner-border text-primary spinner-border-sm me-2" role="status"></div>
-                      <span>Loading students...</span>
-                    </td>
-                  </tr>
-                ) : !hasSearched ? (
-                  <tr>
-                    <td colSpan="10" className="text-center py-5 text-muted">
-                      Please select Academic Year, Exam, Class, and Section above, then click <strong>Show</strong>.
-                    </td>
-                  </tr>
-                ) : students.length === 0 ? (
-                  <tr>
-                    <td colSpan="10" className="text-center py-4">
-                      <NoData
-                        title="No Students Found"
-                        message="No students found matching the selected parameters."
-                        imageHeight={100}
-                        py={2}
-                      />
-                    </td>
-                  </tr>
-                ) : (
-                  students.map((student, idx) => {
-                    const isChecked = selectedStudentIds.includes(student.id);
-                    return (
-                      <tr key={student.id} className={isChecked ? 'table-primary-light' : ''}>
-                        <td className="text-center">
-                          <div className="form-check form-check-md d-flex justify-content-center">
-                            <input
-                              className="form-check-input td-check"
-                              type="checkbox"
-                              data-id={student.id}
-                              checked={isChecked}
-                              onChange={() => handleSelectStudent(student)}
-                            />
-                          </div>
-                        </td>
-                        <td>{(pagination.page - 1) * pagination.limit + idx + 1}</td>
-                        <td className="fw-semibold">
-                          {student.admission_number || '-'}
-                        </td>
-                        <td>
-                          <div className="d-flex align-items-center">
-                            <div className="avatar avatar-md me-2 flex-shrink-0">
-                              <Avatar
-                                src={student.picture}
-                                name={`${student.first_name || ''} ${student.last_name || ''}`}
-                                size={38}
-                                rounded={true}
-                              />
-                            </div>
-                            <div>
-                              <p className="text-dark mb-0 fw-semibold">
-                                {student.first_name} {student.last_name || ''}
-                              </p>
-                              <span className="fs-12 text-muted">
-                                Roll No : {student.roll_number || 'N/A'}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-                        <td>{student.primary_contact_number || student.phone || 'N/A'}</td>
-                        <td>{student.email_address || student.email || 'N/A'}</td>
-                        <td>{student.gender || 'N/A'}</td>
-                        <td>{student.class_name || getSelectedClassName()}</td>
-                        <td>{student.section_name || getSelectedSectionName()}</td>
-                        <td>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenSingleAdmitCard(student)}
-                            className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
-                            disabled={openingStudentId === student.id}
-                            title="View Admit Card"
-                          >
-                            {openingStudentId === student.id ? (
-                              <>
-                                <span className="spinner-border spinner-border-sm" role="status"></span>
-                                Opening...
-                              </>
-                            ) : (
-                              <>
-                                <i className="ti ti-eye"></i>
-                                View Admit Card
-                              </>
-                            )}
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+              <Col md={4} lg={2}>
+                <Form.Group controlId="admitSection">
+                  <Form.Label className="fw-semibold">Section</Form.Label>
+                  <AppSelect
+                    inputId="admitSection"
+                    options={sectionOptions}
+                    value={selectedSectionOption}
+                    onChange={(opt) => setSelectedSection(opt ? opt.value : '')}
+                    placeholder="Select Section"
+                    isLoading={sectionsLoading}
+                    isDisabled={!selectedClass || sectionsLoading}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-          {/* Bottom Pagination and Actions */}
-          <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3 mb-4">
-            <div className="text-muted fs-13">
-              {pagination.total > 0 ? (
-                <>
-                  Showing {(pagination.page - 1) * pagination.limit + 1} to{' '}
-                  {Math.min(pagination.page * pagination.limit, pagination.total)} of{' '}
-                  {pagination.total} entries
-                </>
-              ) : (
-                'Showing 0 entries'
+              <Col md={4} lg={2}>
+                <Button type="submit" variant="primary" className="w-100" disabled={loading}>
+                  {loading ? (
+                    <>
+                      <Spinner animation="border" size="sm" className="me-2" />
+                      Loading...
+                    </>
+                  ) : (
+                    'Show'
+                  )}
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
+
+      {/* Students Table Card */}
+      <Card className="shadow-sm mb-4">
+        <Card.Header className="bg-white">
+          <Row className="align-items-center justify-content-between g-2">
+            <Col xs="auto" className="d-flex align-items-center gap-2 flex-wrap">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Student Admit Cards
+              </Card.Title>
+              {selectedStudentIds.length > 0 && (
+                <Badge bg="primary-subtle" text="primary">
+                  {selectedStudentIds.length} Selected
+                </Badge>
               )}
-            </div>
+            </Col>
 
-            <div className="d-flex align-items-center gap-3 flex-wrap">
-              <ul className="pagination pagination-sm mb-0">
-                <li className={`page-item ${pagination.page <= 1 ? 'disabled' : ''}`}>
-                  <button
-                    className="page-link"
-                    type="button"
-                    onClick={() => handlePageChange(pagination.page - 1)}
-                    disabled={pagination.page <= 1}
-                  >
-                    Previous
-                  </button>
-                </li>
-                {Array.from({ length: Math.max(1, pagination.totalPages) }, (_, i) => i + 1)
-                  .filter(
-                    (p) =>
-                      Math.abs(p - pagination.page) <= 2 ||
-                      p === 1 ||
-                      p === pagination.totalPages
-                  )
-                  .map((p, i, arr) => (
-                    <React.Fragment key={p}>
-                      {i > 0 && p - arr[i - 1] > 1 && (
-                        <li className="page-item disabled">
-                          <span className="page-link">...</span>
-                        </li>
-                      )}
-                      <li className={`page-item ${pagination.page === p ? 'active' : ''}`}>
-                        <button
-                          className="page-link"
-                          type="button"
-                          onClick={() => handlePageChange(p)}
-                        >
-                          {p}
-                        </button>
-                      </li>
-                    </React.Fragment>
-                  ))}
-                <li
-                  className={`page-item ${
-                    pagination.page >= pagination.totalPages ? 'disabled' : ''
-                  }`}
-                >
-                  <button
-                    className="page-link"
-                    type="button"
-                    onClick={() => handlePageChange(pagination.page + 1)}
-                    disabled={pagination.page >= pagination.totalPages}
-                  >
-                    Next
-                  </button>
-                </li>
-              </ul>
-
-              <button
-                id="getAdmitBtn"
-                type="button"
-                className="btn btn-primary text-white d-flex align-items-center gap-1"
-                disabled={selectedStudentIds.length === 0 || downloading}
-                onClick={handleDownloadBatchAdmitCards}
-              >
-                {downloading ? (
-                  <>
-                    <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                    Generating Admit Cards...
-                  </>
-                ) : (
-                  <>
-                    <i className="ti ti-printer me-1"></i>
-                    Print Selected Admit Cards {selectedStudentIds.length > 0 ? `(${selectedStudentIds.length})` : ''}
-                  </>
+            <Col xs={12} md="auto">
+              <Stack direction="horizontal" gap={2} className="flex-wrap justify-content-md-end">
+                {hasSearched && (
+                  <InputGroup size="sm" style={{ width: '240px' }}>
+                    <Form.Control
+                      type="search"
+                      placeholder="Search..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      onKeyDown={(e) =>
+                        e.key === 'Enter' && fetchStudentsData(1, pagination.limit, searchTerm)
+                      }
+                    />
+                    <Button
+                      variant="outline-secondary"
+                      type="button"
+                      onClick={() => fetchStudentsData(1, pagination.limit, searchTerm)}
+                      title="Search"
+                    >
+                      <i className="ti ti-search"></i>
+                    </Button>
+                  </InputGroup>
                 )}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+
+                <Button
+                  id="getAdmitBtn"
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  className="d-inline-flex align-items-center gap-1"
+                  disabled={selectedStudentIds.length === 0 || downloading}
+                  onClick={handleDownloadBatchAdmitCards}
+                >
+                  {downloading ? (
+                    <>
+                      <Spinner animation="border" size="sm" className="me-1" />
+                      Generating Admit Cards...
+                    </>
+                  ) : (
+                    <>
+                      <i className="ti ti-printer"></i>
+                      Print Selected Admit Cards
+                      {selectedStudentIds.length > 0 ? ` (${selectedStudentIds.length})` : ''}
+                    </>
+                  )}
+                </Button>
+              </Stack>
+            </Col>
+          </Row>
+        </Card.Header>
+
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th className="text-center" style={{ width: '50px' }}>
+                  <Form.Check
+                    type="checkbox"
+                    id="select-all"
+                    aria-label="Select all students"
+                    className="d-flex justify-content-center m-0"
+                    checked={isAllCurrentPageSelected}
+                    onChange={handleSelectAll}
+                  />
+                </th>
+                <th>Sl No.</th>
+                <th>Admission No.</th>
+                <th>Name</th>
+                <th>Phone</th>
+                <th>Email</th>
+                <th>Gender</th>
+                <th>Class</th>
+                <th>Section</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={10} className="text-center py-5 text-muted">
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                    <span>Loading students...</span>
+                  </td>
+                </tr>
+              ) : !hasSearched ? (
+                <tr>
+                  <td colSpan={10} className="text-center py-5 text-muted">
+                    Please select Academic Year, Exam, Class, and Section above, then click{' '}
+                    <strong>Show</strong>.
+                  </td>
+                </tr>
+              ) : students.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="text-center py-4">
+                    <NoData
+                      title="No Students Found"
+                      message="No students found matching the selected parameters."
+                      imageHeight={100}
+                      py={2}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                students.map((student, idx) => {
+                  const isChecked = selectedStudentIds.includes(student.id);
+                  return (
+                    <tr key={student.id} className={isChecked ? 'table-primary' : ''}>
+                      <td className="text-center">
+                        <Form.Check
+                          type="checkbox"
+                          aria-label={`Select ${student.first_name || 'student'}`}
+                          className="d-flex justify-content-center m-0"
+                          checked={isChecked}
+                          onChange={() => handleSelectStudent(student)}
+                        />
+                      </td>
+                      <td>{(pagination.page - 1) * pagination.limit + idx + 1}</td>
+                      <td className="fw-semibold">{student.admission_number || '-'}</td>
+                      <td>
+                        <div className="d-flex align-items-center gap-2">
+                          <Avatar
+                            src={student.picture}
+                            name={`${student.first_name || ''} ${student.last_name || ''}`}
+                            size={36}
+                            rounded={true}
+                          />
+                          <div>
+                            <div className="text-dark fw-semibold">
+                              {student.first_name} {student.last_name || ''}
+                            </div>
+                            <small className="text-muted">
+                              Roll No : {student.roll_number || 'N/A'}
+                            </small>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{student.primary_contact_number || student.phone || 'N/A'}</td>
+                      <td>{student.email_address || student.email || 'N/A'}</td>
+                      <td>{student.gender || 'N/A'}</td>
+                      <td>{student.class_name || getSelectedClassName()}</td>
+                      <td>{student.section_name || getSelectedSectionName()}</td>
+                      <td>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline-primary"
+                          className="d-inline-flex align-items-center gap-1"
+                          disabled={openingStudentId === student.id}
+                          onClick={() => handleOpenSingleAdmitCard(student)}
+                          title="View Admit Card"
+                        >
+                          {openingStudentId === student.id ? (
+                            <>
+                              <Spinner animation="border" size="sm" />
+                              Opening...
+                            </>
+                          ) : (
+                            <>
+                              <i className="ti ti-eye"></i>
+                              View Admit Card
+                            </>
+                          )}
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </Table>
+        </Card.Body>
+
+        {hasSearched && (
+          <TablePaginationFooter
+            page={pagination.page}
+            limit={pagination.limit}
+            total={pagination.total}
+            totalPages={pagination.totalPages}
+            onPageChange={handlePageChange}
+            onLimitChange={handleLimitChange}
+            pageSizeOptions={[10, 25, 50, 100]}
+            itemLabel="students"
+            loading={loading}
+          />
+        )}
+      </Card>
     </div>
   );
 };

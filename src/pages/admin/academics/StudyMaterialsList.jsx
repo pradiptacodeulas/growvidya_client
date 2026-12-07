@@ -2,6 +2,20 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { confirmAction } from '../../../utils/confirmModal';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import {
+  Badge,
+  Button,
+  ButtonGroup,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  ListGroup,
+  Modal,
+  Row,
+  Spinner,
+  Table,
+} from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import {
   fetchStudyMaterialsApi,
@@ -36,6 +50,8 @@ import {
 import { uploadFileApi } from '../../../api/upload.api';
 import { resolveImageUrl, getApiBaseUrl } from '../../../utils/url.util';
 import TableActionMenu from '../../../components/common/TableActionMenu';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
+import AppSelect from '../../../components/common/AppSelect';
 
 const formatFileSize = (bytes) => {
   const sz = Number(bytes) || 0;
@@ -309,15 +325,18 @@ const StudyMaterialsList = () => {
   // Dynamically load sections and subjects when filter class_id changes
   const [filterSections, setFilterSections] = useState([]);
   const [filterSubjects, setFilterSubjects] = useState([]);
+  const [filterCascadingLoading, setFilterCascadingLoading] = useState(false);
 
   useEffect(() => {
     if (!filters.class_id) {
       setFilterSections([]);
       setFilterSubjects([]);
+      setFilterCascadingLoading(false);
       return;
     }
     const loadDynamicClassMasters = async () => {
       try {
+        setFilterCascadingLoading(true);
         const fetchSections = isTeacher ? fetchTeacherSectionsApi : fetchSectionsApi;
         const fetchSubjects = isTeacher ? fetchTeacherSubjectsApi : fetchSubjectsApi;
         const [secRes, subRes] = await Promise.all([
@@ -330,6 +349,8 @@ const StudyMaterialsList = () => {
         setFilterSubjects(subList.filter((s) => s.status === undefined || s.status === null || Number(s.status) === 1));
       } catch (err) {
         console.error('Error loading filter sections/subjects:', err);
+      } finally {
+        setFilterCascadingLoading(false);
       }
     };
     loadDynamicClassMasters();
@@ -778,12 +799,108 @@ const StudyMaterialsList = () => {
     }
   };
 
+  const activeAcademicYearOptions = useMemo(
+    () =>
+      academicYears
+        .filter((ay) => ay.status === undefined || ay.status === null || Number(ay.status) === 1)
+        .map((ay) => ({
+          value: String(ay.id),
+          label: ay.academic_year || ay.year || `Year ${ay.id}`,
+        })),
+    [academicYears]
+  );
+
+  const allAcademicYearOptions = useMemo(
+    () =>
+      academicYears.map((ay) => ({
+        value: String(ay.id),
+        label: ay.academic_year || ay.year || `Year ${ay.id}`,
+      })),
+    [academicYears]
+  );
+
+  const activeMaterialTypeOptions = useMemo(
+    () =>
+      materialTypes
+        .filter((mt) => mt.status === undefined || mt.status === null || Number(mt.status) === 1)
+        .map((mt) => ({
+          value: String(mt.id),
+          label: mt.material_type_name || `Type ${mt.id}`,
+        })),
+    [materialTypes]
+  );
+
+  const allMaterialTypeOptions = useMemo(
+    () =>
+      materialTypes.map((mt) => ({
+        value: String(mt.id),
+        label: mt.material_type_name || `Type ${mt.id}`,
+      })),
+    [materialTypes]
+  );
+
+  const activeClassOptions = useMemo(
+    () =>
+      classes
+        .filter((cls) => cls.status === undefined || cls.status === null || Number(cls.status) === 1)
+        .map((cls) => ({
+          value: String(cls.id),
+          label: cls.class_name || `Class ${cls.id}`,
+        })),
+    [classes]
+  );
+
+  const allClassOptions = useMemo(
+    () =>
+      classes.map((cls) => ({
+        value: String(cls.id),
+        label: cls.class_name || `Class ${cls.id}`,
+      })),
+    [classes]
+  );
+
+  const filterSectionOptions = useMemo(
+    () =>
+      displayedSections.map((sec) => ({
+        value: String(sec.id),
+        label: sec.section_name || `Section ${sec.id}`,
+      })),
+    [displayedSections]
+  );
+
+  const filterSubjectOptions = useMemo(
+    () =>
+      displayedSubjects.map((sub) => ({
+        value: String(sub.id),
+        label: sub.subject_name || `Subject ${sub.id}`,
+      })),
+    [displayedSubjects]
+  );
+
+  const formSectionOptions = useMemo(
+    () =>
+      formSections.map((sec) => ({
+        value: String(sec.id),
+        label: sec.section_name || `Section ${sec.id}`,
+      })),
+    [formSections]
+  );
+
+  const formSubjectOptions = useMemo(
+    () =>
+      formSubjects.map((sub) => ({
+        value: String(sub.id),
+        label: sub.subject_name || `Subject ${sub.id}`,
+      })),
+    [formSubjects]
+  );
+
   return (
     <div className="content">
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
         <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Study Material List</h3>
+          <h3 className="mb-1 fw-bold">Study Material List</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -798,1089 +915,1078 @@ const StudyMaterialsList = () => {
           </nav>
         </div>
 
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap">
-          <div className="mb-2 me-2">
-            <button
-              type="button"
-              className="btn btn-outline-light bg-white d-flex align-items-center"
-              onClick={handleResetFilter}
-              title="Refresh / Reset"
-            >
-              <i className="ti ti-refresh text-dark"></i>
-            </button>
-          </div>
+        <div className="d-flex my-xl-auto align-items-center flex-wrap gap-2">
+          <Button
+            variant="outline-primary"
+            onClick={handleResetFilter}
+            disabled={loading}
+            title="Refresh / Reset"
+          >
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-1" />
+            ) : (
+              <i className="ti ti-refresh me-1"></i>
+            )}
+            Refresh
+          </Button>
 
-          <div className="mb-2 me-2">
-            <button
-              type="button"
-              className="btn btn-outline-light bg-white d-flex align-items-center"
-              onClick={() => setShowTypesModal(true)}
-            >
-              <i className="ti ti-category me-2"></i>Material Types
-            </button>
-          </div>
+          <Button
+            variant="outline-secondary"
+            className="d-flex align-items-center"
+            onClick={() => setShowTypesModal(true)}
+          >
+            <i className="ti ti-category me-2"></i>Material Types
+          </Button>
 
-          <div className="mb-2">
-            <Link
-              to={`${basePath}/academics/study-materials/add`}
-              className="btn btn-primary d-flex align-items-center"
-            >
-              <i className="ti ti-square-rounded-plus me-2"></i>Add Study Material
-            </Link>
-          </div>
+          <Link
+            to={`${basePath}/academics/study-materials/add`}
+            className="btn btn-primary d-flex align-items-center"
+          >
+            <i className="ti ti-square-rounded-plus me-2"></i>Add Study Material
+          </Link>
         </div>
       </div>
       {/* /Page Header */}
 
       {/* Filter Card */}
-      <div className="card shadow-sm border-0 mb-4">
-        <div
-          className="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-3 cursor-pointer"
+      <Card className="shadow-sm mb-4">
+        <Card.Header
+          className="bg-white d-flex align-items-center justify-content-between py-3"
+          style={{ cursor: 'pointer' }}
           onClick={() => setFilterCollapse(!filterCollapse)}
         >
           <div className="d-flex align-items-center gap-2">
-            <i className="ti ti-filter fs-18 text-primary"></i>
-            <h5 className="card-title mb-0 fs-16 fw-semibold">Filter Study Material</h5>
+            <i className="ti ti-filter fs-5 text-primary"></i>
+            <Card.Title as="h5" className="mb-0 fw-bold">
+              Filter Study Material
+            </Card.Title>
           </div>
-          <button
+          <Button
             type="button"
-            className="btn btn-sm btn-icon btn-light rounded-circle shadow-none"
+            variant="light"
+            size="sm"
+            className="border rounded-circle"
             aria-expanded={filterCollapse}
           >
             <i className={`ti ${filterCollapse ? 'ti-chevron-up' : 'ti-chevron-down'}`}></i>
-          </button>
-        </div>
+          </Button>
+        </Card.Header>
 
         {filterCollapse && (
-          <div className="card-body">
-            <form onSubmit={handleApplyFilter} id="filterForm">
-              <div className="row g-3">
-                <div className="col-md-3">
-                  <label className="form-label fw-medium text-dark">Academic Year</label>
-                  <select
-                    name="academic_year_id"
-                    className="form-select"
-                    value={filters.academic_year_id}
-                    onChange={handleFilterChange}
-                  >
-                    <option value="">All Academic Years</option>
-                    {academicYears
-                      .filter((ay) => ay.status === undefined || ay.status === null || Number(ay.status) === 1)
-                      .map((ay) => (
-                        <option key={ay.id} value={ay.id}>
-                          {ay.academic_year || ay.year}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-
-                <div className="col-md-3">
-                  <label className="form-label fw-medium text-dark">Material Type</label>
-                  <select
-                    name="material_type_id"
-                    className="form-select"
-                    value={filters.material_type_id}
-                    onChange={handleFilterChange}
-                  >
-                    <option value="">All Material Types</option>
-                    {materialTypes
-                      .filter((mt) => mt.status === undefined || mt.status === null || Number(mt.status) === 1)
-                      .map((mt) => (
-                        <option key={mt.id} value={mt.id}>
-                          {mt.material_type_name}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-
-                <div className="col-md-3">
-                  <label className="form-label fw-medium text-dark">Class</label>
-                  <select
-                    name="class_id"
-                    id="filter_class_id"
-                    className="form-select"
-                    value={filters.class_id}
-                    onChange={(e) => handleFilterClassChange(e.target.value)}
-                  >
-                    <option value="">All Classes</option>
-                    {classes
-                      .filter((cls) => cls.status === undefined || cls.status === null || Number(cls.status) === 1)
-                      .map((cls) => (
-                        <option key={cls.id} value={cls.id}>
-                          {cls.class_name}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-
-                <div className="col-md-3">
-                  <label className="form-label fw-medium text-dark">Section</label>
-                  <select
-                    name="section_id"
-                    id="filter_section_id"
-                    className="form-select"
-                    value={filters.section_id}
-                    onChange={handleFilterChange}
-                    disabled={!filters.class_id}
-                  >
-                    <option value="">
-                      {!filters.class_id ? 'Select Class First' : 'All Sections'}
-                    </option>
-                    {displayedSections.map((sec) => (
-                      <option key={sec.id} value={sec.id}>
-                        {sec.section_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="col-md-3">
-                  <label className="form-label fw-medium text-dark">Subject</label>
-                  <select
-                    name="subject_id"
-                    id="filter_subject_id"
-                    className="form-select"
-                    value={filters.subject_id}
-                    onChange={handleFilterChange}
-                    disabled={!filters.class_id}
-                  >
-                    <option value="">
-                      {!filters.class_id ? 'Select Class First' : 'All Subjects'}
-                    </option>
-                    {displayedSubjects.map((sub) => (
-                      <option key={sub.id} value={sub.id}>
-                        {sub.subject_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="col-md-3">
-                  <label className="form-label fw-medium text-dark">Status</label>
-                  <select
-                    name="status"
-                    className="form-select"
-                    value={filters.status}
-                    onChange={handleFilterChange}
-                  >
-                    <option value="">All Status</option>
-                    <option value="1">Active</option>
-                    <option value="2">Inactive</option>
-                  </select>
-                </div>
-
-                <div className="col-md-4">
-                  <label className="form-label fw-medium text-dark">Search Keyword</label>
-                  <div className="input-group">
-                    <span className="input-group-text bg-white">
-                      <i className="ti ti-search text-muted"></i>
-                    </span>
-                    <input
-                      type="text"
-                      name="search"
-                      className="form-control"
-                      placeholder="Search title, chapter, description..."
-                      value={filters.search}
-                      onChange={handleFilterChange}
+          <Card.Body>
+            <Form onSubmit={handleApplyFilter} id="filterForm">
+              <Row className="g-3">
+                <Col md={3}>
+                  <Form.Group controlId="filter_academic_year_id">
+                    <Form.Label className="fw-semibold">Academic Year</Form.Label>
+                    <AppSelect
+                      id="filter_academic_year_id"
+                      options={activeAcademicYearOptions}
+                      value={
+                        activeAcademicYearOptions.find(
+                          (opt) => String(opt.value) === String(filters.academic_year_id)
+                        ) || null
+                      }
+                      onChange={(opt) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          academic_year_id: opt?.value ?? '',
+                        }))
+                      }
+                      placeholder="All Academic Years"
+                      isClearable
                     />
-                  </div>
-                </div>
+                  </Form.Group>
+                </Col>
 
-                <div className="col-md-2 d-flex align-items-end gap-2">
-                  <button type="submit" className="btn btn-primary w-100 fw-medium">
+                <Col md={3}>
+                  <Form.Group controlId="filter_material_type_id">
+                    <Form.Label className="fw-semibold">Material Type</Form.Label>
+                    <AppSelect
+                      id="filter_material_type_id"
+                      options={activeMaterialTypeOptions}
+                      value={
+                        activeMaterialTypeOptions.find(
+                          (opt) => String(opt.value) === String(filters.material_type_id)
+                        ) || null
+                      }
+                      onChange={(opt) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          material_type_id: opt?.value ?? '',
+                        }))
+                      }
+                      placeholder="All Material Types"
+                      isClearable
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col md={3}>
+                  <Form.Group controlId="filter_class_id">
+                    <Form.Label className="fw-semibold">Class</Form.Label>
+                    <AppSelect
+                      id="filter_class_id"
+                      options={activeClassOptions}
+                      value={
+                        activeClassOptions.find(
+                          (opt) => String(opt.value) === String(filters.class_id)
+                        ) || null
+                      }
+                      onChange={(opt) => handleFilterClassChange(opt?.value ?? '')}
+                      placeholder="All Classes"
+                      isClearable
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col md={3}>
+                  <Form.Group controlId="filter_section_id">
+                    <Form.Label className="fw-semibold">Section</Form.Label>
+                    <AppSelect
+                      id="filter_section_id"
+                      options={filterSectionOptions}
+                      value={
+                        filterSectionOptions.find(
+                          (opt) => String(opt.value) === String(filters.section_id)
+                        ) || null
+                      }
+                      onChange={(opt) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          section_id: opt?.value ?? '',
+                        }))
+                      }
+                      placeholder={!filters.class_id ? 'Select Class First' : 'All Sections'}
+                      isDisabled={!filters.class_id}
+                      isLoading={filterCascadingLoading}
+                      isClearable
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col md={3}>
+                  <Form.Group controlId="filter_subject_id">
+                    <Form.Label className="fw-semibold">Subject</Form.Label>
+                    <AppSelect
+                      id="filter_subject_id"
+                      options={filterSubjectOptions}
+                      value={
+                        filterSubjectOptions.find(
+                          (opt) => String(opt.value) === String(filters.subject_id)
+                        ) || null
+                      }
+                      onChange={(opt) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          subject_id: opt?.value ?? '',
+                        }))
+                      }
+                      placeholder={!filters.class_id ? 'Select Class First' : 'All Subjects'}
+                      isDisabled={!filters.class_id}
+                      isLoading={filterCascadingLoading}
+                      isClearable
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col md={3}>
+                  <Form.Group controlId="filter_status">
+                    <Form.Label className="fw-semibold">Status</Form.Label>
+                    <Form.Select
+                      name="status"
+                      value={filters.status}
+                      onChange={handleFilterChange}
+                    >
+                      <option value="">All Status</option>
+                      <option value="1">Active</option>
+                      <option value="2">Inactive</option>
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+
+                <Col md={4}>
+                  <Form.Group controlId="filter_search">
+                    <Form.Label className="fw-semibold">Search Keyword</Form.Label>
+                    <InputGroup>
+                      <InputGroup.Text className="bg-white">
+                        <i className="ti ti-search text-muted"></i>
+                      </InputGroup.Text>
+                      <Form.Control
+                        type="text"
+                        name="search"
+                        placeholder="Search title, chapter, description..."
+                        value={filters.search}
+                        onChange={handleFilterChange}
+                      />
+                    </InputGroup>
+                  </Form.Group>
+                </Col>
+
+                <Col md={2} className="d-flex align-items-end gap-2">
+                  <Button type="submit" variant="primary" className="w-100 fw-medium">
                     <i className="ti ti-filter me-1"></i>Filter
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="btn btn-light border w-100 fw-medium"
+                    variant="outline-secondary"
+                    className="w-100 fw-medium"
                     onClick={handleResetFilter}
                   >
                     Reset
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
+                  </Button>
+                </Col>
+              </Row>
+            </Form>
+          </Card.Body>
         )}
-      </div>
+      </Card>
       {/* /Filter Card */}
 
       {/* Study Material List Table Card */}
-      <div className="card shadow-sm border-0">
-        <div className="card-header bg-transparent border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2 py-3">
-          <div className="d-flex align-items-center gap-3">
-            <h4 className="card-title mb-0 fs-18 fw-semibold">
+      <Card className="shadow-sm">
+        <Card.Header className="bg-white d-flex flex-wrap align-items-center justify-content-between gap-2 py-3">
+          <div className="d-flex align-items-center gap-3 flex-wrap">
+            <Card.Title as="h5" className="mb-0 fw-bold">
               {isTeacher && activeScope === 'my_uploads' ? 'My Uploaded Study Materials' : 'All Study Materials'}
-            </h4>
+            </Card.Title>
             {isTeacher && (
-              <div className="btn-group btn-group-sm" role="group" aria-label="Scope filter">
-                <button
-                  type="button"
-                  className={`btn ${activeScope === 'all' ? 'btn-primary active' : 'btn-outline-primary'}`}
+              <ButtonGroup size="sm" aria-label="Scope filter">
+                <Button
+                  variant={activeScope === 'all' ? 'primary' : 'outline-primary'}
                   onClick={() => handleScopeChange('all')}
                 >
                   <i className="ti ti-files me-1"></i>All Materials
-                </button>
-                <button
-                  type="button"
-                  className={`btn ${activeScope === 'my_uploads' ? 'btn-primary active' : 'btn-outline-primary'}`}
+                </Button>
+                <Button
+                  variant={activeScope === 'my_uploads' ? 'primary' : 'outline-primary'}
                   onClick={() => handleScopeChange('my_uploads')}
                 >
                   <i className="ti ti-upload me-1"></i>My Uploads
-                </button>
-              </div>
+                </Button>
+              </ButtonGroup>
             )}
           </div>
-          <span className="badge bg-primary-subtle text-primary px-3 py-2 fs-12 rounded-pill fw-semibold">
-            Total: {totalRecords} Records
-          </span>
-        </div>
-
-        <div className="card-body p-0">
-          <div className="p-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-3">
-            <div className="d-flex align-items-center gap-2">
-              <label className="text-muted small mb-0">Row Per Page</label>
-              <select
-                className="form-select form-select-sm"
-                style={{ width: '80px' }}
-                value={perPage}
-                onChange={(e) => handlePerPageChange(Number(e.target.value))}
-              >
-                <option value={10}>10</option>
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-              </select>
-              <span className="text-muted small">Entries</span>
-            </div>
-
-            <div style={{ maxWidth: '280px', width: '100%' }}>
-              <div className="input-group input-group-sm">
-                <span className="input-group-text bg-white">
-                  <i className="ti ti-search text-muted"></i>
-                </span>
-                <input
-                  type="search"
-                  className="form-control"
-                  placeholder="Quick Search table..."
-                  value={tableSearch}
-                  onChange={handleTableSearchChange}
-                />
-              </div>
-            </div>
+          <div className="d-flex align-items-center gap-2 flex-wrap">
+            <InputGroup style={{ minWidth: '220px', maxWidth: '280px' }}>
+              <InputGroup.Text>
+                <i className="ti ti-search"></i>
+              </InputGroup.Text>
+              <Form.Control
+                type="search"
+                placeholder="Quick Search table..."
+                value={tableSearch}
+                onChange={handleTableSearchChange}
+              />
+            </InputGroup>
+            <Badge
+              bg="primary-subtle"
+              text="primary-emphasis"
+              pill
+              className="border border-primary-subtle px-3 py-2 fw-semibold"
+            >
+              Total: {totalRecords} Records
+            </Badge>
           </div>
+        </Card.Header>
 
-          <div className="table-responsive">
-            <table className="table table-hover align-middle mb-0 datatable-responsive">
-              <thead className="table-light">
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th style={{ width: '40px' }} className="text-center">
+                  <Form.Check
+                    type="checkbox"
+                    aria-label="Select All"
+                    className="mb-0 d-inline-block"
+                    checked={materials.length > 0 && selectedIds.length === materials.length}
+                    onChange={handleSelectAll}
+                  />
+                </th>
+                <th>Title &amp; Topic</th>
+                <th className="text-center">Type</th>
+                <th className="text-center">Subject</th>
+                <th className="text-center">Class / Section</th>
+                {!isTeacher && <th className="text-center">Campus / Branch</th>}
+                <th className="text-center">Uploaded By</th>
+                <th className="text-center">Attachment</th>
+                <th className="text-center" style={{ width: '100px' }}>
+                  Status
+                </th>
+                <th className="text-center" style={{ width: '100px' }}>
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
                 <tr>
-                  <th style={{ width: '40px' }} className="text-center">
-                    <div className="form-check">
-                      <input
-                        className="form-check-input"
-                        type="checkbox"
-                        checked={materials.length > 0 && selectedIds.length === materials.length}
-                        onChange={handleSelectAll}
-                      />
-                    </div>
-                  </th>
-                  <th>Title &amp; Topic</th>
-                  <th className="text-center">Type</th>
-                  <th className="text-center">Subject</th>
-                  <th className="text-center">Class / Section</th>
-                  {!isTeacher && <th className="text-center">Campus / Branch</th>}
-                  <th className="text-center">Uploaded By</th>
-                  <th className="text-center">Attachment</th>
-                  <th className="text-center" style={{ width: '100px' }}>
-                    Status
-                  </th>
-                  <th className="text-center" style={{ width: '80px' }}>
-                    Action
-                  </th>
+                  <td colSpan={!isTeacher ? 10 : 9} className="text-center py-5 text-muted">
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                    Loading study materials...
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={!isTeacher ? 10 : 9} className="text-center py-5">
-                      <div className="spinner-border text-primary" role="status">
-                        <span className="visually-hidden">Loading...</span>
-                      </div>
-                      <p className="mt-2 text-muted fs-13">Loading study materials...</p>
-                    </td>
-                  </tr>
-                ) : materials.length === 0 ? (
-                  <tr>
-                    <td colSpan={!isTeacher ? 10 : 9} className="text-center py-5 text-muted">
-                      <i className="ti ti-folder-off fs-36 mb-2 d-block text-secondary opacity-50"></i>
-                      <div className="fw-semibold">No study materials found</div>
-                      <div className="text-xs">
-                        {isTeacher && activeScope === 'my_uploads'
-                          ? 'You have not uploaded any study materials yet.'
-                          : 'Try modifying your filter options or add a new study material.'}
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  materials.map((material) => {
-                    const ext = (material.attachment_extension || '').toLowerCase();
-                    let iconClass = 'ti-file-text text-secondary';
-                    if (['pdf'].includes(ext)) iconClass = 'ti-file-type-pdf text-danger';
-                    else if (['doc', 'docx'].includes(ext)) iconClass = 'ti-file-type-docx text-primary';
-                    else if (['ppt', 'pptx'].includes(ext)) iconClass = 'ti-file-type-ppt text-warning';
-                    else if (['zip', 'rar'].includes(ext)) iconClass = 'ti-file-zip text-success';
-                    else if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) iconClass = 'ti-photo text-info';
+              ) : materials.length === 0 ? (
+                <tr>
+                  <td colSpan={!isTeacher ? 10 : 9} className="text-center py-5 text-muted">
+                    <i className="ti ti-folder-off fs-1 mb-2 d-block text-secondary opacity-50"></i>
+                    <div className="fw-semibold">No study materials found</div>
+                    <div className="small">
+                      {isTeacher && activeScope === 'my_uploads'
+                        ? 'You have not uploaded any study materials yet.'
+                        : 'Try modifying your filter options or add a new study material.'}
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                materials.map((material) => {
+                  const ext = (material.attachment_extension || '').toLowerCase();
+                  let iconClass = 'ti-file-text text-secondary';
+                  if (['pdf'].includes(ext)) iconClass = 'ti-file-type-pdf text-danger';
+                  else if (['doc', 'docx'].includes(ext)) iconClass = 'ti-file-type-docx text-primary';
+                  else if (['ppt', 'pptx'].includes(ext)) iconClass = 'ti-file-type-ppt text-warning';
+                  else if (['zip', 'rar'].includes(ext)) iconClass = 'ti-file-zip text-success';
+                  else if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) iconClass = 'ti-photo text-info';
 
-                    const isMyUpload =
-                      isTeacher &&
-                      material.uploader_type === 'teacher' &&
-                      Number(material.uploaded_by) === Number(currentTeacherId);
-                    const canManage = !isTeacher || isMyUpload;
+                  const isMyUpload =
+                    isTeacher &&
+                    material.uploader_type === 'teacher' &&
+                    Number(material.uploaded_by) === Number(currentTeacherId);
+                  const canManage = !isTeacher || isMyUpload;
 
-                    return (
-                      <tr key={material.id}>
-                        <td className="text-center">
-                          <div className="form-check">
-                            <input
-                              className="form-check-input"
-                              type="checkbox"
-                              checked={selectedIds.includes(material.id)}
-                              onChange={() => handleSelectItem(material.id)}
-                              value={material.id}
-                            />
+                  return (
+                    <tr key={material.id}>
+                      <td className="text-center">
+                        <Form.Check
+                          type="checkbox"
+                          className="mb-0 d-inline-block"
+                          checked={selectedIds.includes(material.id)}
+                          onChange={() => handleSelectItem(material.id)}
+                          value={material.id}
+                        />
+                      </td>
+                      <td className="text-start">
+                        <div className="fw-bold text-dark mb-1">{material.title}</div>
+                        {material.chapter && (
+                          <div className="small text-primary mb-1">
+                            <i className="ti ti-bookmark me-1"></i>Topic: {material.chapter}
                           </div>
-                        </td>
-                        <td className="text-start">
-                          <div className="fw-bold text-dark mb-1 fs-14">{material.title}</div>
-                          {material.chapter && (
-                            <div className="text-xs text-primary mb-1">
-                              <i className="ti ti-bookmark me-1"></i>Topic: {material.chapter}
-                            </div>
-                          )}
-                        </td>
-                        <td className="text-center">
-                          <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 radius-4 fw-medium text-xs">
-                            {material.material_type_name || '-'}
-                          </span>
-                        </td>
-                        <td className="text-center fw-medium text-dark">
-                          {material.subject_name || '-'}
-                        </td>
-                        <td className="text-center">
-                          <span className="badge bg-light text-dark border px-2 py-1 text-xs">
-                            {material.class_name || '-'}
-                            {material.section_name ? ` (${material.section_name})` : ''}
-                          </span>
-                        </td>
-                        {!isTeacher && (
-                          <td className="text-center">
-                            {material.branch_name ? (
-                              <span className="badge bg-light text-primary border border-primary-subtle px-2 py-1 text-xs">
-                                <i className="ti ti-building-community me-1"></i>
-                                {material.branch_name}
-                              </span>
-                            ) : (
-                              <span className="text-muted text-xs">-</span>
-                            )}
-                          </td>
                         )}
-                        <td className="text-center text-xs">
-                          <div className="fw-medium text-dark">
-                            {isMyUpload ? 'You' : material.uploaded_by_name || '-'}
-                          </div>
-                          {material.uploader_type ? (
-                            <span
-                              className={`badge px-2 py-0-5 text-xxs mt-1 ${
-                                isMyUpload
-                                  ? 'bg-success-subtle text-success border border-success-subtle'
-                                  : 'bg-secondary-subtle text-secondary'
-                              }`}
-                            >
-                              {isMyUpload
-                                ? 'My Upload'
-                                : material.uploader_type === 'teacher'
-                                ? 'Teacher'
-                                : material.uploader_type === 'super_admin'
-                                ? 'Super Admin'
-                                : 'Admin'}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="text-center">
-                          {material.attachment ? (
-                            <div>
-                              <div
-                                className="text-xs text-start mb-1 text-truncate mx-auto"
-                                style={{ maxWidth: '150px' }}
-                                title={material.attachment_original_name || 'Attachment'}
-                              >
-                                <i className={`ti ${iconClass} fs-16 me-1`}></i>
-                                {material.attachment_original_name || 'Attachment'}
-                              </div>
-                              {material.attachment_size ? (
-                                <div className="text-xxs text-muted mb-2">
-                                  Size: {formatFileSize(material.attachment_size)}
-                                </div>
-                              ) : null}
-                              <button
-                                type="button"
-                                onClick={(e) => handleDownloadAttachment(e, material)}
-                                className="btn btn-xs btn-primary px-2 py-1 d-inline-flex align-items-center gap-1 border-0"
-                              >
-                                <i className="ti ti-download fs-12"></i> Download
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="text-muted text-xs">No attachment</span>
-                          )}
-                        </td>
-                        <td className="text-center">
-                          {canManage ? (
-                            <button
-                              type="button"
-                              onClick={() => handleToggleStatus(material.id, material.status, material)}
-                              className="btn btn-link p-0 text-decoration-none border-0"
-                              title="Click to toggle status"
-                            >
-                              {Number(material.status) === 1 ? (
-                                <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 radius-4 fw-medium text-xs">
-                                  <i className="ti ti-circle-check me-1"></i>Active
-                                </span>
-                              ) : (
-                                <span className="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 radius-4 fw-medium text-xs">
-                                  <i className="ti ti-circle-x me-1"></i>Inactive
-                                </span>
-                              )}
-                            </button>
-                          ) : (
-                            <span
-                              className={`badge px-2 py-1 radius-4 fw-medium text-xs ${
-                                Number(material.status) === 1
-                                  ? 'bg-success-subtle text-success border border-success-subtle'
-                                  : 'bg-danger-subtle text-danger border border-danger-subtle'
-                              }`}
-                              title="Read-only (Uploaded by Admin/Other Teacher)"
-                            >
-                              {Number(material.status) === 1 ? (
-                                <>
-                                  <i className="ti ti-circle-check me-1"></i>Active
-                                </>
-                              ) : (
-                                <>
-                                  <i className="ti ti-circle-x me-1"></i>Inactive
-                                </>
-                              )}
-                            </span>
-                          )}
-                        </td>
-                        <td
-                          className="text-center position-relative text-nowrap"
-                          style={{ width: '80px', minWidth: '80px', whiteSpace: 'nowrap' }}
+                      </td>
+                      <td className="text-center">
+                        <Badge
+                          bg="primary-subtle"
+                          text="primary-emphasis"
+                          className="border border-primary-subtle px-2 py-1 fw-medium"
                         >
-                          <TableActionMenu
-                            items={[
-                              {
-                                label: 'View Details',
-                                icon: 'ti ti-eye text-info',
-                                to: `${basePath}/academics/study-materials/view/${material.id}`,
-                              },
-                              ...(material.attachment
-                                ? [
-                                    {
-                                      label: 'Download File',
-                                      icon: 'ti ti-download text-primary',
-                                      onClick: (e) => handleDownloadAttachment(e, material),
-                                    },
-                                  ]
-                                : []),
-                              ...(canManage
-                                ? [
-                                    {
-                                      label: 'Edit Material',
-                                      icon: 'ti ti-edit text-warning',
-                                      to: `${basePath}/academics/study-materials/edit/${material.id}`,
-                                    },
-                                    {
-                                      label: 'Delete Material',
-                                      icon: 'ti ti-trash',
-                                      variant: 'danger',
-                                      onClick: () => handleDeleteClick(material),
-                                    },
-                                  ]
-                                : []),
-                            ]}
-                          />
+                          {material.material_type_name || '-'}
+                        </Badge>
+                      </td>
+                      <td className="text-center fw-medium text-dark">
+                        {material.subject_name || '-'}
+                      </td>
+                      <td className="text-center">
+                        <Badge bg="light" text="dark" className="border px-2 py-1">
+                          {material.class_name || '-'}
+                          {material.section_name ? ` (${material.section_name})` : ''}
+                        </Badge>
+                      </td>
+                      {!isTeacher && (
+                        <td className="text-center">
+                          {material.branch_name ? (
+                            <Badge bg="light" text="primary" className="border border-primary-subtle px-2 py-1">
+                              <i className="ti ti-building-community me-1"></i>
+                              {material.branch_name}
+                            </Badge>
+                          ) : (
+                            <span className="text-muted small">-</span>
+                          )}
                         </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                      )}
+                      <td className="text-center small">
+                        <div className="fw-medium text-dark">
+                          {isMyUpload ? 'You' : material.uploaded_by_name || '-'}
+                        </div>
+                        {material.uploader_type ? (
+                          <Badge
+                            bg={isMyUpload ? 'success-subtle' : 'secondary-subtle'}
+                            text={isMyUpload ? 'success-emphasis' : 'secondary-emphasis'}
+                            className={`mt-1 border ${
+                              isMyUpload ? 'border-success-subtle' : 'border-secondary-subtle'
+                            }`}
+                          >
+                            {isMyUpload
+                              ? 'My Upload'
+                              : material.uploader_type === 'teacher'
+                              ? 'Teacher'
+                              : material.uploader_type === 'super_admin'
+                              ? 'Super Admin'
+                              : 'Admin'}
+                          </Badge>
+                        ) : null}
+                      </td>
+                      <td className="text-center">
+                        {material.attachment ? (
+                          <div>
+                            <div
+                              className="small text-start mb-1 text-truncate mx-auto"
+                              style={{ maxWidth: '150px' }}
+                              title={material.attachment_original_name || 'Attachment'}
+                            >
+                              <i className={`ti ${iconClass} me-1`}></i>
+                              {material.attachment_original_name || 'Attachment'}
+                            </div>
+                            {material.attachment_size ? (
+                              <div className="small text-muted mb-2">
+                                Size: {formatFileSize(material.attachment_size)}
+                              </div>
+                            ) : null}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="primary"
+                              onClick={(e) => handleDownloadAttachment(e, material)}
+                              className="d-inline-flex align-items-center gap-1"
+                            >
+                              <i className="ti ti-download"></i> Download
+                            </Button>
+                          </div>
+                        ) : (
+                          <span className="text-muted small">No attachment</span>
+                        )}
+                      </td>
+                      <td className="text-center">
+                        {canManage ? (
+                          <Button
+                            type="button"
+                            variant="link"
+                            onClick={() => handleToggleStatus(material.id, material.status, material)}
+                            className="p-0 text-decoration-none border-0"
+                            title="Click to toggle status"
+                          >
+                            {Number(material.status) === 1 ? (
+                              <Badge
+                                bg="success-subtle"
+                                text="success-emphasis"
+                                className="border border-success-subtle px-2 py-1 fw-medium"
+                              >
+                                <i className="ti ti-circle-check me-1"></i>Active
+                              </Badge>
+                            ) : (
+                              <Badge
+                                bg="danger-subtle"
+                                text="danger-emphasis"
+                                className="border border-danger-subtle px-2 py-1 fw-medium"
+                              >
+                                <i className="ti ti-circle-x me-1"></i>Inactive
+                              </Badge>
+                            )}
+                          </Button>
+                        ) : (
+                          <Badge
+                            bg={Number(material.status) === 1 ? 'success-subtle' : 'danger-subtle'}
+                            text={Number(material.status) === 1 ? 'success-emphasis' : 'danger-emphasis'}
+                            className={`border px-2 py-1 fw-medium ${
+                              Number(material.status) === 1
+                                ? 'border-success-subtle'
+                                : 'border-danger-subtle'
+                            }`}
+                            title="Read-only (Uploaded by Admin/Other Teacher)"
+                          >
+                            {Number(material.status) === 1 ? (
+                              <>
+                                <i className="ti ti-circle-check me-1"></i>Active
+                              </>
+                            ) : (
+                              <>
+                                <i className="ti ti-circle-x me-1"></i>Inactive
+                              </>
+                            )}
+                          </Badge>
+                        )}
+                      </td>
+                      <td
+                        className="text-center position-relative text-nowrap"
+                        style={{ width: '100px', minWidth: '100px', whiteSpace: 'nowrap' }}
+                      >
+                        <TableActionMenu
+                          items={[
+                            {
+                              label: 'View Details',
+                              icon: 'ti ti-eye',
+                              to: `${basePath}/academics/study-materials/view/${material.id}`,
+                            },
+                            ...(material.attachment
+                              ? [
+                                  {
+                                    label: 'Download File',
+                                    icon: 'ti ti-download',
+                                    onClick: (e) => handleDownloadAttachment(e, material),
+                                  },
+                                ]
+                              : []),
+                            ...(canManage
+                              ? [
+                                  {
+                                    label: 'Edit Material',
+                                    icon: 'ti ti-edit',
+                                    to: `${basePath}/academics/study-materials/edit/${material.id}`,
+                                  },
+                                  {
+                                    label: 'Delete Material',
+                                    icon: 'ti ti-trash',
+                                    variant: 'danger',
+                                    onClick: () => handleDeleteClick(material),
+                                  },
+                                ]
+                              : []),
+                          ]}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </Table>
+        </Card.Body>
 
-          {/* Pagination Strip */}
-          <div className="p-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <div className="text-muted small">
-              Showing{' '}
-              <strong>
-                {totalRecords > 0 ? (currentPage - 1) * perPage + 1 : 0}
-              </strong>{' '}
-              to{' '}
-              <strong>
-                {Math.min(currentPage * perPage, totalRecords)}
-              </strong>{' '}
-              of <strong>{totalRecords}</strong> entries
-            </div>
-
-            <nav>
-              <ul className="pagination pagination-sm mb-0">
-                <li className={`page-item ${currentPage === 1 ? 'disabled' : ''}`}>
-                  <button
-                    className="page-link"
-                    type="button"
-                    onClick={() => handlePageChange(currentPage - 1)}
-                    disabled={currentPage === 1}
-                  >
-                    Prev
-                  </button>
-                </li>
-                {Array.from({ length: totalPages }, (_, idx) => (
-                  <li
-                    key={idx + 1}
-                    className={`page-item ${currentPage === idx + 1 ? 'active' : ''}`}
-                  >
-                    <button
-                      className="page-link"
-                      type="button"
-                      onClick={() => handlePageChange(idx + 1)}
-                    >
-                      {idx + 1}
-                    </button>
-                  </li>
-                ))}
-                <li className={`page-item ${currentPage === totalPages || totalPages === 0 ? 'disabled' : ''}`}>
-                  <button
-                    className="page-link"
-                    type="button"
-                    onClick={() => handlePageChange(currentPage + 1)}
-                    disabled={currentPage === totalPages || totalPages === 0}
-                  >
-                    Next
-                  </button>
-                </li>
-              </ul>
-            </nav>
-          </div>
-        </div>
-      </div>
+        <TablePaginationFooter
+          page={currentPage}
+          limit={perPage}
+          total={totalRecords}
+          totalPages={totalPages}
+          onPageChange={handlePageChange}
+          onLimitChange={handlePerPageChange}
+          itemLabel="entries"
+          loading={loading}
+        />
+      </Card>
       {/* /Study Material List Table Card */}
 
       {/* View Material Modal */}
-      {viewMaterial && (
-        <div className="modal show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.6)', zIndex: 1050 }}>
-          <div className="modal-dialog modal-lg modal-dialog-centered">
-            <div className="modal-content border-0 shadow-lg">
-              <div className="modal-header bg-dark text-white py-3">
-                <div>
-                  <h5 className="modal-title text-white fw-bold">
-                    <i className="ti ti-file-text me-2 text-warning"></i>
-                    {viewMaterial.title}
-                  </h5>
-                  <p className="text-white-50 small mb-0">
-                    Type: {viewMaterial.material_type_name} | Subject: {viewMaterial.subject_name}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="btn-close btn-close-white"
-                  onClick={() => setViewMaterial(null)}
-                ></button>
-              </div>
-              <div className="modal-body p-4 bg-light">
-                <div className="card shadow-sm border-0 mb-3 bg-white">
-                  <div className="card-body p-3">
-                    <div className="row g-3">
-                      <div className="col-md-6">
-                        <span className="text-muted small d-block">Class & Section</span>
-                        <strong className="text-dark fs-14">
-                          Class {viewMaterial.class_name}
-                          {viewMaterial.section_name ? ` (${viewMaterial.section_name})` : ''}
-                        </strong>
-                      </div>
-                      <div className="col-md-6">
-                        <span className="text-muted small d-block">Topic / Chapter</span>
-                        <strong className="text-dark fs-14">
-                          {viewMaterial.chapter || 'N/A'}
-                        </strong>
-                      </div>
-                      {viewMaterial.branch_name && (
-                        <div className="col-md-6">
-                          <span className="text-muted small d-block">Campus / Branch</span>
-                          <strong className="text-dark fs-14">
-                            <i className="ti ti-building-community me-1 text-primary"></i>
-                            {viewMaterial.branch_name}
-                          </strong>
-                        </div>
-                      )}
-                      <div className="col-md-6">
-                        <span className="text-muted small d-block">Uploaded By</span>
-                        <strong className="text-dark fs-14">
-                          {viewMaterial.uploaded_by_name || '-'}
-                          {viewMaterial.uploader_type
-                            ? ` (${
-                                viewMaterial.uploader_type === 'teacher'
-                                  ? 'Teacher'
-                                  : viewMaterial.uploader_type === 'super_admin'
-                                  ? 'Super Admin'
-                                  : 'Admin'
-                              })`
-                            : ''}
-                        </strong>
-                      </div>
-                      <div className="col-md-6">
-                        <span className="text-muted small d-block">Status</span>
-                        {Number(viewMaterial.status) === 1 ? (
-                          <span className="badge bg-success text-white">Active</span>
-                        ) : (
-                          <span className="badge bg-danger text-white">Inactive</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {viewMaterial.description && (
-                  <div className="card shadow-sm border-0 mb-3 bg-white">
-                    <div className="card-header bg-white py-2 border-bottom">
-                      <h6 className="mb-0 fw-bold text-dark">Description</h6>
-                    </div>
-                    <div className="card-body p-3">
-                      <p className="mb-0 text-muted">{viewMaterial.description}</p>
-                    </div>
-                  </div>
-                )}
-
-                {viewMaterial.attachment && (
-                  <div className="card shadow-sm border-0 bg-white">
-                    <div className="card-header bg-white py-2 border-bottom">
-                      <h6 className="mb-0 fw-bold text-dark">Attached Document</h6>
-                    </div>
-                    <div className="card-body p-3 d-flex align-items-center justify-content-between">
-                      <div className="d-flex align-items-center gap-2">
-                        <i className="ti ti-file-type-pdf text-danger fs-32"></i>
-                        <div>
-                          <strong className="d-block text-dark">
-                            {viewMaterial.attachment_original_name || 'document.pdf'}
-                          </strong>
-                          {viewMaterial.attachment_size ? (
-                            <span className="text-muted small">
-                              Size: {formatFileSize(viewMaterial.attachment_size)}
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={(e) => handleDownloadAttachment(e, viewMaterial)}
-                        className="btn btn-primary btn-sm d-flex align-items-center border-0"
-                      >
-                        <i className="ti ti-download me-1"></i> Download File
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div className="modal-footer bg-white py-2">
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm px-4"
-                  onClick={() => setViewMaterial(null)}
-                >
-                  Close
-                </button>
-              </div>
-            </div>
+      <Modal
+        show={Boolean(viewMaterial)}
+        onHide={() => setViewMaterial(null)}
+        size="lg"
+        centered
+      >
+        <Modal.Header closeButton closeVariant="white" className="bg-dark text-white py-3">
+          <div>
+            <Modal.Title as="h5" className="text-white fw-bold">
+              <i className="ti ti-file-text me-2 text-warning"></i>
+              {viewMaterial?.title}
+            </Modal.Title>
+            <p className="text-white-50 small mb-0">
+              Type: {viewMaterial?.material_type_name} | Subject: {viewMaterial?.subject_name}
+            </p>
           </div>
-        </div>
-      )}
+        </Modal.Header>
+        <Modal.Body className="p-4 bg-light">
+          {viewMaterial && (
+            <>
+              <Card className="shadow-sm mb-3 bg-white">
+                <Card.Body className="p-3">
+                  <Row className="g-3">
+                    <Col md={6}>
+                      <span className="text-muted small d-block">Class &amp; Section</span>
+                      <strong className="text-dark">
+                        Class {viewMaterial.class_name}
+                        {viewMaterial.section_name ? ` (${viewMaterial.section_name})` : ''}
+                      </strong>
+                    </Col>
+                    <Col md={6}>
+                      <span className="text-muted small d-block">Topic / Chapter</span>
+                      <strong className="text-dark">
+                        {viewMaterial.chapter || 'N/A'}
+                      </strong>
+                    </Col>
+                    {viewMaterial.branch_name && (
+                      <Col md={6}>
+                        <span className="text-muted small d-block">Campus / Branch</span>
+                        <strong className="text-dark">
+                          <i className="ti ti-building-community me-1 text-primary"></i>
+                          {viewMaterial.branch_name}
+                        </strong>
+                      </Col>
+                    )}
+                    <Col md={6}>
+                      <span className="text-muted small d-block">Uploaded By</span>
+                      <strong className="text-dark">
+                        {viewMaterial.uploaded_by_name || '-'}
+                        {viewMaterial.uploader_type
+                          ? ` (${
+                              viewMaterial.uploader_type === 'teacher'
+                                ? 'Teacher'
+                                : viewMaterial.uploader_type === 'super_admin'
+                                ? 'Super Admin'
+                                : 'Admin'
+                            })`
+                          : ''}
+                      </strong>
+                    </Col>
+                    <Col md={6}>
+                      <span className="text-muted small d-block">Status</span>
+                      {Number(viewMaterial.status) === 1 ? (
+                        <Badge bg="success">Active</Badge>
+                      ) : (
+                        <Badge bg="danger">Inactive</Badge>
+                      )}
+                    </Col>
+                  </Row>
+                </Card.Body>
+              </Card>
+
+              {viewMaterial.description && (
+                <Card className="shadow-sm mb-3 bg-white">
+                  <Card.Header className="bg-white py-2">
+                    <h6 className="mb-0 fw-bold text-dark">Description</h6>
+                  </Card.Header>
+                  <Card.Body className="p-3">
+                    <p className="mb-0 text-muted">{viewMaterial.description}</p>
+                  </Card.Body>
+                </Card>
+              )}
+
+              {viewMaterial.attachment && (
+                <Card className="shadow-sm bg-white">
+                  <Card.Header className="bg-white py-2">
+                    <h6 className="mb-0 fw-bold text-dark">Attached Document</h6>
+                  </Card.Header>
+                  <Card.Body className="p-3 d-flex align-items-center justify-content-between">
+                    <div className="d-flex align-items-center gap-2">
+                      <i className="ti ti-file-type-pdf text-danger fs-2"></i>
+                      <div>
+                        <strong className="d-block text-dark">
+                          {viewMaterial.attachment_original_name || 'document.pdf'}
+                        </strong>
+                        {viewMaterial.attachment_size ? (
+                          <span className="text-muted small">
+                            Size: {formatFileSize(viewMaterial.attachment_size)}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={(e) => handleDownloadAttachment(e, viewMaterial)}
+                      className="d-flex align-items-center"
+                    >
+                      <i className="ti ti-download me-1"></i> Download File
+                    </Button>
+                  </Card.Body>
+                </Card>
+              )}
+            </>
+          )}
+        </Modal.Body>
+        <Modal.Footer className="bg-white py-2">
+          <Button variant="outline-secondary" size="sm" onClick={() => setViewMaterial(null)}>
+            Close
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       {/* Add / Edit Material Modal */}
-      {showAddEditModal && (
-        <div className="modal show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.6)', zIndex: 1050 }}>
-          <div className="modal-dialog modal-lg modal-dialog-centered">
-            <div className="modal-content border-0 shadow-lg">
-              <div className="modal-header py-3 px-4 border-bottom">
-                <h5 className="modal-title text-dark fw-bold">
-                  <i className="ti ti-square-rounded-plus me-2 text-primary"></i>
-                  {editingMaterial ? 'Edit Study Material' : 'Add Study Material'}
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setShowAddEditModal(false)}
-                ></button>
-              </div>
-              <form onSubmit={handleModalSubmit}>
-                <div className="modal-body p-4">
-                  <div className="row g-3">
-                    <div className="col-md-12">
-                      <label className="form-label fw-semibold">
-                        Material Title <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="e.g. Mathematics (Volume 1) | competency‐based"
-                        value={formData.title}
-                        onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                        required
-                      />
-                    </div>
+      <Modal
+        show={showAddEditModal}
+        onHide={() => !submitting && setShowAddEditModal(false)}
+        size="lg"
+        centered
+      >
+        <Modal.Header closeButton={!submitting}>
+          <Modal.Title as="h5" className="fw-bold">
+            <i className="ti ti-square-rounded-plus me-2 text-primary"></i>
+            {editingMaterial ? 'Edit Study Material' : 'Add Study Material'}
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleModalSubmit}>
+          <Modal.Body className="p-4">
+            <Row className="g-3">
+              <Col xs={12}>
+                <Form.Group controlId="modal_title">
+                  <Form.Label className="fw-semibold">
+                    Material Title <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="e.g. Mathematics (Volume 1) | competency‐based"
+                    value={formData.title}
+                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                    required
+                  />
+                </Form.Group>
+              </Col>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Academic Year</label>
-                      <select
-                        className="form-select"
-                        value={formData.academic_year_id}
-                        onChange={(e) => setFormData({ ...formData, academic_year_id: e.target.value })}
-                      >
-                        <option value="">-- Select Academic Year --</option>
-                        {academicYears.map((ay) => (
-                          <option key={ay.id} value={ay.id}>
-                            {ay.academic_year || ay.year}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+              <Col md={6}>
+                <Form.Group controlId="modal_academic_year_id">
+                  <Form.Label className="fw-semibold">Academic Year</Form.Label>
+                  <AppSelect
+                    id="modal_academic_year_id"
+                    options={allAcademicYearOptions}
+                    value={
+                      allAcademicYearOptions.find(
+                        (opt) => String(opt.value) === String(formData.academic_year_id)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        academic_year_id: opt?.value ?? '',
+                      }))
+                    }
+                    placeholder="Select Academic Year"
+                    isDisabled={submitting}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">
-                        Material Type <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        value={formData.material_type_id}
-                        onChange={(e) => setFormData({ ...formData, material_type_id: e.target.value })}
-                        required
-                      >
-                        {materialTypes.map((mt) => (
-                          <option key={mt.id} value={mt.id}>
-                            {mt.material_type_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+              <Col md={6}>
+                <Form.Group controlId="modal_material_type_id">
+                  <Form.Label className="fw-semibold">
+                    Material Type <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="modal_material_type_id"
+                    options={allMaterialTypeOptions}
+                    value={
+                      allMaterialTypeOptions.find(
+                        (opt) => String(opt.value) === String(formData.material_type_id)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        material_type_id: opt?.value ?? '',
+                      }))
+                    }
+                    placeholder="Select Material Type"
+                    isDisabled={submitting}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-                    <div className="col-md-4">
-                      <label className="form-label fw-semibold">
-                        Class <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        value={formData.class_id}
-                        onChange={(e) => handleModalClassChange(e.target.value)}
-                        required
-                      >
-                        <option value="">-- Select Class --</option>
-                        {classes.map((cls) => (
-                          <option key={cls.id} value={cls.id}>
-                            {cls.class_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+              <Col md={4}>
+                <Form.Group controlId="modal_class_id">
+                  <Form.Label className="fw-semibold">
+                    Class <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="modal_class_id"
+                    options={allClassOptions}
+                    value={
+                      allClassOptions.find(
+                        (opt) => String(opt.value) === String(formData.class_id)
+                      ) || null
+                    }
+                    onChange={(opt) => handleModalClassChange(opt?.value ?? '')}
+                    placeholder="Select Class"
+                    isDisabled={submitting}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-                    <div className="col-md-4">
-                      <label className="form-label fw-semibold">Section</label>
-                      <select
-                        className="form-select"
-                        value={formData.section_id}
-                        onChange={(e) => setFormData({ ...formData, section_id: e.target.value })}
-                      >
-                        <option value="">All Sections</option>
-                        {formSections.map((sec) => (
-                          <option key={sec.id} value={sec.id}>
-                            {sec.section_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+              <Col md={4}>
+                <Form.Group controlId="modal_section_id">
+                  <Form.Label className="fw-semibold">Section</Form.Label>
+                  <AppSelect
+                    id="modal_section_id"
+                    options={formSectionOptions}
+                    value={
+                      formSectionOptions.find(
+                        (opt) => String(opt.value) === String(formData.section_id)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        section_id: opt?.value ?? '',
+                      }))
+                    }
+                    placeholder={!formData.class_id ? 'Select Class First' : 'All Sections'}
+                    isDisabled={!formData.class_id || submitting}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-                    <div className="col-md-4">
-                      <label className="form-label fw-semibold">
-                        Subject <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        value={formData.subject_id}
-                        onChange={(e) => setFormData({ ...formData, subject_id: e.target.value })}
-                        required
-                      >
-                        <option value="">-- Select Subject --</option>
-                        {formSubjects.map((sub) => (
-                          <option key={sub.id} value={sub.id}>
-                            {sub.subject_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+              <Col md={4}>
+                <Form.Group controlId="modal_subject_id">
+                  <Form.Label className="fw-semibold">
+                    Subject <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="modal_subject_id"
+                    options={formSubjectOptions}
+                    value={
+                      formSubjectOptions.find(
+                        (opt) => String(opt.value) === String(formData.subject_id)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        subject_id: opt?.value ?? '',
+                      }))
+                    }
+                    placeholder={!formData.class_id ? 'Select Class First' : 'Select Subject'}
+                    isDisabled={!formData.class_id || submitting}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-                    <div className="col-md-12">
-                      <label className="form-label fw-semibold">Topic / Chapter</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="e.g. Chapter 1: Introduction"
-                        value={formData.chapter}
-                        onChange={(e) => setFormData({ ...formData, chapter: e.target.value })}
-                      />
-                    </div>
+              <Col xs={12}>
+                <Form.Group controlId="modal_chapter">
+                  <Form.Label className="fw-semibold">Topic / Chapter</Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="e.g. Chapter 1: Introduction"
+                    value={formData.chapter}
+                    onChange={(e) => setFormData({ ...formData, chapter: e.target.value })}
+                  />
+                </Form.Group>
+              </Col>
 
-                    <div className="col-md-12">
-                      <label className="form-label fw-semibold">Description</label>
-                      <textarea
-                        className="form-control"
-                        rows="3"
-                        placeholder="Detailed overview of the study material..."
-                        value={formData.description}
-                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      ></textarea>
-                    </div>
+              <Col xs={12}>
+                <Form.Group controlId="modal_description">
+                  <Form.Label className="fw-semibold">Description</Form.Label>
+                  <Form.Control
+                    as="textarea"
+                    rows={3}
+                    placeholder="Detailed overview of the study material..."
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  />
+                </Form.Group>
+              </Col>
 
-                    <div className="col-md-8">
-                      <label className="form-label fw-semibold">Upload Attachment (Optional)</label>
-                      <input
-                        type="file"
-                        className="form-control"
-                        onChange={(e) => {
-                          if (e.target.files && e.target.files[0]) {
-                            const f = e.target.files[0];
-                            setModalFile(f);
-                            setFormData((prev) => ({ ...prev, attachment_name: f.name }));
-                          }
+              <Col md={8}>
+                <Form.Group controlId="modal_attachment">
+                  <Form.Label className="fw-semibold">Upload Attachment (Optional)</Form.Label>
+                  <Form.Control
+                    type="file"
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files[0]) {
+                        const f = e.target.files[0];
+                        setModalFile(f);
+                        setFormData((prev) => ({ ...prev, attachment_name: f.name }));
+                      }
+                    }}
+                  />
+                  {(modalFile || formData.attachment_name || formData.attachment_url) && (
+                    <div className="d-flex align-items-center justify-content-between mt-1 small text-muted">
+                      <span>
+                        Selected: <strong>{modalFile ? modalFile.name : formData.attachment_name}</strong>
+                      </span>
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="text-danger p-0 ms-2 text-decoration-none"
+                        onClick={() => {
+                          setModalFile(null);
+                          setFormData((prev) => ({ ...prev, attachment_name: '', attachment_url: '' }));
                         }}
-                      />
-                      {(modalFile || formData.attachment_name || formData.attachment_url) && (
-                        <div className="d-flex align-items-center justify-content-between mt-1 text-xs text-muted">
-                          <span>
-                            Selected: <strong>{modalFile ? modalFile.name : formData.attachment_name}</strong>
-                          </span>
-                          <button
-                            type="button"
-                            className="btn btn-link btn-xs text-danger p-0 ms-2 text-decoration-none"
-                            onClick={() => {
-                              setModalFile(null);
-                              setFormData((prev) => ({ ...prev, attachment_name: '', attachment_url: '' }));
-                            }}
-                          >
-                            <i className="ti ti-x me-1"></i>Remove
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="col-md-4">
-                      <label className="form-label fw-semibold">Status</label>
-                      <select
-                        className="form-select"
-                        value={formData.status}
-                        onChange={(e) => setFormData({ ...formData, status: Number(e.target.value) })}
                       >
-                        <option value={1}>Active</option>
-                        <option value={2}>Inactive</option>
-                      </select>
+                        <i className="ti ti-x me-1"></i>Remove
+                      </Button>
                     </div>
-                  </div>
-                </div>
-                <div className="modal-footer bg-light py-2">
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm px-3"
-                    onClick={() => setShowAddEditModal(false)}
-                    disabled={submitting}
+                  )}
+                </Form.Group>
+              </Col>
+
+              <Col md={4}>
+                <Form.Group controlId="modal_status">
+                  <Form.Label className="fw-semibold">Status</Form.Label>
+                  <Form.Select
+                    value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: Number(e.target.value) })}
                   >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-sm px-4"
-                    disabled={submitting}
-                  >
-                    {submitting ? 'Saving...' : editingMaterial ? 'Save Changes' : 'Create Material'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+                    <option value={1}>Active</option>
+                    <option value={2}>Inactive</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+            </Row>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              type="button"
+              variant="outline-secondary"
+              size="sm"
+              onClick={() => setShowAddEditModal(false)}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" size="sm" disabled={submitting}>
+              {submitting && <Spinner animation="border" size="sm" className="me-1" />}
+              {submitting ? 'Saving...' : editingMaterial ? 'Save Changes' : 'Create Material'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
 
       {/* Manage Material Types Modal */}
-      {showTypesModal && (
-        <div className="modal show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.6)', zIndex: 1050 }}>
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0 shadow-lg">
-              <div className="modal-header bg-dark text-white py-3">
-                <h5 className="modal-title text-white fw-bold">
-                  <i className="ti ti-folders me-2 text-warning"></i>
-                  Manage Material Types
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close btn-close-white"
-                  onClick={() => {
-                    setShowTypesModal(false);
-                    setEditingTypeId(null);
-                    setNewTypeName('');
-                    setNewTypeDesc('');
-                  }}
-                ></button>
-              </div>
-              <div className="modal-body p-4">
-                {/* Add/Edit Form */}
-                <form onSubmit={handleSaveMaterialType} className="mb-4 p-3 bg-light rounded border">
-                  <h6 className="fw-bold text-dark mb-2">
-                    {editingTypeId ? 'Edit Material Type' : 'Add New Material Type'}
-                  </h6>
-                  <div className="row g-2">
-                    <div className="col-md-6">
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        placeholder="Material Type Name (e.g. Syllabus)"
-                        value={newTypeName}
-                        onChange={(e) => setNewTypeName(e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div className="col-md-6">
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        placeholder="Description (optional)"
-                        value={newTypeDesc}
-                        onChange={(e) => setNewTypeDesc(e.target.value)}
-                      />
-                    </div>
-                    <div className="col-12 text-end">
-                      {editingTypeId && (
-                        <button
-                          type="button"
-                          className="btn btn-outline-secondary btn-sm me-2"
-                          onClick={() => {
-                            setEditingTypeId(null);
-                            setNewTypeName('');
-                            setNewTypeDesc('');
-                          }}
-                        >
-                          Cancel
-                        </button>
-                      )}
-                      <button type="submit" className="btn btn-primary btn-sm px-3">
-                        {editingTypeId ? 'Update Type' : 'Add Type'}
-                      </button>
-                    </div>
-                  </div>
-                </form>
+      <Modal
+        show={showTypesModal}
+        onHide={() => {
+          setShowTypesModal(false);
+          setEditingTypeId(null);
+          setNewTypeName('');
+          setNewTypeDesc('');
+        }}
+        centered
+      >
+        <Modal.Header closeButton closeVariant="white" className="bg-dark text-white py-3">
+          <Modal.Title as="h5" className="text-white fw-bold">
+            <i className="ti ti-folders me-2 text-warning"></i>
+            Manage Material Types
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="p-4">
+          {/* Add/Edit Form */}
+          <Form onSubmit={handleSaveMaterialType} className="mb-4 p-3 bg-light rounded border">
+            <h6 className="fw-bold text-dark mb-2">
+              {editingTypeId ? 'Edit Material Type' : 'Add New Material Type'}
+            </h6>
+            <Row className="g-2">
+              <Col md={6}>
+                <Form.Control
+                  type="text"
+                  size="sm"
+                  placeholder="Material Type Name (e.g. Syllabus)"
+                  value={newTypeName}
+                  onChange={(e) => setNewTypeName(e.target.value)}
+                  required
+                />
+              </Col>
+              <Col md={6}>
+                <Form.Control
+                  type="text"
+                  size="sm"
+                  placeholder="Description (optional)"
+                  value={newTypeDesc}
+                  onChange={(e) => setNewTypeDesc(e.target.value)}
+                />
+              </Col>
+              <Col xs={12} className="text-end">
+                {editingTypeId && (
+                  <Button
+                    type="button"
+                    variant="outline-secondary"
+                    size="sm"
+                    className="me-2"
+                    onClick={() => {
+                      setEditingTypeId(null);
+                      setNewTypeName('');
+                      setNewTypeDesc('');
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                )}
+                <Button type="submit" variant="primary" size="sm">
+                  {editingTypeId ? 'Update Type' : 'Add Type'}
+                </Button>
+              </Col>
+            </Row>
+          </Form>
 
-                {/* List of Types */}
-                <h6 className="fw-bold text-dark mb-2">Existing Material Types ({materialTypes.length})</h6>
-                <div className="list-group">
-                  {materialTypes.map((t) => (
-                    <div
-                      key={t.id}
-                      className="list-group-item d-flex align-items-center justify-content-between p-2.5"
-                    >
-                      <div>
-                        <strong className="text-dark fs-14">{t.material_type_name}</strong>
-                        {t.description && (
-                          <span className="text-muted small d-block">{t.description}</span>
-                        )}
-                      </div>
-                      <div className="d-flex align-items-center gap-1">
-                        <button
-                          type="button"
-                          className="btn btn-icon btn-sm btn-light text-warning border-0"
-                          title="Edit"
-                          onClick={() => {
-                            setEditingTypeId(t.id);
-                            setNewTypeName(t.material_type_name);
-                            setNewTypeDesc(t.description || '');
-                          }}
-                        >
-                          <i className="ti ti-pencil"></i>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-icon btn-sm btn-light text-danger border-0"
-                          title="Delete"
-                          onClick={() => handleDeleteMaterialType(t.id)}
-                        >
-                          <i className="ti ti-trash"></i>
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+          {/* List of Types */}
+          <h6 className="fw-bold text-dark mb-2">Existing Material Types ({materialTypes.length})</h6>
+          <ListGroup>
+            {materialTypes.map((t) => (
+              <ListGroup.Item
+                key={t.id}
+                className="d-flex align-items-center justify-content-between py-2 px-3"
+              >
+                <div>
+                  <strong className="text-dark">{t.material_type_name}</strong>
+                  {t.description && (
+                    <span className="text-muted small d-block">{t.description}</span>
+                  )}
                 </div>
-              </div>
-              <div className="modal-footer bg-white py-2">
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm px-4"
-                  onClick={() => {
-                    setShowTypesModal(false);
-                    setEditingTypeId(null);
-                    setNewTypeName('');
-                    setNewTypeDesc('');
-                  }}
-                >
-                  Done
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+                <div className="d-flex align-items-center gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline-secondary"
+                    title="Edit"
+                    onClick={() => {
+                      setEditingTypeId(t.id);
+                      setNewTypeName(t.material_type_name);
+                      setNewTypeDesc(t.description || '');
+                    }}
+                  >
+                    <i className="ti ti-pencil"></i>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline-danger"
+                    title="Delete"
+                    onClick={() => handleDeleteMaterialType(t.id)}
+                  >
+                    <i className="ti ti-trash"></i>
+                  </Button>
+                </div>
+              </ListGroup.Item>
+            ))}
+          </ListGroup>
+        </Modal.Body>
+        <Modal.Footer className="bg-white py-2">
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            onClick={() => {
+              setShowTypesModal(false);
+              setEditingTypeId(null);
+              setNewTypeName('');
+              setNewTypeDesc('');
+            }}
+          >
+            Done
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       {/* Delete Confirmation Modal */}
-      {showDeleteModal && (
-        <div className="modal show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.6)', zIndex: 1050 }}>
-          <div className="modal-dialog modal-dialog-centered modal-sm">
-            <div className="modal-content border-0 shadow-lg text-center p-4">
-              <div
-                className="avatar avatar-xl bg-danger-subtle text-danger rounded-circle mx-auto mb-3 d-flex align-items-center justify-content-center"
-                style={{ width: '56px', height: '56px' }}
-              >
-                <i className="ti ti-trash fs-24"></i>
-              </div>
-              <h5 className="fw-bold text-dark mb-1">Delete Study Material?</h5>
-              <p className="text-muted small mb-4">
-                Are you sure you want to delete this study material record? This action cannot be undone.
-              </p>
-              <div className="d-flex justify-content-center gap-2">
-                <button
-                  type="button"
-                  className="btn btn-light btn-sm px-3"
-                  onClick={() => {
-                    setShowDeleteModal(false);
-                    setDeletingId(null);
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-danger btn-sm px-4"
-                  onClick={handleConfirmDelete}
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        show={showDeleteModal}
+        onHide={() => {
+          setShowDeleteModal(false);
+          setDeletingId(null);
+        }}
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h5">Delete Study Material</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          Are you sure you want to delete this study material record? This action cannot be undone.
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="outline-secondary"
+            onClick={() => {
+              setShowDeleteModal(false);
+              setDeletingId(null);
+            }}
+          >
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={handleConfirmDelete}>
+            Delete
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Button, Stack } from 'react-bootstrap';
 import {
   useFloating,
   autoUpdate,
@@ -15,28 +16,57 @@ import {
   useTransitionStyles,
 } from '@floating-ui/react';
 
+const resolveInlineButtonVariant = (item) => {
+  if (item.variant === 'danger') return 'outline-danger';
+  if (item.variant === 'success') return 'outline-success';
+  if (item.variant === 'warning') return 'outline-warning';
+  if (item.variant === 'primary') return 'outline-primary';
+
+  const label = String(item.label || '').toLowerCase();
+  const icon = String(item.icon || '').toLowerCase();
+  if (label.includes('delete') || label.includes('remove') || icon.includes('trash')) {
+    return 'outline-danger';
+  }
+  if (label.includes('view') || label.includes('detail') || icon.includes('eye')) {
+    return 'outline-primary';
+  }
+  if (label.includes('edit') || icon.includes('edit')) {
+    return 'outline-secondary';
+  }
+  if (label.includes('approve') || label.includes('download') || label.includes('print')) {
+    return 'outline-success';
+  }
+  return 'outline-secondary';
+};
+
 /**
- * Universal Action Menu using Floating UI
- * Renders inside FloatingPortal with strategy="fixed" and autoUpdate to guarantee
- * 100% accurate anchoring to the trigger button without clipping or top-left jumps.
+ * Pure React Bootstrap Action Menu / Inline Action Stack.
+ * - Renders clean inline Library-style icon buttons when <= 3 simple actions exist.
+ * - Renders a portal-anchored Bootstrap `.dropdown-menu` when > 3 actions, dividers,
+ *   headers, or custom children/trigger are passed (never clipped inside responsive tables).
  */
 const TableActionMenu = ({
   items = [],
   children,
   trigger,
   placement = 'bottom-end',
-  menuWidth = '175px',
+  menuWidth = '185px',
   portal = true,
+  inline = true,
   className = '',
-  buttonClassName = 'btn btn-white btn-icon btn-sm d-flex align-items-center justify-content-center rounded-circle border shadow-2xs action-btn-hover',
-  iconClassName = 'ti ti-dots-vertical fs-15 text-muted',
+  buttonClassName = '',
+  iconClassName = 'ti ti-dots-vertical',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const validItems = (items || []).filter(Boolean);
 
-  if (validItems.length === 0 && !children) {
-    return <span className="text-muted fs-12">-</span>;
-  }
+  const canRenderInline =
+    inline &&
+    !children &&
+    !trigger &&
+    validItems.length > 0 &&
+    validItems.length <= 3 &&
+    validItems.every((it) => !it.divider && !it.header);
 
   const { refs, floatingStyles, context } = useFloating({
     open: isOpen,
@@ -47,7 +77,14 @@ const TableActionMenu = ({
     middleware: [
       offset(6),
       flip({
-        fallbackPlacements: ['top-end', 'bottom-end', 'top-start', 'bottom-start', 'left-start', 'right-start'],
+        fallbackPlacements: [
+          'top-end',
+          'bottom-end',
+          'top-start',
+          'bottom-start',
+          'left-start',
+          'right-start',
+        ],
         padding: 8,
       }),
       shift({ padding: 8 }),
@@ -58,27 +95,73 @@ const TableActionMenu = ({
   const dismiss = useDismiss(context, { outsidePressEvent: 'mousedown' });
   const role = useRole(context, { role: 'menu' });
 
-  const { getReferenceProps, getFloatingProps } = useInteractions([
-    click,
-    dismiss,
-    role,
-  ]);
+  const { getReferenceProps, getFloatingProps } = useInteractions([click, dismiss, role]);
 
   const { isMounted, styles: transitionStyles } = useTransitionStyles(context, {
     duration: 120,
-    initial: {
-      opacity: 0,
-      transform: 'scale(0.96)',
-    },
-    open: {
-      opacity: 1,
-      transform: 'scale(1)',
-    },
-    close: {
-      opacity: 0,
-      transform: 'scale(0.96)',
-    },
+    initial: { opacity: 0, transform: 'scale(0.96)' },
+    open: { opacity: 1, transform: 'scale(1)' },
+    close: { opacity: 0, transform: 'scale(0.96)' },
   });
+
+  if (validItems.length === 0 && !children) {
+    return <span className="text-muted small">-</span>;
+  }
+
+  // Library-style inline action buttons for <= 3 simple row actions
+  if (canRenderInline) {
+    return (
+      <Stack direction="horizontal" gap={2} className="justify-content-end flex-nowrap">
+        {validItems.map((item, idx) => {
+          const variant = resolveInlineButtonVariant(item);
+          const tooltip = item.title || item.label;
+          const iconEl = item.icon ? <i className={item.icon}></i> : item.label;
+
+          if (item.to) {
+            return (
+              <Button
+                key={item.key || idx}
+                as={Link}
+                to={item.to}
+                size="sm"
+                variant={variant}
+                title={tooltip}
+                aria-label={tooltip}
+                disabled={item.disabled}
+                onClick={(e) => {
+                  if (item.disabled) {
+                    e.preventDefault();
+                    return;
+                  }
+                  if (item.onClick) item.onClick(e);
+                }}
+              >
+                {iconEl}
+              </Button>
+            );
+          }
+
+          return (
+            <Button
+              key={item.key || idx}
+              type="button"
+              size="sm"
+              variant={variant}
+              title={tooltip}
+              aria-label={tooltip}
+              disabled={item.disabled}
+              onClick={(e) => {
+                if (item.disabled) return;
+                if (item.onClick) item.onClick(e);
+              }}
+            >
+              {iconEl}
+            </Button>
+          );
+        })}
+      </Stack>
+    );
+  }
 
   const handleItemClick = (e, item) => {
     if (item.disabled) {
@@ -99,88 +182,65 @@ const TableActionMenu = ({
     }
 
     return (
-      <ul className="list-unstyled mb-0 py-1" role="menu">
+      <>
         {validItems.map((item, index) => {
           if (item.divider) {
-            return <li key={`divider-${index}`} className="dropdown-divider my-1 border-light" />;
+            return <hr key={`divider-${index}`} className="dropdown-divider my-1" />;
           }
 
           if (item.header) {
             return (
-              <li
-                key={`header-${index}`}
-                className="dropdown-header text-uppercase text-muted fs-11 fw-bold px-3 py-1"
-              >
+              <h6 key={`header-${index}`} className="dropdown-header text-uppercase small">
                 {item.header}
-              </li>
+              </h6>
             );
           }
 
-          const isDanger = item.variant === 'danger';
-          const isWarning = item.variant === 'warning';
-          const isSuccess = item.variant === 'success';
-          const isPrimary = item.variant === 'primary';
+          const variantClass =
+            item.variant === 'danger'
+              ? 'text-danger'
+              : item.variant === 'warning'
+              ? 'text-warning'
+              : item.variant === 'success'
+              ? 'text-success'
+              : item.variant === 'primary'
+              ? 'text-primary'
+              : '';
 
-          let itemColorClass = 'text-dark';
-          if (isDanger) itemColorClass = 'text-danger action-item-danger';
-          else if (isWarning) itemColorClass = 'text-warning action-item-warning';
-          else if (isSuccess) itemColorClass = 'text-success action-item-success';
-          else if (isPrimary) itemColorClass = 'text-primary action-item-primary';
-
-          const content = (
-            <span
-              className={`d-flex align-items-center gap-2 px-3 py-2 text-decoration-none fs-13 ${itemColorClass} ${
-                item.disabled ? 'disabled opacity-50 pe-none' : 'action-menu-item'
-              }`}
-            >
-              {item.icon && (
-                <i
-                  className={`${item.icon} fs-15 ${
-                    isDanger
-                      ? 'text-danger'
-                      : isWarning
-                      ? 'text-warning'
-                      : isSuccess
-                      ? 'text-success'
-                      : isPrimary
-                      ? 'text-primary'
-                      : 'text-muted'
-                  }`}
-                ></i>
-              )}
-              <span className="fw-medium flex-grow-1">{item.label}</span>
+          const inner = (
+            <span className="d-flex align-items-center gap-2">
+              {item.icon && <i className={item.icon}></i>}
+              <span>{item.label}</span>
             </span>
           );
 
           if (item.to) {
             return (
-              <li key={item.key || index} role="menuitem">
-                <Link
-                  to={item.to}
-                  className="d-block text-decoration-none"
-                  onClick={(e) => handleItemClick(e, item)}
-                >
-                  {content}
-                </Link>
-              </li>
+              <Link
+                key={item.key || index}
+                to={item.to}
+                className={`dropdown-item ${variantClass} ${item.disabled ? 'disabled' : ''}`.trim()}
+                onClick={(e) => handleItemClick(e, item)}
+              >
+                {inner}
+              </Link>
             );
           }
 
           return (
-            <li key={item.key || index} role="menuitem" title={item.title}>
-              <button
-                type="button"
-                className="w-100 text-start border-0 bg-transparent p-0"
-                onClick={(e) => handleItemClick(e, item)}
-                disabled={item.disabled}
-                title={item.title}
-              >
-                {content}
-              </button>
-            </li>
+            <button
+              key={item.key || index}
+              type="button"
+              className={`dropdown-item ${variantClass}`.trim()}
+              onClick={(e) => handleItemClick(e, item)}
+              disabled={item.disabled}
+              title={item.title}
+            >
+              {inner}
+            </button>
           );
         })}
-      </ul>
+      </>
     );
   };
 
@@ -190,16 +250,16 @@ const TableActionMenu = ({
         ref={refs.setFloating}
         style={{
           ...floatingStyles,
-          zIndex: 99999,
+          zIndex: 1090,
         }}
         {...getFloatingProps()}
       >
         <div
           style={{
             ...transitionStyles,
-            width: menuWidth,
+            minWidth: menuWidth,
           }}
-          className={`floating-action-menu bg-white rounded-3 shadow-lg border ${className}`}
+          className={`dropdown-menu show shadow-sm position-static ${className}`.trim()}
         >
           {renderContent()}
         </div>
@@ -208,7 +268,7 @@ const TableActionMenu = ({
   );
 
   return (
-    <div className="table-action-menu-wrapper d-inline-flex align-items-center">
+    <div className="d-inline-flex align-items-center">
       {trigger && React.isValidElement(trigger) ? (
         React.cloneElement(trigger, {
           ref: refs.setReference,
@@ -219,16 +279,22 @@ const TableActionMenu = ({
           },
         })
       ) : (
-        <button
+        <Button
           ref={refs.setReference}
           {...getReferenceProps()}
           type="button"
-          className={buttonClassName}
+          variant="light"
+          className={`border-0 text-dark d-inline-flex align-items-center justify-content-center p-0 ${buttonClassName}`.trim()}
+          style={{
+            width: '32px',
+            height: '32px',
+            backgroundColor: 'var(--bs-secondary-bg, #e9ecef)',
+          }}
           title="Actions"
           aria-label="Actions menu"
         >
           {trigger || <i className={iconClassName}></i>}
-        </button>
+        </Button>
       )}
 
       {portal ? <FloatingPortal>{menuElement}</FloatingPortal> : menuElement}

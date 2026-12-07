@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import {
   fetchCertificateCategoryByIdApi,
   createCertificateCategoryApi,
@@ -184,12 +185,12 @@ const EditCertificateCategory = () => {
   };
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1">{isEdit ? 'Edit Category' : 'Add Category'}</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">{isEdit ? 'Edit Category' : 'Add Category'}</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -198,114 +199,113 @@ const EditCertificateCategory = () => {
                 <Link to="/admin/certificates/category">Category</Link>
               </li>
               <li className="breadcrumb-item active" aria-current="page">
-                {isEdit ? ' Edit Category' : ' Add Category'}
+                {isEdit ? 'Edit Category' : 'Add Category'}
               </li>
             </ol>
           </nav>
-        </div>
-      </div>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
-          <form onSubmit={handleSubmit} noValidate>
+      <Row>
+        <Col md={12}>
+          <Form onSubmit={handleSubmit} noValidate>
             {/* Category Card */}
-            <div className="card">
-              <div className="card-header bg-light">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark">Category</h4>
-                </div>
-              </div>
-              <div className="card-body pb-1">
+            <Card className="shadow-sm">
+              <Card.Header className="bg-white">
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  Category
+                </Card.Title>
+              </Card.Header>
+              <Card.Body>
                 {loading ? (
-                  <div className="text-center py-4">
-                    <div className="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                    <span className="text-muted">Loading category details...</span>
+                  <div className="text-center py-4 text-muted">
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                    Loading category details...
                   </div>
                 ) : (
-                  <div className="row row-cols-md-6">
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label">
+                  <Row className="g-3">
+                    <Col md={4}>
+                      <Form.Group controlId="category_name">
+                        <Form.Label className="fw-semibold">
                           Category Name <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className={`form-control ${touched.category_name && errors.category_name ? 'is-invalid' : touched.category_name && !errors.category_name ? 'is-valid' : ''}`}
                           name="category_name"
-                          id="category_name"
                           placeholder="Category Name"
                           value={formData.category_name}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          isInvalid={Boolean(touched.category_name && errors.category_name)}
+                          isValid={Boolean(touched.category_name && !errors.category_name)}
                           required
                         />
-                        {touched.category_name && errors.category_name && (
-                          <div className="invalid-feedback d-block">{errors.category_name}</div>
-                        )}
-                      </div>
-                    </div>
+                        <Form.Control.Feedback type="invalid">
+                          {errors.category_name}
+                        </Form.Control.Feedback>
+                      </Form.Group>
+                    </Col>
 
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label">Sort Order</label>
-                        <input
+                    <Col md={4}>
+                      <Form.Group controlId="sort_order">
+                        <Form.Label className="fw-semibold">Sort Order</Form.Label>
+                        <Form.Control
                           type="number"
-                          className={`form-control ${touched.sort_order && errors.sort_order ? 'is-invalid' : ''}`}
                           name="sort_order"
-                          id="sort_order"
                           placeholder="Sort Order"
                           value={formData.sort_order}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          isInvalid={Boolean(touched.sort_order && errors.sort_order)}
                         />
-                        {touched.sort_order && errors.sort_order && (
-                          <div className="invalid-feedback d-block">{errors.sort_order}</div>
-                        )}
-                      </div>
-                    </div>
+                        <Form.Control.Feedback type="invalid">
+                          {errors.sort_order}
+                        </Form.Control.Feedback>
+                      </Form.Group>
+                    </Col>
 
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label">Status</label>
-                        <select
-                          className={`form-select select ${touched.status && errors.status ? 'is-invalid' : ''}`}
+                    <Col md={4}>
+                      <Form.Group controlId="status">
+                        <Form.Label className="fw-semibold">Status</Form.Label>
+                        <Form.Select
                           name="status"
-                          id="status"
                           value={formData.status}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          isInvalid={Boolean(touched.status && errors.status)}
                         >
                           <option value="1">Active</option>
                           <option value="2">Inactive</option>
-                        </select>
-                        {touched.status && errors.status && (
-                          <div className="invalid-feedback d-block">{errors.status}</div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
+                        </Form.Select>
+                        <Form.Control.Feedback type="invalid">
+                          {errors.status}
+                        </Form.Control.Feedback>
+                      </Form.Group>
+                    </Col>
+                  </Row>
                 )}
-              </div>
+              </Card.Body>
 
-              <div className="text-end mb-2 pe-3 pb-2">
-                <button
+              <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+                <Button
                   type="button"
+                  variant="outline-secondary"
                   onClick={() => navigate('/admin/certificates/category')}
-                  className="btn btn-light me-3"
                   disabled={submitting}
                 >
                   Cancel
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={submitting || loading}>
+                </Button>
+                <Button type="submit" variant="primary" disabled={submitting || loading}>
+                  {submitting && <Spinner animation="border" size="sm" className="me-2" />}
                   {submitting ? 'Submitting...' : 'Submit'}
-                </button>
-              </div>
-            </div>
+                </Button>
+              </Card.Footer>
+            </Card>
             {/* /Category Card */}
-          </form>
-        </div>
-      </div>
+          </Form>
+        </Col>
+      </Row>
     </div>
   );
 };

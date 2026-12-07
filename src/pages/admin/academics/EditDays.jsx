@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import { fetchDayByIdApi, fetchDaysApi, updateDayApi, createDayApi } from '../../../api/adminAcademic.api';
 import { fetchBranchesApi } from '../../../api/branch.api';
 import { decodeParam } from '../../../utils/idHelper';
+import AppSelect from '../../../components/common/AppSelect';
 
 const EditDays = () => {
   const { id: rawId } = useParams();
@@ -19,6 +21,15 @@ const EditDays = () => {
   });
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
+
+  const branchOptions = useMemo(
+    () =>
+      branches.map((b) => ({
+        value: String(b.id),
+        label: `${b.branch_name}${b.is_main_branch ? ' (Main Campus)' : ''}`,
+      })),
+    [branches]
+  );
 
   useEffect(() => {
     loadBranches();
@@ -129,11 +140,11 @@ const EditDays = () => {
   };
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
         <div className="my-auto mb-2">
-          <h3 className="mb-1">{isEdit ? 'Edit Days' : 'Add Days'}</h3>
+          <h3 className="mb-1 fw-bold">{isEdit ? 'Edit Days' : 'Add Days'}</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -151,110 +162,99 @@ const EditDays = () => {
       </div>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
-          {loading ? (
-            <div className="card p-5 text-center shadow-sm">
-              <div className="spinner-border text-primary mx-auto" role="status"></div>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit}>
-              {/* Day Information */}
-              <div className="card">
-                <div className="card-header bg-light">
-                  <div className="d-flex align-items-center">
-                    <h4 className="text-dark mb-0">Days</h4>
-                  </div>
-                </div>
-                <div className="card-body pb-1">
-                  <div className="row">
-                    {/* Campus / Branch */}
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Campus / Branch
-                        </label>
-                        <select
-                          className="form-select"
-                          name="branch_id"
-                          id="branch_id"
-                          value={formData.branch_id}
-                          onChange={handleChange}
-                        >
-                          <option value="">Default / Main Campus</option>
-                          {branches.map((b) => (
-                            <option key={b.id} value={b.id}>
-                              {b.branch_name} {b.is_main_branch ? '(Main Campus)' : ''}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
+      {loading ? (
+        <Card className="p-5 text-center shadow-sm">
+          <Spinner animation="border" variant="primary" className="mx-auto" role="status" />
+        </Card>
+      ) : (
+        <Form onSubmit={handleSubmit}>
+          <Card className="shadow-sm">
+            <Card.Header className="bg-white">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Days
+              </Card.Title>
+            </Card.Header>
+            <Card.Body>
+              <Row className="g-3">
+                <Col md={4}>
+                  <Form.Group controlId="branch_id">
+                    <Form.Label className="fw-semibold">Campus / Branch</Form.Label>
+                    <AppSelect
+                      id="branch_id"
+                      options={branchOptions}
+                      value={
+                        branchOptions.find(
+                          (opt) => String(opt.value) === String(formData.branch_id)
+                        ) || null
+                      }
+                      onChange={(opt) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          branch_id: opt?.value ?? '',
+                        }))
+                      }
+                      placeholder="Default / Main Campus"
+                      isDisabled={saving}
+                      isClearable
+                    />
+                  </Form.Group>
+                </Col>
 
-                    {/* Day Name */}
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Day Name <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          name="day_name"
-                          id="day_name"
-                          value={formData.day_name}
-                          onChange={handleChange}
-                          placeholder="e.g. Monday"
-                          required
-                        />
-                      </div>
-                    </div>
+                <Col md={4}>
+                  <Form.Group controlId="day_name">
+                    <Form.Label className="fw-semibold">
+                      Day Name <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      name="day_name"
+                      value={formData.day_name}
+                      onChange={handleChange}
+                      placeholder="e.g. Monday"
+                      required
+                    />
+                  </Form.Group>
+                </Col>
 
-                    {/* Status */}
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">Status</label>
-                        <select
-                          className="form-select"
-                          name="status"
-                          id="status"
-                          value={formData.status}
-                          onChange={handleChange}
-                        >
-                          <option value="1">Working Day (Active)</option>
-                          <option value="2">Weekend / Holiday (Inactive)</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <Col md={4}>
+                  <Form.Group controlId="status">
+                    <Form.Label className="fw-semibold">Status</Form.Label>
+                    <Form.Select
+                      name="status"
+                      value={formData.status}
+                      onChange={handleChange}
+                    >
+                      <option value="1">Working Day (Active)</option>
+                      <option value="2">Weekend / Holiday (Inactive)</option>
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+              </Row>
+            </Card.Body>
 
-                <div className="text-end mb-2 p-3 border-top">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/admin/academics/days')}
-                    className="btn btn-light me-3"
-                    disabled={saving}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn btn-primary" disabled={saving}>
-                    {saving ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        Saving...
-                      </>
-                    ) : (
-                      'Submit'
-                    )}
-                  </button>
-                </div>
-              </div>
-              {/* /Day Information */}
-            </form>
-          )}
-        </div>
-      </div>
+            <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+              <Button
+                type="button"
+                variant="outline-secondary"
+                onClick={() => navigate('/admin/academics/days')}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" disabled={saving}>
+                {saving ? (
+                  <>
+                    <Spinner animation="border" size="sm" className="me-1" />
+                    Saving...
+                  </>
+                ) : (
+                  'Submit'
+                )}
+              </Button>
+            </Card.Footer>
+          </Card>
+        </Form>
+      )}
     </div>
   );
 };

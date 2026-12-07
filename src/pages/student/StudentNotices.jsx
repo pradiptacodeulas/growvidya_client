@@ -139,13 +139,13 @@ const StudentNotices = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">Notice Board</h3>
-          <p className="text-muted fs-14 mb-0">
+          <h3 className="mb-1 fw-bold">Notice Board</h3>
+          <p className="text-muted mb-0">
             Stay updated with official school announcements and class circulars.
           </p>
         </div>
         <div className="d-flex align-items-center gap-2 mt-2 mt-md-0">
-          <Badge bg="primary" className="fs-13 px-3 py-2">
+          <Badge bg="primary" className="px-3 py-2">
             {pagination.total} Notice{pagination.total === 1 ? '' : 's'}
           </Badge>
           <Button
@@ -185,7 +185,7 @@ const StudentNotices = () => {
 
         <Card.Body className="p-0">
           {loading ? (
-            <div className="text-center py-5 text-muted fs-14">
+            <div className="text-center py-5 text-muted">
               <Spinner animation="border" size="sm" className="me-2 text-primary" />
               Loading announcements...
             </div>
@@ -219,17 +219,17 @@ const StudentNotices = () => {
                     onClick={() => setSelectedNotice(notice)}
                     className="py-3 px-3 px-md-4 d-flex align-items-start align-items-md-center justify-content-between gap-3"
                   >
-                    <div className="min-w-0 flex-grow-1">
+                    <div className="flex-grow-1" style={{ minWidth: 0 }}>
                       <div
-                        className="fw-semibold text-dark fs-15 mb-1 text-truncate"
+                        className="fw-semibold text-dark fs-6 mb-1 text-truncate"
                         title={notice.title}
                       >
                         {notice.title || 'Announcement'}
                       </div>
-                      <p className="text-muted fs-13 mb-0 text-truncate">{excerpt}</p>
+                      <p className="text-muted small mb-0 text-truncate">{excerpt}</p>
                     </div>
 
-                    <Badge bg="light" text="dark" className="fs-12 px-3 py-2 flex-shrink-0">
+                    <Badge bg="light" text="dark" className="px-3 py-2 flex-shrink-0">
                       {dateDisplay}
                     </Badge>
                   </ListGroup.Item>
@@ -264,7 +264,7 @@ const StudentNotices = () => {
         <Modal.Header closeButton>
           <div>
             <Modal.Title className="fw-bold h5 mb-1">{selectedNotice?.title}</Modal.Title>
-            <div className="text-muted fs-13">
+            <div className="text-muted small">
               {formatDate(
                 selectedNotice?.publish_on ||
                   selectedNotice?.notice_date ||
@@ -275,7 +275,7 @@ const StudentNotices = () => {
         </Modal.Header>
         <Modal.Body>
           <div
-            className="p-3 bg-light rounded border fs-14 text-dark"
+            className="p-3 bg-light rounded border text-dark"
             dangerouslySetInnerHTML={{
               __html:
                 selectedNotice?.message || '<p class="text-muted mb-0">No details provided.</p>',

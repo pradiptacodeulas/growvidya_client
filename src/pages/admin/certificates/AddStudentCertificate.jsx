@@ -3,6 +3,18 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  Modal,
+  Row,
+  Spinner,
+  Table,
+} from 'react-bootstrap';
+import {
   fetchCertificateCategoriesApi,
   fetchCertificateTemplatesApi,
   fetchCertificateBordersApi,
@@ -18,10 +30,11 @@ import {
   fetchSectionsApi,
 } from '../../../api/adminAcademic.api';
 import { fetchStudentsApi } from '../../../api/adminStudent.api';
-import { getServerBaseUrl, resolveImageUrl, getBorderUrl } from '../../../utils/url.util';
+import { resolveImageUrl, getBorderUrl } from '../../../utils/url.util';
 import { triggerPdfDownload } from '../../../utils/generateCertificatePdf';
 
-import defaultAvatar from '../../../assets/male-user.png';
+import AppSelect from '../../../components/common/AppSelect';
+import Avatar from '../../../components/common/Avatar';
 import NoData from '../../../components/common/NoData';
 
 const getTodayDateStr = () => {
@@ -65,6 +78,7 @@ const AddStudentCertificate = () => {
   const [students, setStudents] = useState([]);
   const [issuedStudentIds, setIssuedStudentIds] = useState(new Set());
   const [loadingMetadata, setLoadingMetadata] = useState(false);
+  const [loadingSections, setLoadingSections] = useState(false);
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -190,6 +204,7 @@ const AddStudentCertificate = () => {
       return;
     }
     try {
+      setLoadingSections(true);
       const res = await fetchSectionsApi(classId).catch(() => ({ data: [] }));
       const secs = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
       setSections(secs);
@@ -200,20 +215,74 @@ const AddStudentCertificate = () => {
       }
     } catch {
       setSections([]);
+      setSelectedSection('');
+    } finally {
+      setLoadingSections(false);
     }
   };
 
-  const handleClassChange = (e) => {
-    const clsId = e.target.value;
+  const handleClassChange = (clsId) => {
     setSelectedClass(clsId);
     loadSectionsForClass(clsId);
   };
 
-  const handleCategoryChange = (e) => {
-    const catId = e.target.value;
+  const handleCategoryChange = (catId) => {
     setSelectedCategory(catId);
     loadIssuedForCategory(catId);
   };
+
+  // AppSelect options
+  const categoryOptions = useMemo(
+    () => categories.map((c) => ({ value: String(c.id), label: c.category_name })),
+    [categories]
+  );
+  const yearOptions = useMemo(
+    () =>
+      academicYears.map((ay) => ({
+        value: String(ay.id),
+        label:
+          ay.academic_year ||
+          ay.name ||
+          ay.year_name ||
+          (ay.start_date && ay.end_date
+            ? `${ay.start_date} - ${ay.end_date}`
+            : `Academic Year ${ay.id}`),
+      })),
+    [academicYears]
+  );
+  const shiftOptions = useMemo(
+    () => shifts.map((sh) => ({ value: String(sh.id), label: sh.shift_name || sh.name })),
+    [shifts]
+  );
+  const classOptions = useMemo(
+    () => classes.map((cls) => ({ value: String(cls.id), label: cls.class_name || cls.name })),
+    [classes]
+  );
+  const sectionOptions = useMemo(
+    () => sections.map((sec) => ({ value: String(sec.id), label: sec.section_name || sec.name })),
+    [sections]
+  );
+
+  const selectedCategoryOption = useMemo(
+    () => categoryOptions.find((o) => String(o.value) === String(selectedCategory)) || null,
+    [categoryOptions, selectedCategory]
+  );
+  const selectedYearOption = useMemo(
+    () => yearOptions.find((o) => String(o.value) === String(selectedYear)) || null,
+    [yearOptions, selectedYear]
+  );
+  const selectedShiftOption = useMemo(
+    () => shiftOptions.find((o) => String(o.value) === String(selectedShift)) || null,
+    [shiftOptions, selectedShift]
+  );
+  const selectedClassOption = useMemo(
+    () => classOptions.find((o) => String(o.value) === String(selectedClass)) || null,
+    [classOptions, selectedClass]
+  );
+  const selectedSectionOption = useMemo(
+    () => sectionOptions.find((o) => String(o.value) === String(selectedSection)) || null,
+    [sectionOptions, selectedSection]
+  );
 
   // Filter templates based on selected category
   const availableTemplates = useMemo(() => {
@@ -910,7 +979,7 @@ const AddStudentCertificate = () => {
   };
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Template Preview and Layout Styles */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,400;1,600&family=Montserrat:wght@400;500;600;700&display=swap');
@@ -1254,7 +1323,7 @@ const AddStudentCertificate = () => {
             padding: 0 !important;
             margin: 0 !important;
           }
-          .modal-backdrop, .modal-header, .modal-footer, .btn, .custom-btn-close {
+          .modal-backdrop, .modal-header, .modal-footer, .btn, .btn-close {
             display: none !important;
           }
           .page-wrapper, .main-wrapper, .content {
@@ -1298,10 +1367,10 @@ const AddStudentCertificate = () => {
       `}</style>
 
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1 text-dark fw-semibold">Certificate Create</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Certificate Create</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -1314,158 +1383,141 @@ const AddStudentCertificate = () => {
               </li>
             </ol>
           </nav>
-        </div>
-      </div>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
       {/* Filter Section */}
-      <div className="bg-white p-3 border rounded-1 d-flex align-items-center justify-content-between flex-wrap mb-4 pb-0">
-        <form className="row w-100" onSubmit={handleShowReport}>
-          <div className="row g-2 w-100">
-            {/* Certificate Category */}
-            <div className="col-md-2">
-              <div className="mb-3">
-                <label className="form-label text-dark fw-semibold small mb-1">
-                  Certificate Category <span className="text-danger">*</span>
-                </label>
-                <select
-                  className="form-select form-select-sm text-dark"
-                  name="certificate_category"
-                  id="certificate_category"
-                  required
-                  value={selectedCategory}
-                  onChange={handleCategoryChange}
-                >
-                  <option value="">Select</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.category_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+      <Card className="shadow-sm mb-4">
+        <Card.Body>
+          <Form onSubmit={handleShowReport}>
+            <Row className="g-3 align-items-end">
+              {/* Certificate Category */}
+              <Col md={2}>
+                <Form.Group controlId="certificate_category">
+                  <Form.Label className="fw-semibold small mb-1">
+                    Certificate Category <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="certificate_category"
+                    size="sm"
+                    options={categoryOptions}
+                    value={selectedCategoryOption}
+                    onChange={(opt) => handleCategoryChange(opt ? String(opt.value) : '')}
+                    placeholder="Select Category"
+                    isLoading={loadingMetadata}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-            {/* Academic Year */}
-            <div className="col-md-2">
-              <div className="mb-3">
-                <label className="form-label text-dark fw-semibold small mb-1">
-                  Academic Year <span className="text-danger">*</span>
-                </label>
-                <select
-                  className="form-select form-select-sm text-dark"
-                  name="academic_year"
-                  id="academic_year"
-                  required
-                  value={selectedYear}
-                  onChange={(e) => setSelectedYear(e.target.value)}
-                >
-                  <option value="">Select</option>
-                  {academicYears.map((ay) => (
-                    <option key={ay.id} value={ay.id}>
-                      {ay.academic_year || ay.name || ay.year_name || (ay.start_date && ay.end_date ? `${ay.start_date} - ${ay.end_date}` : `Academic Year ${ay.id}`)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+              {/* Academic Year */}
+              <Col md={2}>
+                <Form.Group controlId="academic_year">
+                  <Form.Label className="fw-semibold small mb-1">
+                    Academic Year <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="academic_year"
+                    size="sm"
+                    options={yearOptions}
+                    value={selectedYearOption}
+                    onChange={(opt) => setSelectedYear(opt ? String(opt.value) : '')}
+                    placeholder="Select Year"
+                    isLoading={loadingMetadata}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-            {/* Shift */}
-            <div className="col-md-2">
-              <div className="mb-3">
-                <label className="form-label text-dark fw-semibold small mb-1">
-                  Shift <span className="text-danger">*</span>
-                </label>
-                <select
-                  className="form-select form-select-sm text-dark"
-                  name="shift_id"
-                  id="shift_id"
-                  required
-                  value={selectedShift}
-                  onChange={(e) => setSelectedShift(e.target.value)}
-                >
-                  <option value="">Select</option>
-                  {shifts.map((sh) => (
-                    <option key={sh.id} value={sh.id}>
-                      {sh.shift_name || sh.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+              {/* Shift */}
+              <Col md={2}>
+                <Form.Group controlId="shift_id">
+                  <Form.Label className="fw-semibold small mb-1">
+                    Shift <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="shift_id"
+                    size="sm"
+                    options={shiftOptions}
+                    value={selectedShiftOption}
+                    onChange={(opt) => setSelectedShift(opt ? String(opt.value) : '')}
+                    placeholder="Select Shift"
+                    isLoading={loadingMetadata}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-            {/* Class */}
-            <div className="col-md-2">
-              <div className="mb-3">
-                <label className="form-label text-dark fw-semibold small mb-1">
-                  Class <span className="text-danger">*</span>
-                </label>
-                <select
-                  className="form-select form-select-sm text-dark"
-                  name="class_id"
-                  id="class_id"
-                  required
-                  value={selectedClass}
-                  onChange={handleClassChange}
-                >
-                  <option value="">Select</option>
-                  {classes.map((cls) => (
-                    <option key={cls.id} value={cls.id}>
-                      {cls.class_name || cls.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+              {/* Class */}
+              <Col md={2}>
+                <Form.Group controlId="class_id">
+                  <Form.Label className="fw-semibold small mb-1">
+                    Class <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="class_id"
+                    size="sm"
+                    options={classOptions}
+                    value={selectedClassOption}
+                    onChange={(opt) => handleClassChange(opt ? String(opt.value) : '')}
+                    placeholder="Select Class"
+                    isLoading={loadingMetadata}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-            {/* Section */}
-            <div className="col-md-2">
-              <div className="mb-3">
-                <label className="form-label text-dark fw-semibold small mb-1">
-                  Section <span className="text-danger">*</span>
-                </label>
-                <select
-                  className="form-select form-select-sm text-dark"
-                  name="section_id"
-                  id="section_id"
-                  required
-                  value={selectedSection}
-                  onChange={(e) => setSelectedSection(e.target.value)}
-                >
-                  <option value="">Select</option>
-                  {sections.map((sec) => (
-                    <option key={sec.id} value={sec.id}>
-                      {sec.section_name || sec.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+              {/* Section */}
+              <Col md={2}>
+                <Form.Group controlId="section_id">
+                  <Form.Label className="fw-semibold small mb-1">
+                    Section <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="section_id"
+                    size="sm"
+                    options={sectionOptions}
+                    value={selectedSectionOption}
+                    onChange={(opt) => setSelectedSection(opt ? String(opt.value) : '')}
+                    placeholder={!selectedClass ? 'Select Class first' : 'Select Section'}
+                    isDisabled={!selectedClass || loadingSections}
+                    isLoading={loadingSections}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-            {/* Submit Filter */}
-            <div className="col-md-2 d-flex align-items-center mb-3">
-              <button
-                type="submit"
-                className="btn btn-outline-primary w-100"
-                disabled={loadingStudents}
-              >
-                {loadingStudents ? 'Loading...' : 'Show Report'}
-              </button>
-            </div>
-          </div>
-        </form>
-      </div>
+              {/* Submit Filter */}
+              <Col md={2}>
+                <Button
+                  type="submit"
+                  variant="outline-primary"
+                  size="sm"
+                  className="w-100"
+                  disabled={loadingStudents}
+                >
+                  {loadingStudents && <Spinner animation="border" size="sm" className="me-2" />}
+                  {loadingStudents ? 'Loading...' : 'Show Report'}
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
       {/* /Filter */}
 
       {/* Main Content Area */}
-      <div className="row">
-        <div id="candidateDiv" className="custom-datatable-filter table-responsive col-md-12">
+      <Row>
+        <Col md={12} id="candidateDiv">
           {/* Choose Template Card */}
-          <div className="card shadow-sm border-0 mb-4">
-            <div className="card-header bg-light border-bottom">
-              <div className="card-title text-dark fs-16 fw-semibold mb-0">Choose Template</div>
-            </div>
-            <div className="card-body p-4">
+          <Card className="shadow-sm mb-4">
+            <Card.Header className="bg-white">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Choose Template
+              </Card.Title>
+            </Card.Header>
+            <Card.Body className="p-4">
               {/* Template Items Grid */}
               {displayTemplates.length > 0 ? (
                 <div className="template-grid mb-3">
@@ -1570,418 +1622,410 @@ const AddStudentCertificate = () => {
                           </div>
                         </div>
 
-                        <div className="template-select d-flex align-items-center">
-                          <input
-                            type="radio"
-                            name="template_select"
-                            id={`template_${tpl.id}`}
-                            value={tpl.id}
-                            checked={isSelected}
-                            onChange={() => setSelectedTemplateId(String(tpl.id))}
-                            className="form-check-input me-2 mt-0 cursor-pointer"
-                          />
-                          <label
-                            htmlFor={`template_${tpl.id}`}
-                            className="fw-semibold text-dark mb-0 cursor-pointer small"
-                          >
-                            {tpl.template_name || 'Certificate Template'}
-                          </label>
-                        </div>
+                        <Form.Check
+                          type="radio"
+                          name="template_select"
+                          id={`template_${tpl.id}`}
+                          value={tpl.id}
+                          checked={isSelected}
+                          onChange={() => setSelectedTemplateId(String(tpl.id))}
+                          label={
+                            <span
+                              className="fw-semibold text-dark small"
+                              style={{ cursor: 'pointer' }}
+                            >
+                              {tpl.template_name || 'Certificate Template'}
+                            </span>
+                          }
+                        />
                       </div>
                     );
                   })}
                 </div>
               ) : (
-                <div className="alert alert-light border py-3 px-3 mb-3 text-muted d-flex align-items-center">
-                  <i className="ti ti-info-circle fs-18 me-2"></i>
-                  <span>No certificate templates found{selectedCategory ? ' for this category' : ''}. Please create a certificate template first.</span>
-                </div>
+                <Alert
+                  variant="light"
+                  className="border py-3 px-3 mb-3 text-muted d-flex align-items-center"
+                >
+                  <i className="ti ti-info-circle fs-5 me-2"></i>
+                  <span>
+                    No certificate templates found{selectedCategory ? ' for this category' : ''}.
+                    Please create a certificate template first.
+                  </span>
+                </Alert>
               )}
 
               {/* Certificate Date Input */}
-              <div className="col-md-3 mb-1 px-0">
-                <label className="form-label text-dark fw-semibold small mb-1">
-                  Certificate Date <span className="text-danger">*</span>
-                </label>
-                <input
-                  type="date"
-                  className="form-control text-dark"
-                  name="certificate_date"
-                  id="certificate_date"
-                  required
-                  value={certificateDate}
-                  onChange={(e) => setCertificateDate(e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
+              <Row>
+                <Col md={3}>
+                  <Form.Group controlId="certificate_date">
+                    <Form.Label className="fw-semibold small mb-1">
+                      Certificate Date <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="date"
+                      name="certificate_date"
+                      required
+                      value={certificateDate}
+                      onChange={(e) => setCertificateDate(e.target.value)}
+                    />
+                  </Form.Group>
+                </Col>
+              </Row>
+            </Card.Body>
+          </Card>
 
           {/* Student Candidates Scrollable Table */}
-          <div
-            className="mb-3 border rounded bg-white shadow-sm"
-            style={{
-              maxHeight: '400px',
-              overflowY: 'scroll',
-              overflowX: 'auto',
-              WebkitOverflowScrolling: 'touch',
-            }}
-          >
-            <table className="table datatable table-hover mb-0" style={{ minWidth: '800px' }}>
-              <thead
-                className="thead-light"
+          <Card className="shadow-sm mb-3">
+            <Card.Header className="bg-white d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Eligible Students
+              </Card.Title>
+              {students.length > 0 && (
+                <Badge bg="primary-subtle" text="primary" className="fw-semibold">
+                  {selectedIds.length} selected / {eligibleStudents.length} eligible
+                </Badge>
+              )}
+            </Card.Header>
+            <Card.Body className="p-0">
+              <div
                 style={{
-                  position: 'sticky',
-                  top: 0,
-                  zIndex: 10,
-                  backgroundColor: '#f8f9fa',
-                  borderBottom: '2px solid #dee2e6',
+                  maxHeight: '400px',
+                  overflowY: 'auto',
+                  overflowX: 'auto',
+                  WebkitOverflowScrolling: 'touch',
                 }}
               >
-                <tr>
-                  <th
-                    className="no-sort text-center"
-                    style={{ width: '50px', backgroundColor: '#f8f9fa' }}
+                <Table
+                  striped
+                  bordered
+                  hover
+                  responsive
+                  className="align-middle mb-0"
+                  style={{ minWidth: '800px' }}
+                >
+                  <thead
+                    className="table-light"
+                    style={{
+                      position: 'sticky',
+                      top: 0,
+                      zIndex: 10,
+                    }}
                   >
-                    <div className="form-check form-check-md d-flex justify-content-center">
-                      <input
-                        className="form-check-input"
-                        type="checkbox"
-                        id="select-all"
-                        checked={
-                          eligibleStudents.length > 0 &&
-                          selectedIds.length === eligibleStudents.length
-                        }
-                        onChange={handleSelectAll}
-                        disabled={eligibleStudents.length === 0}
-                      />
-                    </div>
-                  </th>
-                  <th className="text-dark fw-semibold" style={{ backgroundColor: '#f8f9fa' }}>
-                    Sl No.
-                  </th>
-                  <th className="text-dark fw-semibold" style={{ backgroundColor: '#f8f9fa' }}>
-                    Admission No.
-                  </th>
-                  <th className="text-dark fw-semibold" style={{ backgroundColor: '#f8f9fa' }}>
-                    Name
-                  </th>
-                  <th className="text-dark fw-semibold" style={{ backgroundColor: '#f8f9fa' }}>
-                    Phone
-                  </th>
-                  <th className="text-dark fw-semibold" style={{ backgroundColor: '#f8f9fa' }}>
-                    Email
-                  </th>
-                  <th className="text-dark fw-semibold" style={{ backgroundColor: '#f8f9fa' }}>
-                    Gender
-                  </th>
-                  <th className="text-dark fw-semibold" style={{ backgroundColor: '#f8f9fa' }}>
-                    Class
-                  </th>
-                  <th className="text-dark fw-semibold" style={{ backgroundColor: '#f8f9fa' }}>
-                    Section
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {loadingStudents ? (
-                  <tr>
-                    <td colSpan="9" className="text-center py-5 text-muted">
-                      <div className="spinner-border spinner-border-sm text-primary me-2"></div>
-                      Loading students...
-                    </td>
-                  </tr>
-                ) : students.length === 0 ? (
-                  <tr>
-                    <td colSpan="9" className="text-center py-4">
-                      {hasSearched ? (
-                        <NoData
-                          title="No Students Found"
-                          message="No students found for this class and section."
-                          imageHeight={100}
-                          py={2}
+                    <tr>
+                      <th className="text-center" style={{ width: '50px' }}>
+                        <Form.Check
+                          type="checkbox"
+                          id="select-all"
+                          className="d-inline-block mb-0"
+                          checked={
+                            eligibleStudents.length > 0 &&
+                            selectedIds.length === eligibleStudents.length
+                          }
+                          onChange={handleSelectAll}
+                          disabled={eligibleStudents.length === 0}
+                          aria-label="Select all eligible students"
                         />
-                      ) : (
-                        <span className="text-muted">Click "Show Report" to view eligible students.</span>
-                      )}
-                    </td>
-                  </tr>
-                ) : (
-                  students.map((std, idx) => {
-                    const isAlreadyIssued = issuedStudentIds.has(String(std.id));
-                    const isSelected = selectedIds.includes(std.id);
-                    const fullName =
-                      `${std.first_name || ''} ${std.last_name || ''}`.trim() || '-';
-                    const admissionNo = std.admission_number || std.admission_no || '-';
-                    const phone = std.primary_contact_number || std.phone || '-';
-                    const email = std.email_address || std.email || '-';
-                    const gender =
-                      std.gender === 1 ||
-                      std.gender === '1' ||
-                      String(std.gender).toLowerCase() === 'male'
-                        ? 'Male'
-                        : std.gender === 2 ||
-                          std.gender === '2' ||
-                          String(std.gender).toLowerCase() === 'female'
-                        ? 'Female'
-                        : std.gender || '-';
-                    const rollNo =
-                      std.roll_number !== undefined && std.roll_number !== null
-                        ? String(std.roll_number)
-                        : '-';
-                    const clsName = std.class_name || std.class || '-';
-                    const secName = std.section_name || std.section || '-';
-
-                    return (
-                      <tr
-                        key={std.id || idx}
-                        style={{
-                          opacity: isAlreadyIssued ? 0.7 : 1,
-                          backgroundColor: isSelected ? '#f8f9ff' : 'transparent',
-                        }}
-                      >
-                        <td className="text-center">
-                          <div className="form-check form-check-md d-flex justify-content-center">
-                            <input
-                              className="form-check-input td-check"
-                              type="checkbox"
-                              data-id={std.id}
-                              checked={isSelected}
-                              disabled={isAlreadyIssued}
-                              onChange={() => handleSelectStudent(std.id)}
-                            />
-                          </div>
+                      </th>
+                      <th>Sl No.</th>
+                      <th>Admission No.</th>
+                      <th>Name</th>
+                      <th>Phone</th>
+                      <th>Email</th>
+                      <th>Gender</th>
+                      <th>Class</th>
+                      <th>Section</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loadingStudents ? (
+                      <tr>
+                        <td colSpan={9} className="text-center py-5 text-muted">
+                          <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                          Loading students...
                         </td>
-                        <td className="text-dark">{idx + 1}</td>
-                        <td className="text-dark fw-medium">{admissionNo}</td>
-                        <td>
-                          <div className="d-flex align-items-center">
-                            <span className="avatar avatar-md me-2">
-                              <img
-                                src={resolveImageUrl(std.picture, defaultAvatar)}
-                                className="img-fluid rounded-circle"
-                                alt={fullName}
-                                onError={(e) => {
-                                  e.target.onerror = null;
-                                  e.target.src = defaultAvatar;
-                                }}
-                              />
-                            </span>
-                            <div>
-                              <p className="text-dark fw-semibold mb-0">{fullName}</p>
-                              <span className="text-muted fs-12">Roll No : {rollNo}</span>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="text-dark">{phone}</td>
-                        <td className="text-dark">{email}</td>
-                        <td className="text-dark">{gender}</td>
-                        <td className="text-dark">{clsName}</td>
-                        <td className="text-dark">{secName}</td>
                       </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                    ) : students.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="text-center py-4">
+                          {hasSearched ? (
+                            <NoData
+                              title="No Students Found"
+                              message="No students found for this class and section."
+                              imageHeight={100}
+                              py={2}
+                            />
+                          ) : (
+                            <span className="text-muted">
+                              Click &quot;Show Report&quot; to view eligible students.
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ) : (
+                      students.map((std, idx) => {
+                        const isAlreadyIssued = issuedStudentIds.has(String(std.id));
+                        const isSelected = selectedIds.includes(std.id);
+                        const fullName =
+                          `${std.first_name || ''} ${std.last_name || ''}`.trim() || '-';
+                        const admissionNo = std.admission_number || std.admission_no || '-';
+                        const phone = std.primary_contact_number || std.phone || '-';
+                        const email = std.email_address || std.email || '-';
+                        const gender =
+                          std.gender === 1 ||
+                          std.gender === '1' ||
+                          String(std.gender).toLowerCase() === 'male'
+                            ? 'Male'
+                            : std.gender === 2 ||
+                              std.gender === '2' ||
+                              String(std.gender).toLowerCase() === 'female'
+                            ? 'Female'
+                            : std.gender || '-';
+                        const rollNo =
+                          std.roll_number !== undefined && std.roll_number !== null
+                            ? String(std.roll_number)
+                            : '-';
+                        const clsName = std.class_name || std.class || '-';
+                        const secName = std.section_name || std.section || '-';
+
+                        return (
+                          <tr
+                            key={std.id || idx}
+                            className={isSelected ? 'table-primary' : ''}
+                            style={{ opacity: isAlreadyIssued ? 0.7 : 1 }}
+                          >
+                            <td className="text-center">
+                              <Form.Check
+                                type="checkbox"
+                                className="d-inline-block mb-0"
+                                data-id={std.id}
+                                checked={isSelected}
+                                disabled={isAlreadyIssued}
+                                onChange={() => handleSelectStudent(std.id)}
+                                aria-label={`Select ${fullName}`}
+                              />
+                            </td>
+                            <td>{idx + 1}</td>
+                            <td className="fw-medium">{admissionNo}</td>
+                            <td>
+                              <div className="d-flex align-items-center">
+                                <Avatar
+                                  src={std.picture}
+                                  name={fullName}
+                                  size={36}
+                                  className="me-2"
+                                />
+                                <div>
+                                  <p className="text-dark fw-semibold mb-0">{fullName}</p>
+                                  <span className="text-muted small">Roll No : {rollNo}</span>
+                                </div>
+                              </div>
+                            </td>
+                            <td>{phone}</td>
+                            <td>{email}</td>
+                            <td>{gender}</td>
+                            <td>{clsName}</td>
+                            <td>{secName}</td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </Table>
+              </div>
+            </Card.Body>
+          </Card>
 
           {/* Action Footer */}
           <div className="d-flex justify-content-between align-items-center mb-4">
-            <button
+            <Button
               type="button"
-              className="btn btn-light px-4"
+              variant="outline-secondary"
+              className="px-4"
               onClick={() => navigate('/admin/certificates/create')}
             >
               Back to List
-            </button>
-            <button
+            </Button>
+            <Button
               id="getAdmitBtn"
               type="button"
-              className="btn btn-info px-4 d-inline-flex align-items-center text-white"
+              variant="info"
+              className="px-4 d-inline-flex align-items-center text-white"
               onClick={handleCreateCertificate}
               disabled={selectedIds.length === 0 || creating}
             >
               {creating ? (
                 <>
-                  <span className="spinner-border spinner-border-sm me-2"></span>
+                  <Spinner animation="border" size="sm" className="me-2" />
                   Creating...
                 </>
               ) : (
                 'Create'
               )}
-            </button>
+            </Button>
           </div>
-        </div>
-      </div>
+        </Col>
+      </Row>
 
       {/* Generated Certificate Print / Preview Modal */}
-      {printModal.show && (
-        <div
-          className="modal fade show"
-          style={{ display: 'block', backgroundColor: 'rgba(0,0,0,0.6)' }}
-          tabIndex="-1"
+      <Modal
+        show={printModal.show}
+        onHide={() => setPrintModal({ show: false, certificates: [] })}
+        centered
+        size="xl"
+      >
+        <Modal.Header closeButton className="px-4 py-3 bg-white">
+          <Modal.Title as="h5" className="fw-bold mb-0">
+            Generated Certificates ({printModal.certificates.length})
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body
+          className="p-4"
+          style={{ maxHeight: '75vh', overflowY: 'auto', background: '#f4f6f8' }}
         >
-          <div className="modal-dialog modal-dialog-centered modal-xl">
-            <div className="modal-content shadow-lg border-0">
-              <div className="modal-header border-bottom px-4 py-3 bg-white">
-                <h5 className="modal-title text-dark fw-bold mb-0">
-                  Generated Certificates ({printModal.certificates.length})
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close custom-btn-close"
-                  onClick={() => setPrintModal({ show: false, certificates: [] })}
-                  aria-label="Close"
-                >
-                  <i className="ti ti-x"></i>
-                </button>
-              </div>
-              <div
-                className="modal-body p-4"
-                style={{ maxHeight: '75vh', overflowY: 'auto', background: '#f4f6f8' }}
-              >
-                <div id="printableCertificates">
-                  {printModal.certificates.map((item, idx) => {
-                    const { student, date, template } = item;
-                    const borderImg = getBorderForTemplate(template?.border);
-                    const fullName = `${student?.first_name || ''} ${student?.last_name || ''}`.trim() || '-';
+          <div id="printableCertificates">
+            {printModal.certificates.map((item, idx) => {
+              const { student, date, template } = item;
+              const borderImg = getBorderForTemplate(template?.border);
+              const fullName =
+                `${student?.first_name || ''} ${student?.last_name || ''}`.trim() || '-';
 
-                    return (
-                      <div key={student?.id || idx} className="certificate-body mb-4 page-break">
-                        <div
-                          className="certificate_1"
-                          style={{
-                            backgroundImage: borderImg ? `url(${borderImg})` : 'none',
-                            backgroundSize: '100% 100%',
-                          }}
-                        >
-                          <div className="certificate-inner-frame">
-                            {/* Top Meta Bar */}
-                            <div className="certificate-top-row">
-                              <div className="cert-meta-tag">
-                                <span className="cert-meta-label">CERTIFICATE NO:</span>
-                                <span className="serial">{student?.id ? `CERT-${student.id}` : ''}</span>
-                              </div>
-                              <div className="cert-meta-tag">
-                                <span className="cert-meta-label">DATE OF ISSUE:</span>
-                                <span className="cert-date-val">
-                                  {date ? new Date(date).toLocaleDateString('en-GB') : getTodayDateStr()}
-                                </span>
-                              </div>
-                            </div>
-
-                            {/* Header & Crest */}
-                            <div className="certificate-header">
-                              {schoolLogoSrc && (
-                                <div className="school-logo-wrap">
-                                  <img
-                                    src={schoolLogoSrc}
-                                    alt="School Crest"
-                                    className="school-crest"
-                                    onError={(e) => {
-                                      e.currentTarget.onerror = null;
-                                      e.currentTarget.style.display = 'none';
-                                    }}
-                                  />
-                                </div>
-                              )}
-                              <div className="school-name">{schoolName}</div>
-                              {affiliation && <div className="affiliation">{affiliation}</div>}
-                              <div className="address-code">
-                                {schoolAddress} {schoolCode ? ` • ${schoolCode}` : ''}
-                              </div>
-                              <div className="ornate-divider">
-                                <span className="ornate-line"></span>
-                                <span className="ornate-diamond">✦</span>
-                                <span className="ornate-line"></span>
-                              </div>
-                            </div>
-
-                            {/* Certificate Title */}
-                            <div className="certificate-title-wrap">
-                              <div className="certificate-title">
-                                {template?.certificate_heading || template?.template_name || ''}
-                              </div>
-                            </div>
-
-                            {/* Presentation Lead-in */}
-                            <div className="certificate-lead-in">
-                              This is to certify that
-                            </div>
-
-                            {/* Recipient Name */}
-                            <div className="recipient-name-box">
-                              <span className="recipient-name">{fullName}</span>
-                            </div>
-
-                            {/* Certificate Main Content */}
-                            <div className="certificate-content">
-                              {renderCertificateBody(template, student, date)}
-                            </div>
-
-                            {/* Dual Signatures Footer */}
-                            <div className="certificate-footer">
-                              <div className="sign-block">
-                                <div className="sign-line"></div>
-                                <div className="sign-title">Class Teacher</div>
-                                <div className="sign-subtitle">Signature</div>
-                              </div>
-
-                              <div className="sign-block">
-                                <div className="sign-line"></div>
-                                <div className="sign-title">{template?.certified_by || ''}</div>
-                                <div className="sign-subtitle">Signature</div>
-                              </div>
-                            </div>
-                          </div>
+              return (
+                <div key={student?.id || idx} className="certificate-body mb-4 page-break">
+                  <div
+                    className="certificate_1"
+                    style={{
+                      backgroundImage: borderImg ? `url(${borderImg})` : 'none',
+                      backgroundSize: '100% 100%',
+                    }}
+                  >
+                    <div className="certificate-inner-frame">
+                      {/* Top Meta Bar */}
+                      <div className="certificate-top-row">
+                        <div className="cert-meta-tag">
+                          <span className="cert-meta-label">CERTIFICATE NO:</span>
+                          <span className="serial">{student?.id ? `CERT-${student.id}` : ''}</span>
+                        </div>
+                        <div className="cert-meta-tag">
+                          <span className="cert-meta-label">DATE OF ISSUE:</span>
+                          <span className="cert-date-val">
+                            {date ? new Date(date).toLocaleDateString('en-GB') : getTodayDateStr()}
+                          </span>
                         </div>
                       </div>
-                    );
-                  })}
+
+                      {/* Header & Crest */}
+                      <div className="certificate-header">
+                        {schoolLogoSrc && (
+                          <div className="school-logo-wrap">
+                            <img
+                              src={schoolLogoSrc}
+                              alt="School Crest"
+                              className="school-crest"
+                              onError={(e) => {
+                                e.currentTarget.onerror = null;
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          </div>
+                        )}
+                        <div className="school-name">{schoolName}</div>
+                        {affiliation && <div className="affiliation">{affiliation}</div>}
+                        <div className="address-code">
+                          {schoolAddress} {schoolCode ? ` • ${schoolCode}` : ''}
+                        </div>
+                        <div className="ornate-divider">
+                          <span className="ornate-line"></span>
+                          <span className="ornate-diamond">✦</span>
+                          <span className="ornate-line"></span>
+                        </div>
+                      </div>
+
+                      {/* Certificate Title */}
+                      <div className="certificate-title-wrap">
+                        <div className="certificate-title">
+                          {template?.certificate_heading || template?.template_name || ''}
+                        </div>
+                      </div>
+
+                      {/* Presentation Lead-in */}
+                      <div className="certificate-lead-in">
+                        This is to certify that
+                      </div>
+
+                      {/* Recipient Name */}
+                      <div className="recipient-name-box">
+                        <span className="recipient-name">{fullName}</span>
+                      </div>
+
+                      {/* Certificate Main Content */}
+                      <div className="certificate-content">
+                        {renderCertificateBody(template, student, date)}
+                      </div>
+
+                      {/* Dual Signatures Footer */}
+                      <div className="certificate-footer">
+                        <div className="sign-block">
+                          <div className="sign-line"></div>
+                          <div className="sign-title">Class Teacher</div>
+                          <div className="sign-subtitle">Signature</div>
+                        </div>
+
+                        <div className="sign-block">
+                          <div className="sign-line"></div>
+                          <div className="sign-title">{template?.certified_by || ''}</div>
+                          <div className="sign-subtitle">Signature</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <div className="modal-footer px-4 py-3 bg-white border-top d-flex justify-content-between align-items-center">
-                <button
-                  type="button"
-                  className="btn btn-light px-4"
-                  onClick={() => {
-                    setPrintModal({ show: false, certificates: [] });
-                    navigate('/admin/certificates/create');
-                  }}
-                >
-                  Close &amp; Go to List
-                </button>
-                <div className="d-flex gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-outline-primary px-4 d-inline-flex align-items-center"
-                    onClick={handleDownloadPdf}
-                    disabled={downloadingPdf}
-                  >
-                    {downloadingPdf ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-2"></span>
-                        Downloading...
-                      </>
-                    ) : (
-                      <>
-                        <i className="ti ti-download me-2"></i>Download PDF
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary px-4 d-inline-flex align-items-center"
-                    onClick={handlePrintCertificates}
-                  >
-                    <i className="ti ti-printer me-2"></i>Print Certificates
-                  </button>
-                </div>
-              </div>
-            </div>
+              );
+            })}
           </div>
-        </div>
-      )}
+        </Modal.Body>
+        <Modal.Footer className="px-4 py-3 bg-white d-flex justify-content-between align-items-center">
+          <Button
+            type="button"
+            variant="outline-secondary"
+            className="px-4"
+            onClick={() => {
+              setPrintModal({ show: false, certificates: [] });
+              navigate('/admin/certificates/create');
+            }}
+          >
+            Close &amp; Go to List
+          </Button>
+          <div className="d-flex gap-2">
+            <Button
+              type="button"
+              variant="outline-primary"
+              className="px-4 d-inline-flex align-items-center"
+              onClick={handleDownloadPdf}
+              disabled={downloadingPdf}
+            >
+              {downloadingPdf ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-2" />
+                  Downloading...
+                </>
+              ) : (
+                <>
+                  <i className="ti ti-download me-2"></i>Download PDF
+                </>
+              )}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              className="px-4 d-inline-flex align-items-center"
+              onClick={handlePrintCertificates}
+            >
+              <i className="ti ti-printer me-2"></i>Print Certificates
+            </Button>
+          </div>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

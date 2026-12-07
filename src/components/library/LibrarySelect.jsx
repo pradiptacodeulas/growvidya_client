@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Typeahead } from 'react-bootstrap-typeahead';
+import AppSelect from '../common/AppSelect';
 
 const getOptionLabelText = (option, labelKey) => {
   if (option === null || option === undefined) return '';
@@ -12,16 +12,14 @@ const getOptionIdentity = (option, labelKey) => {
   if (option === null || option === undefined) return '';
   if (typeof option === 'string') return option;
   if (option.id !== undefined && option.id !== null) return String(option.id);
+  if (option.value !== undefined && option.value !== null) return String(option.value);
   return getOptionLabelText(option, labelKey);
 };
 
 /**
- * Unified synchronous dropdown component for the entire Library module.
- * Built strictly on synchronous <Typeahead> (never AsyncTypeahead):
- * - Zero debounce cancellation bugs
- * - Clicking an already-selected dropdown always shows all options
- * - Caps visible DOM nodes to 50 (with pagination) for instant rendering on large lists
- * - Preserves historical/inactive selected items cleanly in Edit modals
+ * Backward-compatible adapter over `AppSelect` (`react-select`) for the Library module.
+ * Preserves the exact `selected` (array) and `onChange(selectedArray)` contract across
+ * all 17 Library pages while upgrading the underlying UI to Bootstrap-styled `react-select`.
  */
 const LibrarySelect = ({
   id,
@@ -37,17 +35,23 @@ const LibrarySelect = ({
   clearButton = true,
   allowNew = false,
   newSelectionPrefix = 'Use: ',
-  maxResults = 50,
-  paginate = true,
-  positionFixed = true,
-  flip = true,
   size,
   className = '',
-  filterBy,
+  isInvalid = false,
   renderMenuItemChildren,
   inputProps,
-  ...rest
+  ...rawRest
 }) => {
+  const {
+    maxResults,
+    paginate,
+    positionFixed,
+    flip,
+    filterBy,
+    minLength,
+    ...rest
+  } = rawRest;
+  void (maxResults, paginate, positionFixed, flip, filterBy, minLength);
   const normalizedSelected = useMemo(
     () => (Array.isArray(selected) ? selected.filter(Boolean) : selected ? [selected] : []),
     [selected]
@@ -64,57 +68,78 @@ const LibrarySelect = ({
     return extras.length > 0 ? [...extras, ...base] : base;
   }, [options, normalizedSelected, labelKey]);
 
-  const effectiveFilterBy = useMemo(() => {
-    if (typeof filterBy === 'function' || Array.isArray(filterBy)) {
-      return filterBy;
+  // Match selected items to references in mergedOptions so react-select highlights them cleanly
+  const selectValue = useMemo(() => {
+    if (normalizedSelected.length === 0) return multiple ? [] : null;
+    const byId = new Map(mergedOptions.map((opt) => [getOptionIdentity(opt, labelKey), opt]));
+    const resolved = normalizedSelected.map(
+      (sel) => byId.get(getOptionIdentity(sel, labelKey)) || sel
+    );
+    return multiple ? resolved : resolved[0] || null;
+  }, [normalizedSelected, mergedOptions, labelKey, multiple]);
+
+  const handleChange = (nextVal) => {
+    if (!onChange) return;
+    if (multiple) {
+      const arr = Array.isArray(nextVal) ? nextVal : [];
+      onChange(
+        arr.map((item) =>
+          item?.__isNew__
+            ? { id: item.value, label: item.label, customOption: true }
+            : item
+        )
+      );
+      return;
     }
-    return (option, props) => {
-      const text = String(props.text || '').trim().toLowerCase();
-      const optLabel = getOptionLabelText(option, labelKey).toLowerCase();
-
-      if (multiple) {
-        const optId = getOptionIdentity(option, labelKey);
-        const alreadySelected = (props.selected || []).some(
-          (sel) => getOptionIdentity(sel, labelKey) === optId
-        );
-        if (alreadySelected) return false;
-        if (!text) return true;
-        return optLabel.includes(text);
-      }
-
-      const selectedLabel = getOptionLabelText(props.selected?.[0], labelKey)
-        .trim()
-        .toLowerCase();
-      if (!text || text === selectedLabel) return true;
-      return optLabel.includes(text);
-    };
-  }, [filterBy, labelKey, multiple]);
+    if (!nextVal) {
+      onChange([]);
+      return;
+    }
+    if (nextVal.__isNew__) {
+      onChange([{ id: nextVal.value, label: nextVal.label, customOption: true }]);
+      return;
+    }
+    onChange([nextVal]);
+  };
 
   return (
-    <Typeahead
+    <AppSelect
       id={id}
-      labelKey={labelKey}
       options={mergedOptions}
-      selected={normalizedSelected}
-      onChange={onChange}
-      filterBy={effectiveFilterBy}
-      placeholder={isLoading ? 'Loading...' : placeholder}
-      emptyLabel={isLoading ? 'Loading options...' : emptyLabel}
-      disabled={disabled}
-      multiple={multiple}
-      clearButton={clearButton && !disabled}
-      allowNew={allowNew}
-      newSelectionPrefix={newSelectionPrefix}
-      minLength={0}
-      maxResults={maxResults}
-      paginate={paginate}
-      positionFixed={positionFixed}
-      flip={flip}
+      value={selectValue}
+      onChange={handleChange}
+      getOptionLabel={(opt) => getOptionLabelText(opt, labelKey)}
+      getOptionValue={(opt) => getOptionIdentity(opt, labelKey)}
+      placeholder={placeholder}
+      noOptionsMessage={emptyLabel}
+      isLoading={isLoading}
+      isDisabled={disabled}
+      isMulti={multiple}
+      isClearable={clearButton}
+      isCreatable={allowNew}
+      isInvalid={isInvalid}
       size={size}
       className={className}
-      isLoading={isLoading}
-      renderMenuItemChildren={renderMenuItemChildren}
-      inputProps={inputProps}
+      formatCreateLabel={(inputVal) => `${newSelectionPrefix}${inputVal}`}
+      getNewOptionData={(inputVal, optionLabel) => ({
+        id: inputVal,
+        value: inputVal,
+        label: inputVal,
+        __isNew__: true,
+        customOption: true,
+        _displayLabel: optionLabel,
+      })}
+      formatOptionLabel={
+        renderMenuItemChildren
+          ? (opt, meta) =>
+              meta.context === 'menu' && !opt?.__isNew__
+                ? renderMenuItemChildren(opt)
+                : opt?.__isNew__
+                ? opt._displayLabel || `${newSelectionPrefix}${opt.label}`
+                : getOptionLabelText(opt, labelKey)
+          : undefined
+      }
+      required={inputProps?.required}
       {...rest}
     />
   );

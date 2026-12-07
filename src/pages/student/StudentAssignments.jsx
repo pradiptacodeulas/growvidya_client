@@ -97,17 +97,17 @@ const StudentAssignments = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">My Assignments</h3>
-          <p className="text-muted fs-14 mb-0">
+          <h3 className="mb-1 fw-bold">My Assignments</h3>
+          <p className="text-muted mb-0">
             Attempt published assignments, track deadlines, and review your submitted results.
           </p>
         </div>
         <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
-          <Badge bg="primary" className="fs-13 px-3 py-2">
+          <Badge bg="primary" className="px-3 py-2">
             {counts.total} Total
           </Badge>
           {counts.pending > 0 && (
-            <Badge bg="warning" text="dark" className="fs-13 px-3 py-2">
+            <Badge bg="warning" text="dark" className="px-3 py-2">
               {counts.pending} Pending
             </Badge>
           )}
@@ -130,7 +130,7 @@ const StudentAssignments = () => {
       {/* Single Unified Assignments Card with Status Tabs & Server Pagination */}
       <Card className="border-0 shadow-sm">
         <Card.Header className="bg-white border-bottom pt-3 pb-0">
-          <ul className="nav nav-tabs nav-tabs-bottom border-bottom-0 mb-0 flex-wrap">
+          <ul className="nav nav-tabs border-bottom-0 mb-0 flex-wrap">
             {[
               { key: 'all', label: 'All' },
               { key: 'pending', label: 'Pending / Active' },
@@ -174,7 +174,7 @@ const StudentAssignments = () => {
           <div className="table-responsive">
             <Table hover className="align-middle mb-0 text-nowrap">
               <thead className="table-light">
-                <tr className="fs-13 text-muted text-uppercase">
+                <tr className="small text-muted text-uppercase">
                   <th>#</th>
                   <th>Assignment Title</th>
                   <th>Subject</th>
@@ -189,7 +189,7 @@ const StudentAssignments = () => {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={9} className="text-center py-5 text-muted fs-14">
+                    <td colSpan={9} className="text-center py-5 text-muted">
                       <Spinner animation="border" size="sm" className="me-2 text-primary" />
                       Loading assignments...
                     </td>
@@ -235,77 +235,77 @@ const StudentAssignments = () => {
 
                     return (
                       <tr key={item.id || idx}>
-                        <td className={`text-muted fs-14 ${cellClass}`}>{rowNumber}</td>
+                        <td className={`text-muted ${cellClass}`}>{rowNumber}</td>
                         <td className={cellClass}>
-                          <span className="fw-semibold text-dark fs-14 d-block">{title}</span>
+                          <span className="fw-semibold text-dark d-block">{title}</span>
                           {item.max_attempts != null && (
-                            <span className="text-muted fs-12">
+                            <span className="text-muted small">
                               Attempts: {item.attempts_used || 0} / {item.max_attempts}
                             </span>
                           )}
                         </td>
                         <td className={cellClass}>
-                          <Badge bg="info" className="fs-12 px-2 py-1">
+                          <Badge bg="info" className="px-2 py-1">
                             {subject}
                           </Badge>
                         </td>
-                        <td className={`fs-14 ${cellClass}`}>
+                        <td className={cellClass}>
                           <span className="text-success fw-medium d-block">{assignedDate}</span>
                           {item.start_time && (
-                            <span className="text-muted fs-12">
+                            <span className="text-muted small">
                               {formatTime12h(item.start_time)}
                             </span>
                           )}
                         </td>
-                        <td className={`fs-14 ${cellClass}`}>
+                        <td className={cellClass}>
                           <span className="text-danger fw-medium d-block">{dueDate}</span>
                           {item.end_time && (
-                            <span className="text-muted fs-12">{formatTime12h(item.end_time)}</span>
+                            <span className="text-muted small">{formatTime12h(item.end_time)}</span>
                           )}
                         </td>
                         <td className={`text-center ${cellClass}`}>
                           <div className="d-inline-flex flex-column align-items-center gap-1">
-                            <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                            <Badge bg="light" text="dark" className="px-2 py-1">
                               {item.duration_minutes ? `${item.duration_minutes} mins` : 'Untimed'}
                             </Badge>
                             {item.total_marks != null && (
-                              <Badge bg="warning" text="dark" className="fs-12 px-2 py-1">
+                              <Badge bg="warning" text="dark" className="px-2 py-1">
                                 {Number(item.total_marks)} Marks
                               </Badge>
                             )}
                           </div>
                         </td>
                         <td className={`text-center ${cellClass}`}>
-                          <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                          <Badge bg="light" text="dark" className="px-2 py-1">
                             {questionsCount} Qs
                           </Badge>
                         </td>
                         <td className={`text-center ${cellClass}`}>
                           {hasInProgress ? (
-                            <Badge bg="primary" className="fs-12 px-3 py-2">
+                            <Badge bg="primary" className="px-3 py-2">
                               In Progress
                             </Badge>
                           ) : isAttempted ? (
                             <div className="d-inline-flex flex-column align-items-center gap-1">
-                              <Badge bg="success" className="fs-12 px-3 py-2">
+                              <Badge bg="success" className="px-3 py-2">
                                 Attempted ({scorePercentage})
                               </Badge>
                               {item.obtained_marks != null && item.total_marks != null && (
-                                <span className="text-muted fs-12">
+                                <span className="text-muted small">
                                   Marks: {Number(item.obtained_marks)} / {Number(item.total_marks)}
                                 </span>
                               )}
                             </div>
                           ) : isNotStarted ? (
-                            <Badge bg="info" className="fs-12 px-3 py-2">
+                            <Badge bg="info" className="px-3 py-2">
                               Scheduled
                             </Badge>
                           ) : isExpired ? (
-                            <Badge bg="danger" className="fs-12 px-3 py-2">
+                            <Badge bg="danger" className="px-3 py-2">
                               Expired
                             </Badge>
                           ) : (
-                            <Badge bg="warning" text="dark" className="fs-12 px-3 py-2">
+                            <Badge bg="warning" text="dark" className="px-3 py-2">
                               Pending
                             </Badge>
                           )}

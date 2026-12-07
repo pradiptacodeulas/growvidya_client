@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import { Container } from 'react-bootstrap';
 import { fetchFooterSettingApi } from '../../api/schoolConfig.api';
 
 const Footer = () => {
@@ -31,20 +32,18 @@ const Footer = () => {
   };
 
   return (
-    <footer className="footer bg-transparent border-0 py-3 px-4 mt-auto rounded-1 shadow-none" style={{ backgroundColor: 'transparent', borderTop: 'none' }}>
-      <div className="container-fluid p-0">
+    <footer className="py-3 px-2 mt-4 border-top">
+      <Container fluid className="px-0">
         <div className="d-flex flex-column flex-md-row align-items-center justify-content-between gap-2 text-center text-md-start">
-          {/* Global SaaS Platform Footer Text */}
-          <div className="text-muted fs-13">
+          <div className="text-muted small">
             <span>{footerText}</span>
           </div>
 
-          {/* Interactive Navigation Links (Clickable without redirect) */}
-          <div className="d-flex align-items-center flex-wrap justify-content-center gap-3">
+          <div className="d-flex align-items-center flex-wrap justify-content-center gap-3 small">
             <a
               href="#"
               onClick={handleLinkClick}
-              className="text-muted fs-13 text-decoration-none hover-primary transition-all fw-medium"
+              className="link-secondary text-decoration-none"
               title="License"
             >
               License
@@ -52,7 +51,7 @@ const Footer = () => {
             <a
               href="#"
               onClick={handleLinkClick}
-              className="text-muted fs-13 text-decoration-none hover-primary transition-all fw-medium"
+              className="link-secondary text-decoration-none"
               title="More Themes"
             >
               More Themes
@@ -60,7 +59,7 @@ const Footer = () => {
             <a
               href="#"
               onClick={handleLinkClick}
-              className="text-muted fs-13 text-decoration-none hover-primary transition-all fw-medium"
+              className="link-secondary text-decoration-none"
               title="Documentation"
             >
               Documentation
@@ -68,14 +67,14 @@ const Footer = () => {
             <a
               href="#"
               onClick={handleLinkClick}
-              className="text-muted fs-13 text-decoration-none hover-primary transition-all fw-medium"
+              className="link-secondary text-decoration-none"
               title="Support"
             >
               Support
             </a>
           </div>
         </div>
-      </div>
+      </Container>
     </footer>
   );
 };

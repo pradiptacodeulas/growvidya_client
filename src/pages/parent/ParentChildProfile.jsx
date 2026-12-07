@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { Badge, Card, Col, Row, Spinner } from 'react-bootstrap';
 import { fetchChildProfileApi } from '../../api/parentChild.api';
 import Avatar from '../../components/common/Avatar';
 
@@ -71,50 +72,55 @@ const ParentChildProfile = () => {
     currentChild?.email ||
     '-';
 
+  const isActiveStudent = Number(currentChild?.student_status ?? currentChild?.status) === 1;
+
   return (
-    <div className="content content-two">
-      {/* Student Profile Card (Clean Light Theme) */}
-      <div className="card border shadow-sm rounded-3 mb-4 bg-white">
-        <div className="card-body p-3 p-md-4">
-          <div className="d-md-flex align-items-center justify-content-between">
+    <div className="content">
+      {/* Student Profile Card */}
+      <Card className="shadow-sm mb-4">
+        <Card.Body className="p-3 p-md-4">
+          <div className="d-md-flex align-items-center justify-content-between gap-3">
             <div className="d-flex align-items-center mb-3 mb-md-0">
               <Avatar
                 src={currentChild?.picture}
                 name={fullName}
                 size={64}
                 rounded={true}
-                className="rounded-circle border border-2 border-primary border-opacity-25 flex-shrink-0 me-3 shadow-2xs"
+                className="rounded-circle border border-2 border-primary border-opacity-25 flex-shrink-0 me-3"
               />
               <div>
                 <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                  <h4 className="fw-bold text-dark mb-0 fs-18">{fullName}</h4>
-                  <span className="badge bg-primary-subtle text-primary border border-primary-subtle fs-12 fw-semibold px-2 py-1">
-                    <i className="fa-solid fa-id-badge me-1"></i>Adm: {admNo}
-                  </span>
+                  <h5 className="fw-bold text-dark mb-0">{fullName}</h5>
+                  <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle">
+                    <i className="ti ti-id-badge me-1"></i>Adm: {admNo}
+                  </Badge>
                   {currentChild && (
-                    <span
-                      className={`badge ${
-                        Number(currentChild.student_status ?? currentChild.status) === 1
-                          ? 'badge-soft-success'
-                          : 'badge-soft-danger'
-                      } fs-12 fw-semibold px-2 py-1 d-inline-flex align-items-center`}
+                    <Badge
+                      bg={isActiveStudent ? 'success-subtle' : 'danger-subtle'}
+                      text={isActiveStudent ? 'success-emphasis' : 'danger-emphasis'}
+                      className={`border d-inline-flex align-items-center ${
+                        isActiveStudent ? 'border-success-subtle' : 'border-danger-subtle'
+                      }`}
                     >
-                      <i className="ti ti-circle-filled fs-5 me-1"></i>
-                      {Number(currentChild.student_status ?? currentChild.status) === 1 ? 'Active' : 'Inactive'}
-                    </span>
+                      <span
+                        className={`rounded-circle me-1 ${isActiveStudent ? 'bg-success' : 'bg-danger'}`}
+                        style={{ width: '6px', height: '6px' }}
+                      ></span>
+                      {isActiveStudent ? 'Active' : 'Inactive'}
+                    </Badge>
                   )}
                 </div>
-                <div className="d-flex align-items-center flex-wrap gap-3 fs-13 text-muted">
-                  <span className="d-flex align-items-center">
-                    <i className="fa-solid fa-graduation-cap me-1 text-primary"></i>
+                <div className="d-flex align-items-center flex-wrap gap-3 small text-muted">
+                  <span className="d-inline-flex align-items-center">
+                    <i className="ti ti-school me-1 text-primary"></i>
                     Class:{' '}
                     <strong className="text-dark ms-1">
                       {className} {sectionName !== '-' ? `(${sectionName})` : ''}
                     </strong>
                   </span>
-                  <span className="text-muted opacity-50">•</span>
-                  <span className="d-flex align-items-center">
-                    <i className="fa-solid fa-list-ol me-1 text-info"></i>
+                  <span className="text-muted opacity-50">&bull;</span>
+                  <span className="d-inline-flex align-items-center">
+                    <i className="ti ti-list-numbers me-1 text-info"></i>
                     Roll No: <strong className="text-dark ms-1">{rollNumber}</strong>
                   </span>
                 </div>
@@ -124,201 +130,202 @@ const ParentChildProfile = () => {
             <div className="d-flex gap-2 align-items-center">
               <Link
                 to="/parent/dashboard"
-                className="btn btn-outline-secondary btn-sm fw-semibold shadow-2xs d-flex align-items-center px-3"
+                className="btn btn-outline-secondary btn-sm fw-semibold d-inline-flex align-items-center"
               >
-                <i className="fa-solid fa-arrow-left me-1"></i> Back to Dashboard
+                <i className="ti ti-arrow-left me-1"></i> Back to Dashboard
               </Link>
             </div>
           </div>
-        </div>
-      </div>
-      {/* /Student Profile Card */}
+        </Card.Body>
+      </Card>
 
       {loading ? (
-        <div className="card shadow-sm border-0 text-center py-5">
-          <div className="spinner-border text-primary me-2" role="status"></div>
-          <span className="text-muted fw-semibold">Loading student profile...</span>
-        </div>
+        <Card className="shadow-sm text-center py-5">
+          <Card.Body>
+            <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+            <span className="text-muted fw-semibold">Loading student profile...</span>
+          </Card.Body>
+        </Card>
       ) : (
-        <div className="row g-4">
+        <Row className="g-4">
           {/* Left Column: Personal Details */}
-          <div className="col-lg-8">
-            {/* Basic Personal Information Card */}
-            <div className="card border-0 shadow-sm mb-4" style={{ borderRadius: '14px' }}>
-              <div className="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
-                <h5 className="fw-bold text-dark mb-0 fs-16">
-                  <i className="fa-solid fa-user me-2 text-primary"></i>Basic Personal Information
-                </h5>
-              </div>
-              <div className="card-body p-4">
-                <div className="row g-3">
-                  <div className="col-sm-6 col-md-4">
-                    <div className="p-3 bg-light rounded-3 border">
-                      <span className="fs-11 text-muted text-uppercase fw-bold d-block mb-1">
-                        <i className="fa-solid fa-hashtag me-1 text-muted"></i>Roll Number
-                      </span>
-                      <strong className="text-dark fs-14">{rollNumber}</strong>
+          <Col lg={8}>
+            <Card className="shadow-sm mb-4">
+              <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between">
+                <Card.Title as="h5" className="fw-bold text-dark mb-0">
+                  <i className="ti ti-user me-2 text-primary"></i>Basic Personal Information
+                </Card.Title>
+              </Card.Header>
+              <Card.Body className="p-4">
+                <Row className="g-3">
+                  <Col sm={6} md={4}>
+                    <div className="p-3 bg-light rounded-3 border h-100">
+                      <small className="text-muted text-uppercase fw-bold d-block mb-1">
+                        <i className="ti ti-hash me-1 text-muted"></i>Roll Number
+                      </small>
+                      <strong className="text-dark">{rollNumber}</strong>
                     </div>
-                  </div>
+                  </Col>
 
-                  <div className="col-sm-6 col-md-4">
-                    <div className="p-3 bg-light rounded-3 border">
-                      <span className="fs-11 text-muted text-uppercase fw-bold d-block mb-1">
-                        <i className="fa-solid fa-venus-mars me-1 text-muted"></i>Gender
-                      </span>
-                      <strong className="text-dark fs-14">{gender}</strong>
+                  <Col sm={6} md={4}>
+                    <div className="p-3 bg-light rounded-3 border h-100">
+                      <small className="text-muted text-uppercase fw-bold d-block mb-1">
+                        <i className="ti ti-gender-bigender me-1 text-muted"></i>Gender
+                      </small>
+                      <strong className="text-dark">{gender}</strong>
                     </div>
-                  </div>
+                  </Col>
 
-                  <div className="col-sm-6 col-md-4">
-                    <div className="p-3 bg-light rounded-3 border">
-                      <span className="fs-11 text-muted text-uppercase fw-bold d-block mb-1">
-                        <i className="fa-solid fa-cake-candles me-1 text-muted"></i>Date of Birth
-                      </span>
-                      <strong className="text-dark fs-14">{dob}</strong>
+                  <Col sm={6} md={4}>
+                    <div className="p-3 bg-light rounded-3 border h-100">
+                      <small className="text-muted text-uppercase fw-bold d-block mb-1">
+                        <i className="ti ti-cake me-1 text-muted"></i>Date of Birth
+                      </small>
+                      <strong className="text-dark">{dob}</strong>
                     </div>
-                  </div>
+                  </Col>
 
-                  <div className="col-sm-6 col-md-4">
-                    <div className="p-3 bg-light rounded-3 border">
-                      <span className="fs-11 text-muted text-uppercase fw-bold d-block mb-1">
-                        <i className="fa-solid fa-droplet me-1 text-danger"></i>Blood Group
-                      </span>
-                      <strong className="text-dark fs-14">{bloodGroup}</strong>
+                  <Col sm={6} md={4}>
+                    <div className="p-3 bg-light rounded-3 border h-100">
+                      <small className="text-muted text-uppercase fw-bold d-block mb-1">
+                        <i className="ti ti-droplet me-1 text-danger"></i>Blood Group
+                      </small>
+                      <strong className="text-dark">{bloodGroup}</strong>
                     </div>
-                  </div>
+                  </Col>
 
-                  <div className="col-sm-6 col-md-4">
-                    <div className="p-3 bg-light rounded-3 border">
-                      <span className="fs-11 text-muted text-uppercase fw-bold d-block mb-1">
-                        <i className="fa-solid fa-house-chimney me-1 text-info"></i>School House
-                      </span>
-                      <strong className="text-dark fs-14">{house}</strong>
+                  <Col sm={6} md={4}>
+                    <div className="p-3 bg-light rounded-3 border h-100">
+                      <small className="text-muted text-uppercase fw-bold d-block mb-1">
+                        <i className="ti ti-home me-1 text-info"></i>School House
+                      </small>
+                      <strong className="text-dark">{house}</strong>
                     </div>
-                  </div>
+                  </Col>
 
-                  <div className="col-sm-6 col-md-4">
-                    <div className="p-3 bg-light rounded-3 border">
-                      <span className="fs-11 text-muted text-uppercase fw-bold d-block mb-1">
-                        <i className="fa-solid fa-hands-praying me-1 text-warning"></i>Religion
-                      </span>
-                      <strong className="text-dark fs-14">{religion}</strong>
+                  <Col sm={6} md={4}>
+                    <div className="p-3 bg-light rounded-3 border h-100">
+                      <small className="text-muted text-uppercase fw-bold d-block mb-1">
+                        <i className="ti ti-pray me-1 text-warning"></i>Religion
+                      </small>
+                      <strong className="text-dark">{religion}</strong>
                     </div>
-                  </div>
+                  </Col>
 
-                  <div className="col-sm-6 col-md-4">
-                    <div className="p-3 bg-light rounded-3 border">
-                      <span className="fs-11 text-muted text-uppercase fw-bold d-block mb-1">
-                        <i className="fa-solid fa-layer-group me-1 text-secondary"></i>Caste / Category
-                      </span>
-                      <strong className="text-dark fs-14">
+                  <Col sm={6} md={4}>
+                    <div className="p-3 bg-light rounded-3 border h-100">
+                      <small className="text-muted text-uppercase fw-bold d-block mb-1">
+                        <i className="ti ti-layers-intersect me-1 text-secondary"></i>Caste / Category
+                      </small>
+                      <strong className="text-dark">
                         {caste ? `${caste} / ` : ''}
                         {category}
                       </strong>
                     </div>
-                  </div>
+                  </Col>
 
-                  <div className="col-sm-6 col-md-4">
-                    <div className="p-3 bg-light rounded-3 border">
-                      <span className="fs-11 text-muted text-uppercase fw-bold d-block mb-1">
-                        <i className="fa-solid fa-language me-1 text-success"></i>Mother Tongue
-                      </span>
-                      <strong className="text-dark fs-14">{motherTongue}</strong>
+                  <Col sm={6} md={4}>
+                    <div className="p-3 bg-light rounded-3 border h-100">
+                      <small className="text-muted text-uppercase fw-bold d-block mb-1">
+                        <i className="ti ti-language me-1 text-success"></i>Mother Tongue
+                      </small>
+                      <strong className="text-dark">{motherTongue}</strong>
                     </div>
-                  </div>
+                  </Col>
 
-                  <div className="col-sm-6 col-md-4">
-                    <div className="p-3 bg-light rounded-3 border">
-                      <span className="fs-11 text-muted text-uppercase fw-bold d-block mb-1">
-                        <i className="fa-solid fa-comments me-1 text-primary"></i>Languages Known
-                      </span>
-                      <strong className="text-dark fs-14">{languagesKnown}</strong>
+                  <Col sm={6} md={4}>
+                    <div className="p-3 bg-light rounded-3 border h-100">
+                      <small className="text-muted text-uppercase fw-bold d-block mb-1">
+                        <i className="ti ti-messages me-1 text-primary"></i>Languages Known
+                      </small>
+                      <strong className="text-dark">{languagesKnown}</strong>
                     </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+                  </Col>
+                </Row>
+              </Card.Body>
+            </Card>
+          </Col>
 
           {/* Right Column: Contact & Quick Links */}
-          <div className="col-lg-4">
-            {/* Primary Contact Information Card */}
-            <div className="card border-0 shadow-sm mb-4" style={{ borderRadius: '14px' }}>
-              <div className="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
-                <h5 className="fw-bold text-dark mb-0 fs-16">
-                  <i className="fa-solid fa-address-book me-2 text-success"></i>Contact Details
-                </h5>
-              </div>
-              <div className="card-body p-4">
+          <Col lg={4}>
+            <Card className="shadow-sm mb-4">
+              <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between">
+                <Card.Title as="h5" className="fw-bold text-dark mb-0">
+                  <i className="ti ti-address-book me-2 text-success"></i>Contact Details
+                </Card.Title>
+              </Card.Header>
+              <Card.Body className="p-4">
                 <div className="d-flex align-items-center p-3 bg-light rounded-3 border mb-3">
                   <div
-                    className="avatar avatar-md rounded-circle bg-success bg-opacity-10 text-success me-3 flex-shrink-0 d-flex align-items-center justify-content-center"
+                    className="rounded-circle bg-success-subtle text-success-emphasis me-3 flex-shrink-0 d-inline-flex align-items-center justify-content-center"
                     style={{ width: '44px', height: '44px' }}
                   >
-                    <i className="fa-solid fa-phone fs-18"></i>
+                    <i className="ti ti-phone fs-5"></i>
                   </div>
                   <div className="overflow-hidden">
-                    <span className="fs-11 text-muted text-uppercase fw-bold d-block">Primary Contact Number</span>
-                    <strong className="text-dark fs-14 text-truncate d-block">{contactPhone}</strong>
+                    <small className="text-muted text-uppercase fw-bold d-block">
+                      Primary Contact Number
+                    </small>
+                    <strong className="text-dark text-truncate d-block">{contactPhone}</strong>
                   </div>
                 </div>
 
-                <div className="d-flex align-items-center p-3 bg-light rounded-3 border mb-3">
+                <div className="d-flex align-items-center p-3 bg-light rounded-3 border">
                   <div
-                    className="avatar avatar-md rounded-circle bg-primary bg-opacity-10 text-primary me-3 flex-shrink-0 d-flex align-items-center justify-content-center"
+                    className="rounded-circle bg-primary-subtle text-primary-emphasis me-3 flex-shrink-0 d-inline-flex align-items-center justify-content-center"
                     style={{ width: '44px', height: '44px' }}
                   >
-                    <i className="fa-solid fa-envelope fs-18"></i>
+                    <i className="ti ti-mail fs-5"></i>
                   </div>
                   <div className="overflow-hidden">
-                    <span className="fs-11 text-muted text-uppercase fw-bold d-block">Email Address</span>
-                    <strong className="text-dark fs-14 text-truncate d-block">{contactEmail}</strong>
+                    <small className="text-muted text-uppercase fw-bold d-block">Email Address</small>
+                    <strong className="text-dark text-truncate d-block">{contactEmail}</strong>
                   </div>
                 </div>
-              </div>
-            </div>
+              </Card.Body>
+            </Card>
 
             {/* Quick Actions Card */}
-            <div className="card border-0 shadow-sm" style={{ borderRadius: '14px' }}>
-              <div className="card-header bg-white py-3 border-bottom">
-                <h5 className="fw-bold text-dark mb-0 fs-15">
-                  <i className="fa-solid fa-sliders me-2 text-info"></i>Student Quick Portal
-                </h5>
-              </div>
-              <div className="card-body p-3">
+            <Card className="shadow-sm">
+              <Card.Header className="bg-white py-3">
+                <Card.Title as="h5" className="fw-bold text-dark mb-0">
+                  <i className="ti ti-adjustments me-2 text-info"></i>Student Quick Portal
+                </Card.Title>
+              </Card.Header>
+              <Card.Body className="p-3">
                 <div className="d-grid gap-2">
                   <Link
                     to="/parent/fees"
-                    className="btn btn-outline-warning text-dark fw-bold text-start p-2 d-flex align-items-center justify-content-between"
+                    className="btn btn-outline-warning text-dark fw-semibold text-start p-2 d-flex align-items-center justify-content-between"
                   >
                     <span>
-                      <i className="fa-solid fa-wallet me-2 text-warning"></i>Fee Invoices &amp; Payments
+                      <i className="ti ti-wallet me-2 text-warning"></i>Fee Invoices &amp; Payments
                     </span>
-                    <i className="fa-solid fa-chevron-right fs-12 text-muted"></i>
+                    <i className="ti ti-chevron-right small text-muted"></i>
                   </Link>
                   <Link
                     to="/parent/attendance"
-                    className="btn btn-outline-primary fw-bold text-start p-2 d-flex align-items-center justify-content-between"
+                    className="btn btn-outline-primary fw-semibold text-start p-2 d-flex align-items-center justify-content-between"
                   >
                     <span>
-                      <i className="fa-solid fa-calendar-check me-2 text-primary"></i>Attendance Records
+                      <i className="ti ti-calendar-check me-2"></i>Attendance Records
                     </span>
-                    <i className="fa-solid fa-chevron-right fs-12 text-muted"></i>
+                    <i className="ti ti-chevron-right small text-muted"></i>
                   </Link>
                   <Link
                     to="/parent/results"
-                    className="btn btn-outline-success fw-bold text-start p-2 d-flex align-items-center justify-content-between"
+                    className="btn btn-outline-success fw-semibold text-start p-2 d-flex align-items-center justify-content-between"
                   >
                     <span>
-                      <i className="fa-solid fa-square-poll-vertical me-2 text-success"></i>Exam Results &amp; Grades
+                      <i className="ti ti-certificate me-2"></i>Exam Results &amp; Grades
                     </span>
-                    <i className="fa-solid fa-chevron-right fs-12 text-muted"></i>
+                    <i className="ti ti-chevron-right small text-muted"></i>
                   </Link>
                 </div>
-              </div>
-            </div>
-          </div>
-        </div>
+              </Card.Body>
+            </Card>
+          </Col>
+        </Row>
       )}
     </div>
   );

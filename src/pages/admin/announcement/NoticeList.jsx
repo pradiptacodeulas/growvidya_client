@@ -1,11 +1,24 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Dropdown,
+  Form,
+  Modal,
+  Row,
+  Spinner,
+} from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import {
   fetchNoticesApi,
   deleteNoticeApi,
 } from '../../../api/adminAnnouncement.api';
 import { fetchTeacherNoticesApi } from '../../../api/teacherAnnouncement.api';
+import AppSelect from '../../../components/common/AppSelect';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import { encodeParam } from '../../../utils/idHelper';
@@ -37,6 +50,13 @@ const RECIPIENT_NAMES = {
   'Super Admin': 'Super Admin',
   Staff: 'Staff',
 };
+
+const RECIPIENT_ROLE_OPTIONS = [
+  { value: 'Student', label: 'Student' },
+  { value: 'Parent', label: 'Parent' },
+  { value: 'Teacher', label: 'Teacher' },
+  { value: 'Staff', label: 'Staff' },
+];
 
 const stripHtml = (html) => {
   if (!html) return '';
@@ -101,8 +121,6 @@ const NoticeList = () => {
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
 
-  const rangeDropdownRef = useRef(null);
-
   const [deleteModal, setDeleteModal] = useState({
     show: false,
     id: null,
@@ -118,16 +136,6 @@ const NoticeList = () => {
     }, 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (rangeDropdownRef.current && !rangeDropdownRef.current.contains(event.target)) {
-        setRangeDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   const loadData = useCallback(async () => {
     try {
@@ -496,7 +504,7 @@ const NoticeList = () => {
           <Link
             to={getViewNoticePath(row.id)}
             className="fw-semibold text-primary text-decoration-none d-inline-block text-truncate"
-            style={{ maxWidth: '520px', fontSize: '14px' }}
+            style={{ maxWidth: '520px' }}
             title={row.title}
           >
             {row.title || 'Untitled Notice'}
@@ -513,12 +521,12 @@ const NoticeList = () => {
         sortable: true,
         cell: ({ value }) =>
           value ? (
-            <span className="badge bg-primary-transparent text-primary fs-11">
+            <Badge bg="primary-subtle" text="primary" className="border border-primary-subtle">
               <i className="ti ti-building me-1"></i>
               {value}
-            </span>
+            </Badge>
           ) : (
-            <span className="text-muted fs-12">All Campuses</span>
+            <span className="text-muted small">All Campuses</span>
           ),
       });
     }
@@ -530,8 +538,8 @@ const NoticeList = () => {
         width: '220px',
         sortable: true,
         cell: ({ row }) => (
-          <span className="text-dark fw-medium d-inline-flex align-items-center" style={{ fontSize: '13.5px' }}>
-            <i className="ti ti-calendar-time me-1.5 text-primary fs-16"></i>
+          <span className="text-dark fw-medium small d-inline-flex align-items-center">
+            <i className="ti ti-calendar-time me-1 text-primary fs-6"></i>
             {formatDateTime(row.publish_on || row.notice_date || row.created_at)}
           </span>
         ),
@@ -545,15 +553,23 @@ const NoticeList = () => {
         cell: ({ value }) => {
           const isInactive = Number(value) === 2 || Number(value) === 0;
           return isInactive ? (
-            <span className="badge-soft-warning">
-              <i className="ti ti-circle-filled fs-8 me-1"></i>
+            <Badge
+              bg="warning-subtle"
+              text="warning-emphasis"
+              className="border border-warning-subtle d-inline-flex align-items-center gap-1"
+            >
+              <i className="ti ti-circle-filled" style={{ fontSize: '0.5rem' }}></i>
               <span>Inactive</span>
-            </span>
+            </Badge>
           ) : (
-            <span className="badge-soft-success">
-              <i className="ti ti-circle-filled fs-8 me-1"></i>
+            <Badge
+              bg="success-subtle"
+              text="success"
+              className="border border-success-subtle d-inline-flex align-items-center gap-1"
+            >
+              <i className="ti ti-circle-filled" style={{ fontSize: '0.5rem' }}></i>
               <span>Active</span>
-            </span>
+            </Badge>
           );
         },
       },
@@ -595,24 +611,32 @@ const NoticeList = () => {
     return cols;
   }, [hasBranchData, isTeacher, basePath, getViewNoticePath]);
 
+  const selectedRecipientOption = useMemo(
+    () => RECIPIENT_ROLE_OPTIONS.find((opt) => opt.value === recipientFilter) || null,
+    [recipientFilter]
+  );
+
   const filterToolbarControls = (
     <div className="d-flex align-items-center flex-wrap gap-2">
       {/* Bulk Delete Action when rows selected */}
       {!isTeacher && selectedIds.length > 0 && (
-        <button
+        <Button
           type="button"
-          className="btn btn-sm btn-danger d-inline-flex align-items-center rounded-3"
+          size="sm"
+          variant="danger"
+          className="d-inline-flex align-items-center"
           onClick={confirmBulkDelete}
         >
           <i className="ti ti-trash me-1"></i>
           Delete ({selectedIds.length})
-        </button>
+        </Button>
       )}
 
       {/* Audience Scope Filter */}
-      <select
-        className="form-select form-select-sm rounded-3 border"
-        style={{ width: 'auto', minWidth: '150px' }}
+      <Form.Select
+        size="sm"
+        className="w-auto"
+        style={{ minWidth: '150px' }}
         value={targetTypeFilter}
         onChange={(e) => {
           setTargetTypeFilter(e.target.value);
@@ -624,31 +648,31 @@ const NoticeList = () => {
         <option value="all">Branch-Wide / Roles</option>
         <option value="class_section">Class &amp; Section</option>
         <option value="specific_users">Specific People</option>
-      </select>
+      </Form.Select>
 
-      {/* Role Filter */}
-      <select
-        className="form-select form-select-sm rounded-3 border"
-        style={{ width: 'auto', minWidth: '125px' }}
-        value={recipientFilter}
-        onChange={(e) => {
-          setRecipientFilter(e.target.value);
-          setPage(1);
-        }}
-        aria-label="Filter by role"
-      >
-        <option value="">All Roles</option>
-        <option value="Student">Student</option>
-        <option value="Parent">Parent</option>
-        <option value="Teacher">Teacher</option>
-        <option value="Staff">Staff</option>
-      </select>
+      {/* Target Role Filter */}
+      <div style={{ minWidth: '140px' }}>
+        <AppSelect
+          id="notice-role-filter"
+          size="sm"
+          isClearable
+          isSearchable={false}
+          options={RECIPIENT_ROLE_OPTIONS}
+          value={selectedRecipientOption}
+          placeholder="All Roles"
+          onChange={(opt) => {
+            setRecipientFilter(opt ? opt.value : '');
+            setPage(1);
+          }}
+        />
+      </div>
 
       {/* Status Filter (Admin only) */}
       {!isTeacher && (
-        <select
-          className="form-select form-select-sm rounded-3 border"
-          style={{ width: 'auto', minWidth: '115px' }}
+        <Form.Select
+          size="sm"
+          className="w-auto"
+          style={{ minWidth: '115px' }}
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value);
@@ -659,116 +683,101 @@ const NoticeList = () => {
           <option value="all">All Status</option>
           <option value="1">Active</option>
           <option value="2">Inactive</option>
-        </select>
+        </Form.Select>
       )}
 
       {/* Date Range Picker Dropdown */}
-      <div className="position-relative" ref={rangeDropdownRef}>
-        <button
-          type="button"
-          className="btn btn-sm btn-white border rounded-3 d-inline-flex align-items-center gap-1.5 text-dark"
-          onClick={() => setRangeDropdownOpen((prev) => !prev)}
+      <Dropdown
+        show={rangeDropdownOpen}
+        onToggle={(nextShow, meta) => {
+          if (meta?.source !== 'select') {
+            setRangeDropdownOpen(nextShow);
+          }
+        }}
+        align="end"
+      >
+        <Dropdown.Toggle
+          variant="outline-secondary"
+          size="sm"
+          id="notice-date-range-dropdown"
+          className="d-inline-flex align-items-center gap-1"
         >
           <i className="ti ti-calendar-event text-primary"></i>
-          <span className="fs-12 fw-medium">{rangeLabel}</span>
-          <i className="ti ti-chevron-down fs-11 text-muted"></i>
-        </button>
+          <span>{rangeLabel}</span>
+        </Dropdown.Toggle>
 
-        {rangeDropdownOpen && (
-          <div
-            className="dropdown-menu show shadow-lg border p-2"
-            style={{
-              position: 'absolute',
-              top: '100%',
-              right: 0,
-              zIndex: 1055,
-              minWidth: '220px',
-              marginTop: '4px',
-              borderRadius: '8px',
-            }}
-          >
-            <ul className="list-unstyled mb-0">
-              {[
-                'Today',
-                'Yesterday',
-                'Last 7 Days',
-                'Last 30 Days',
-                'This Year',
-                'Custom Range',
-              ].map((preset) => (
-                <li
-                  key={preset}
-                  onClick={() => handleSelectRange(preset)}
-                  className="px-2.5 py-1.5 rounded-2 fs-13"
-                  style={{
-                    cursor: 'pointer',
-                    color: selectedRange === preset ? '#fff' : '#334155',
-                    backgroundColor: selectedRange === preset ? '#3D5EE1' : 'transparent',
+        <Dropdown.Menu className="p-2 shadow-sm" style={{ minWidth: '240px' }}>
+          {['Today', 'Yesterday', 'Last 7 Days', 'Last 30 Days', 'This Year', 'Custom Range'].map(
+            (preset) => (
+              <button
+                key={preset}
+                type="button"
+                className={`dropdown-item rounded-2 py-1 px-2 small ${
+                  selectedRange === preset ? 'active' : ''
+                }`}
+                onClick={() => handleSelectRange(preset)}
+              >
+                {preset}
+              </button>
+            )
+          )}
+
+          {selectedRange === 'Custom Range' && (
+            <div className="p-2 border-top mt-2">
+              <Form.Group className="mb-2" controlId="noticeCustomStart">
+                <Form.Label className="small mb-1">Start Date</Form.Label>
+                <Form.Control
+                  type="date"
+                  size="sm"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                />
+              </Form.Group>
+              <Form.Group className="mb-2" controlId="noticeCustomEnd">
+                <Form.Label className="small mb-1">End Date</Form.Label>
+                <Form.Control
+                  type="date"
+                  size="sm"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                />
+              </Form.Group>
+              <div className="d-flex justify-content-end gap-2 mt-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline-secondary"
+                  onClick={() => {
+                    setSelectedRange('');
+                    setRangeLabel('All Dates');
+                    setStartDate('');
+                    setEndDate('');
+                    setRangeDropdownOpen(false);
                   }}
                 >
-                  {preset}
-                </li>
-              ))}
-            </ul>
-
-            {selectedRange === 'Custom Range' && (
-              <div className="p-2 border-top mt-2">
-                <div className="mb-2">
-                  <label className="form-label small mb-1">Start Date</label>
-                  <input
-                    type="date"
-                    className="form-control form-control-sm"
-                    value={customStart}
-                    onChange={(e) => setCustomStart(e.target.value)}
-                  />
-                </div>
-                <div className="mb-2">
-                  <label className="form-label small mb-1">End Date</label>
-                  <input
-                    type="date"
-                    className="form-control form-control-sm"
-                    value={customEnd}
-                    onChange={(e) => setCustomEnd(e.target.value)}
-                  />
-                </div>
-                <div className="d-flex justify-content-end gap-2 mt-2">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-light"
-                    onClick={() => {
-                      setSelectedRange('');
-                      setRangeLabel('All Dates');
-                      setStartDate('');
-                      setEndDate('');
-                      setRangeDropdownOpen(false);
-                    }}
-                  >
-                    Clear
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
-                    onClick={handleApplyCustomRange}
-                  >
-                    Apply
-                  </button>
-                </div>
+                  Clear
+                </Button>
+                <Button type="button" size="sm" variant="primary" onClick={handleApplyCustomRange}>
+                  Apply
+                </Button>
               </div>
-            )}
-          </div>
-        )}
-      </div>
+            </div>
+          )}
+        </Dropdown.Menu>
+      </Dropdown>
 
       {/* Reset Filters */}
       {hasActiveFilters && (
-        <button
+        <Button
           type="button"
-          className="btn btn-sm btn-light border text-muted d-inline-flex align-items-center rounded-3"
+          size="sm"
+          variant="outline-secondary"
+          className="d-inline-flex align-items-center"
           onClick={handleResetFilters}
           title="Reset all filters"
         >
           <i className="ti ti-filter-off me-1"></i>Reset
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -776,37 +785,40 @@ const NoticeList = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Notice Board</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to={`${basePath}/dashboard`}>Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">Announcement</li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Notice Board
-              </li>
-            </ol>
-          </nav>
-        </div>
+      <Row className="align-items-center justify-content-between mb-4 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Notice Board</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: `${basePath}/dashboard` }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Announcement</Breadcrumb.Item>
+            <Breadcrumb.Item active>Notice Board</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
 
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+          <Button
             type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
+            size="sm"
+            variant="outline-secondary"
             onClick={loadData}
             title="Refresh"
+            aria-label="Refresh notices"
           >
             <i className="ti ti-refresh"></i>
-          </button>
+          </Button>
 
           <TableActionMenu
             trigger={
-              <span className="btn btn-light fw-medium d-inline-flex align-items-center">
-                <i className="ti ti-file-export me-2"></i>Export
-              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline-secondary"
+                className="d-inline-flex align-items-center"
+              >
+                <i className="ti ti-file-export me-1"></i>Export
+              </Button>
             }
             items={[
               {
@@ -818,86 +830,89 @@ const NoticeList = () => {
           />
 
           {!isTeacher && (
-            <Link
+            <Button
+              as={Link}
               to={`${basePath}/announcement/notice/add`}
-              className="btn btn-primary d-flex align-items-center"
+              size="sm"
+              variant="primary"
+              className="d-inline-flex align-items-center"
             >
-              <i className="ti ti-square-rounded-plus me-2"></i>Add Notice
-            </Link>
+              <i className="ti ti-square-rounded-plus me-1"></i>Add Notice
+            </Button>
           )}
-        </div>
-      </div>
+        </Col>
+      </Row>
 
       {/* Live Summary KPI Strip */}
-      <div className="row g-3 mb-4">
-        <div className="col-12 col-sm-6 col-xl-3 d-flex">
-          <div className="card border-0 shadow-sm w-100 mb-0">
-            <div className="card-body p-3 d-flex align-items-center gap-3">
+      <Row className="g-3 mb-4">
+        <Col xs={12} sm={6} xl={3} className="d-flex">
+          <Card className="border-0 shadow-sm w-100 mb-0">
+            <Card.Body className="p-3 d-flex align-items-center gap-3">
               <span
                 className="rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center flex-shrink-0"
                 style={{ width: '44px', height: '44px' }}
               >
-                <i className="ti ti-speakerphone fs-22"></i>
+                <i className="ti ti-speakerphone fs-4"></i>
               </span>
               <div>
-                <div className="text-muted fs-12 fw-medium">Total Notices</div>
+                <div className="text-muted small fw-medium">Total Notices</div>
                 <h4 className="fw-bold text-dark mb-0">{summary.totalNotices}</h4>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-12 col-sm-6 col-xl-3 d-flex">
-          <div className="card border-0 shadow-sm w-100 mb-0">
-            <div className="card-body p-3 d-flex align-items-center gap-3">
+        <Col xs={12} sm={6} xl={3} className="d-flex">
+          <Card className="border-0 shadow-sm w-100 mb-0">
+            <Card.Body className="p-3 d-flex align-items-center gap-3">
               <span
                 className="rounded-3 bg-success-subtle text-success d-inline-flex align-items-center justify-content-center flex-shrink-0"
                 style={{ width: '44px', height: '44px' }}
               >
-                <i className="ti ti-circle-check fs-22"></i>
+                <i className="ti ti-circle-check fs-4"></i>
               </span>
               <div>
-                <div className="text-muted fs-12 fw-medium">Active Published</div>
+                <div className="text-muted small fw-medium">Active Published</div>
                 <h4 className="fw-bold text-dark mb-0">{summary.activeCount}</h4>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-12 col-sm-6 col-xl-3 d-flex">
-          <div className="card border-0 shadow-sm w-100 mb-0">
-            <div className="card-body p-3 d-flex align-items-center gap-3">
+        <Col xs={12} sm={6} xl={3} className="d-flex">
+          <Card className="border-0 shadow-sm w-100 mb-0">
+            <Card.Body className="p-3 d-flex align-items-center gap-3">
               <span
                 className="rounded-3 bg-info-subtle text-info d-inline-flex align-items-center justify-content-center flex-shrink-0"
                 style={{ width: '44px', height: '44px' }}
               >
-                <i className="ti ti-school fs-22"></i>
+                <i className="ti ti-school fs-4"></i>
               </span>
               <div>
-                <div className="text-muted fs-12 fw-medium">Class &amp; Section Notices</div>
+                <div className="text-muted small fw-medium">Class &amp; Section Notices</div>
                 <h4 className="fw-bold text-dark mb-0">{summary.classTargetedCount}</h4>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-12 col-sm-6 col-xl-3 d-flex">
-          <div className="card border-0 shadow-sm w-100 mb-0">
-            <div className="card-body p-3 d-flex align-items-center gap-3">
+        <Col xs={12} sm={6} xl={3} className="d-flex">
+          <Card className="border-0 shadow-sm w-100 mb-0">
+            <Card.Body className="p-3 d-flex align-items-center gap-3">
               <span
                 className="rounded-3 bg-warning-subtle text-warning d-inline-flex align-items-center justify-content-center flex-shrink-0"
                 style={{ width: '44px', height: '44px' }}
               >
-                <i className="ti ti-user-check fs-22"></i>
+                <i className="ti ti-user-check fs-4"></i>
               </span>
               <div>
-                <div className="text-muted fs-12 fw-medium">Direct / Specific Notices</div>
+                <div className="text-muted small fw-medium">Direct / Specific Notices</div>
                 <h4 className="fw-bold text-dark mb-0">{summary.specificUsersCount}</h4>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
       {/* DATATABLE VIEW (WITH SERVER-SIDE PAGINATION) */}
       <DataTable
@@ -930,52 +945,35 @@ const NoticeList = () => {
       />
 
       {/* Confirm Deletion Modal */}
-      {deleteModal.show && (
-        <div
-          className="modal fade show"
-          id="delete-modal"
-          style={{ display: 'block', backgroundColor: 'rgba(15, 23, 42, 0.55)', zIndex: 1060 }}
-          tabIndex="-1"
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content shadow-lg border-0 rounded-4">
-              <div className="modal-body text-center p-4">
-                <span
-                  className="delete-icon d-inline-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded-circle mb-3"
-                  style={{ width: '60px', height: '60px', fontSize: '28px' }}
-                >
-                  <i className="ti ti-trash-x"></i>
-                </span>
-                <h4 className="fw-bold mb-2">Confirm Deletion</h4>
-                <p className="text-muted mb-4 fs-14">
-                  {deleteModal.isBulk
-                    ? `Are you sure you want to delete ${deleteModal.name}? This action cannot be undone.`
-                    : `Are you sure you want to delete notice "${deleteModal.name}"? This action cannot be undone.`}
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light border px-4"
-                    onClick={() =>
-                      setDeleteModal({ show: false, id: null, name: '', isBulk: false })
-                    }
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger px-4"
-                    onClick={handleDeleteConfirm}
-                    disabled={submitting}
-                  >
-                    {submitting ? 'Deleting...' : 'Yes, Delete'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        show={deleteModal.show}
+        onHide={() =>
+          !submitting && setDeleteModal({ show: false, id: null, name: '', isBulk: false })
+        }
+        centered
+      >
+        <Modal.Header closeButton={!submitting}>
+          <Modal.Title as="h5">Confirm Deletion</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {deleteModal.isBulk
+            ? `Are you sure you want to delete ${deleteModal.name}? This action cannot be undone.`
+            : `Are you sure you want to delete notice "${deleteModal.name}"? This action cannot be undone.`}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="outline-secondary"
+            disabled={submitting}
+            onClick={() => setDeleteModal({ show: false, id: null, name: '', isBulk: false })}
+          >
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={handleDeleteConfirm} disabled={submitting}>
+            {submitting && <Spinner animation="border" size="sm" className="me-2" />}
+            {submitting ? 'Deleting...' : 'Yes, Delete'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

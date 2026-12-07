@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { Alert, Badge, Button, ButtonGroup, Card, Col, Row, Spinner, Table } from 'react-bootstrap';
 import Chart from 'chart.js/auto';
 import {
   fetchSuperAdminDashboardApi,
@@ -633,8 +634,8 @@ const SuperAdminDashboard = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
+      <Row className="align-items-center justify-content-between mb-4 g-2">
+        <Col xs="auto">
           <div className="d-flex align-items-center">
             {school.logo ? (
               <img
@@ -644,37 +645,40 @@ const SuperAdminDashboard = () => {
                 style={{ width: '48px', height: '48px', objectFit: 'contain' }}
               />
             ) : (
-              <div className="avatar avatar-lg bg-primary-transparent text-primary rounded me-3 d-flex align-items-center justify-content-center fw-bold fs-4">
+              <div
+                className="d-inline-flex align-items-center justify-content-center bg-primary-subtle text-primary rounded me-3 fw-bold fs-4 flex-shrink-0"
+                style={{ width: '48px', height: '48px' }}
+              >
                 {(school.name || 'S').charAt(0)}
               </div>
             )}
             <div>
               <div className="d-flex align-items-center gap-2 flex-wrap">
-                <h3 className="page-title mb-0 fw-bold">{school.name || 'Organization Dashboard'}</h3>
-                <span className="badge bg-primary-transparent text-primary border border-primary">
+                <h3 className="mb-0 fw-bold">{school.name || 'Organization Dashboard'}</h3>
+                <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle">
                   {isMultiBranch ? 'Multi-Branch Super Admin' : 'Organization Super Admin'}
-                </span>
+                </Badge>
                 {school.code && (
-                  <span className="badge bg-light text-secondary border">
+                  <Badge bg="light" text="dark" className="border">
                     Code: {school.code}
-                  </span>
+                  </Badge>
                 )}
                 {isMultiBranch && (
-                  <span
-                    className={`badge ${
-                      stats?.filter?.isFiltered
-                        ? 'bg-info-transparent text-info border border-info'
-                        : 'bg-success-transparent text-success border border-success'
+                  <Badge
+                    bg={stats?.filter?.isFiltered ? 'info-subtle' : 'success-subtle'}
+                    text={stats?.filter?.isFiltered ? 'info-emphasis' : 'success-emphasis'}
+                    className={`border ${
+                      stats?.filter?.isFiltered ? 'border-info-subtle' : 'border-success-subtle'
                     }`}
                   >
                     <i className="ti ti-map-pin me-1"></i>
                     {stats?.filter?.isFiltered
                       ? `Campus: ${stats.filter.branchName || `#${stats.filter.branchId}`}`
                       : 'All Campuses (Consolidated)'}
-                  </span>
+                  </Badge>
                 )}
               </div>
-              <nav className="mt-1">
+              <nav className="mt-1" aria-label="breadcrumb">
                 <ol className="breadcrumb mb-0">
                   <li className="breadcrumb-item">
                     <Link to="/admin/super-admin/dashboard">Organization</Link>
@@ -686,98 +690,107 @@ const SuperAdminDashboard = () => {
               </nav>
             </div>
           </div>
-        </div>
+        </Col>
 
         {/* Actions */}
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
           {isMultiBranch && (
-            <Link
+            <Button
+              as={Link}
               to="/admin/settings/branches"
-              className="btn btn-outline-primary btn-sm d-flex align-items-center"
+              variant="outline-primary"
+              size="sm"
+              className="d-flex align-items-center"
             >
               <i className="ti ti-building-community me-1"></i> Manage Branches
-            </Link>
+            </Button>
           )}
 
-          <Link
+          <Button
+            as={Link}
             to="/admin/subscription"
-            className="btn btn-primary btn-sm d-flex align-items-center shadow-sm"
+            variant="primary"
+            size="sm"
+            className="d-flex align-items-center"
           >
-            <i className="ti ti-crown me-1"></i> Subscription & Storage
-          </Link>
-        </div>
-      </div>
+            <i className="ti ti-crown me-1"></i> Subscription &amp; Storage
+          </Button>
+        </Col>
+      </Row>
 
       {/* Storage Alert Banners (Threshold based: 75% warning, 90% critical, 100% limit reached) */}
       {isStorageLimitReached && (
-        <div className="alert alert-danger border-danger d-flex align-items-center justify-content-between mb-4 shadow-sm" role="alert">
+        <Alert variant="danger" className="border-danger d-flex align-items-center justify-content-between mb-4 shadow-sm">
           <div className="d-flex align-items-center">
             <i className="ti ti-alert-triangle fs-2 text-danger me-3"></i>
             <div>
-              <h5 className="alert-heading fw-bold mb-1">Storage Limit Reached ({storage.percentage}%)</h5>
+              <Alert.Heading as="h5" className="fw-bold mb-1">Storage Limit Reached ({storage.percentage}%)</Alert.Heading>
               <p className="mb-0">
                 Your organization has consumed <strong>{usedMBStr} ({storage.usedFormatted})</strong> of your <strong>{allocatedMBStr} ({storage.allocatedFormatted})</strong> storage plan. New file uploads are blocked.
               </p>
             </div>
           </div>
-          <Link to="/admin/subscription" className="btn btn-danger btn-sm text-nowrap ms-3">
+          <Button as={Link} to="/admin/subscription" variant="danger" size="sm" className="text-nowrap ms-3">
             Upgrade Storage Now
-          </Link>
-        </div>
+          </Button>
+        </Alert>
       )}
 
       {isStorageCritical && (
-        <div className="alert alert-warning border-warning d-flex align-items-center justify-content-between mb-4 shadow-sm" role="alert">
+        <Alert variant="warning" className="border-warning d-flex align-items-center justify-content-between mb-4 shadow-sm">
           <div className="d-flex align-items-center">
             <i className="ti ti-alert-circle fs-2 text-warning me-3"></i>
             <div>
-              <h5 className="alert-heading fw-bold mb-1">Critical Storage Warning ({storage.percentage}%)</h5>
+              <Alert.Heading as="h5" className="fw-bold mb-1">Critical Storage Warning ({storage.percentage}%)</Alert.Heading>
               <p className="mb-0">
                 Your organization is approaching its storage limit (<strong>{usedMBStr}</strong> used of <strong>{allocatedMBStr}</strong>). Please upgrade your storage capacity to prevent interruptions.
               </p>
             </div>
           </div>
-          <Link to="/admin/subscription" className="btn btn-warning btn-sm text-nowrap ms-3 text-dark fw-semibold">
+          <Button as={Link} to="/admin/subscription" variant="warning" size="sm" className="text-nowrap ms-3 text-dark fw-semibold">
             Upgrade Storage
-          </Link>
-        </div>
+          </Button>
+        </Alert>
       )}
 
       {isStorageWarning && (
-        <div className="alert alert-info border-info d-flex align-items-center justify-content-between mb-4 shadow-sm" role="alert">
+        <Alert variant="info" className="border-info d-flex align-items-center justify-content-between mb-4 shadow-sm">
           <div className="d-flex align-items-center">
             <i className="ti ti-info-circle fs-2 text-info me-3"></i>
             <div>
-              <h6 className="alert-heading fw-bold mb-1">Storage Usage Notice ({storage.percentage}%)</h6>
+              <Alert.Heading as="h6" className="fw-bold mb-1">Storage Usage Notice ({storage.percentage}%)</Alert.Heading>
               <p className="mb-0 small">
                 Your organization has used {usedMBStr} ({storage.usedFormatted}) of {allocatedMBStr} ({storage.allocatedFormatted}) allocated storage.
               </p>
             </div>
           </div>
-          <Link to="/admin/subscription" className="btn btn-outline-info btn-sm text-nowrap ms-3">
+          <Button as={Link} to="/admin/subscription" variant="outline-info" size="sm" className="text-nowrap ms-3">
             Expand Storage
-          </Link>
-        </div>
+          </Button>
+        </Alert>
       )}
 
       {error && (
-        <div className="alert alert-danger mb-4 shadow-sm">
+        <Alert variant="danger" className="mb-4 shadow-sm">
           <i className="ti ti-alert-circle me-2"></i>
           {error}
-        </div>
+        </Alert>
       )}
 
       {/* Row 1: Top KPI Cards (Branches/Classes, Students, Teachers, Staff) */}
-      <div className="row g-3 mb-4">
+      <Row className="g-3 mb-4">
         {isMultiBranch ? (
-          <div className="col-xxl-3 col-md-6 d-flex">
-            <div className="card flex-fill border-0 shadow-sm">
-              <div className="card-body">
+          <Col xxl={3} md={6} className="d-flex">
+            <Card className="flex-fill border-0 shadow-sm">
+              <Card.Body>
                 <div className="d-flex align-items-center justify-content-between mb-3">
-                  <div className="avatar avatar-md bg-primary-transparent text-primary rounded p-2">
+                  <div
+                    className="d-inline-flex align-items-center justify-content-center bg-primary-subtle text-primary rounded flex-shrink-0"
+                    style={{ width: '44px', height: '44px' }}
+                  >
                     <i className="ti ti-building-community fs-3"></i>
                   </div>
-                  <span className="badge bg-primary text-white">Campuses</span>
+                  <Badge bg="primary">Campuses</Badge>
                 </div>
                 <h3 className="fw-bold mb-1 text-dark">
                   {loading ? '...' : branchesStats.total}
@@ -791,18 +804,21 @@ const SuperAdminDashboard = () => {
                     Inactive: {branchesStats.inactive}
                   </span>
                 </div>
-              </div>
-            </div>
-          </div>
+              </Card.Body>
+            </Card>
+          </Col>
         ) : (
-          <div className="col-xxl-3 col-md-6 d-flex">
-            <div className="card flex-fill border-0 shadow-sm">
-              <div className="card-body">
+          <Col xxl={3} md={6} className="d-flex">
+            <Card className="flex-fill border-0 shadow-sm">
+              <Card.Body>
                 <div className="d-flex align-items-center justify-content-between mb-3">
-                  <div className="avatar avatar-md bg-primary-transparent text-primary rounded p-2">
+                  <div
+                    className="d-inline-flex align-items-center justify-content-center bg-primary-subtle text-primary rounded flex-shrink-0"
+                    style={{ width: '44px', height: '44px' }}
+                  >
                     <i className="ti ti-chalkboard fs-3"></i>
                   </div>
-                  <span className="badge bg-primary text-white">Academics</span>
+                  <Badge bg="primary">Academics</Badge>
                 </div>
                 <h3 className="fw-bold mb-1 text-dark">
                   {loading ? '...' : classes.total}
@@ -816,20 +832,23 @@ const SuperAdminDashboard = () => {
                     {school.code || 'Main'}
                   </span>
                 </div>
-              </div>
-            </div>
-          </div>
+              </Card.Body>
+            </Card>
+          </Col>
         )}
 
         {/* Total Students */}
-        <div className="col-xxl-3 col-md-6 d-flex">
-          <div className="card flex-fill border-0 shadow-sm">
-            <div className="card-body">
+        <Col xxl={3} md={6} className="d-flex">
+          <Card className="flex-fill border-0 shadow-sm">
+            <Card.Body>
               <div className="d-flex align-items-center justify-content-between mb-3">
-                <div className="avatar avatar-md bg-info-transparent text-info rounded p-2">
+                <div
+                  className="d-inline-flex align-items-center justify-content-center bg-info-subtle text-info rounded flex-shrink-0"
+                  style={{ width: '44px', height: '44px' }}
+                >
                   <i className="ti ti-school fs-3"></i>
                 </div>
-                <span className="badge bg-info text-white">Students</span>
+                <Badge bg="info" text="dark">Students</Badge>
               </div>
               <h3 className="fw-bold mb-1 text-dark">
                 {loading ? '...' : students.total}
@@ -847,19 +866,22 @@ const SuperAdminDashboard = () => {
                     : 'Capacity: Unlimited'}
                 </span>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
         {/* Total Teachers */}
-        <div className="col-xxl-3 col-md-6 d-flex">
-          <div className="card flex-fill border-0 shadow-sm">
-            <div className="card-body">
+        <Col xxl={3} md={6} className="d-flex">
+          <Card className="flex-fill border-0 shadow-sm">
+            <Card.Body>
               <div className="d-flex align-items-center justify-content-between mb-3">
-                <div className="avatar avatar-md bg-warning-transparent text-warning rounded p-2">
+                <div
+                  className="d-inline-flex align-items-center justify-content-center bg-warning-subtle text-warning rounded flex-shrink-0"
+                  style={{ width: '44px', height: '44px' }}
+                >
                   <i className="ti ti-users fs-3"></i>
                 </div>
-                <span className="badge bg-warning text-dark">Faculty</span>
+                <Badge bg="warning" text="dark">Faculty</Badge>
               </div>
               <h3 className="fw-bold mb-1 text-dark">
                 {loading ? '...' : teachers.total}
@@ -873,19 +895,22 @@ const SuperAdminDashboard = () => {
                   Inactive: {teachers.inactive}
                 </span>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
         {/* Total Staff */}
-        <div className="col-xxl-3 col-md-6 d-flex">
-          <div className="card flex-fill border-0 shadow-sm">
-            <div className="card-body">
+        <Col xxl={3} md={6} className="d-flex">
+          <Card className="flex-fill border-0 shadow-sm">
+            <Card.Body>
               <div className="d-flex align-items-center justify-content-between mb-3">
-                <div className="avatar avatar-md bg-secondary-transparent text-secondary rounded p-2">
+                <div
+                  className="d-inline-flex align-items-center justify-content-center bg-secondary-subtle text-secondary rounded flex-shrink-0"
+                  style={{ width: '44px', height: '44px' }}
+                >
                   <i className="ti ti-user-check fs-3"></i>
                 </div>
-                <span className="badge bg-secondary text-white">Staff</span>
+                <Badge bg="secondary">Staff</Badge>
               </div>
               <h3 className="fw-bold mb-1 text-dark">
                 {loading ? '...' : staff.total}
@@ -899,26 +924,26 @@ const SuperAdminDashboard = () => {
                   Classes: {classes.total}
                 </span>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
       {/* Row 2: Visual Financial Analytics (Pie/Doughnut Chart + Cashflow/Class Bar Chart) */}
-      <div className="row g-3 mb-4">
+      <Row className="g-3 mb-4">
         {/* Fee Collection Status Pie / Doughnut Chart */}
-        <div className="col-xxl-4 col-lg-5 d-flex">
-          <div className="card flex-fill border-0 shadow-sm">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+        <Col xxl={4} lg={5} className="d-flex">
+          <Card className="flex-fill border-0 shadow-sm">
+            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
               <div className="d-flex align-items-center">
                 <i className="ti ti-chart-donut-3 text-success fs-4 me-2"></i>
-                <h5 className="card-title mb-0 fw-bold">Fee Collection Ratio</h5>
+                <Card.Title as="h5" className="mb-0 fw-bold">Fee Collection Ratio</Card.Title>
               </div>
-              <span className="badge bg-success-transparent text-success border border-success">
+              <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle">
                 {feeCollectionRate}% Collected
-              </span>
-            </div>
-            <div className="card-body d-flex flex-column justify-content-between">
+              </Badge>
+            </Card.Header>
+            <Card.Body className="d-flex flex-column justify-content-between">
               <div className="my-auto py-2">
                 <ChartCanvas
                   type="doughnut"
@@ -930,64 +955,64 @@ const SuperAdminDashboard = () => {
                 />
               </div>
 
-              <div className="row g-2 mt-2 pt-2 border-top text-center">
-                <div className="col-4">
+              <Row className="g-2 mt-2 pt-2 border-top text-center">
+                <Col xs={4}>
                   <div className="p-2 rounded bg-light">
                     <span className="text-muted d-block" style={{ fontSize: '11px' }}>Invoiced</span>
                     <span className="fw-bold text-primary small">{formatINR(fees.totalInvoiced)}</span>
                   </div>
-                </div>
-                <div className="col-4">
+                </Col>
+                <Col xs={4}>
                   <div className="p-2 rounded bg-light">
                     <span className="text-muted d-block" style={{ fontSize: '11px' }}>Collected</span>
                     <span className="fw-bold text-success small">{formatINR(fees.collected)}</span>
                   </div>
-                </div>
-                <div className="col-4">
+                </Col>
+                <Col xs={4}>
                   <div className="p-2 rounded bg-light">
                     <span className="text-muted d-block" style={{ fontSize: '11px' }}>Pending</span>
                     <span className="fw-bold text-danger small">{formatINR(fees.outstanding)}</span>
                   </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+                </Col>
+              </Row>
+            </Card.Body>
+          </Card>
+        </Col>
 
         {/* Financial Cashflow & Class-Wise Fee Bar Chart */}
-        <div className="col-xxl-8 col-lg-7 d-flex">
-          <div className="card flex-fill border-0 shadow-sm">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <Col xxl={8} lg={7} className="d-flex">
+          <Card className="flex-fill border-0 shadow-sm">
+            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
               <div className="d-flex align-items-center">
                 <i className="ti ti-chart-bar text-primary fs-4 me-2"></i>
                 <div>
-                  <h5 className="card-title mb-0 fw-bold">Financial & Payroll Analytics</h5>
+                  <Card.Title as="h5" className="mb-0 fw-bold">Financial &amp; Payroll Analytics</Card.Title>
                   <p className="text-muted small mb-0">
                     Compare fee revenue against outstanding dues and staff salary payout
                   </p>
                 </div>
               </div>
 
-              <div className="btn-group btn-group-sm" role="group">
-                <button
+              <ButtonGroup size="sm">
+                <Button
                   type="button"
-                  className={`btn ${financeBarMode === 'cashflow' ? 'btn-primary' : 'btn-outline-primary'}`}
+                  variant={financeBarMode === 'cashflow' ? 'primary' : 'outline-primary'}
                   onClick={() => setFinanceBarMode('cashflow')}
                 >
                   Revenue vs Payroll
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className={`btn ${financeBarMode === 'classwise' ? 'btn-primary' : 'btn-outline-primary'}`}
+                  variant={financeBarMode === 'classwise' ? 'primary' : 'outline-primary'}
                   onClick={() => setFinanceBarMode('classwise')}
                   disabled={!fees.byClass || fees.byClass.length === 0}
                 >
                   Class-wise Fees
-                </button>
-              </div>
-            </div>
+                </Button>
+              </ButtonGroup>
+            </Card.Header>
 
-            <div className="card-body">
+            <Card.Body>
               <ChartCanvas
                 type="bar"
                 data={financeBarData}
@@ -995,67 +1020,67 @@ const SuperAdminDashboard = () => {
                 height={240}
               />
 
-              <div className="row g-2 mt-3 pt-2 border-top">
-                <div className="col-sm-4">
+              <Row className="g-2 mt-3 pt-2 border-top">
+                <Col sm={4}>
                   <div className="d-flex align-items-center justify-content-between p-2 rounded bg-light small">
                     <span className="text-muted">Basic Salary:</span>
                     <span className="fw-bold text-dark">{formatINR(salary.basic)}</span>
                   </div>
-                </div>
-                <div className="col-sm-4">
+                </Col>
+                <Col sm={4}>
                   <div className="d-flex align-items-center justify-content-between p-2 rounded bg-light small">
                     <span className="text-muted">Deductions:</span>
                     <span className="fw-bold text-secondary">{formatINR(salary.deductions)}</span>
                   </div>
-                </div>
-                <div className="col-sm-4">
-                  <div className="d-flex align-items-center justify-content-between p-2 rounded bg-danger-transparent small">
+                </Col>
+                <Col sm={4}>
+                  <div className="d-flex align-items-center justify-content-between p-2 rounded bg-danger-subtle small">
                     <span className="text-danger fw-semibold">Net Salary Payout:</span>
                     <span className="fw-bold text-danger">{formatINR(salary.payout)}</span>
                   </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+                </Col>
+              </Row>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
       {/* Row 3: Cloud Storage Pie/Doughnut (in MB) + People & Attendance Pie Chart */}
-      <div className="row g-3 mb-4">
+      <Row className="g-3 mb-4">
         {/* Cloud Storage Analytics Card (Strictly in MB) */}
-        <div className="col-xxl-6 col-lg-6 d-flex">
-          <div className="card flex-fill border-0 shadow-sm">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <Col xxl={6} lg={6} className="d-flex">
+          <Card className="flex-fill border-0 shadow-sm">
+            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
               <div className="d-flex align-items-center">
                 <i className="ti ti-cloud-computing text-primary fs-3 me-2"></i>
                 <div>
-                  <h5 className="card-title mb-0 fw-bold">Cloud Storage Analytics (MB)</h5>
+                  <Card.Title as="h5" className="mb-0 fw-bold">Cloud Storage Analytics (MB)</Card.Title>
                   <span className="text-muted small">{storage.planName}</span>
                 </div>
               </div>
 
-              <div className="btn-group btn-group-sm" role="group">
-                <button
+              <ButtonGroup size="sm">
+                <Button
                   type="button"
-                  className={`btn ${storageChartMode === 'categories' ? 'btn-primary' : 'btn-outline-primary'}`}
+                  variant={storageChartMode === 'categories' ? 'primary' : 'outline-primary'}
                   onClick={() => setStorageChartMode('categories')}
                 >
                   By File Category
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className={`btn ${storageChartMode === 'quota' ? 'btn-primary' : 'btn-outline-primary'}`}
+                  variant={storageChartMode === 'quota' ? 'primary' : 'outline-primary'}
                   onClick={() => setStorageChartMode('quota')}
                 >
                   Used vs Remaining
-                </button>
-              </div>
-            </div>
+                </Button>
+              </ButtonGroup>
+            </Card.Header>
 
-            <div className="card-body">
+            <Card.Body>
               {/* Storage Segments in MB so 55 GB - 12 KB is accurately shown in MB */}
-              <div className="row g-2 mb-3">
-                <div className="col-sm-4">
+              <Row className="g-2 mb-3">
+                <Col sm={4}>
                   <div className="text-center p-2 border rounded bg-light h-100">
                     <span className="text-muted small d-block">Total Allocation</span>
                     <h5 className="fw-bold text-dark mb-0">{allocatedMBStr}</h5>
@@ -1063,30 +1088,30 @@ const SuperAdminDashboard = () => {
                       ({storage.allocatedFormatted})
                     </span>
                   </div>
-                </div>
-                <div className="col-sm-4">
-                  <div className="text-center p-2 border rounded bg-primary-transparent h-100">
+                </Col>
+                <Col sm={4}>
+                  <div className="text-center p-2 border rounded bg-primary-subtle h-100">
                     <span className="text-muted small d-block">Total Used</span>
                     <h5 className="fw-bold text-primary mb-0">{usedMBStr}</h5>
                     <span className="text-primary" style={{ fontSize: '11px' }}>
                       ({formatExactBytes(storage.usedBytes)})
                     </span>
                   </div>
-                </div>
-                <div className="col-sm-4">
-                  <div className="text-center p-2 border rounded bg-success-transparent h-100">
+                </Col>
+                <Col sm={4}>
+                  <div className="text-center p-2 border rounded bg-success-subtle h-100">
                     <span className="text-muted small d-block">Remaining Space</span>
                     <h5 className="fw-bold text-success mb-0">{remainingMBStr}</h5>
                     <span className="text-success" style={{ fontSize: '11px' }}>
-                      ({ (100 - Number(storage.percentage || 0)).toFixed(2) }% Free)
+                      ({(100 - Number(storage.percentage || 0)).toFixed(2)}% Free)
                     </span>
                   </div>
-                </div>
-              </div>
+                </Col>
+              </Row>
 
               {/* Storage Doughnut / Pie Chart */}
-              <div className="row align-items-center g-3">
-                <div className="col-md-6">
+              <Row className="align-items-center g-3">
+                <Col md={6}>
                   <ChartCanvas
                     type="doughnut"
                     data={storageChartData}
@@ -1095,8 +1120,8 @@ const SuperAdminDashboard = () => {
                     centerSubtext={`of ${allocatedMBStr}`}
                     height={210}
                   />
-                </div>
-                <div className="col-md-6">
+                </Col>
+                <Col md={6}>
                   <h6 className="fw-bold text-dark small text-uppercase mb-2">
                     Category Breakdown (MB)
                   </h6>
@@ -1136,28 +1161,28 @@ const SuperAdminDashboard = () => {
                       No files uploaded to cloud storage yet.
                     </div>
                   )}
-                </div>
-              </div>
-            </div>
-            <div className="card-footer bg-white border-top py-2 d-flex justify-content-between align-items-center small text-muted">
+                </Col>
+              </Row>
+            </Card.Body>
+            <Card.Footer className="bg-white border-top py-2 d-flex justify-content-between align-items-center small text-muted">
               <span>Thresholds: 75% Warning &bull; 90% Critical</span>
               <span className="fw-semibold text-dark">Usage: {storage.percentage}%</span>
-            </div>
-          </div>
-        </div>
+            </Card.Footer>
+          </Card>
+        </Col>
 
         {/* Organization Demographics & Today's Live Attendance Pie Chart + Subscription Card */}
-        <div className="col-xxl-6 col-lg-6 d-flex flex-column gap-3">
-          <div className="card flex-fill border-0 shadow-sm mb-0">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <Col xxl={6} lg={6} className="d-flex flex-column gap-3">
+          <Card className="flex-fill border-0 shadow-sm mb-0">
+            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
               <div className="d-flex align-items-center">
                 <i className="ti ti-chart-pie text-info fs-3 me-2"></i>
                 <div>
-                  <h5 className="card-title mb-0 fw-bold">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
                     {peopleChartTab === 'demographics'
                       ? 'Organization Distribution'
                       : "Today's Live Attendance"}
-                  </h5>
+                  </Card.Title>
                   <span className="text-muted small">
                     {peopleChartTab === 'demographics'
                       ? 'Students, Faculty & Administrative Staff'
@@ -1166,39 +1191,39 @@ const SuperAdminDashboard = () => {
                 </div>
               </div>
 
-              <div className="btn-group btn-group-sm" role="group">
-                <button
+              <ButtonGroup size="sm">
+                <Button
                   type="button"
-                  className={`btn ${peopleChartTab === 'demographics' ? 'btn-primary' : 'btn-outline-primary'}`}
+                  variant={peopleChartTab === 'demographics' ? 'primary' : 'outline-primary'}
                   onClick={() => setPeopleChartTab('demographics')}
                 >
                   Demographics
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className={`btn ${peopleChartTab === 'attendance' ? 'btn-primary' : 'btn-outline-primary'}`}
+                  variant={peopleChartTab === 'attendance' ? 'primary' : 'outline-primary'}
                   onClick={() => setPeopleChartTab('attendance')}
                 >
-                  Today's Attendance
-                </button>
-              </div>
-            </div>
+                  Today&apos;s Attendance
+                </Button>
+              </ButtonGroup>
+            </Card.Header>
 
-            <div className="card-body">
+            <Card.Body>
               {peopleChartTab === 'attendance' && (
                 <div className="d-flex justify-content-center gap-1 mb-2">
                   {['all', 'students', 'teachers', 'staff'].map((tabKey) => (
-                    <button
+                    <Button
                       key={tabKey}
                       type="button"
-                      className={`btn btn-xs ${
-                        attendanceFilter === tabKey ? 'btn-dark' : 'btn-light border'
-                      } text-capitalize py-1 px-2`}
+                      size="sm"
+                      variant={attendanceFilter === tabKey ? 'dark' : 'light'}
+                      className={`${attendanceFilter === tabKey ? '' : 'border'} text-capitalize py-1 px-2`}
                       style={{ fontSize: '11px' }}
                       onClick={() => setAttendanceFilter(tabKey)}
                     >
                       {tabKey === 'all' ? 'All Members' : tabKey}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -1227,17 +1252,18 @@ const SuperAdminDashboard = () => {
                     <div>
                       <span className="fw-bold text-dark d-block small">
                         {subscription.planName}{' '}
-                        <span
-                          className={`badge ms-1 ${
+                        <Badge
+                          bg={
                             subscription.status === 'active'
-                              ? 'bg-success'
+                              ? 'success'
                               : subscription.status === 'trial'
-                              ? 'bg-info'
-                              : 'bg-secondary'
-                          }`}
+                              ? 'info'
+                              : 'secondary'
+                          }
+                          className="ms-1"
                         >
                           {String(subscription.status || 'inactive').toUpperCase()}
-                        </span>
+                        </Badge>
                       </span>
                       <span className="text-muted" style={{ fontSize: '11px' }}>
                         Cycle: <strong className="text-capitalize">{subscription.billingCycle}</strong>
@@ -1246,234 +1272,258 @@ const SuperAdminDashboard = () => {
                     </div>
                   </div>
                   <div className="text-end">
-                    <span className="badge bg-warning text-dark fw-semibold">
+                    <Badge bg="warning" text="dark" className="fw-semibold">
                       {subscription.daysLeft} Days Left
-                    </span>
+                    </Badge>
                     <span className="d-block text-muted mt-1" style={{ fontSize: '11px' }}>
                       Seats: {students.total} / {subscription.allowedStudents > 0 ? subscription.allowedStudents : 'Unlimited'}
                     </span>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
       {/* Row 4: Multi-Branch Visual Comparison Chart & Directory Table (Multi-Branch Only) */}
-      <div className="card border-0 shadow-sm mb-4">
-        <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <Card className="border-0 shadow-sm mb-4">
+        <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
           <div className="d-flex align-items-center">
             <i className="ti ti-package text-primary fs-3 me-2"></i>
             <div>
-              <h5 className="card-title mb-0 fw-bold">Organization Inventory &amp; Asset Overview</h5>
+              <Card.Title as="h5" className="mb-0 fw-bold">Organization Inventory &amp; Asset Overview</Card.Title>
               <span className="text-muted small">
                 Consolidated real-time stock valuation, procurement pipeline &amp; fixed asset custody across campuses
               </span>
             </div>
           </div>
           <div className="d-flex align-items-center flex-wrap gap-2">
-            <Link to="/admin/inventory/stock" className="btn btn-sm btn-outline-primary">
+            <Button as={Link} to="/admin/inventory/stock" size="sm" variant="outline-primary">
               Live Stock
-            </Link>
-            <Link to="/admin/inventory/issuance" className="btn btn-sm btn-outline-success">
+            </Button>
+            <Button as={Link} to="/admin/inventory/issuance" size="sm" variant="outline-success">
               Issuance &amp; Kits
-            </Link>
-            <Link to="/admin/inventory/purchase-orders" className="btn btn-sm btn-outline-secondary">
+            </Button>
+            <Button as={Link} to="/admin/inventory/purchase-orders" size="sm" variant="outline-secondary">
               Procurement
-            </Link>
-            <Link to="/admin/inventory/reports" className="btn btn-sm btn-primary">
+            </Button>
+            <Button as={Link} to="/admin/inventory/reports" size="sm" variant="primary">
               Bin Card &amp; Reports
-            </Link>
+            </Button>
           </div>
-        </div>
-        <div className="card-body">
-          <div className="row g-3">
-            <div className="col-xl-3 col-sm-6">
-              <div className="border rounded p-3 bg-primary-transparent h-100 d-flex align-items-center justify-content-between">
+        </Card.Header>
+        <Card.Body>
+          <Row className="g-3">
+            <Col xl={3} sm={6}>
+              <div className="border rounded p-3 bg-primary-subtle h-100 d-flex align-items-center justify-content-between">
                 <div>
-                  <p className="text-muted fs-12 mb-1">Total Stock Valuation</p>
+                  <p className="text-muted small mb-1">Total Stock Valuation</p>
                   <h4 className="fw-bold mb-1 text-primary">{formatINR(inventory.totalValuation)}</h4>
                   <span className="text-muted small">
                     {Number(inventory.totalUnitsOnHand || 0).toLocaleString('en-IN')} Units in {inventory.totalStores || 0} Store(s)
                   </span>
                 </div>
-                <span className="avatar avatar-md bg-primary text-white rounded-circle d-flex align-items-center justify-content-center">
-                  <i className="ti ti-building-warehouse fs-18"></i>
+                <span
+                  className="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded-circle flex-shrink-0"
+                  style={{ width: '40px', height: '40px' }}
+                >
+                  <i className="ti ti-building-warehouse fs-5"></i>
                 </span>
               </div>
-            </div>
-            <div className="col-xl-3 col-sm-6">
-              <div className="border rounded p-3 bg-info-transparent h-100 d-flex align-items-center justify-content-between">
+            </Col>
+            <Col xl={3} sm={6}>
+              <div className="border rounded p-3 bg-info-subtle h-100 d-flex align-items-center justify-content-between">
                 <div>
-                  <p className="text-muted fs-12 mb-1">Catalog &amp; Fixed Assets</p>
+                  <p className="text-muted small mb-1">Catalog &amp; Fixed Assets</p>
                   <h4 className="fw-bold mb-1 text-info">{inventory.totalItems || 0} SKUs</h4>
                   <span className="text-muted small">
                     Fixed Assets: {inventory.assets?.total || 0} (In Custody: {inventory.assets?.issued || 0})
                   </span>
                 </div>
-                <span className="avatar avatar-md bg-info text-white rounded-circle d-flex align-items-center justify-content-center">
-                  <i className="ti ti-qrcode fs-18"></i>
+                <span
+                  className="d-inline-flex align-items-center justify-content-center bg-info text-white rounded-circle flex-shrink-0"
+                  style={{ width: '40px', height: '40px' }}
+                >
+                  <i className="ti ti-qrcode fs-5"></i>
                 </span>
               </div>
-            </div>
-            <div className="col-xl-3 col-sm-6">
-              <div className="border rounded p-3 bg-warning-transparent h-100 d-flex align-items-center justify-content-between">
+            </Col>
+            <Col xl={3} sm={6}>
+              <div className="border rounded p-3 bg-warning-subtle h-100 d-flex align-items-center justify-content-between">
                 <div>
-                  <p className="text-muted fs-12 mb-1">Active Procurement</p>
+                  <p className="text-muted small mb-1">Active Procurement</p>
                   <h4 className="fw-bold mb-1 text-warning">{inventory.openPurchaseOrders || 0} Open POs</h4>
                   <span className="text-muted small">
                     Pending PRs: {inventory.pendingRequisitions || 0} &bull; Value: {formatINR(inventory.openPoValue)}
                   </span>
                 </div>
-                <span className="avatar avatar-md bg-warning text-dark rounded-circle d-flex align-items-center justify-content-center">
-                  <i className="ti ti-shopping-cart fs-18"></i>
+                <span
+                  className="d-inline-flex align-items-center justify-content-center bg-warning text-dark rounded-circle flex-shrink-0"
+                  style={{ width: '40px', height: '40px' }}
+                >
+                  <i className="ti ti-shopping-cart fs-5"></i>
                 </span>
               </div>
-            </div>
-            <div className="col-xl-3 col-sm-6">
-              <div className="border rounded p-3 bg-danger-transparent h-100 d-flex align-items-center justify-content-between">
+            </Col>
+            <Col xl={3} sm={6}>
+              <div className="border rounded p-3 bg-danger-subtle h-100 d-flex align-items-center justify-content-between">
                 <div>
-                  <p className="text-muted fs-12 mb-1">Low-Stock Alerts</p>
+                  <p className="text-muted small mb-1">Low-Stock Alerts</p>
                   <h4 className="fw-bold mb-1 text-danger">{inventory.lowStockCount || 0} Items</h4>
                   <span className="text-muted small">At or below reorder threshold</span>
                 </div>
-                <span className="avatar avatar-md bg-danger text-white rounded-circle d-flex align-items-center justify-content-center">
-                  <i className="ti ti-alert-triangle fs-18"></i>
+                <span
+                  className="d-inline-flex align-items-center justify-content-center bg-danger text-white rounded-circle flex-shrink-0"
+                  style={{ width: '40px', height: '40px' }}
+                >
+                  <i className="ti ti-alert-triangle fs-5"></i>
                 </span>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
 
       {/* Organization Library & Circulation Overview */}
-      <div className="card border-0 shadow-sm mb-4">
-        <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <Card className="border-0 shadow-sm mb-4">
+        <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
           <div className="d-flex align-items-center">
             <i className="ti ti-books text-primary fs-3 me-2"></i>
             <div>
-              <h5 className="card-title mb-0 fw-bold">Organization Library &amp; Circulation Overview</h5>
+              <Card.Title as="h5" className="mb-0 fw-bold">Organization Library &amp; Circulation Overview</Card.Title>
               <span className="text-muted small">
                 Consolidated bibliographic catalog, physical accession copies, active circulation &amp; overdue fines across campuses
               </span>
             </div>
           </div>
           <div className="d-flex align-items-center flex-wrap gap-2">
-            <Link to="/admin/library/circulation" className="btn btn-sm btn-outline-primary">
+            <Button as={Link} to="/admin/library/circulation" size="sm" variant="outline-primary">
               Circulation Desk
-            </Link>
-            <Link to="/admin/library/members" className="btn btn-sm btn-outline-success">
+            </Button>
+            <Button as={Link} to="/admin/library/members" size="sm" variant="outline-success">
               Library Members
-            </Link>
-            <Link to="/admin/library/fines" className="btn btn-sm btn-outline-danger">
+            </Button>
+            <Button as={Link} to="/admin/library/fines" size="sm" variant="outline-danger">
               Fines &amp; No-Dues
-            </Link>
-            <Link to="/admin/library/catalog" className="btn btn-sm btn-primary">
+            </Button>
+            <Button as={Link} to="/admin/library/catalog" size="sm" variant="primary">
               Catalog &amp; Copies
-            </Link>
+            </Button>
           </div>
-        </div>
-        <div className="card-body">
-          <div className="row g-3">
-            <div className="col-xl-3 col-sm-6">
-              <div className="border rounded p-3 bg-primary-transparent h-100 d-flex align-items-center justify-content-between">
+        </Card.Header>
+        <Card.Body>
+          <Row className="g-3">
+            <Col xl={3} sm={6}>
+              <div className="border rounded p-3 bg-primary-subtle h-100 d-flex align-items-center justify-content-between">
                 <div>
-                  <p className="text-muted fs-12 mb-1">Catalog Titles &amp; Copies</p>
+                  <p className="text-muted small mb-1">Catalog Titles &amp; Copies</p>
                   <h4 className="fw-bold mb-1 text-primary">{library.totalTitles || 0} Titles</h4>
                   <span className="text-muted small">
                     {library.totalCopies || 0} Copies ({library.availableCopies || 0} Available)
                   </span>
                 </div>
-                <span className="avatar avatar-md bg-primary text-white rounded-circle d-flex align-items-center justify-content-center">
-                  <i className="ti ti-books fs-18"></i>
+                <span
+                  className="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded-circle flex-shrink-0"
+                  style={{ width: '40px', height: '40px' }}
+                >
+                  <i className="ti ti-books fs-5"></i>
                 </span>
               </div>
-            </div>
-            <div className="col-xl-3 col-sm-6">
-              <div className="border rounded p-3 bg-info-transparent h-100 d-flex align-items-center justify-content-between">
+            </Col>
+            <Col xl={3} sm={6}>
+              <div className="border rounded p-3 bg-info-subtle h-100 d-flex align-items-center justify-content-between">
                 <div>
-                  <p className="text-muted fs-12 mb-1">Active Loans &amp; Members</p>
+                  <p className="text-muted small mb-1">Active Loans &amp; Members</p>
                   <h4 className="fw-bold mb-1 text-info">{library.issuedCopies || 0} Issued</h4>
                   <span className="text-muted small">
                     Members: {library.activeMembersCount || 0} &bull; Holds: {library.activeReservationsCount || 0}
                   </span>
                 </div>
-                <span className="avatar avatar-md bg-info text-white rounded-circle d-flex align-items-center justify-content-center">
-                  <i className="ti ti-id-badge-2 fs-18"></i>
+                <span
+                  className="d-inline-flex align-items-center justify-content-center bg-info text-white rounded-circle flex-shrink-0"
+                  style={{ width: '40px', height: '40px' }}
+                >
+                  <i className="ti ti-id-badge-2 fs-5"></i>
                 </span>
               </div>
-            </div>
-            <div className="col-xl-3 col-sm-6">
-              <div className="border rounded p-3 bg-warning-transparent h-100 d-flex align-items-center justify-content-between">
+            </Col>
+            <Col xl={3} sm={6}>
+              <div className="border rounded p-3 bg-warning-subtle h-100 d-flex align-items-center justify-content-between">
                 <div>
-                  <p className="text-muted fs-12 mb-1">Overdue Loans</p>
+                  <p className="text-muted small mb-1">Overdue Loans</p>
                   <h4 className="fw-bold mb-1 text-warning">{library.overdueLoansCount || 0} Overdue</h4>
                   <span className="text-muted small">
                     Across {library.totalLibraries || 0} Campus Library(s)
                   </span>
                 </div>
-                <span className="avatar avatar-md bg-warning text-dark rounded-circle d-flex align-items-center justify-content-center">
-                  <i className="ti ti-clock-exclamation fs-18"></i>
+                <span
+                  className="d-inline-flex align-items-center justify-content-center bg-warning text-dark rounded-circle flex-shrink-0"
+                  style={{ width: '40px', height: '40px' }}
+                >
+                  <i className="ti ti-clock-exclamation fs-5"></i>
                 </span>
               </div>
-            </div>
-            <div className="col-xl-3 col-sm-6">
-              <div className="border rounded p-3 bg-danger-transparent h-100 d-flex align-items-center justify-content-between">
+            </Col>
+            <Col xl={3} sm={6}>
+              <div className="border rounded p-3 bg-danger-subtle h-100 d-flex align-items-center justify-content-between">
                 <div>
-                  <p className="text-muted fs-12 mb-1">Unpaid Library Fines</p>
+                  <p className="text-muted small mb-1">Unpaid Library Fines</p>
                   <h4 className="fw-bold mb-1 text-danger">{formatINR(library.unpaidFinesAmount)}</h4>
                   <span className="text-muted small">Collected: {formatINR(library.collectedFinesAmount)}</span>
                 </div>
-                <span className="avatar avatar-md bg-danger text-white rounded-circle d-flex align-items-center justify-content-center">
-                  <i className="ti ti-receipt-2 fs-18"></i>
+                <span
+                  className="d-inline-flex align-items-center justify-content-center bg-danger text-white rounded-circle flex-shrink-0"
+                  style={{ width: '40px', height: '40px' }}
+                >
+                  <i className="ti ti-receipt-2 fs-5"></i>
                 </span>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
 
       {isMultiBranch && (
         <>
           {branches.length > 0 && (
-            <div className="card border-0 shadow-sm mb-4">
-              <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <Card className="border-0 shadow-sm mb-4">
+              <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div className="d-flex align-items-center">
                   <i className="ti ti-chart-histogram text-primary fs-3 me-2"></i>
                   <div>
-                    <h5 className="card-title mb-0 fw-bold">Campus Comparison Chart</h5>
+                    <Card.Title as="h5" className="mb-0 fw-bold">Campus Comparison Chart</Card.Title>
                     <p className="text-muted small mb-0">
                       Side-by-side visual comparison across all registered branches
                     </p>
                   </div>
                 </div>
 
-                <div className="btn-group btn-group-sm" role="group">
-                  <button
+                <ButtonGroup size="sm">
+                  <Button
                     type="button"
-                    className={`btn ${branchChartMetric === 'people' ? 'btn-primary' : 'btn-outline-primary'}`}
+                    variant={branchChartMetric === 'people' ? 'primary' : 'outline-primary'}
                     onClick={() => setBranchChartMetric('people')}
                   >
-                    Students & Staff
-                  </button>
-                  <button
+                    Students &amp; Staff
+                  </Button>
+                  <Button
                     type="button"
-                    className={`btn ${branchChartMetric === 'finance' ? 'btn-primary' : 'btn-outline-primary'}`}
+                    variant={branchChartMetric === 'finance' ? 'primary' : 'outline-primary'}
                     onClick={() => setBranchChartMetric('finance')}
                   >
-                    Fees & Payroll (₹)
-                  </button>
-                  <button
+                    Fees &amp; Payroll (₹)
+                  </Button>
+                  <Button
                     type="button"
-                    className={`btn ${branchChartMetric === 'storage' ? 'btn-primary' : 'btn-outline-primary'}`}
+                    variant={branchChartMetric === 'storage' ? 'primary' : 'outline-primary'}
                     onClick={() => setBranchChartMetric('storage')}
                   >
                     Storage (MB)
-                  </button>
-                </div>
-              </div>
-              <div className="card-body">
+                  </Button>
+                </ButtonGroup>
+              </Card.Header>
+              <Card.Body>
                 <ChartCanvas
                   type="bar"
                   data={branchComparisonBarData}
@@ -1488,144 +1538,147 @@ const SuperAdminDashboard = () => {
                   }}
                   height={230}
                 />
-              </div>
-            </div>
+              </Card.Body>
+            </Card>
           )}
 
-          <div className="card border-0 shadow-sm mb-4">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <Card className="border-0 shadow-sm mb-4">
+            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
               <div className="d-flex align-items-center">
                 <i className="ti ti-layout-grid text-primary fs-3 me-2"></i>
                 <div>
-                  <h5 className="card-title mb-0 fw-bold">Branch Performance Overview</h5>
+                  <Card.Title as="h5" className="mb-0 fw-bold">Branch Performance Overview</Card.Title>
                   <p className="text-muted small mb-0">
                     Consolidated real-time operational, academic, and financial metrics per campus
                   </p>
                 </div>
               </div>
-              <Link to="/admin/settings/branches" className="btn btn-outline-primary btn-sm">
+              <Button as={Link} to="/admin/settings/branches" variant="outline-primary" size="sm">
                 <i className="ti ti-plus me-1"></i> Add Campus / Branch
-              </Link>
-            </div>
+              </Button>
+            </Card.Header>
 
-            <div className="card-body p-0">
-              <div className="table-responsive">
-                <table className="table table-hover align-middle mb-0">
-                  <thead className="table-light">
-                    <tr className="small text-muted text-uppercase">
-                      <th>Branch / Campus</th>
-                      <th>Campus Head / Principal</th>
-                      <th className="text-center">Students</th>
-                      <th className="text-center">Teachers</th>
-                      <th className="text-center">Staff</th>
-                      <th className="text-end">Fees Collected</th>
-                      <th className="text-end">Outstanding</th>
-                      <th className="text-end">Salary Payout</th>
-                      <th className="text-center">Storage (MB)</th>
-                      <th className="text-center">Status</th>
-                      <th className="text-end">Actions</th>
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr className="small text-muted text-uppercase">
+                    <th>Branch / Campus</th>
+                    <th>Campus Head / Principal</th>
+                    <th className="text-center">Students</th>
+                    <th className="text-center">Teachers</th>
+                    <th className="text-center">Staff</th>
+                    <th className="text-end">Fees Collected</th>
+                    <th className="text-end">Outstanding</th>
+                    <th className="text-end">Salary Payout</th>
+                    <th className="text-center">Storage (MB)</th>
+                    <th className="text-center">Status</th>
+                    <th className="text-end">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr>
+                      <td colSpan="11" className="text-center py-4 text-muted">
+                        <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+                        Loading branch performance data...
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {loading ? (
-                      <tr>
-                        <td colSpan="11" className="text-center py-4 text-muted">
-                          <div className="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                          Loading branch performance data...
-                        </td>
-                      </tr>
-                    ) : branches.length === 0 ? (
-                      <tr>
-                        <td colSpan="11" className="text-center py-4 text-muted">
-                          No branches found for this organization.
-                        </td>
-                      </tr>
-                    ) : (
-                      branches.map((b) => (
-                        <tr key={b.id}>
-                          <td>
-                            <div className="d-flex align-items-center">
-                              <div className="avatar avatar-sm bg-light text-primary rounded me-2 d-flex align-items-center justify-content-center fw-bold">
-                                {b.branchName.charAt(0)}
-                              </div>
-                              <div>
-                                <span className="fw-bold text-dark d-block">
-                                  {b.branchName}
-                                </span>
-                                <span className="small text-muted">
-                                  {b.branchCode}
-                                  {b.isMainBranch && (
-                                    <span className="badge bg-primary-transparent text-primary ms-1">
-                                      Main Campus
-                                    </span>
-                                  )}
-                                </span>
-                              </div>
-                            </div>
-                          </td>
-                          <td>
-                            <div className="d-flex align-items-center">
-                              <Avatar
-                                src={b.headPicture}
-                                name={b.principalName}
-                                size={32}
-                                className="me-2"
-                              />
-                              <div>
-                                <span className="small fw-semibold text-dark d-block">
-                                  {b.principalName}
-                                </span>
-                                <span className="small text-muted">{b.headEmail || b.headPhone || ''}</span>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="text-center fw-bold text-dark">
-                            {b.studentsCount}
-                          </td>
-                          <td className="text-center fw-semibold text-dark">
-                            {b.teachersCount}
-                          </td>
-                          <td className="text-center fw-semibold text-dark">
-                            {b.staffCount}
-                          </td>
-                          <td className="text-end fw-bold text-success">
-                            {formatINR(b.feesCollected)}
-                          </td>
-                          <td className="text-end fw-bold text-danger">
-                            {formatINR(b.feesOutstanding)}
-                          </td>
-                          <td className="text-end fw-semibold text-dark">
-                            {formatINR(b.salaryPayout)}
-                          </td>
-                          <td className="text-center">
-                            <span className="badge bg-light text-dark border">
-                              {formatStorageMB(b.storageBytes)}
-                            </span>
-                            <span className="d-block text-muted" style={{ fontSize: '10px' }}>
-                              ({b.storageFormatted})
-                            </span>
-                          </td>
-                          <td className="text-center">
-                            <span className={`badge ${b.statusCode === 1 ? 'bg-success' : 'bg-secondary'}`}>
-                              {b.status}
-                            </span>
-                          </td>
-                          <td className="text-end">
-                            <Link
-                              to={`/admin/super-admin/branches/${b.id}`}
-                              className="btn btn-sm btn-outline-primary"
+                  ) : branches.length === 0 ? (
+                    <tr>
+                      <td colSpan="11" className="text-center py-4 text-muted">
+                        No branches found for this organization.
+                      </td>
+                    </tr>
+                  ) : (
+                    branches.map((b) => (
+                      <tr key={b.id}>
+                        <td>
+                          <div className="d-flex align-items-center">
+                            <div
+                              className="d-inline-flex align-items-center justify-content-center bg-light text-primary rounded me-2 fw-bold flex-shrink-0"
+                              style={{ width: '32px', height: '32px' }}
                             >
-                              View Details &rarr;
-                            </Link>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
+                              {b.branchName.charAt(0)}
+                            </div>
+                            <div>
+                              <span className="fw-bold text-dark d-block">
+                                {b.branchName}
+                              </span>
+                              <span className="small text-muted">
+                                {b.branchCode}
+                                {b.isMainBranch && (
+                                  <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle ms-1">
+                                    Main Campus
+                                  </Badge>
+                                )}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="d-flex align-items-center">
+                            <Avatar
+                              src={b.headPicture}
+                              name={b.principalName}
+                              size={32}
+                              className="me-2"
+                            />
+                            <div>
+                              <span className="small fw-semibold text-dark d-block">
+                                {b.principalName}
+                              </span>
+                              <span className="small text-muted">{b.headEmail || b.headPhone || ''}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="text-center fw-bold text-dark">
+                          {b.studentsCount}
+                        </td>
+                        <td className="text-center fw-semibold text-dark">
+                          {b.teachersCount}
+                        </td>
+                        <td className="text-center fw-semibold text-dark">
+                          {b.staffCount}
+                        </td>
+                        <td className="text-end fw-bold text-success">
+                          {formatINR(b.feesCollected)}
+                        </td>
+                        <td className="text-end fw-bold text-danger">
+                          {formatINR(b.feesOutstanding)}
+                        </td>
+                        <td className="text-end fw-semibold text-dark">
+                          {formatINR(b.salaryPayout)}
+                        </td>
+                        <td className="text-center">
+                          <Badge bg="light" text="dark" className="border">
+                            {formatStorageMB(b.storageBytes)}
+                          </Badge>
+                          <span className="d-block text-muted" style={{ fontSize: '10px' }}>
+                            ({b.storageFormatted})
+                          </span>
+                        </td>
+                        <td className="text-center">
+                          <Badge bg={b.statusCode === 1 ? 'success' : 'secondary'}>
+                            {b.status}
+                          </Badge>
+                        </td>
+                        <td className="text-end">
+                          <Button
+                            as={Link}
+                            to={`/admin/super-admin/branches/${b.id}`}
+                            size="sm"
+                            variant="outline-primary"
+                          >
+                            View Details &rarr;
+                          </Button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </Table>
+            </Card.Body>
+          </Card>
         </>
       )}
     </div>

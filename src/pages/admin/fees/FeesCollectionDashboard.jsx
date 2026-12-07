@@ -1,7 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  Modal,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
 import adminFeesApi from '../../../api/adminFees.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import adminStudentApi from '../../../api/adminStudent.api';
@@ -11,6 +24,7 @@ import {
   openFeeReceiptPdfInTab,
   printFeeReceiptPdf,
 } from '../../../pdf/feeReceiptPdf';
+import AppSelect from '../../../components/common/AppSelect';
 import NoData from '../../../components/common/NoData';
 import { encodeParam } from '../../../utils/idHelper';
 
@@ -24,6 +38,8 @@ const FeesCollectionDashboard = () => {
   const [classes, setClasses] = useState([]);
   const [sections, setSections] = useState([]);
   const [students, setStudents] = useState([]);
+  const [loadingSections, setLoadingSections] = useState(false);
+  const [loadingStudents, setLoadingStudents] = useState(false);
   const [recentPayments, setRecentPayments] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -114,6 +130,7 @@ const FeesCollectionDashboard = () => {
     }
 
     try {
+      setLoadingSections(true);
       const secRes = await adminAcademicApi.getAllSections(classId);
       const secList = Array.isArray(secRes?.data)
         ? secRes.data
@@ -128,6 +145,8 @@ const FeesCollectionDashboard = () => {
       loadStudentsList(classId, '');
     } catch (err) {
       console.error('Failed to load sections:', err);
+    } finally {
+      setLoadingSections(false);
     }
   };
 
@@ -142,6 +161,7 @@ const FeesCollectionDashboard = () => {
   const loadStudentsList = async (classId, sectionId) => {
     if (!classId) return;
     try {
+      setLoadingStudents(true);
       const params = { classId, class_id: classId, status: 1, limit: 500 };
       if (sectionId) {
         params.sectionId = sectionId;
@@ -154,6 +174,8 @@ const FeesCollectionDashboard = () => {
       setStudents(uniqueList);
     } catch (err) {
       console.error('Failed to load students for selection:', err);
+    } finally {
+      setLoadingStudents(false);
     }
   };
 
@@ -179,6 +201,25 @@ const FeesCollectionDashboard = () => {
       setLoadingInvoices(false);
     }
   };
+
+  const classOptions = useMemo(
+    () => classes.map((cls) => ({ value: String(cls.id), label: cls.class_name })),
+    [classes]
+  );
+
+  const sectionOptions = useMemo(
+    () => sections.map((sec) => ({ value: String(sec.id), label: sec.section_name })),
+    [sections]
+  );
+
+  const studentOptions = useMemo(
+    () =>
+      students.map((st) => ({
+        value: String(st.id),
+        label: `${st.first_name} ${st.last_name || ''} (Adm: ${st.admission_number || '-'})`.trim(),
+      })),
+    [students]
+  );
 
   const handleOpenPayModal = (invoice) => {
     setSelectedInvoice(invoice);
@@ -293,875 +334,880 @@ const FeesCollectionDashboard = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div>
-          <h3 className="page-title mb-1">
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">
             <i className="ti ti-receipt-tax me-2 text-primary"></i>Fees Collection &amp; Management
           </h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item active">Fees Collection</li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex gap-2">
-          <Link to="/admin/fees/invoices" className="btn btn-outline-primary">
-            <i className="ti ti-file-text me-1"></i>View Invoices
-          </Link>
-          <Link to="/admin/fees/allocations" className="btn btn-outline-success">
-            <i className="ti ti-user-check me-1"></i>Assign Fees
-          </Link>
-          <Link to="/admin/fees/structures" className="btn btn-primary">
-            <i className="ti ti-plus me-1"></i>Fee Setup
-          </Link>
-        </div>
-      </div>
-      {/* /Page Header */}
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Fees Collection</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button as={Link} to="/admin/fees/invoices" variant="outline-primary">
+              <i className="ti ti-file-text me-1"></i>View Invoices
+            </Button>
+            <Button as={Link} to="/admin/fees/allocations" variant="outline-success">
+              <i className="ti ti-user-check me-1"></i>Assign Fees
+            </Button>
+            <Button as={Link} to="/admin/fees/structures" variant="primary">
+              <i className="ti ti-plus me-1"></i>Fee Setup
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
 
       {/* Statistics / Top Summary Cards */}
-      <div className="row mb-4">
-        <div className="col-xl-4 col-sm-6 col-12 mb-3">
-          <div className="card border-0 shadow-sm bg-primary text-white h-100">
-            <div className="card-body p-3">
+      <Row className="g-3 mb-4">
+        <Col xl={4} sm={6} xs={12}>
+          <Card bg="primary" text="white" className="border-0 shadow-sm h-100">
+            <Card.Body className="p-3">
               <div className="d-flex justify-content-between align-items-center">
                 <div>
-                  <span className="fs-12 text-white-50 text-uppercase fw-semibold">Total Invoiced</span>
-                  <h3 className="mb-0 text-white font-weight-bold">
+                  <span className="small text-white-50 text-uppercase fw-semibold d-block">
+                    Total Invoiced
+                  </span>
+                  <h3 className="mb-0 text-white fw-bold">
                     ₹{Number(stats.totalInvoiced || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </h3>
                 </div>
                 <div
-                  className="avatar avatar-md rounded-circle text-white d-flex align-items-center justify-content-center"
-                  style={{ backgroundColor: 'rgba(255, 255, 255, 0.15)' }}
+                  className="rounded-circle text-white d-flex align-items-center justify-content-center flex-shrink-0"
+                  style={{ width: '48px', height: '48px', backgroundColor: 'rgba(255, 255, 255, 0.15)' }}
                 >
-                  <i className="ti ti-file-invoice fs-24"></i>
+                  <i className="ti ti-file-invoice fs-4"></i>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-xl-4 col-sm-6 col-12 mb-3">
-          <div className="card border-0 shadow-sm bg-success text-white h-100">
-            <div className="card-body p-3">
+        <Col xl={4} sm={6} xs={12}>
+          <Card bg="success" text="white" className="border-0 shadow-sm h-100">
+            <Card.Body className="p-3">
               <div className="d-flex justify-content-between align-items-center">
                 <div>
-                  <span className="fs-12 text-white-50 text-uppercase fw-semibold">Total Collected</span>
-                  <h3 className="mb-0 text-white font-weight-bold">
+                  <span className="small text-white-50 text-uppercase fw-semibold d-block">
+                    Total Collected
+                  </span>
+                  <h3 className="mb-0 text-white fw-bold">
                     ₹{Number(stats.totalCollected || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </h3>
                 </div>
                 <div
-                  className="avatar avatar-md rounded-circle text-white d-flex align-items-center justify-content-center"
-                  style={{ backgroundColor: 'rgba(255, 255, 255, 0.15)' }}
+                  className="rounded-circle text-white d-flex align-items-center justify-content-center flex-shrink-0"
+                  style={{ width: '48px', height: '48px', backgroundColor: 'rgba(255, 255, 255, 0.15)' }}
                 >
-                  <i className="ti ti-wallet fs-24"></i>
+                  <i className="ti ti-wallet fs-4"></i>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-xl-4 col-sm-6 col-12 mb-3">
-          <div className="card border-0 shadow-sm bg-danger text-white h-100">
-            <div className="card-body p-3">
+        <Col xl={4} sm={6} xs={12}>
+          <Card bg="danger" text="white" className="border-0 shadow-sm h-100">
+            <Card.Body className="p-3">
               <div className="d-flex justify-content-between align-items-center">
                 <div>
-                  <span className="fs-12 text-white-50 text-uppercase fw-semibold">Total Pending / Due</span>
-                  <h3 className="mb-0 text-white font-weight-bold">
+                  <span className="small text-white-50 text-uppercase fw-semibold d-block">
+                    Total Pending / Due
+                  </span>
+                  <h3 className="mb-0 text-white fw-bold">
                     ₹{Number(stats.totalDue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </h3>
                 </div>
                 <div
-                  className="avatar avatar-md rounded-circle text-white d-flex align-items-center justify-content-center"
-                  style={{ backgroundColor: 'rgba(255, 255, 255, 0.15)' }}
+                  className="rounded-circle text-white d-flex align-items-center justify-content-center flex-shrink-0"
+                  style={{ width: '48px', height: '48px', backgroundColor: 'rgba(255, 255, 255, 0.15)' }}
                 >
-                  <i className="ti ti-alert-triangle fs-24"></i>
+                  <i className="ti ti-alert-triangle fs-4"></i>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
       {/* Quick Fee Collection Panel */}
-      <div className="card border-0 shadow-sm mb-4">
-        <div className="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
-          <h5 className="mb-0 text-dark fw-bold">
+      <Card className="shadow-sm mb-4">
+        <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <Card.Title as="h5" className="mb-0 fw-bold">
             <i className="ti ti-cash me-2 text-success"></i>Quick Collect Fee
-          </h5>
-          <span className="badge bg-light text-muted">Select Student to Collect</span>
-        </div>
-        <div className="card-body">
-          <div className="row g-3">
-            <div className="col-md-4">
-              <label className="form-label fw-semibold">
-                Select Class <span className="text-danger">*</span>
-              </label>
-              <select
-                id="quick_class"
-                className="form-select"
-                value={selectedClass}
-                onChange={(e) => handleClassChange(e.target.value)}
-              >
-                <option value="">-- Choose Class --</option>
-                {classes.map((cls) => (
-                  <option key={`cls-${cls.id}`} value={cls.id}>
-                    {cls.class_name}
-                  </option>
-                ))}
-              </select>
-            </div>
+          </Card.Title>
+          <Badge bg="light" text="dark" className="border">
+            Select Student to Collect
+          </Badge>
+        </Card.Header>
+        <Card.Body>
+          <Row className="g-3">
+            <Col md={4}>
+              <Form.Group controlId="quick_class">
+                <Form.Label className="fw-semibold">
+                  Select Class <span className="text-danger">*</span>
+                </Form.Label>
+                <AppSelect
+                  id="quick_class"
+                  options={classOptions}
+                  value={classOptions.find((o) => String(o.value) === String(selectedClass)) || null}
+                  onChange={(opt) => handleClassChange(opt ? opt.value : '')}
+                  placeholder="-- Choose Class --"
+                  isClearable
+                />
+              </Form.Group>
+            </Col>
 
-            <div className="col-md-4">
-              <label className="form-label fw-semibold">Select Section</label>
-              <select
-                id="quick_section"
-                className="form-select"
-                value={selectedSection}
-                onChange={(e) => handleSectionChange(e.target.value)}
-              >
-                <option value="">All Sections</option>
-                {sections.map((sec) => (
-                  <option key={`sec-${sec.id}`} value={sec.id}>
-                    {sec.section_name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Col md={4}>
+              <Form.Group controlId="quick_section">
+                <Form.Label className="fw-semibold">Select Section</Form.Label>
+                <AppSelect
+                  id="quick_section"
+                  options={sectionOptions}
+                  value={sectionOptions.find((o) => String(o.value) === String(selectedSection)) || null}
+                  onChange={(opt) => handleSectionChange(opt ? opt.value : '')}
+                  placeholder="All Sections"
+                  isDisabled={!selectedClass}
+                  isLoading={loadingSections}
+                  isClearable
+                />
+              </Form.Group>
+            </Col>
 
-            <div className="col-md-4">
-              <label className="form-label fw-semibold">
-                Select Student <span className="text-danger">*</span>
-              </label>
-              <select
-                id="quick_student"
-                className="form-select"
-                value={selectedStudentId}
-                onChange={(e) => handleStudentChange(e.target.value)}
-              >
-                <option value="">-- Select Student --</option>
-                {students.map((st, idx) => (
-                  <option key={`student-${st.id || idx}-${idx}`} value={st.id}>
-                    {st.first_name} {st.last_name || ''} (Adm: {st.admission_number || '-'})
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+            <Col md={4}>
+              <Form.Group controlId="quick_student">
+                <Form.Label className="fw-semibold">
+                  Select Student <span className="text-danger">*</span>
+                </Form.Label>
+                <AppSelect
+                  id="quick_student"
+                  options={studentOptions}
+                  value={studentOptions.find((o) => String(o.value) === String(selectedStudentId)) || null}
+                  onChange={(opt) => handleStudentChange(opt ? opt.value : '')}
+                  placeholder="-- Select Student --"
+                  isDisabled={!selectedClass}
+                  isLoading={loadingStudents}
+                  isClearable
+                />
+              </Form.Group>
+            </Col>
+          </Row>
 
           {/* Student Pending Invoices Section */}
           {selectedStudentId && (
-            <div id="student_fee_container" className="mt-4" style={{ display: 'block' }}>
+            <div id="student_fee_container" className="mt-4">
               <hr />
               <h5 className="fw-bold text-primary mb-3">
                 <i className="ti ti-receipt me-2"></i>Pending Invoices &amp; Balance
               </h5>
 
-              <div className="table-responsive">
-                <table className="table table-hover table-bordered align-middle">
-                  <thead className="table-light">
+              <Table striped bordered hover responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr>
+                    <th>Invoice #</th>
+                    <th>Title</th>
+                    <th>Issue Date</th>
+                    <th>Due Date</th>
+                    <th>Total Amount</th>
+                    <th>Paid</th>
+                    <th>Balance Due</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="student_invoices_tbody">
+                  {loadingInvoices ? (
                     <tr>
-                      <th>Invoice #</th>
-                      <th>Title</th>
-                      <th>Issue Date</th>
-                      <th>Due Date</th>
-                      <th>Total Amount</th>
-                      <th>Paid</th>
-                      <th>Balance Due</th>
-                      <th>Status</th>
-                      <th>Action</th>
+                      <td colSpan={9} className="text-center py-4 text-muted">
+                        <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+                        Loading student invoices...
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody id="student_invoices_tbody">
-                    {loadingInvoices ? (
-                      <tr>
-                        <td colSpan="9" className="text-center py-4 text-muted">
-                          <div className="spinner-border text-primary spinner-border-sm me-2"></div>
-                          Loading student invoices...
+                  ) : studentInvoices.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="text-center py-4">
+                        <NoData
+                          title="No Invoices Found"
+                          message="No pending fee invoices found for this student."
+                          imageHeight={90}
+                          py={2}
+                        />
+                      </td>
+                    </tr>
+                  ) : (
+                    studentInvoices.map((inv) => (
+                      <tr key={`inv-${inv.id}`}>
+                        <td className="fw-bold">{inv.invoice_no}</td>
+                        <td>{inv.title}</td>
+                        <td>{formatDate(inv.issue_date)}</td>
+                        <td>{formatDate(inv.due_date)}</td>
+                        <td>₹{parseFloat(inv.total_amount || 0).toFixed(2)}</td>
+                        <td className="text-success">₹{parseFloat(inv.paid_amount || 0).toFixed(2)}</td>
+                        <td className="text-danger fw-bold">₹{parseFloat(inv.due_amount || 0).toFixed(2)}</td>
+                        <td>
+                          {inv.status === 'Paid' ? (
+                            <Badge bg="success">PAID</Badge>
+                          ) : inv.status === 'Partial' ? (
+                            <Badge bg="warning" text="dark">
+                              PARTIAL
+                            </Badge>
+                          ) : (
+                            <Badge bg="danger">UNPAID</Badge>
+                          )}
                         </td>
-                      </tr>
-                    ) : studentInvoices.length === 0 ? (
-                      <tr>
-                        <td colSpan="9" className="text-center py-4">
-                          <NoData
-                            title="No Invoices Found"
-                            message="No pending fee invoices found for this student."
-                            imageHeight={90}
-                            py={2}
-                          />
-                        </td>
-                      </tr>
-                    ) : (
-                      studentInvoices.map((inv) => (
-                        <tr key={`inv-${inv.id}`}>
-                          <td className="fw-bold">{inv.invoice_no}</td>
-                          <td>{inv.title}</td>
-                          <td>{formatDate(inv.issue_date)}</td>
-                          <td>{formatDate(inv.due_date)}</td>
-                          <td>₹{parseFloat(inv.total_amount || 0).toFixed(2)}</td>
-                          <td className="text-success">₹{parseFloat(inv.paid_amount || 0).toFixed(2)}</td>
-                          <td className="text-danger fw-bold">₹{parseFloat(inv.due_amount || 0).toFixed(2)}</td>
-                          <td>
-                            {inv.status === 'Paid' ? (
-                              <span className="badge bg-success">PAID</span>
-                            ) : inv.status === 'Partial' ? (
-                              <span className="badge bg-warning text-dark">PARTIAL</span>
-                            ) : (
-                              <span className="badge bg-danger">UNPAID</span>
-                            )}
-                          </td>
-                          <td>
+                        <td>
+                          <Stack direction="horizontal" gap={1}>
                             {parseFloat(inv.due_amount) > 0 ? (
-                              <button
-                                className="btn btn-sm btn-success"
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="success"
                                 onClick={() => handleOpenPayModal(inv)}
                               >
                                 <i className="ti ti-cash me-1"></i>Collect
-                              </button>
+                              </Button>
                             ) : (
-                              <span className="badge bg-success-subtle text-success border border-success-subtle me-1">
+                              <Badge
+                                bg=""
+                                className="bg-success-subtle text-success border border-success-subtle"
+                              >
                                 <i className="ti ti-check me-1"></i>Paid
-                              </span>
+                              </Badge>
                             )}
-                            <Link
+                            <Button
+                              as={Link}
                               to={`/admin/fees/invoices/view/${encodeParam(inv.id)}`}
-                              className="btn btn-sm btn-outline-secondary ms-1"
+                              size="sm"
+                              variant="outline-secondary"
                               title="View Invoice"
                             >
                               <i className="ti ti-eye"></i>
-                            </Link>
-                          </td>
-                        </tr>
-                      ))
-                    )}
+                            </Button>
+                          </Stack>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </Table>
+            </div>
+          )}
+        </Card.Body>
+      </Card>
+
+      {/* Recent Payments Log */}
+      <Card className="shadow-sm">
+        <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <Card.Title as="h5" className="mb-0 fw-bold">
+            <i className="ti ti-history me-2 text-info"></i>Recent Fee Collections
+          </Card.Title>
+          <Button as={Link} to="/admin/fees/payments" variant="link" size="sm" className="text-decoration-none">
+            View All Collections &rarr;
+          </Button>
+        </Card.Header>
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th>Receipt #</th>
+                <th>Txn #</th>
+                <th>Student</th>
+                <th>Class &amp; Sec</th>
+                <th>Payment Method</th>
+                <th>Date</th>
+                <th>Amount Paid</th>
+                <th>Status</th>
+                <th>Receipt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={9} className="text-center py-4 text-muted">
+                    <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+                    Loading recent collections...
+                  </td>
+                </tr>
+              ) : recentPayments.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="text-center py-4">
+                    <NoData
+                      title="No Payment Records Found"
+                      message="No fee payment records found."
+                      imageHeight={90}
+                      py={2}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                recentPayments.slice(0, 10).map((pay) => (
+                  <tr key={`pay-${pay.id}`}>
+                    <td className="fw-bold text-primary">{pay.receipt_no}</td>
+                    <td>
+                      <small className="text-muted">{pay.txn_no}</small>
+                    </td>
+                    <td className="fw-semibold">
+                      {pay.first_name || pay.student_name} {pay.last_name || ''}
+                      <br />
+                      <small className="text-muted">Adm: {pay.admission_number || pay.admission_no || '-'}</small>
+                    </td>
+                    <td>
+                      {pay.class_name || '-'} {pay.section_name && `- ${pay.section_name}`}
+                    </td>
+                    <td>
+                      <Badge bg="light" text="dark" className="border">
+                        {pay.payment_method === 'UPI' ? 'UPI / Online Transfer' : pay.payment_method}
+                      </Badge>
+                    </td>
+                    <td>
+                      {new Date(pay.payment_date).toLocaleDateString('en-GB', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </td>
+                    <td className="fw-bold text-success">
+                      ₹{Number(pay.amount_paid).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </td>
+                    <td>
+                      {(() => {
+                        const s = (pay.status || '').toLowerCase();
+                        if (s.includes('pending')) {
+                          return (
+                            <Badge
+                              bg=""
+                              className="bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1"
+                            >
+                              <i className="ti ti-clock me-1"></i>Pending Verification
+                            </Badge>
+                          );
+                        }
+                        if (s.includes('reject')) {
+                          return (
+                            <Badge
+                              bg=""
+                              className="bg-danger-subtle text-danger-emphasis border border-danger-subtle px-2 py-1"
+                            >
+                              <i className="ti ti-circle-x me-1"></i>Rejected
+                            </Badge>
+                          );
+                        }
+                        return (
+                          <Badge
+                            bg=""
+                            className="bg-success-subtle text-success-emphasis border border-success-subtle px-2 py-1"
+                          >
+                            <i className="ti ti-circle-check me-1"></i>Success
+                          </Badge>
+                        );
+                      })()}
+                    </td>
+                    <td>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline-secondary"
+                        onClick={async () => {
+                          try {
+                            await openFeeReceiptByIdInTab(pay.id, {
+                              receiptNo: pay.receipt_no || '',
+                              fallbackContext: {
+                                schoolName: user?.schoolName || user?.school_name || '',
+                              },
+                            });
+                          } catch (err) {
+                            console.error('Failed to open receipt PDF:', err);
+                            toast.error(
+                              err?.response?.data?.message || err?.message || 'Failed to open receipt PDF.'
+                            );
+                          }
+                        }}
+                      >
+                        <i className="ti ti-file-text me-1"></i>Receipt
+                      </Button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </Table>
+        </Card.Body>
+      </Card>
+
+      {/* Pay Fee Modal */}
+      <Modal
+        show={showPayModal && Boolean(selectedInvoice)}
+        onHide={() => !paying && setShowPayModal(false)}
+        centered
+      >
+        {selectedInvoice && (
+          <Form onSubmit={handlePaySubmit}>
+            <Modal.Header closeButton={!paying}>
+              <Modal.Title as="h5" className="fw-bold">
+                <i className="ti ti-cash me-2 text-primary"></i>Receive Fee Payment
+              </Modal.Title>
+            </Modal.Header>
+
+            <Modal.Body className="p-4">
+              <div className="mb-3 p-3 bg-light rounded border">
+                <div className="d-flex justify-content-between mb-1">
+                  <span className="text-muted">Invoice No:</span>
+                  <span className="fw-bold text-dark">{selectedInvoice.invoice_no}</span>
+                </div>
+                <div className="d-flex justify-content-between mb-1">
+                  <span className="text-muted">Title:</span>
+                  <span className="fw-medium">{selectedInvoice.title}</span>
+                </div>
+                <div className="d-flex justify-content-between mb-1">
+                  <span className="text-muted">Total Amount:</span>
+                  <span>
+                    ₹{Number(selectedInvoice.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="d-flex justify-content-between">
+                  <span className="fw-bold text-danger">Balance Due:</span>
+                  <span className="fw-bold text-danger fs-6">
+                    ₹{Number(selectedInvoice.due_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+
+              <Form.Group className="mb-3" controlId="payAmount">
+                <Form.Label className="fw-semibold">
+                  Payment Amount (₹) <span className="text-danger">*</span>
+                </Form.Label>
+                <Form.Control
+                  type="number"
+                  size="lg"
+                  step="0.01"
+                  min={Number(selectedInvoice.allow_partial_payment) === 1 ? '1' : selectedInvoice.due_amount}
+                  max={selectedInvoice.due_amount}
+                  className="fw-bold text-success"
+                  required
+                  readOnly={Number(selectedInvoice.allow_partial_payment) !== 1}
+                  value={payFormData.amount_paid}
+                  onWheel={(e) => e.currentTarget.blur()}
+                  onChange={(e) => {
+                    if (Number(selectedInvoice.allow_partial_payment) !== 1) return;
+                    setPayFormData({ ...payFormData, amount_paid: e.target.value });
+                  }}
+                />
+                {Number(selectedInvoice.allow_partial_payment) !== 1 && (
+                  <small className="text-danger fw-semibold d-block mt-1">
+                    Full payment only (Partial payment is disabled for this fee structure)
+                  </small>
+                )}
+              </Form.Group>
+
+              <Row className="g-2 mb-3">
+                <Col md={6}>
+                  <Form.Group controlId="payMethod">
+                    <Form.Label className="fw-semibold">
+                      Payment Method <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Select
+                      value={payFormData.payment_method}
+                      onChange={(e) => setPayFormData({ ...payFormData, payment_method: e.target.value })}
+                      required
+                    >
+                      <option value="Cash">Cash</option>
+                      <option value="Cheque">Cheque</option>
+                      <option value="DD">Demand Draft (DD)</option>
+                      <option value="Bank Transfer">Bank Transfer (NEFT/RTGS)</option>
+                      <option value="UPI">UPI / GPay / PhonePe</option>
+                      <option value="Online">Online Card</option>
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+
+                <Col md={6}>
+                  <Form.Group controlId="payDate">
+                    <Form.Label className="fw-semibold">
+                      Payment Date <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="date"
+                      value={payFormData.payment_date}
+                      onChange={(e) => setPayFormData({ ...payFormData, payment_date: e.target.value })}
+                      required
+                    />
+                  </Form.Group>
+                </Col>
+              </Row>
+
+              <Row className="g-2 mb-3">
+                <Col md={6}>
+                  <Form.Group controlId="payRef">
+                    <Form.Label className="fw-semibold">Reference / Cheque #</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Ref No / UTR / Cheque No"
+                      value={payFormData.reference_no}
+                      onChange={(e) => setPayFormData({ ...payFormData, reference_no: e.target.value })}
+                    />
+                  </Form.Group>
+                </Col>
+                <Col md={6}>
+                  <Form.Group controlId="payBank">
+                    <Form.Label className="fw-semibold">Bank Name (If Cheque/DD)</Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="Bank Name"
+                      value={payFormData.bank_name}
+                      onChange={(e) => setPayFormData({ ...payFormData, bank_name: e.target.value })}
+                    />
+                  </Form.Group>
+                </Col>
+              </Row>
+
+              <Form.Group controlId="payNotes">
+                <Form.Label className="fw-semibold">Remarks / Notes</Form.Label>
+                <Form.Control
+                  as="textarea"
+                  rows={2}
+                  placeholder="Optional payment notes..."
+                  value={payFormData.notes}
+                  onChange={(e) => setPayFormData({ ...payFormData, notes: e.target.value })}
+                />
+              </Form.Group>
+            </Modal.Body>
+
+            <Modal.Footer className="bg-light">
+              <Button
+                type="button"
+                variant="outline-secondary"
+                onClick={() => setShowPayModal(false)}
+                disabled={paying}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" disabled={paying}>
+                {paying ? (
+                  <>
+                    <Spinner animation="border" size="sm" className="me-1" />
+                    Recording...
+                  </>
+                ) : (
+                  <>
+                    <i className="ti ti-check me-1"></i> Receive ₹{payFormData.amount_paid || '0'}
+                  </>
+                )}
+              </Button>
+            </Modal.Footer>
+          </Form>
+        )}
+      </Modal>
+
+      {/* View Invoice Detail Modal */}
+      <Modal
+        show={showViewInvoiceModal}
+        onHide={() => setShowViewInvoiceModal(false)}
+        centered
+        size="lg"
+      >
+        <Modal.Header closeButton closeVariant="white" className="bg-dark text-white">
+          <Modal.Title as="h5" className="text-white fw-bold">
+            <i className="ti ti-file-invoice me-2"></i>
+            Fee Invoice - {viewInvoiceData?.invoice_no}
+          </Modal.Title>
+        </Modal.Header>
+
+        <Modal.Body className="p-4" id="printableInvoiceDetail">
+          {loadingInvoiceDetail ? (
+            <div className="text-center py-5">
+              <Spinner animation="border" variant="primary" />
+              <p className="mt-2 text-muted mb-0">Loading invoice details...</p>
+            </div>
+          ) : !viewInvoiceData ? (
+            <div className="text-center py-4 text-danger">Failed to load invoice details.</div>
+          ) : (
+            <div>
+              <div className="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+                <div>
+                  <h4 className="fw-bold text-primary mb-1">GROWVIDYA ACADEMY</h4>
+                  <p className="text-muted small mb-0">Official Student Fee Invoice</p>
+                </div>
+                <div className="text-end">
+                  <h5 className="fw-bold mb-1">{viewInvoiceData.invoice_no}</h5>
+                  <Badge bg="light" text="dark" className="border me-1">
+                    Issue: {formatDate(viewInvoiceData.issue_date)}
+                  </Badge>
+                  <Badge bg="" className="bg-danger-subtle text-danger border border-danger-subtle">
+                    Due: {formatDate(viewInvoiceData.due_date)}
+                  </Badge>
+                </div>
+              </div>
+
+              <Row className="bg-light p-3 rounded mb-3 g-2 mx-0">
+                <Col md={6}>
+                  <p className="mb-1 text-muted small">Billed To:</p>
+                  <h6 className="fw-bold mb-0">
+                    {viewInvoiceData.first_name} {viewInvoiceData.last_name || ''}
+                  </h6>
+                  <small className="text-muted">
+                    Adm No: {viewInvoiceData.admission_number || '-'} | Roll: {viewInvoiceData.roll_number || '-'}
+                  </small>
+                </Col>
+                <Col md={6} className="text-md-end">
+                  <p className="mb-1 text-muted small">Class &amp; Section:</p>
+                  <h6 className="fw-bold mb-0">
+                    {viewInvoiceData.class_name}{' '}
+                    {viewInvoiceData.section_name && `(${viewInvoiceData.section_name})`}
+                  </h6>
+                  <small className="text-muted">
+                    Academic Year: {viewInvoiceData.academic_year || '-'}
+                  </small>
+                </Col>
+              </Row>
+
+              <div className="border rounded overflow-hidden mb-3">
+                <Table bordered size="sm" responsive className="align-middle mb-0">
+                  <thead className="table-light">
+                    <tr>
+                      <th>#</th>
+                      <th>Fee Component / Item</th>
+                      <th className="text-end" style={{ width: '150px' }}>
+                        Amount (₹)
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(viewInvoiceData.items || []).map((item, idx) => (
+                      <tr key={`item-${item.id || idx}`}>
+                        <td>{idx + 1}</td>
+                        <td className="fw-medium">{item.component_name}</td>
+                        <td className="text-end fw-semibold">
+                          ₹{Number(item.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
-                </table>
+                  <tfoot className="table-light">
+                    <tr>
+                      <td colSpan={2} className="text-end fw-bold">
+                        Total Amount:
+                      </td>
+                      <td className="text-end fw-bold fs-6">
+                        ₹
+                        {Number(viewInvoiceData.total_amount || 0).toLocaleString('en-IN', {
+                          minimumFractionDigits: 2,
+                        })}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td colSpan={2} className="text-end fw-bold text-success">
+                        Paid Amount:
+                      </td>
+                      <td className="text-end fw-bold text-success">
+                        ₹
+                        {Number(viewInvoiceData.paid_amount || 0).toLocaleString('en-IN', {
+                          minimumFractionDigits: 2,
+                        })}
+                      </td>
+                    </tr>
+                    <tr className="table-danger">
+                      <td colSpan={2} className="text-end fw-bold text-danger">
+                        Balance Due:
+                      </td>
+                      <td className="text-end fw-bold text-danger fs-6">
+                        ₹
+                        {Number(viewInvoiceData.due_amount || 0).toLocaleString('en-IN', {
+                          minimumFractionDigits: 2,
+                        })}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </Table>
               </div>
             </div>
           )}
-        </div>
-      </div>
+        </Modal.Body>
 
-      {/* Recent Payments Log */}
-      <div className="card border-0 shadow-sm">
-        <div className="card-header bg-white py-3 d-flex align-items-center justify-content-between">
-          <h5 className="mb-0 text-dark fw-bold">
-            <i className="ti ti-history me-2 text-info"></i>Recent Fee Collections
-          </h5>
-          <Link to="/admin/fees/payments" className="btn btn-sm btn-link">
-            View All Collections &rarr;
-          </Link>
-        </div>
-        <div className="card-body p-0">
-          <div className="table-responsive">
-            <table className="table table-hover align-middle mb-0">
-              <thead className="table-light">
-                <tr>
-                  <th>Receipt #</th>
-                  <th>Txn #</th>
-                  <th>Student</th>
-                  <th>Class &amp; Sec</th>
-                  <th>Payment Method</th>
-                  <th>Date</th>
-                  <th>Amount Paid</th>
-                  <th>Status</th>
-                  <th>Receipt</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan="9" className="text-center py-4 text-muted">
-                      <div className="spinner-border text-primary spinner-border-sm me-2"></div>
-                      Loading recent collections...
-                    </td>
-                  </tr>
-                ) : recentPayments.length === 0 ? (
-                  <tr>
-                    <td colSpan="9" className="text-center py-4">
-                      <NoData
-                        title="No Payment Records Found"
-                        message="No fee payment records found."
-                        imageHeight={90}
-                        py={2}
-                      />
-                    </td>
-                  </tr>
-                ) : (
-                  recentPayments.slice(0, 10).map((pay) => (
-                    <tr key={`pay-${pay.id}`}>
-                      <td className="fw-bold text-primary">{pay.receipt_no}</td>
-                      <td>
-                        <small className="text-muted">{pay.txn_no}</small>
-                      </td>
-                      <td className="fw-semibold">
-                        {pay.first_name || pay.student_name} {pay.last_name || ''}
-                        <br />
-                        <small className="text-muted">Adm: {pay.admission_number || pay.admission_no || '-'}</small>
-                      </td>
-                      <td>
-                        {pay.class_name || '-'} {pay.section_name && `- ${pay.section_name}`}
-                      </td>
-                      <td>
-                        <span className="badge bg-light text-dark border">
-                          {pay.payment_method === 'UPI' ? 'UPI / Online Transfer' : pay.payment_method}
-                        </span>
-                      </td>
-                      <td>
-                        {new Date(pay.payment_date).toLocaleDateString('en-GB', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
-                      </td>
-                      <td className="fw-bold text-success">
-                        ₹{Number(pay.amount_paid).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                      </td>
-                      <td>
-                        {(() => {
-                          const s = (pay.status || '').toLowerCase();
-                          if (s.includes('pending')) {
-                            return (
-                              <span className="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1 fw-bold fs-12">
-                                <i className="ti ti-clock me-1"></i>Pending Verification
-                              </span>
-                            );
-                          }
-                          if (s.includes('reject')) {
-                            return (
-                              <span className="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1 fw-bold fs-12">
-                                <i className="ti ti-circle-x me-1"></i>Rejected
-                              </span>
-                            );
-                          }
-                          return (
-                            <span className="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1 fw-bold fs-12">
-                              <i className="ti ti-circle-check me-1"></i>Success
-                            </span>
-                          );
-                        })()}
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              await openFeeReceiptByIdInTab(pay.id, {
-                                receiptNo: pay.receipt_no || '',
-                                fallbackContext: {
-                                  schoolName: user?.schoolName || user?.school_name || '',
-                                },
-                              });
-                            } catch (err) {
-                              console.error('Failed to open receipt PDF:', err);
-                              toast.error(
-                                err?.response?.data?.message || err?.message || 'Failed to open receipt PDF.'
-                              );
-                            }
-                          }}
-                          className="btn btn-sm btn-outline-secondary"
-                        >
-                          <i className="ti ti-file-text me-1"></i>Receipt
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      {/* Pay Fee Modal */}
-      {showPayModal && selectedInvoice && (
-        <div
-          className="modal fade show d-block"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
-          tabIndex="-1"
-          role="dialog"
-        >
-          <div className="modal-dialog modal-dialog-centered" role="document">
-            <div className="modal-content border-0 shadow-lg">
-              <form onSubmit={handlePaySubmit}>
-                <div className="modal-header py-3 px-4 border-bottom">
-                  <h5 className="modal-title text-dark fw-bold">
-                    <i className="ti ti-cash me-2 text-primary"></i>Receive Fee Payment
-                  </h5>
-                  <button
-                    type="button"
-                    className="btn-close"
-                    onClick={() => setShowPayModal(false)}
-                  ></button>
-                </div>
-
-                <div className="modal-body p-4">
-                  <div className="mb-3 p-3 bg-light rounded border">
-                    <div className="d-flex justify-content-between mb-1">
-                      <span className="text-muted">Invoice No:</span>
-                      <span className="fw-bold text-dark">{selectedInvoice.invoice_no}</span>
-                    </div>
-                    <div className="d-flex justify-content-between mb-1">
-                      <span className="text-muted">Title:</span>
-                      <span className="fw-medium">{selectedInvoice.title}</span>
-                    </div>
-                    <div className="d-flex justify-content-between mb-1">
-                      <span className="text-muted">Total Amount:</span>
-                      <span>₹{Number(selectedInvoice.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                    </div>
-                    <div className="d-flex justify-content-between">
-                      <span className="text-muted fw-bold text-danger">Balance Due:</span>
-                      <span className="fw-bold text-danger fs-15">
-                        ₹{Number(selectedInvoice.due_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">
-                      Payment Amount (₹) <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min={Number(selectedInvoice.allow_partial_payment) === 1 ? '1' : selectedInvoice.due_amount}
-                      max={selectedInvoice.due_amount}
-                      className="form-control form-control-lg fw-bold text-success"
-                      required
-                      readOnly={Number(selectedInvoice.allow_partial_payment) !== 1}
-                      value={payFormData.amount_paid}
-                      onWheel={(e) => e.currentTarget.blur()}
-                      onChange={(e) => {
-                        if (Number(selectedInvoice.allow_partial_payment) !== 1) return;
-                        setPayFormData({ ...payFormData, amount_paid: e.target.value });
-                      }}
-                    />
-                    {Number(selectedInvoice.allow_partial_payment) !== 1 && (
-                      <small className="text-danger fw-semibold fs-11 d-block mt-1">
-                        Full payment only (Partial payment is disabled for this fee structure)
-                      </small>
-                    )}
-                  </div>
-
-                  <div className="row g-2 mb-3">
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">
-                        Payment Method <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        value={payFormData.payment_method}
-                        onChange={(e) => setPayFormData({ ...payFormData, payment_method: e.target.value })}
-                        required
-                      >
-                        <option value="Cash">Cash</option>
-                        <option value="Cheque">Cheque</option>
-                        <option value="DD">Demand Draft (DD)</option>
-                        <option value="Bank Transfer">Bank Transfer (NEFT/RTGS)</option>
-                        <option value="UPI">UPI / GPay / PhonePe</option>
-                        <option value="Online">Online Card</option>
-                      </select>
-                    </div>
-
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">
-                        Payment Date <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="date"
-                        className="form-control"
-                        value={payFormData.payment_date}
-                        onChange={(e) => setPayFormData({ ...payFormData, payment_date: e.target.value })}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="row g-2 mb-3">
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Reference / Cheque #</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="Ref No / UTR / Cheque No"
-                        value={payFormData.reference_no}
-                        onChange={(e) => setPayFormData({ ...payFormData, reference_no: e.target.value })}
-                      />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Bank Name (If Cheque/DD)</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="Bank Name"
-                        value={payFormData.bank_name}
-                        onChange={(e) => setPayFormData({ ...payFormData, bank_name: e.target.value })}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">Remarks / Notes</label>
-                    <textarea
-                      className="form-control"
-                      rows="2"
-                      placeholder="Optional payment notes..."
-                      value={payFormData.notes}
-                      onChange={(e) => setPayFormData({ ...payFormData, notes: e.target.value })}
-                    ></textarea>
-                  </div>
-                </div>
-
-                <div className="modal-footer bg-light">
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => setShowPayModal(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn btn-primary" disabled={paying}>
-                    {paying ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        Recording...
-                      </>
-                    ) : (
-                      <>
-                        <i className="ti ti-check me-1"></i> Receive ₹{payFormData.amount_paid || '0'}
-                      </>
-                    )}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* View Invoice Detail Modal */}
-      {showViewInvoiceModal && (
-        <div
-          className="modal fade show d-block"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
-          tabIndex="-1"
-          role="dialog"
-        >
-          <div className="modal-dialog modal-lg modal-dialog-centered" role="document">
-            <div className="modal-content border-0 shadow-lg">
-              <div className="modal-header bg-dark text-white">
-                <h5 className="modal-title text-white fw-bold">
-                  <i className="ti ti-file-invoice me-2"></i>
-                  Fee Invoice - {viewInvoiceData?.invoice_no}
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close btn-close-white"
-                  onClick={() => setShowViewInvoiceModal(false)}
-                ></button>
-              </div>
-
-              <div className="modal-body p-4" id="printableInvoiceDetail">
-                {loadingInvoiceDetail ? (
-                  <div className="text-center py-5">
-                    <div className="spinner-border text-primary" role="status"></div>
-                    <p className="mt-2 text-muted">Loading invoice details...</p>
-                  </div>
-                ) : !viewInvoiceData ? (
-                  <div className="text-center py-4 text-danger">Failed to load invoice details.</div>
-                ) : (
-                  <div>
-                    <div className="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
-                      <div>
-                        <h4 className="fw-bold text-primary mb-1">GROWVIDYA ACADEMY</h4>
-                        <p className="text-muted fs-13 mb-0">Official Student Fee Invoice</p>
-                      </div>
-                      <div className="text-end">
-                        <h5 className="fw-bold mb-1">{viewInvoiceData.invoice_no}</h5>
-                        <span className="badge bg-light text-dark border me-1">
-                          Issue: {formatDate(viewInvoiceData.issue_date)}
-                        </span>
-                        <span className="badge bg-danger-subtle text-danger border border-danger-subtle">
-                          Due: {formatDate(viewInvoiceData.due_date)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="row bg-light p-3 rounded mb-3">
-                      <div className="col-md-6">
-                        <p className="mb-1 text-muted fs-13">Billed To:</p>
-                        <h6 className="fw-bold mb-0">
-                          {viewInvoiceData.first_name} {viewInvoiceData.last_name || ''}
-                        </h6>
-                        <small className="text-muted">
-                          Adm No: {viewInvoiceData.admission_number || '-'} | Roll: {viewInvoiceData.roll_number || '-'}
-                        </small>
-                      </div>
-                      <div className="col-md-6 text-md-end">
-                        <p className="mb-1 text-muted fs-13">Class & Section:</p>
-                        <h6 className="fw-bold mb-0">
-                          {viewInvoiceData.class_name} {viewInvoiceData.section_name && `(${viewInvoiceData.section_name})`}
-                        </h6>
-                        <small className="text-muted">
-                          Academic Year: {viewInvoiceData.academic_year || '-'}
-                        </small>
-                      </div>
-                    </div>
-
-                    <div className="table-responsive border rounded mb-3">
-                      <table className="table table-bordered table-sm align-middle mb-0">
-                        <thead className="table-light">
-                          <tr>
-                            <th>#</th>
-                            <th>Fee Component / Item</th>
-                            <th className="text-end" style={{ width: '150px' }}>Amount (₹)</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {(viewInvoiceData.items || []).map((item, idx) => (
-                            <tr key={`item-${item.id || idx}`}>
-                              <td>{idx + 1}</td>
-                              <td className="fw-medium">{item.component_name}</td>
-                              <td className="text-end fw-semibold">
-                                ₹{Number(item.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                        <tfoot className="table-light">
-                          <tr>
-                            <td colSpan="2" className="text-end fw-bold">Total Amount:</td>
-                            <td className="text-end fw-bold fs-15">
-                              ₹{Number(viewInvoiceData.total_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                            </td>
-                          </tr>
-                          <tr>
-                            <td colSpan="2" className="text-end fw-bold text-success">Paid Amount:</td>
-                            <td className="text-end fw-bold text-success">
-                              ₹{Number(viewInvoiceData.paid_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                            </td>
-                          </tr>
-                          <tr className="table-danger">
-                            <td colSpan="2" className="text-end fw-bold text-danger">Balance Due:</td>
-                            <td className="text-end fw-bold text-danger fs-15">
-                              ₹{Number(viewInvoiceData.due_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                            </td>
-                          </tr>
-                        </tfoot>
-                      </table>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="modal-footer bg-light">
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary"
-                  onClick={() => window.print()}
-                >
-                  <i className="ti ti-printer me-1"></i> Print Invoice
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setShowViewInvoiceModal(false)}
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+        <Modal.Footer className="bg-light">
+          <Button type="button" variant="outline-secondary" onClick={() => window.print()}>
+            <i className="ti ti-printer me-1"></i> Print Invoice
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => setShowViewInvoiceModal(false)}>
+            Close
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       {/* Official Fee Receipt Modal */}
-      {showReceiptModal && (
-        <div
-          className="modal fade show d-block"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
-          tabIndex="-1"
-          role="dialog"
-        >
-          <div className="modal-dialog modal-md modal-dialog-centered" role="document">
-            <div className="modal-content border-0 shadow-lg">
-              <div className="modal-header bg-dark text-white">
-                <h5 className="modal-title text-white fw-bold">
-                  <i className="ti ti-receipt me-2"></i>
-                  Fee Receipt - {receiptData?.receipt_no}
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close btn-close-white"
-                  onClick={() => setShowReceiptModal(false)}
-                ></button>
+      <Modal show={showReceiptModal} onHide={() => setShowReceiptModal(false)} centered>
+        <Modal.Header closeButton closeVariant="white" className="bg-dark text-white">
+          <Modal.Title as="h5" className="text-white fw-bold">
+            <i className="ti ti-receipt me-2"></i>
+            Fee Receipt - {receiptData?.receipt_no}
+          </Modal.Title>
+        </Modal.Header>
+
+        <Modal.Body className="p-4" id="printableReceipt">
+          {loadingReceipt ? (
+            <div className="text-center py-4">
+              <Spinner animation="border" variant="primary" />
+              <p className="mt-2 text-muted mb-0">Loading receipt...</p>
+            </div>
+          ) : !receiptData ? (
+            <div className="text-center py-4 text-danger">Failed to load receipt details.</div>
+          ) : (
+            <div>
+              {(() => {
+                const schoolName =
+                  receiptData.school_name ||
+                  receiptData.schoolName ||
+                  user?.schoolName ||
+                  user?.school_name ||
+                  '';
+                let branchName = receiptData.branch_name || '';
+                if (schoolName && branchName) {
+                  const escapedSchoolName = schoolName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                  branchName = branchName
+                    .replace(new RegExp(escapedSchoolName, 'gi'), '')
+                    .replace(/^[\s(\-–/]+/, '')
+                    .replace(/[\s)\-–/]+$/, '')
+                    .trim();
+                }
+                return (
+                  <div className="text-center border-bottom pb-3 mb-3">
+                    {schoolName && <h4 className="fw-bold text-primary mb-1">{schoolName}</h4>}
+                    {branchName && <p className="fw-semibold text-dark mb-1 small">{branchName}</p>}
+                    <p className="text-muted small mb-0">Official Student Fee Payment Receipt</p>
+                  </div>
+                );
+              })()}
+
+              <div className="d-flex justify-content-between mb-2">
+                <span className="text-muted">Receipt Number:</span>
+                <span className="fw-bold text-primary">{receiptData.receipt_no}</span>
+              </div>
+              <div className="d-flex justify-content-between mb-2">
+                <span className="text-muted">Transaction ID:</span>
+                <span>{receiptData.txn_no}</span>
+              </div>
+              <div className="d-flex justify-content-between mb-2">
+                <span className="text-muted">Payment Date:</span>
+                <span>{new Date(receiptData.payment_date).toLocaleDateString()}</span>
               </div>
 
-              <div className="modal-body p-4" id="printableReceipt">
-                {loadingReceipt ? (
-                  <div className="text-center py-4">
-                    <div className="spinner-border text-primary" role="status"></div>
-                    <p className="mt-2 text-muted">Loading receipt...</p>
-                  </div>
-                ) : !receiptData ? (
-                  <div className="text-center py-4 text-danger">Failed to load receipt details.</div>
-                ) : (
-                  <div>
-                    {(() => {
-                      const schoolName = receiptData.school_name || receiptData.schoolName || user?.schoolName || user?.school_name || '';
-                      let branchName = receiptData.branch_name || '';
-                      if (schoolName && branchName) {
-                        const escapedSchoolName = schoolName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                        branchName = branchName.replace(new RegExp(escapedSchoolName, 'gi'), '').replace(/^[\s(\-–/]+/, '').replace(/[\s)\-–/]+$/, '').trim();
-                      }
-                      return (
-                        <div className="text-center border-bottom pb-3 mb-3">
-                          {schoolName && <h4 className="fw-bold text-primary mb-1">{schoolName}</h4>}
-                          {branchName && <p className="fw-semibold text-dark mb-1 fs-13">{branchName}</p>}
-                          <p className="text-muted fs-13 mb-0">Official Student Fee Payment Receipt</p>
-                        </div>
-                      );
-                    })()}
-
-                    <div className="d-flex justify-content-between mb-2">
-                      <span className="text-muted">Receipt Number:</span>
-                      <span className="fw-bold text-primary">{receiptData.receipt_no}</span>
-                    </div>
-                    <div className="d-flex justify-content-between mb-2">
-                      <span className="text-muted">Transaction ID:</span>
-                      <span>{receiptData.txn_no}</span>
-                    </div>
-                    <div className="d-flex justify-content-between mb-2">
-                      <span className="text-muted">Payment Date:</span>
-                      <span>{new Date(receiptData.payment_date).toLocaleDateString()}</span>
-                    </div>
-
-                    <div className="p-3 bg-light rounded my-3">
-                      <div className="d-flex justify-content-between mb-1">
-                        <span className="text-muted">Student Name:</span>
-                        <span className="fw-bold text-dark">
-                          {receiptData.first_name} {receiptData.last_name || ''}
-                        </span>
-                      </div>
-                      <div className="d-flex justify-content-between mb-1">
-                        <span className="text-muted">Admission No:</span>
-                        <span>{receiptData.admission_number || '-'}</span>
-                      </div>
-                      <div className="d-flex justify-content-between mb-1">
-                        <span className="text-muted">Class & Section:</span>
-                        <span>
-                          {receiptData.class_name} {receiptData.section_name && `(${receiptData.section_name})`}
-                        </span>
-                      </div>
-                      <div className="d-flex justify-content-between">
-                        <span className="text-muted">Invoice No:</span>
-                        <span>{receiptData.invoice_no || '-'}</span>
-                      </div>
-                    </div>
-
-                    <div className="d-flex justify-content-between align-items-center border-top border-bottom py-2 my-2">
-                      <span className="fw-bold">Amount Paid ({receiptData.payment_method}):</span>
-                      <span className="fw-bold text-success fs-18">
-                        ₹{Number(receiptData.amount_paid).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                      </span>
-                    </div>
-
-                    {receiptData.reference_no && (
-                      <div className="d-flex justify-content-between text-muted fs-13 mb-1">
-                        <span>Payment Reference:</span>
-                        <span>{receiptData.reference_no}</span>
-                      </div>
-                    )}
-                    {receiptData.invoice_due !== undefined && (
-                      <div className="d-flex justify-content-between text-muted fs-13">
-                        <span>Remaining Balance:</span>
-                        <span className="fw-bold text-danger">
-                          ₹{Number(receiptData.invoice_due).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="mt-4 pt-3 border-top text-center text-muted fs-12">
-                      <p className="mb-0">This is a system generated computer receipt.</p>
-                      <p className="mb-0">Thank you for your payment!</p>
-                    </div>
-                  </div>
-                )}
+              <div className="p-3 bg-light rounded my-3">
+                <div className="d-flex justify-content-between mb-1">
+                  <span className="text-muted">Student Name:</span>
+                  <span className="fw-bold text-dark">
+                    {receiptData.first_name} {receiptData.last_name || ''}
+                  </span>
+                </div>
+                <div className="d-flex justify-content-between mb-1">
+                  <span className="text-muted">Admission No:</span>
+                  <span>{receiptData.admission_number || '-'}</span>
+                </div>
+                <div className="d-flex justify-content-between mb-1">
+                  <span className="text-muted">Class &amp; Section:</span>
+                  <span>
+                    {receiptData.class_name} {receiptData.section_name && `(${receiptData.section_name})`}
+                  </span>
+                </div>
+                <div className="d-flex justify-content-between">
+                  <span className="text-muted">Invoice No:</span>
+                  <span>{receiptData.invoice_no || '-'}</span>
+                </div>
               </div>
 
-              <div className="modal-footer bg-light">
-                <button
-                  type="button"
-                  className="btn btn-outline-primary"
-                  disabled={!receiptData}
-                  onClick={async () => {
-                    try {
-                      await openFeeReceiptPdfInTab(
-                        receiptData,
-                        { schoolName: user?.schoolName || user?.school_name || '' },
-                        { title: `Fee Receipt - ${receiptData?.receipt_no || ''}` }
-                      );
-                    } catch (err) {
-                      console.error('Failed to open receipt PDF:', err);
-                      toast.error('Failed to open receipt PDF.');
-                    }
-                  }}
-                >
-                  <i className="ti ti-external-link me-1"></i> Open in New Tab
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary"
-                  disabled={!receiptData}
-                  onClick={async () => {
-                    try {
-                      await printFeeReceiptPdf(receiptData, {
-                        schoolName: user?.schoolName || user?.school_name || '',
-                      });
-                    } catch (err) {
-                      console.error('Failed to print receipt PDF:', err);
-                      toast.error('Failed to print receipt PDF.');
-                    }
-                  }}
-                >
-                  <i className="ti ti-printer me-1"></i> Print Receipt
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={!receiptData}
-                  onClick={async () => {
-                    try {
-                      await downloadFeeReceiptPdf(
-                        receiptData,
-                        { schoolName: user?.schoolName || user?.school_name || '' },
-                        `Fee_Receipt_${String(receiptData?.receipt_no || 'receipt').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`
-                      );
-                      toast.success('Fee receipt PDF downloaded successfully.');
-                    } catch (err) {
-                      console.error('Failed to download receipt PDF:', err);
-                      toast.error('Failed to download receipt PDF.');
-                    }
-                  }}
-                >
-                  <i className="ti ti-download me-1"></i> Download PDF
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setShowReceiptModal(false)}
-                >
-                  Close
-                </button>
+              <div className="d-flex justify-content-between align-items-center border-top border-bottom py-2 my-2">
+                <span className="fw-bold">Amount Paid ({receiptData.payment_method}):</span>
+                <span className="fw-bold text-success fs-5">
+                  ₹{Number(receiptData.amount_paid).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+
+              {receiptData.reference_no && (
+                <div className="d-flex justify-content-between text-muted small mb-1">
+                  <span>Payment Reference:</span>
+                  <span>{receiptData.reference_no}</span>
+                </div>
+              )}
+              {receiptData.invoice_due !== undefined && (
+                <div className="d-flex justify-content-between text-muted small">
+                  <span>Remaining Balance:</span>
+                  <span className="fw-bold text-danger">
+                    ₹{Number(receiptData.invoice_due).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              )}
+
+              <div className="mt-4 pt-3 border-top text-center text-muted small">
+                <p className="mb-0">This is a system generated computer receipt.</p>
+                <p className="mb-0">Thank you for your payment!</p>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          )}
+        </Modal.Body>
+
+        <Modal.Footer className="bg-light flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline-primary"
+            disabled={!receiptData}
+            onClick={async () => {
+              try {
+                await openFeeReceiptPdfInTab(
+                  receiptData,
+                  { schoolName: user?.schoolName || user?.school_name || '' },
+                  { title: `Fee Receipt - ${receiptData?.receipt_no || ''}` }
+                );
+              } catch (err) {
+                console.error('Failed to open receipt PDF:', err);
+                toast.error('Failed to open receipt PDF.');
+              }
+            }}
+          >
+            <i className="ti ti-external-link me-1"></i> Open in New Tab
+          </Button>
+          <Button
+            type="button"
+            variant="outline-secondary"
+            disabled={!receiptData}
+            onClick={async () => {
+              try {
+                await printFeeReceiptPdf(receiptData, {
+                  schoolName: user?.schoolName || user?.school_name || '',
+                });
+              } catch (err) {
+                console.error('Failed to print receipt PDF:', err);
+                toast.error('Failed to print receipt PDF.');
+              }
+            }}
+          >
+            <i className="ti ti-printer me-1"></i> Print Receipt
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={!receiptData}
+            onClick={async () => {
+              try {
+                await downloadFeeReceiptPdf(
+                  receiptData,
+                  { schoolName: user?.schoolName || user?.school_name || '' },
+                  `Fee_Receipt_${String(receiptData?.receipt_no || 'receipt').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`
+                );
+                toast.success('Fee receipt PDF downloaded successfully.');
+              } catch (err) {
+                console.error('Failed to download receipt PDF:', err);
+                toast.error('Failed to download receipt PDF.');
+              }
+            }}
+          >
+            <i className="ti ti-download me-1"></i> Download PDF
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => setShowReceiptModal(false)}>
+            Close
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

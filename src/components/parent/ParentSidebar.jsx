@@ -69,12 +69,12 @@ const ParentSidebar = ({
             e.preventDefault();
             if (onToggleSidebar) onToggleSidebar();
           }}
-          className={`d-none d-lg-flex text-dark fs-20 align-items-center justify-content-center ${
+          className={`d-none d-lg-flex text-dark fs-5 align-items-center justify-content-center ${
             isCollapsed ? 'active' : ''
           }`}
           title={isCollapsed ? 'Permanently Expand Sidebar' : 'Collapse Sidebar'}
         >
-          <i className="ti ti-menu-deep fs-20 text-dark"></i>
+          <i className="ti ti-menu-deep fs-5 text-dark"></i>
         </a>
 
         {/* Mobile Close Button (shown on smaller screens < 992px) */}
@@ -84,11 +84,11 @@ const ParentSidebar = ({
             e.preventDefault();
             if (onCloseMobileMenu) onCloseMobileMenu();
           }}
-          className="d-flex d-lg-none btn btn-sm btn-icon btn-light rounded-circle text-dark align-items-center justify-content-center border"
+          className="d-flex d-lg-none btn btn-sm btn-outline-secondary rounded-circle align-items-center justify-content-center"
           title="Close Sidebar"
           style={{ width: '32px', height: '32px' }}
         >
-          <i className="ti ti-x fs-18 text-dark"></i>
+          <i className="ti ti-x"></i>
         </button>
       </div>
 
@@ -99,11 +99,12 @@ const ParentSidebar = ({
           <ul className="mb-3">
             <li>
               <a
-                href="javascript:void(0);"
-                className="d-flex align-items-center border bg-white rounded p-2 text-decoration-none"
+                href="#school"
+                onClick={(e) => e.preventDefault()}
+                className="sidebar-brand-card d-flex align-items-center border bg-white rounded p-2 text-decoration-none"
               >
                 <span
-                  className={`avatar avatar-md ${schoolLogoSrc ? 'bg-transparent' : 'bg-primary-transparent text-primary fw-bold'} rounded flex-shrink-0 d-inline-flex align-items-center justify-content-center overflow-hidden`}
+                  className={`${schoolLogoSrc ? 'bg-transparent' : 'bg-primary-subtle text-primary fw-bold'} rounded flex-shrink-0 d-inline-flex align-items-center justify-content-center overflow-hidden`}
                   style={{ width: '32px', height: '32px', minWidth: '32px' }}
                 >
                   {schoolLogoSrc ? (
@@ -118,7 +119,7 @@ const ParentSidebar = ({
                     <span>{(schoolName || 'S').charAt(0).toUpperCase()}</span>
                   )}
                 </span>
-                <span className="text-dark ms-2 fw-semibold text-truncate">{schoolName}</span>
+                <span className="sidebar-brand-label text-dark ms-2 fw-semibold text-truncate">{schoolName}</span>
               </a>
             </li>
           </ul>

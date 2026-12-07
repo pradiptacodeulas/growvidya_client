@@ -2,9 +2,17 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Col,
+  Modal,
+  Row,
+  Spinner,
+} from 'react-bootstrap';
+import {
   fetchVehiclesApi,
   deleteVehicleApi,
-  fetchDriversApi,
 } from '../../../api/adminTransport.api';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
@@ -87,7 +95,7 @@ const VehiclesList = () => {
                   className="rounded bg-light border d-flex align-items-center justify-content-center text-muted flex-shrink-0"
                   style={{ width: '36px', height: '36px' }}
                 >
-                  <i className="ti ti-bus fs-16"></i>
+                  <i className="ti ti-bus fs-5"></i>
                 </div>
               )}
               <Link
@@ -105,7 +113,9 @@ const VehiclesList = () => {
         header: 'Number Plate',
         sortable: true,
         cell: ({ value }) => (
-          <span className="badge bg-light text-dark border px-2.5 py-1.5">{value || '—'}</span>
+          <Badge bg="light" text="dark" className="border fw-normal">
+            {value || '—'}
+          </Badge>
         ),
       },
       {
@@ -123,7 +133,9 @@ const VehiclesList = () => {
         width: '110px',
         align: 'center',
         cell: ({ value }) => (
-          <span className="badge bg-light text-secondary border">{value || '—'}</span>
+          <Badge bg="light" text="secondary" className="border fw-normal">
+            {value || '—'}
+          </Badge>
         ),
       },
       {
@@ -135,10 +147,10 @@ const VehiclesList = () => {
         cell: ({ value }) => {
           const isActive = Number(value) === 1;
           return (
-            <span className={isActive ? 'badge-soft-success' : 'badge-soft-danger'}>
-              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} fs-12 me-1`}></i>
+            <Badge bg={isActive ? 'success' : 'danger'}>
+              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} me-1`}></i>
               {isActive ? 'Active' : 'Inactive'}
-            </span>
+            </Badge>
           );
         },
       },
@@ -153,12 +165,12 @@ const VehiclesList = () => {
             items={[
               {
                 label: 'Edit',
-                icon: 'ti ti-edit-circle text-primary',
+                icon: 'ti ti-edit',
                 to: `/admin/transport/bus/edit/${encodeParam(row.id)}`,
               },
               {
                 label: 'Delete',
-                icon: 'ti ti-trash-x',
+                icon: 'ti ti-trash',
                 variant: 'danger',
                 onClick: () => setDeleteModal({ show: true, id: row.id, processing: false }),
               },
@@ -173,38 +185,39 @@ const VehiclesList = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Bus List</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">Transport</li>
-              <li className="breadcrumb-item active" aria-current="page">
-                All Buses
-              </li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
+      <Row className="align-items-center justify-content-between mb-4 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Bus List</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs="span" className="text-muted">
+              Transport
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>All Buses</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+          <Button
             type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
+            variant="outline-primary"
             onClick={loadData}
+            disabled={loading}
             title="Refresh"
           >
-            <i className="ti ti-refresh"></i>
-          </button>
-          <Link
-            to="/admin/transport/bus/add"
-            className="btn btn-primary d-flex align-items-center"
-          >
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-2" />
+            ) : (
+              <i className="ti ti-refresh me-2"></i>
+            )}
+            Refresh
+          </Button>
+          <Button as={Link} to="/admin/transport/bus/add" variant="primary">
             <i className="ti ti-square-rounded-plus me-2"></i>Add Bus
-          </Link>
-        </div>
-      </div>
+          </Button>
+        </Col>
+      </Row>
 
       {/* Main DataTable */}
       <DataTable
@@ -218,61 +231,41 @@ const VehiclesList = () => {
       />
 
       {/* Delete Modal */}
-      {deleteModal.show && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
-              <div className="modal-header border-0 pb-0">
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setDeleteModal({ show: false, id: null, processing: false })}
-                  aria-label="Close"
-                  disabled={deleteModal.processing}
-                ></button>
-              </div>
-              <div className="modal-body text-center pt-0 pb-4">
-                <div className="text-danger mb-3">
-                  <i className="ti ti-trash-x fs-48"></i>
-                </div>
-                <h4 className="mb-2">Delete Bus</h4>
-                <p className="text-muted mb-4">
-                  Are you sure you want to delete this bus? This action cannot be undone.
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light px-4"
-                    onClick={() => setDeleteModal({ show: false, id: null, processing: false })}
-                    disabled={deleteModal.processing}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger px-4"
-                    onClick={handleDelete}
-                    disabled={deleteModal.processing}
-                  >
-                    {deleteModal.processing ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        Deleting...
-                      </>
-                    ) : (
-                      'Delete'
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        show={deleteModal.show}
+        onHide={() =>
+          !deleteModal.processing && setDeleteModal({ show: false, id: null, processing: false })
+        }
+        centered
+      >
+        <Modal.Header closeButton={!deleteModal.processing}>
+          <Modal.Title as="h5" className="fw-bold">
+            Delete Bus
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          Are you sure you want to delete this bus? This action cannot be undone.
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="outline-secondary"
+            onClick={() => setDeleteModal({ show: false, id: null, processing: false })}
+            disabled={deleteModal.processing}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            onClick={handleDelete}
+            disabled={deleteModal.processing}
+          >
+            {deleteModal.processing && <Spinner animation="border" size="sm" className="me-2" />}
+            {deleteModal.processing ? 'Deleting...' : 'Delete'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

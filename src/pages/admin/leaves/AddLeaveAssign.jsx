@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Breadcrumb, Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   fetchLeaveTypeByIdApi,
   createLeaveTypeApi,
@@ -9,6 +11,12 @@ import {
 import { fetchBranchesApi } from '../../../api/branch.api';
 import { decodeParam } from '../../../utils/idHelper';
 
+const ROLE_OPTIONS = [
+  { value: '1', label: 'Staff' },
+  { value: '2', label: 'Teacher' },
+  { value: '3', label: 'Driver' },
+];
+
 const AddLeaveAssign = () => {
   const { id: rawId } = useParams();
   const id = decodeParam(rawId);
@@ -16,6 +24,7 @@ const AddLeaveAssign = () => {
   const isEditMode = Boolean(id);
 
   const [branches, setBranches] = useState([]);
+  const [branchesLoading, setBranchesLoading] = useState(false);
   const [selectedBranchId, setSelectedBranchId] = useState('');
   const [role, setRole] = useState('1'); // '1' = Staff, '2' = Teacher, '3' = Driver
   const [loading, setLoading] = useState(false);
@@ -36,6 +45,7 @@ const AddLeaveAssign = () => {
 
   const loadBranches = async () => {
     try {
+      setBranchesLoading(true);
       const res = await fetchBranchesApi({ status: 1 });
       const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
       setBranches(list);
@@ -53,6 +63,8 @@ const AddLeaveAssign = () => {
       }
     } catch (e) {
       console.error('Failed to load branches', e);
+    } finally {
+      setBranchesLoading(false);
     }
   };
 
@@ -106,6 +118,25 @@ const AddLeaveAssign = () => {
       loadDetails();
     }
   }, [isEditMode, id]);
+
+  const branchOptions = useMemo(
+    () =>
+      branches.map((b) => ({
+        value: String(b.id),
+        label: `${b.branch_name}${b.is_main_branch ? ' (Main Campus)' : ''}`,
+      })),
+    [branches]
+  );
+
+  const selectedBranchOption = useMemo(
+    () => branchOptions.find((opt) => String(opt.value) === String(selectedBranchId)) || null,
+    [branchOptions, selectedBranchId]
+  );
+
+  const selectedRoleOption = useMemo(
+    () => ROLE_OPTIONS.find((opt) => String(opt.value) === String(role)) || null,
+    [role]
+  );
 
   // Add another row
   const addLeaveRow = () => {
@@ -206,244 +237,235 @@ const AddLeaveAssign = () => {
 
   if (loading) {
     return (
-      <div className="content content-two py-5 text-center">
-        <div className="spinner-border text-primary" role="status"></div>
+      <div className="content py-5 text-center">
+        <Spinner animation="border" variant="primary" role="status" />
         <p className="mt-2 text-muted">Loading leave assignment details...</p>
       </div>
     );
   }
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1">{isEditMode ? 'Edit Leave Assign' : 'Add Leave Assign'}</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/leaves/assign">Leave Assign</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                {isEditMode ? 'Edit Leave Assign' : 'Add Leave Assign'}
-              </li>
-            </ol>
-          </nav>
-        </div>
-      </div>
-      {/* /Page Header */}
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">{isEditMode ? 'Edit Leave Assign' : 'Add Leave Assign'}</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/leaves/assign' }}>
+              Leave Assign
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>
+              {isEditMode ? 'Edit Leave Assign' : 'Add Leave Assign'}
+            </Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+      </Row>
 
-      <div className="row">
-        <div className="col-md-12">
-          <form onSubmit={handleSubmit}>
-            {/* Personal Information */}
-            <div className="card">
-              <div className="card-header bg-light">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark mb-0 fw-bold">Leave Assign</h4>
-                </div>
-              </div>
-              <div className="card-body pb-1">
-                <div className="row row-cols-md-6 mb-3">
-                  <div className="col-md-4">
-                    <div className="mb-3">
-                      <label className="form-label fw-medium">
+      <Row>
+        <Col md={12}>
+          <Form onSubmit={handleSubmit}>
+            <Card className="shadow-sm">
+              <Card.Header className="bg-white">
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  Leave Assign
+                </Card.Title>
+              </Card.Header>
+
+              <Card.Body>
+                <Row className="g-3 mb-4">
+                  <Col md={4}>
+                    <Form.Group controlId="branch_id">
+                      <Form.Label className="fw-semibold">
                         Campus / Branch <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        name="branch_id"
+                      </Form.Label>
+                      <AppSelect
                         id="branch_id"
-                        value={selectedBranchId}
-                        onChange={(e) => setSelectedBranchId(e.target.value)}
-                        required
-                      >
-                        <option value="">Select Campus / Branch</option>
-                        {branches.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.branch_name} {b.is_main_branch ? '(Main Campus)' : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                        options={branchOptions}
+                        value={selectedBranchOption}
+                        onChange={(opt) => setSelectedBranchId(opt ? String(opt.value) : '')}
+                        placeholder="Select Campus / Branch"
+                        isLoading={branchesLoading}
+                        isDisabled={submitting}
+                        isClearable
+                      />
+                    </Form.Group>
+                  </Col>
 
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-medium">
+                  <Col md={3}>
+                    <Form.Group controlId="role">
+                      <Form.Label className="fw-semibold">
                         Type <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        name="role"
+                      </Form.Label>
+                      <AppSelect
                         id="role"
-                        value={role}
-                        onChange={(e) => setRole(e.target.value)}
-                        required
-                      >
-                        <option value="">Select</option>
-                        <option value="1">Staff</option>
-                        <option value="2">Teacher</option>
-                        <option value="3">Driver</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
+                        options={ROLE_OPTIONS}
+                        value={selectedRoleOption}
+                        onChange={(opt) => setRole(opt ? String(opt.value) : '')}
+                        placeholder="Select"
+                        isDisabled={submitting}
+                        isClearable
+                      />
+                    </Form.Group>
+                  </Col>
+                </Row>
 
                 <div id="leaveRows">
                   {leaveRows.map((row, idx) => (
-                    <div
+                    <Row
                       key={idx}
-                      className="row align-items-end leave-row p-2 mb-2 bg-white rounded border"
+                      className="g-3 align-items-end p-3 mb-3 bg-white rounded border"
                     >
-                      <div className="col-md-3">
-                        <div className="mb-3">
-                          <label className="form-label fw-medium">
+                      <Col md={!isEditMode && leaveRows.length > 1 ? 2 : 3}>
+                        <Form.Group controlId={`leave_name_${idx}`}>
+                          <Form.Label className="fw-semibold">
                             Leave Name <span className="text-danger">*</span>
-                          </label>
-                          <input
+                          </Form.Label>
+                          <Form.Control
                             type="text"
-                            className="form-control"
                             placeholder="Leave Name (e.g. Medical Leaves, Casual Leaves)"
                             value={row.leave_name}
                             onChange={(e) => handleRowChange(idx, 'leave_name', e.target.value)}
+                            disabled={submitting}
                             required
                           />
-                        </div>
-                      </div>
+                        </Form.Group>
+                      </Col>
 
-                      <div className="col-md-2">
-                        <div className="mb-3">
-                          <label className="form-label fw-medium">Pay Type</label>
-                          <select
-                            className="form-select"
+                      <Col md={2}>
+                        <Form.Group controlId={`is_paid_${idx}`}>
+                          <Form.Label className="fw-semibold">Pay Type</Form.Label>
+                          <Form.Select
                             value={row.is_paid}
                             onChange={(e) => handleRowChange(idx, 'is_paid', e.target.value)}
+                            disabled={submitting}
                           >
                             <option value="1">Paid</option>
                             <option value="0">Non-Paid</option>
-                          </select>
-                        </div>
-                      </div>
+                          </Form.Select>
+                        </Form.Group>
+                      </Col>
 
-                      <div className="col-md-2">
-                        <div className="mb-3">
-                          <label className="form-label fw-medium">Doc Required</label>
-                          <select
-                            className="form-select"
+                      <Col md={2}>
+                        <Form.Group controlId={`need_document_${idx}`}>
+                          <Form.Label className="fw-semibold">Doc Required</Form.Label>
+                          <Form.Select
                             value={row.need_document}
                             onChange={(e) => handleRowChange(idx, 'need_document', e.target.value)}
+                            disabled={submitting}
                           >
                             <option value="0">No</option>
                             <option value="1">Yes</option>
-                          </select>
-                        </div>
-                      </div>
+                          </Form.Select>
+                        </Form.Group>
+                      </Col>
 
-                      <div className="col-md-2">
-                        <div className="mb-3">
-                          <label className="form-label fw-medium">
+                      <Col md={2}>
+                        <Form.Group controlId={`no_leave_${idx}`}>
+                          <Form.Label className="fw-semibold">
                             No of Leaves <span className="text-danger">*</span>
-                          </label>
-                          <input
+                          </Form.Label>
+                          <Form.Control
                             type="number"
-                            min="1"
-                            className="form-control"
+                            min={1}
                             placeholder="e.g. 5"
                             value={row.no_leave}
                             onChange={(e) => handleRowChange(idx, 'no_leave', e.target.value)}
+                            disabled={submitting}
                             required
                           />
-                        </div>
-                      </div>
+                        </Form.Group>
+                      </Col>
 
-                      <div className="col-md-1">
-                        <div className="mb-3">
-                          <label className="form-label fw-medium">
+                      <Col md={1}>
+                        <Form.Group controlId={`sort_order_${idx}`}>
+                          <Form.Label className="fw-semibold">
                             Order <span className="text-danger">*</span>
-                          </label>
-                          <input
+                          </Form.Label>
+                          <Form.Control
                             type="number"
-                            className="form-control"
                             placeholder="Order"
                             value={row.sort_order}
                             onChange={(e) => handleRowChange(idx, 'sort_order', e.target.value)}
+                            disabled={submitting}
                             required
                           />
-                        </div>
-                      </div>
+                        </Form.Group>
+                      </Col>
 
-                      <div className={!isEditMode && leaveRows.length > 1 ? "col-md-1" : "col-md-2"}>
-                        <div className="mb-3">
-                          <label className="form-label fw-medium">Status</label>
-                          <select
-                            className="form-select"
+                      <Col md={2}>
+                        <Form.Group controlId={`status_${idx}`}>
+                          <Form.Label className="fw-semibold">Status</Form.Label>
+                          <Form.Select
                             value={row.status}
                             onChange={(e) => handleRowChange(idx, 'status', e.target.value)}
+                            disabled={submitting}
                           >
                             <option value="1">Active</option>
                             <option value="2">Inactive</option>
-                          </select>
-                        </div>
-                      </div>
+                          </Form.Select>
+                        </Form.Group>
+                      </Col>
 
                       {!isEditMode && leaveRows.length > 1 && (
-                        <div className="col-md-1 mb-3 text-center">
-                          <button
+                        <Col md={1} className="text-center">
+                          <Button
                             type="button"
-                            className="btn btn-outline-danger btn-icon btn-sm"
+                            variant="outline-danger"
+                            size="sm"
                             onClick={() => removeLeaveRow(idx)}
                             title="Remove Row"
+                            disabled={submitting}
                           >
                             <i className="ti ti-trash"></i>
-                          </button>
-                        </div>
+                          </Button>
+                        </Col>
                       )}
-                    </div>
+                    </Row>
                   ))}
                 </div>
 
                 {!isEditMode && (
-                  <div className="mb-3 pt-3">
-                    <button
+                  <div className="pt-2">
+                    <Button
                       type="button"
-                      className="btn btn-primary d-inline-flex align-items-center"
+                      variant="primary"
+                      className="d-inline-flex align-items-center"
                       onClick={addLeaveRow}
+                      disabled={submitting}
                     >
                       <i className="ti ti-circle-plus me-2"></i>Add New
-                    </button>
+                    </Button>
                   </div>
                 )}
-              </div>
+              </Card.Body>
 
-              <div className="text-end mb-2 p-3 border-top">
-                <button
+              <Card.Footer className="bg-white d-flex justify-content-end gap-2 py-3">
+                <Button
                   type="button"
+                  variant="outline-secondary"
                   onClick={() => navigate('/admin/leaves/assign')}
-                  className="btn btn-light me-3"
                   disabled={submitting}
                 >
                   Cancel
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                </Button>
+                <Button type="submit" variant="primary" disabled={submitting}>
                   {submitting ? (
                     <>
-                      <span className="spinner-border spinner-border-sm me-1"></span>
+                      <Spinner animation="border" size="sm" className="me-2" />
                       Submitting...
                     </>
                   ) : (
                     'Submit'
                   )}
-                </button>
-              </div>
-            </div>
-            {/* /Personal Information */}
-          </form>
-        </div>
-      </div>
+                </Button>
+              </Card.Footer>
+            </Card>
+          </Form>
+        </Col>
+      </Row>
     </div>
   );
 };

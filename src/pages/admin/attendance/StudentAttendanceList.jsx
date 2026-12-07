@@ -2,7 +2,17 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
-import { getServerBaseUrl } from '../../../utils/url.util';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  Row,
+  Spinner,
+  Stack,
+} from 'react-bootstrap';
 import {
   fetchAttendanceMetaApi,
   fetchStudentAttendanceListApi,
@@ -12,46 +22,61 @@ import {
   fetchTeacherStudentAttendanceListApi,
 } from '../../../api/teacherAttendance.api';
 import Avatar from '../../../components/common/Avatar';
+import AppSelect from '../../../components/common/AppSelect';
 import DataTable from '../../../components/common/DataTable';
-import TableActionMenu from '../../../components/common/TableActionMenu';
 import { encodeParam } from '../../../utils/idHelper';
-
-const SERVER_BASE_URL = getServerBaseUrl();
 
 const getAttendanceBadge = (status) => {
   const s = String(status !== null && status !== undefined ? status : '').toLowerCase().trim();
   if (s === 'present' || s === '1') {
     return (
-      <span className="badge-soft-success">
-        <i className="ti ti-circle-check fs-12 me-1"></i>Present
-      </span>
+      <Badge
+        bg="success-subtle"
+        text="success"
+        className="border border-success-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-circle-check"></i>Present
+      </Badge>
     );
   }
   if (s === 'absent' || s === '0') {
     return (
-      <span className="badge-soft-danger">
-        <i className="ti ti-circle-x fs-12 me-1"></i>Absent
-      </span>
+      <Badge
+        bg="danger-subtle"
+        text="danger"
+        className="border border-danger-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-circle-x"></i>Absent
+      </Badge>
     );
   }
   if (s === 'late' || s === '2') {
     return (
-      <span className="badge-soft-warning">
-        <i className="ti ti-clock fs-12 me-1"></i>Late
-      </span>
+      <Badge
+        bg="warning-subtle"
+        className="text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-clock"></i>Late
+      </Badge>
     );
   }
   if (s === 'halfday' || s === 'half_day' || s === '3') {
     return (
-      <span className="badge-soft-info">
-        <i className="ti ti-hourglass-empty fs-12 me-1"></i>Half Day
-      </span>
+      <Badge
+        bg="info-subtle"
+        className="text-info-emphasis border border-info-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-hourglass-empty"></i>Half Day
+      </Badge>
     );
   }
   return (
-    <span className="badge-soft-secondary">
-      <i className="ti ti-minus fs-12 me-1"></i>Not Marked
-    </span>
+    <Badge
+      bg="secondary-subtle"
+      className="text-secondary-emphasis border border-secondary-subtle d-inline-flex align-items-center gap-1 fw-medium"
+    >
+      <i className="ti ti-minus"></i>Not Marked
+    </Badge>
   );
 };
 
@@ -268,7 +293,11 @@ const StudentAttendanceList = () => {
         sortable: true,
         width: '90px',
         align: 'center',
-        cell: ({ value }) => <span className="badge bg-light text-secondary border">{value || '—'}</span>,
+        cell: ({ value }) => (
+          <Badge bg="light" text="dark" className="border fw-medium">
+            {value || '—'}
+          </Badge>
+        ),
       },
       {
         accessorKey: 'full_name',
@@ -310,118 +339,166 @@ const StudentAttendanceList = () => {
       {
         accessorKey: 'notes',
         header: 'Notes',
-        cell: ({ value }) => <span className="text-muted fs-13">{value || '—'}</span>,
+        cell: ({ value }) => <span className="text-muted small">{value || '—'}</span>,
       },
     ],
     [basePath]
   );
 
+  const classOptions = useMemo(
+    () =>
+      classes.map((c) => ({
+        value: String(c.id),
+        label: c.class_name,
+      })),
+    [classes]
+  );
+
+  const sectionOptions = useMemo(
+    () =>
+      filteredSections.map((s) => ({
+        value: String(s.id),
+        label: s.section_name,
+      })),
+    [filteredSections]
+  );
+
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((y) => ({
+        value: String(y.id),
+        label: y.academic_year || y.title,
+      })),
+    [academicYears]
+  );
+
+  const selectedClassOption = useMemo(
+    () => classOptions.find((opt) => String(opt.value) === String(filter.class_id)) || null,
+    [classOptions, filter.class_id]
+  );
+
+  const selectedSectionOption = useMemo(
+    () => sectionOptions.find((opt) => String(opt.value) === String(filter.section_id)) || null,
+    [sectionOptions, filter.section_id]
+  );
+
+  const selectedAcademicYearOption = useMemo(
+    () =>
+      academicYearOptions.find((opt) => String(opt.value) === String(filter.academic_year)) || null,
+    [academicYearOptions, filter.academic_year]
+  );
+
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Student Attendance</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to={`${basePath}/dashboard`}>Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">Attendance</li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Student Attendance
-              </li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
-            onClick={() => loadAttendance()}
-            title="Refresh"
-          >
-            <i className="ti ti-refresh"></i>
-          </button>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Student Attendance</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: `${basePath}/dashboard` }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <li className="breadcrumb-item">Attendance</li>
+            <Breadcrumb.Item active>Student Attendance</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              variant="outline-primary"
+              onClick={() => loadAttendance()}
+              disabled={loading}
+              title="Refresh"
+            >
+              {loading ? (
+                <Spinner animation="border" size="sm" className="me-2" />
+              ) : (
+                <i className="ti ti-refresh me-2"></i>
+              )}
+              Refresh
+            </Button>
 
-          <Link
-            to={`${basePath}/attendance/student/add`}
-            className="btn btn-primary d-flex align-items-center"
-          >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Attendance
-          </Link>
-        </div>
-      </div>
+            <Button
+              as={Link}
+              to={`${basePath}/attendance/student/add`}
+              variant="primary"
+              className="d-inline-flex align-items-center"
+            >
+              <i className="ti ti-square-rounded-plus me-2"></i>Add Attendance
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
 
       {/* Filter Bar */}
-      <div className="bg-white p-3 border rounded-3 d-flex align-items-center justify-content-between flex-wrap mb-4 shadow-2xs">
-        <form onSubmit={handleFilterSubmit} className="row g-3 align-items-end w-100">
-          <div className="col-md-3 col-sm-6">
-            <label className="form-label fw-semibold fs-13 mb-1">Class</label>
-            <select
-              className="form-select form-select-sm"
-              value={filter.class_id}
-              onChange={(e) => handleClassChange(e.target.value)}
-            >
-              <option value="">All Classes</option>
-              {classes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.class_name}
-                </option>
-              ))}
-            </select>
-          </div>
+      <Card className="shadow-sm mb-4">
+        <Card.Body>
+          <Form onSubmit={handleFilterSubmit}>
+            <Row className="g-3 align-items-end">
+              <Col md={3} sm={6}>
+                <Form.Group controlId="studentFilterClass">
+                  <Form.Label className="fw-semibold small mb-1">Class</Form.Label>
+                  <AppSelect
+                    inputId="studentFilterClass"
+                    options={classOptions}
+                    value={selectedClassOption}
+                    onChange={(opt) => handleClassChange(opt ? opt.value : '')}
+                    placeholder="All Classes"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-          <div className="col-md-3 col-sm-6">
-            <label className="form-label fw-semibold fs-13 mb-1">Section</label>
-            <select
-              className="form-select form-select-sm"
-              value={filter.section_id}
-              onChange={(e) => handleSectionChange(e.target.value)}
-            >
-              <option value="">All Sections</option>
-              {filteredSections.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.section_name}
-                </option>
-              ))}
-            </select>
-          </div>
+              <Col md={3} sm={6}>
+                <Form.Group controlId="studentFilterSection">
+                  <Form.Label className="fw-semibold small mb-1">Section</Form.Label>
+                  <AppSelect
+                    inputId="studentFilterSection"
+                    options={sectionOptions}
+                    value={selectedSectionOption}
+                    onChange={(opt) => handleSectionChange(opt ? opt.value : '')}
+                    placeholder={filter.class_id ? 'All Sections' : 'Select class first'}
+                    isDisabled={!filter.class_id}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-          <div className="col-md-2 col-sm-6">
-            <label className="form-label fw-semibold fs-13 mb-1">Academic Year</label>
-            <select
-              className="form-select form-select-sm"
-              value={filter.academic_year}
-              onChange={(e) => handleAcademicYearChange(e.target.value)}
-            >
-              <option value="">All Academic Years</option>
-              {academicYears.map((y) => (
-                <option key={y.id} value={y.id}>
-                  {y.academic_year}
-                </option>
-              ))}
-            </select>
-          </div>
+              <Col md={2} sm={6}>
+                <Form.Group controlId="studentFilterAcademicYear">
+                  <Form.Label className="fw-semibold small mb-1">Academic Year</Form.Label>
+                  <AppSelect
+                    inputId="studentFilterAcademicYear"
+                    options={academicYearOptions}
+                    value={selectedAcademicYearOption}
+                    onChange={(opt) => handleAcademicYearChange(opt ? opt.value : '')}
+                    placeholder="All Academic Years"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-          <div className="col-md-2 col-sm-6">
-            <label className="form-label fw-semibold fs-13 mb-1">Date</label>
-            <input
-              type="date"
-              className="form-control form-control-sm"
-              value={filter.date}
-              onChange={(e) => handleDateChange(e.target.value)}
-              required
-            />
-          </div>
+              <Col md={2} sm={6}>
+                <Form.Group controlId="studentFilterDate">
+                  <Form.Label className="fw-semibold small mb-1">Date</Form.Label>
+                  <Form.Control
+                    type="date"
+                    value={filter.date}
+                    onChange={(e) => handleDateChange(e.target.value)}
+                    required
+                  />
+                </Form.Group>
+              </Col>
 
-          <div className="col-md-2 col-sm-12">
-            <button className="btn btn-outline-primary btn-sm w-100" type="submit">
-              <i className="ti ti-search me-1"></i> Filter
-            </button>
-          </div>
-        </form>
-      </div>
+              <Col md={2} sm={12}>
+                <Button variant="outline-primary" className="w-100" type="submit" disabled={loading}>
+                  <i className="ti ti-search me-1"></i> Filter
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
 
       {/* Main DataTable */}
       <DataTable

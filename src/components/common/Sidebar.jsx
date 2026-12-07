@@ -336,10 +336,10 @@ const Sidebar = ({
             e.preventDefault();
             onToggleSidebar();
           }}
-          className={`d-none d-lg-flex text-dark fs-20 align-items-center justify-content-center ${isCollapsed ? 'active' : ''}`}
+          className={`d-none d-lg-flex text-dark fs-5 align-items-center justify-content-center ${isCollapsed ? 'active' : ''}`}
           title={isCollapsed ? 'Permanently Expand Sidebar' : 'Collapse Sidebar'}
         >
-          <i className="ti ti-menu-deep fs-20 text-dark"></i>
+          <i className="ti ti-menu-deep fs-5 text-dark"></i>
         </a>
 
         <button
@@ -348,11 +348,11 @@ const Sidebar = ({
             e.preventDefault();
             if (onCloseMobileMenu) onCloseMobileMenu();
           }}
-          className="d-flex d-lg-none btn btn-sm btn-icon btn-light rounded-circle text-dark align-items-center justify-content-center border"
+          className="d-flex d-lg-none btn btn-sm btn-outline-secondary rounded-circle align-items-center justify-content-center"
           title="Close Sidebar"
           style={{ width: '32px', height: '32px' }}
         >
-          <i className="ti ti-x fs-18 text-dark"></i>
+          <i className="ti ti-x"></i>
         </button>
       </div>
 
@@ -363,11 +363,11 @@ const Sidebar = ({
               <a
                 href="#school"
                 onClick={(e) => e.preventDefault()}
-                className="d-flex align-items-center border bg-white rounded p-2 text-decoration-none"
+                className="sidebar-brand-card d-flex align-items-center border bg-white rounded p-2 text-decoration-none"
                 title={displayName !== schoolName && schoolName ? `${displayName} (${schoolName})` : displayName}
               >
                 <span
-                  className={`avatar avatar-md ${schoolLogoSrc ? 'bg-transparent' : 'bg-primary-transparent text-primary fw-bold'} rounded flex-shrink-0 d-inline-flex align-items-center justify-content-center overflow-hidden`}
+                  className={`${schoolLogoSrc ? 'bg-transparent' : 'bg-primary-subtle text-primary fw-bold'} rounded flex-shrink-0 d-inline-flex align-items-center justify-content-center overflow-hidden`}
                   style={{ width: '32px', height: '32px', minWidth: '32px' }}
                 >
                   {schoolLogoSrc ? (
@@ -382,7 +382,7 @@ const Sidebar = ({
                     <span>{(displayName || 'S').charAt(0).toUpperCase()}</span>
                   )}
                 </span>
-                <span className="text-dark ms-2 fw-semibold text-truncate">{displayName}</span>
+                <span className="sidebar-brand-label text-dark ms-2 fw-semibold text-truncate">{displayName}</span>
               </a>
             </li>
           </ul>
@@ -390,22 +390,21 @@ const Sidebar = ({
           <ul>
             <li>
               <ul>
-                {/* Initial Pending Plan Approval Notice (No active plan yet) */}
                 {isPending && isBillingAdmin && showFullLogo && (
                   <li className="p-2 mb-2">
-                    <div className="bg-warning-subtle border border-warning rounded p-2 text-dark">
+                    <div className="bg-warning-subtle border border-warning rounded p-2 text-dark small">
                       <div className="d-flex align-items-center mb-1">
-                        <i className="ti ti-clock-hour-4 text-warning-emphasis fs-16 me-1"></i>
-                        <span className="fw-bold fs-11 text-uppercase">
+                        <i className="ti ti-clock-hour-4 text-warning-emphasis me-1"></i>
+                        <span className="fw-bold text-uppercase">
                           {subscription?.plan_name || 'Bank Transfer Pending'}
                         </span>
                       </div>
-                      <p className="mb-2 fs-11 text-muted" style={{ lineHeight: '1.3' }}>
+                      <p className="mb-2 text-muted" style={{ lineHeight: '1.3' }}>
                         Offline transfer under Super Admin verification.
                       </p>
                       <Link
                         to="/admin/subscription"
-                        className="btn btn-warning btn-sm w-100 py-1 fs-11 fw-bold text-dark shadow-none text-center d-block"
+                        className="btn btn-warning btn-sm w-100 fw-semibold text-dark text-center d-block"
                       >
                         View Status
                       </Link>
@@ -413,20 +412,19 @@ const Sidebar = ({
                   </li>
                 )}
 
-                {/* Non-blocking Pending Offline Renewal Banner when School is STILL Active */}
                 {isActive && hasPendingOffline && isBillingAdmin && showFullLogo && (
                   <li className="p-2 mb-2">
-                    <div className="bg-info-subtle border border-info rounded p-2 text-dark">
+                    <div className="bg-info-subtle border border-info rounded p-2 text-dark small">
                       <div className="d-flex align-items-center mb-1">
-                        <i className="ti ti-clock-check text-info-emphasis fs-15 me-1"></i>
-                        <span className="fw-bold fs-11 text-uppercase">Offline Renewal Queued</span>
+                        <i className="ti ti-clock-check text-info-emphasis me-1"></i>
+                        <span className="fw-bold text-uppercase">Offline Renewal Queued</span>
                       </div>
-                      <p className="mb-1.5 fs-11 text-muted" style={{ lineHeight: '1.3' }}>
+                      <p className="mb-2 text-muted" style={{ lineHeight: '1.3' }}>
                         {pendingSubscription?.plan_name || 'Order'} awaiting UTR verification. Current access remains active.
                       </p>
                       <Link
                         to="/admin/subscription"
-                        className="btn btn-outline-primary btn-sm w-100 py-0.5 fs-11 fw-semibold text-center d-block bg-white"
+                        className="btn btn-outline-primary btn-sm w-100 fw-semibold text-center d-block bg-white"
                       >
                         View Order
                       </Link>
@@ -434,20 +432,19 @@ const Sidebar = ({
                   </li>
                 )}
 
-                {/* Suspended Notice */}
                 {isSuspended && isBillingAdmin && showFullLogo && (
                   <li className="p-2 mb-2">
-                    <div className="bg-danger-subtle border border-danger rounded p-2 text-danger">
+                    <div className="bg-danger-subtle border border-danger rounded p-2 text-danger small">
                       <div className="d-flex align-items-center mb-1">
-                        <i className="ti ti-ban fs-16 me-1 text-danger"></i>
-                        <span className="fw-bold fs-11 text-uppercase">License Suspended</span>
+                        <i className="ti ti-ban me-1 text-danger"></i>
+                        <span className="fw-bold text-uppercase">License Suspended</span>
                       </div>
-                      <p className="mb-2 fs-11 text-muted" style={{ lineHeight: '1.3' }}>
+                      <p className="mb-2 text-muted" style={{ lineHeight: '1.3' }}>
                         Operational modules are paused. Contact platform support or review billing.
                       </p>
                       <Link
                         to="/admin/subscription"
-                        className="btn btn-danger btn-sm w-100 py-1 fs-11 fw-bold shadow-none text-center d-block"
+                        className="btn btn-danger btn-sm w-100 fw-semibold text-center d-block"
                       >
                         Review Billing
                       </Link>
@@ -455,22 +452,21 @@ const Sidebar = ({
                   </li>
                 )}
 
-                {/* Active Trial Notice */}
                 {isActiveTrial && isBillingAdmin && showFullLogo && (
                   <li className="p-2 mb-2">
-                    <div className="bg-warning-subtle border border-warning rounded p-2 text-dark">
+                    <div className="bg-warning-subtle border border-warning rounded p-2 text-dark small">
                       <div className="d-flex align-items-center mb-1">
-                        <i className="ti ti-bolt text-warning-emphasis fs-16 me-1"></i>
-                        <span className="fw-bold fs-11 text-uppercase">
+                        <i className="ti ti-bolt text-warning-emphasis me-1"></i>
+                        <span className="fw-bold text-uppercase">
                           {subscription?.plan_name || 'Trial'}
                         </span>
                       </div>
-                      <p className="mb-2 fs-11 text-muted" style={{ lineHeight: '1.3' }}>
+                      <p className="mb-2 text-muted" style={{ lineHeight: '1.3' }}>
                         Full evaluation access ({daysLeft === 0 ? 'Expires today' : `${daysLeft} days left`}).
                       </p>
                       <Link
                         to="/admin/subscription"
-                        className="btn btn-warning btn-sm w-100 py-1 fs-11 fw-bold text-dark shadow-none text-center d-block"
+                        className="btn btn-warning btn-sm w-100 fw-semibold text-dark text-center d-block"
                       >
                         Upgrade Plan
                       </Link>
@@ -478,13 +474,12 @@ const Sidebar = ({
                   </li>
                 )}
 
-                {/* Plan Expired Notice */}
                 {isExpired && isBillingAdmin && showFullLogo && (
                   <li className="p-2 mb-2">
-                    <div className="bg-danger-subtle border border-danger rounded p-2 text-danger">
+                    <div className="bg-danger-subtle border border-danger rounded p-2 text-danger small">
                       <div className="d-flex align-items-center mb-1">
-                        <i className="ti ti-lock fs-16 me-1 text-danger"></i>
-                        <span className="fw-bold fs-11 text-uppercase">
+                        <i className="ti ti-lock me-1 text-danger"></i>
+                        <span className="fw-bold text-uppercase">
                           {subscription?.plan_name
                             ? `${subscription.plan_name} Expired`
                             : isTrial
@@ -492,7 +487,7 @@ const Sidebar = ({
                             : 'Subscription Expired'}
                         </span>
                       </div>
-                      <p className="mb-2 fs-11 text-muted" style={{ lineHeight: '1.3' }}>
+                      <p className="mb-2 text-muted" style={{ lineHeight: '1.3' }}>
                         Operational menus are locked. Renew or upgrade to restore access immediately.
                       </p>
                       <div className="d-flex flex-column gap-1">
@@ -506,7 +501,7 @@ const Sidebar = ({
                               }
                             }
                           }}
-                          className="btn btn-danger text-white btn-sm w-100 py-1 fs-11 fw-bold shadow-none d-flex align-items-center justify-content-center"
+                          className="btn btn-danger text-white btn-sm w-100 fw-semibold d-flex align-items-center justify-content-center"
                         >
                           {isTrial ? (
                             <>
@@ -1916,7 +1911,7 @@ const Sidebar = ({
                         <span
                           className={`badge ${
                             isLockedOut || daysLeft <= 15 ? 'bg-danger text-white' : 'bg-warning text-dark'
-                          } ms-auto fs-10 px-1.5 py-0.5`}
+                          } ms-auto`}
                         >
                           {isPending ? 'Pending' : isTrial ? 'Upgrade' : 'Renew'}
                         </span>

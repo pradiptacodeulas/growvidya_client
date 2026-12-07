@@ -1,16 +1,24 @@
-import { resolveImageUrl, maleUserDefault, femaleUserDefault } from '../../../utils/url.util';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Badge, Breadcrumb, Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import {
   fetchAllLeavesApi,
   updateLeaveStatusApi,
   deleteLeaveApi,
 } from '../../../api/adminLeave.api';
+import AppSelect from '../../../components/common/AppSelect';
+import Avatar from '../../../components/common/Avatar';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import { confirmAction } from '../../../utils/confirmModal';
 import { encodeParam } from '../../../utils/idHelper';
+
+const ROLE_FILTER_OPTIONS = [
+  { value: '1', label: 'Staff' },
+  { value: '2', label: 'Teacher' },
+  { value: '3', label: 'Driver' },
+];
 
 const formatLocalDate = (ymd) => {
   if (!ymd) return '—';
@@ -75,6 +83,11 @@ const LeaveList = () => {
     const rejected = leaves.filter((l) => Number(l.leave_status) === 3).length;
     return { total, pending, approved, rejected };
   }, [leaves]);
+
+  const selectedRoleFilterOption = useMemo(
+    () => ROLE_FILTER_OPTIONS.find((opt) => String(opt.value) === String(filter.role)) || null,
+    [filter.role]
+  );
 
   const handleSelectAll = () => {
     if (selectedItems.length === leaves.length && leaves.length > 0) {
@@ -206,40 +219,32 @@ const LeaveList = () => {
         accessorKey: 'person_name',
         header: 'Applicant',
         sortable: true,
-        cell: ({ row }) => {
-          const isFemale = row.gender === 'Female' || row.gender === 2 || row.gender === '2';
-          const defaultAvatar = isFemale ? femaleUserDefault : maleUserDefault;
-          const pic = resolveImageUrl(row.person_picture, defaultAvatar);
-
-          return (
-            <div className="d-flex align-items-center">
-              <div className="avatar avatar-sm me-2 flex-shrink-0">
-                <img
-                  src={pic}
-                  className="rounded-circle"
-                  style={{ width: '34px', height: '34px', objectFit: 'cover' }}
-                  alt=""
-                  onError={(e) => {
-                    e.target.onerror = null;
-                    e.target.src = defaultAvatar;
-                  }}
-                />
-              </div>
-              <div>
-                <Link
-                  to={`/admin/leaves/details/${encodeParam(row.id)}`}
-                  className="fw-semibold text-dark text-decoration-none d-block"
-                >
-                  {row.person_name || '—'}
-                </Link>
-                <span className="text-muted fs-12">
-                  {row.role_label ||
-                    (Number(row.role) === 2 ? 'Teacher' : Number(row.role) === 3 ? 'Driver' : 'Staff')}
-                </span>
-              </div>
+        cell: ({ row }) => (
+          <div className="d-flex align-items-center">
+            <Avatar
+              src={row.person_picture}
+              name={row.person_name}
+              size={36}
+              className="me-2"
+            />
+            <div>
+              <Link
+                to={`/admin/leaves/details/${encodeParam(row.id)}`}
+                className="fw-semibold text-dark text-decoration-none d-block"
+              >
+                {row.person_name || '—'}
+              </Link>
+              <span className="text-muted small">
+                {row.role_label ||
+                  (Number(row.role) === 2
+                    ? 'Teacher'
+                    : Number(row.role) === 3
+                    ? 'Driver'
+                    : 'Staff')}
+              </span>
             </div>
-          );
-        },
+          </div>
+        ),
       },
       {
         accessorKey: 'leave_name',
@@ -249,13 +254,21 @@ const LeaveList = () => {
           <div className="d-flex align-items-center gap-2 flex-wrap">
             <span className="text-dark fw-medium">{value || '—'}</span>
             {Number(row.is_paid) === 0 ? (
-              <span className="badge bg-warning-transparent text-warning border border-warning fs-11 px-1.5 py-0.5">
+              <Badge
+                bg="warning-subtle"
+                text="warning-emphasis"
+                className="border border-warning-subtle"
+              >
                 Non-Paid
-              </span>
+              </Badge>
             ) : (
-              <span className="badge bg-success-transparent text-success border border-success fs-11 px-1.5 py-0.5">
+              <Badge
+                bg="success-subtle"
+                text="success-emphasis"
+                className="border border-success-subtle"
+              >
                 Paid
-              </span>
+              </Badge>
             )}
           </div>
         ),
@@ -269,7 +282,7 @@ const LeaveList = () => {
         cell: ({ value, row }) => {
           const totalDates = Number(row.total_dates_count || 0);
           return (
-            <span className="badge bg-light text-secondary border px-2 py-1">
+            <Badge bg="light" text="dark" className="border">
               {Number(value) === 1
                 ? 'Full Day'
                 : Number(value) === 2
@@ -277,7 +290,7 @@ const LeaveList = () => {
                 : totalDates > 1
                 ? `Multiple (${totalDates}d)`
                 : 'Multiple'}
-            </span>
+            </Badge>
           );
         },
       },
@@ -296,14 +309,14 @@ const LeaveList = () => {
 
           if (dateList.length > 1) {
             return (
-              <div style={{ fontSize: '13.5px' }} className="text-dark fw-medium">
+              <div className="text-dark fw-medium small">
                 {formatLocalDate(dateList[0])} – {formatLocalDate(dateList[dateList.length - 1])}
               </div>
             );
           }
 
           return (
-            <span style={{ fontSize: '13.5px' }} className="text-dark fw-medium">
+            <span className="text-dark fw-medium small">
               {formatLocalDate(dateList[0] || value)}
             </span>
           );
@@ -323,32 +336,48 @@ const LeaveList = () => {
 
           if (total > 1 && approved > 0 && approved < total && pending === 0) {
             return (
-              <span className="badge badge-soft-info d-inline-flex align-items-center">
-                <i className="ti ti-circle-check fs-12 me-1"></i>
+              <Badge
+                bg="info-subtle"
+                text="info-emphasis"
+                className="border border-info-subtle d-inline-flex align-items-center"
+              >
+                <i className="ti ti-circle-check me-1"></i>
                 Approved ({approved}/{total})
-              </span>
+              </Badge>
             );
           }
 
           if (s === 2) {
             return (
-              <span className="badge badge-soft-success d-inline-flex align-items-center">
-                <i className="ti ti-circle-check fs-12 me-1"></i>Approved
-              </span>
+              <Badge
+                bg="success-subtle"
+                text="success-emphasis"
+                className="border border-success-subtle d-inline-flex align-items-center"
+              >
+                <i className="ti ti-circle-check me-1"></i>Approved
+              </Badge>
             );
           }
           if (s === 3) {
             return (
-              <span className="badge badge-soft-danger d-inline-flex align-items-center">
-                <i className="ti ti-circle-x fs-12 me-1"></i>Rejected
-              </span>
+              <Badge
+                bg="danger-subtle"
+                text="danger-emphasis"
+                className="border border-danger-subtle d-inline-flex align-items-center"
+              >
+                <i className="ti ti-circle-x me-1"></i>Rejected
+              </Badge>
             );
           }
           return (
-            <span className="badge badge-soft-warning d-inline-flex align-items-center">
-              <i className="ti ti-clock fs-12 me-1"></i>
+            <Badge
+              bg="warning-subtle"
+              text="warning-emphasis"
+              className="border border-warning-subtle d-inline-flex align-items-center"
+            >
+              <i className="ti ti-clock me-1"></i>
               {total > 1 && approved > 0 ? `Pending (${approved}/${total})` : 'Pending'}
-            </span>
+            </Badge>
           );
         },
       },
@@ -363,30 +392,41 @@ const LeaveList = () => {
           const items = [
             {
               label: 'View / Review Dates',
-              icon: 'ti ti-eye text-info',
+              icon: 'ti ti-eye',
+              variant: 'primary',
               to: `/admin/leaves/details/${encodeParam(row.id)}`,
             },
           ];
 
-          if (s !== 2 || Number(row.pending_dates_count) > 0 || Number(row.rejected_dates_count) > 0) {
+          if (
+            s !== 2 ||
+            Number(row.pending_dates_count) > 0 ||
+            Number(row.rejected_dates_count) > 0
+          ) {
             items.push({
               label: 'Approve Leave',
-              icon: 'ti ti-check text-success',
+              icon: 'ti ti-check',
+              variant: 'success',
               onClick: () => handleUpdateOverallStatus(row, 2),
             });
           }
 
-          if (s !== 3 || Number(row.pending_dates_count) > 0 || Number(row.approved_dates_count) > 0) {
+          if (
+            s !== 3 ||
+            Number(row.pending_dates_count) > 0 ||
+            Number(row.approved_dates_count) > 0
+          ) {
             items.push({
               label: 'Reject Leave',
-              icon: 'ti ti-x text-danger',
+              icon: 'ti ti-x',
+              variant: 'danger',
               onClick: () => handleUpdateOverallStatus(row, 3),
             });
           }
 
           items.push({
             label: 'Delete',
-            icon: 'ti ti-trash text-danger',
+            icon: 'ti ti-trash',
             variant: 'danger',
             onClick: () => handleDeleteLeave(row.id),
           });
@@ -401,167 +441,201 @@ const LeaveList = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Leave Applications</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">Leaves</li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Applied Leaves
-              </li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Leave Applications</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Leaves</Breadcrumb.Item>
+            <Breadcrumb.Item active>Applied Leaves</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
           {selectedItems.length > 0 && (
-            <button
+            <Button
               type="button"
-              className="btn btn-danger d-inline-flex align-items-center"
+              variant="danger"
+              className="d-inline-flex align-items-center"
               onClick={handleBulkDelete}
             >
               <i className="ti ti-trash me-1"></i>
               Delete Selected ({selectedItems.length})
-            </button>
+            </Button>
           )}
 
-          <button
+          <Button
             type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
+            variant="outline-primary"
             onClick={loadLeaves}
+            disabled={loading}
             title="Refresh"
           >
-            <i className="ti ti-refresh"></i>
-          </button>
+            {loading ? (
+              <Spinner animation="border" size="sm" />
+            ) : (
+              <i className="ti ti-refresh"></i>
+            )}
+          </Button>
 
-          <button
+          <Button
             type="button"
-            className="btn btn-light fw-medium d-inline-flex align-items-center"
+            variant="outline-secondary"
+            className="d-inline-flex align-items-center"
             onClick={handleExportCSV}
           >
             <i className="ti ti-file-export me-2"></i>Export CSV
-          </button>
+          </Button>
 
-          <Link to="/admin/leaves/apply" className="btn btn-primary d-flex align-items-center">
+          <Button
+            as={Link}
+            to="/admin/leaves/apply"
+            variant="primary"
+            className="d-inline-flex align-items-center"
+          >
             <i className="ti ti-square-rounded-plus me-2"></i>Apply Leave
-          </Link>
-        </div>
-      </div>
+          </Button>
+        </Col>
+      </Row>
 
       {/* KPI Summary Cards */}
-      <div className="row g-3 mb-4">
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card flex-fill mb-0 border shadow-2xs">
-            <div className="card-body d-flex align-items-center justify-content-between p-3">
+      <Row className="g-3 mb-4">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="flex-fill mb-0 shadow-sm">
+            <Card.Body className="d-flex align-items-center justify-content-between p-3">
               <div>
-                <p className="fs-12 fw-medium text-muted mb-1">Total Applications</p>
+                <p className="small fw-medium text-muted mb-1">Total Applications</p>
                 <h4 className="mb-0 fw-bold">{summary.total}</h4>
               </div>
-              <div className="avatar avatar-md bg-primary-transparent text-primary rounded-circle d-flex align-items-center justify-content-center">
-                <i className="ti ti-calendar-event fs-20"></i>
+              <div
+                className="bg-primary-subtle text-primary rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                style={{ width: '44px', height: '44px' }}
+              >
+                <i className="ti ti-calendar-event fs-4"></i>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card flex-fill mb-0 border shadow-2xs">
-            <div className="card-body d-flex align-items-center justify-content-between p-3">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="flex-fill mb-0 shadow-sm">
+            <Card.Body className="d-flex align-items-center justify-content-between p-3">
               <div>
-                <p className="fs-12 fw-medium text-muted mb-1">Pending Review</p>
+                <p className="small fw-medium text-muted mb-1">Pending Review</p>
                 <h4 className="mb-0 fw-bold text-warning">{summary.pending}</h4>
               </div>
-              <div className="avatar avatar-md bg-warning-transparent text-warning rounded-circle d-flex align-items-center justify-content-center">
-                <i className="ti ti-clock fs-20"></i>
+              <div
+                className="bg-warning-subtle text-warning-emphasis rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                style={{ width: '44px', height: '44px' }}
+              >
+                <i className="ti ti-clock fs-4"></i>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card flex-fill mb-0 border shadow-2xs">
-            <div className="card-body d-flex align-items-center justify-content-between p-3">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="flex-fill mb-0 shadow-sm">
+            <Card.Body className="d-flex align-items-center justify-content-between p-3">
               <div>
-                <p className="fs-12 fw-medium text-muted mb-1">Approved</p>
+                <p className="small fw-medium text-muted mb-1">Approved</p>
                 <h4 className="mb-0 fw-bold text-success">{summary.approved}</h4>
               </div>
-              <div className="avatar avatar-md bg-success-transparent text-success rounded-circle d-flex align-items-center justify-content-center">
-                <i className="ti ti-circle-check fs-20"></i>
+              <div
+                className="bg-success-subtle text-success rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                style={{ width: '44px', height: '44px' }}
+              >
+                <i className="ti ti-circle-check fs-4"></i>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card flex-fill mb-0 border shadow-2xs">
-            <div className="card-body d-flex align-items-center justify-content-between p-3">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="flex-fill mb-0 shadow-sm">
+            <Card.Body className="d-flex align-items-center justify-content-between p-3">
               <div>
-                <p className="fs-12 fw-medium text-muted mb-1">Rejected</p>
+                <p className="small fw-medium text-muted mb-1">Rejected</p>
                 <h4 className="mb-0 fw-bold text-danger">{summary.rejected}</h4>
               </div>
-              <div className="avatar avatar-md bg-danger-transparent text-danger rounded-circle d-flex align-items-center justify-content-center">
-                <i className="ti ti-circle-x fs-20"></i>
+              <div
+                className="bg-danger-subtle text-danger rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                style={{ width: '44px', height: '44px' }}
+              >
+                <i className="ti ti-circle-x fs-4"></i>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
-      {/* Simplistic Filter Bar */}
-      <div className="bg-white p-3 border rounded-3 mb-4 shadow-2xs">
-        <div className="row g-3 align-items-end">
-          <div className="col-md-3">
-            <label className="form-label fw-semibold fs-13 mb-1">Type</label>
-            <select
-              className="form-select form-select-sm"
-              value={filter.role}
-              onChange={(e) => setFilter((prev) => ({ ...prev, role: e.target.value }))}
-            >
-              <option value="">All Types</option>
-              <option value="1">Staff</option>
-              <option value="2">Teacher</option>
-              <option value="3">Driver</option>
-            </select>
-          </div>
+      {/* Filter Bar */}
+      <Card className="shadow-sm mb-4">
+        <Card.Body>
+          <Row className="g-3 align-items-end">
+            <Col md={3}>
+              <Form.Group controlId="filter_role">
+                <Form.Label className="fw-semibold small mb-1">Type</Form.Label>
+                <AppSelect
+                  id="filter_role"
+                  size="sm"
+                  options={ROLE_FILTER_OPTIONS}
+                  value={selectedRoleFilterOption}
+                  onChange={(opt) =>
+                    setFilter((prev) => ({
+                      ...prev,
+                      role: opt ? String(opt.value) : '',
+                    }))
+                  }
+                  placeholder="All Types"
+                  isClearable
+                />
+              </Form.Group>
+            </Col>
 
-          <div className="col-md-3">
-            <label className="form-label fw-semibold fs-13 mb-1">Status</label>
-            <select
-              className="form-select form-select-sm"
-              value={filter.status}
-              onChange={(e) => setFilter((prev) => ({ ...prev, status: e.target.value }))}
-            >
-              <option value="">All Status</option>
-              <option value="1">Pending</option>
-              <option value="2">Approved</option>
-              <option value="3">Rejected</option>
-            </select>
-          </div>
+            <Col md={3}>
+              <Form.Group controlId="filter_status">
+                <Form.Label className="fw-semibold small mb-1">Status</Form.Label>
+                <Form.Select
+                  size="sm"
+                  value={filter.status}
+                  onChange={(e) => setFilter((prev) => ({ ...prev, status: e.target.value }))}
+                >
+                  <option value="">All Status</option>
+                  <option value="1">Pending</option>
+                  <option value="2">Approved</option>
+                  <option value="3">Rejected</option>
+                </Form.Select>
+              </Form.Group>
+            </Col>
 
-          <div className="col-md-3">
-            <label className="form-label fw-semibold fs-13 mb-1">Leave Date</label>
-            <input
-              type="date"
-              className="form-control form-control-sm"
-              value={filter.date}
-              onChange={(e) => setFilter((prev) => ({ ...prev, date: e.target.value }))}
-            />
-          </div>
+            <Col md={3}>
+              <Form.Group controlId="filter_date">
+                <Form.Label className="fw-semibold small mb-1">Leave Date</Form.Label>
+                <Form.Control
+                  type="date"
+                  size="sm"
+                  value={filter.date}
+                  onChange={(e) => setFilter((prev) => ({ ...prev, date: e.target.value }))}
+                />
+              </Form.Group>
+            </Col>
 
-          <div className="col-md-3">
-            <button
-              type="button"
-              className="btn btn-light btn-sm w-100 border"
-              onClick={() => setFilter({ role: '', status: '', date: '' })}
-            >
-              <i className="ti ti-rotate-clockwise me-1"></i>Reset Filters
-            </button>
-          </div>
-        </div>
-      </div>
+            <Col md={3}>
+              <Button
+                type="button"
+                variant="outline-secondary"
+                size="sm"
+                className="w-100"
+                onClick={() => setFilter({ role: '', status: '', date: '' })}
+              >
+                <i className="ti ti-rotate-clockwise me-1"></i>Reset Filters
+              </Button>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
 
       {/* Main DataTable */}
       <DataTable

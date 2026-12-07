@@ -3,6 +3,22 @@ import { confirmAction } from '../../../utils/confirmModal';
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  Modal,
+  Nav,
+  Row,
+  Spinner,
+  Stack,
+  Tab,
+  Table,
+  Tabs,
+} from 'react-bootstrap';
+import {
   fetchStudentByIdApi,
   addStudentActivityApi,
   deleteStudentActivityApi,
@@ -21,6 +37,7 @@ import {
 } from '../../../api/teacherAcademic.api';
 
 const SERVER_BASE_URL = getServerBaseUrl();
+const ICON_BOX_STYLE = { width: '40px', height: '40px' };
 
 const StudentDetails = () => {
   const { id: rawId } = useParams();
@@ -262,24 +279,19 @@ const StudentDetails = () => {
       : maleUserDefault;
   };
 
-  const getParentAvatarUrl = (pic, defaultGender = 'Male') => {
-    const fallback = defaultGender === 'Female' ? femaleUserDefault : maleUserDefault;
-    return resolveImageUrl(pic, fallback);
-  };
-
   if (loading) {
     return (
-      <div className="content content-two py-5 text-center">
-        <div className="spinner-border text-primary" role="status"></div>
-        <p className="mt-2 text-muted">Loading student details...</p>
+      <div className="content py-5 text-center">
+        <Spinner animation="border" variant="primary" role="status" />
+        <p className="mt-2 text-muted mb-0">Loading student details...</p>
       </div>
     );
   }
 
   if (!student) {
     return (
-      <div className="content content-two py-4">
-        <div className="card shadow-sm border-0 p-4 text-center">
+      <div className="content py-4">
+        <Card className="shadow-sm border-0 p-4 text-center">
           <NoData
             title="Student Not Found"
             message="Could not load student details."
@@ -287,11 +299,11 @@ const StudentDetails = () => {
             py={3}
           />
           <div className="mt-3">
-            <Link to={`${basePath}/students`} className="btn btn-primary btn-sm px-4">
+            <Button as={Link} to={`${basePath}/students`} variant="primary" size="sm" className="px-4">
               <i className="ti ti-arrow-left me-1"></i> Back to Students
-            </Link>
+            </Button>
           </div>
-        </div>
+        </Card>
       </div>
     );
   }
@@ -314,293 +326,275 @@ const StudentDetails = () => {
 
   return (
     <div className="content">
-      <div className="row">
-        {/* Page Header */}
-        <div className="col-md-12">
-          <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-            <div className="my-auto mb-2">
-              <h3 className="page-title mb-1">Student Details</h3>
-              <nav>
-                <ol className="breadcrumb mb-0">
-                  <li className="breadcrumb-item">
-                    <Link to={isTeacherPortal ? '/teacher/dashboard' : '/admin/dashboard'}>Dashboard</Link>
-                  </li>
-                  <li className="breadcrumb-item">
-                    <Link to={isTeacherPortal ? '/teacher/students' : '/admin/students'}>Students</Link>
-                  </li>
-                  <li className="breadcrumb-item active" aria-current="page">
-                    Student Details
-                  </li>
-                </ol>
-              </nav>
-            </div>
-            <div className="d-flex my-xl-auto right-content align-items-center flex-wrap">
-              {highlightedAssignmentId && (
-                <Link
-                  to={`${basePath}/academics/assignments/submissions/${encodeParam(highlightedAssignmentId)}`}
-                  className="btn btn-outline-secondary me-2 mb-2 d-inline-flex align-items-center"
+      {/* Page Header */}
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Student Details</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item
+              linkAs={Link}
+              linkProps={{ to: isTeacherPortal ? '/teacher/dashboard' : '/admin/dashboard' }}
+            >
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item
+              linkAs={Link}
+              linkProps={{ to: isTeacherPortal ? '/teacher/students' : '/admin/students' }}
+            >
+              Students
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Student Details</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            {highlightedAssignmentId && (
+              <Button
+                as={Link}
+                to={`${basePath}/academics/assignments/submissions/${encodeParam(highlightedAssignmentId)}`}
+                variant="outline-secondary"
+                className="d-inline-flex align-items-center"
+              >
+                <i className="ti ti-arrow-left me-1"></i>Back to Assignment Submissions
+              </Button>
+            )}
+            {!isTeacherPortal ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline-secondary"
+                  onClick={() => setShowLoginModal(true)}
                 >
-                  <i className="ti ti-arrow-left me-1"></i>Back to Assignment Submissions
-                </Link>
-              )}
-              {!isTeacherPortal ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setShowLoginModal(true)}
-                    className="btn btn-light me-2 mb-2"
-                  >
-                    <i className="ti ti-lock me-2"></i>Login Details
-                  </button>
-                  <Link to={`/admin/students/edit/${encodeParam(id)}`} className="btn btn-primary d-flex align-items-center mb-2">
-                    <i className="ti ti-edit-circle me-2"></i>Edit Student
-                  </Link>
-                </>
-              ) : (
-                <Link to="/teacher/students" className="btn btn-light d-flex align-items-center mb-2">
-                  <i className="ti ti-arrow-left me-2"></i>Back to Students
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-        {/* /Page Header */}
-      </div>
+                  <i className="ti ti-lock me-2"></i>Login Details
+                </Button>
+                <Button
+                  as={Link}
+                  to={`/admin/students/edit/${encodeParam(id)}`}
+                  variant="primary"
+                  className="d-inline-flex align-items-center"
+                >
+                  <i className="ti ti-edit-circle me-2"></i>Edit Student
+                </Button>
+              </>
+            ) : (
+              <Button
+                as={Link}
+                to="/teacher/students"
+                variant="outline-secondary"
+                className="d-inline-flex align-items-center"
+              >
+                <i className="ti ti-arrow-left me-2"></i>Back to Students
+              </Button>
+            )}
+          </Stack>
+        </Col>
+      </Row>
+      {/* /Page Header */}
 
-      <div className="row">
+      <Row className="g-3">
         {/* Student Information Sidebar */}
-        <div className="col-xxl-3 col-xl-4 theiaStickySidebar">
-          <div className="theiaStickySidebar" style={{ paddingTop: '0px', paddingBottom: '1px' }}>
-            <div className="card border-white">
-              <div className="card-header">
-                <div className="d-flex align-items-center flex-wrap row-gap-3">
-                  <Avatar
-                    src={student?.picture}
-                    name={student?.full_name}
-                    size={80}
-                    rounded={false}
-                    className="me-3 flex-shrink-0 border"
-                    style={{ borderRadius: '10px' }}
-                  />
-                  <div className="overflow-hidden">
-                    {Number(student.status) === 1 ? (
-                      <span className="badge badge-soft-success d-inline-flex align-items-center mb-1">
-                        <i className="ti ti-circle-filled fs-5 me-1"></i>Active
-                      </span>
-                    ) : (
-                      <span className="badge badge-soft-danger d-inline-flex align-items-center mb-1">
-                        <i className="ti ti-circle-filled fs-5 me-1"></i>Inactive
-                      </span>
-                    )}
-                    <h5 className="mb-1 text-truncate">{student.full_name}</h5>
-                    <p className="text-primary mb-0">{student.admission_number || 'N/A'}</p>
-                  </div>
+        <Col xxl={3} xl={4}>
+          <Card className="shadow-sm mb-3">
+            <Card.Header className="bg-white">
+              <div className="d-flex align-items-center flex-wrap row-gap-3">
+                <Avatar
+                  src={student?.picture}
+                  name={student?.full_name}
+                  size={80}
+                  rounded={false}
+                  className="me-3 flex-shrink-0 border"
+                  style={{ borderRadius: '10px' }}
+                />
+                <div className="overflow-hidden">
+                  {Number(student.status) === 1 ? (
+                    <Badge
+                      bg="success-subtle"
+                      text="success"
+                      className="border border-success-subtle d-inline-flex align-items-center mb-1"
+                    >
+                      <i className="ti ti-circle-filled me-1" style={{ fontSize: '0.5rem' }}></i>Active
+                    </Badge>
+                  ) : (
+                    <Badge
+                      bg="danger-subtle"
+                      text="danger"
+                      className="border border-danger-subtle d-inline-flex align-items-center mb-1"
+                    >
+                      <i className="ti ti-circle-filled me-1" style={{ fontSize: '0.5rem' }}></i>Inactive
+                    </Badge>
+                  )}
+                  <h5 className="mb-1 text-truncate fw-bold">{student.full_name}</h5>
+                  <p className="text-primary mb-0">{student.admission_number || 'N/A'}</p>
                 </div>
               </div>
+            </Card.Header>
 
-              {/* Basic Information */}
-              <div className="card-body">
-                <h5 className="mb-3">Basic Information</h5>
-                <dl className="row mb-0">
-                  <dt className="col-6 fw-medium text-dark mb-3">Campus</dt>
-                  <dd className="col-6 mb-3 text-dark">{student.branch_name || 'Main Campus'}</dd>
+            {/* Basic Information */}
+            <Card.Body>
+              <h5 className="mb-3 fw-bold">Basic Information</h5>
+              <dl className="row mb-0">
+                <dt className="col-6 fw-medium text-dark mb-3">Campus</dt>
+                <dd className="col-6 mb-3 text-dark">{student.branch_name || 'Main Campus'}</dd>
 
-                  <dt className="col-6 fw-medium text-dark mb-3">Roll No</dt>
-                  <dd className="col-6 mb-3">{student.roll_number || 'N/A'}</dd>
+                <dt className="col-6 fw-medium text-dark mb-3">Roll No</dt>
+                <dd className="col-6 mb-3">{student.roll_number || 'N/A'}</dd>
 
-                  <dt className="col-6 fw-medium text-dark mb-3">Gender</dt>
-                  <dd className="col-6 mb-3">
-                    {student.gender_name ||
-                      (student.gender === 1 || student.gender === '1'
-                        ? 'Male'
-                        : student.gender === 2 || student.gender === '2'
-                        ? 'Female'
-                        : student.gender === 3 || student.gender === '3'
-                        ? 'Others'
-                        : student.gender) ||
-                      'N/A'}
-                  </dd>
+                <dt className="col-6 fw-medium text-dark mb-3">Gender</dt>
+                <dd className="col-6 mb-3">
+                  {student.gender_name ||
+                    (student.gender === 1 || student.gender === '1'
+                      ? 'Male'
+                      : student.gender === 2 || student.gender === '2'
+                      ? 'Female'
+                      : student.gender === 3 || student.gender === '3'
+                      ? 'Others'
+                      : student.gender) ||
+                    'N/A'}
+                </dd>
 
-                  <dt className="col-6 fw-medium text-dark mb-3">Date Of Birth</dt>
-                  <dd className="col-6 mb-3">{formatDate(student.date_of_birth)}</dd>
+                <dt className="col-6 fw-medium text-dark mb-3">Date Of Birth</dt>
+                <dd className="col-6 mb-3">{formatDate(student.date_of_birth)}</dd>
 
-                  <dt className="col-6 fw-medium text-dark mb-3">Blood Group</dt>
-                  <dd className="col-6 mb-3">{student.blood_group_name || student.blood_group || 'N/A'}</dd>
+                <dt className="col-6 fw-medium text-dark mb-3">Blood Group</dt>
+                <dd className="col-6 mb-3">{student.blood_group_name || student.blood_group || 'N/A'}</dd>
 
-                  <dt className="col-6 fw-medium text-dark mb-3">House</dt>
-                  <dd className="col-6 mb-3">{student.house_name || student.house || 'N/A'}</dd>
+                <dt className="col-6 fw-medium text-dark mb-3">House</dt>
+                <dd className="col-6 mb-3">{student.house_name || student.house || 'N/A'}</dd>
 
-                  <dt className="col-6 fw-medium text-dark mb-3">Religion</dt>
-                  <dd className="col-6 mb-3">{student.religion_name || student.religion || 'N/A'}</dd>
+                <dt className="col-6 fw-medium text-dark mb-3">Religion</dt>
+                <dd className="col-6 mb-3">{student.religion_name || student.religion || 'N/A'}</dd>
 
-                  <dt className="col-6 fw-medium text-dark mb-3">Category</dt>
-                  <dd className="col-6 mb-3">{student.category_name || student.category || 'N/A'}</dd>
+                <dt className="col-6 fw-medium text-dark mb-3">Category</dt>
+                <dd className="col-6 mb-3">{student.category_name || student.category || 'N/A'}</dd>
 
-                  <dt className="col-6 fw-medium text-dark mb-3">Mother tongue</dt>
-                  <dd className="col-6 mb-3">{student.mother_tongue_name || motherTongueStr || 'N/A'}</dd>
+                <dt className="col-6 fw-medium text-dark mb-3">Mother tongue</dt>
+                <dd className="col-6 mb-3">{student.mother_tongue_name || motherTongueStr || 'N/A'}</dd>
 
-                  <dt className="col-6 fw-medium text-dark mb-3">Language</dt>
-                  <dd className="col-6 mb-3">
-                    {languages.length > 0 ? (
-                      languages.map((lang, idx) => (
-                        <span key={idx} className="badge badge-light text-dark me-2">
-                          {lang}
-                        </span>
-                      ))
-                    ) : (
-                      'N/A'
-                    )}
-                  </dd>
-                </dl>
-              </div>
-              {/* /Basic Information */}
-            </div>
+                <dt className="col-6 fw-medium text-dark mb-0">Language</dt>
+                <dd className="col-6 mb-0">
+                  {languages.length > 0 ? (
+                    languages.map((lang, idx) => (
+                      <Badge key={idx} bg="light" text="dark" className="border me-1 mb-1">
+                        {lang}
+                      </Badge>
+                    ))
+                  ) : (
+                    'N/A'
+                  )}
+                </dd>
+              </dl>
+            </Card.Body>
+            {/* /Basic Information */}
+          </Card>
 
-            <div className="card border-white">
-              <div className="card-body">
-                <h5 className="mb-3">Primary Contact Info</h5>
-                <div className="d-flex align-items-center mb-3">
-                  <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-default">
-                    <i className="ti ti-phone"></i>
-                  </span>
-                  <div>
-                    <span className="text-dark fw-medium mb-1">Phone Number</span>
-                    <p>{student.primary_contact_number || 'N/A'}</p>
-                  </div>
-                </div>
-                <div className="d-flex align-items-center">
-                  <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-default">
-                    <i className="ti ti-mail"></i>
-                  </span>
-                  <div>
-                    <span className="text-dark fw-medium mb-1">Email Address</span>
-                    <p>{student.email_address || 'N/A'}</p>
-                  </div>
+          <Card className="shadow-sm">
+            <Card.Body>
+              <h5 className="mb-3 fw-bold">Primary Contact Info</h5>
+              <div className="d-flex align-items-center mb-3">
+                <span
+                  className="d-inline-flex align-items-center justify-content-center rounded bg-light border me-2 flex-shrink-0 text-secondary"
+                  style={ICON_BOX_STYLE}
+                >
+                  <i className="ti ti-phone fs-5"></i>
+                </span>
+                <div>
+                  <span className="text-dark fw-medium d-block">Phone Number</span>
+                  <p className="mb-0 text-muted">{student.primary_contact_number || 'N/A'}</p>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
+              <div className="d-flex align-items-center">
+                <span
+                  className="d-inline-flex align-items-center justify-content-center rounded bg-light border me-2 flex-shrink-0 text-secondary"
+                  style={ICON_BOX_STYLE}
+                >
+                  <i className="ti ti-mail fs-5"></i>
+                </span>
+                <div className="overflow-hidden">
+                  <span className="text-dark fw-medium d-block">Email Address</span>
+                  <p className="mb-0 text-muted text-break">{student.email_address || 'N/A'}</p>
+                </div>
+              </div>
+            </Card.Body>
+          </Card>
+        </Col>
         {/* /Student Information */}
 
-        <div className="col-xxl-9 col-xl-8">
-          <div className="row">
-            <div className="col-md-12">
-              {/* List */}
-              <ul className="nav nav-tabs nav-tabs-bottom mb-4" role="tablist">
-                <li>
-                  <button
-                    className={`nav-link main-nav-link ${activeTab === 'personal' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('personal')}
-                    type="button"
-                  >
-                    <i className="ti ti-school me-2"></i>Personal Information
-                  </button>
-                </li>
-                <li>
-                  <button
-                    className={`nav-link main-nav-link ${activeTab === 'parents' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('parents')}
-                    type="button"
-                  >
-                    <i className="ti ti-table-options me-2"></i>Parents &amp; Guardian Information
-                  </button>
-                </li>
-                <li>
-                  <button
-                    className={`nav-link main-nav-link ${activeTab === 'siblings' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('siblings')}
-                    type="button"
-                  >
-                    <i className="ti ti-calendar-due me-2"></i>Siblings
-                  </button>
-                </li>
-                <li>
-                  <button
-                    className={`nav-link main-nav-link ${activeTab === 'address' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('address')}
-                    type="button"
-                  >
-                    <i className="ti ti-report-money me-2"></i>Address
-                  </button>
-                </li>
-                <li>
-                  <button
-                    className={`nav-link main-nav-link ${activeTab === 'transport' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('transport')}
-                    type="button"
-                  >
-                    <i className="ti ti-bookmark-edit me-2"></i>Transport Information
-                  </button>
-                </li>
-                <li>
-                  <button
-                    className={`nav-link main-nav-link ${activeTab === 'hostel' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('hostel')}
-                    type="button"
-                  >
-                    <i className="ti ti-books me-2"></i>Hostel Information
-                  </button>
-                </li>
-                <li>
-                  <button
-                    className={`nav-link main-nav-link ${activeTab === 'documents' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('documents')}
-                    type="button"
-                  >
-                    <i className="ti ti-books me-2"></i>Documents
-                  </button>
-                </li>
-                <li>
-                  <button
-                    className={`nav-link main-nav-link ${activeTab === 'medical' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('medical')}
-                    type="button"
-                  >
-                    <i className="ti ti-books me-2"></i>Medical History
-                  </button>
-                </li>
-                <li>
-                  <button
-                    className={`nav-link main-nav-link ${activeTab === 'activity' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('activity')}
-                    type="button"
-                  >
-                    <i className="ti ti-activity me-2"></i>Activity
-                  </button>
-                </li>
-                <li>
-                  <button
-                    className={`nav-link main-nav-link ${activeTab === 'previous' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('previous')}
-                    type="button"
-                  >
-                    <i className="ti ti-books me-2"></i>Previous School Details
-                  </button>
-                </li>
-                <li>
-                  <button
-                    className={`nav-link main-nav-link ${activeTab === 'performance' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('performance')}
-                    type="button"
-                  >
-                    <i className="ti ti-chart-bar me-2"></i>Academic Performance
-                  </button>
-                </li>
-              </ul>
-              {/* /List */}
-            </div>
+        <Col xxl={9} xl={8}>
+          {/* Navigation Tabs */}
+          <Nav
+            variant="tabs"
+            activeKey={activeTab}
+            onSelect={(key) => key && setActiveTab(key)}
+            className="mb-3"
+          >
+            <Nav.Item>
+              <Nav.Link eventKey="personal">
+                <i className="ti ti-school me-2"></i>Personal Information
+              </Nav.Link>
+            </Nav.Item>
+            <Nav.Item>
+              <Nav.Link eventKey="parents">
+                <i className="ti ti-table-options me-2"></i>Parents &amp; Guardian Information
+              </Nav.Link>
+            </Nav.Item>
+            <Nav.Item>
+              <Nav.Link eventKey="siblings">
+                <i className="ti ti-calendar-due me-2"></i>Siblings
+              </Nav.Link>
+            </Nav.Item>
+            <Nav.Item>
+              <Nav.Link eventKey="address">
+                <i className="ti ti-report-money me-2"></i>Address
+              </Nav.Link>
+            </Nav.Item>
+            <Nav.Item>
+              <Nav.Link eventKey="transport">
+                <i className="ti ti-bookmark-edit me-2"></i>Transport Information
+              </Nav.Link>
+            </Nav.Item>
+            <Nav.Item>
+              <Nav.Link eventKey="hostel">
+                <i className="ti ti-books me-2"></i>Hostel Information
+              </Nav.Link>
+            </Nav.Item>
+            <Nav.Item>
+              <Nav.Link eventKey="documents">
+                <i className="ti ti-books me-2"></i>Documents
+              </Nav.Link>
+            </Nav.Item>
+            <Nav.Item>
+              <Nav.Link eventKey="medical">
+                <i className="ti ti-books me-2"></i>Medical History
+              </Nav.Link>
+            </Nav.Item>
+            <Nav.Item>
+              <Nav.Link eventKey="activity">
+                <i className="ti ti-activity me-2"></i>Activity
+              </Nav.Link>
+            </Nav.Item>
+            <Nav.Item>
+              <Nav.Link eventKey="previous">
+                <i className="ti ti-books me-2"></i>Previous School Details
+              </Nav.Link>
+            </Nav.Item>
+            <Nav.Item>
+              <Nav.Link eventKey="performance">
+                <i className="ti ti-chart-bar me-2"></i>Academic Performance
+              </Nav.Link>
+            </Nav.Item>
+          </Nav>
+          {/* /Navigation Tabs */}
 
-            <div id="detailsMainDiv" className="row">
+          <Row id="detailsMainDiv" className="g-3">
               {activeTab === 'personal' && (
                 <>
                   {/* Parents Summary Bar */}
-                  <div className="col-xxl-12">
-                    <div className="card">
-                      <div className="card-body">
-                        <div className="border rounded p-3 pb-0 mb-3">
-                          <div className="row">
-                            <div className="col-sm-6 col-lg-4">
+                  <Col xxl={12}>
+                    <Card className="shadow-sm">
+                      <Card.Body>
+                        <div className="border rounded p-3 pb-0">
+                          <Row>
+                            <Col sm={6} lg={4}>
                               <div className="d-flex align-items-center mb-3">
                                 <Avatar
                                   src={student?.picture}
@@ -610,94 +604,94 @@ const StudentDetails = () => {
                                   className="me-2 flex-shrink-0"
                                 />
                                 <div className="ms-2 overflow-hidden">
-                                  <h6 className="text-truncate mb-0">{student.full_name}</h6>
+                                  <h6 className="text-truncate mb-0 fw-semibold">{student.full_name}</h6>
                                 </div>
                               </div>
-                            </div>
-                            <div className="col-sm-6 col-lg-4">
+                            </Col>
+                            <Col sm={6} lg={4}>
                               <div className="mb-3">
                                 <p className="text-dark fw-medium mb-1">Phone</p>
-                                <p className="mb-0">{student.primary_contact_number || 'N/A'}</p>
+                                <p className="mb-0 text-muted">{student.primary_contact_number || 'N/A'}</p>
                               </div>
-                            </div>
-                            <div className="col-sm-6 col-lg-4">
+                            </Col>
+                            <Col sm={6} lg={4}>
                               <div className="d-flex align-items-center justify-content-between">
                                 <div className="mb-3 overflow-hidden me-3">
                                   <p className="text-dark fw-medium mb-1">Email</p>
                                   <p className="text-truncate mb-0">
-                                    <a className="text-dark">{student.email_address || 'N/A'}</a>
+                                    <span className="text-dark">{student.email_address || 'N/A'}</span>
                                   </p>
                                 </div>
                               </div>
-                            </div>
-                          </div>
+                            </Col>
+                          </Row>
                         </div>
-                      </div>
-                    </div>
-                  </div>
+                      </Card.Body>
+                    </Card>
+                  </Col>
 
-                  <div className="col-xxl-6 d-flex">
-                    <div className="card flex-fill">
-                      <div className="card-body pb-1">
-                        <div className="row">
-                          <div className="col-md-4">
+                  <Col xxl={6} className="d-flex">
+                    <Card className="shadow-sm flex-fill">
+                      <Card.Body className="pb-1">
+                        <Row>
+                          <Col md={4}>
                             <div className="mb-3">
                               <p className="text-dark fw-medium mb-1">Academic Year</p>
-                              <p>{student.academic_year_range || student.academic_year_name || student.academic_year_display || (student.academic_year && !/^\d+$/.test(String(student.academic_year).trim()) ? student.academic_year : (student.academic_year_id ? `Academic Year ${student.academic_year_id}` : '—'))}</p>
+                              <p className="mb-0">{student.academic_year_range || student.academic_year_name || student.academic_year_display || (student.academic_year && !/^\d+$/.test(String(student.academic_year).trim()) ? student.academic_year : (student.academic_year_id ? `Academic Year ${student.academic_year_id}` : '—'))}</p>
                             </div>
-                          </div>
-                          <div className="col-md-4">
+                          </Col>
+                          <Col md={4}>
                             <div className="mb-3">
                               <p className="text-dark fw-medium mb-1">Admission Date</p>
-                              <p>{formatDate(student.admission_date)}</p>
+                              <p className="mb-0">{formatDate(student.admission_date)}</p>
                             </div>
-                          </div>
-                          <div className="col-md-4">
+                          </Col>
+                          <Col md={4}>
                             <div className="mb-3">
                               <p className="text-dark fw-medium mb-1">Admission Number</p>
-                              <p className="text-primary fw-semibold">{student.admission_number || 'N/A'}</p>
+                              <p className="text-primary fw-semibold mb-0">{student.admission_number || 'N/A'}</p>
                             </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                          </Col>
+                        </Row>
+                      </Card.Body>
+                    </Card>
+                  </Col>
 
-                  <div className="col-xxl-6 d-flex">
-                    <div className="card flex-fill">
-                      <div className="card-body pb-1">
-                        <div className="row">
-                          <div className="col-md-4">
+                  <Col xxl={6} className="d-flex">
+                    <Card className="shadow-sm flex-fill">
+                      <Card.Body className="pb-1">
+                        <Row>
+                          <Col md={4}>
                             <div className="mb-3">
                               <p className="text-dark fw-medium mb-1">Class</p>
-                              <p>{student.class_name || 'N/A'}</p>
+                              <p className="mb-0">{student.class_name || 'N/A'}</p>
                             </div>
-                          </div>
-                          <div className="col-md-4">
+                          </Col>
+                          <Col md={4}>
                             <div className="mb-3">
                               <p className="text-dark fw-medium mb-1">Section</p>
-                              <p>{student.section_name || 'N/A'}</p>
+                              <p className="mb-0">{student.section_name || 'N/A'}</p>
                             </div>
-                          </div>
-                          <div className="col-md-4">
+                          </Col>
+                          <Col md={4}>
                             <div className="mb-3">
                               <p className="text-dark fw-medium mb-1">Roll Number</p>
-                              <p>{student.roll_number || 'N/A'}</p>
+                              <p className="mb-0">{student.roll_number || 'N/A'}</p>
                             </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                          </Col>
+                        </Row>
+                      </Card.Body>
+                    </Card>
+                  </Col>
 
-                  <div className="col-xxl-6 d-flex">
-                    <div className="card flex-fill">
-                      <div className="card-body pb-1">
-                        <div className="row">
-                          <div className="col-md-4">
+                  <Col xxl={6} className="d-flex">
+                    <Card className="shadow-sm flex-fill">
+                      <Card.Body className="pb-1">
+                        <Row>
+                          <Col md={4}>
                             <div className="mb-3">
                               <p className="text-dark fw-medium mb-1">Gender</p>
-                              <p>
+                              <p className="mb-0">
                                 {student.gender_name ||
                                   (student.gender === 1 || student.gender === '1'
                                     ? 'Male'
@@ -709,77 +703,77 @@ const StudentDetails = () => {
                                   'N/A'}
                               </p>
                             </div>
-                          </div>
-                          <div className="col-md-4">
+                          </Col>
+                          <Col md={4}>
                             <div className="mb-3">
                               <p className="text-dark fw-medium mb-1">Date of Birth</p>
-                              <p>{formatDate(student.date_of_birth)}</p>
+                              <p className="mb-0">{formatDate(student.date_of_birth)}</p>
                             </div>
-                          </div>
-                          <div className="col-md-4">
+                          </Col>
+                          <Col md={4}>
                             <div className="mb-3">
                               <p className="text-dark fw-medium mb-1">Blood Group</p>
-                              <p>{student.blood_group_name || student.blood_group || 'N/A'}</p>
+                              <p className="mb-0">{student.blood_group_name || student.blood_group || 'N/A'}</p>
                             </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                          </Col>
+                        </Row>
+                      </Card.Body>
+                    </Card>
+                  </Col>
 
-                  <div className="col-xxl-6 d-flex">
-                    <div className="card flex-fill">
-                      <div className="card-body pb-1">
-                        <div className="row">
-                          <div className="col-md-4">
+                  <Col xxl={6} className="d-flex">
+                    <Card className="shadow-sm flex-fill">
+                      <Card.Body className="pb-1">
+                        <Row>
+                          <Col md={4}>
                             <div className="mb-3">
                               <p className="text-dark fw-medium mb-1">House</p>
-                              <p>{student.house_name || student.house || 'N/A'}</p>
+                              <p className="mb-0">{student.house_name || student.house || 'N/A'}</p>
                             </div>
-                          </div>
-                          <div className="col-md-4">
+                          </Col>
+                          <Col md={4}>
                             <div className="mb-3">
                               <p className="text-dark fw-medium mb-1">Religion</p>
-                              <p>{student.religion_name || student.religion || 'N/A'}</p>
+                              <p className="mb-0">{student.religion_name || student.religion || 'N/A'}</p>
                             </div>
-                          </div>
-                          <div className="col-md-4">
+                          </Col>
+                          <Col md={4}>
                             <div className="mb-3">
                               <p className="text-dark fw-medium mb-1">Category</p>
-                              <p>{student.category_name || student.category || 'N/A'}</p>
+                              <p className="mb-0">{student.category_name || student.category || 'N/A'}</p>
                             </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                          </Col>
+                        </Row>
+                      </Card.Body>
+                    </Card>
+                  </Col>
 
-                  <div className="col-xxl-12 d-flex">
-                    <div className="card flex-fill">
-                      <div className="card-body pb-1">
-                        <div className="row">
-                          <div className="col-md-6">
+                  <Col xxl={12} className="d-flex">
+                    <Card className="shadow-sm flex-fill">
+                      <Card.Body className="pb-1">
+                        <Row>
+                          <Col md={6}>
                             <div className="mb-3">
                               <p className="text-dark fw-medium mb-1">Mother Tongue</p>
-                              <p>{student.mother_tongue_name || motherTongueStr || 'N/A'}</p>
+                              <p className="mb-0">{student.mother_tongue_name || motherTongueStr || 'N/A'}</p>
                             </div>
-                          </div>
-                          <div className="col-md-6">
+                          </Col>
+                          <Col md={6}>
                             <div className="mb-3">
                               <p className="text-dark fw-medium mb-1">Language Known</p>
-                              <p>{student.language_known || 'N/A'}</p>
+                              <p className="mb-0">{student.language_known || 'N/A'}</p>
                             </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                          </Col>
+                        </Row>
+                      </Card.Body>
+                    </Card>
+                  </Col>
 
                   {/* Sibling Information Card */}
-                  <div className="col-xxl-6 d-flex">
-                    <div className="card border-white w-100">
-                      <div className="card-body">
-                        <h5 className="mb-3">Sibling Information</h5>
+                  <Col xxl={6} className="d-flex">
+                    <Card className="shadow-sm w-100">
+                      <Card.Body>
+                        <h5 className="mb-3 fw-bold">Sibling Information</h5>
                         {Array.isArray(student.siblings) && student.siblings.length > 0 ? (
                           <div className="d-flex flex-column gap-2">
                             {student.siblings.map((sib) => (
@@ -797,7 +791,7 @@ const StudentDetails = () => {
                                   <div>
                                     <Link
                                       to={`/admin/students/${encodeParam(sib.id)}`}
-                                      className="fw-semibold text-dark d-block"
+                                      className="fw-semibold text-dark d-block text-decoration-none"
                                     >
                                       {sib.full_name}
                                     </Link>
@@ -808,56 +802,46 @@ const StudentDetails = () => {
                                     </small>
                                   </div>
                                 </div>
-                                <Link
+                                <Button
+                                  as={Link}
                                   to={`/admin/students/${encodeParam(sib.id)}`}
-                                  className="btn btn-sm btn-outline-primary"
+                                  size="sm"
+                                  variant="outline-primary"
                                 >
                                   View
-                                </Link>
+                                </Button>
                               </div>
                             ))}
                           </div>
                         ) : (
                           <NoData title="No Siblings Linked" message="" imageHeight={80} py={2} />
                         )}
-                      </div>
-                    </div>
-                  </div>
+                      </Card.Body>
+                    </Card>
+                  </Col>
 
                   {/* Hostel & Transport Tabbed Widget */}
-                  <div className="col-xxl-6 d-flex">
-                    <div className="card border-white w-100">
-                      <div className="card-body pb-1">
-                        <ul className="nav nav-tabs nav-tabs-bottom mb-3" role="tablist">
-                          <li>
-                            <button
-                              className={`nav-link ${subTab === 'hostel' ? 'active' : ''}`}
-                              onClick={() => setSubTab('hostel')}
-                              type="button"
-                            >
-                              Hostel
-                            </button>
-                          </li>
-                          <li>
-                            <button
-                              className={`nav-link ${subTab === 'transport' ? 'active' : ''}`}
-                              onClick={() => setSubTab('transport')}
-                              type="button"
-                            >
-                              Transportation
-                            </button>
-                          </li>
-                        </ul>
-                        <div className="tab-content">
-                          {subTab === 'hostel' && (
-                            <div className="p-3">
+                  <Col xxl={6} className="d-flex">
+                    <Card className="shadow-sm w-100">
+                      <Card.Body className="pb-2">
+                        <Tabs
+                          id="student-hostel-transport-tabs"
+                          activeKey={subTab}
+                          onSelect={(k) => k && setSubTab(k)}
+                          className="mb-3"
+                        >
+                          <Tab eventKey="hostel" title="Hostel">
+                            <div className="p-2">
                               {student.hostel_name || student.room_number ? (
-                                <div className="d-flex align-items-center mb-3">
-                                  <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-default d-flex align-items-center justify-content-center">
-                                    <i className="ti ti-building-fortress fs-16"></i>
+                                <div className="d-flex align-items-center mb-2">
+                                  <span
+                                    className="d-inline-flex align-items-center justify-content-center rounded bg-light border me-2 flex-shrink-0 text-secondary"
+                                    style={ICON_BOX_STYLE}
+                                  >
+                                    <i className="ti ti-building-fortress fs-5"></i>
                                   </span>
                                   <div>
-                                    <h6 className="fs-14 mb-1">{student.hostel_name || 'N/A'}</h6>
+                                    <h6 className="mb-1 fw-semibold">{student.hostel_name || 'N/A'}</h6>
                                     <p className="text-primary mb-0">Room No : {student.room_number || 'N/A'}</p>
                                   </div>
                                 </div>
@@ -865,81 +849,93 @@ const StudentDetails = () => {
                                 <NoData title="No Hostel Details Found" message="" imageHeight={70} py={2} />
                               )}
                             </div>
-                          )}
+                          </Tab>
 
-                          {subTab === 'transport' && (
-                            <div className="p-3">
+                          <Tab eventKey="transport" title="Transportation">
+                            <div className="p-2">
                               {student.transport_route || student.bus_name || student.vehicle_number || student.pickup_point || student.drop_point ? (
                                 <>
                                   <div className="d-flex align-items-center mb-3">
-                                    <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-default d-flex align-items-center justify-content-center">
-                                      <i className="ti ti-bus fs-16"></i>
+                                    <span
+                                      className="d-inline-flex align-items-center justify-content-center rounded bg-light border me-2 flex-shrink-0 text-secondary"
+                                      style={ICON_BOX_STYLE}
+                                    >
+                                      <i className="ti ti-bus fs-5"></i>
                                     </span>
                                     <div>
-                                      <span className="fs-12 mb-1 d-block text-muted">Route</span>
+                                      <span className="small mb-1 d-block text-muted">Route</span>
                                       <p className="text-dark mb-0 fw-semibold">{student.transport_route || 'N/A'}</p>
                                     </div>
                                   </div>
 
-                                  <div className="row">
-                                    <div className="col-sm-6">
-                                      <div className="d-flex align-items-center mb-3">
-                                        <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-default d-flex align-items-center justify-content-center">
-                                          <i className="ti ti-bus fs-16"></i>
+                                  <Row className="g-3">
+                                    <Col sm={6}>
+                                      <div className="d-flex align-items-center">
+                                        <span
+                                          className="d-inline-flex align-items-center justify-content-center rounded bg-light border me-2 flex-shrink-0 text-secondary"
+                                          style={ICON_BOX_STYLE}
+                                        >
+                                          <i className="ti ti-bus fs-5"></i>
                                         </span>
                                         <div>
-                                          <span className="fs-12 mb-1 d-block text-muted">Bus Name</span>
+                                          <span className="small mb-1 d-block text-muted">Bus Name</span>
                                           <p className="text-dark mb-0">{student.bus_name || 'N/A'}</p>
                                         </div>
                                       </div>
-                                    </div>
-                                    <div className="col-sm-6">
-                                      <div className="d-flex align-items-center mb-3">
-                                        <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-default d-flex align-items-center justify-content-center">
-                                          <i className="ti ti-bus fs-16"></i>
+                                    </Col>
+                                    <Col sm={6}>
+                                      <div className="d-flex align-items-center">
+                                        <span
+                                          className="d-inline-flex align-items-center justify-content-center rounded bg-light border me-2 flex-shrink-0 text-secondary"
+                                          style={ICON_BOX_STYLE}
+                                        >
+                                          <i className="ti ti-bus fs-5"></i>
                                         </span>
                                         <div>
-                                          <span className="fs-12 mb-1 d-block text-muted">Bus Number</span>
+                                          <span className="small mb-1 d-block text-muted">Bus Number</span>
                                           <p className="text-dark mb-0">{student.vehicle_number || 'N/A'}</p>
                                         </div>
                                       </div>
-                                    </div>
-                                  </div>
-
-                                  <div className="row">
-                                    <div className="col-sm-6">
-                                      <div className="d-flex align-items-center mb-3">
-                                        <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-default d-flex align-items-center justify-content-center">
-                                          <i className="ti ti-location-pin fs-16"></i>
+                                    </Col>
+                                    <Col sm={6}>
+                                      <div className="d-flex align-items-center">
+                                        <span
+                                          className="d-inline-flex align-items-center justify-content-center rounded bg-light border me-2 flex-shrink-0 text-secondary"
+                                          style={ICON_BOX_STYLE}
+                                        >
+                                          <i className="ti ti-location-pin fs-5"></i>
                                         </span>
                                         <div>
-                                          <span className="fs-12 mb-1 d-block text-muted">Pickup Point</span>
+                                          <span className="small mb-1 d-block text-muted">Pickup Point</span>
                                           <p className="text-dark mb-0">{student.pickup_point || 'N/A'}</p>
                                         </div>
                                       </div>
-                                    </div>
-                                    <div className="col-sm-6">
-                                      <div className="d-flex align-items-center mb-3">
-                                        <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-default d-flex align-items-center justify-content-center">
-                                          <i className="ti ti-location-pin fs-16"></i>
+                                    </Col>
+                                    <Col sm={6}>
+                                      <div className="d-flex align-items-center">
+                                        <span
+                                          className="d-inline-flex align-items-center justify-content-center rounded bg-light border me-2 flex-shrink-0 text-secondary"
+                                          style={ICON_BOX_STYLE}
+                                        >
+                                          <i className="ti ti-location-pin fs-5"></i>
                                         </span>
                                         <div>
-                                          <span className="fs-12 mb-1 d-block text-muted">Drop Point</span>
+                                          <span className="small mb-1 d-block text-muted">Drop Point</span>
                                           <p className="text-dark mb-0">{student.drop_point || 'N/A'}</p>
                                         </div>
                                       </div>
-                                    </div>
-                                  </div>
+                                    </Col>
+                                  </Row>
                                 </>
                               ) : (
                                 <NoData title="No Transport Details Found" message="" imageHeight={70} py={2} />
                               )}
                             </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                          </Tab>
+                        </Tabs>
+                      </Card.Body>
+                    </Card>
+                  </Col>
                 </>
               )}
 
@@ -947,266 +943,286 @@ const StudentDetails = () => {
               {activeTab === 'parents' && (
                 <>
                   {/* Father / Guardian Card */}
-                  <div className="col-xxl-12 d-flex">
-                    <div className="card w-100">
-                      <div className="card-body">
-                        <div className="border rounded p-3 pb-0 mb-3">
-                          <div className="row">
-                            <div className="col-sm-6 col-lg-4">
+                  <Col xxl={12} className="d-flex">
+                    <Card className="shadow-sm w-100">
+                      <Card.Body>
+                        <div className="border rounded p-3 pb-0">
+                          <Row>
+                            <Col sm={6} lg={4}>
                               <div className="d-flex align-items-center mb-3">
-                                <span className="avatar avatar-lg flex-shrink-0 me-2">
-                                  <img
-                                    src={getParentAvatarUrl(student.father_picture || student.father_info?.father_picture || student.parent_picture, 'Male')}
-                                    onError={(e) => {
-                                      e.target.onerror = null;
-                                      e.target.src = maleUserDefault;
-                                    }}
-                                    className="img-fluid rounded"
-                                    alt="Father"
-                                    style={{ width: '45px', height: '45px', objectFit: 'cover' }}
-                                  />
-                                </span>
+                                <Avatar
+                                  src={student.father_picture || student.father_info?.father_picture || student.parent_picture}
+                                  name={
+                                    student.father_name ||
+                                    (student.father_info
+                                      ? `${student.father_info.father_first_name || ''} ${student.father_info.father_last_name || ''}`.trim()
+                                      : '') ||
+                                    student.parent_name ||
+                                    'Father'
+                                  }
+                                  size={45}
+                                  rounded={false}
+                                  className="flex-shrink-0 me-2 border"
+                                />
                                 <div className="ms-2 overflow-hidden">
-                                  <h6 className="text-truncate mb-1">{student.father_name || (student.father_info ? `${student.father_info.father_first_name || ''} ${student.father_info.father_last_name || ''}`.trim() : '') || student.parent_name || 'N/A'}</h6>
+                                  <h6 className="text-truncate mb-1 fw-semibold">
+                                    {student.father_name || (student.father_info ? `${student.father_info.father_first_name || ''} ${student.father_info.father_last_name || ''}`.trim() : '') || student.parent_name || 'N/A'}
+                                  </h6>
                                   <p className="mb-0 text-muted">{student.father_relation || 'Father'}</p>
                                 </div>
                               </div>
-                            </div>
-                            <div className="col-sm-6 col-lg-4">
+                            </Col>
+                            <Col sm={6} lg={4}>
                               <div className="mb-3">
                                 <p className="text-dark fw-medium mb-1">Phone</p>
                                 <p className="mb-0">{student.father_phone || student.father_info?.father_phone || student.parent_phone || 'N/A'}</p>
                               </div>
-                            </div>
-                            <div className="col-sm-6 col-lg-4">
+                            </Col>
+                            <Col sm={6} lg={4}>
                               <div className="d-flex align-items-center justify-content-between">
                                 <div className="mb-3 overflow-hidden me-3">
                                   <p className="text-dark fw-medium mb-1">Email</p>
                                   <p className="text-truncate mb-0">
-                                    <a className="text-dark">{student.father_email || student.father_info?.father_email || student.parent_email || 'N/A'}</a>
+                                    <span className="text-dark">{student.father_email || student.father_info?.father_email || student.parent_email || 'N/A'}</span>
                                   </p>
                                 </div>
                               </div>
-                            </div>
-                          </div>
+                            </Col>
+                          </Row>
                         </div>
-                      </div>
-                    </div>
-                  </div>
+                      </Card.Body>
+                    </Card>
+                  </Col>
 
                   {/* Father / Guardian Address */}
-                  <div className="col-xxl-12 d-flex">
-                    <div className="card flex-fill">
-                      <div className="card-header">
-                        <h5 className="mb-0">Address</h5>
-                      </div>
-                      <div className="card-body">
-                        <div className="row">
-                          <div className="col-md-6 d-flex align-items-center mb-3">
-                            <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-default d-flex align-items-center justify-content-center">
-                              <i className="ti ti-map-pins fs-16"></i>
+                  <Col xxl={12} className="d-flex">
+                    <Card className="shadow-sm flex-fill">
+                      <Card.Header className="bg-white">
+                        <Card.Title as="h5" className="mb-0 fw-bold">Address</Card.Title>
+                      </Card.Header>
+                      <Card.Body>
+                        <Row>
+                          <Col md={6} className="d-flex align-items-center">
+                            <span
+                              className="d-inline-flex align-items-center justify-content-center rounded bg-light border me-2 flex-shrink-0 text-secondary"
+                              style={ICON_BOX_STYLE}
+                            >
+                              <i className="ti ti-map-pins fs-5"></i>
                             </span>
                             <div>
                               <p className="text-dark fw-medium mb-1">Permanent Address</p>
                               <p className="mb-0">{student.father_address || student.address || 'N/A'}</p>
                             </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                          </Col>
+                        </Row>
+                      </Card.Body>
+                    </Card>
+                  </Col>
 
                   {/* Mother Card */}
-                  <div className="col-xxl-12 d-flex">
-                    <div className="card w-100">
-                      <div className="card-body">
-                        <div className="border rounded p-3 pb-0 mb-3">
-                          <div className="row">
-                            <div className="col-sm-6 col-lg-4">
+                  <Col xxl={12} className="d-flex">
+                    <Card className="shadow-sm w-100">
+                      <Card.Body>
+                        <div className="border rounded p-3 pb-0">
+                          <Row>
+                            <Col sm={6} lg={4}>
                               <div className="d-flex align-items-center mb-3">
-                                <span className="avatar avatar-lg flex-shrink-0 me-2">
-                                  <img
-                                    src={getParentAvatarUrl(student.mother_picture || student.mother_info?.mother_picture, 'Female')}
-                                    onError={(e) => {
-                                      e.target.onerror = null;
-                                      e.target.src = femaleUserDefault;
-                                    }}
-                                    className="img-fluid rounded"
-                                    alt="Mother"
-                                    style={{ width: '45px', height: '45px', objectFit: 'cover' }}
-                                  />
-                                </span>
+                                <Avatar
+                                  src={student.mother_picture || student.mother_info?.mother_picture}
+                                  name={
+                                    student.mother_name ||
+                                    (student.mother_info
+                                      ? `${student.mother_info.mother_first_name || ''} ${student.mother_info.mother_last_name || ''}`.trim()
+                                      : '') ||
+                                    'Mother'
+                                  }
+                                  size={45}
+                                  rounded={false}
+                                  className="flex-shrink-0 me-2 border"
+                                />
                                 <div className="ms-2 overflow-hidden">
-                                  <h6 className="text-truncate mb-1">{student.mother_name || (student.mother_info ? `${student.mother_info.mother_first_name || ''} ${student.mother_info.mother_last_name || ''}`.trim() : '') || 'N/A'}</h6>
+                                  <h6 className="text-truncate mb-1 fw-semibold">
+                                    {student.mother_name || (student.mother_info ? `${student.mother_info.mother_first_name || ''} ${student.mother_info.mother_last_name || ''}`.trim() : '') || 'N/A'}
+                                  </h6>
                                   <p className="mb-0 text-muted">Mother</p>
                                 </div>
                               </div>
-                            </div>
-                            <div className="col-sm-6 col-lg-4">
+                            </Col>
+                            <Col sm={6} lg={4}>
                               <div className="mb-3">
                                 <p className="text-dark fw-medium mb-1">Phone</p>
                                 <p className="mb-0">{student.mother_phone || student.mother_info?.mother_phone || 'N/A'}</p>
                               </div>
-                            </div>
-                            <div className="col-sm-6 col-lg-4">
+                            </Col>
+                            <Col sm={6} lg={4}>
                               <div className="d-flex align-items-center justify-content-between">
                                 <div className="mb-3 overflow-hidden me-3">
                                   <p className="text-dark fw-medium mb-1">Email</p>
                                   <p className="text-truncate mb-0">
-                                    <a className="text-dark">{student.mother_email || student.mother_info?.mother_email || 'N/A'}</a>
+                                    <span className="text-dark">{student.mother_email || student.mother_info?.mother_email || 'N/A'}</span>
                                   </p>
                                 </div>
                               </div>
-                            </div>
-                          </div>
+                            </Col>
+                          </Row>
                         </div>
-                      </div>
-                    </div>
-                  </div>
+                      </Card.Body>
+                    </Card>
+                  </Col>
 
                   {/* Mother Address */}
-                  <div className="col-xxl-12 d-flex">
-                    <div className="card flex-fill">
-                      <div className="card-header">
-                        <h5 className="mb-0">Address</h5>
-                      </div>
-                      <div className="card-body">
-                        <div className="row">
-                          <div className="col-md-6 d-flex align-items-center mb-3">
-                            <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-default d-flex align-items-center justify-content-center">
-                              <i className="ti ti-map-pins fs-16"></i>
+                  <Col xxl={12} className="d-flex">
+                    <Card className="shadow-sm flex-fill">
+                      <Card.Header className="bg-white">
+                        <Card.Title as="h5" className="mb-0 fw-bold">Address</Card.Title>
+                      </Card.Header>
+                      <Card.Body>
+                        <Row>
+                          <Col md={6} className="d-flex align-items-center">
+                            <span
+                              className="d-inline-flex align-items-center justify-content-center rounded bg-light border me-2 flex-shrink-0 text-secondary"
+                              style={ICON_BOX_STYLE}
+                            >
+                              <i className="ti ti-map-pins fs-5"></i>
                             </span>
                             <div>
                               <p className="text-dark fw-medium mb-1">Permanent Address</p>
                               <p className="mb-0">{student.mother_address || student.address || 'N/A'}</p>
                             </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                          </Col>
+                        </Row>
+                      </Card.Body>
+                    </Card>
+                  </Col>
 
                   {/* Other Guardian Card (if applicable) */}
                   {(student.guardian_relation === 3 || student.guardian_relation === '3' || student.other_guardian_first_name || (student.other_guardian_info && student.other_guardian_info.first_name)) && (
-                    <div className="col-xxl-12 d-flex">
-                      <div className="card w-100">
-                        <div className="card-body">
-                          <div className="border rounded p-3 pb-0 mb-3">
-                            <div className="row">
-                              <div className="col-sm-6 col-lg-4">
+                    <Col xxl={12} className="d-flex">
+                      <Card className="shadow-sm w-100">
+                        <Card.Body>
+                          <div className="border rounded p-3 pb-0">
+                            <Row>
+                              <Col sm={6} lg={4}>
                                 <div className="d-flex align-items-center mb-3">
-                                  <span className="avatar avatar-lg flex-shrink-0 me-2">
-                                    <img
-                                      src={getParentAvatarUrl(student.other_guardian_picture || student.other_guardian_info?.picture, 'Male')}
-                                      onError={(e) => {
-                                        e.target.onerror = null;
-                                        e.target.src = maleUserDefault;
-                                      }}
-                                      className="img-fluid rounded"
-                                      alt="Guardian"
-                                      style={{ width: '45px', height: '45px', objectFit: 'cover' }}
-                                    />
-                                  </span>
+                                  <Avatar
+                                    src={student.other_guardian_picture || student.other_guardian_info?.picture}
+                                    name={
+                                      student.other_guardian_info?.first_name
+                                        ? `${student.other_guardian_info.first_name} ${student.other_guardian_info.last_name || ''}`.trim()
+                                        : student.other_guardian_first_name
+                                        ? `${student.other_guardian_first_name} ${student.other_guardian_last_name || ''}`.trim()
+                                        : 'Guardian'
+                                    }
+                                    size={45}
+                                    rounded={false}
+                                    className="flex-shrink-0 me-2 border"
+                                  />
                                   <div className="ms-2 overflow-hidden">
-                                    <h6 className="text-truncate mb-1">
+                                    <h6 className="text-truncate mb-1 fw-semibold">
                                       {student.other_guardian_info?.first_name ? `${student.other_guardian_info.first_name} ${student.other_guardian_info.last_name || ''}`.trim() : (student.other_guardian_first_name ? `${student.other_guardian_first_name} ${student.other_guardian_last_name || ''}`.trim() : 'Guardian')}
                                     </h6>
                                     <p className="mb-0 text-muted">{student.other_guardian_info?.relation || student.other_guardian_relation || 'Guardian'}</p>
                                   </div>
                                 </div>
-                              </div>
-                              <div className="col-sm-6 col-lg-4">
+                              </Col>
+                              <Col sm={6} lg={4}>
                                 <div className="mb-3">
                                   <p className="text-dark fw-medium mb-1">Phone</p>
                                   <p className="mb-0">{student.other_guardian_info?.phone || student.other_guardian_phone || 'N/A'}</p>
                                 </div>
-                              </div>
-                              <div className="col-sm-6 col-lg-4">
+                              </Col>
+                              <Col sm={6} lg={4}>
                                 <div className="d-flex align-items-center justify-content-between">
                                   <div className="mb-3 overflow-hidden me-3">
                                     <p className="text-dark fw-medium mb-1">Email</p>
                                     <p className="text-truncate mb-0">
-                                      <a className="text-dark">{student.other_guardian_info?.email || student.other_guardian_email || 'N/A'}</a>
+                                      <span className="text-dark">{student.other_guardian_info?.email || student.other_guardian_email || 'N/A'}</span>
                                     </p>
                                   </div>
                                 </div>
-                              </div>
-                            </div>
+                              </Col>
+                            </Row>
                           </div>
-                        </div>
-                      </div>
-                    </div>
+                        </Card.Body>
+                      </Card>
+                    </Col>
                   )}
                 </>
               )}
 
               {/* Address Tab */}
               {activeTab === 'address' && (
-                <div className="col-xxl-12">
-                  <div className="card">
-                    <div className="card-body">
-                      <div className="row g-3">
+                <Col xxl={12}>
+                  <Card className="shadow-sm">
+                    <Card.Body>
+                      <Row className="g-3">
                         {/* Current Address Card */}
-                        <div className="col-md-6">
+                        <Col md={6}>
                           <div className="border rounded p-3 h-100">
                             <div className="d-flex align-items-center mb-3">
-                              <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-primary d-flex align-items-center justify-content-center">
-                                <i className="ti ti-map-pin fs-18"></i>
+                              <span
+                                className="d-inline-flex align-items-center justify-content-center rounded bg-light border me-2 flex-shrink-0 text-primary"
+                                style={ICON_BOX_STYLE}
+                              >
+                                <i className="ti ti-map-pin fs-5"></i>
                               </span>
                               <div>
                                 <h6 className="fw-bold text-dark mb-0">Current Address</h6>
                                 <small className="text-muted">Present residential address</small>
                               </div>
                             </div>
-                            <div className="row g-2">
-                              <div className="col-12">
+                            <Row className="g-2">
+                              <Col xs={12}>
                                 <p className="text-dark fw-medium mb-1">Address Line 1</p>
                                 <p className="text-muted mb-2">
                                   {student.current_address?.address1 ||
                                     (typeof student.address === 'string' ? student.address : '') ||
                                     'N/A'}
                                 </p>
-                              </div>
+                              </Col>
                               {Boolean(student.current_address?.address2) && (
-                                <div className="col-12">
+                                <Col xs={12}>
                                   <p className="text-dark fw-medium mb-1">Address Line 2</p>
                                   <p className="text-muted mb-2">{student.current_address.address2}</p>
-                                </div>
+                                </Col>
                               )}
-                              <div className="col-sm-6">
+                              <Col sm={6}>
                                 <p className="text-dark fw-medium mb-1">City</p>
                                 <p className="text-muted mb-2">{student.current_address?.city_name || 'N/A'}</p>
-                              </div>
-                              <div className="col-sm-6">
+                              </Col>
+                              <Col sm={6}>
                                 <p className="text-dark fw-medium mb-1">State</p>
                                 <p className="text-muted mb-2">{student.current_address?.state_name || 'N/A'}</p>
-                              </div>
-                              <div className="col-sm-6">
+                              </Col>
+                              <Col sm={6}>
                                 <p className="text-dark fw-medium mb-1">Country</p>
                                 <p className="text-muted mb-2">{student.current_address?.country_name || 'N/A'}</p>
-                              </div>
-                              <div className="col-sm-6">
+                              </Col>
+                              <Col sm={6}>
                                 <p className="text-dark fw-medium mb-1">Postal Code</p>
                                 <p className="text-muted mb-2">{student.current_address?.postal_code || 'N/A'}</p>
-                              </div>
-                            </div>
+                              </Col>
+                            </Row>
                           </div>
-                        </div>
+                        </Col>
 
                         {/* Permanent Address Card */}
-                        <div className="col-md-6">
+                        <Col md={6}>
                           <div className="border rounded p-3 h-100">
                             <div className="d-flex align-items-center mb-3">
-                              <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-success d-flex align-items-center justify-content-center">
-                                <i className="ti ti-map-pins fs-18"></i>
+                              <span
+                                className="d-inline-flex align-items-center justify-content-center rounded bg-light border me-2 flex-shrink-0 text-success"
+                                style={ICON_BOX_STYLE}
+                              >
+                                <i className="ti ti-map-pins fs-5"></i>
                               </span>
                               <div>
                                 <h6 className="fw-bold text-dark mb-0">Permanent Address</h6>
                                 <small className="text-muted">Permanent / Home address</small>
                               </div>
                             </div>
-                            <div className="row g-2">
-                              <div className="col-12">
+                            <Row className="g-2">
+                              <Col xs={12}>
                                 <p className="text-dark fw-medium mb-1">Address Line 1</p>
                                 <p className="text-muted mb-2">
                                   {student.permanent_address?.address1 ||
@@ -1214,52 +1230,52 @@ const StudentDetails = () => {
                                     (typeof student.address === 'string' ? student.address : '') ||
                                     'N/A'}
                                 </p>
-                              </div>
+                              </Col>
                               {Boolean(student.permanent_address?.address2) && (
-                                <div className="col-12">
+                                <Col xs={12}>
                                   <p className="text-dark fw-medium mb-1">Address Line 2</p>
                                   <p className="text-muted mb-2">{student.permanent_address.address2}</p>
-                                </div>
+                                </Col>
                               )}
-                              <div className="col-sm-6">
+                              <Col sm={6}>
                                 <p className="text-dark fw-medium mb-1">City</p>
                                 <p className="text-muted mb-2">
                                   {student.permanent_address?.city_name ||
                                     student.current_address?.city_name ||
                                     'N/A'}
                                 </p>
-                              </div>
-                              <div className="col-sm-6">
+                              </Col>
+                              <Col sm={6}>
                                 <p className="text-dark fw-medium mb-1">State</p>
                                 <p className="text-muted mb-2">
                                   {student.permanent_address?.state_name ||
                                     student.current_address?.state_name ||
                                     'N/A'}
                                 </p>
-                              </div>
-                              <div className="col-sm-6">
+                              </Col>
+                              <Col sm={6}>
                                 <p className="text-dark fw-medium mb-1">Country</p>
                                 <p className="text-muted mb-2">
                                   {student.permanent_address?.country_name ||
                                     student.current_address?.country_name ||
                                     'N/A'}
                                 </p>
-                              </div>
-                              <div className="col-sm-6">
+                              </Col>
+                              <Col sm={6}>
                                 <p className="text-dark fw-medium mb-1">Postal Code</p>
                                 <p className="text-muted mb-2">
                                   {student.permanent_address?.postal_code ||
                                     student.current_address?.postal_code ||
                                     'N/A'}
                                 </p>
-                              </div>
-                            </div>
+                              </Col>
+                            </Row>
                           </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                        </Col>
+                      </Row>
+                    </Card.Body>
+                  </Card>
+                </Col>
               )}
 
               {/* Transport Information Tab */}
@@ -1267,130 +1283,136 @@ const StudentDetails = () => {
                 <>
                   {student.transport_route || student.bus_name || student.vehicle_number || student.pickup_point || student.drop_point ? (
                     <>
-                      <div className="col-xxl-12 d-flex">
-                        <div className="card w-100">
-                          <div className="card-body">
-                            <div className="border rounded p-3 pb-0 mb-3">
-                              <div className="row">
-                                <div className="col-sm-6 col-lg-4">
+                      <Col xxl={12} className="d-flex">
+                        <Card className="shadow-sm w-100">
+                          <Card.Body>
+                            <div className="border rounded p-3 pb-0">
+                              <Row>
+                                <Col sm={6} lg={4}>
                                   <div className="mb-3">
                                     <p className="text-dark fw-medium mb-1">Route</p>
                                     <p className="mb-0">{student.transport_route || 'N/A'}</p>
                                   </div>
-                                </div>
-                                <div className="col-sm-6 col-lg-4">
+                                </Col>
+                                <Col sm={6} lg={4}>
                                   <div className="d-flex align-items-center justify-content-between">
                                     <div className="mb-3 overflow-hidden me-3">
                                       <p className="text-dark fw-medium mb-1">Bus Name</p>
                                       <p className="text-truncate mb-0">
-                                        <a className="text-dark">{student.bus_name || 'N/A'}</a>
+                                        <span className="text-dark">{student.bus_name || 'N/A'}</span>
                                       </p>
                                     </div>
                                   </div>
-                                </div>
-                                <div className="col-sm-6 col-lg-4">
+                                </Col>
+                                <Col sm={6} lg={4}>
                                   <div className="d-flex align-items-center justify-content-between">
                                     <div className="mb-3 overflow-hidden me-3">
                                       <p className="text-dark fw-medium mb-1">Bus Number</p>
                                       <p className="text-truncate mb-0">
-                                        <a className="text-dark">{student.vehicle_number || 'N/A'}</a>
+                                        <span className="text-dark">{student.vehicle_number || 'N/A'}</span>
                                       </p>
                                     </div>
                                   </div>
-                                </div>
-                              </div>
+                                </Col>
+                              </Row>
                             </div>
-                          </div>
-                        </div>
-                      </div>
+                          </Card.Body>
+                        </Card>
+                      </Col>
 
-                      <div className="col-xxl-12 d-flex">
-                        <div className="card flex-fill">
-                          <div className="card-header">
-                            <h5 className="mb-0">Address</h5>
-                          </div>
-                          <div className="card-body">
-                            <div className="row">
-                              <div className="col-md-6 d-flex align-items-center mb-3">
-                                <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-default d-flex align-items-center justify-content-center">
-                                  <i className="ti ti-map-pin-up fs-16"></i>
+                      <Col xxl={12} className="d-flex">
+                        <Card className="shadow-sm flex-fill">
+                          <Card.Header className="bg-white">
+                            <Card.Title as="h5" className="mb-0 fw-bold">Address</Card.Title>
+                          </Card.Header>
+                          <Card.Body>
+                            <Row className="g-3">
+                              <Col md={6} className="d-flex align-items-center">
+                                <span
+                                  className="d-inline-flex align-items-center justify-content-center rounded bg-light border me-2 flex-shrink-0 text-secondary"
+                                  style={ICON_BOX_STYLE}
+                                >
+                                  <i className="ti ti-map-pin-up fs-5"></i>
                                 </span>
                                 <div>
                                   <p className="text-dark fw-medium mb-1">Pickup Point</p>
                                   <p className="mb-0">{student.pickup_point || 'N/A'}</p>
                                 </div>
-                              </div>
-                              <div className="col-md-6 d-flex align-items-center">
-                                <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-default d-flex align-items-center justify-content-center">
-                                  <i className="ti ti-map-pins fs-16"></i>
+                              </Col>
+                              <Col md={6} className="d-flex align-items-center">
+                                <span
+                                  className="d-inline-flex align-items-center justify-content-center rounded bg-light border me-2 flex-shrink-0 text-secondary"
+                                  style={ICON_BOX_STYLE}
+                                >
+                                  <i className="ti ti-map-pins fs-5"></i>
                                 </span>
                                 <div>
                                   <p className="text-dark fw-medium mb-1">Drop Point</p>
                                   <p className="mb-0">{student.drop_point || 'N/A'}</p>
                                 </div>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
+                              </Col>
+                            </Row>
+                          </Card.Body>
+                        </Card>
+                      </Col>
                     </>
                   ) : (
-                    <div className="col-xxl-12">
-                      <div className="card">
-                        <div className="card-body">
+                    <Col xxl={12}>
+                      <Card className="shadow-sm">
+                        <Card.Body>
                           <NoData title="No Transport Details Found" message="" imageHeight={90} py={3} />
-                        </div>
-                      </div>
-                    </div>
+                        </Card.Body>
+                      </Card>
+                    </Col>
                   )}
                 </>
               )}
 
               {/* Hostel Information Tab */}
               {activeTab === 'hostel' && (
-                <div className="col-xxl-12 d-flex">
-                  <div className="card w-100">
-                    <div className="card-body">
+                <Col xxl={12} className="d-flex">
+                  <Card className="shadow-sm w-100">
+                    <Card.Body>
                       {student.hostel_name || student.room_number ? (
-                        <div className="border rounded p-3 pb-0 mb-3">
-                          <div className="row">
-                            <div className="col-sm-6 col-lg-6">
+                        <div className="border rounded p-3 pb-0">
+                          <Row>
+                            <Col sm={6} lg={6}>
                               <div className="mb-3">
                                 <p className="text-dark fw-medium mb-1">Hostel Name</p>
                                 <p className="mb-0">{student.hostel_name || 'N/A'}</p>
                               </div>
-                            </div>
-                            <div className="col-sm-6 col-lg-6">
+                            </Col>
+                            <Col sm={6} lg={6}>
                               <div className="d-flex align-items-center justify-content-between">
                                 <div className="mb-3 overflow-hidden me-3">
                                   <p className="text-dark fw-medium mb-1">Room Number</p>
                                   <p className="text-truncate mb-0">
-                                    <a className="text-dark">{student.room_number || 'N/A'}</a>
+                                    <span className="text-dark">{student.room_number || 'N/A'}</span>
                                   </p>
                                 </div>
                               </div>
-                            </div>
-                          </div>
+                            </Col>
+                          </Row>
                         </div>
                       ) : (
                         <NoData title="No Hostel Details Found" message="" imageHeight={90} py={3} />
                       )}
-                    </div>
-                  </div>
-                </div>
+                    </Card.Body>
+                  </Card>
+                </Col>
               )}
 
               {/* Documents Tab */}
               {activeTab === 'documents' && (
-                <div className="col-xxl-12 d-flex">
-                  <div className="card flex-fill">
-                    <div className="card-header d-flex align-items-center justify-content-between">
-                      <h5 className="mb-0">Documents</h5>
-                      <span className="badge bg-primary text-white">
+                <Col xxl={12} className="d-flex">
+                  <Card className="shadow-sm flex-fill">
+                    <Card.Header className="bg-white d-flex align-items-center justify-content-between">
+                      <Card.Title as="h5" className="mb-0 fw-bold">Documents</Card.Title>
+                      <Badge bg="primary">
                         {student.documents?.length || 0} Attached
-                      </span>
-                    </div>
-                    <div className="card-body">
+                      </Badge>
+                    </Card.Header>
+                    <Card.Body>
                       {student.documents && student.documents.length > 0 ? (
                         student.documents.map((doc) => {
                           const docType = doc.document_type_name || 'Document';
@@ -1400,20 +1422,22 @@ const StudentDetails = () => {
                           const isPdf = fileName.toLowerCase().endsWith('.pdf') || (doc.attachments && doc.attachments.toLowerCase().endsWith('.pdf'));
                           const isImg = fileName.toLowerCase().match(/\.(jpg|jpeg|png|webp|svg)$/) || (doc.attachments && doc.attachments.toLowerCase().match(/\.(jpg|jpeg|png|webp|svg)$/));
 
-
                           return (
                             <div
                               key={doc.id}
-                              className="bg-light-300 border rounded d-flex align-items-center justify-content-between mb-3 p-3"
+                              className="bg-light border rounded d-flex align-items-center justify-content-between mb-3 p-3"
                             >
                               <div className="d-flex align-items-center overflow-hidden">
-                                <span className="avatar avatar-md bg-white rounded flex-shrink-0 text-primary d-flex align-items-center justify-content-center border">
+                                <span
+                                  className="d-inline-flex align-items-center justify-content-center rounded bg-white border flex-shrink-0 text-primary"
+                                  style={ICON_BOX_STYLE}
+                                >
                                   {isPdf ? (
-                                    <i className="ti ti-pdf fs-18 text-danger"></i>
+                                    <i className="ti ti-pdf fs-5 text-danger"></i>
                                   ) : isImg ? (
-                                    <i className="ti ti-photo fs-18 text-success"></i>
+                                    <i className="ti ti-photo fs-5 text-success"></i>
                                   ) : (
-                                    <i className="ti ti-file-text fs-18 text-primary"></i>
+                                    <i className="ti ti-file-text fs-5 text-primary"></i>
                                   )}
                                 </span>
                                 <div className="ms-3 overflow-hidden">
@@ -1425,29 +1449,32 @@ const StudentDetails = () => {
                                   </small>
                                 </div>
                               </div>
-                              <div className="d-flex align-items-center gap-2">
+                              <Stack direction="horizontal" gap={2} className="flex-shrink-0">
                                 {fileUrl !== '#' && (
                                   <>
-                                    <a
+                                    <Button
+                                      as="a"
                                       href={fileUrl}
                                       target="_blank"
                                       rel="noreferrer"
-                                      className="btn btn-light btn-icon btn-sm text-dark border"
+                                      variant="outline-secondary"
+                                      size="sm"
                                       title="Open Document in New Tab"
                                     >
-                                      <i className="ti ti-eye fs-14"></i>
-                                    </a>
-                                    <button
+                                      <i className="ti ti-eye"></i>
+                                    </Button>
+                                    <Button
                                       type="button"
-                                      className="btn btn-primary btn-icon btn-sm"
+                                      variant="primary"
+                                      size="sm"
                                       title="Download Document"
                                       onClick={() => handleDownloadFile(fileUrl, fileName)}
                                     >
-                                      <i className="ti ti-download fs-14"></i>
-                                    </button>
+                                      <i className="ti ti-download"></i>
+                                    </Button>
                                   </>
                                 )}
-                              </div>
+                              </Stack>
                             </div>
                           );
                         })
@@ -1456,9 +1483,9 @@ const StudentDetails = () => {
                           <NoData title="No Documents Found" message="No documents uploaded for this student." imageHeight={70} py={2} />
                         </div>
                       )}
-                    </div>
-                  </div>
-                </div>
+                    </Card.Body>
+                  </Card>
+                </Col>
               )}
 
               {/* Medical History Tab */}
@@ -1466,12 +1493,12 @@ const StudentDetails = () => {
                 <>
                   {student.medical_history && student.medical_history.length > 0 ? (
                     student.medical_history.map((med, idx) => (
-                      <div key={med.id || idx} className="col-xxl-12 d-flex">
-                        <div className="card w-100">
-                          <div className="card-body">
-                            <div className="border rounded p-3 pb-0 mb-3">
-                              <div className="row">
-                                <div className="col-sm-6 col-lg-3">
+                      <Col key={med.id || idx} xxl={12} className="d-flex">
+                        <Card className="shadow-sm w-100">
+                          <Card.Body>
+                            <div className="border rounded p-3 pb-0">
+                              <Row>
+                                <Col sm={6} lg={3}>
                                   <div className="mb-3">
                                     <p className="text-dark fw-medium mb-1">Medical Condition</p>
                                     <p className="mb-0">
@@ -1483,49 +1510,49 @@ const StudentDetails = () => {
                                           : 'Other')}
                                     </p>
                                   </div>
-                                </div>
-                                <div className="col-sm-6 col-lg-3">
+                                </Col>
+                                <Col sm={6} lg={3}>
                                   <div className="mb-3">
                                     <p className="text-dark fw-medium mb-1">Date</p>
                                     <p className="mb-0">{formatDate(med.medical_time)}</p>
                                   </div>
-                                </div>
-                                <div className="col-sm-6 col-lg-3">
+                                </Col>
+                                <Col sm={6} lg={3}>
                                   <div className="d-flex align-items-center justify-content-between">
                                     <div className="mb-3 overflow-hidden me-3">
                                       <p className="text-dark fw-medium mb-1">Description</p>
                                       <p className="text-truncate mb-0">
-                                        <a className="text-dark">{med.description || 'N/A'}</a>
+                                        <span className="text-dark">{med.description || 'N/A'}</span>
                                       </p>
                                     </div>
                                   </div>
-                                </div>
-                                <div className="col-sm-6 col-lg-3">
+                                </Col>
+                                <Col sm={6} lg={3}>
                                   <div className="d-flex align-items-center justify-content-between">
                                     <div className="mb-3 overflow-hidden me-3">
                                       <p className="text-dark fw-medium mb-1">Informed</p>
                                       <p className="text-truncate mb-0">
-                                        <a className="text-dark">
+                                        <span className="text-dark">
                                           {med.is_informed == 1 ? 'Informed' : 'N/A'}
-                                        </a>
+                                        </span>
                                       </p>
                                     </div>
                                   </div>
-                                </div>
-                              </div>
+                                </Col>
+                              </Row>
                             </div>
-                          </div>
-                        </div>
-                      </div>
+                          </Card.Body>
+                        </Card>
+                      </Col>
                     ))
                   ) : (
-                    <div className="col-xxl-12">
-                      <div className="card">
-                        <div className="card-body">
+                    <Col xxl={12}>
+                      <Card className="shadow-sm">
+                        <Card.Body>
                           <NoData title="No Medical History Found" message="" imageHeight={90} py={3} />
-                        </div>
-                      </div>
-                    </div>
+                        </Card.Body>
+                      </Card>
+                    </Col>
                   )}
                 </>
               )}
@@ -1535,71 +1562,71 @@ const StudentDetails = () => {
                 <>
                   {/* List of Existing Saved Activities */}
                   {student.activities && student.activities.length > 0 && (
-                    <div className="col-xxl-12 mb-4">
-                      <div className="card">
-                        <div className="card-header d-flex align-items-center justify-content-between">
-                          <h5 className="mb-0">Activity History</h5>
-                          <span className="badge bg-primary-soft text-primary">
+                    <Col xxl={12}>
+                      <Card className="shadow-sm">
+                        <Card.Header className="bg-white d-flex align-items-center justify-content-between">
+                          <Card.Title as="h5" className="mb-0 fw-bold">Activity History</Card.Title>
+                          <Badge bg="primary-subtle" text="primary" className="border border-primary-subtle">
                             {student.activities.length} Records
-                          </span>
-                        </div>
-                        <div className="card-body p-3">
+                          </Badge>
+                        </Card.Header>
+                        <Card.Body className="p-3">
                           {student.activities.map((act) => (
                             <div
                               key={act.id}
                               className="border rounded p-3 mb-3 bg-white d-flex align-items-center justify-content-between"
                             >
-                              <div className="row w-100 align-items-center">
-                                <div className="col-md-3">
+                              <Row className="w-100 align-items-center g-2">
+                                <Col md={3}>
                                   <p className="text-dark fw-medium mb-1">Date</p>
                                   <p className="mb-0 text-muted">{formatDate(act.date)}</p>
-                                </div>
-                                <div className="col-md-8">
+                                </Col>
+                                <Col md={8}>
                                   <p className="text-dark fw-medium mb-1">Activity Description</p>
                                   <p className="mb-0 text-dark">{act.activity_description}</p>
-                                </div>
-                                <div className="col-md-1 text-end">
-                                  <button
+                                </Col>
+                                <Col md={1} className="text-end">
+                                  <Button
                                     type="button"
-                                    className="btn btn-danger btn-icon btn-sm"
+                                    variant="outline-danger"
+                                    size="sm"
                                     title="Delete Activity"
                                     onClick={() => handleDeleteSavedActivity(act.id)}
                                   >
-                                    <i className="fa-solid fa-trash"></i>
-                                  </button>
-                                </div>
-                              </div>
+                                    <i className="ti ti-trash"></i>
+                                  </Button>
+                                </Col>
+                              </Row>
                             </div>
                           ))}
-                        </div>
-                      </div>
-                    </div>
+                        </Card.Body>
+                      </Card>
+                    </Col>
                   )}
 
-                  {/* Add Activity Section matching User HTML Template */}
-                  <div className="col-xxl-12">
-                    <div className="card">
-                      <div className="card-header">
-                        <div className="card-title">Add Activity</div>
-                      </div>
-                      <div className="card-body">
-                        <div className="row">
-                          <form id="activityForm" onSubmit={handleSubmitActivity}>
-                            <div id="activityRows">
-                              {activityRows.map((row) => (
-                                <div
-                                  key={row.id}
-                                  className="activity-row position-relative mb-3 border rounded p-3 bg-light-300"
-                                >
-                                  <div className="pe-5">
-                                    <div className="row">
-                                      <div className="col-md-4 mb-3">
-                                        <label className="form-label">
+                  {/* Add Activity Section */}
+                  <Col xxl={12}>
+                    <Card className="shadow-sm">
+                      <Card.Header className="bg-white">
+                        <Card.Title as="h5" className="mb-0 fw-bold">Add Activity</Card.Title>
+                      </Card.Header>
+                      <Card.Body>
+                        <Form id="activityForm" onSubmit={handleSubmitActivity}>
+                          <div id="activityRows">
+                            {activityRows.map((row) => (
+                              <div
+                                key={row.id}
+                                className="position-relative mb-3 border rounded p-3 bg-light"
+                              >
+                                <div className="pe-5">
+                                  <Row className="g-3">
+                                    <Col md={4}>
+                                      <Form.Group>
+                                        <Form.Label className="fw-semibold">
                                           Date <span className="text-danger">*</span>
-                                        </label>
-                                        <input
+                                        </Form.Label>
+                                        <Form.Control
                                           type="date"
-                                          className="form-control datetimepicker required"
                                           name="date[]"
                                           value={row.date}
                                           onChange={(e) =>
@@ -1607,14 +1634,16 @@ const StudentDetails = () => {
                                           }
                                           required
                                         />
-                                      </div>
-                                      <div className="col-md-12">
-                                        <label className="form-label">
+                                      </Form.Group>
+                                    </Col>
+                                    <Col md={12}>
+                                      <Form.Group>
+                                        <Form.Label className="fw-semibold">
                                           Activity Description <span className="text-danger">*</span>
-                                        </label>
-                                        <textarea
-                                          className="form-control required"
-                                          rows="3"
+                                        </Form.Label>
+                                        <Form.Control
+                                          as="textarea"
+                                          rows={3}
                                           name="activity_description[]"
                                           value={row.activity_description}
                                           onChange={(e) =>
@@ -1625,68 +1654,75 @@ const StudentDetails = () => {
                                             )
                                           }
                                           required
-                                        ></textarea>
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <button
-                                    type="button"
-                                    className="btn btn-danger btn-icon position-absolute d-inline-flex align-items-center justify-content-center"
-                                    style={{ top: '12px', right: '12px', width: '36px', height: '36px' }}
-                                    onClick={() => removeActivityRow(row.id)}
-                                    title="Remove row"
-                                  >
-                                    <i className="fa-solid fa-trash"></i>
-                                  </button>
+                                        />
+                                      </Form.Group>
+                                    </Col>
+                                  </Row>
                                 </div>
-                              ))}
-                            </div>
 
-                            <div
-                              className="mb-3 pt-3 text-end"
-                              id="submitContainer"
-                              style={{ display: activityRows.length > 0 ? 'block' : 'none' }}
-                            >
-                              <button
-                                type="submit"
-                                className="btn btn-primary d-inline-flex align-items-center"
-                                disabled={submittingActivity}
-                              >
-                                {submittingActivity ? 'Submitting...' : 'Submit'}
-                              </button>
-                            </div>
-                          </form>
-
-                          <div className="mb-3 pt-3">
-                            <button
-                              type="button"
-                              className="btn btn-primary d-inline-flex align-items-center"
-                              onClick={addActivityRow}
-                            >
-                              <i className="ti ti-circle-plus me-2"></i>Add New Activity
-                            </button>
+                                <Button
+                                  type="button"
+                                  variant="outline-danger"
+                                  size="sm"
+                                  className="position-absolute d-inline-flex align-items-center justify-content-center"
+                                  style={{ top: '12px', right: '12px', width: '34px', height: '34px' }}
+                                  onClick={() => removeActivityRow(row.id)}
+                                  title="Remove row"
+                                >
+                                  <i className="ti ti-trash"></i>
+                                </Button>
+                              </div>
+                            ))}
                           </div>
+
+                          <div
+                            className="mb-3 pt-2 text-end"
+                            id="submitContainer"
+                            style={{ display: activityRows.length > 0 ? 'block' : 'none' }}
+                          >
+                            <Button
+                              type="submit"
+                              variant="primary"
+                              className="d-inline-flex align-items-center"
+                              disabled={submittingActivity}
+                            >
+                              {submittingActivity && (
+                                <Spinner animation="border" size="sm" className="me-2" />
+                              )}
+                              {submittingActivity ? 'Submitting...' : 'Submit'}
+                            </Button>
+                          </div>
+                        </Form>
+
+                        <div className="pt-2">
+                          <Button
+                            type="button"
+                            variant="primary"
+                            className="d-inline-flex align-items-center"
+                            onClick={addActivityRow}
+                          >
+                            <i className="ti ti-circle-plus me-2"></i>Add New Activity
+                          </Button>
                         </div>
-                      </div>
-                    </div>
-                  </div>
+                      </Card.Body>
+                    </Card>
+                  </Col>
                 </>
               )}
 
               {/* Academic Performance Tab (Assignments, Tests & Exam Results) */}
               {activeTab === 'performance' && (
-                <div className="col-xxl-12">
+                <Col xxl={12}>
                   {loadingPerformance ? (
-                    <div className="card">
-                      <div className="card-body text-center py-5">
-                        <div className="spinner-border text-primary" role="status"></div>
+                    <Card className="shadow-sm">
+                      <Card.Body className="text-center py-5">
+                        <Spinner animation="border" variant="primary" role="status" />
                         <p className="mt-2 text-muted mb-0">Loading academic performance data...</p>
-                      </div>
-                    </div>
+                      </Card.Body>
+                    </Card>
                   ) : !performanceData ? (
-                    <div className="card">
-                      <div className="card-body text-center">
+                    <Card className="shadow-sm">
+                      <Card.Body className="text-center">
                         <NoData
                           title="No Performance Data Found"
                           message={performanceError || 'Could not load student performance records.'}
@@ -1694,97 +1730,112 @@ const StudentDetails = () => {
                           py={3}
                         />
                         {performanceError && (
-                          <button
+                          <Button
                             type="button"
-                            className="btn btn-sm btn-outline-primary mt-2"
+                            size="sm"
+                            variant="outline-primary"
+                            className="mt-2"
                             onClick={loadPerformance}
                           >
                             <i className="ti ti-refresh me-1"></i> Retry
-                          </button>
+                          </Button>
                         )}
-                      </div>
-                    </div>
+                      </Card.Body>
+                    </Card>
                   ) : (
                     <>
                       {/* Subject-wise Performance Breakdown */}
                       {Array.isArray(performanceData.subject_performance) &&
                         performanceData.subject_performance.length > 0 && (
-                          <div className="card mb-4">
-                            <div className="card-header d-flex align-items-center justify-content-between">
-                              <h5 className="mb-0">
+                          <Card className="shadow-sm mb-3">
+                            <Card.Header className="bg-white d-flex align-items-center justify-content-between">
+                              <Card.Title as="h5" className="mb-0 fw-bold">
                                 <i className="ti ti-books me-2 text-primary"></i>
                                 Subject-wise Assignment &amp; Test Performance
-                              </h5>
-                              <span className="badge bg-primary-subtle text-primary">
+                              </Card.Title>
+                              <Badge bg="primary-subtle" text="primary" className="border border-primary-subtle">
                                 {performanceData.subject_performance.length} Subject(s)
-                              </span>
-                            </div>
-                            <div className="card-body p-0">
-                              <div className="table-responsive">
-                                <table className="table table-hover align-middle mb-0">
-                                  <thead className="table-light">
-                                    <tr>
-                                      <th className="ps-3">Subject</th>
-                                      <th className="text-center">Assigned</th>
-                                      <th className="text-center">Submitted</th>
-                                      <th className="text-center">Pending</th>
-                                      <th className="text-center">Missed</th>
-                                      <th className="text-center">Completion Rate</th>
-                                      <th className="text-end pe-3">Average Score</th>
+                              </Badge>
+                            </Card.Header>
+                            <Card.Body className="p-0">
+                              <Table striped bordered hover responsive className="align-middle mb-0">
+                                <thead className="table-light">
+                                  <tr>
+                                    <th className="ps-3">Subject</th>
+                                    <th className="text-center">Assigned</th>
+                                    <th className="text-center">Submitted</th>
+                                    <th className="text-center">Pending</th>
+                                    <th className="text-center">Missed</th>
+                                    <th className="text-center">Completion Rate</th>
+                                    <th className="text-end pe-3">Average Score</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {performanceData.subject_performance.map((sub, sIdx) => (
+                                    <tr key={sub.subject_id || sIdx}>
+                                      <td className="ps-3 fw-bold text-dark">{sub.subject_name}</td>
+                                      <td className="text-center fw-semibold">{sub.total_assigned}</td>
+                                      <td className="text-center text-success fw-semibold">
+                                        {sub.submitted_count}
+                                      </td>
+                                      <td className="text-center text-warning fw-semibold">
+                                        {sub.pending_count}
+                                      </td>
+                                      <td className="text-center text-danger fw-semibold">
+                                        {sub.missed_count}
+                                      </td>
+                                      <td className="text-center">
+                                        <Badge bg="light" text="dark" className="border px-2 py-1">
+                                          {sub.completion_rate}%
+                                        </Badge>
+                                      </td>
+                                      <td className="text-end pe-3">
+                                        {sub.average_score != null ? (
+                                          <Badge
+                                            pill
+                                            bg={
+                                              Number(sub.average_score) >= 75
+                                                ? 'success-subtle'
+                                                : Number(sub.average_score) >= 40
+                                                ? 'primary-subtle'
+                                                : 'danger-subtle'
+                                            }
+                                            text={
+                                              Number(sub.average_score) >= 75
+                                                ? 'success'
+                                                : Number(sub.average_score) >= 40
+                                                ? 'primary'
+                                                : 'danger'
+                                            }
+                                            className={`px-3 py-1 fw-bold border ${
+                                              Number(sub.average_score) >= 75
+                                                ? 'border-success-subtle'
+                                                : Number(sub.average_score) >= 40
+                                                ? 'border-primary-subtle'
+                                                : 'border-danger-subtle'
+                                            }`}
+                                          >
+                                            {Number(sub.average_score).toFixed(1)}%
+                                          </Badge>
+                                        ) : (
+                                          <span className="text-muted">—</span>
+                                        )}
+                                      </td>
                                     </tr>
-                                  </thead>
-                                  <tbody>
-                                    {performanceData.subject_performance.map((sub, sIdx) => (
-                                      <tr key={sub.subject_id || sIdx}>
-                                        <td className="ps-3 fw-bold text-dark">{sub.subject_name}</td>
-                                        <td className="text-center fw-semibold">{sub.total_assigned}</td>
-                                        <td className="text-center text-success fw-semibold">
-                                          {sub.submitted_count}
-                                        </td>
-                                        <td className="text-center text-warning fw-semibold">
-                                          {sub.pending_count}
-                                        </td>
-                                        <td className="text-center text-danger fw-semibold">
-                                          {sub.missed_count}
-                                        </td>
-                                        <td className="text-center">
-                                          <span className="badge bg-light text-dark border px-2.5 py-1">
-                                            {sub.completion_rate}%
-                                          </span>
-                                        </td>
-                                        <td className="text-end pe-3">
-                                          {sub.average_score != null ? (
-                                            <span
-                                              className={`badge rounded-pill px-3 py-1 fw-bold ${
-                                                Number(sub.average_score) >= 75
-                                                  ? 'bg-success-subtle text-success border border-success-subtle'
-                                                  : Number(sub.average_score) >= 40
-                                                  ? 'bg-primary-subtle text-primary border border-primary-subtle'
-                                                  : 'bg-danger-subtle text-danger border border-danger-subtle'
-                                              }`}
-                                            >
-                                              {Number(sub.average_score).toFixed(1)}%
-                                            </span>
-                                          ) : (
-                                            <span className="text-muted">—</span>
-                                          )}
-                                        </td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
-                              </div>
-                            </div>
-                          </div>
+                                  ))}
+                                </tbody>
+                              </Table>
+                            </Card.Body>
+                          </Card>
                         )}
 
                       {/* Submitted Assignments & Tests List */}
-                      <div className="card mb-4">
-                        <div className="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-                          <h5 className="mb-0">
+                      <Card className="shadow-sm mb-3">
+                        <Card.Header className="bg-white d-flex align-items-center justify-content-between flex-wrap gap-2">
+                          <Card.Title as="h5" className="mb-0 fw-bold">
                             <i className="ti ti-file-check me-2 text-primary"></i>
                             Assignments &amp; Tests Submissions
-                          </h5>
+                          </Card.Title>
                           <div className="d-flex align-items-center gap-1 flex-wrap">
                             {[
                               { key: 'ALL', label: `All (${performanceData.summary?.total_assigned ?? 0})` },
@@ -1792,22 +1843,20 @@ const StudentDetails = () => {
                               { key: 'Pending', label: `Pending (${performanceData.summary?.pending_count ?? 0})` },
                               { key: 'Missed', label: `Missed (${performanceData.summary?.missed_count ?? 0})` },
                             ].map((f) => (
-                              <button
+                              <Button
                                 key={f.key}
                                 type="button"
+                                size="sm"
+                                variant={performanceFilter === f.key ? 'primary' : 'outline-secondary'}
                                 onClick={() => setPerformanceFilter(f.key)}
-                                className={`btn btn-sm rounded-pill px-3 fw-semibold ${
-                                  performanceFilter === f.key
-                                    ? 'btn-primary text-white'
-                                    : 'btn-light text-muted border'
-                                }`}
+                                className="rounded-pill px-3 fw-semibold"
                               >
                                 {f.label}
-                              </button>
+                              </Button>
                             ))}
                           </div>
-                        </div>
-                        <div className="card-body p-0">
+                        </Card.Header>
+                        <Card.Body className="p-0">
                           {(() => {
                             const allAsgs = Array.isArray(performanceData.assignments)
                               ? performanceData.assignments
@@ -1831,27 +1880,26 @@ const StudentDetails = () => {
                             }
 
                             return (
-                              <div className="table-responsive">
-                                <table className="table table-hover align-middle mb-0 text-nowrap">
-                                  <thead className="table-light">
-                                    <tr>
-                                      <th className="ps-3">#</th>
-                                      <th>Title</th>
-                                      <th>Type</th>
-                                      <th>Subject</th>
-                                      <th>Assigned Date</th>
-                                      <th>Due Date</th>
-                                      <th className="text-center">Status</th>
-                                      <th className="text-center">Score</th>
-                                      <th className="text-end pe-3">Action</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {filteredAsgs.map((asg, aIdx) => {
-                                      const isHighlighted =
-                                        highlightedAssignmentId &&
-                                        String(asg.id) === String(highlightedAssignmentId);
-                                      return (
+                              <Table striped bordered hover responsive className="align-middle mb-0 text-nowrap">
+                                <thead className="table-light">
+                                  <tr>
+                                    <th className="ps-3">#</th>
+                                    <th>Title</th>
+                                    <th>Type</th>
+                                    <th>Subject</th>
+                                    <th>Assigned Date</th>
+                                    <th>Due Date</th>
+                                    <th className="text-center">Status</th>
+                                    <th className="text-center">Score</th>
+                                    <th className="text-end pe-3">Action</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {filteredAsgs.map((asg, aIdx) => {
+                                    const isHighlighted =
+                                      highlightedAssignmentId &&
+                                      String(asg.id) === String(highlightedAssignmentId);
+                                    return (
                                       <tr
                                         key={asg.id || aIdx}
                                         className={isHighlighted ? 'table-primary' : ''}
@@ -1859,26 +1907,41 @@ const StudentDetails = () => {
                                         <td className="ps-3 text-muted fw-semibold">{aIdx + 1}</td>
                                         <td className="fw-bold text-dark">{asg.title}</td>
                                         <td>
-                                          <span className="badge bg-secondary-subtle text-secondary border">
+                                          <Badge bg="secondary-subtle" text="secondary" className="border">
                                             {asg.assignment_type || '—'}
-                                          </span>
+                                          </Badge>
                                         </td>
                                         <td className="fw-medium text-dark">{asg.subject_name}</td>
                                         <td>{formatDate(asg.assigned_date)}</td>
                                         <td>{formatDate(asg.due_date)}</td>
                                         <td className="text-center">
                                           {asg.submission_status === 'Submitted' ? (
-                                            <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 fw-semibold">
+                                            <Badge
+                                              pill
+                                              bg="success-subtle"
+                                              text="success"
+                                              className="border border-success-subtle px-2 py-1 fw-semibold"
+                                            >
                                               <i className="ti ti-check me-1"></i> Submitted
-                                            </span>
+                                            </Badge>
                                           ) : asg.submission_status === 'Missed' ? (
-                                            <span className="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2.5 py-1 fw-semibold">
+                                            <Badge
+                                              pill
+                                              bg="danger-subtle"
+                                              text="danger"
+                                              className="border border-danger-subtle px-2 py-1 fw-semibold"
+                                            >
                                               <i className="ti ti-alert-circle me-1"></i> Missed
-                                            </span>
+                                            </Badge>
                                           ) : (
-                                            <span className="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill px-2.5 py-1 fw-semibold">
+                                            <Badge
+                                              pill
+                                              bg="warning-subtle"
+                                              text="warning"
+                                              className="border border-warning-subtle px-2 py-1 fw-semibold"
+                                            >
                                               <i className="ti ti-clock me-1"></i> Pending
-                                            </span>
+                                            </Badge>
                                           )}
                                         </td>
                                         <td className="text-center">
@@ -1887,7 +1950,7 @@ const StudentDetails = () => {
                                               <span className="fw-bold text-dark">
                                                 {Number(asg.score_percentage).toFixed(1)}%
                                               </span>
-                                              <small className="text-muted d-block fs-11">
+                                              <small className="text-muted d-block">
                                                 ({asg.correct_answers} / {asg.total_questions} Correct)
                                               </small>
                                             </div>
@@ -1897,42 +1960,44 @@ const StudentDetails = () => {
                                         </td>
                                         <td className="text-end pe-3">
                                           {asg.is_submitted ? (
-                                            <Link
+                                            <Button
+                                              as={Link}
                                               to={`${basePath}/academics/assignments/submissions/${encodeParam(asg.id)}/${encodeParam(id)}`}
-                                              className="btn btn-sm btn-primary px-3 py-1 d-inline-flex align-items-center"
+                                              size="sm"
+                                              variant="primary"
+                                              className="px-3 py-1 d-inline-flex align-items-center"
                                             >
                                               <i className="ti ti-eye me-1"></i> Answer Sheet
-                                            </Link>
+                                            </Button>
                                           ) : (
-                                            <span className="text-muted fs-12">Not Attempted</span>
+                                            <span className="text-muted small">Not Attempted</span>
                                           )}
                                         </td>
                                       </tr>
-                                      );
-                                    })}
-                                  </tbody>
-                                </table>
-                              </div>
+                                    );
+                                  })}
+                                </tbody>
+                              </Table>
                             );
                           })()}
-                        </div>
-                      </div>
+                        </Card.Body>
+                      </Card>
 
                       {/* Formal Examination Results */}
-                      <div className="card mb-4">
-                        <div className="card-header d-flex align-items-center justify-content-between">
-                          <h5 className="mb-0">
+                      <Card className="shadow-sm">
+                        <Card.Header className="bg-white d-flex align-items-center justify-content-between">
+                          <Card.Title as="h5" className="mb-0 fw-bold">
                             <i className="ti ti-certificate me-2 text-primary"></i>
                             Formal Examination Results
-                          </h5>
-                          <span className="badge bg-primary-subtle text-primary">
+                          </Card.Title>
+                          <Badge bg="primary-subtle" text="primary" className="border border-primary-subtle">
                             {Array.isArray(performanceData.exam_results)
                               ? performanceData.exam_results.length
                               : 0}{' '}
                             Exam(s)
-                          </span>
-                        </div>
-                        <div className="card-body">
+                          </Badge>
+                        </Card.Header>
+                        <Card.Body>
                           {!Array.isArray(performanceData.exam_results) ||
                           performanceData.exam_results.length === 0 ? (
                             <NoData
@@ -1945,74 +2010,72 @@ const StudentDetails = () => {
                             <div className="d-flex flex-column gap-3">
                               {performanceData.exam_results.map((exam, exIdx) => (
                                 <div key={exam.exam_result_id || exIdx} className="border rounded-3 overflow-hidden">
-                                  <div className="bg-light px-3 py-2.5 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+                                  <div className="bg-light px-3 py-2 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
                                     <div>
                                       <h6 className="fw-bold text-dark mb-0">{exam.exam_name || '—'}</h6>
                                       {exam.academic_year && (
                                         <small className="text-muted">Academic Year: {exam.academic_year}</small>
                                       )}
                                     </div>
-                                    <div className="d-flex align-items-center gap-2">
-                                      <span className="badge bg-white text-dark border px-2.5 py-1">
+                                    <Stack direction="horizontal" gap={2} className="flex-wrap">
+                                      <Badge bg="white" text="dark" className="border px-2 py-1">
                                         Marks: <strong>{exam.obtainedMarks}</strong> / {exam.totalMarks}
-                                      </span>
-                                      <span className="badge bg-primary text-white px-2.5 py-1">
+                                      </Badge>
+                                      <Badge bg="primary" className="px-2 py-1">
                                         {exam.percentage}%
-                                      </span>
+                                      </Badge>
                                       {exam.overallGrade && exam.overallGrade !== '-' && (
-                                        <span className="badge bg-success text-white px-2.5 py-1">
+                                        <Badge bg="success" className="px-2 py-1">
                                           Grade: {exam.overallGrade}
-                                        </span>
+                                        </Badge>
                                       )}
-                                    </div>
+                                    </Stack>
                                   </div>
-                                  <div className="table-responsive">
-                                    <table className="table table-sm table-bordered mb-0 align-middle">
-                                      <thead className="table-light">
-                                        <tr>
-                                          <th className="ps-3">Subject</th>
-                                          <th className="text-center">Marks Obtained</th>
-                                          <th className="text-center">Full Marks</th>
-                                          <th className="text-center">Grade</th>
+                                  <Table striped bordered hover responsive size="sm" className="mb-0 align-middle">
+                                    <thead className="table-light">
+                                      <tr>
+                                        <th className="ps-3">Subject</th>
+                                        <th className="text-center">Marks Obtained</th>
+                                        <th className="text-center">Full Marks</th>
+                                        <th className="text-center">Grade</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {(exam.subjects || []).map((sub, sIdx) => (
+                                        <tr key={sub.subject_id || sIdx}>
+                                          <td className="ps-3 fw-semibold text-dark">{sub.subject_name}</td>
+                                          <td className="text-center fw-bold text-primary">{sub.obtained}</td>
+                                          <td className="text-center text-muted">{sub.full_marks}</td>
+                                          <td className="text-center">
+                                            <Badge bg="light" text="dark" className="border">
+                                              {sub.grade_name || '—'}
+                                            </Badge>
+                                          </td>
                                         </tr>
-                                      </thead>
-                                      <tbody>
-                                        {(exam.subjects || []).map((sub, sIdx) => (
-                                          <tr key={sub.subject_id || sIdx}>
-                                            <td className="ps-3 fw-semibold text-dark">{sub.subject_name}</td>
-                                            <td className="text-center fw-bold text-primary">{sub.obtained}</td>
-                                            <td className="text-center text-muted">{sub.full_marks}</td>
-                                            <td className="text-center">
-                                              <span className="badge bg-light text-dark border">
-                                                {sub.grade_name || '—'}
-                                              </span>
-                                            </td>
-                                          </tr>
-                                        ))}
-                                      </tbody>
-                                    </table>
-                                  </div>
+                                      ))}
+                                    </tbody>
+                                  </Table>
                                 </div>
                               ))}
                             </div>
                           )}
-                        </div>
-                      </div>
+                        </Card.Body>
+                      </Card>
                     </>
                   )}
-                </div>
+                </Col>
               )}
 
               {/* Previous School Details Tab */}
               {activeTab === 'previous' && (
-                <div className="col-xxl-12 d-flex">
-                  <div className="card w-100">
-                    <div className="card-body">
+                <Col xxl={12} className="d-flex">
+                  <Card className="shadow-sm w-100">
+                    <Card.Body>
                       {student.previous_school_info || student.previous_school ? (
-                        <div className="border rounded p-3 pb-0 mb-3">
-                          <h5 className="mb-3">Previous School Information</h5>
-                          <div className="row">
-                            <div className="col-sm-6 col-lg-4 mb-3">
+                        <div className="border rounded p-3 pb-0">
+                          <h5 className="mb-3 fw-bold">Previous School Information</h5>
+                          <Row>
+                            <Col sm={6} lg={4} className="mb-3">
                               <p className="text-dark fw-medium mb-1">School Name</p>
                               <p className="mb-0">
                                 {student.previous_school_info?.previous_school_name ||
@@ -2020,8 +2083,8 @@ const StudentDetails = () => {
                                   student.previous_school?.school_name ||
                                   'N/A'}
                               </p>
-                            </div>
-                            <div className="col-sm-6 col-lg-4 mb-3">
+                            </Col>
+                            <Col sm={6} lg={4} className="mb-3">
                               <p className="text-dark fw-medium mb-1">Postal Code</p>
                               <p className="mb-0">
                                 {student.previous_school_info?.prev_school_postal_code ||
@@ -2029,8 +2092,8 @@ const StudentDetails = () => {
                                   student.previous_school?.postal_code ||
                                   'N/A'}
                               </p>
-                            </div>
-                            <div className="col-sm-6 col-lg-4 mb-3">
+                            </Col>
+                            <Col sm={6} lg={4} className="mb-3">
                               <p className="text-dark fw-medium mb-1">Address 1</p>
                               <p className="mb-0">
                                 {student.previous_school_info?.prev_school_address_1 ||
@@ -2038,42 +2101,42 @@ const StudentDetails = () => {
                                   student.previous_school?.address1 ||
                                   'N/A'}
                               </p>
-                            </div>
+                            </Col>
                             {Boolean(
                               student.previous_school_info?.prev_school_address_2 ||
                                 student.previous_school_info?.address2 ||
                                 student.previous_school?.address2
                             ) && (
-                              <div className="col-sm-6 col-lg-4 mb-3">
+                              <Col sm={6} lg={4} className="mb-3">
                                 <p className="text-dark fw-medium mb-1">Address 2</p>
                                 <p className="mb-0">
                                   {student.previous_school_info?.prev_school_address_2 ||
                                     student.previous_school_info?.address2 ||
                                     student.previous_school?.address2}
                                 </p>
-                              </div>
+                              </Col>
                             )}
-                          </div>
+                          </Row>
                         </div>
                       ) : (
                         <NoData title="No Previous School Details Found" message="" imageHeight={90} py={3} />
                       )}
-                    </div>
-                  </div>
-                </div>
+                    </Card.Body>
+                  </Card>
+                </Col>
               )}
 
               {activeTab === 'siblings' && (
-                <div className="col-xxl-12">
-                  <div className="card">
-                    <div className="card-header">
-                      <h5>Siblings Information</h5>
-                    </div>
-                    <div className="card-body">
+                <Col xxl={12}>
+                  <Card className="shadow-sm">
+                    <Card.Header className="bg-white">
+                      <Card.Title as="h5" className="mb-0 fw-bold">Siblings Information</Card.Title>
+                    </Card.Header>
+                    <Card.Body>
                       {Array.isArray(student.siblings) && student.siblings.length > 0 ? (
-                        <div className="row g-3">
+                        <Row className="g-3">
                           {student.siblings.map((sib) => (
-                            <div key={sib.id} className="col-md-6">
+                            <Col key={sib.id} md={6}>
                               <div className="d-flex align-items-center justify-content-between p-3 border rounded">
                                 <div className="d-flex align-items-center gap-3">
                                   <Avatar
@@ -2086,12 +2149,12 @@ const StudentDetails = () => {
                                     <h6 className="mb-1 fw-bold">
                                       <Link
                                         to={`/admin/students/${encodeParam(sib.id)}`}
-                                        className="text-dark"
+                                        className="text-dark text-decoration-none"
                                       >
                                         {sib.full_name}
                                       </Link>
                                     </h6>
-                                    <p className="mb-0 text-muted fs-13">
+                                    <p className="mb-0 text-muted small">
                                       Admission No: <strong>{sib.admission_number || 'N/A'}</strong> | Class:{' '}
                                       <strong>
                                         {sib.class_name || '-'}{' '}
@@ -2100,22 +2163,24 @@ const StudentDetails = () => {
                                     </p>
                                   </div>
                                 </div>
-                                <Link
+                                <Button
+                                  as={Link}
                                   to={`/admin/students/${encodeParam(sib.id)}`}
-                                  className="btn btn-sm btn-outline-primary"
+                                  size="sm"
+                                  variant="outline-primary"
                                 >
                                   View Profile
-                                </Link>
+                                </Button>
                               </div>
-                            </div>
+                            </Col>
                           ))}
-                        </div>
+                        </Row>
                       ) : (
                         <NoData title="No Siblings Found" message="" imageHeight={90} py={3} />
                       )}
-                    </div>
-                  </div>
-                </div>
+                    </Card.Body>
+                  </Card>
+                </Col>
               )}
 
               {activeTab !== 'personal' &&
@@ -2129,226 +2194,210 @@ const StudentDetails = () => {
                 activeTab !== 'previous' &&
                 activeTab !== 'performance' &&
                 activeTab !== 'activity' && (
-                  <div className="col-xxl-12">
-                    <div className="card">
-                      <div className="card-body">
+                  <Col xxl={12}>
+                    <Card className="shadow-sm">
+                      <Card.Body>
                         <NoData title="No Additional Records Found" message="" imageHeight={90} py={3} />
-                      </div>
-                    </div>
-                  </div>
+                      </Card.Body>
+                    </Card>
+                  </Col>
                 )}
-            </div>
-          </div>
-        </div>
-      </div>
+            </Row>
+          </Col>
+        </Row>
+
       {/* Student Answer Sheet Modal */}
-      {showAnswerSheetModal && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(4px)', zIndex: 1060 }}
-        >
-          <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div className="modal-content border-0 shadow-lg rounded-3">
-              <div className="modal-header bg-white border-bottom">
-                <div>
-                  <h5 className="modal-title fw-bold text-dark mb-0">
-                    {answerSheetData?.assignment?.title || 'Student Answer Sheet'}
-                  </h5>
-                  <small className="text-muted">
-                    Subject: {answerSheetData?.assignment?.subject_name || '—'} •{' '}
-                    Score:{' '}
-                    <strong className="text-primary">
-                      {answerSheetData?.attempt?.score_percentage != null
-                        ? `${Number(answerSheetData.attempt.score_percentage).toFixed(1)}%`
-                        : '—'}
-                    </strong>{' '}
-                    ({answerSheetData?.attempt?.correct_answers ?? 0} /{' '}
-                    {answerSheetData?.attempt?.total_questions ?? (answerSheetData?.questions?.length || 0)} Correct)
-                  </small>
-                </div>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setShowAnswerSheetModal(false)}
-                ></button>
-              </div>
-              <div className="modal-body bg-light">
-                {loadingAnswerSheet ? (
-                  <div className="text-center py-5">
-                    <div className="spinner-border text-primary" role="status"></div>
-                    <p className="mt-2 text-muted mb-0">Loading answer sheet...</p>
-                  </div>
-                ) : !answerSheetData || !Array.isArray(answerSheetData.questions) || answerSheetData.questions.length === 0 ? (
-                  <NoData title="No Questions Found" message="No questions recorded for this assignment." imageHeight={80} py={2} />
-                ) : (
-                  <div className="d-flex flex-column gap-3">
-                    {answerSheetData.questions.map((q, qIdx) => {
-                      const sub = q.studentSubmission;
-                      const isCorrect = Number(sub?.is_correct) === 1;
-                      const isAnswered = sub?.selected_answer_id != null;
-                      const opts = Array.isArray(q.options) ? q.options : Array.isArray(q.answers) ? q.answers : [];
-
-                      return (
-                        <div key={q.id || qIdx} className="card border shadow-xs mb-0 bg-white">
-                          <div className="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between">
-                            <div className="d-flex align-items-center gap-2">
-                              <span className="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2.5 py-1">
-                                Q#{qIdx + 1}
-                              </span>
-                              <h6 className="mb-0 fw-bold text-dark fs-14">{q.question}</h6>
-                            </div>
-                            {isAnswered ? (
-                              isCorrect ? (
-                                <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill">
-                                  <i className="ti ti-check me-1"></i> Correct
-                                </span>
-                              ) : (
-                                <span className="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill">
-                                  <i className="ti ti-x me-1"></i> Incorrect
-                                </span>
-                              )
-                            ) : (
-                              <span className="badge bg-secondary-subtle text-secondary border rounded-pill">
-                                Not Answered
-                              </span>
-                            )}
-                          </div>
-                          <div className="card-body p-3">
-                            <div className="row g-2">
-                              {opts.map((opt, oIdx) => {
-                                const letter = String.fromCharCode(65 + oIdx);
-                                const isStudentChoice = Number(sub?.selected_answer_id) === Number(opt.id);
-                                const isActualCorrect = Number(opt.is_correct) === 1;
-
-                                return (
-                                  <div key={opt.id || oIdx} className="col-12 col-md-6">
-                                    <div
-                                      className="rounded p-2.5 d-flex align-items-center justify-content-between gap-2 h-100"
-                                      style={{
-                                        border: isActualCorrect
-                                          ? '1.5px solid #86efac'
-                                          : isStudentChoice
-                                          ? '1.5px solid #fca5a5'
-                                          : '1px solid #e2e8f0',
-                                        backgroundColor: isActualCorrect
-                                          ? '#f0fdf4'
-                                          : isStudentChoice
-                                          ? '#fef2f2'
-                                          : '#ffffff',
-                                        padding: '10px 14px',
-                                      }}
-                                    >
-                                      <div className="d-flex align-items-center gap-2">
-                                        <span className="badge bg-secondary text-white">{letter}</span>
-                                        <span className="fs-13 fw-medium text-dark">{opt.answer}</span>
-                                      </div>
-                                      <div className="d-flex align-items-center gap-1">
-                                        {isStudentChoice && (
-                                          <span
-                                            className={`badge rounded-pill fs-10 ${
-                                              isActualCorrect ? 'bg-primary text-white' : 'bg-danger text-white'
-                                            }`}
-                                          >
-                                            Student&apos;s Choice
-                                          </span>
-                                        )}
-                                        {isActualCorrect && (
-                                          <span className="badge bg-success text-white rounded-pill fs-10">
-                                            Correct
-                                          </span>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-              <div className="modal-footer bg-white">
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm px-4"
-                  onClick={() => setShowAnswerSheetModal(false)}
-                >
-                  Close
-                </button>
-              </div>
-            </div>
+      <Modal
+        show={showAnswerSheetModal}
+        onHide={() => setShowAnswerSheetModal(false)}
+        centered
+        scrollable
+        size="lg"
+      >
+        <Modal.Header closeButton className="bg-white">
+          <div>
+            <Modal.Title as="h5" className="fw-bold text-dark mb-0">
+              {answerSheetData?.assignment?.title || 'Student Answer Sheet'}
+            </Modal.Title>
+            <small className="text-muted">
+              Subject: {answerSheetData?.assignment?.subject_name || '—'} •{' '}
+              Score:{' '}
+              <strong className="text-primary">
+                {answerSheetData?.attempt?.score_percentage != null
+                  ? `${Number(answerSheetData.attempt.score_percentage).toFixed(1)}%`
+                  : '—'}
+              </strong>{' '}
+              ({answerSheetData?.attempt?.correct_answers ?? 0} /{' '}
+              {answerSheetData?.attempt?.total_questions ?? (answerSheetData?.questions?.length || 0)} Correct)
+            </small>
           </div>
-        </div>
-      )}
+        </Modal.Header>
+        <Modal.Body className="bg-light">
+          {loadingAnswerSheet ? (
+            <div className="text-center py-5">
+              <Spinner animation="border" variant="primary" role="status" />
+              <p className="mt-2 text-muted mb-0">Loading answer sheet...</p>
+            </div>
+          ) : !answerSheetData || !Array.isArray(answerSheetData.questions) || answerSheetData.questions.length === 0 ? (
+            <NoData title="No Questions Found" message="No questions recorded for this assignment." imageHeight={80} py={2} />
+          ) : (
+            <div className="d-flex flex-column gap-3">
+              {answerSheetData.questions.map((q, qIdx) => {
+                const sub = q.studentSubmission;
+                const isCorrect = Number(sub?.is_correct) === 1;
+                const isAnswered = sub?.selected_answer_id != null;
+                const opts = Array.isArray(q.options) ? q.options : Array.isArray(q.answers) ? q.answers : [];
+
+                return (
+                  <Card key={q.id || qIdx} className="border shadow-sm mb-0 bg-white">
+                    <Card.Header className="bg-white py-2 px-3 border-bottom d-flex align-items-center justify-content-between">
+                      <div className="d-flex align-items-center gap-2">
+                        <Badge pill bg="primary-subtle" text="primary" className="border border-primary-subtle px-2 py-1">
+                          Q#{qIdx + 1}
+                        </Badge>
+                        <h6 className="mb-0 fw-bold text-dark">{q.question}</h6>
+                      </div>
+                      {isAnswered ? (
+                        isCorrect ? (
+                          <Badge pill bg="success-subtle" text="success" className="border border-success-subtle">
+                            <i className="ti ti-check me-1"></i> Correct
+                          </Badge>
+                        ) : (
+                          <Badge pill bg="danger-subtle" text="danger" className="border border-danger-subtle">
+                            <i className="ti ti-x me-1"></i> Incorrect
+                          </Badge>
+                        )
+                      ) : (
+                        <Badge pill bg="secondary-subtle" text="secondary" className="border">
+                          Not Answered
+                        </Badge>
+                      )}
+                    </Card.Header>
+                    <Card.Body className="p-3">
+                      <Row className="g-2">
+                        {opts.map((opt, oIdx) => {
+                          const letter = String.fromCharCode(65 + oIdx);
+                          const isStudentChoice = Number(sub?.selected_answer_id) === Number(opt.id);
+                          const isActualCorrect = Number(opt.is_correct) === 1;
+
+                          return (
+                            <Col key={opt.id || oIdx} xs={12} md={6}>
+                              <div
+                                className="rounded p-2 d-flex align-items-center justify-content-between gap-2 h-100"
+                                style={{
+                                  border: isActualCorrect
+                                    ? '1.5px solid #86efac'
+                                    : isStudentChoice
+                                    ? '1.5px solid #fca5a5'
+                                    : '1px solid #e2e8f0',
+                                  backgroundColor: isActualCorrect
+                                    ? '#f0fdf4'
+                                    : isStudentChoice
+                                    ? '#fef2f2'
+                                    : '#ffffff',
+                                  padding: '10px 14px',
+                                }}
+                              >
+                                <div className="d-flex align-items-center gap-2">
+                                  <Badge bg="secondary">{letter}</Badge>
+                                  <span className="small fw-medium text-dark">{opt.answer}</span>
+                                </div>
+                                <div className="d-flex align-items-center gap-1">
+                                  {isStudentChoice && (
+                                    <Badge pill bg={isActualCorrect ? 'primary' : 'danger'}>
+                                      Student&apos;s Choice
+                                    </Badge>
+                                  )}
+                                  {isActualCorrect && (
+                                    <Badge pill bg="success">
+                                      Correct
+                                    </Badge>
+                                  )}
+                                </div>
+                              </div>
+                            </Col>
+                          );
+                        })}
+                      </Row>
+                    </Card.Body>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </Modal.Body>
+        <Modal.Footer className="bg-white">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="px-4"
+            onClick={() => setShowAnswerSheetModal(false)}
+          >
+            Close
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       {/* Login Details Modal */}
-      {showLoginModal && student && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h5 className="modal-title fw-bold">Student Portal Login Credentials</h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setShowLoginModal(false)}
-                ></button>
-              </div>
-              <div className="modal-body">
-                <div className="bg-light-300 p-3 rounded border mb-3">
-                  <div className="mb-2">
-                    <small className="text-muted d-block">Portal Username / Admission No</small>
-                    <strong className="text-dark fs-15">{student.admission_number || (student.id ? `STU-${student.id}` : 'N/A')}</strong>
-                  </div>
-                  <div className="mb-2">
-                    <small className="text-muted d-block">Student Name</small>
-                    <strong className="text-dark">{student.first_name} {student.last_name || ''}</strong>
-                  </div>
-                  <div className="mb-2">
-                    <small className="text-muted d-block">Student Email</small>
-                    <strong className="text-dark">{student.email_address || 'N/A'}</strong>
-                  </div>
-                  <div className="mb-2">
-                    <small className="text-muted d-block">Primary Contact Phone</small>
-                    <strong className="text-dark">{student.primary_contact_number || 'N/A'}</strong>
-                  </div>
-                  <div className="mb-2">
-                    <small className="text-muted d-block">Parent / Guardian Contact</small>
-                    <strong className="text-dark">{student.parent_phone || student.father_phone || student.mother_phone || 'N/A'}</strong>
-                  </div>
-                  <div>
-                    <small className="text-muted d-block">Account Status</small>
-                    <span
-                      className={`badge ${
-                        Number(student.status) === 1 ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'
-                      }`}
-                    >
-                      {Number(student.status) === 1 ? 'Active & Allowed to Login' : 'Inactive / Suspended'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setShowLoginModal(false)}
-                >
-                  Close
-                </button>
-              </div>
+      <Modal
+        show={Boolean(showLoginModal && student)}
+        onHide={() => setShowLoginModal(false)}
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h5" className="fw-bold">
+            Student Portal Login Credentials
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <div className="bg-light p-3 rounded border">
+            <div className="mb-2">
+              <small className="text-muted d-block">Portal Username / Admission No</small>
+              <strong className="text-dark fs-6">{student.admission_number || (student.id ? `STU-${student.id}` : 'N/A')}</strong>
+            </div>
+            <div className="mb-2">
+              <small className="text-muted d-block">Student Name</small>
+              <strong className="text-dark">{student.first_name} {student.last_name || ''}</strong>
+            </div>
+            <div className="mb-2">
+              <small className="text-muted d-block">Student Email</small>
+              <strong className="text-dark">{student.email_address || 'N/A'}</strong>
+            </div>
+            <div className="mb-2">
+              <small className="text-muted d-block">Primary Contact Phone</small>
+              <strong className="text-dark">{student.primary_contact_number || 'N/A'}</strong>
+            </div>
+            <div className="mb-2">
+              <small className="text-muted d-block">Parent / Guardian Contact</small>
+              <strong className="text-dark">{student.parent_phone || student.father_phone || student.mother_phone || 'N/A'}</strong>
+            </div>
+            <div>
+              <small className="text-muted d-block">Account Status</small>
+              <Badge
+                bg={Number(student.status) === 1 ? 'success-subtle' : 'danger-subtle'}
+                text={Number(student.status) === 1 ? 'success' : 'danger'}
+                className={
+                  Number(student.status) === 1
+                    ? 'border border-success-subtle'
+                    : 'border border-danger-subtle'
+                }
+              >
+                {Number(student.status) === 1 ? 'Active & Allowed to Login' : 'Inactive / Suspended'}
+              </Badge>
             </div>
           </div>
-        </div>
-      )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setShowLoginModal(false)}
+          >
+            Close
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

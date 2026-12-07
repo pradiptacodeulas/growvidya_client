@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Badge, Breadcrumb, Button, Col, Row, Spinner } from 'react-bootstrap';
 import {
   fetchLeaveTypesApi,
   deleteLeaveTypeApi,
@@ -115,10 +116,10 @@ const LeaveTypes = () => {
         width: '110px',
         align: 'center',
         cell: ({ value, row }) => (
-          <span className="badge bg-light text-dark border px-2.5 py-1.5 fw-semibold">
+          <Badge bg="light" text="dark" className="border fw-semibold">
             {row.role_label ||
               (Number(value) === 2 ? 'Teacher' : Number(value) === 3 ? 'Driver' : 'Staff')}
-          </span>
+          </Badge>
         ),
       },
       {
@@ -140,14 +141,22 @@ const LeaveTypes = () => {
         sortable: true,
         cell: ({ row }) =>
           row.branch_name ? (
-            <span className="badge bg-primary-transparent text-primary fs-11">
+            <Badge
+              bg="primary-subtle"
+              text="primary-emphasis"
+              className="border border-primary-subtle d-inline-flex align-items-center"
+            >
               <i className="ti ti-building me-1"></i>
               {row.branch_name}
-            </span>
+            </Badge>
           ) : (
-            <span className="badge bg-secondary-transparent text-secondary fs-11">
+            <Badge
+              bg="secondary-subtle"
+              text="secondary-emphasis"
+              className="border border-secondary-subtle d-inline-flex align-items-center"
+            >
               <i className="ti ti-world me-1"></i>All Campuses
-            </span>
+            </Badge>
           ),
       },
       {
@@ -158,13 +167,21 @@ const LeaveTypes = () => {
         align: 'center',
         cell: ({ value }) =>
           Number(value) === 0 ? (
-            <span className="badge bg-warning-transparent text-warning border border-warning px-2.5 py-1.5 fw-semibold">
+            <Badge
+              bg="warning-subtle"
+              text="warning-emphasis"
+              className="border border-warning-subtle fw-semibold"
+            >
               Non-Paid
-            </span>
+            </Badge>
           ) : (
-            <span className="badge bg-success-transparent text-success border border-success px-2.5 py-1.5 fw-semibold">
+            <Badge
+              bg="success-subtle"
+              text="success-emphasis"
+              className="border border-success-subtle fw-semibold"
+            >
               Paid
-            </span>
+            </Badge>
           ),
       },
       {
@@ -174,9 +191,9 @@ const LeaveTypes = () => {
         width: '120px',
         align: 'center',
         cell: ({ value }) => (
-          <span className="badge bg-light text-dark border px-2.5 py-1.5 fw-bold">
+          <Badge bg="light" text="dark" className="border fw-bold">
             {value || 0}
-          </span>
+          </Badge>
         ),
       },
       {
@@ -186,9 +203,9 @@ const LeaveTypes = () => {
         width: '120px',
         align: 'center',
         cell: ({ value }) => (
-          <span className="badge bg-light text-secondary border">
+          <Badge bg="light" text="dark" className="border">
             {Number(value) === 1 ? 'Yes' : 'No'}
-          </span>
+          </Badge>
         ),
       },
       {
@@ -208,10 +225,16 @@ const LeaveTypes = () => {
         cell: ({ value }) => {
           const isActive = Number(value) === 1;
           return (
-            <span className={isActive ? 'badge-soft-success' : 'badge-soft-danger'}>
-              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} fs-12 me-1`}></i>
+            <Badge
+              bg={isActive ? 'success-subtle' : 'danger-subtle'}
+              text={isActive ? 'success-emphasis' : 'danger-emphasis'}
+              className={`border ${
+                isActive ? 'border-success-subtle' : 'border-danger-subtle'
+              } d-inline-flex align-items-center`}
+            >
+              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} me-1`}></i>
               {isActive ? 'Active' : 'Inactive'}
-            </span>
+            </Badge>
           );
         },
       },
@@ -226,12 +249,12 @@ const LeaveTypes = () => {
             items={[
               {
                 label: 'Edit',
-                icon: 'ti ti-edit-circle text-primary',
+                icon: 'ti ti-edit-circle',
                 to: `/admin/leaves/assign/edit/${encodeParam(row.id)}`,
               },
               {
                 label: 'Delete',
-                icon: 'ti ti-trash-x text-danger',
+                icon: 'ti ti-trash-x',
                 variant: 'danger',
                 onClick: () => handleDelete(row.id),
               },
@@ -246,47 +269,54 @@ const LeaveTypes = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Leave Types & Assigns</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">Leaves</li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Leave Assign
-              </li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Leave Types &amp; Assigns</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Leaves</Breadcrumb.Item>
+            <Breadcrumb.Item active>Leave Assign</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
           {selectedIds.length > 0 && (
-            <button
+            <Button
               type="button"
-              className="btn btn-danger d-inline-flex align-items-center"
+              variant="danger"
+              className="d-inline-flex align-items-center"
               onClick={handleBulkDelete}
             >
               <i className="ti ti-trash me-1"></i>
               Delete Selected ({selectedIds.length})
-            </button>
+            </Button>
           )}
 
-          <button
+          <Button
             type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
+            variant="outline-primary"
             onClick={() => loadTypes()}
+            disabled={loading}
             title="Refresh"
           >
-            <i className="ti ti-refresh"></i>
-          </button>
+            {loading ? (
+              <Spinner animation="border" size="sm" />
+            ) : (
+              <i className="ti ti-refresh"></i>
+            )}
+          </Button>
 
-          <Link to="/admin/leaves/assign/add" className="btn btn-primary d-flex align-items-center">
+          <Button
+            as={Link}
+            to="/admin/leaves/assign/add"
+            variant="primary"
+            className="d-inline-flex align-items-center"
+          >
             <i className="ti ti-square-rounded-plus me-2"></i>Add Leave Assign
-          </Link>
-        </div>
-      </div>
+          </Button>
+        </Col>
+      </Row>
 
       {/* Main DataTable */}
       <DataTable

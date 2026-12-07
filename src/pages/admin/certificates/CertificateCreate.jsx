@@ -1,7 +1,19 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import {
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Modal,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
 import {
   fetchIssuedCertificatesApi,
   deleteIssuedCertificateApi,
@@ -10,10 +22,11 @@ import {
   downloadBulkIssuedCertificatesPdfApi,
 } from '../../../api/adminCertificate.api';
 
-import defaultAvatar from '../../../assets/male-user.png';
+import Avatar from '../../../components/common/Avatar';
 import TableActionMenu from '../../../components/common/TableActionMenu';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import NoData from '../../../components/common/NoData';
-import { getServerBaseUrl, resolveImageUrl, getBorderUrl } from '../../../utils/url.util';
+import { resolveImageUrl, getBorderUrl } from '../../../utils/url.util';
 import { triggerPdfDownload } from '../../../utils/generateCertificatePdf';
 
 const getTodayDateStr = () => {
@@ -41,8 +54,6 @@ const CertificateCreate = () => {
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState([]);
-  const [activeDropdownId, setActiveDropdownId] = useState(null);
-  const dropdownRef = useRef(null);
 
   // Modals
   const [deleteModal, setDeleteModal] = useState({ show: false, id: null, name: '' });
@@ -78,19 +89,6 @@ const CertificateCreate = () => {
   useEffect(() => {
     loadData();
   }, [loadData]);
-
-  // Click outside listener for dropdowns
-  useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setActiveDropdownId(null);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => {
-      document.removeEventListener('mousedown', handleOutsideClick);
-    };
-  }, []);
 
   // Filter & Pagination
   const filteredCertificates = useMemo(() => {
@@ -613,7 +611,6 @@ const CertificateCreate = () => {
   // Open certificate directly in browser native PDF viewer (View/Save)
   const handleOpenPdfViewer = async (cert) => {
     try {
-      setActiveDropdownId(null);
       // Synchronously open a new blank tab so popup blockers don't block it
       const viewerTab = window.open('about:blank', '_blank');
       if (viewerTab) {
@@ -693,7 +690,7 @@ const CertificateCreate = () => {
   };
 
   return (
-    <div className="content" ref={dropdownRef}>
+    <div className="content">
       {/* Styles for printable certificate modal */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,400;1,600&family=Montserrat:wght@400;500;600;700&display=swap');
@@ -975,7 +972,7 @@ const CertificateCreate = () => {
             padding: 0 !important;
             margin: 0 !important;
           }
-          .modal-backdrop, .modal-header, .modal-footer, .btn, .custom-btn-close {
+          .modal-backdrop, .modal-header, .modal-footer, .btn, .btn-close {
             display: none !important;
           }
           .page-wrapper, .main-wrapper, .content {
@@ -1019,10 +1016,10 @@ const CertificateCreate = () => {
       `}</style>
 
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1 text-dark fw-semibold">Student Certificate List</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Student Certificate List</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -1033,360 +1030,281 @@ const CertificateCreate = () => {
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap">
-          <div className="me-2 mb-2">
-            <button
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
               type="button"
-              className="btn btn-light fw-medium d-inline-flex align-items-center text-dark"
+              variant="outline-secondary"
+              className="d-inline-flex align-items-center"
               onClick={handleExportPdf}
             >
               <i className="ti ti-file-type-pdf me-2"></i>Export PDF
-            </button>
-          </div>
-          <div className="mb-2">
-            <Link
+            </Button>
+            <Button
+              as={Link}
               to="/admin/certificates/create/add"
-              className="btn btn-primary d-flex align-items-center"
+              variant="primary"
+              className="d-inline-flex align-items-center"
             >
               <i className="ti ti-square-rounded-plus me-2"></i>Create Certificate
-            </Link>
-          </div>
-        </div>
-      </div>
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
       {/* Main Table Card */}
-      <div className="card shadow-sm border-0">
-        <div className="card-header bg-light d-flex align-items-center justify-content-between flex-wrap pb-0 border-bottom">
-          <h4 className="mb-3 text-dark fs-16 fw-semibold">All Student Certificate</h4>
-        </div>
-        <div className="card-body p-0 py-3">
-          <div className="custom-datatable-filter">
-            <div id="DataTables_Table_0_wrapper" className="dataTables_wrapper dt-bootstrap5 no-footer">
-              <div className="row px-3 mb-3 align-items-center">
-                <div className="col-sm-12 col-md-6 mb-2 mb-md-0">
-                  <div className="dataTables_length" id="DataTables_Table_0_length">
-                    <label className="d-inline-flex align-items-center gap-2 mb-0 text-dark small">
-                      Row Per Page{' '}
-                      <select
-                        name="DataTables_Table_0_length"
-                        aria-controls="DataTables_Table_0"
-                        className="form-select form-select-sm text-dark"
-                        style={{ width: '80px', display: 'inline-block' }}
-                        value={pageSize}
-                        onChange={(e) => {
-                          setPageSize(Number(e.target.value));
-                          setCurrentPage(1);
-                        }}
-                      >
-                        <option value="10">10</option>
-                        <option value="25">25</option>
-                        <option value="50">50</option>
-                        <option value="100">100</option>
-                      </select>{' '}
-                      Entries
-                    </label>
-                  </div>
-                </div>
-                <div className="col-sm-12 col-md-6 text-md-end">
-                  <div id="DataTables_Table_0_filter" className="dataTables_filter d-inline-block">
-                    <label className="d-inline-flex align-items-center gap-2 mb-0">
-                      <input
-                        type="search"
-                        className="form-control form-control-sm text-dark"
-                        placeholder="Search..."
-                        aria-controls="DataTables_Table_0"
-                        value={search}
-                        onChange={(e) => {
-                          setSearch(e.target.value);
-                          setCurrentPage(1);
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              <div className="row dt-row">
-                <div
-                  className="col-sm-12 table-responsive"
-                  style={{
-                    overflowX: 'auto',
-                    WebkitOverflowScrolling: 'touch',
-                    minHeight: '260px',
-                    paddingBottom: '30px',
+      <Card className="shadow-sm">
+        <Card.Header className="bg-white">
+          <Row className="align-items-center justify-content-between g-2">
+            <Col xs="auto">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                All Student Certificate
+              </Card.Title>
+            </Col>
+            <Col sm={5} md={4}>
+              <InputGroup size="sm">
+                <InputGroup.Text>
+                  <i className="ti ti-search"></i>
+                </InputGroup.Text>
+                <Form.Control
+                  type="search"
+                  placeholder="Search..."
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setCurrentPage(1);
                   }}
-                >
-                  <table
-                    className="table datatable dataTable no-footer table-hover"
-                    id="DataTables_Table_0"
-                    style={{ minWidth: '980px', width: '100%' }}
-                  >
-                    <thead className="thead-light">
-                      <tr>
-                        <th className="no-sort text-center" style={{ width: '50px', whiteSpace: 'nowrap' }}>
-                          <div className="form-check form-check-md d-flex justify-content-center">
-                            <input
-                              className="form-check-input"
-                              type="checkbox"
-                              id="select-all"
-                              checked={
-                                paginatedRecords.length > 0 &&
-                                paginatedRecords.every((r) => selectedIds.includes(r.id))
-                              }
-                              onChange={handleSelectAll}
-                            />
+                />
+              </InputGroup>
+            </Col>
+          </Row>
+        </Card.Header>
+
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th className="text-center" style={{ width: '50px', whiteSpace: 'nowrap' }}>
+                  <Form.Check
+                    type="checkbox"
+                    id="select-all"
+                    className="d-inline-block mb-0"
+                    checked={
+                      paginatedRecords.length > 0 &&
+                      paginatedRecords.every((r) => selectedIds.includes(r.id))
+                    }
+                    onChange={handleSelectAll}
+                    aria-label="Select all certificates"
+                  />
+                </th>
+                <th className="text-center" style={{ width: '70px', whiteSpace: 'nowrap' }}>
+                  Sl No.
+                </th>
+                <th className="text-center" style={{ width: '150px', whiteSpace: 'nowrap' }}>
+                  Admission No.
+                </th>
+                <th className="text-center" style={{ width: '240px', whiteSpace: 'nowrap' }}>
+                  Name
+                </th>
+                <th className="text-center" style={{ width: '140px', whiteSpace: 'nowrap' }}>
+                  Phone
+                </th>
+                <th className="text-center" style={{ width: '220px', whiteSpace: 'nowrap' }}>
+                  Email
+                </th>
+                <th className="text-center" style={{ width: '90px', whiteSpace: 'nowrap' }}>
+                  Gender
+                </th>
+                <th className="text-center" style={{ width: '75px', whiteSpace: 'nowrap' }}>
+                  Class
+                </th>
+                <th className="text-center" style={{ width: '75px', whiteSpace: 'nowrap' }}>
+                  Section
+                </th>
+                <th className="text-center" style={{ width: '80px', whiteSpace: 'nowrap' }}>
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={10} className="text-center py-5 text-muted">
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                    Loading student certificates...
+                  </td>
+                </tr>
+              ) : paginatedRecords.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="text-center py-4">
+                    <NoData
+                      title="No Certificates Found"
+                      message="No student certificates found."
+                      imageHeight={80}
+                      py={2}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                paginatedRecords.map((cert, idx) => {
+                  const globalIdx = (currentPage - 1) * pageSize + idx;
+                  const isSelected = selectedIds.includes(cert.id);
+                  const fullName =
+                    `${cert.first_name || ''} ${cert.last_name || ''}`.trim() || '-';
+                  const admissionNo = cert.admission_number || cert.admission_no || '-';
+                  const phone = cert.primary_contact_number || cert.phone || '-';
+                  const email = cert.email_address || cert.email || '-';
+                  const gender =
+                    cert.gender === '1' ||
+                    cert.gender === 1 ||
+                    String(cert.gender).toLowerCase() === 'male'
+                      ? 'Male'
+                      : cert.gender === '2' ||
+                        cert.gender === 2 ||
+                        String(cert.gender).toLowerCase() === 'female'
+                      ? 'Female'
+                      : cert.gender || '-';
+                  const rollNo =
+                    cert.roll_number !== undefined && cert.roll_number !== null
+                      ? String(cert.roll_number)
+                      : '-';
+                  const clsName = cert.class_name || '-';
+                  const secName = cert.section_name || '-';
+
+                  return (
+                    <tr key={cert.id || idx}>
+                      <td className="text-center">
+                        <Form.Check
+                          type="checkbox"
+                          className="d-inline-block mb-0"
+                          data-id={cert.student_id || cert.id}
+                          checked={isSelected}
+                          onChange={() => handleSelectRow(cert.id)}
+                          aria-label={`Select ${fullName}`}
+                        />
+                      </td>
+                      <td className="text-center text-dark" style={{ whiteSpace: 'nowrap' }}>
+                        {globalIdx + 1}
+                      </td>
+                      <td
+                        className="text-center text-dark fw-medium"
+                        style={{ whiteSpace: 'nowrap' }}
+                      >
+                        {admissionNo}
+                      </td>
+                      <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
+                        <div className="d-flex align-items-center justify-content-center">
+                          <Avatar
+                            src={cert.picture}
+                            name={fullName}
+                            size={36}
+                            className="me-2"
+                          />
+                          <div className="text-start">
+                            <p className="text-dark fw-semibold mb-0">{fullName}</p>
+                            <span className="text-muted small">Roll No : {rollNo}</span>
                           </div>
-                        </th>
-                        <th className="text-center text-dark fw-semibold" style={{ width: '70px', whiteSpace: 'nowrap' }}>
-                          Sl No.
-                        </th>
-                        <th className="text-center text-dark fw-semibold" style={{ width: '150px', whiteSpace: 'nowrap' }}>
-                          Admission No.
-                        </th>
-                        <th className="text-center text-dark fw-semibold" style={{ width: '240px', whiteSpace: 'nowrap' }}>
-                          Name
-                        </th>
-                        <th className="text-center text-dark fw-semibold" style={{ width: '140px', whiteSpace: 'nowrap' }}>
-                          Phone
-                        </th>
-                        <th className="text-center text-dark fw-semibold" style={{ width: '220px', whiteSpace: 'nowrap' }}>
-                          Email
-                        </th>
-                        <th className="text-center text-dark fw-semibold" style={{ width: '90px', whiteSpace: 'nowrap' }}>
-                          Gender
-                        </th>
-                        <th className="text-center text-dark fw-semibold" style={{ width: '75px', whiteSpace: 'nowrap' }}>
-                          Class
-                        </th>
-                        <th className="text-center text-dark fw-semibold" style={{ width: '75px', whiteSpace: 'nowrap' }}>
-                          Section
-                        </th>
-                        <th className="text-center text-dark fw-semibold" style={{ width: '80px', whiteSpace: 'nowrap' }}>
-                          Action
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {loading ? (
-                        <tr>
-                          <td colSpan="10" className="text-center py-5">
-                            <div className="spinner-border spinner-border-sm text-primary me-2"></div>
-                            Loading student certificates...
-                          </td>
-                        </tr>
-                      ) : paginatedRecords.length === 0 ? (
-                        <tr>
-                          <td colSpan="10" className="text-center py-4">
-                            <NoData title="No Certificates Found" message="No student certificates found." imageHeight={80} py={2} />
-                          </td>
-                        </tr>
-                      ) : (
-                        paginatedRecords.map((cert, idx) => {
-                          const globalIdx = (currentPage - 1) * pageSize + idx;
-                          const isOdd = idx % 2 === 0;
-                          const isSelected = selectedIds.includes(cert.id);
-                          const isDropdownOpen = activeDropdownId === cert.id;
-                          const isLastRow = idx >= paginatedRecords.length - 2 || paginatedRecords.length <= 2;
-                          const fullName =
-                            `${cert.first_name || ''} ${cert.last_name || ''}`.trim() || '-';
-                          const admissionNo = cert.admission_number || cert.admission_no || '-';
-                          const phone = cert.primary_contact_number || cert.phone || '-';
-                          const email = cert.email_address || cert.email || '-';
-                          const gender =
-                            cert.gender === '1' || cert.gender === 1 || String(cert.gender).toLowerCase() === 'male'
-                              ? 'Male'
-                              : cert.gender === '2' || cert.gender === 2 || String(cert.gender).toLowerCase() === 'female'
-                              ? 'Female'
-                              : cert.gender || '-';
-                          const rollNo =
-                            cert.roll_number !== undefined && cert.roll_number !== null
-                              ? String(cert.roll_number)
-                              : '-';
-                          const clsName = cert.class_name || '-';
-                          const secName = cert.section_name || '-';
+                        </div>
+                      </td>
+                      <td className="text-center text-dark" style={{ whiteSpace: 'nowrap' }}>
+                        {phone}
+                      </td>
+                      <td className="text-center text-dark" style={{ whiteSpace: 'nowrap' }}>
+                        {email}
+                      </td>
+                      <td className="text-center text-dark" style={{ whiteSpace: 'nowrap' }}>
+                        {gender}
+                      </td>
+                      <td className="text-center text-dark" style={{ whiteSpace: 'nowrap' }}>
+                        {clsName}
+                      </td>
+                      <td className="text-center text-dark" style={{ whiteSpace: 'nowrap' }}>
+                        {secName}
+                      </td>
+                      <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
+                        <TableActionMenu
+                          items={[
+                            {
+                              label: 'View/Save',
+                              icon: 'ti ti-file-text text-primary',
+                              onClick: () => handleOpenPdfViewer(cert),
+                            },
+                            {
+                              label: 'Delete',
+                              icon: 'ti ti-trash-x',
+                              variant: 'danger',
+                              onClick: () =>
+                                setDeleteModal({
+                                  show: true,
+                                  id: cert.id,
+                                  name: fullName,
+                                }),
+                            },
+                          ]}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </Table>
+        </Card.Body>
 
-                          return (
-                            <tr key={cert.id || idx} className={isOdd ? 'odd' : 'even'}>
-                              <td className="text-center">
-                                <div className="form-check form-check-md d-flex justify-content-center">
-                                  <input
-                                    className="form-check-input td-check"
-                                    type="checkbox"
-                                    data-id={cert.student_id || cert.id}
-                                    checked={isSelected}
-                                    onChange={() => handleSelectRow(cert.id)}
-                                  />
-                                </div>
-                              </td>
-                              <td className="text-center text-dark" style={{ whiteSpace: 'nowrap' }}>{globalIdx + 1}</td>
-                              <td className="text-center text-dark fw-medium" style={{ whiteSpace: 'nowrap' }}>{admissionNo}</td>
-                              <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
-                                <div className="d-flex align-items-center justify-content-center">
-                                  <span className="avatar avatar-md me-2">
-                                    <img
-                                      src={resolveImageUrl(cert.picture, defaultAvatar)}
-                                      className="img-fluid rounded-circle"
-                                      alt={fullName}
-                                      onError={(e) => {
-                                        e.target.onerror = null;
-                                        e.target.src = defaultAvatar;
-                                      }}
-                                    />
-                                  </span>
-                                  <div className="text-start">
-                                    <p className="text-dark fw-semibold mb-0">{fullName}</p>
-                                    <span className="text-muted fs-12">Roll No : {rollNo}</span>
-                                  </div>
-                                </div>
-                              </td>
-                              <td className="text-center text-dark" style={{ whiteSpace: 'nowrap' }}>{phone}</td>
-                              <td className="text-center text-dark" style={{ whiteSpace: 'nowrap' }}>{email}</td>
-                              <td className="text-center text-dark" style={{ whiteSpace: 'nowrap' }}>{gender}</td>
-                              <td className="text-center text-dark" style={{ whiteSpace: 'nowrap' }}>{clsName}</td>
-                              <td className="text-center text-dark" style={{ whiteSpace: 'nowrap' }}>{secName}</td>
-                              <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
-                                <TableActionMenu
-                                  items={[
-                                    {
-                                      label: 'View/Save',
-                                      icon: 'ti ti-file-text text-primary',
-                                      onClick: () => handleOpenPdfViewer(cert),
-                                    },
-                                    {
-                                      label: 'Delete',
-                                      icon: 'ti ti-trash-x',
-                                      variant: 'danger',
-                                      onClick: () =>
-                                        setDeleteModal({
-                                          show: true,
-                                          id: cert.id,
-                                          name: fullName,
-                                        }),
-                                    },
-                                  ]}
-                                />
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Pagination */}
-              <div className="row px-3 mt-3 align-items-center">
-                <div className="col-sm-12 col-md-5">
-                  <div className="dataTables_info text-muted small">
-                    Showing{' '}
-                    {filteredCertificates.length > 0 ? (currentPage - 1) * pageSize + 1 : 0} to{' '}
-                    {Math.min(currentPage * pageSize, filteredCertificates.length)} of{' '}
-                    {filteredCertificates.length} entries
-                  </div>
-                </div>
-                <div className="col-sm-12 col-md-7">
-                  <div
-                    className="dataTables_paginate paging_simple_numbers d-flex justify-content-md-end"
-                    id="DataTables_Table_0_paginate"
-                  >
-                    <ul className="pagination pagination-sm mb-0">
-                      <li
-                        className={`paginate_button page-item previous ${
-                          currentPage === 1 ? 'disabled' : ''
-                        }`}
-                      >
-                        <button
-                          className="page-link"
-                          onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                          disabled={currentPage === 1}
-                        >
-                          Prev
-                        </button>
-                      </li>
-                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                        <li
-                          key={page}
-                          className={`paginate_button page-item ${
-                            currentPage === page ? 'active' : ''
-                          }`}
-                        >
-                          <button
-                            className="page-link"
-                            onClick={() => setCurrentPage(page)}
-                          >
-                            {page}
-                          </button>
-                        </li>
-                      ))}
-                      <li
-                        className={`paginate_button page-item next ${
-                          currentPage === totalPages || totalPages === 0
-                            ? 'disabled'
-                            : ''
-                        }`}
-                      >
-                        <button
-                          className="page-link"
-                          onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                          disabled={currentPage === totalPages || totalPages === 0}
-                        >
-                          Next
-                        </button>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+        <TablePaginationFooter
+          page={currentPage}
+          limit={pageSize}
+          total={filteredCertificates.length}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          onLimitChange={(newLimit) => {
+            setPageSize(newLimit);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={[10, 25, 50, 100]}
+          itemLabel="certificates"
+          loading={loading}
+        />
+      </Card>
 
       {/* Delete Confirmation Modal */}
-      {deleteModal.show && (
-        <div
-          className="modal fade show"
-          style={{ display: 'block', backgroundColor: 'rgba(0,0,0,0.5)' }}
-          tabIndex="-1"
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content shadow-lg border-0">
-              <div className="modal-body text-center p-4">
-                <span
-                  className="delete-icon d-inline-flex align-items-center justify-content-center bg-danger-transparent text-danger rounded-circle mb-3"
-                  style={{ width: '60px', height: '60px', fontSize: '28px' }}
-                >
-                  <i className="ti ti-trash-x"></i>
-                </span>
-                <h4 className="fw-semibold mb-2">Delete Certificate</h4>
-                <p className="text-muted mb-4 fs-14">
-                  Are you sure you want to delete certificate for{' '}
-                  <strong>"{deleteModal.name}"</strong>? This action cannot be undone.
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light px-4"
-                    onClick={() => setDeleteModal({ show: false, id: null, name: '' })}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger px-4"
-                    onClick={handleDeleteConfirm}
-                  >
-                    Yes, Delete
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        show={deleteModal.show}
+        onHide={() => setDeleteModal({ show: false, id: null, name: '' })}
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h5" className="fw-bold">
+            Delete Certificate
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="text-center p-4">
+          <span
+            className="d-inline-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded-circle mb-3"
+            style={{ width: '60px', height: '60px', fontSize: '28px' }}
+          >
+            <i className="ti ti-trash-x"></i>
+          </span>
+          <p className="text-muted mb-0">
+            Are you sure you want to delete certificate for{' '}
+            <strong>&quot;{deleteModal.name}&quot;</strong>? This action cannot be undone.
+          </p>
+        </Modal.Body>
+        <Modal.Footer className="justify-content-center">
+          <Button
+            type="button"
+            variant="outline-secondary"
+            onClick={() => setDeleteModal({ show: false, id: null, name: '' })}
+          >
+            Cancel
+          </Button>
+          <Button type="button" variant="danger" onClick={handleDeleteConfirm}>
+            Yes, Delete
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

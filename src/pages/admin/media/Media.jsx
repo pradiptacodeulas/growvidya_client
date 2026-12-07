@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { Alert, Badge, Button, Card, Col, ProgressBar, Row, Spinner, Table } from 'react-bootstrap';
 import { useSubscription } from '../../../context/SubscriptionContext';
 
 const formatDateShort = (val) => {
@@ -55,15 +56,15 @@ const Media = () => {
   );
 
   const progressVariant =
-    usagePercent >= 90 ? 'bg-danger' : usagePercent >= 75 ? 'bg-warning' : 'bg-primary';
+    usagePercent >= 90 ? 'danger' : usagePercent >= 75 ? 'warning' : 'primary';
 
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4 gap-2">
-        <div className="my-auto mb-2 mb-md-0">
-          <h3 className="page-title mb-1 text-dark fw-bold">Cloud Storage &amp; Media Usage</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-4 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Cloud Storage &amp; Media Usage</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -73,250 +74,278 @@ const Media = () => {
               </li>
             </ol>
           </nav>
-        </div>
+        </Col>
 
-        <div className="d-flex align-items-center gap-2 flex-wrap">
-          <button
+        <Col xs="auto" className="d-flex align-items-center gap-2 flex-wrap">
+          <Button
             type="button"
-            className="btn btn-light border text-dark d-inline-flex align-items-center"
+            variant="outline-primary"
+            className="d-inline-flex align-items-center"
             onClick={() => refreshSubscription && refreshSubscription()}
             disabled={loading}
           >
-            <i className="ti ti-refresh me-2"></i>
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-2" />
+            ) : (
+              <i className="ti ti-refresh me-2"></i>
+            )}
             <span>Refresh</span>
-          </button>
-          <Link
+          </Button>
+          <Button
+            as={Link}
             to="/admin/subscription?tab=addons"
-            className="btn btn-primary d-inline-flex align-items-center fw-semibold"
+            variant="primary"
+            className="d-inline-flex align-items-center fw-semibold"
           >
             <i className="ti ti-cloud-plus me-2"></i>
             <span>Expand Cloud Storage</span>
-          </Link>
-        </div>
-      </div>
+          </Button>
+        </Col>
+      </Row>
 
       {/* KPI Row */}
-      <div className="row g-3 mb-4">
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card border-0 shadow-sm flex-fill">
-            <div className="card-body">
+      <Row className="g-3 mb-4">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="border-0 shadow-sm flex-fill">
+            <Card.Body>
               <div className="d-flex align-items-center justify-content-between mb-2">
-                <span className="text-muted fs-12 fw-semibold text-uppercase">Total Allocated</span>
-                <span className="avatar avatar-sm bg-primary-subtle text-primary rounded">
+                <span className="text-muted small fw-semibold text-uppercase">Total Allocated</span>
+                <span
+                  className="d-inline-flex align-items-center justify-content-center bg-primary-subtle text-primary rounded"
+                  style={{ width: '32px', height: '32px' }}
+                >
                   <i className="ti ti-cloud"></i>
                 </span>
               </div>
               <h4 className="fw-bold text-dark mb-1">{loading && !storageQuota ? '...' : allowedFormatted}</h4>
-              <p className="text-muted fs-12 mb-0">
+              <p className="text-muted small mb-0">
                 {baseStorageGb} GB Plan {addonStorageGb > 0 ? `+ ${addonStorageGb} GB Add-ons` : 'Included'}
               </p>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card border-0 shadow-sm flex-fill">
-            <div className="card-body">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="border-0 shadow-sm flex-fill">
+            <Card.Body>
               <div className="d-flex align-items-center justify-content-between mb-2">
-                <span className="text-muted fs-12 fw-semibold text-uppercase">Storage Used</span>
-                <span className="avatar avatar-sm bg-info-subtle text-info rounded">
+                <span className="text-muted small fw-semibold text-uppercase">Storage Used</span>
+                <span
+                  className="d-inline-flex align-items-center justify-content-center bg-info-subtle text-info rounded"
+                  style={{ width: '32px', height: '32px' }}
+                >
                   <i className="ti ti-database"></i>
                 </span>
               </div>
               <h4 className="fw-bold text-dark mb-1">{loading && !storageQuota ? '...' : usedFormatted}</h4>
-              <p className="text-muted fs-12 mb-0">
+              <p className="text-muted small mb-0">
                 {usagePercent}% utilized across {totalFilesCount.toLocaleString('en-IN')} files
               </p>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card border-0 shadow-sm flex-fill">
-            <div className="card-body">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="border-0 shadow-sm flex-fill">
+            <Card.Body>
               <div className="d-flex align-items-center justify-content-between mb-2">
-                <span className="text-muted fs-12 fw-semibold text-uppercase">Available Space</span>
-                <span className="avatar avatar-sm bg-success-subtle text-success rounded">
+                <span className="text-muted small fw-semibold text-uppercase">Available Space</span>
+                <span
+                  className="d-inline-flex align-items-center justify-content-center bg-success-subtle text-success rounded"
+                  style={{ width: '32px', height: '32px' }}
+                >
                   <i className="ti ti-circle-check"></i>
                 </span>
               </div>
               <h4 className="fw-bold text-dark mb-1">{loading && !storageQuota ? '...' : remainingFormatted}</h4>
-              <p className="text-muted fs-12 mb-0">
+              <p className="text-muted small mb-0">
                 {usagePercent >= 100 ? 'Storage limit reached' : 'Ready for school uploads'}
               </p>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card border-0 shadow-sm flex-fill">
-            <div className="card-body">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="border-0 shadow-sm flex-fill">
+            <Card.Body>
               <div className="d-flex align-items-center justify-content-between mb-2">
-                <span className="text-muted fs-12 fw-semibold text-uppercase">Storage Add-ons</span>
-                <span className="avatar avatar-sm bg-warning-subtle text-warning rounded">
+                <span className="text-muted small fw-semibold text-uppercase">Storage Add-ons</span>
+                <span
+                  className="d-inline-flex align-items-center justify-content-center bg-warning-subtle text-warning rounded"
+                  style={{ width: '32px', height: '32px' }}
+                >
                   <i className="ti ti-packages"></i>
                 </span>
               </div>
               <h4 className="fw-bold text-dark mb-1">{activeAddons.length}</h4>
-              <p className="text-muted fs-12 mb-0">
+              <p className="text-muted small mb-0">
                 {activeAddons.length > 0 ? `+${addonStorageGb} GB active expansion` : 'No active storage add-ons'}
               </p>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
       {/* Quota Progress Bar */}
-      <div className="card border-0 shadow-sm mb-4">
-        <div className="card-body p-4">
+      <Card className="border-0 shadow-sm mb-4">
+        <Card.Body className="p-4">
           <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
             <div>
               <h6 className="fw-bold text-dark mb-0">
                 Institutional Cloud Storage Meter ({subscription?.plan_name || 'Current Plan'})
               </h6>
-              <span className="text-muted fs-12">
+              <span className="text-muted small">
                 {storageQuota?.usedMBFormatted || usedFormatted} used out of {allowedFormatted}
               </span>
             </div>
-            <span
-              className={`badge rounded-pill px-3 py-1 fs-12 ${
+            <Badge
+              pill
+              bg={
                 usagePercent >= 90
-                  ? 'bg-danger-subtle text-danger'
+                  ? 'danger-subtle'
                   : usagePercent >= 75
-                  ? 'bg-warning-subtle text-warning-emphasis'
-                  : 'bg-success-subtle text-success'
+                  ? 'warning-subtle'
+                  : 'success-subtle'
+              }
+              text={
+                usagePercent >= 90
+                  ? 'danger-emphasis'
+                  : usagePercent >= 75
+                  ? 'warning-emphasis'
+                  : 'success-emphasis'
+              }
+              className={`border px-3 py-2 ${
+                usagePercent >= 90
+                  ? 'border-danger-subtle'
+                  : usagePercent >= 75
+                  ? 'border-warning-subtle'
+                  : 'border-success-subtle'
               }`}
             >
               {usagePercent}% Used
-            </span>
+            </Badge>
           </div>
 
-          <div className="progress" style={{ height: '10px' }}>
-            <div
-              className={`progress-bar ${progressVariant}`}
-              role="progressbar"
-              style={{ width: `${Math.min(100, Math.max(0, usagePercent))}%` }}
-              aria-valuenow={usagePercent}
-              aria-valuemin="0"
-              aria-valuemax="100"
-            />
-          </div>
+          <ProgressBar
+            now={Math.min(100, Math.max(0, usagePercent))}
+            variant={progressVariant}
+            style={{ height: '10px' }}
+          />
 
           {usagePercent >= 85 && (
-            <div className="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 mb-0 py-2 px-3 fs-13">
+            <Alert
+              variant="warning"
+              className="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 mb-0 py-2 px-3 small"
+            >
               <span>
                 <i className="ti ti-alert-circle me-2"></i>
                 Your institution is approaching its cloud storage limit. New document and study material uploads are blocked at 100%.
               </span>
-              <Link to="/admin/subscription?tab=addons" className="btn btn-sm btn-warning fw-semibold">
+              <Button as={Link} to="/admin/subscription?tab=addons" size="sm" variant="warning" className="fw-semibold">
                 Buy Storage Pack
-              </Link>
-            </div>
+              </Button>
+            </Alert>
           )}
-        </div>
-      </div>
+        </Card.Body>
+      </Card>
 
-      <div className="row g-4">
+      <Row className="g-4">
         {/* Category Breakdown */}
-        <div className="col-lg-7 d-flex">
-          <div className="card border-0 shadow-sm flex-fill">
-            <div className="card-header bg-white border-bottom py-3">
+        <Col lg={7} className="d-flex">
+          <Card className="border-0 shadow-sm flex-fill">
+            <Card.Header className="bg-white border-bottom py-3">
               <h6 className="fw-bold text-dark mb-0">
                 <i className="ti ti-folders text-primary me-2"></i>
                 Media &amp; Document Category Breakdown
               </h6>
-            </div>
-            <div className="card-body p-0">
+            </Card.Header>
+            <Card.Body className="p-0">
               {categories.length === 0 ? (
-                <div className="py-5 text-center text-muted fs-13">
-                  <i className="ti ti-photo-off fs-36 d-block mb-2 opacity-50"></i>
+                <div className="py-5 text-center text-muted small">
+                  <i className="ti ti-photo-off fs-1 d-block mb-2 opacity-50"></i>
                   No uploaded media or document files recorded yet.
                 </div>
               ) : (
-                <div className="table-responsive">
-                  <table className="table table-hover align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="fs-11 text-uppercase text-muted">
-                        <th className="ps-4">Category</th>
-                        <th className="text-end">Files</th>
-                        <th className="text-end pe-4">Size</th>
+                <Table striped bordered hover responsive className="align-middle mb-0">
+                  <thead className="table-light">
+                    <tr className="small text-uppercase text-muted">
+                      <th className="ps-4">Category</th>
+                      <th className="text-end">Files</th>
+                      <th className="text-end pe-4">Size</th>
+                    </tr>
+                  </thead>
+                  <tbody className="small">
+                    {categories.map((cat) => (
+                      <tr key={cat.category}>
+                        <td className="ps-4 fw-semibold text-dark">{cat.label || cat.category}</td>
+                        <td className="text-end text-muted">
+                          {Number(cat.fileCount || 0).toLocaleString('en-IN')}
+                        </td>
+                        <td className="text-end pe-4 fw-bold text-dark">
+                          {cat.formatted || cat.mbFormatted || '0 B'}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="fs-13">
-                      {categories.map((cat) => (
-                        <tr key={cat.category}>
-                          <td className="ps-4 fw-semibold text-dark">{cat.label || cat.category}</td>
-                          <td className="text-end text-muted">
-                            {Number(cat.fileCount || 0).toLocaleString('en-IN')}
-                          </td>
-                          <td className="text-end pe-4 fw-bold text-dark">
-                            {cat.formatted || cat.mbFormatted || '0 B'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </Table>
               )}
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
         {/* Campus Storage & Active Add-on Packs */}
-        <div className="col-lg-5 d-flex flex-column gap-4">
+        <Col lg={5} className="d-flex flex-column gap-4">
           {branchesUsage.length > 0 && (
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white border-bottom py-3">
+            <Card className="border-0 shadow-sm">
+              <Card.Header className="bg-white border-bottom py-3">
                 <h6 className="fw-bold text-dark mb-0">
                   <i className="ti ti-building-community text-primary me-2"></i>
                   Storage by Campus
                 </h6>
-              </div>
-              <div className="card-body p-0">
-                <div className="table-responsive">
-                  <table className="table table-hover align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="fs-11 text-uppercase text-muted">
-                        <th className="ps-4">Campus</th>
-                        <th className="text-end">Docs / LMS</th>
-                        <th className="text-end pe-4">Used</th>
+              </Card.Header>
+              <Card.Body className="p-0">
+                <Table striped bordered hover responsive className="align-middle mb-0">
+                  <thead className="table-light">
+                    <tr className="small text-uppercase text-muted">
+                      <th className="ps-4">Campus</th>
+                      <th className="text-end">Docs / LMS</th>
+                      <th className="text-end pe-4">Used</th>
+                    </tr>
+                  </thead>
+                  <tbody className="small">
+                    {branchesUsage.map((b) => (
+                      <tr key={b.branch_id}>
+                        <td className="ps-4">
+                          <div className="fw-semibold text-dark">{b.branch_name}</div>
+                          <span className="text-muted small">{b.branch_code}</span>
+                        </td>
+                        <td className="text-end text-muted small">
+                          {(Number(b.documents_count) || 0) + (Number(b.materials_count) || 0)}
+                        </td>
+                        <td className="text-end pe-4 fw-bold text-dark">
+                          {b.formatted || b.mbFormatted || '0 B'}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="fs-13">
-                      {branchesUsage.map((b) => (
-                        <tr key={b.branch_id}>
-                          <td className="ps-4">
-                            <div className="fw-semibold text-dark">{b.branch_name}</div>
-                            <span className="text-muted fs-11">{b.branch_code}</span>
-                          </td>
-                          <td className="text-end text-muted fs-12">
-                            {(Number(b.documents_count) || 0) + (Number(b.materials_count) || 0)}
-                          </td>
-                          <td className="text-end pe-4 fw-bold text-dark">
-                            {b.formatted || b.mbFormatted || '0 B'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
+                    ))}
+                  </tbody>
+                </Table>
+              </Card.Body>
+            </Card>
           )}
 
-          <div className="card border-0 shadow-sm flex-fill">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+          <Card className="border-0 shadow-sm flex-fill">
+            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
               <h6 className="fw-bold text-dark mb-0">
                 <i className="ti ti-server-bolt text-primary me-2"></i>
                 Active Storage Expansion Packs
               </h6>
-              <Link to="/admin/subscription?tab=addons" className="fs-12 fw-semibold text-primary">
+              <Link to="/admin/subscription?tab=addons" className="small fw-semibold text-primary text-decoration-none">
                 + Add Pack
               </Link>
-            </div>
-            <div className="card-body p-3">
+            </Card.Header>
+            <Card.Body className="p-3">
               {activeAddons.length === 0 ? (
-                <div className="text-center py-4 text-muted fs-13">
+                <div className="text-center py-4 text-muted small">
                   Running on {baseStorageGb} GB included plan storage.
                 </div>
               ) : (
@@ -324,26 +353,26 @@ const Media = () => {
                   {activeAddons.map((ad) => (
                     <div
                       key={ad.order_id || ad.order_no}
-                      className="p-2 px-3 rounded border bg-light d-flex align-items-center justify-content-between fs-13"
+                      className="p-2 px-3 rounded border bg-light d-flex align-items-center justify-content-between small"
                     >
                       <div>
                         <div className="fw-bold text-dark">{ad.plan_name}</div>
-                        <div className="text-muted fs-11">
+                        <div className="text-muted small">
                           {ad.order_no ? `${ad.order_no} • ` : ''}
                           Valid till {formatDateShort(ad.end_date)}
                         </div>
                       </div>
-                      <span className="badge bg-primary-subtle text-primary fw-bold">
+                      <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle fw-bold">
                         +{ad.capacity_gb} GB
-                      </span>
+                      </Badge>
                     </div>
                   ))}
                 </div>
               )}
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
     </div>
   );
 };

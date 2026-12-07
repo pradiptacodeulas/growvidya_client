@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Modal } from 'react-bootstrap';
+import { Badge, Button, Card, Col, Dropdown, Form, InputGroup, Modal, Row, Spinner, Table } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import {
   getSalaryDatesApi,
@@ -9,6 +9,7 @@ import {
   deleteSalaryDateApi,
 } from '../../../api/adminMiscSetting.api';
 import TableActionMenu from '../../../components/common/TableActionMenu';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import NoData from '../../../components/common/NoData';
 
 const SalaryDate = () => {
@@ -18,13 +19,6 @@ const SalaryDate = () => {
   const [limit, setLimit] = useState(10);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
-
-  // Export dropdown state
-  const [exportDropdownOpen, setExportDropdownOpen] = useState(false);
-  const exportRef = useRef(null);
-
-  // Action dropdown open ID
-  const [activeDropdownId, setActiveDropdownId] = useState(null);
 
   // Add / Edit Modal
   const [showModal, setShowModal] = useState(false);
@@ -36,20 +30,6 @@ const SalaryDate = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
-
-  // Close dropdowns on outside click
-  useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (!e.target.closest('.action-dropdown-container')) {
-        setActiveDropdownId(null);
-      }
-      if (exportRef.current && !exportRef.current.contains(e.target)) {
-        setExportDropdownOpen(false);
-      }
-    };
-    document.addEventListener('click', handleOutsideClick);
-    return () => document.removeEventListener('click', handleOutsideClick);
-  }, []);
 
   const [activeSalaryDate, setActiveSalaryDate] = useState(null);
 
@@ -93,7 +73,6 @@ const SalaryDate = () => {
 
   // Open Edit Modal
   const handleOpenEdit = (item) => {
-    setActiveDropdownId(null);
     setEditItem(item);
     setFormData({
       salary_date: item.salary_date || '',
@@ -132,7 +111,6 @@ const SalaryDate = () => {
 
   // Delete Action
   const confirmDelete = (item) => {
-    setActiveDropdownId(null);
     setDeleteTarget(item);
     setShowDeleteModal(true);
   };
@@ -176,7 +154,6 @@ const SalaryDate = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    setExportDropdownOpen(false);
   };
 
   const totalPages = Math.ceil(total / limit) || 1;
@@ -184,10 +161,10 @@ const SalaryDate = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1 text-dark fw-bold">Salary Date Settings</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Salary Date Settings</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -198,342 +175,262 @@ const SalaryDate = () => {
               </li>
             </ol>
           </nav>
-        </div>
+        </Col>
 
         {/* Top Right Actions */}
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap">
-          {/* Refresh */}
-          <div className="pe-1 mb-2">
-            <button
-              type="button"
-              className="btn btn-outline-light bg-white btn-icon me-1 shadow-sm border"
-              title="Refresh"
-              onClick={fetchSalaryDates}
-            >
-              <i className="ti ti-refresh text-dark"></i>
-            </button>
-          </div>
-
-          {/* Export Dropdown */}
-          <div className="dropdown me-2 mb-2 position-relative" ref={exportRef}>
-            <button
-              type="button"
-              className="dropdown-toggle btn btn-light fw-medium d-inline-flex align-items-center border shadow-sm"
-              onClick={() => setExportDropdownOpen(!exportDropdownOpen)}
-            >
-              <i className="ti ti-file-export me-2"></i>Export
-            </button>
-            {exportDropdownOpen && (
-              <ul
-                className="dropdown-menu dropdown-menu-end p-2 show shadow-lg border"
-                style={{ position: 'absolute', right: 0, zIndex: 1060, minWidth: '160px' }}
-              >
-                <li>
-                  <button
-                    type="button"
-                    className="dropdown-item rounded-1 d-flex align-items-center py-2"
-                    onClick={handleExportExcel}
-                  >
-                    <i className="ti ti-file-type-xls me-2 text-success fs-16"></i>Export as Excel
-                  </button>
-                </li>
-              </ul>
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline-primary"
+            title="Refresh"
+            onClick={fetchSalaryDates}
+            disabled={loading}
+          >
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-1" />
+            ) : (
+              <i className="ti ti-refresh me-1"></i>
             )}
-          </div>
+            Refresh
+          </Button>
 
-          {/* + Add Button */}
-          <div className="mb-2">
-            <button
-              type="button"
-              className="btn btn-primary d-flex align-items-center shadow-sm"
-              onClick={handleOpenAdd}
-            >
-              <i className="ti ti-square-rounded-plus me-2 fs-16"></i>Add
-            </button>
-          </div>
-        </div>
-      </div>
+          <Dropdown align="end">
+            <Dropdown.Toggle variant="light" className="border fw-medium d-inline-flex align-items-center" id="salary-date-export-dropdown">
+              <i className="ti ti-file-export me-2"></i>Export
+            </Dropdown.Toggle>
+            <Dropdown.Menu className="p-2 shadow-sm">
+              <Dropdown.Item className="rounded-1 d-flex align-items-center py-2" onClick={handleExportExcel}>
+                <i className="ti ti-file-type-xls me-2 text-success fs-5"></i>Export as Excel
+              </Dropdown.Item>
+            </Dropdown.Menu>
+          </Dropdown>
+
+          <Button
+            type="button"
+            variant="primary"
+            className="d-flex align-items-center"
+            onClick={handleOpenAdd}
+          >
+            <i className="ti ti-square-rounded-plus me-2"></i>Add
+          </Button>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
       {/* Salary Date Card */}
-      <div className="card shadow-sm border-0">
-        <div className="card-header d-flex align-items-center justify-content-between flex-wrap pb-2">
-          <div>
-            <h4 className="mb-1 text-dark fw-bold fs-16">Salary Date Configuration</h4>
-            <small className="text-muted">
-              The active salary payment date configured here is automatically used by the system when managing salary payments.
-            </small>
-          </div>
-          {activeSalaryDate && (
-            <div className="d-flex align-items-center gap-2 mt-2 mt-sm-0">
-              <span className="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
-                <i className="ti ti-calendar-check me-1"></i>
-                Active Payment Date: <strong>{activeSalaryDate.configured_salary_date}</strong> (Day {activeSalaryDate.salary_day} of month)
-              </span>
-              <Link to="/admin/payroll/salary" className="btn btn-sm btn-outline-primary">
-                <i className="ti ti-receipt-rupee me-1"></i>Manage Salary Payments
-              </Link>
-            </div>
-          )}
-        </div>
+      <Card className="shadow-sm border-0">
+        <Card.Header className="bg-white py-3">
+          <Row className="align-items-center justify-content-between g-2">
+            <Col md={7}>
+              <Card.Title as="h5" className="mb-1 fw-bold">
+                Salary Date Configuration
+              </Card.Title>
+              <small className="text-muted">
+                The active salary payment date configured here is automatically used by the system when managing salary payments.
+              </small>
+            </Col>
+            <Col md={5} className="d-flex flex-wrap align-items-center justify-content-md-end gap-2">
+              {activeSalaryDate && (
+                <>
+                  <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle px-3 py-2">
+                    <i className="ti ti-calendar-check me-1"></i>
+                    Active Payment Date: <strong>{activeSalaryDate.configured_salary_date}</strong> (Day {activeSalaryDate.salary_day} of month)
+                  </Badge>
+                  <Button as={Link} to="/admin/payroll/salary" size="sm" variant="outline-primary">
+                    <i className="ti ti-receipt-rupee me-1"></i>Manage Salary Payments
+                  </Button>
+                </>
+              )}
+            </Col>
+          </Row>
+          <Row className="mt-3 justify-content-end">
+            <Col sm={6} md={4}>
+              <InputGroup size="sm">
+                <InputGroup.Text>
+                  <i className="ti ti-search"></i>
+                </InputGroup.Text>
+                <Form.Control
+                  type="search"
+                  placeholder="Search salary dates..."
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </InputGroup>
+            </Col>
+          </Row>
+        </Card.Header>
 
-        <div className="card-body p-0 py-3">
-          <div className="custom-datatable-filter table-responsive px-3" style={{ minHeight: '260px' }}>
-            <div id="DataTables_Table_0_wrapper" className="dataTables_wrapper dt-bootstrap5 no-footer">
-              {/* Filter Row: Rows Per Page & Search */}
-              <div className="row mb-3 align-items-center g-2">
-                <div className="col-sm-12 col-md-6">
-                  <div className="dataTables_length" id="DataTables_Table_0_length">
-                    <label className="d-flex align-items-center gap-1 fs-13 text-muted">
-                      Row Per Page
-                      <select
-                        name="DataTables_Table_0_length"
-                        className="form-select form-select-sm d-inline-block w-auto ms-1 me-1"
-                        value={limit}
-                        onChange={(e) => {
-                          setLimit(Number(e.target.value));
-                          setPage(1);
-                        }}
-                      >
-                        <option value="10">10</option>
-                        <option value="25">25</option>
-                        <option value="50">50</option>
-                        <option value="100">100</option>
-                      </select>
-                      Entries
-                    </label>
-                  </div>
-                </div>
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th className="text-center" style={{ width: '15%' }}>
+                  Sl No.
+                </th>
+                <th className="text-center" style={{ width: '45%' }}>
+                  Date
+                </th>
+                <th className="text-center" style={{ width: '20%' }}>
+                  Status
+                </th>
+                <th className="text-center" style={{ width: '20%' }}>
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan="4" className="text-center py-4 text-muted">
+                    <Spinner animation="border" size="sm" className="me-2" />
+                    Loading salary dates...
+                  </td>
+                </tr>
+              ) : salaryDates.length === 0 ? (
+                <tr>
+                  <td colSpan="4" className="text-center py-4">
+                    <NoData
+                      title="No Salary Dates Found"
+                      message="No salary date records found."
+                      imageHeight={100}
+                      py={2}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                salaryDates.map((item, idx) => {
+                  const isActive = Number(item.status) === 1 || item.status === '1' || item.status === true;
 
-                <div className="col-sm-12 col-md-6 text-md-end">
-                  <div id="DataTables_Table_0_filter" className="dataTables_filter">
-                    <label className="d-inline-flex align-items-center gap-1 w-100 justify-content-md-end">
-                      <input
-                        type="search"
-                        className="form-control form-control-sm"
-                        placeholder="Search"
-                        value={search}
-                        onChange={(e) => {
-                          setSearch(e.target.value);
-                          setPage(1);
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              {/* Table with flexible widths */}
-              <div className="row dt-row">
-                <div className="col-sm-12">
-                  <table
-                    className="table datatable dataTable no-footer table-striped w-100 mb-0"
-                    id="DataTables_Table_0"
-                    style={{ width: '100%' }}
-                  >
-                    <thead className="thead-light">
-                      <tr>
-                        <th className="text-center" style={{ width: '15%' }}>
-                          Sl No.
-                        </th>
-                        <th className="text-center" style={{ width: '45%' }}>
-                          Date
-                        </th>
-                        <th className="text-center" style={{ width: '20%' }}>
-                          Status
-                        </th>
-                        <th className="text-center" style={{ width: '20%' }}>
-                          Action
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {loading ? (
-                        <tr>
-                          <td colSpan="4" className="text-center py-4 text-muted">
-                            <span className="spinner-border spinner-border-sm me-2"></span>
-                            Loading salary dates...
-                          </td>
-                        </tr>
-                      ) : salaryDates.length === 0 ? (
-                        <tr>
-                          <td colSpan="4" className="text-center py-4">
-                            <NoData
-                              title="No Salary Dates Found"
-                              message="No salary date records found."
-                              imageHeight={100}
-                              py={2}
-                            />
-                          </td>
-                        </tr>
-                      ) : (
-                        salaryDates.map((item, idx) => {
-                          const isLastRow = idx >= salaryDates.length - 2 || salaryDates.length <= 2;
-                          const isDropdownOpen = activeDropdownId === item.id;
-                          const isActive = Number(item.status) === 1 || item.status === '1' || item.status === true;
-
-                          return (
-                            <tr key={item.id} className={idx % 2 === 0 ? 'odd' : 'even'}>
-                              <td className="text-center">{(page - 1) * limit + idx + 1}</td>
-                              <td className="text-center fw-medium text-dark">{item.salary_date}</td>
-                              <td className="text-center">
-                                <span className={isActive ? 'badge-soft-success' : 'badge-soft-danger'}>
-                                  <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} fs-12 me-1`}></i>
-                                  {isActive ? 'Active' : 'Inactive'}
-                                </span>
-                              </td>
-                              <td className="text-center">
-                                <TableActionMenu
-                                  items={[
-                                    {
-                                      label: 'Edit',
-                                      icon: 'ti ti-edit-circle text-primary',
-                                      onClick: () => handleOpenEdit(item),
-                                    },
-                                    {
-                                      label: 'Delete',
-                                      icon: 'ti ti-trash-x',
-                                      variant: 'danger',
-                                      onClick: () => confirmDelete(item),
-                                    },
-                                  ]}
-                                />
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Pagination Info & Controls */}
-              <div className="row align-items-center mt-3 g-2">
-                <div className="col-sm-12 col-md-5">
-                  <div className="dataTables_info fs-12 text-muted" role="status" aria-live="polite">
-                    Showing {total === 0 ? 0 : (page - 1) * limit + 1} to{' '}
-                    {Math.min(page * limit, total)} of {total} entries
-                  </div>
-                </div>
-
-                <div className="col-sm-12 col-md-7">
-                  <div
-                    className="dataTables_paginate paging_simple_numbers d-flex justify-content-md-end"
-                    id="DataTables_Table_0_paginate"
-                  >
-                    <ul className="pagination pagination-sm mb-0">
-                      <li className={`paginate_button page-item previous ${page <= 1 ? 'disabled' : ''}`}>
-                        <button
-                          type="button"
-                          className="page-link"
-                          onClick={() => page > 1 && setPage(page - 1)}
-                          disabled={page <= 1}
+                  return (
+                    <tr key={item.id}>
+                      <td className="text-center">{(page - 1) * limit + idx + 1}</td>
+                      <td className="text-center fw-medium text-dark">{item.salary_date}</td>
+                      <td className="text-center">
+                        <Badge
+                          bg={isActive ? 'success-subtle' : 'danger-subtle'}
+                          text={isActive ? 'success-emphasis' : 'danger-emphasis'}
+                          className={`border ${isActive ? 'border-success-subtle' : 'border-danger-subtle'}`}
                         >
-                          Prev
-                        </button>
-                      </li>
-                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                        <li key={p} className={`paginate_button page-item ${p === page ? 'active' : ''}`}>
-                          <button type="button" className="page-link" onClick={() => setPage(p)}>
-                            {p}
-                          </button>
-                        </li>
-                      ))}
-                      <li
-                        className={`paginate_button page-item next ${
-                          page >= totalPages ? 'disabled' : ''
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          className="page-link"
-                          onClick={() => page < totalPages && setPage(page + 1)}
-                          disabled={page >= totalPages}
-                        >
-                          Next
-                        </button>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+                          <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} me-1`}></i>
+                          {isActive ? 'Active' : 'Inactive'}
+                        </Badge>
+                      </td>
+                      <td className="text-center">
+                        <TableActionMenu
+                          items={[
+                            {
+                              label: 'Edit',
+                              icon: 'ti ti-edit-circle text-primary',
+                              onClick: () => handleOpenEdit(item),
+                            },
+                            {
+                              label: 'Delete',
+                              icon: 'ti ti-trash-x',
+                              variant: 'danger',
+                              onClick: () => confirmDelete(item),
+                            },
+                          ]}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </Table>
+        </Card.Body>
+
+        <TablePaginationFooter
+          page={page}
+          limit={limit}
+          total={total}
+          totalPages={totalPages}
+          onPageChange={(nextPage) => setPage(nextPage)}
+          onLimitChange={(nextLimit) => {
+            setLimit(nextLimit);
+            setPage(1);
+          }}
+          itemLabel="entries"
+          loading={loading}
+        />
+      </Card>
       {/* /Salary Date Card */}
 
       {/* ==================== ADD / EDIT MODAL ==================== */}
       <Modal show={showModal} onHide={() => setShowModal(false)} centered>
-        <form onSubmit={handleSave}>
+        <Form onSubmit={handleSave}>
           <Modal.Header closeButton>
-            <Modal.Title className="fs-16 fw-bold text-dark">
+            <Modal.Title as="h5" className="fw-bold text-dark">
               {editItem ? 'Edit Salary Date' : 'Add Salary Date'}
             </Modal.Title>
           </Modal.Header>
           <Modal.Body>
-            <div className="mb-3">
-              <label className="form-label text-dark fw-medium fs-13">
+            <Form.Group className="mb-3" controlId="salaryDateInput">
+              <Form.Label className="text-dark fw-medium small">
                 Salary Date <span className="text-danger">*</span>
-              </label>
-              <input
+              </Form.Label>
+              <Form.Control
                 type="date"
-                className="form-control"
                 value={formData.salary_date}
                 onChange={(e) => setFormData({ ...formData, salary_date: e.target.value })}
                 required
               />
-            </div>
-            <div className="mb-3">
-              <label className="form-label text-dark fw-medium fs-13">Status</label>
-              <select
-                className="form-select"
+            </Form.Group>
+            <Form.Group className="mb-3" controlId="salaryDateStatus">
+              <Form.Label className="text-dark fw-medium small">Status</Form.Label>
+              <Form.Select
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: Number(e.target.value) })}
               >
                 <option value={1}>Active</option>
                 <option value={2}>Inactive</option>
-              </select>
-            </div>
+              </Form.Select>
+            </Form.Group>
           </Modal.Body>
           <Modal.Footer>
-            <button type="button" className="btn btn-light btn-sm" onClick={() => setShowModal(false)}>
+            <Button type="button" variant="outline-secondary" size="sm" onClick={() => setShowModal(false)}>
               Cancel
-            </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={submitting}>
+            </Button>
+            <Button type="submit" variant="primary" size="sm" disabled={submitting}>
               {submitting ? 'Saving...' : editItem ? 'Save Changes' : 'Add Salary Date'}
-            </button>
+            </Button>
           </Modal.Footer>
-        </form>
+        </Form>
       </Modal>
 
       {/* ==================== DELETE CONFIRMATION MODAL ==================== */}
       <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)} centered size="sm">
         <Modal.Body className="text-center py-4">
-          <i className="ti ti-alert-triangle text-danger fs-48 d-block mb-3"></i>
+          <i className="ti ti-alert-triangle text-danger fs-1 d-block mb-3"></i>
           <h5 className="text-dark fw-bold mb-2">Delete Confirmation</h5>
-          <p className="text-muted fs-13 mb-4">
+          <p className="text-muted small mb-4">
             Are you sure you want to delete salary date{' '}
             <strong className="text-dark">{deleteTarget?.salary_date}</strong>? This action cannot be undone.
           </p>
           <div className="d-flex justify-content-center gap-2">
-            <button
+            <Button
               type="button"
-              className="btn btn-light btn-sm px-3"
+              variant="outline-secondary"
+              size="sm"
+              className="px-3"
               onClick={() => setShowDeleteModal(false)}
               disabled={deleting}
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="btn btn-danger btn-sm px-3"
+              variant="danger"
+              size="sm"
+              className="px-3"
               onClick={handleExecuteDelete}
               disabled={deleting}
             >
               {deleting ? 'Deleting...' : 'Delete'}
-            </button>
+            </Button>
           </div>
         </Modal.Body>
       </Modal>

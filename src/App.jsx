@@ -4,7 +4,6 @@ import { Provider, useDispatch } from 'react-redux';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import './styles/custom-toast.css';
-import './styles/datatable.css';
 
 import { store } from './store/store';
 import { checkAdminAuth } from './store/slices/authSlice';
@@ -14,6 +13,7 @@ import { checkStudentAuth } from './store/slices/studentAuthSlice';
 import { SubscriptionProvider } from './context/SubscriptionContext';
 import LoadingScreen from './components/common/LoadingScreen';
 import GlobalConfirmModal from './components/common/GlobalConfirmModal';
+import RouteErrorBoundary from './components/common/RouteErrorBoundary';
 
 import { publicRoutes } from './routes/public.routes';
 import { adminRoutes } from './routes/admin.routes';
@@ -92,8 +92,9 @@ function AppContent() {
     <Router>
       <ScrollToTop />
       <SubscriptionProvider>
-        <Suspense fallback={<LoadingScreen />}>
-          <Routes>
+        <RouteErrorBoundary>
+          <Suspense fallback={<LoadingScreen />}>
+            <Routes>
             {publicRoutes}
             {adminRoutes}
             {teacherRoutes}
@@ -104,8 +105,9 @@ function AppContent() {
             {/* 404 Not Found Page */}
             <Route path="/404" element={<NotFound />} />
             <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Suspense>
+            </Routes>
+          </Suspense>
+        </RouteErrorBoundary>
 
         <GlobalConfirmModal />
 

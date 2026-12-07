@@ -1,7 +1,23 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { toast } from 'react-toastify';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Modal,
+  Row,
+  Spinner,
+  Tab,
+  Table,
+  Tabs,
+} from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   getAdminFullProfileApi,
   requestAdminProfileOtpApi,
@@ -763,10 +779,92 @@ const EditAdminProfile = () => {
     await saveProfilePayload(otpValue);
   };
 
+  const genderOptions = useMemo(
+    () => (genders || []).map((g) => ({ value: String(g.id), label: g.gender || g.name || '' })),
+    [genders]
+  );
+
+  const bloodGroupOptions = useMemo(
+    () =>
+      (bloodGroups || []).map((bg) => ({
+        value: String(bg.id),
+        label: bg.blood_group || bg.name || '',
+      })),
+    [bloodGroups]
+  );
+
+  const countryOptions = useMemo(
+    () =>
+      (countries || []).map((c) => ({
+        value: String(c.id),
+        label: c.name || c.country_name || '',
+      })),
+    [countries]
+  );
+
+  const stateOptions = useMemo(
+    () =>
+      (states || []).map((s) => ({
+        value: String(s.id),
+        label: s.name || s.state || '',
+      })),
+    [states]
+  );
+
+  const cityOptions = useMemo(
+    () => (cities || []).map((c) => ({ value: String(c.id), label: c.name || '' })),
+    [cities]
+  );
+
+  const routeOptions = useMemo(
+    () =>
+      (routes || []).map((r) => ({
+        value: String(r.id),
+        label: r.transport_route || r.route_name || r.name || '',
+      })),
+    [routes]
+  );
+
+  const vehicleOptions = useMemo(
+    () =>
+      (vehicles || []).map((v) => ({
+        value: String(v.id),
+        label: v.vehicle_number || v.name || '',
+      })),
+    [vehicles]
+  );
+
+  const hostelOptions = useMemo(
+    () =>
+      (hostels || []).map((h) => ({
+        value: String(h.id),
+        label: h.hostel_name || h.name || '',
+      })),
+    [hostels]
+  );
+
+  const roomOptions = useMemo(
+    () =>
+      (rooms || []).map((rm) => ({
+        value: String(rm.id),
+        label: rm.room_number || rm.room_no || rm.name || '',
+      })),
+    [rooms]
+  );
+
+  const docTypeOptions = useMemo(
+    () =>
+      (documentTypes || []).map((dt) => ({
+        value: String(dt.id),
+        label: dt.document_type_name || dt.name || '',
+      })),
+    [documentTypes]
+  );
+
   if (loading) {
     return (
-      <div className="content content-two py-5 text-center">
-        <div className="spinner-border text-primary" role="status"></div>
+      <div className="content py-5 text-center">
+        <Spinner animation="border" variant="primary" />
         <p className="mt-2 text-muted">Loading profile details...</p>
       </div>
     );
@@ -777,10 +875,10 @@ const EditAdminProfile = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Edit Profile</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Edit Profile</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -793,24 +891,26 @@ const EditAdminProfile = () => {
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap">
-          <Link
+        </Col>
+        <Col xs="auto" className="d-flex align-items-center flex-wrap">
+          <Button
+            as={Link}
             to="/admin/profile"
-            className="btn btn-outline-light bg-white d-flex align-items-center mb-2 text-dark border"
+            variant="outline-secondary"
+            className="d-flex align-items-center"
           >
             <i className="ti ti-arrow-left me-1"></i>Back to Profile
-          </Link>
-        </div>
-      </div>
+          </Button>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
-      <form onSubmit={handleFormSubmit}>
-        <div className="row">
+      <Form onSubmit={handleFormSubmit}>
+        <Row>
           {/* Left Column: Profile Photo & Summary */}
-          <div className="col-xxl-3 col-xl-4 mb-4">
-            <div className="card border-white shadow-sm">
-              <div className="card-body text-center p-4">
+          <Col xxl={3} xl={4} className="mb-4">
+            <Card className="border-0 shadow-sm">
+              <Card.Body className="text-center p-4">
                 <div className="d-inline-block position-relative mb-3">
                   {picturePreview ? (
                     <img
@@ -837,9 +937,9 @@ const EditAdminProfile = () => {
                 </div>
 
                 <h5 className="mb-1 fw-bold text-dark">{fullName}</h5>
-                <span className="badge bg-primary-transparent text-primary fw-semibold mb-3">
+                <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle fw-semibold mb-3">
                   {personalInfo.role_name}
-                </span>
+                </Badge>
 
                 <div className="d-flex justify-content-center gap-2 mt-2">
                   <input
@@ -849,526 +949,571 @@ const EditAdminProfile = () => {
                     accept="image/jpeg,image/png,image/webp,image/svg+xml"
                     className="d-none"
                   />
-                  <button
+                  <Button
                     type="button"
+                    size="sm"
+                    variant="primary"
                     onClick={() => fileInputRef.current?.click()}
-                    className="btn btn-sm btn-primary"
                   >
                     <i className="ti ti-upload me-1"></i>Change Photo
-                  </button>
+                  </Button>
                   {(picturePreview || personalInfo.picture) && (
-                    <button
+                    <Button
                       type="button"
+                      size="sm"
+                      variant="outline-danger"
                       onClick={handleRemovePicture}
-                      className="btn btn-sm btn-outline-danger"
                     >
                       <i className="ti ti-trash"></i>
-                    </button>
+                    </Button>
                   )}
                 </div>
-                <p className="text-muted fs-11 mt-2 mb-0">
+                <p className="text-muted small mt-2 mb-0">
                   Allowed JPG, PNG or WEBP. Max size of 4MB.
                 </p>
-              </div>
-            </div>
-          </div>
+              </Card.Body>
+            </Card>
+          </Col>
 
           {/* Right Column: Tabs & Form Inputs */}
-          <div className="col-xxl-9 col-xl-8 mb-4">
-            <ul className="nav nav-tabs nav-tabs-bottom mb-3 flex-wrap" role="tablist">
-              <li className="nav-item">
-                <button
-                  type="button"
-                  className={`nav-link fw-semibold ${activeTab === 'personal' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('personal')}
-                >
-                  <i className="ti ti-user-edit me-1.5"></i>Personal Information
-                </button>
-              </li>
-              <li className="nav-item">
-                <button
-                  type="button"
-                  className={`nav-link fw-semibold ${activeTab === 'bank' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('bank')}
-                >
-                  <i className="ti ti-building-bank me-1.5"></i>Bank Account
-                </button>
-              </li>
-              <li className="nav-item">
-                <button
-                  type="button"
-                  className={`nav-link fw-semibold ${activeTab === 'transport' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('transport')}
-                >
-                  <i className="ti ti-bus me-1.5"></i>Transport Information
-                </button>
-              </li>
-              <li className="nav-item">
-                <button
-                  type="button"
-                  className={`nav-link fw-semibold ${activeTab === 'hostel' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('hostel')}
-                >
-                  <i className="ti ti-building-community me-1.5"></i>Hostel Information
-                </button>
-              </li>
-              <li className="nav-item">
-                <button
-                  type="button"
-                  className={`nav-link fw-semibold ${activeTab === 'documents' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('documents')}
-                >
-                  <i className="ti ti-files me-1.5"></i>Documents ({documents.length})
-                </button>
-              </li>
-              <li className="nav-item">
-                <button
-                  type="button"
-                  className={`nav-link fw-semibold ${activeTab === 'security' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('security')}
-                >
-                  <i className="ti ti-lock me-1.5"></i>Change Password
-                </button>
-              </li>
-            </ul>
+          <Col xxl={9} xl={8} className="mb-4">
+            <Tabs
+              id="edit-admin-profile-tabs"
+              activeKey={activeTab}
+              onSelect={(k) => k && setActiveTab(k)}
+              className="mb-3"
+            >
+              {/* Tab 1: Personal Information */}
+              <Tab
+                eventKey="personal"
+                title={
+                  <span>
+                    <i className="ti ti-user-edit me-2"></i>Personal Information
+                  </span>
+                }
+              >
+                <Card className="border-0 shadow-sm mb-4">
+                  <Card.Header className="bg-white border-bottom py-3">
+                    <Card.Title as="h5" className="mb-0 fw-bold text-dark">
+                      <i className="ti ti-id-badge-2 text-primary me-2"></i>Personal Information
+                    </Card.Title>
+                  </Card.Header>
+                  <Card.Body>
+                    <Row className="g-3">
+                      <Col md={6}>
+                        <Form.Group controlId="editProfileFirstName">
+                          <Form.Label className="fw-medium">
+                            First Name <span className="text-danger">*</span>
+                          </Form.Label>
+                          <Form.Control
+                            type="text"
+                            name="first_name"
+                            value={personalInfo.first_name}
+                            onChange={handlePersonalChange}
+                            isInvalid={Boolean(errors.first_name)}
+                            placeholder="Enter first name"
+                          />
+                          <Form.Control.Feedback type="invalid">
+                            {errors.first_name}
+                          </Form.Control.Feedback>
+                        </Form.Group>
+                      </Col>
 
-            {/* Tab 1: Personal Information */}
-            {activeTab === 'personal' && (
-              <div className="card border-white shadow-sm mb-4">
-                <div className="card-header bg-white border-bottom py-3">
-                  <h5 className="card-title mb-0 fw-bold fs-16 text-dark">
-                    <i className="ti ti-id-badge-2 text-primary me-2"></i>Personal Information
-                  </h5>
-                </div>
-                <div className="card-body">
-                  <div className="row g-3">
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">
-                        First Name <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        name="first_name"
-                        value={personalInfo.first_name}
-                        onChange={handlePersonalChange}
-                        className={`form-control ${errors.first_name ? 'is-invalid' : ''}`}
-                        placeholder="Enter first name"
-                      />
-                      {errors.first_name && (
-                        <div className="invalid-feedback">{errors.first_name}</div>
-                      )}
-                    </div>
+                      <Col md={6}>
+                        <Form.Group controlId="editProfileLastName">
+                          <Form.Label className="fw-medium">
+                            Last Name <span className="text-danger">*</span>
+                          </Form.Label>
+                          <Form.Control
+                            type="text"
+                            name="last_name"
+                            value={personalInfo.last_name}
+                            onChange={handlePersonalChange}
+                            isInvalid={Boolean(errors.last_name)}
+                            placeholder="Enter last name"
+                          />
+                          <Form.Control.Feedback type="invalid">
+                            {errors.last_name}
+                          </Form.Control.Feedback>
+                        </Form.Group>
+                      </Col>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">
-                        Last Name <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        name="last_name"
-                        value={personalInfo.last_name}
-                        onChange={handlePersonalChange}
-                        className={`form-control ${errors.last_name ? 'is-invalid' : ''}`}
-                        placeholder="Enter last name"
-                      />
-                      {errors.last_name && (
-                        <div className="invalid-feedback">{errors.last_name}</div>
-                      )}
-                    </div>
+                      <Col md={6}>
+                        <Form.Group controlId="editProfileEmail">
+                          <Form.Label className="fw-medium">
+                            Email Address <span className="text-danger">*</span>
+                          </Form.Label>
+                          <Form.Control
+                            type="email"
+                            name="email"
+                            value={personalInfo.email}
+                            onChange={handlePersonalChange}
+                            onBlur={handleEmailBlur}
+                            isInvalid={Boolean(errors.email)}
+                            placeholder="Enter email address"
+                          />
+                          <Form.Control.Feedback type="invalid">
+                            {errors.email}
+                          </Form.Control.Feedback>
+                        </Form.Group>
+                      </Col>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">
-                        Email Address <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="email"
-                        name="email"
-                        value={personalInfo.email}
-                        onChange={handlePersonalChange}
-                        onBlur={handleEmailBlur}
-                        className={`form-control ${errors.email ? 'is-invalid' : ''}`}
-                        placeholder="Enter email address"
-                      />
-                      {errors.email && <div className="invalid-feedback">{errors.email}</div>}
-                    </div>
+                      <Col md={6}>
+                        <Form.Group controlId="editProfilePhone">
+                          <Form.Label className="fw-medium">Mobile Phone</Form.Label>
+                          <Form.Control
+                            type="text"
+                            name="phone"
+                            value={personalInfo.phone}
+                            onChange={handlePersonalChange}
+                            onBlur={handlePhoneBlur}
+                            isInvalid={Boolean(errors.phone)}
+                            placeholder="Enter mobile number"
+                          />
+                          <Form.Control.Feedback type="invalid">
+                            {errors.phone}
+                          </Form.Control.Feedback>
+                        </Form.Group>
+                      </Col>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">Mobile Phone</label>
-                      <input
-                        type="text"
-                        name="phone"
-                        value={personalInfo.phone}
-                        onChange={handlePersonalChange}
-                        onBlur={handlePhoneBlur}
-                        className={`form-control ${errors.phone ? 'is-invalid' : ''}`}
-                        placeholder="Enter mobile number"
-                      />
-                      {errors.phone && <div className="invalid-feedback">{errors.phone}</div>}
-                    </div>
+                      <Col md={6}>
+                        <Form.Group controlId="editProfileGender">
+                          <Form.Label className="fw-medium">
+                            Gender <span className="text-danger">*</span>
+                          </Form.Label>
+                          <AppSelect
+                            inputId="editProfileGender"
+                            options={genderOptions}
+                            value={
+                              genderOptions.find((o) => String(o.value) === String(personalInfo.gender)) ||
+                              null
+                            }
+                            placeholder="Select Gender"
+                            isInvalid={Boolean(errors.gender)}
+                            onChange={(opt) =>
+                              handlePersonalChange({
+                                target: { name: 'gender', value: opt ? String(opt.value) : '' },
+                              })
+                            }
+                          />
+                          {errors.gender && (
+                            <div className="invalid-feedback d-block">{errors.gender}</div>
+                          )}
+                        </Form.Group>
+                      </Col>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">
-                        Gender <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        name="gender"
-                        value={personalInfo.gender}
-                        onChange={handlePersonalChange}
-                        className={`form-select ${errors.gender ? 'is-invalid' : ''}`}
-                      >
-                        <option value="">Select Gender</option>
-                        {genders.map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {g.gender || g.name}
-                          </option>
-                        ))}
-                      </select>
-                      {errors.gender && <div className="invalid-feedback">{errors.gender}</div>}
-                    </div>
+                      <Col md={6}>
+                        <Form.Group controlId="editProfileBloodGroup">
+                          <Form.Label className="fw-medium">Blood Group</Form.Label>
+                          <AppSelect
+                            inputId="editProfileBloodGroup"
+                            options={bloodGroupOptions}
+                            value={
+                              bloodGroupOptions.find(
+                                (o) => String(o.value) === String(personalInfo.blood_group)
+                              ) || null
+                            }
+                            placeholder="Select Blood Group"
+                            onChange={(opt) =>
+                              handlePersonalChange({
+                                target: { name: 'blood_group', value: opt ? String(opt.value) : '' },
+                              })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">Blood Group</label>
-                      <select
-                        name="blood_group"
-                        value={personalInfo.blood_group}
-                        onChange={handlePersonalChange}
-                        className="form-select"
-                      >
-                        <option value="">Select Blood Group</option>
-                        {bloodGroups.map((bg) => (
-                          <option key={bg.id} value={bg.id}>
-                            {bg.blood_group || bg.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                      <Col md={4}>
+                        <Form.Group controlId="editProfileCountry">
+                          <Form.Label className="fw-medium">Country</Form.Label>
+                          <AppSelect
+                            inputId="editProfileCountry"
+                            options={countryOptions}
+                            value={
+                              countryOptions.find(
+                                (o) => String(o.value) === String(personalInfo.country_id)
+                              ) || null
+                            }
+                            placeholder="Select Country"
+                            onChange={(opt) =>
+                              handleCountryChange({
+                                target: { value: opt ? String(opt.value) : '' },
+                              })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
 
-                    <div className="col-md-4">
-                      <label className="form-label fw-medium">Country</label>
-                      <select
-                        name="country_id"
-                        value={personalInfo.country_id}
-                        onChange={handleCountryChange}
-                        className="form-select"
-                      >
-                        <option value="">Select Country</option>
-                        {countries.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name || c.country_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                      <Col md={4}>
+                        <Form.Group controlId="editProfileState">
+                          <Form.Label className="fw-medium">State / Province</Form.Label>
+                          <AppSelect
+                            inputId="editProfileState"
+                            options={stateOptions}
+                            value={
+                              stateOptions.find(
+                                (o) => String(o.value) === String(personalInfo.state_id)
+                              ) || null
+                            }
+                            placeholder="Select State"
+                            isLoading={loadingStates}
+                            isDisabled={!personalInfo.country_id || loadingStates}
+                            onChange={(opt) =>
+                              handleStateChange({
+                                target: { value: opt ? String(opt.value) : '' },
+                              })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
 
-                    <div className="col-md-4">
-                      <label className="form-label fw-medium">State / Province</label>
-                      <select
-                        name="state_id"
-                        value={personalInfo.state_id}
-                        onChange={handleStateChange}
-                        className="form-select"
-                        disabled={!personalInfo.country_id || loadingStates}
-                      >
-                        <option value="">
-                          {loadingStates ? 'Loading States...' : 'Select State'}
-                        </option>
-                        {states.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name || s.state}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                      <Col md={4}>
+                        <Form.Group controlId="editProfileCity">
+                          <Form.Label className="fw-medium">City</Form.Label>
+                          <AppSelect
+                            inputId="editProfileCity"
+                            options={cityOptions}
+                            value={
+                              cityOptions.find((o) => String(o.value) === String(personalInfo.city)) ||
+                              null
+                            }
+                            placeholder="Select City"
+                            isLoading={loadingCities}
+                            isDisabled={!personalInfo.state_id || loadingCities}
+                            onChange={(opt) =>
+                              handlePersonalChange({
+                                target: { name: 'city', value: opt ? String(opt.value) : '' },
+                              })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
 
-                    <div className="col-md-4">
-                      <label className="form-label fw-medium">City</label>
-                      <select
-                        name="city"
-                        value={personalInfo.city}
-                        onChange={handlePersonalChange}
-                        className="form-select"
-                        disabled={!personalInfo.state_id || loadingCities}
-                      >
-                        <option value="">
-                          {loadingCities ? 'Loading Cities...' : 'Select City'}
-                        </option>
-                        {cities.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                      <Col md={6}>
+                        <Form.Group controlId="editProfileRole">
+                          <Form.Label className="fw-medium">Role</Form.Label>
+                          <Form.Control
+                            type="text"
+                            value={personalInfo.role_name}
+                            className="bg-light"
+                            disabled
+                          />
+                        </Form.Group>
+                      </Col>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">Role</label>
-                      <input
-                        type="text"
-                        value={personalInfo.role_name}
-                        className="form-control bg-light"
-                        disabled
-                      />
-                    </div>
+                      <Col md={6}>
+                        <Form.Group controlId="editProfileBranch">
+                          <Form.Label className="fw-medium">Campus / Branch</Form.Label>
+                          <Form.Control
+                            type="text"
+                            value={personalInfo.branch_name}
+                            className="bg-light"
+                            disabled
+                          />
+                        </Form.Group>
+                      </Col>
+                    </Row>
+                  </Card.Body>
+                </Card>
+              </Tab>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">Campus / Branch</label>
-                      <input
-                        type="text"
-                        value={personalInfo.branch_name}
-                        className="form-control bg-light"
-                        disabled
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+              {/* Tab 2: Bank Account */}
+              <Tab
+                eventKey="bank"
+                title={
+                  <span>
+                    <i className="ti ti-building-bank me-2"></i>Bank Account
+                  </span>
+                }
+              >
+                <Card className="border-0 shadow-sm mb-4">
+                  <Card.Header className="bg-white border-bottom py-3">
+                    <Card.Title as="h5" className="mb-0 fw-bold text-dark">
+                      <i className="ti ti-building-bank text-primary me-2"></i>Bank Account Details
+                    </Card.Title>
+                  </Card.Header>
+                  <Card.Body>
+                    <Row className="g-3">
+                      <Col md={6}>
+                        <Form.Group controlId="editProfileAccountName">
+                          <Form.Label className="fw-medium">Account Holder Name</Form.Label>
+                          <Form.Control
+                            type="text"
+                            name="account_name"
+                            value={bankInfo.account_name}
+                            onChange={handleBankChange}
+                            placeholder="Enter account holder name"
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col md={6}>
+                        <Form.Group controlId="editProfileAccountNumber">
+                          <Form.Label className="fw-medium">Account Number</Form.Label>
+                          <Form.Control
+                            type="text"
+                            name="account_number"
+                            value={bankInfo.account_number}
+                            onChange={handleBankChange}
+                            placeholder="Enter account number"
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col md={4}>
+                        <Form.Group controlId="editProfileBankName">
+                          <Form.Label className="fw-medium">Bank Name</Form.Label>
+                          <Form.Control
+                            type="text"
+                            name="bank_name"
+                            value={bankInfo.bank_name}
+                            onChange={handleBankChange}
+                            placeholder="Enter bank name"
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col md={4}>
+                        <Form.Group controlId="editProfileIfsc">
+                          <Form.Label className="fw-medium">IFSC Code</Form.Label>
+                          <Form.Control
+                            type="text"
+                            name="ifsc_code"
+                            value={bankInfo.ifsc_code}
+                            onChange={handleBankChange}
+                            placeholder="Enter IFSC code"
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col md={4}>
+                        <Form.Group controlId="editProfileBankBranch">
+                          <Form.Label className="fw-medium">Branch Name</Form.Label>
+                          <Form.Control
+                            type="text"
+                            name="branch_name"
+                            value={bankInfo.branch_name}
+                            onChange={handleBankChange}
+                            placeholder="Enter bank branch name"
+                          />
+                        </Form.Group>
+                      </Col>
+                    </Row>
+                  </Card.Body>
+                </Card>
+              </Tab>
 
-            {/* Tab 2: Bank Account */}
-            {activeTab === 'bank' && (
-              <div className="card border-white shadow-sm mb-4">
-                <div className="card-header bg-white border-bottom py-3">
-                  <h5 className="card-title mb-0 fw-bold fs-16 text-dark">
-                    <i className="ti ti-building-bank text-primary me-2"></i>Bank Account Details
-                  </h5>
-                </div>
-                <div className="card-body">
-                  <div className="row g-3">
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">Account Holder Name</label>
-                      <input
-                        type="text"
-                        name="account_name"
-                        value={bankInfo.account_name}
-                        onChange={handleBankChange}
-                        className="form-control"
-                        placeholder="Enter account holder name"
-                      />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">Account Number</label>
-                      <input
-                        type="text"
-                        name="account_number"
-                        value={bankInfo.account_number}
-                        onChange={handleBankChange}
-                        className="form-control"
-                        placeholder="Enter account number"
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label fw-medium">Bank Name</label>
-                      <input
-                        type="text"
-                        name="bank_name"
-                        value={bankInfo.bank_name}
-                        onChange={handleBankChange}
-                        className="form-control"
-                        placeholder="Enter bank name"
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label fw-medium">IFSC Code</label>
-                      <input
-                        type="text"
-                        name="ifsc_code"
-                        value={bankInfo.ifsc_code}
-                        onChange={handleBankChange}
-                        className="form-control"
-                        placeholder="Enter IFSC code"
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label fw-medium">Branch Name</label>
-                      <input
-                        type="text"
-                        name="branch_name"
-                        value={bankInfo.branch_name}
-                        onChange={handleBankChange}
-                        className="form-control"
-                        placeholder="Enter bank branch name"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+              {/* Tab 3: Transport Information */}
+              <Tab
+                eventKey="transport"
+                title={
+                  <span>
+                    <i className="ti ti-bus me-2"></i>Transport Information
+                  </span>
+                }
+              >
+                <Card className="border-0 shadow-sm mb-4">
+                  <Card.Header className="bg-white border-bottom py-3">
+                    <Card.Title as="h5" className="mb-0 fw-bold text-dark">
+                      <i className="ti ti-bus text-primary me-2"></i>Transport Information
+                    </Card.Title>
+                  </Card.Header>
+                  <Card.Body>
+                    <Row className="g-3">
+                      <Col md={6}>
+                        <Form.Group controlId="editProfileRoute">
+                          <Form.Label className="fw-medium">Route</Form.Label>
+                          <AppSelect
+                            inputId="editProfileRoute"
+                            options={routeOptions}
+                            value={
+                              routeOptions.find((o) => String(o.value) === String(transportInfo.route)) ||
+                              null
+                            }
+                            placeholder="Select Route"
+                            onChange={(opt) =>
+                              handleTransportChange({
+                                target: { name: 'route', value: opt ? String(opt.value) : '' },
+                              })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
 
-            {/* Tab 3: Transport Information */}
-            {activeTab === 'transport' && (
-              <div className="card border-white shadow-sm mb-4">
-                <div className="card-header bg-white border-bottom py-3">
-                  <h5 className="card-title mb-0 fw-bold fs-16 text-dark">
-                    <i className="ti ti-bus text-primary me-2"></i>Transport Information
-                  </h5>
-                </div>
-                <div className="card-body">
-                  <div className="row g-3">
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">Route</label>
-                      <select
-                        name="route"
-                        value={transportInfo.route}
-                        onChange={handleTransportChange}
-                        className="form-select"
-                      >
-                        <option value="">Select Route</option>
-                        {routes.map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {r.transport_route || r.route_name || r.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                      <Col md={6}>
+                        <Form.Group controlId="editProfileVehicle">
+                          <Form.Label className="fw-medium">Vehicle Number</Form.Label>
+                          <AppSelect
+                            inputId="editProfileVehicle"
+                            options={vehicleOptions}
+                            value={
+                              vehicleOptions.find(
+                                (o) => String(o.value) === String(transportInfo.vehicle_number)
+                              ) || null
+                            }
+                            placeholder="Select Vehicle"
+                            onChange={(opt) =>
+                              handleTransportChange({
+                                target: {
+                                  name: 'vehicle_number',
+                                  value: opt ? String(opt.value) : '',
+                                },
+                              })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">Vehicle Number</label>
-                      <select
-                        name="vehicle_number"
-                        value={transportInfo.vehicle_number}
-                        onChange={handleTransportChange}
-                        className="form-select"
-                      >
-                        <option value="">Select Vehicle</option>
-                        {vehicles.map((v) => (
-                          <option key={v.id} value={v.id}>
-                            {v.vehicle_number || v.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                      <Col md={6}>
+                        <Form.Group controlId="editProfilePickup">
+                          <Form.Label className="fw-medium">Pickup Point</Form.Label>
+                          <Form.Control
+                            type="text"
+                            name="pickup_point"
+                            value={transportInfo.pickup_point}
+                            onChange={handleTransportChange}
+                            placeholder="Enter pickup point"
+                          />
+                        </Form.Group>
+                      </Col>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">Pickup Point</label>
-                      <input
-                        type="text"
-                        name="pickup_point"
-                        value={transportInfo.pickup_point}
-                        onChange={handleTransportChange}
-                        className="form-control"
-                        placeholder="Enter pickup point"
-                      />
-                    </div>
+                      <Col md={6}>
+                        <Form.Group controlId="editProfileDrop">
+                          <Form.Label className="fw-medium">Drop Point</Form.Label>
+                          <Form.Control
+                            type="text"
+                            name="drop_point"
+                            value={transportInfo.drop_point}
+                            onChange={handleTransportChange}
+                            placeholder="Enter drop point"
+                          />
+                        </Form.Group>
+                      </Col>
+                    </Row>
+                  </Card.Body>
+                </Card>
+              </Tab>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">Drop Point</label>
-                      <input
-                        type="text"
-                        name="drop_point"
-                        value={transportInfo.drop_point}
-                        onChange={handleTransportChange}
-                        className="form-control"
-                        placeholder="Enter drop point"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+              {/* Tab 4: Hostel Information */}
+              <Tab
+                eventKey="hostel"
+                title={
+                  <span>
+                    <i className="ti ti-building-community me-2"></i>Hostel Information
+                  </span>
+                }
+              >
+                <Card className="border-0 shadow-sm mb-4">
+                  <Card.Header className="bg-white border-bottom py-3">
+                    <Card.Title as="h5" className="mb-0 fw-bold text-dark">
+                      <i className="ti ti-building-community text-primary me-2"></i>Hostel Information
+                    </Card.Title>
+                  </Card.Header>
+                  <Card.Body>
+                    <Row className="g-3">
+                      <Col md={6}>
+                        <Form.Group controlId="editProfileHostel">
+                          <Form.Label className="fw-medium">Hostel Name</Form.Label>
+                          <AppSelect
+                            inputId="editProfileHostel"
+                            options={hostelOptions}
+                            value={
+                              hostelOptions.find(
+                                (o) => String(o.value) === String(hostelInfo.hostel_name)
+                              ) || null
+                            }
+                            placeholder="Select Hostel"
+                            onChange={(opt) =>
+                              handleHostelChange({
+                                target: { value: opt ? String(opt.value) : '' },
+                              })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
 
-            {/* Tab 4: Hostel Information */}
-            {activeTab === 'hostel' && (
-              <div className="card border-white shadow-sm mb-4">
-                <div className="card-header bg-white border-bottom py-3">
-                  <h5 className="card-title mb-0 fw-bold fs-16 text-dark">
-                    <i className="ti ti-building-community text-primary me-2"></i>Hostel Information
-                  </h5>
-                </div>
-                <div className="card-body">
-                  <div className="row g-3">
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">Hostel Name</label>
-                      <select
-                        name="hostel_name"
-                        value={hostelInfo.hostel_name}
-                        onChange={handleHostelChange}
-                        className="form-select"
-                      >
-                        <option value="">Select Hostel</option>
-                        {hostels.map((h) => (
-                          <option key={h.id} value={h.id}>
-                            {h.hostel_name || h.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                      <Col md={6}>
+                        <Form.Group controlId="editProfileRoom">
+                          <Form.Label className="fw-medium">Room Number</Form.Label>
+                          <AppSelect
+                            inputId="editProfileRoom"
+                            options={roomOptions}
+                            value={
+                              roomOptions.find(
+                                (o) => String(o.value) === String(hostelInfo.room_no)
+                              ) || null
+                            }
+                            placeholder="Select Room Number"
+                            isLoading={loadingRooms}
+                            isDisabled={!hostelInfo.hostel_name || loadingRooms}
+                            onChange={(opt) =>
+                              handleRoomChange({
+                                target: { value: opt ? String(opt.value) : '' },
+                              })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
+                    </Row>
+                  </Card.Body>
+                </Card>
+              </Tab>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-medium">Room Number</label>
-                      <select
-                        name="room_no"
-                        value={hostelInfo.room_no}
-                        onChange={handleRoomChange}
-                        className="form-select"
-                        disabled={!hostelInfo.hostel_name || loadingRooms}
-                      >
-                        <option value="">
-                          {loadingRooms ? 'Loading Rooms...' : 'Select Room Number'}
-                        </option>
-                        {rooms.map((rm) => (
-                          <option key={rm.id} value={rm.id}>
-                            {rm.room_number || rm.room_no || rm.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+              {/* Tab 5: Documents */}
+              <Tab
+                eventKey="documents"
+                title={
+                  <span>
+                    <i className="ti ti-files me-2"></i>Documents ({documents.length})
+                  </span>
+                }
+              >
+                <Card className="border-0 shadow-sm mb-4">
+                  <Card.Header className="bg-white border-bottom py-3">
+                    <Card.Title as="h5" className="mb-0 fw-bold text-dark">
+                      <i className="ti ti-files text-primary me-2"></i>Documents
+                    </Card.Title>
+                  </Card.Header>
+                  <Card.Body>
+                    <Row className="g-3 align-items-end mb-4">
+                      <Col md={5}>
+                        <Form.Group controlId="editProfileDocType">
+                          <Form.Label className="fw-medium">Document Type</Form.Label>
+                          <AppSelect
+                            inputId="editProfileDocType"
+                            options={docTypeOptions}
+                            value={
+                              docTypeOptions.find((o) => String(o.value) === String(selectedDocType)) ||
+                              null
+                            }
+                            placeholder="Select Document Type"
+                            onChange={(opt) => setSelectedDocType(opt ? String(opt.value) : '')}
+                          />
+                        </Form.Group>
+                      </Col>
 
-            {/* Tab 5: Documents */}
-            {activeTab === 'documents' && (
-              <div className="card border-white shadow-sm mb-4">
-                <div className="card-header bg-white border-bottom py-3">
-                  <h5 className="card-title mb-0 fw-bold fs-16 text-dark">
-                    <i className="ti ti-files text-primary me-2"></i>Documents
-                  </h5>
-                </div>
-                <div className="card-body">
-                  <div className="row g-3 align-items-end mb-4">
-                    <div className="col-md-5">
-                      <label className="form-label fw-medium">Document Type</label>
-                      <select
-                        value={selectedDocType}
-                        onChange={(e) => setSelectedDocType(e.target.value)}
-                        className="form-select"
-                      >
-                        <option value="">Select Document Type</option>
-                        {documentTypes.map((dt) => (
-                          <option key={dt.id} value={dt.id}>
-                            {dt.document_type_name || dt.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                      <Col md={7}>
+                        <Form.Group controlId="editProfileDocFile">
+                          <Form.Label className="fw-medium">
+                            Upload Document (PDF / Image, Max 4MB)
+                          </Form.Label>
+                          <div className="d-flex gap-2">
+                            <Form.Control
+                              type="file"
+                              ref={docFileInputRef}
+                              onChange={handleDocUpload}
+                              accept=".pdf,image/jpeg,image/png,image/webp"
+                              disabled={uploadingDoc}
+                            />
+                            {uploadingDoc && (
+                              <Button variant="light" className="border d-flex align-items-center" disabled>
+                                <Spinner animation="border" size="sm" className="me-1" />
+                                Uploading...
+                              </Button>
+                            )}
+                          </div>
+                        </Form.Group>
+                      </Col>
+                    </Row>
 
-                    <div className="col-md-7">
-                      <label className="form-label fw-medium">
-                        Upload Document (PDF / Image, Max 4MB)
-                      </label>
-                      <div className="d-flex gap-2">
-                        <input
-                          type="file"
-                          ref={docFileInputRef}
-                          onChange={handleDocUpload}
-                          accept=".pdf,image/jpeg,image/png,image/webp"
-                          className="form-control"
-                          disabled={uploadingDoc}
-                        />
-                        {uploadingDoc && (
-                          <span className="btn btn-light border disabled d-flex align-items-center">
-                            <span className="spinner-border spinner-border-sm me-1"></span>
-                            Uploading...
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {documents.length > 0 ? (
-                    <div className="table-responsive">
-                      <table className="table table-bordered align-middle mb-0">
+                    {documents.length > 0 ? (
+                      <Table striped bordered hover responsive className="align-middle mb-0">
                         <thead className="table-light">
                           <tr>
                             <th>Document Type</th>
@@ -1386,157 +1531,177 @@ const EditAdminProfile = () => {
                                 <td className="fw-semibold text-dark">
                                   {doc.document_type_name || 'Document'}
                                   {!doc.id && (
-                                    <span className="badge badge-soft-info ms-2">New</span>
+                                    <Badge bg="info-subtle" text="info-emphasis" className="border border-info-subtle ms-2">
+                                      New
+                                    </Badge>
                                   )}
                                 </td>
-                                <td className="text-muted fs-13">{doc.file_name}</td>
+                                <td className="text-muted small">{doc.file_name}</td>
                                 <td className="text-end">
                                   <div className="d-inline-flex gap-1">
                                     {fileUrl !== '#' && (
-                                      <a
+                                      <Button
+                                        as="a"
                                         href={fileUrl}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="btn btn-sm btn-light border"
+                                        size="sm"
+                                        variant="light"
+                                        className="border"
                                         title="View Document"
                                       >
                                         <i className="ti ti-eye"></i>
-                                      </a>
+                                      </Button>
                                     )}
-                                    <button
+                                    <Button
                                       type="button"
+                                      size="sm"
+                                      variant="outline-danger"
                                       onClick={() => handleRemoveDocument(idx)}
-                                      className="btn btn-sm btn-outline-danger"
                                       title="Remove Document"
                                     >
                                       <i className="ti ti-trash"></i>
-                                    </button>
+                                    </Button>
                                   </div>
                                 </td>
                               </tr>
                             );
                           })}
                         </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className="text-center py-4 bg-light-300 rounded border">
-                      <i className="ti ti-files fs-28 text-muted d-block mb-1"></i>
-                      <p className="text-muted mb-0 fs-13">No documents attached yet.</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Tab 6: Security / Change Password */}
-            {activeTab === 'security' && (
-              <div className="card border-white shadow-sm mb-4">
-                <div className="card-header bg-white border-bottom py-3">
-                  <h5 className="card-title mb-0 fw-bold fs-16 text-dark">
-                    <i className="ti ti-lock text-primary me-2"></i>Change Password
-                  </h5>
-                </div>
-                <div className="card-body">
-                  <div className="row g-3">
-                    <div className="col-md-4">
-                      <label className="form-label fw-medium">Current Password</label>
-                      <div className="input-group">
-                        <input
-                          type={showPasswords.current ? 'text' : 'password'}
-                          name="current_password"
-                          value={passwordData.current_password}
-                          onChange={handlePasswordInput}
-                          className={`form-control ${errors.current_password ? 'is-invalid' : ''}`}
-                          placeholder="Enter current password"
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-outline-light border text-muted"
-                          onClick={() =>
-                            setShowPasswords((p) => ({ ...p, current: !p.current }))
-                          }
-                        >
-                          <i className={`ti ${showPasswords.current ? 'ti-eye' : 'ti-eye-off'}`}></i>
-                        </button>
-                        {errors.current_password && (
-                          <div className="invalid-feedback d-block">{errors.current_password}</div>
-                        )}
+                      </Table>
+                    ) : (
+                      <div className="text-center py-4 bg-light rounded border">
+                        <i className="ti ti-files fs-2 text-muted d-block mb-1"></i>
+                        <p className="text-muted mb-0 small">No documents attached yet.</p>
                       </div>
-                    </div>
+                    )}
+                  </Card.Body>
+                </Card>
+              </Tab>
 
-                    <div className="col-md-4">
-                      <label className="form-label fw-medium">New Password</label>
-                      <div className="input-group">
-                        <input
-                          type={showPasswords.new ? 'text' : 'password'}
-                          name="new_password"
-                          value={passwordData.new_password}
-                          onChange={handlePasswordInput}
-                          className={`form-control ${errors.new_password ? 'is-invalid' : ''}`}
-                          placeholder="Min. 6 characters"
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-outline-light border text-muted"
-                          onClick={() => setShowPasswords((p) => ({ ...p, new: !p.new }))}
-                        >
-                          <i className={`ti ${showPasswords.new ? 'ti-eye' : 'ti-eye-off'}`}></i>
-                        </button>
-                        {errors.new_password && (
-                          <div className="invalid-feedback d-block">{errors.new_password}</div>
-                        )}
-                      </div>
-                    </div>
+              {/* Tab 6: Security / Change Password */}
+              <Tab
+                eventKey="security"
+                title={
+                  <span>
+                    <i className="ti ti-lock me-2"></i>Change Password
+                  </span>
+                }
+              >
+                <Card className="border-0 shadow-sm mb-4">
+                  <Card.Header className="bg-white border-bottom py-3">
+                    <Card.Title as="h5" className="mb-0 fw-bold text-dark">
+                      <i className="ti ti-lock text-primary me-2"></i>Change Password
+                    </Card.Title>
+                  </Card.Header>
+                  <Card.Body>
+                    <Row className="g-3">
+                      <Col md={4}>
+                        <Form.Group controlId="editProfileCurrentPassword">
+                          <Form.Label className="fw-medium">Current Password</Form.Label>
+                          <InputGroup hasValidation>
+                            <Form.Control
+                              type={showPasswords.current ? 'text' : 'password'}
+                              name="current_password"
+                              value={passwordData.current_password}
+                              onChange={handlePasswordInput}
+                              isInvalid={Boolean(errors.current_password)}
+                              placeholder="Enter current password"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline-secondary"
+                              onClick={() =>
+                                setShowPasswords((p) => ({ ...p, current: !p.current }))
+                              }
+                            >
+                              <i className={`ti ${showPasswords.current ? 'ti-eye' : 'ti-eye-off'}`}></i>
+                            </Button>
+                            <Form.Control.Feedback type="invalid">
+                              {errors.current_password}
+                            </Form.Control.Feedback>
+                          </InputGroup>
+                        </Form.Group>
+                      </Col>
 
-                    <div className="col-md-4">
-                      <label className="form-label fw-medium">Confirm New Password</label>
-                      <div className="input-group">
-                        <input
-                          type={showPasswords.confirm ? 'text' : 'password'}
-                          name="confirm_password"
-                          value={passwordData.confirm_password}
-                          onChange={handlePasswordInput}
-                          className={`form-control ${errors.confirm_password ? 'is-invalid' : ''}`}
-                          placeholder="Confirm new password"
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-outline-light border text-muted"
-                          onClick={() =>
-                            setShowPasswords((p) => ({ ...p, confirm: !p.confirm }))
-                          }
-                        >
-                          <i className={`ti ${showPasswords.confirm ? 'ti-eye' : 'ti-eye-off'}`}></i>
-                        </button>
-                        {errors.confirm_password && (
-                          <div className="invalid-feedback d-block">{errors.confirm_password}</div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+                      <Col md={4}>
+                        <Form.Group controlId="editProfileNewPassword">
+                          <Form.Label className="fw-medium">New Password</Form.Label>
+                          <InputGroup hasValidation>
+                            <Form.Control
+                              type={showPasswords.new ? 'text' : 'password'}
+                              name="new_password"
+                              value={passwordData.new_password}
+                              onChange={handlePasswordInput}
+                              isInvalid={Boolean(errors.new_password)}
+                              placeholder="Min. 6 characters"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline-secondary"
+                              onClick={() => setShowPasswords((p) => ({ ...p, new: !p.new }))}
+                            >
+                              <i className={`ti ${showPasswords.new ? 'ti-eye' : 'ti-eye-off'}`}></i>
+                            </Button>
+                            <Form.Control.Feedback type="invalid">
+                              {errors.new_password}
+                            </Form.Control.Feedback>
+                          </InputGroup>
+                        </Form.Group>
+                      </Col>
+
+                      <Col md={4}>
+                        <Form.Group controlId="editProfileConfirmPassword">
+                          <Form.Label className="fw-medium">Confirm New Password</Form.Label>
+                          <InputGroup hasValidation>
+                            <Form.Control
+                              type={showPasswords.confirm ? 'text' : 'password'}
+                              name="confirm_password"
+                              value={passwordData.confirm_password}
+                              onChange={handlePasswordInput}
+                              isInvalid={Boolean(errors.confirm_password)}
+                              placeholder="Confirm new password"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline-secondary"
+                              onClick={() =>
+                                setShowPasswords((p) => ({ ...p, confirm: !p.confirm }))
+                              }
+                            >
+                              <i className={`ti ${showPasswords.confirm ? 'ti-eye' : 'ti-eye-off'}`}></i>
+                            </Button>
+                            <Form.Control.Feedback type="invalid">
+                              {errors.confirm_password}
+                            </Form.Control.Feedback>
+                          </InputGroup>
+                        </Form.Group>
+                      </Col>
+                    </Row>
+                  </Card.Body>
+                </Card>
+              </Tab>
+            </Tabs>
 
             {/* Save / Cancel Footer */}
             <div className="d-flex align-items-center justify-content-end gap-2">
-              <Link to="/admin/profile" className="btn btn-light border">
+              <Button as={Link} to="/admin/profile" variant="outline-secondary">
                 Cancel
-              </Link>
-              <button
+              </Button>
+              <Button
                 type="submit"
+                variant="primary"
                 disabled={requestingOtp || submitting}
-                className="btn btn-primary d-flex align-items-center"
+                className="d-flex align-items-center"
               >
                 {requestingOtp ? (
                   <>
-                    <span className="spinner-border spinner-border-sm me-2" role="status"></span>
+                    <Spinner animation="border" size="sm" className="me-2" />
                     Sending OTP...
                   </>
                 ) : submitting && !otpModalOpen ? (
                   <>
-                    <span className="spinner-border spinner-border-sm me-2" role="status"></span>
+                    <Spinner animation="border" size="sm" className="me-2" />
                     Saving Changes...
                   </>
                 ) : (
@@ -1545,113 +1710,105 @@ const EditAdminProfile = () => {
                     Save Changes
                   </>
                 )}
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
-      </form>
+          </Col>
+        </Row>
+      </Form>
 
       {/* 6-Digit Email OTP Confirmation Modal (for Password Change) */}
-      {otpModalOpen && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)' }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0 shadow-lg">
-              <div className="modal-header border-bottom py-3">
-                <h5 className="modal-title fw-bold d-flex align-items-center">
-                  <i className="ti ti-shield-lock text-primary fs-20 me-2"></i>
-                  Confirm Password Change
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close"
+      <Modal
+        show={otpModalOpen}
+        onHide={() => {
+          if (!submitting) setOtpModalOpen(false);
+        }}
+        centered
+      >
+        <Modal.Header closeButton={!submitting} className="border-bottom py-3">
+          <Modal.Title as="h5" className="fw-bold d-flex align-items-center">
+            <i className="ti ti-shield-lock text-primary fs-5 me-2"></i>
+            Confirm Password Change
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleConfirmUpdateWithOtp}>
+          <Modal.Body className="p-4">
+            <p className="text-muted small mb-3">
+              Enter the 6-digit verification code sent to{' '}
+              <strong className="text-dark">{otpMaskedEmail}</strong> to confirm your changes.
+            </p>
+
+            {otpError && (
+              <Alert variant="danger" className="py-2 px-3 small mb-3">
+                <i className="ti ti-alert-circle me-1"></i>
+                {otpError}
+              </Alert>
+            )}
+
+            <div
+              className="d-flex justify-content-between gap-2 mb-3"
+              onPaste={handleOtpPaste}
+            >
+              {otpDigits.map((digit, idx) => (
+                <Form.Control
+                  key={idx}
+                  ref={(el) => {
+                    otpInputRefs.current[idx] = el;
+                  }}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={digit}
+                  onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
+                  onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                  className="text-center fw-bold fs-5"
+                  style={{ height: '48px' }}
                   disabled={submitting}
-                  onClick={() => setOtpModalOpen(false)}
-                ></button>
-              </div>
-              <form onSubmit={handleConfirmUpdateWithOtp}>
-                <div className="modal-body p-4">
-                  <p className="text-muted fs-13 mb-3">
-                    Enter the 6-digit verification code sent to{' '}
-                    <strong className="text-dark">{otpMaskedEmail}</strong> to confirm your changes.
-                  </p>
-
-                  {otpError && (
-                    <div className="alert alert-danger py-2 px-3 fs-13 mb-3">
-                      <i className="ti ti-alert-circle me-1"></i>
-                      {otpError}
-                    </div>
-                  )}
-
-                  <div
-                    className="d-flex justify-content-between gap-2 mb-3"
-                    onPaste={handleOtpPaste}
-                  >
-                    {otpDigits.map((digit, idx) => (
-                      <input
-                        key={idx}
-                        ref={(el) => {
-                          otpInputRefs.current[idx] = el;
-                        }}
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={1}
-                        value={digit}
-                        onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
-                        onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                        className="form-control text-center fw-bold fs-18"
-                        style={{ height: '48px' }}
-                        disabled={submitting}
-                      />
-                    ))}
-                  </div>
-
-                  <div className="d-flex align-items-center justify-content-between fs-13">
-                    <span className="text-muted">Didn&apos;t receive the code?</span>
-                    <button
-                      type="button"
-                      className="btn btn-link p-0 text-primary fw-semibold text-decoration-none"
-                      disabled={otpCooldown > 0 || requestingOtp || submitting}
-                      onClick={triggerOtpRequest}
-                    >
-                      {otpCooldown > 0 ? `Resend in ${otpCooldown}s` : 'Resend OTP'}
-                    </button>
-                  </div>
-                </div>
-                <div className="modal-footer border-top py-2.5 px-4">
-                  <button
-                    type="button"
-                    className="btn btn-light border"
-                    disabled={submitting}
-                    onClick={() => setOtpModalOpen(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary d-flex align-items-center"
-                    disabled={submitting || otpDigits.join('').length !== 6}
-                  >
-                    {submitting ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-2"></span>
-                        Verifying & Saving...
-                      </>
-                    ) : (
-                      <>
-                        <i className="ti ti-check me-1"></i>Confirm & Save
-                      </>
-                    )}
-                  </button>
-                </div>
-              </form>
+                />
+              ))}
             </div>
-          </div>
-        </div>
-      )}
+
+            <div className="d-flex align-items-center justify-content-between small">
+              <span className="text-muted">Didn&apos;t receive the code?</span>
+              <Button
+                type="button"
+                variant="link"
+                className="p-0 text-primary fw-semibold text-decoration-none"
+                disabled={otpCooldown > 0 || requestingOtp || submitting}
+                onClick={triggerOtpRequest}
+              >
+                {otpCooldown > 0 ? `Resend in ${otpCooldown}s` : 'Resend OTP'}
+              </Button>
+            </div>
+          </Modal.Body>
+          <Modal.Footer className="border-top py-3 px-4">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              disabled={submitting}
+              onClick={() => setOtpModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              className="d-flex align-items-center"
+              disabled={submitting || otpDigits.join('').length !== 6}
+            >
+              {submitting ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-2" />
+                  Verifying &amp; Saving...
+                </>
+              ) : (
+                <>
+                  <i className="ti ti-check me-1"></i>Confirm &amp; Save
+                </>
+              )}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </div>
   );
 };

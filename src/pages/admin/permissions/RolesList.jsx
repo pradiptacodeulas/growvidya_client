@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Badge, Button, Modal, Spinner } from 'react-bootstrap';
 import adminPermissionApi from '../../../api/adminPermission.api';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
@@ -108,14 +109,14 @@ const RolesList = () => {
                 {value}
               </Link>
               {isSystem && (
-                <span className="badge badge-soft-warning me-2 d-inline-flex align-items-center">
+                <Badge bg="warning-subtle" text="warning-emphasis" className="border border-warning-subtle me-2 d-inline-flex align-items-center">
                   <i className="ti ti-lock me-1"></i>System Role
-                </span>
+                </Badge>
               )}
               {row.user_count !== undefined && (
-                <span className="badge badge-soft-info">
+                <Badge bg="info-subtle" text="info-emphasis" className="border border-info-subtle">
                   {row.user_count} {row.user_count === 1 ? 'user' : 'users'}
-                </span>
+                </Badge>
               )}
             </div>
           );
@@ -126,7 +127,7 @@ const RolesList = () => {
         header: 'Created On',
         sortable: true,
         cell: ({ value }) => (
-          <span className="text-muted fs-13">
+          <span className="text-muted small">
             {value
               ? new Date(value).toLocaleDateString('en-GB', {
                   day: '2-digit',
@@ -174,34 +175,40 @@ const RolesList = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
         <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Roles & Permissions</h3>
-          <nav>
+          <h3 className="mb-1 fw-bold">Roles &amp; Permissions</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
               </li>
               <li className="breadcrumb-item">User Management</li>
               <li className="breadcrumb-item active" aria-current="page">
-                Roles & Permissions
+                Roles &amp; Permissions
               </li>
             </ol>
           </nav>
         </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
+        <div className="d-flex my-xl-auto align-items-center flex-wrap gap-2">
+          <Button
             type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
+            variant="outline-primary"
             onClick={fetchRoles}
             title="Refresh"
+            disabled={loading}
           >
-            <i className="ti ti-refresh"></i>
-          </button>
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-1" />
+            ) : (
+              <i className="ti ti-refresh me-1"></i>
+            )}
+            Refresh
+          </Button>
 
           <TableActionMenu
             trigger={
-              <span className="btn btn-light fw-medium d-inline-flex align-items-center">
+              <Button as="span" variant="light" className="border fw-medium d-inline-flex align-items-center">
                 <i className="ti ti-file-export me-2"></i>Export
-              </span>
+              </Button>
             }
             items={[
               {
@@ -212,12 +219,14 @@ const RolesList = () => {
             ]}
           />
 
-          <Link
+          <Button
+            as={Link}
             to="/admin/roles-permissions/add"
-            className="btn btn-primary d-flex align-items-center"
+            variant="primary"
+            className="d-flex align-items-center"
           >
             <i className="ti ti-square-rounded-plus me-2"></i>Add Role
-          </Link>
+          </Button>
         </div>
       </div>
 
@@ -233,60 +242,54 @@ const RolesList = () => {
       />
 
       {/* Delete Confirmation Modal */}
-      {showDeleteModal && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0">
-              <div className="modal-header border-0 pb-0">
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setShowDeleteModal(false)}
-                  disabled={isDeleting}
-                ></button>
-              </div>
-              <div className="modal-body text-center pt-0 pb-4">
-                <div className="text-danger mb-3">
-                  <i className="ti ti-trash-x fs-48"></i>
-                </div>
-                <h4 className="mb-2">Delete Role</h4>
-                <p className="text-muted mb-4">
-                  Are you sure you want to delete role <strong>{selectedRole?.role_name}</strong>? This action cannot be undone.
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light px-4"
-                    onClick={() => setShowDeleteModal(false)}
-                    disabled={isDeleting}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger px-4"
-                    onClick={handleConfirmDelete}
-                    disabled={isDeleting}
-                  >
-                    {isDeleting ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        Deleting...
-                      </>
-                    ) : (
-                      'Delete'
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
+      <Modal
+        show={showDeleteModal}
+        onHide={() => {
+          if (!isDeleting) setShowDeleteModal(false);
+        }}
+        centered
+      >
+        <Modal.Header closeButton={!isDeleting} className="border-0 pb-0">
+          <Modal.Title as="h5" className="fw-bold">
+            Delete Role
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="text-center py-3">
+          <div className="text-danger mb-3">
+            <i className="ti ti-trash-x fs-1"></i>
           </div>
-        </div>
-      )}
+          <p className="text-muted mb-0">
+            Are you sure you want to delete role <strong>{selectedRole?.role_name}</strong>? This action cannot be undone.
+          </p>
+        </Modal.Body>
+        <Modal.Footer className="border-0 justify-content-center gap-2 pt-0 pb-4">
+          <Button
+            type="button"
+            variant="outline-secondary"
+            className="px-4"
+            onClick={() => setShowDeleteModal(false)}
+            disabled={isDeleting}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            className="px-4"
+            onClick={handleConfirmDelete}
+            disabled={isDeleting}
+          >
+            {isDeleting ? (
+              <>
+                <Spinner animation="border" size="sm" className="me-1" />
+                Deleting...
+              </>
+            ) : (
+              'Delete'
+            )}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

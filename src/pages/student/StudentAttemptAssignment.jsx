@@ -496,7 +496,7 @@ const StudentAttemptAssignment = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">{assignment.title}</h3>
+          <h3 className="mb-1 fw-bold">{assignment.title}</h3>
           <p className="text-muted small mb-0">
             Subject: {assignment.subject_name || '-'} &middot; Start:{' '}
             {formatDate(assignment.assigned_date)} {formatTime12h(assignment.start_time)} &middot;
@@ -505,7 +505,7 @@ const StudentAttemptAssignment = () => {
         </div>
         <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
           {assignment.total_marks != null && (
-            <Badge bg="light" text="dark" className="fs-13 px-3 py-2">
+            <Badge bg="light" text="dark" className="px-3 py-2">
               Total Marks: {Number(assignment.total_marks)}
               {assignment.passing_marks != null ? ` (Pass: ${Number(assignment.passing_marks)})` : ''}
             </Badge>
@@ -529,16 +529,16 @@ const StudentAttemptAssignment = () => {
       >
         <Card.Body className="py-2 d-flex align-items-center justify-content-between flex-wrap gap-2">
           <div className="d-flex align-items-center gap-2 flex-wrap">
-            <Badge bg="primary" className="fs-13 px-3 py-2">
+            <Badge bg="primary" className="px-3 py-2">
               Answered: {answeredCount} / {questions.length}
             </Badge>
             {handwrittenQuestionsCount > 0 && (
-              <Badge bg="info" className="fs-13 px-3 py-2">
+              <Badge bg="info" className="px-3 py-2">
                 {handwrittenQuestionsCount} Handwritten Upload(s)
               </Badge>
             )}
             {attemptInfo?.attempt_number && (
-              <span className="text-muted fs-13">
+              <span className="text-muted small">
                 Attempt #{attemptInfo.attempt_number} of {assignment.max_attempts || 1}
               </span>
             )}
@@ -546,11 +546,11 @@ const StudentAttemptAssignment = () => {
 
           {remainingSeconds != null && (
             <div className="d-flex align-items-center gap-2">
-              <span className="text-muted text-uppercase fw-semibold fs-13">Remaining Time:</span>
+              <span className="text-muted text-uppercase fw-semibold small">Remaining Time:</span>
               <Badge
                 bg={isTimerCritical ? 'danger' : isTimerLow ? 'warning' : 'dark'}
                 text={isTimerLow && !isTimerCritical ? 'dark' : undefined}
-                className="fs-13 px-3 py-2"
+                className="px-3 py-2"
               >
                 {formatCountdown(remainingSeconds)}
               </Badge>
@@ -594,10 +594,10 @@ const StudentAttemptAssignment = () => {
                 <Card key={q.id} className="border-0 shadow-sm mb-0">
                   <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <div className="d-flex align-items-center gap-2 flex-wrap">
-                      <Badge bg="primary" className="fs-12 px-2 py-1">
+                      <Badge bg="primary" className="px-2 py-1">
                         Q#{qIdx + 1}
                       </Badge>
-                      <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                      <Badge bg="light" text="dark" className="px-2 py-1">
                         {QUESTION_TYPE_LABELS[qType] || qType}
                       </Badge>
                       <h6 className="fw-bold text-dark mb-0">{q.question}</h6>
@@ -618,13 +618,13 @@ const StudentAttemptAssignment = () => {
                         >
                           Handwritten
                           {qAns.attachments.length > 0 && (
-                            <Badge bg="light" text="dark" className="fs-12 px-2 py-1 ms-1">
+                            <Badge bg="light" text="dark" className="px-2 py-1 ms-1">
                               {qAns.attachments.length}
                             </Badge>
                           )}
                         </Button>
                       </ButtonGroup>
-                      <Badge bg="warning" text="dark" className="fs-12 px-2 py-1">
+                      <Badge bg="warning" text="dark" className="px-2 py-1">
                         {q.marks || 1} Mark{Number(q.marks || 1) !== 1 ? 's' : ''}
                       </Badge>
                     </div>
@@ -687,7 +687,7 @@ const StudentAttemptAssignment = () => {
                                     onChange={() => handleSelectOption(q.id, opt.id)}
                                     disabled={isExpired}
                                   />
-                                  <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                                  <Badge bg="light" text="dark" className="px-2 py-1">
                                     {qType === 'TRUE_FALSE'
                                       ? oIdx === 0
                                         ? 'T'
@@ -787,7 +787,7 @@ const StudentAttemptAssignment = () => {
                                       />
                                       <Badge
                                         bg="dark"
-                                        className="fs-12 px-2 py-1 position-absolute top-0 start-0 m-2"
+                                        className="px-2 py-1 position-absolute top-0 start-0 m-2"
                                       >
                                         Page {imgIdx + 1}
                                       </Badge>
@@ -966,10 +966,10 @@ const StudentAttemptAssignment = () => {
         </Modal.Header>
         <Modal.Body style={{ maxHeight: '68vh', overflowY: 'auto' }}>
           <div className="d-flex align-items-center gap-2 flex-wrap mb-3">
-            <Badge bg="success" className="fs-13 px-3 py-2">
+            <Badge bg="success" className="px-3 py-2">
               Answered: {answeredCount} / {questions.length}
             </Badge>
-            <Badge bg="info" className="fs-13 px-3 py-2">
+            <Badge bg="info" className="px-3 py-2">
               Handwritten Questions: {handwrittenQuestionsCount}
             </Badge>
           </div>
@@ -984,10 +984,10 @@ const StudentAttemptAssignment = () => {
               return (
                 <div key={q.id} className="p-3 border rounded bg-light">
                   <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
-                    <span className="fw-semibold text-dark fs-14">
+                    <span className="fw-semibold text-dark">
                       Q#{idx + 1}: {q.question}
                     </span>
-                    <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                    <Badge bg="light" text="dark" className="px-2 py-1">
                       {qAns.attachments.length > 0 ? 'Handwritten' : 'Online'}
                     </Badge>
                   </div>

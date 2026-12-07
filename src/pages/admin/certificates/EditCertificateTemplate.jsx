@@ -1,7 +1,8 @@
-import { getServerBaseUrl, getBorderUrl } from '../../../utils/url.util';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { getBorderUrl } from '../../../utils/url.util';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import {
   fetchCertificateTemplateByIdApi,
   createCertificateTemplateApi,
@@ -10,6 +11,7 @@ import {
   fetchCertificateBordersApi,
 } from '../../../api/adminCertificate.api';
 import { decodeParam } from '../../../utils/idHelper';
+import AppSelect from '../../../components/common/AppSelect';
 import NoData from '../../../components/common/NoData';
 
 const ENTITIES_LIST = [
@@ -50,7 +52,24 @@ const EditCertificateTemplate = () => {
     border: '',
   });
   const [loading, setLoading] = useState(isEdit);
+  const [loadingOptions, setLoadingOptions] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+
+  const categoryOptions = useMemo(
+    () =>
+      categories.map((c) => ({
+        value: String(c.id),
+        label: c.category_name || `Category #${c.id}`,
+      })),
+    [categories]
+  );
+
+  const selectedCategoryOption = useMemo(
+    () =>
+      categoryOptions.find((opt) => String(opt.value) === String(formData.certificate_category)) ||
+      null,
+    [categoryOptions, formData.certificate_category]
+  );
 
   const loadBorders = useCallback(async () => {
     try {
@@ -77,6 +96,7 @@ const EditCertificateTemplate = () => {
           ? catList.filter((c) => c.status === 1 || String(c.status) === '1')
           : [];
         setCategories(activeCats);
+        setLoadingOptions(false);
 
         if (isEdit) {
           setLoading(true);
@@ -109,6 +129,7 @@ const EditCertificateTemplate = () => {
         toast.error('Failed to load template details.');
       } finally {
         setLoading(false);
+        setLoadingOptions(false);
       }
     };
     initData();
@@ -196,12 +217,12 @@ const EditCertificateTemplate = () => {
   };
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1">{isEdit ? 'Edit Template' : 'Add Template'}</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">{isEdit ? 'Edit Template' : 'Add Template'}</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -214,289 +235,305 @@ const EditCertificateTemplate = () => {
               </li>
             </ol>
           </nav>
-        </div>
-      </div>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-8">
-          <form onSubmit={handleSubmit}>
+      <Row className="g-3">
+        <Col md={8}>
+          <Form onSubmit={handleSubmit}>
             {/* Template Card */}
-            <div className="card">
-              <div className="card-header bg-light">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark">Template</h4>
-                </div>
-              </div>
+            <Card className="shadow-sm">
+              <Card.Header className="bg-white">
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  Template
+                </Card.Title>
+              </Card.Header>
 
-              <div className="card-body pb-1">
+              <Card.Body>
                 {loading ? (
-                  <div className="text-center py-4">
-                    <div className="spinner-border spinner-border-sm text-primary me-2"></div>
+                  <div className="text-center py-4 text-muted">
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
                     Loading template details...
                   </div>
                 ) : (
-                  <div className="row row-cols-md-6">
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">
+                  <Row className="g-3">
+                    <Col md={4}>
+                      <Form.Group controlId="certificate_category">
+                        <Form.Label className="fw-semibold">
                           Certificate Category <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className="form-select"
-                          name="certificate_category"
-                          id="certificate_category"
-                          value={formData.certificate_category}
-                          onChange={handleChange}
-                          required
-                        >
-                          <option value="">Select</option>
-                          {categories.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.category_name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
+                        </Form.Label>
+                        <AppSelect
+                          inputId="certificate_category"
+                          options={categoryOptions}
+                          value={selectedCategoryOption}
+                          onChange={(opt) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              certificate_category: opt ? String(opt.value) : '',
+                            }))
+                          }
+                          placeholder="Select Category"
+                          isLoading={loadingOptions}
+                          isDisabled={submitting}
+                          isClearable
+                        />
+                      </Form.Group>
+                    </Col>
 
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">
+                    <Col md={4}>
+                      <Form.Group controlId="template_name">
+                        <Form.Label className="fw-semibold">
                           Template Name <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control"
                           name="template_name"
-                          id="template_name"
                           placeholder="Template Name"
                           value={formData.template_name}
                           onChange={handleChange}
                           required
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">Status</label>
-                        <select
-                          className="form-select"
+                    <Col md={4}>
+                      <Form.Group controlId="status">
+                        <Form.Label className="fw-semibold">Status</Form.Label>
+                        <Form.Select
                           name="status"
-                          id="status"
                           value={formData.status}
                           onChange={handleChange}
                         >
                           <option value="1">Active</option>
                           <option value="2">Inactive</option>
-                        </select>
-                      </div>
-                    </div>
+                        </Form.Select>
+                      </Form.Group>
+                    </Col>
 
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label">Certificate Heading</label>
-                        <input
+                    <Col md={6}>
+                      <Form.Group controlId="certificate_heading">
+                        <Form.Label className="fw-semibold">Certificate Heading</Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control"
                           name="certificate_heading"
-                          id="certificate_heading"
                           value={formData.certificate_heading}
                           onChange={handleChange}
                           placeholder="Certificate Heading"
                           required
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label">Certified by</label>
-                        <input
+                    <Col md={6}>
+                      <Form.Group controlId="certified_by">
+                        <Form.Label className="fw-semibold">Certified by</Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control"
                           name="certified_by"
-                          id="certified_by"
                           value={formData.certified_by}
                           onChange={handleChange}
                           placeholder="Certified by"
                           required
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
-                    <div className="col-md-12">
-                      <div className="mb-3">
-                        <label className="form-label">Short Description</label>
-                        <textarea
-                          className="form-control"
+                    <Col md={12}>
+                      <Form.Group controlId="short_description">
+                        <Form.Label className="fw-semibold">Short Description</Form.Label>
+                        <Form.Control
+                          as="textarea"
                           name="short_description"
-                          id="short_description"
-                          rows="2"
+                          rows={2}
                           value={formData.short_description}
                           onChange={handleChange}
-                        ></textarea>
-                      </div>
-                    </div>
+                        />
+                      </Form.Group>
+                    </Col>
 
-                    <div className="col-md-12">
-                      <div className="mb-3">
-                        <label className="form-label">
+                    <Col md={12}>
+                      <Form.Group controlId="description">
+                        <Form.Label className="fw-semibold">
                           Description <span className="text-danger">*</span>
-                        </label>
-                        <textarea
+                        </Form.Label>
+                        <Form.Control
+                          as="textarea"
                           ref={descriptionRef}
-                          className="form-control"
                           name="description"
-                          id="description"
-                          rows="5"
+                          rows={5}
                           value={formData.description}
                           onChange={handleChange}
                           required
-                        ></textarea>
-                      </div>
-                    </div>
+                        />
+                      </Form.Group>
+                    </Col>
 
                     {/* Choose Template Border */}
-                    <div className="col-md-12">
-                      <div className="mb-3">
-                        <div className="d-flex align-items-center justify-content-between mb-2">
-                          <label className="form-label mb-0 fw-semibold text-dark">
-                            Choose Border Template <strong className="text-danger">*</strong>
-                          </label>
-                          <Link
-                            to="/admin/certificates/border"
-                            className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center"
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <i className="ti ti-external-link me-1"></i>
-                            Manage Borders
-                          </Link>
-                        </div>
-
-                        {borders.length === 0 ? (
-                          <div className="border border-dashed rounded p-3 text-center">
-                            <NoData
-                              title="No Borders Available"
-                              message="No border templates available. Please upload borders on the Certificate Border page."
-                              imageHeight={70}
-                              py={1}
-                              action={
-                                <Link to="/admin/certificates/border" className="btn btn-sm btn-outline-primary mt-2">
-                                  Go to Borders
-                                </Link>
-                              }
-                            />
-                          </div>
-                        ) : (
-                          <div className="row g-3">
-                            {borders.map((borderItem, idx) => {
-                              const isSelected = String(formData.border) === String(borderItem.id);
-                              const borderUrl = getBorderUrl(borderItem.image_url || borderItem.image);
-                              return (
-                                <div
-                                  key={borderItem.id}
-                                  className="col-6 col-md-3 text-center cursor-pointer position-relative"
-                                  onClick={() =>
-                                    setFormData((prev) => ({ ...prev, border: String(borderItem.id) }))
-                                  }
-                                >
-                                  <div
-                                    className={`p-1 rounded position-relative ${
-                                      isSelected
-                                        ? 'border border-2 border-primary shadow-sm'
-                                        : 'border border-2 border-light'
-                                    }`}
-                                    style={{
-                                      background: '#fcfcfc',
-                                      borderColor: isSelected ? '#2e7d32' : undefined,
-                                      boxShadow: isSelected ? '0 0 0 3px rgba(46,125,50,0.2)' : undefined,
-                                    }}
-                                  >
-                                    <img
-                                      src={borderUrl}
-                                      className="img-fluid rounded"
-                                      alt={`Border ${idx + 1}`}
-                                      style={{
-                                        width: '100%',
-                                        height: '180px',
-                                        objectFit: 'contain',
-                                        aspectRatio: '210 / 297',
-                                      }}
-                                      onError={(e) => {
-                                        e.target.onerror = null;
-                                        e.target.src = 'https://placehold.co/210x297?text=A4+Portrait+Border';
-                                      }}
-                                    />
-                                  </div>
-                                  <div className="form-check d-flex justify-content-center mt-1">
-                                    <input
-                                      className="form-check-input"
-                                      type="radio"
-                                      name="border"
-                                      id={`border_${borderItem.id}`}
-                                      value={borderItem.id}
-                                      checked={isSelected}
-                                      onChange={() =>
-                                        setFormData((prev) => ({ ...prev, border: String(borderItem.id) }))
-                                      }
-                                    />
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
+                    <Col md={12}>
+                      <div className="d-flex align-items-center justify-content-between mb-2">
+                        <Form.Label className="mb-0 fw-semibold text-dark">
+                          Choose Border Template <strong className="text-danger">*</strong>
+                        </Form.Label>
+                        <Button
+                          as={Link}
+                          to="/admin/certificates/border"
+                          size="sm"
+                          variant="outline-secondary"
+                          className="d-inline-flex align-items-center"
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <i className="ti ti-external-link me-1"></i>
+                          Manage Borders
+                        </Button>
                       </div>
-                    </div>
-                  </div>
-                )}
-              </div>
 
-              <div className="text-end mb-2 pe-3 pb-2">
-                <button
+                      {borders.length === 0 ? (
+                        <div
+                          className="border rounded p-3 text-center"
+                          style={{ borderStyle: 'dashed' }}
+                        >
+                          <NoData
+                            title="No Borders Available"
+                            message="No border templates available. Please upload borders on the Certificate Border page."
+                            imageHeight={70}
+                            py={1}
+                            action={
+                              <Button
+                                as={Link}
+                                to="/admin/certificates/border"
+                                size="sm"
+                                variant="outline-primary"
+                                className="mt-2"
+                              >
+                                Go to Borders
+                              </Button>
+                            }
+                          />
+                        </div>
+                      ) : (
+                        <Row className="g-3">
+                          {borders.map((borderItem, idx) => {
+                            const isSelected = String(formData.border) === String(borderItem.id);
+                            const borderUrl = getBorderUrl(borderItem.image_url || borderItem.image);
+                            return (
+                              <Col
+                                key={borderItem.id}
+                                xs={6}
+                                md={3}
+                                className="text-center position-relative"
+                                style={{ cursor: 'pointer' }}
+                                onClick={() =>
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    border: String(borderItem.id),
+                                  }))
+                                }
+                              >
+                                <div
+                                  className={`p-1 rounded position-relative ${
+                                    isSelected
+                                      ? 'border border-2 border-primary shadow-sm'
+                                      : 'border border-2 border-light'
+                                  }`}
+                                  style={{
+                                    background: '#fcfcfc',
+                                    borderColor: isSelected ? '#2e7d32' : undefined,
+                                    boxShadow: isSelected
+                                      ? '0 0 0 3px rgba(46,125,50,0.2)'
+                                      : undefined,
+                                  }}
+                                >
+                                  <img
+                                    src={borderUrl}
+                                    className="img-fluid rounded"
+                                    alt={`Border ${idx + 1}`}
+                                    style={{
+                                      width: '100%',
+                                      height: '180px',
+                                      objectFit: 'contain',
+                                      aspectRatio: '210 / 297',
+                                    }}
+                                    onError={(e) => {
+                                      e.target.onerror = null;
+                                      e.target.src =
+                                        'https://placehold.co/210x297?text=A4+Portrait+Border';
+                                    }}
+                                  />
+                                </div>
+                                <div className="d-flex justify-content-center mt-1">
+                                  <Form.Check
+                                    type="radio"
+                                    name="border"
+                                    id={`border_${borderItem.id}`}
+                                    value={borderItem.id}
+                                    checked={isSelected}
+                                    onChange={() =>
+                                      setFormData((prev) => ({
+                                        ...prev,
+                                        border: String(borderItem.id),
+                                      }))
+                                    }
+                                    aria-label={`Select Border ${idx + 1}`}
+                                  />
+                                </div>
+                              </Col>
+                            );
+                          })}
+                        </Row>
+                      )}
+                    </Col>
+                  </Row>
+                )}
+              </Card.Body>
+
+              <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+                <Button
                   type="button"
+                  variant="outline-secondary"
                   onClick={() => navigate('/admin/certificates/template')}
-                  className="btn btn-light me-3"
+                  disabled={submitting}
                 >
                   Cancel
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                </Button>
+                <Button type="submit" variant="primary" disabled={submitting || loading}>
+                  {submitting && <Spinner animation="border" size="sm" className="me-2" />}
                   {submitting ? 'Submitting...' : 'Submit'}
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
+                </Button>
+              </Card.Footer>
+            </Card>
+          </Form>
+        </Col>
 
         {/* Entities Sidebar */}
-        <div className="col-md-4">
-          <div className="card">
-            <div className="card-header bg-light">
-              <div className="d-flex align-items-center">
-                <h4 className="text-dark">Entities</h4>
-              </div>
-            </div>
-            <div className="card-body p-4">
+        <Col md={4}>
+          <Card className="shadow-sm">
+            <Card.Header className="bg-white">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Entities
+              </Card.Title>
+            </Card.Header>
+            <Card.Body className="p-4">
               <div className="d-flex flex-wrap gap-2">
                 {ENTITIES_LIST.map((entity) => (
-                  <button
+                  <Button
                     key={entity.key}
                     type="button"
-                    className="btn btn-outline-secondary btn-sm rounded-2 px-3 py-1"
+                    variant="outline-secondary"
+                    size="sm"
+                    className="rounded-2 px-3 py-1"
                     onClick={() => handleInsertEntity(entity.key)}
                     title={`Insert {{${entity.key}}}`}
                   >
                     {entity.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
     </div>
   );
 };

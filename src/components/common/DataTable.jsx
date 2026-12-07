@@ -1,11 +1,12 @@
 import { useState, useMemo } from 'react';
-import TableActionMenu from './TableActionMenu';
+import { Button, Card, Col, Form, InputGroup, Row, Spinner, Table } from 'react-bootstrap';
 import NoData from './NoData';
+import TablePaginationFooter from './TablePaginationFooter';
 
 /**
- * Modern, Full-Featured Data Table Component
- * Integrates client/server sorting, search filtering, pagination, selection,
- * modern UI styling, and unclipped Floating UI action menus.
+ * Pure React Bootstrap DataTable matching the Library Management table UI.
+ * Supports client/server sorting, search filtering, pagination, row selection,
+ * and header actions with zero custom override CSS.
  */
 const DataTable = ({
   columns = [],
@@ -17,7 +18,7 @@ const DataTable = ({
   searchValue = null,
   onSearchChange = null,
   // Pagination
-  pagination = true, // boolean (for internal client pagination) or object: { page, limit, total, totalPages, onPageChange, onLimitChange }
+  pagination = true,
   pageSizeOptions = [10, 25, 50, 100],
   defaultPageSize = 10,
   // Selection
@@ -32,21 +33,18 @@ const DataTable = ({
   headerActions = null,
   // Empty state
   emptyMessage = 'No records found matching your criteria.',
-  emptyIcon = 'ti ti-database-off',
   // Styling
   className = '',
   tableClassName = '',
   hoverable = true,
-  striped = false,
+  striped = true,
+  bordered = false,
 }) => {
-  // Client-side search state if not controlled externally
   const [internalSearch, setInternalSearch] = useState('');
   const activeSearch = searchValue !== null ? searchValue : internalSearch;
 
-  // Client-side sorting state
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
 
-  // Client-side pagination state if pagination is boolean
   const [internalPage, setInternalPage] = useState(1);
   const [internalLimit, setInternalLimit] = useState(defaultPageSize);
 
@@ -84,12 +82,11 @@ const DataTable = ({
     });
   };
 
-  // 1. Filter Data (Client-side)
   const filteredData = useMemo(() => {
     if (isServerPagination || !activeSearch.trim()) return data;
     const query = activeSearch.toLowerCase().trim();
-    return data.filter((row) => {
-      return columns.some((col) => {
+    return data.filter((row) =>
+      columns.some((col) => {
         const val = col.accessorKey
           ? row[col.accessorKey]
           : col.accessorFn
@@ -97,11 +94,10 @@ const DataTable = ({
           : row[col.key];
         if (val === null || val === undefined) return false;
         return String(val).toLowerCase().includes(query);
-      });
-    });
+      })
+    );
   }, [data, activeSearch, columns, isServerPagination]);
 
-  // 2. Sort Data (Client-side)
   const sortedData = useMemo(() => {
     if (isServerPagination || !sortConfig.key) return filteredData;
     return [...filteredData].sort((a, b) => {
@@ -113,20 +109,22 @@ const DataTable = ({
       if (valA === null || valA === undefined) return 1;
       if (valB === null || valB === undefined) return -1;
 
-      const comp = typeof valA === 'string'
-        ? valA.localeCompare(String(valB), undefined, { numeric: true, sensitivity: 'base' })
-        : valA > valB ? 1 : -1;
+      const comp =
+        typeof valA === 'string'
+          ? valA.localeCompare(String(valB), undefined, { numeric: true, sensitivity: 'base' })
+          : valA > valB
+          ? 1
+          : -1;
 
       return sortConfig.direction === 'asc' ? comp : -comp;
     });
   }, [filteredData, sortConfig, columns, isServerPagination]);
 
-  // 3. Paginate Data
   const currentPage = isServerPagination ? pagination.page || 1 : internalPage;
   const currentLimit = isServerPagination ? pagination.limit || defaultPageSize : internalLimit;
-  const totalRecords = isServerPagination ? pagination.total || data.length : sortedData.length;
+  const totalRecords = isServerPagination ? pagination.total ?? data.length : sortedData.length;
   const totalPages = isServerPagination
-    ? pagination.totalPages || Math.ceil((pagination.total || 1) / currentLimit)
+    ? pagination.totalPages || Math.max(1, Math.ceil((pagination.total || 0) / currentLimit))
     : Math.max(1, Math.ceil(sortedData.length / currentLimit));
 
   const displayData = useMemo(() => {
@@ -144,8 +142,7 @@ const DataTable = ({
     }
   };
 
-  const handleLimitChange = (e) => {
-    const newLimit = Number(e.target.value);
+  const handleLimitChange = (newLimit) => {
     if (isServerPagination && pagination.onLimitChange) {
       pagination.onLimitChange(newLimit);
     } else {
@@ -154,7 +151,6 @@ const DataTable = ({
     }
   };
 
-  // Selection Check
   const isAllCurrentSelected =
     selectable &&
     displayData.length > 0 &&
@@ -165,99 +161,113 @@ const DataTable = ({
     displayData.some((row) => selectedIds.includes(row[idKey])) &&
     !isAllCurrentSelected;
 
-  return (
-    <div className={`datatable-card ${className}`}>
-      {/* Header Toolbar */}
-      {(title || subtitle || searchable || headerActions) && (
-        <div className="datatable-card-header d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
-          <div>
-            {title && <h5 className="mb-0 fw-bold text-dark fs-16">{title}</h5>}
-            {subtitle && <p className="text-muted fs-13 mb-0 mt-1">{subtitle}</p>}
-          </div>
+  const colSpan = columns.length + (selectable ? 1 : 0);
 
-          <div className="d-flex align-items-center flex-wrap gap-2 ms-auto">
-            {/* Search Input */}
-            {searchable && (
-              <div className="position-relative" style={{ minWidth: '220px', maxWidth: '320px' }}>
-                <i className="ti ti-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted fs-14"></i>
-                <input
-                  type="text"
-                  className="form-control form-control-sm ps-5 pe-4 rounded-3 border"
-                  placeholder={searchPlaceholder}
-                  value={activeSearch}
-                  onChange={handleSearchChange}
-                />
-                {activeSearch && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-link text-muted position-absolute top-50 end-0 translate-middle-y me-1 p-0 text-decoration-none"
-                    onClick={handleClearSearch}
-                    title="Clear search"
-                  >
-                    <i className="ti ti-x fs-14"></i>
-                  </button>
+  return (
+    <Card className={`shadow-sm mb-4 ${className}`.trim()}>
+      {(title || subtitle || searchable || headerActions) && (
+        <Card.Header className="bg-white py-3 ">
+          <Row className="align-items-center justify-content-between g-2">
+            {(title || subtitle) && (
+              <Col xs="auto">
+                {title && (
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    {title}
+                  </Card.Title>
                 )}
-              </div>
+                {subtitle && <div className="text-muted small mt-1">{subtitle}</div>}
+              </Col>
             )}
 
-            {/* Custom Header Actions */}
-            {headerActions}
-          </div>
-        </div>
+            <Col
+              xs={12}
+              md="auto"
+              className="d-flex align-items-center flex-wrap gap-2 ms-md-auto"
+            >
+              {searchable && (
+                <InputGroup style={{ minWidth: '220px', maxWidth: '320px' }}>
+                  <InputGroup.Text>
+                    <i className="ti ti-search"></i>
+                  </InputGroup.Text>
+                  <Form.Control
+                    type="text"
+                    placeholder={searchPlaceholder}
+                    value={activeSearch}
+                    onChange={handleSearchChange}
+                  />
+                  {activeSearch && (
+                    <Button
+                      variant="outline-secondary"
+                      onClick={handleClearSearch}
+                      title="Clear search"
+                    >
+                      <i className="ti ti-x"></i>
+                    </Button>
+                  )}
+                </InputGroup>
+              )}
+
+              {headerActions}
+            </Col>
+          </Row>
+        </Card.Header>
       )}
 
-      {/* Selected Items Notice Bar */}
       {selectable && selectedIds.length > 0 && (
-        <div className="bg-primary-subtle border-bottom border-primary-subtle px-3 py-2 d-flex align-items-center justify-content-between text-primary fs-13">
-          <div className="d-flex align-items-center gap-2">
-            <i className="ti ti-checkbox fs-16"></i>
-            <span className="fw-semibold">{selectedIds.length}</span> item{selectedIds.length > 1 ? 's' : ''} selected
-          </div>
+        <div className="bg-primary-subtle border-bottom px-3 py-2 d-flex align-items-center gap-2 text-primary-emphasis small">
+          <i className="ti ti-checkbox"></i>
+          <span>
+            <strong>{selectedIds.length}</strong> item{selectedIds.length > 1 ? 's' : ''} selected
+          </span>
         </div>
       )}
 
-      {/* Table Container */}
-      <div className="datatable-wrapper">
-        <table className={`table-modern ${striped ? 'table-striped' : ''} ${hoverable ? 'table-hover' : ''} ${tableClassName}`}>
-          <thead>
+      <Card.Body className="p-0">
+        <Table
+          striped={striped}
+          bordered={bordered}
+          hover={hoverable}
+          responsive
+          className={`align-middle mb-0 ${tableClassName}`.trim()}
+        >
+          <thead className="table-light">
             <tr>
-              {/* Checkbox Select All */}
               {selectable && (
-                <th style={{ width: '48px', textAlign: 'center' }}>
-                  <input
+                <th style={{ width: '48px' }} className="text-center">
+                  <Form.Check
                     type="checkbox"
-                    className="table-checkbox"
+                    aria-label="Select All"
                     checked={isAllCurrentSelected}
                     ref={(el) => {
                       if (el) el.indeterminate = isSomeCurrentSelected;
                     }}
                     onChange={() => onSelectAll && onSelectAll()}
-                    title="Select All"
+                    className="mb-0 d-inline-block"
                   />
                 </th>
               )}
 
-              {/* Column Headers */}
               {columns.map((col, index) => {
                 const sortKey = col.accessorKey || col.key;
-                const isSortable = col.sortable !== false && !!sortKey;
+                const isSortable = col.sortable !== false && Boolean(sortKey);
                 const isSorted = sortConfig.key === sortKey;
                 const isAsc = isSorted && sortConfig.direction === 'asc';
-                const isDesc = isSorted && sortConfig.direction === 'desc';
 
                 return (
                   <th
                     key={col.key || col.accessorKey || index}
                     style={{
                       width: col.width || 'auto',
-                      textAlign: col.align || 'left',
                       minWidth: col.minWidth || 'auto',
+                      textAlign: col.align || 'left',
+                      cursor: isSortable ? 'pointer' : 'default',
+                      userSelect: isSortable ? 'none' : 'auto',
                     }}
-                    className={`${isSortable ? 'sortable' : ''} ${col.className || ''}`}
+                    className={`text-nowrap ${col.className || ''}`.trim()}
                     onClick={() => isSortable && handleSort(col)}
                   >
-                    <div
-                      className={`d-inline-flex align-items-center gap-1.5 ${
+                    <span
+                      className={`d-inline-flex align-items-center gap-1 ${
                         col.align === 'center'
                           ? 'justify-content-center w-100'
                           : col.align === 'right'
@@ -267,19 +277,19 @@ const DataTable = ({
                     >
                       <span>{col.header}</span>
                       {isSortable && (
-                        <span className="text-muted d-inline-flex align-items-center fs-11">
+                        <span className="text-muted small">
                           {isSorted ? (
-                            isAsc ? (
-                              <i className="ti ti-chevron-up text-primary fw-bold"></i>
-                            ) : (
-                              <i className="ti ti-chevron-down text-primary fw-bold"></i>
-                            )
+                            <i
+                              className={`ti ${
+                                isAsc ? 'ti-chevron-up' : 'ti-chevron-down'
+                              } text-primary`}
+                            ></i>
                           ) : (
-                            <i className="ti ti-arrows-sort opacity-40"></i>
+                            <i className="ti ti-arrows-sort opacity-50"></i>
                           )}
                         </span>
                       )}
-                    </div>
+                    </span>
                   </th>
                 );
               })}
@@ -288,60 +298,37 @@ const DataTable = ({
 
           <tbody>
             {loading ? (
-              // Loading Skeleton State
-              Array.from({ length: Math.min(5, currentLimit) }).map((_, rIdx) => (
-                <tr key={`loading-${rIdx}`} className="skeleton-row">
-                  {selectable && (
-                    <td className="text-center">
-                      <div className="skeleton-bar" style={{ width: '18px', margin: '0 auto' }}></div>
-                    </td>
-                  )}
-                  {columns.map((col, cIdx) => (
-                    <td key={`loading-col-${cIdx}`}>
-                      <div
-                        className="skeleton-bar"
-                        style={{
-                          width: `${Math.floor(40 + ((rIdx + cIdx) % 5) * 12)}%`,
-                          margin: col.align === 'center' ? '0 auto' : col.align === 'right' ? '0 0 0 auto' : '0',
-                        }}
-                      ></div>
-                    </td>
-                  ))}
-                </tr>
-              ))
-            ) : displayData.length === 0 ? (
-              // Empty State
               <tr>
-                <td colSpan={columns.length + (selectable ? 1 : 0)} className="p-0">
-                  <NoData
-                    title="No Data Found"
-                    message={emptyMessage}
-                    imageHeight={120}
-                    py={5}
-                  />
+                <td colSpan={colSpan} className="text-center py-5 text-muted">
+                  <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                  Loading records...
+                </td>
+              </tr>
+            ) : displayData.length === 0 ? (
+              <tr>
+                <td colSpan={colSpan} className="p-0">
+                  <NoData title="No Data Found" message={emptyMessage} imageHeight={110} py={4} />
                 </td>
               </tr>
             ) : (
-              // Data Rows
               displayData.map((row, rIdx) => {
                 const rowId = row[idKey] !== undefined ? row[idKey] : rIdx;
                 const isSelected = selectable && selectedIds.includes(rowId);
 
                 return (
-                  <tr key={rowId} className={isSelected ? 'selected-row' : ''}>
-                    {/* Row Selection Checkbox */}
+                  <tr key={rowId} className={isSelected ? 'table-primary' : ''}>
                     {selectable && (
-                      <td style={{ textAlign: 'center' }}>
-                        <input
+                      <td className="text-center">
+                        <Form.Check
                           type="checkbox"
-                          className="table-checkbox"
+                          aria-label={`Select row ${rIdx + 1}`}
                           checked={isSelected}
                           onChange={() => onSelectRow && onSelectRow(rowId, row)}
+                          className="mb-0 d-inline-block"
                         />
                       </td>
                     )}
 
-                    {/* Cell Columns */}
                     {columns.map((col, cIdx) => {
                       const cellValue = col.accessorKey
                         ? row[col.accessorKey]
@@ -352,9 +339,7 @@ const DataTable = ({
                       return (
                         <td
                           key={col.key || col.accessorKey || cIdx}
-                          style={{
-                            textAlign: col.align || 'left',
-                          }}
+                          style={{ textAlign: col.align || 'left' }}
                           className={col.cellClassName || ''}
                         >
                           {col.cell
@@ -374,134 +359,23 @@ const DataTable = ({
               })
             )}
           </tbody>
-        </table>
-      </div>
+        </Table>
+      </Card.Body>
 
-      {/* Pagination Footer */}
       {pagination && !loading && totalRecords > 0 && (
-        <div className="datatable-pagination">
-          {/* Entries per page & Total Info */}
-          <div className="d-flex align-items-center gap-2 text-muted fs-13">
-            <span>Show</span>
-            <select
-              className="form-select form-select-sm border rounded-2"
-              style={{ width: '70px' }}
-              value={currentLimit}
-              onChange={handleLimitChange}
-            >
-              {pageSizeOptions.map((sz) => (
-                <option key={sz} value={sz}>
-                  {sz}
-                </option>
-              ))}
-            </select>
-            <span>
-              entries (Showing {Math.min((currentPage - 1) * currentLimit + 1, totalRecords)} to{' '}
-              {Math.min(currentPage * currentLimit, totalRecords)} of {totalRecords})
-            </span>
-          </div>
-
-          {/* Page Navigation Buttons */}
-          {totalPages >= 1 && (
-            <ul className="pagination-modern">
-              <li>
-                <button
-                  type="button"
-                  className="page-btn"
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  disabled={currentPage <= 1}
-                  title="Previous Page"
-                >
-                  <i className="ti ti-chevron-left fs-14"></i>
-                </button>
-              </li>
-
-              {/* Dynamic Page Numbers */}
-              {(() => {
-                const pages = [];
-                const maxButtons = 5;
-                let startPage = Math.max(1, currentPage - 2);
-                let endPage = Math.min(totalPages, startPage + maxButtons - 1);
-
-                if (endPage - startPage < maxButtons - 1) {
-                  startPage = Math.max(1, endPage - maxButtons + 1);
-                }
-
-                if (startPage > 1) {
-                  pages.push(
-                    <li key={1}>
-                      <button
-                        type="button"
-                        className={`page-btn ${currentPage === 1 ? 'active' : ''}`}
-                        onClick={() => handlePageChange(1)}
-                      >
-                        1
-                      </button>
-                    </li>
-                  );
-                  if (startPage > 2) {
-                    pages.push(
-                      <li key="ellipsis-start">
-                        <span className="px-1 text-muted">...</span>
-                      </li>
-                    );
-                  }
-                }
-
-                for (let p = startPage; p <= endPage; p++) {
-                  pages.push(
-                    <li key={p}>
-                      <button
-                        type="button"
-                        className={`page-btn ${currentPage === p ? 'active' : ''}`}
-                        onClick={() => handlePageChange(p)}
-                      >
-                        {p}
-                      </button>
-                    </li>
-                  );
-                }
-
-                if (endPage < totalPages) {
-                  if (endPage < totalPages - 1) {
-                    pages.push(
-                      <li key="ellipsis-end">
-                        <span className="px-1 text-muted">...</span>
-                      </li>
-                    );
-                  }
-                  pages.push(
-                    <li key={totalPages}>
-                      <button
-                        type="button"
-                        className={`page-btn ${currentPage === totalPages ? 'active' : ''}`}
-                        onClick={() => handlePageChange(totalPages)}
-                      >
-                        {totalPages}
-                      </button>
-                    </li>
-                  );
-                }
-
-                return pages;
-              })()}
-
-              <li>
-                <button
-                  type="button"
-                  className="page-btn"
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  disabled={currentPage >= totalPages}
-                  title="Next Page"
-                >
-                  <i className="ti ti-chevron-right fs-14"></i>
-                </button>
-              </li>
-            </ul>
-          )}
-        </div>
+        <TablePaginationFooter
+          page={currentPage}
+          limit={currentLimit}
+          total={totalRecords}
+          totalPages={totalPages}
+          pageSizeOptions={pageSizeOptions}
+          onPageChange={handlePageChange}
+          onLimitChange={handleLimitChange}
+          itemLabel="entries"
+          loading={loading}
+        />
       )}
-    </div>
+    </Card>
   );
 };
 

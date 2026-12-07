@@ -103,10 +103,10 @@ const TeacherSidebar = ({
             e.preventDefault();
             onToggleSidebar();
           }}
-          className={`d-none d-lg-flex text-dark fs-20 align-items-center justify-content-center ${isCollapsed ? 'active' : ''}`}
+          className={`d-none d-lg-flex text-dark fs-5 align-items-center justify-content-center ${isCollapsed ? 'active' : ''}`}
           title={isCollapsed ? 'Permanently Expand Sidebar' : 'Collapse Sidebar'}
         >
-          <i className="ti ti-menu-deep fs-20 text-dark"></i>
+          <i className="ti ti-menu-deep fs-5 text-dark"></i>
         </a>
 
         {/* Mobile Close Button */}
@@ -116,11 +116,11 @@ const TeacherSidebar = ({
             e.preventDefault();
             if (onCloseMobileMenu) onCloseMobileMenu();
           }}
-          className="d-flex d-lg-none btn btn-sm btn-icon btn-light rounded-circle text-dark align-items-center justify-content-center border"
+          className="d-flex d-lg-none btn btn-sm btn-outline-secondary rounded-circle align-items-center justify-content-center"
           title="Close Sidebar"
           style={{ width: '32px', height: '32px' }}
         >
-          <i className="ti ti-x fs-18 text-dark"></i>
+          <i className="ti ti-x"></i>
         </button>
       </div>
 
@@ -131,11 +131,12 @@ const TeacherSidebar = ({
           <ul className="mb-3">
             <li>
               <a
-                href="javascript:void(0);"
-                className="d-flex align-items-center border bg-white rounded p-2 text-decoration-none mb-3"
+                href="#school"
+                onClick={(e) => e.preventDefault()}
+                className="sidebar-brand-card d-flex align-items-center border bg-white rounded p-2 text-decoration-none mb-2"
               >
                 <span
-                  className={`avatar avatar-md ${schoolLogoSrc ? 'bg-transparent' : 'bg-primary-transparent text-primary fw-bold'} rounded flex-shrink-0 d-inline-flex align-items-center justify-content-center overflow-hidden`}
+                  className={`${schoolLogoSrc ? 'bg-transparent' : 'bg-primary-subtle text-primary fw-bold'} rounded flex-shrink-0 d-inline-flex align-items-center justify-content-center overflow-hidden`}
                   style={{ width: '32px', height: '32px', minWidth: '32px' }}
                 >
                   {schoolLogoSrc ? (
@@ -150,7 +151,7 @@ const TeacherSidebar = ({
                     <span>{(branchName || 'S').charAt(0).toUpperCase()}</span>
                   )}
                 </span>
-                <span className="text-dark ms-2 fw-semibold text-truncate">{branchName}</span>
+                <span className="sidebar-brand-label text-dark ms-2 fw-semibold text-truncate">{branchName}</span>
               </a>
             </li>
           </ul>
@@ -173,7 +174,7 @@ const TeacherSidebar = ({
                 {/* Ward */}
                 <li className={`submenu ${openSubmenu.ward ? 'subdrop' : ''}`}>
                   <a
-                    href="javascript:void(0);"
+                    href="#"
                     onClick={(e) => {
                       e.preventDefault();
                       toggleSubmenu('ward');
@@ -184,7 +185,7 @@ const TeacherSidebar = ({
                     <span>Ward</span>
                     <span className="menu-arrow"></span>
                   </a>
-                  <ul style={{ display: openSubmenu.ward ? 'block' : 'none' }}>
+                  <ul className={`sidebar-submenu-list ${openSubmenu.ward ? 'submenu-open' : ''}`}>
                     <li>
                       <NavLink
                         to="/teacher/students"
@@ -218,7 +219,7 @@ const TeacherSidebar = ({
                 {/* Academic */}
                 <li className={`submenu ${openSubmenu.academic ? 'subdrop' : ''}`}>
                   <a
-                    href="javascript:void(0);"
+                    href="#"
                     onClick={(e) => {
                       e.preventDefault();
                       toggleSubmenu('academic');
@@ -229,7 +230,7 @@ const TeacherSidebar = ({
                     <span>Academic</span>
                     <span className="menu-arrow"></span>
                   </a>
-                  <ul style={{ display: openSubmenu.academic ? 'block' : 'none' }}>
+                  <ul className={`sidebar-submenu-list ${openSubmenu.academic ? 'submenu-open' : ''}`}>
                     <li>
                       <NavLink
                         to="/teacher/academics/routine"
@@ -272,7 +273,7 @@ const TeacherSidebar = ({
                 {/* Attendance */}
                 <li className={`submenu ${openSubmenu.attendance ? 'subdrop' : ''}`}>
                   <a
-                    href="javascript:void(0);"
+                    href="#"
                     onClick={(e) => {
                       e.preventDefault();
                       toggleSubmenu('attendance');
@@ -283,7 +284,7 @@ const TeacherSidebar = ({
                     <span>Attendance</span>
                     <span className="menu-arrow"></span>
                   </a>
-                  <ul style={{ display: openSubmenu.attendance ? 'block' : 'none' }}>
+                  <ul className={`sidebar-submenu-list ${openSubmenu.attendance ? 'submenu-open' : ''}`}>
                     <li>
                       <NavLink
                         to="/teacher/attendance/student"
@@ -300,7 +301,7 @@ const TeacherSidebar = ({
                 {/* Examination */}
                 <li className={`submenu ${openSubmenu.examination ? 'subdrop' : ''}`}>
                   <a
-                    href="javascript:void(0);"
+                    href="#"
                     onClick={(e) => {
                       e.preventDefault();
                       toggleSubmenu('examination');
@@ -311,7 +312,7 @@ const TeacherSidebar = ({
                     <span>Examination</span>
                     <span className="menu-arrow"></span>
                   </a>
-                  <ul style={{ display: openSubmenu.examination ? 'block' : 'none' }}>
+                  <ul className={`sidebar-submenu-list ${openSubmenu.examination ? 'submenu-open' : ''}`}>
                     <li>
                       <NavLink
                         to="/teacher/examinations/schedules"
@@ -342,7 +343,7 @@ const TeacherSidebar = ({
                 {/* Payroll */}
                 <li className={`submenu ${openSubmenu.payroll ? 'subdrop' : ''}`}>
                   <a
-                    href="javascript:void(0);"
+                    href="#"
                     onClick={(e) => {
                       e.preventDefault();
                       toggleSubmenu('payroll');
@@ -353,7 +354,7 @@ const TeacherSidebar = ({
                     <span>Payroll</span>
                     <span className="menu-arrow"></span>
                   </a>
-                  <ul style={{ display: openSubmenu.payroll ? 'block' : 'none' }}>
+                  <ul className={`sidebar-submenu-list ${openSubmenu.payroll ? 'submenu-open' : ''}`}>
                     <li>
                       <NavLink
                         to="/teacher/payroll/salary"
@@ -368,7 +369,7 @@ const TeacherSidebar = ({
                 {/* Leaves Application */}
                 <li className={`submenu ${openSubmenu.leaves ? 'subdrop' : ''}`}>
                   <a
-                    href="javascript:void(0);"
+                    href="#"
                     onClick={(e) => {
                       e.preventDefault();
                       toggleSubmenu('leaves');
@@ -379,7 +380,7 @@ const TeacherSidebar = ({
                     <span>Leaves Application</span>
                     <span className="menu-arrow"></span>
                   </a>
-                  <ul style={{ display: openSubmenu.leaves ? 'block' : 'none' }}>
+                  <ul className={`sidebar-submenu-list ${openSubmenu.leaves ? 'submenu-open' : ''}`}>
                     <li>
                       <NavLink
                         to="/teacher/leaves/my-leaves"
@@ -394,7 +395,7 @@ const TeacherSidebar = ({
                 {/* Transport */}
                 <li className={`submenu ${openSubmenu.transport ? 'subdrop' : ''}`}>
                   <a
-                    href="javascript:void(0);"
+                    href="#"
                     onClick={(e) => {
                       e.preventDefault();
                       toggleSubmenu('transport');
@@ -405,7 +406,7 @@ const TeacherSidebar = ({
                     <span>Transport</span>
                     <span className="menu-arrow"></span>
                   </a>
-                  <ul style={{ display: openSubmenu.transport ? 'block' : 'none' }}>
+                  <ul className={`sidebar-submenu-list ${openSubmenu.transport ? 'submenu-open' : ''}`}>
                     <li>
                       <NavLink
                         to="/teacher/transport/my-transport"
@@ -420,7 +421,7 @@ const TeacherSidebar = ({
                 {/* Hostel */}
                 <li className={`submenu ${openSubmenu.hostel ? 'subdrop' : ''}`}>
                   <a
-                    href="javascript:void(0);"
+                    href="#"
                     onClick={(e) => {
                       e.preventDefault();
                       toggleSubmenu('hostel');
@@ -431,7 +432,7 @@ const TeacherSidebar = ({
                     <span>Hostel</span>
                     <span className="menu-arrow"></span>
                   </a>
-                  <ul style={{ display: openSubmenu.hostel ? 'block' : 'none' }}>
+                  <ul className={`sidebar-submenu-list ${openSubmenu.hostel ? 'submenu-open' : ''}`}>
                     <li>
                       <NavLink
                         to="/teacher/hostel/my-hostel"
@@ -506,7 +507,7 @@ const TeacherSidebar = ({
                 {/* Announcement */}
                 <li className={`submenu ${openSubmenu.announcement ? 'subdrop' : ''}`}>
                   <a
-                    href="javascript:void(0);"
+                    href="#"
                     onClick={(e) => {
                       e.preventDefault();
                       toggleSubmenu('announcement');
@@ -517,7 +518,7 @@ const TeacherSidebar = ({
                     <span>Announcement</span>
                     <span className="menu-arrow"></span>
                   </a>
-                  <ul style={{ display: openSubmenu.announcement ? 'block' : 'none' }}>
+                  <ul className={`sidebar-submenu-list ${openSubmenu.announcement ? 'submenu-open' : ''}`}>
                     <li>
                       <NavLink
                         to="/teacher/announcements/notices"

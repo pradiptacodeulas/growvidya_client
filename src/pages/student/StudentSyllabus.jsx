@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, Card, Col, Form, Row, Spinner, Table } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import { fetchStudentSyllabusApi } from '../../api/studentPortal.api';
+import AppSelect from '../../components/common/AppSelect';
 import NoData from '../../components/common/NoData';
 import StudentPagination from '../../components/student/StudentPagination';
 import { encodeParam } from '../../utils/idHelper';
@@ -12,20 +13,20 @@ const getStatusBadge = (status) => {
   const s = Number(status);
   if (s === 3) {
     return (
-      <Badge bg="success" className="fs-12 px-3 py-2">
+      <Badge bg="success" className="px-3 py-2">
         Complete
       </Badge>
     );
   }
   if (s === 2) {
     return (
-      <Badge bg="info" className="fs-12 px-3 py-2">
+      <Badge bg="info" className="px-3 py-2">
         In Progress
       </Badge>
     );
   }
   return (
-    <Badge bg="warning" text="dark" className="fs-12 px-3 py-2">
+    <Badge bg="warning" text="dark" className="px-3 py-2">
       Pending
     </Badge>
   );
@@ -102,6 +103,15 @@ const StudentSyllabus = () => {
     };
   }, [loadSyllabus]);
 
+  const subjectSelectOptions = useMemo(
+    () =>
+      subjectList.map((s) => ({
+        value: String(s.id),
+        label: s.name,
+      })),
+    [subjectList]
+  );
+
   const className = student?.class_name || student?.class || student?.className || '-';
   const hasFilters = Boolean(selectedSubject || selectedStatus || searchInput.trim());
 
@@ -110,13 +120,13 @@ const StudentSyllabus = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">My Syllabus</h3>
-          <p className="text-muted fs-14 mb-0">
+          <h3 className="mb-1 fw-bold">My Syllabus</h3>
+          <p className="text-muted mb-0">
             Track subject-wise syllabus topics and completion status for your class.
           </p>
         </div>
         <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
-          <Badge bg="primary" className="fs-13 px-3 py-2">
+          <Badge bg="primary" className="px-3 py-2">
             {pagination.total} Topic{pagination.total === 1 ? '' : 's'}
           </Badge>
           <Button
@@ -149,22 +159,17 @@ const StudentSyllabus = () => {
               />
             </Col>
             <Col sm={6} lg={3}>
-              <Form.Select
+              <AppSelect
                 size="sm"
                 aria-label="Filter by subject"
-                value={selectedSubject}
-                onChange={(e) => {
-                  setSelectedSubject(e.target.value);
+                placeholder="All Subjects"
+                options={subjectSelectOptions}
+                value={subjectSelectOptions.find((o) => o.value === String(selectedSubject)) || null}
+                onChange={(opt) => {
+                  setSelectedSubject(opt ? opt.value : '');
                   setPage(1);
                 }}
-              >
-                <option value="">All Subjects</option>
-                {subjectList.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Form.Select>
+              />
             </Col>
             <Col sm={6} lg={3}>
               <Form.Select
@@ -206,7 +211,7 @@ const StudentSyllabus = () => {
           <div className="table-responsive">
             <Table hover className="align-middle mb-0">
               <thead className="table-light">
-                <tr className="fs-13 text-muted text-uppercase">
+                <tr className="small text-muted text-uppercase">
                   <th>#</th>
                   <th>Academic Year</th>
                   <th>Class</th>
@@ -219,7 +224,7 @@ const StudentSyllabus = () => {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="text-center py-5 text-muted fs-14">
+                    <td colSpan={7} className="text-center py-5 text-muted">
                       <Spinner animation="border" size="sm" className="me-2 text-primary" />
                       Loading syllabus...
                     </td>
@@ -241,19 +246,19 @@ const StudentSyllabus = () => {
                     const cellClass = idx === syllabusList.length - 1 ? 'border-bottom-0' : '';
                     return (
                       <tr key={item.id || idx}>
-                        <td className={`text-muted fs-14 ${cellClass}`}>{rowNumber}</td>
-                        <td className={`fs-14 text-dark ${cellClass}`}>
+                        <td className={`text-muted ${cellClass}`}>{rowNumber}</td>
+                        <td className={`text-dark ${cellClass}`}>
                           {item.academic_year_name || item.academic_year_code || '-'}
                         </td>
                         <td className={cellClass}>
-                          <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                          <Badge bg="light" text="dark" className="px-2 py-1">
                             {item.class_name || className}
                           </Badge>
                         </td>
-                        <td className={`fw-semibold text-dark fs-14 ${cellClass}`}>
+                        <td className={`fw-semibold text-dark ${cellClass}`}>
                           {item.subject_name || '-'}
                         </td>
-                        <td className={`fs-14 text-muted ${cellClass}`} style={{ maxWidth: 320 }}>
+                        <td className={`text-muted ${cellClass}`} style={{ maxWidth: 320 }}>
                           <div className="text-truncate" title={item.lession || item.lesson || ''}>
                             {item.lession || item.lesson || '-'}
                           </div>

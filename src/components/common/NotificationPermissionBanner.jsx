@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { Alert, Button, Spinner } from 'react-bootstrap';
 import {
   isWebPushSupported,
   getNotificationPermission,
@@ -7,7 +8,7 @@ import {
 import { toast } from '../../utils/customToast';
 
 /**
- * Modern, non-intrusive prompt banner for Web Push Notifications.
+ * Pure React Bootstrap prompt banner for Web Push Notifications.
  * Displays when browser notifications are supported and permission is 'default'.
  */
 const NotificationPermissionBanner = () => {
@@ -16,13 +17,6 @@ const NotificationPermissionBanner = () => {
     return sessionStorage.getItem('growvidya_push_banner_dismissed') === 'true';
   });
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    // Keep local permission in sync if user changes settings in browser
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      setPermission(Notification.permission);
-    }
-  }, []);
 
   if (!isWebPushSupported() || permission !== 'default' || dismissed) {
     return null;
@@ -38,7 +32,9 @@ const NotificationPermissionBanner = () => {
       if (res?.success || newPerm === 'granted') {
         toast.success('Desktop notifications enabled! You will now receive instant alerts.');
       } else if (newPerm === 'denied' || res?.reason === 'permission_denied') {
-        toast.info('Notifications were not allowed. You can enable them anytime from the lock icon in your address bar.');
+        toast.info(
+          'Notifications were not allowed. You can enable them anytime from the lock icon in your address bar.'
+        );
       }
     } catch (err) {
       console.warn('[NotificationPermissionBanner Enable Error]:', err);
@@ -52,59 +48,46 @@ const NotificationPermissionBanner = () => {
     setDismissed(true);
     try {
       sessionStorage.setItem('growvidya_push_banner_dismissed', 'true');
-    } catch (_) {}
+    } catch {
+      // Ignore storage quota / private-mode restrictions
+    }
   };
 
   return (
-    <div
-      className="alert alert-primary alert-dismissible fade show mb-0 border-0 rounded-0 d-flex align-items-center justify-content-between px-3 py-2 shadow-xs"
-      style={{
-        backgroundColor: '#2460e7',
-        color: '#ffffff',
-        position: 'relative',
-        zIndex: 1020,
-      }}
-      role="alert"
+    <Alert
+      variant="primary"
+      className="d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3 mb-3 shadow-sm"
     >
-      <div className="d-flex align-items-center gap-2 overflow-hidden me-2">
-        <span
-          className="badge bg-white text-primary rounded-circle p-1 d-flex align-items-center justify-content-center flex-shrink-0"
-          style={{ width: '26px', height: '26px' }}
-        >
-          <i className="ti ti-bell-ringing fs-14"></i>
-        </span>
-        <span className="fs-13 fw-normal text-truncate">
-          <strong>Stay updated:</strong> Enable desktop notifications to get instant alerts for messages and notices.
+      <div className="d-flex align-items-center gap-2 small">
+        <i className="ti ti-bell-ringing"></i>
+        <span>
+          <strong>Stay updated:</strong> Enable desktop notifications to get instant alerts for
+          messages and notices.
         </span>
       </div>
 
       <div className="d-flex align-items-center gap-2 flex-shrink-0">
-        <button
-          type="button"
-          className="btn btn-light btn-sm fw-semibold text-primary px-3 py-1 fs-12 shadow-xs"
-          onClick={handleEnable}
-          disabled={loading}
-        >
+        <Button size="sm" variant="primary" onClick={handleEnable} disabled={loading}>
           {loading ? (
             <>
-              <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+              <Spinner animation="border" size="sm" className="me-1" />
               Enabling...
             </>
           ) : (
             'Enable Notifications'
           )}
-        </button>
-        <button
-          type="button"
-          className="btn btn-link text-white text-decoration-none p-1 fs-14 opacity-75 hover-opacity-100"
+        </Button>
+        <Button
+          size="sm"
+          variant="outline-secondary"
           onClick={handleDismiss}
           title="Dismiss for this session"
-          aria-label="Close"
+          aria-label="Dismiss notification banner"
         >
           <i className="ti ti-x"></i>
-        </button>
+        </Button>
       </div>
-    </div>
+    </Alert>
   );
 };
 

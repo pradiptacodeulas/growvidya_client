@@ -1,6 +1,18 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  Row,
+  Spinner,
+  Stack,
+} from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import { fetchEmployeesByTypeApi, createSalaryApi } from '../../../api/adminPayroll.api';
 import { getSalaryDatesApi } from '../../../api/adminMiscSetting.api';
 
@@ -26,11 +38,6 @@ const AddSalary = () => {
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-
-  // Searchable scrollable dropdown state
-  const [isNameDropdownOpen, setIsNameDropdownOpen] = useState(false);
-  const [nameSearch, setNameSearch] = useState('');
-  const dropdownRef = useRef(null);
 
   const loadConfiguredSalaryDate = useCallback(async () => {
     try {
@@ -90,19 +97,6 @@ const AddSalary = () => {
     };
   }, [loadConfiguredSalaryDate, loadEmployees, formData.user_type, formData.payment_date]);
 
-  // Close dropdown on click outside
-  useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setIsNameDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => {
-      document.removeEventListener('mousedown', handleOutsideClick);
-    };
-  }, []);
-
   const handleUserTypeChange = (e) => {
     const val = e.target.value;
     setFormData((prev) => ({
@@ -115,7 +109,6 @@ const AddSalary = () => {
       total_deductions: '0.00',
       net_salary: '',
     }));
-    setNameSearch('');
     if (val) {
       loadEmployees(val, formData.payment_date);
     } else {
@@ -262,17 +255,24 @@ const AddSalary = () => {
     setFormData((prev) => ({ ...prev, slip: null }));
   };
 
-  const filteredEmployees = useMemo(() => {
-    if (!nameSearch.trim()) return employees;
-    const q = nameSearch.toLowerCase();
-    return employees.filter((emp) => (emp.name || '').toLowerCase().includes(q));
-  }, [employees, nameSearch]);
+  const employeeOptions = useMemo(
+    () =>
+      employees.map((emp) => ({
+        value: String(emp.id),
+        label: emp.name || `ID #${emp.id}`,
+        emp,
+      })),
+    [employees]
+  );
+
+  const selectedEmployeeOption = useMemo(
+    () => employeeOptions.find((opt) => opt.value === String(formData.employee_id)) || null,
+    [employeeOptions, formData.employee_id]
+  );
 
   const selectedEmployeeObj = useMemo(() => {
     return employees.find((e) => String(e.id) === String(formData.employee_id)) || null;
   }, [employees, formData.employee_id]);
-
-  const selectedEmployeeName = selectedEmployeeObj ? selectedEmployeeObj.name : '';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -317,452 +317,355 @@ const AddSalary = () => {
   };
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1">Add Salary</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/payroll/salary">Salary</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Add Salary
-              </li>
-            </ol>
-          </nav>
-        </div>
-      </div>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Add Salary</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/payroll/salary' }}>
+              Salary
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Add Salary</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
-          <form onSubmit={handleSubmit}>
-            {/* Personal Information */}
-            <div className="card">
-              <div className="card-header bg-light">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark mb-0">Salary</h4>
-                </div>
-              </div>
-              <div className="card-body pb-1">
-                {/* Slip Upload Row */}
-                <div className="row">
-                  <div className="col-md-12">
-                    <div className="d-flex align-items-center flex-wrap row-gap-3 mb-3 profile-uploader-div">
-                      <div
-                        style={{
-                          width: '200px',
-                          height: '200px',
-                          border: '2px dashed #e2e8f0',
-                          borderRadius: '8px',
-                          overflow: 'hidden',
-                        }}
-                        className="profile-uploader-img d-flex align-items-center justify-content-center me-3 flex-shrink-0 text-dark bg-light"
-                      >
-                        {slipPreview ? (
-                          <img
-                            src={slipPreview}
-                            alt="Slip Preview"
-                            style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                          />
-                        ) : (
-                          <div className="text-center p-3">
-                            <i className="ti ti-photo-plus fs-36 text-muted mb-2 d-block"></i>
-                            <span className="text-muted fs-12">No Slip Uploaded</span>
-                          </div>
-                        )}
-                      </div>
-                      <div className="profile-upload personal-image-upload">
-                        <div className="profile-uploader d-flex align-items-center">
-                          <div className="drag-upload-btn mb-3 me-2">
-                            <label className="btn btn-primary mb-0 cursor-pointer d-inline-flex align-items-center">
-                              <i className="ti ti-upload me-2"></i>Upload
-                              <input
-                                type="file"
-                                name="slip"
-                                className="d-none"
-                                onChange={handleImageChange}
-                                accept="image/jpeg,image/png,image/jpg,application/pdf"
-                              />
-                            </label>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={removeImage}
-                            className="btn btn-light mb-3"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                        <p className="fs-12 text-muted">
-                          Upload image size 4MB, Format JPG, PNG, JPEG
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="row row-cols-md-6">
-                  {/* Type */}
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label">
-                        Type <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        name="user_type"
-                        id="user_type"
-                        value={formData.user_type}
-                        onChange={handleUserTypeChange}
-                        required
-                      >
-                        <option value="">Select</option>
-                        <option value="1">Staff</option>
-                        <option value="2">Teacher</option>
-                        <option value="3">Driver</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Name (Searchable Scrollable Dropdown) */}
-                  <div className="col-md-3">
-                    <div className="mb-3" ref={dropdownRef} style={{ position: 'relative' }}>
-                      <label className="form-label">
-                        Name <span className="text-danger">*</span>
-                      </label>
-                      <div
-                        className={`form-select d-flex align-items-center justify-content-between cursor-pointer ${
-                          !formData.employee_id ? 'text-muted' : 'text-dark'
-                        }`}
-                        onClick={() => {
-                          if (!formData.user_type) {
-                            toast.info('Please select Type first.');
-                            return;
-                          }
-                          setIsNameDropdownOpen((prev) => !prev);
-                        }}
-                        style={{
-                          minHeight: '38px',
-                          backgroundColor: '#fff',
-                          userSelect: 'none',
-                        }}
-                      >
-                        <span className="text-truncate">
-                          {selectedEmployeeName || 'Select'}
-                        </span>
-                      </div>
-
-                      {isNameDropdownOpen && (
-                        <div
-                          className="dropdown-menu show w-100 p-2 shadow-sm border mt-1"
-                          style={{
-                            position: 'absolute',
-                            top: '100%',
-                            left: 0,
-                            zIndex: 1050,
-                            borderRadius: '6px',
-                            backgroundColor: '#fff',
-                          }}
-                        >
-                          <div className="mb-2">
-                            <input
-                              type="search"
-                              className="form-control form-control-sm"
-                              placeholder="Search employee..."
-                              value={nameSearch}
-                              onChange={(e) => setNameSearch(e.target.value)}
-                              onClick={(e) => e.stopPropagation()}
-                              autoFocus
-                            />
-                          </div>
-
-                          <div
-                            style={{
-                              maxHeight: '220px',
-                              overflowY: 'auto',
-                              scrollbarWidth: 'thin',
-                            }}
-                          >
-                            <div
-                              className={`dropdown-item rounded-1 py-2 px-2 cursor-pointer ${
-                                !formData.employee_id ? 'bg-light text-primary fw-semibold' : ''
-                              }`}
-                              onClick={() => {
-                                handleSelectEmployee('');
-                                setIsNameDropdownOpen(false);
-                                setNameSearch('');
-                              }}
-                            >
-                              Select
-                            </div>
-                            {loading ? (
-                              <div className="text-muted text-center py-2 small">
-                                Loading...
-                              </div>
-                            ) : filteredEmployees.length === 0 ? (
-                              <div className="text-muted text-center py-2 small">
-                                No matching employees found
-                              </div>
-                            ) : (
-                              filteredEmployees.map((emp) => (
-                                <div
-                                  key={emp.id}
-                                  className={`dropdown-item rounded-1 py-2 px-2 cursor-pointer d-flex align-items-center justify-content-between ${
-                                    String(formData.employee_id) === String(emp.id)
-                                      ? 'bg-light text-primary fw-semibold'
-                                      : ''
-                                  }`}
-                                  onClick={() => {
-                                    handleSelectEmployee(emp.id);
-                                    setIsNameDropdownOpen(false);
-                                    setNameSearch('');
-                                  }}
-                                >
-                                  <span>{emp.name}</span>
-                                  <span className="d-inline-flex align-items-center gap-1">
-                                    {emp.is_beneficiary_verified ? (
-                                      <span className="badge bg-success-subtle text-success fs-10">Verified</span>
-                                    ) : (
-                                      <span className="badge bg-danger-subtle text-danger fs-10">Ineligible</span>
-                                    )}
-                                    {String(formData.employee_id) === String(emp.id) && (
-                                      <i className="ti ti-check text-primary fs-14"></i>
-                                    )}
-                                  </span>
-                                </div>
-                              ))
-                            )}
-                          </div>
-                        </div>
-                      )}
-                      <input
-                        type="hidden"
-                        name="employee_id"
-                        value={formData.employee_id}
-                        required
-                      />
-                      <input
-                        type="hidden"
-                        name="leave_id"
-                        value={formData.leave_id}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Amount */}
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label">
-                        Amount <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="Amount"
-                        name="basic_salary"
-                        id="basic_salary"
-                        value={formData.basic_salary}
-                        onChange={handleAmountChange}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  {/* Total Deductions */}
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label">
-                        Total Deductions <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="Total Deductions"
-                        name="total_deductions"
-                        id="total_deductions"
-                        value={formData.total_deductions}
-                        onChange={handleDeductionsChange}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  {/* Net Salary */}
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label">
-                        Net Salary <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="Net Salary"
-                        name="net_salary"
-                        id="net_salary"
-                        value={formData.net_salary}
-                        onChange={handleChange}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  {/* Transaction No */}
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label">
-                        Transaction No <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="Transaction No"
-                        name="transaction_id"
-                        id="transaction_id"
-                        value={formData.transaction_id}
-                        onChange={handleChange}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  {/* Payment Date */}
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label d-flex align-items-center justify-content-between">
-                        <span>
-                          Payment Date <span className="text-danger">*</span>
-                        </span>
-                        {configuredSalaryDate && (
-                          <span className="badge bg-info-subtle text-info fs-10">
-                            Admin Set: {configuredSalaryDate}
-                          </span>
-                        )}
-                      </label>
-                      <input
-                        type="date"
-                        className="form-control"
-                        name="payment_date"
-                        id="payment_date"
-                        value={formData.payment_date}
-                        onChange={handleChange}
-                        required
-                      />
-                      <small className="text-muted fs-11 d-block mt-1">
-                        Uses configured date from{' '}
-                        <Link to="/admin/settings/salary-date" className="text-primary text-decoration-none">
-                          Salary Date Settings
-                        </Link>
-                      </small>
-                    </div>
-                  </div>
-                </div>
-
-                {selectedEmployeeObj && (
-                  <div className="row mt-2 mb-3">
-                    <div className="col-12">
-                      <div
-                        className={`p-3 rounded-2 border ${
-                          selectedEmployeeObj.is_beneficiary_verified
-                            ? 'bg-light border-success-subtle'
-                            : 'bg-danger-subtle border-danger'
-                        }`}
-                      >
-                        <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                          <div>
-                            <span className="fw-bold text-dark me-2">{selectedEmployeeObj.name}</span>
-                            {selectedEmployeeObj.is_beneficiary_verified ? (
-                              <span className="badge bg-success text-white">
-                                <i className="ti ti-circle-check me-1"></i>Beneficiary Verified ({selectedEmployeeObj.bank_name} • A/C: {selectedEmployeeObj.account_no} • IFSC: {selectedEmployeeObj.ifsc_code})
-                              </span>
-                            ) : (
-                              <span className="badge bg-danger text-white">
-                                <i className="ti ti-alert-triangle me-1"></i>
-                                Ineligible: {(selectedEmployeeObj.beneficiary_issues || []).join(', ')}
-                              </span>
-                            )}
-                          </div>
-                          {!selectedEmployeeObj.is_beneficiary_verified && (
-                            <Link
-                              to="/admin/payroll/beneficiaries/add"
-                              className="btn btn-sm btn-outline-danger"
-                            >
-                              Add / Verify Beneficiary
-                            </Link>
-                          )}
-                        </div>
-                        {(() => {
-                          const liveCalc = calculateSalaryFrom30DayBasis(
-                            formData.basic_salary || selectedEmployeeObj.basic_salary,
-                            selectedEmployeeObj.unpaid_leave_days
-                          );
-                          return (
-                            <div className="d-flex flex-wrap gap-4 mt-2 pt-2 border-top small text-muted">
-                              <div>
-                                <strong>Salary Period:</strong> {selectedEmployeeObj.salary_month} (30 days basis)
-                              </div>
-                              <div>
-                                <strong>Per-Day Salary:</strong>{' '}
-                                <span className="text-dark fw-semibold">
-                                  ₹{liveCalc.perDaySalary.toFixed(2)}/day
-                                </span>
-                              </div>
-                              <div>
-                                <strong>Paid Leave:</strong> {Number(selectedEmployeeObj.paid_leave_days || 0)} day(s)
-                              </div>
-                              <div>
-                                <strong>Unpaid Leave:</strong>{' '}
-                                <span className={liveCalc.unpaidLeaveDays > 0 ? 'text-danger fw-bold' : 'text-dark'}>
-                                  {liveCalc.unpaidLeaveDays} day(s)
-                                </span>
-                              </div>
-                              <div>
-                                <strong>Leave Deduction:</strong>{' '}
-                                <span className="text-danger fw-bold">
-                                  ₹{liveCalc.salaryDeduction.toFixed(2)}
-                                </span>
-                              </div>
-                              <div>
-                                <strong>Final Payable Salary:</strong>{' '}
-                                <span className="text-success fw-bold">
-                                  ₹{Number(formData.net_salary || liveCalc.finalPayableSalary).toFixed(2)}
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        })()}
-                      </div>
-                    </div>
+      <Form onSubmit={handleSubmit}>
+        <Card className="shadow-sm">
+          <Card.Header className="bg-white">
+            <Card.Title as="h5" className="mb-0 fw-bold">
+              Salary
+            </Card.Title>
+          </Card.Header>
+          <Card.Body>
+            {/* Slip Upload Row */}
+            <div className="d-flex align-items-center flex-wrap gap-3 mb-4">
+              <div
+                style={{
+                  width: '200px',
+                  height: '200px',
+                  borderWidth: '2px',
+                  borderStyle: 'dashed',
+                  borderColor: '#dee2e6',
+                  borderRadius: '8px',
+                  overflow: 'hidden',
+                }}
+                className="d-flex align-items-center justify-content-center flex-shrink-0 text-dark bg-light"
+              >
+                {slipPreview ? (
+                  <img
+                    src={slipPreview}
+                    alt="Slip Preview"
+                    style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                  />
+                ) : (
+                  <div className="text-center p-3">
+                    <i className="ti ti-photo-plus fs-1 text-muted mb-2 d-block"></i>
+                    <span className="text-muted small">No Slip Uploaded</span>
                   </div>
                 )}
               </div>
-
-              <div className="text-end mb-2 p-3">
-                <button
-                  type="button"
-                  onClick={() => navigate('/admin/payroll/salary')}
-                  className="btn btn-light me-3"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={submitting || (selectedEmployeeObj && !selectedEmployeeObj.is_beneficiary_verified)}
-                >
-                  {submitting ? 'Submitting...' : 'Submit'}
-                </button>
+              <div>
+                <Stack direction="horizontal" gap={2} className="mb-2 flex-wrap">
+                  <Form.Label
+                    className="btn btn-primary mb-0 d-inline-flex align-items-center"
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <i className="ti ti-upload me-2"></i>Upload
+                    <input
+                      type="file"
+                      name="slip"
+                      className="d-none"
+                      onChange={handleImageChange}
+                      accept="image/jpeg,image/png,image/jpg,application/pdf"
+                    />
+                  </Form.Label>
+                  <Button type="button" variant="outline-secondary" onClick={removeImage}>
+                    Remove
+                  </Button>
+                </Stack>
+                <p className="small text-muted mb-0">
+                  Upload image size 4MB, Format JPG, PNG, JPEG
+                </p>
               </div>
             </div>
-            {/* /Personal Information */}
-          </form>
-        </div>
-      </div>
+
+            <Row className="g-3">
+              {/* Type */}
+              <Col md={3}>
+                <Form.Group controlId="user_type">
+                  <Form.Label className="fw-semibold">
+                    Type <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    name="user_type"
+                    value={formData.user_type}
+                    onChange={handleUserTypeChange}
+                    required
+                  >
+                    <option value="">Select</option>
+                    <option value="1">Staff</option>
+                    <option value="2">Teacher</option>
+                    <option value="3">Driver</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+
+              {/* Name (AppSelect) */}
+              <Col md={3}>
+                <Form.Group controlId="employee_id_select">
+                  <Form.Label className="fw-semibold">
+                    Name <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="employee_id_select"
+                    options={employeeOptions}
+                    value={selectedEmployeeOption}
+                    isLoading={loading}
+                    isDisabled={!formData.user_type}
+                    isClearable
+                    placeholder={formData.user_type ? 'Select employee...' : 'Select Type first'}
+                    noOptionsMessage="No matching employees found"
+                    onChange={(opt) => handleSelectEmployee(opt ? opt.value : '')}
+                    formatOptionLabel={(option, { context }) => (
+                      <div className="d-flex align-items-center justify-content-between gap-2 w-100">
+                        <span className="text-truncate">{option.label}</span>
+                        {context === 'menu' &&
+                          (option.emp?.is_beneficiary_verified ? (
+                            <Badge bg="success-subtle" text="success" className="fw-medium">
+                              Verified
+                            </Badge>
+                          ) : (
+                            <Badge bg="danger-subtle" text="danger" className="fw-medium">
+                              Ineligible
+                            </Badge>
+                          ))}
+                      </div>
+                    )}
+                  />
+                  <input type="hidden" name="employee_id" value={formData.employee_id} />
+                  <input type="hidden" name="leave_id" value={formData.leave_id} />
+                </Form.Group>
+              </Col>
+
+              {/* Amount */}
+              <Col md={3}>
+                <Form.Group controlId="basic_salary">
+                  <Form.Label className="fw-semibold">
+                    Amount <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="Amount"
+                    name="basic_salary"
+                    value={formData.basic_salary}
+                    onChange={handleAmountChange}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Total Deductions */}
+              <Col md={3}>
+                <Form.Group controlId="total_deductions">
+                  <Form.Label className="fw-semibold">
+                    Total Deductions <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="Total Deductions"
+                    name="total_deductions"
+                    value={formData.total_deductions}
+                    onChange={handleDeductionsChange}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Net Salary */}
+              <Col md={3}>
+                <Form.Group controlId="net_salary">
+                  <Form.Label className="fw-semibold">
+                    Net Salary <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="Net Salary"
+                    name="net_salary"
+                    value={formData.net_salary}
+                    onChange={handleChange}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Transaction No */}
+              <Col md={3}>
+                <Form.Group controlId="transaction_id">
+                  <Form.Label className="fw-semibold">
+                    Transaction No <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="Transaction No"
+                    name="transaction_id"
+                    value={formData.transaction_id}
+                    onChange={handleChange}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Payment Date */}
+              <Col md={3}>
+                <Form.Group controlId="payment_date">
+                  <Form.Label className="fw-semibold d-flex align-items-center justify-content-between">
+                    <span>
+                      Payment Date <span className="text-danger">*</span>
+                    </span>
+                    {configuredSalaryDate && (
+                      <Badge bg="info-subtle" text="info" className="fw-medium">
+                        Admin Set: {configuredSalaryDate}
+                      </Badge>
+                    )}
+                  </Form.Label>
+                  <Form.Control
+                    type="date"
+                    name="payment_date"
+                    value={formData.payment_date}
+                    onChange={handleChange}
+                    required
+                  />
+                  <Form.Text className="text-muted d-block mt-1">
+                    Uses configured date from{' '}
+                    <Link
+                      to="/admin/settings/salary-date"
+                      className="text-primary text-decoration-none"
+                    >
+                      Salary Date Settings
+                    </Link>
+                  </Form.Text>
+                </Form.Group>
+              </Col>
+            </Row>
+
+            {selectedEmployeeObj && (
+              <Row className="mt-3">
+                <Col xs={12}>
+                  <div
+                    className={`p-3 rounded-2 border ${
+                      selectedEmployeeObj.is_beneficiary_verified
+                        ? 'bg-light border-success-subtle'
+                        : 'bg-danger-subtle border-danger'
+                    }`}
+                  >
+                    <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                      <div>
+                        <span className="fw-bold text-dark me-2">{selectedEmployeeObj.name}</span>
+                        {selectedEmployeeObj.is_beneficiary_verified ? (
+                          <Badge bg="success">
+                            <i className="ti ti-circle-check me-1"></i>Beneficiary Verified (
+                            {selectedEmployeeObj.bank_name} • A/C: {selectedEmployeeObj.account_no}{' '}
+                            • IFSC: {selectedEmployeeObj.ifsc_code})
+                          </Badge>
+                        ) : (
+                          <Badge bg="danger">
+                            <i className="ti ti-alert-triangle me-1"></i>
+                            Ineligible: {(selectedEmployeeObj.beneficiary_issues || []).join(', ')}
+                          </Badge>
+                        )}
+                      </div>
+                      {!selectedEmployeeObj.is_beneficiary_verified && (
+                        <Button
+                          as={Link}
+                          to="/admin/payroll/beneficiaries/add"
+                          size="sm"
+                          variant="outline-danger"
+                        >
+                          Add / Verify Beneficiary
+                        </Button>
+                      )}
+                    </div>
+                    {(() => {
+                      const liveCalc = calculateSalaryFrom30DayBasis(
+                        formData.basic_salary || selectedEmployeeObj.basic_salary,
+                        selectedEmployeeObj.unpaid_leave_days
+                      );
+                      return (
+                        <div className="d-flex flex-wrap gap-4 mt-2 pt-2 border-top small text-muted">
+                          <div>
+                            <strong>Salary Period:</strong> {selectedEmployeeObj.salary_month} (30
+                            days basis)
+                          </div>
+                          <div>
+                            <strong>Per-Day Salary:</strong>{' '}
+                            <span className="text-dark fw-semibold">
+                              ₹{liveCalc.perDaySalary.toFixed(2)}/day
+                            </span>
+                          </div>
+                          <div>
+                            <strong>Paid Leave:</strong>{' '}
+                            {Number(selectedEmployeeObj.paid_leave_days || 0)} day(s)
+                          </div>
+                          <div>
+                            <strong>Unpaid Leave:</strong>{' '}
+                            <span
+                              className={
+                                liveCalc.unpaidLeaveDays > 0 ? 'text-danger fw-bold' : 'text-dark'
+                              }
+                            >
+                              {liveCalc.unpaidLeaveDays} day(s)
+                            </span>
+                          </div>
+                          <div>
+                            <strong>Leave Deduction:</strong>{' '}
+                            <span className="text-danger fw-bold">
+                              ₹{liveCalc.salaryDeduction.toFixed(2)}
+                            </span>
+                          </div>
+                          <div>
+                            <strong>Final Payable Salary:</strong>{' '}
+                            <span className="text-success fw-bold">
+                              ₹{Number(formData.net_salary || liveCalc.finalPayableSalary).toFixed(2)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </Col>
+              </Row>
+            )}
+          </Card.Body>
+
+          <Card.Footer className="bg-white d-flex justify-content-end gap-2 py-3">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => navigate('/admin/payroll/salary')}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={
+                submitting ||
+                (selectedEmployeeObj && !selectedEmployeeObj.is_beneficiary_verified)
+              }
+            >
+              {submitting && <Spinner animation="border" size="sm" className="me-2" />}
+              {submitting ? 'Submitting...' : 'Submit'}
+            </Button>
+          </Card.Footer>
+        </Card>
+      </Form>
     </div>
   );
 };

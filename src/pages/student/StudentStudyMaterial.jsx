@@ -6,6 +6,7 @@ import {
   fetchStudentMaterialTypesApi,
 } from '../../api/studentPortal.api';
 import { resolveImageUrl } from '../../utils/url.util';
+import AppSelect from '../../components/common/AppSelect';
 import NoData from '../../components/common/NoData';
 import StudentPagination from '../../components/student/StudentPagination';
 
@@ -130,11 +131,20 @@ const StudentStudyMaterial = () => {
     };
   }, [loadMaterials]);
 
-  const typeOptions = useMemo(
+  const subjectSelectOptions = useMemo(
+    () =>
+      subjectOptions.map((sub) => ({
+        value: String(sub.id),
+        label: sub.name,
+      })),
+    [subjectOptions]
+  );
+
+  const typeSelectOptions = useMemo(
     () =>
       materialTypes.map((t) => ({
-        id: String(t.id),
-        name: t.material_type_name || t.name || `Type #${t.id}`,
+        value: String(t.id),
+        label: t.material_type_name || t.name || `Type #${t.id}`,
       })),
     [materialTypes]
   );
@@ -146,13 +156,13 @@ const StudentStudyMaterial = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">Study Material &amp; Learning Resources</h3>
-          <p className="text-muted fs-14 mb-0">
+          <h3 className="mb-1 fw-bold">Study Material &amp; Learning Resources</h3>
+          <p className="text-muted mb-0">
             Access class handouts, chapter notes, reference guides, and study documents uploaded by your teachers.
           </p>
         </div>
         <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
-          <Badge bg="primary" className="fs-13 px-3 py-2">
+          <Badge bg="primary" className="px-3 py-2">
             {pagination.total} Material{pagination.total === 1 ? '' : 's'}
           </Badge>
           <Button
@@ -185,40 +195,30 @@ const StudentStudyMaterial = () => {
               />
             </Col>
             <Col sm={6} lg={3}>
-              <Form.Select
+              <AppSelect
                 size="sm"
                 aria-label="Filter by subject"
-                value={selectedSubject}
-                onChange={(e) => {
-                  setSelectedSubject(e.target.value);
+                placeholder="All Subjects"
+                options={subjectSelectOptions}
+                value={subjectSelectOptions.find((o) => o.value === String(selectedSubject)) || null}
+                onChange={(opt) => {
+                  setSelectedSubject(opt ? opt.value : '');
                   setPage(1);
                 }}
-              >
-                <option value="">All Subjects</option>
-                {subjectOptions.map((sub) => (
-                  <option key={sub.id} value={sub.id}>
-                    {sub.name}
-                  </option>
-                ))}
-              </Form.Select>
+              />
             </Col>
             <Col sm={6} lg={3}>
-              <Form.Select
+              <AppSelect
                 size="sm"
                 aria-label="Filter by material type"
-                value={selectedType}
-                onChange={(e) => {
-                  setSelectedType(e.target.value);
+                placeholder="All Material Types"
+                options={typeSelectOptions}
+                value={typeSelectOptions.find((o) => o.value === String(selectedType)) || null}
+                onChange={(opt) => {
+                  setSelectedType(opt ? opt.value : '');
                   setPage(1);
                 }}
-              >
-                <option value="">All Material Types</option>
-                {typeOptions.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </Form.Select>
+              />
             </Col>
             <Col lg={2} className="d-flex justify-content-lg-end">
               {hasFilters && (
@@ -244,7 +244,7 @@ const StudentStudyMaterial = () => {
           <div className="table-responsive">
             <Table hover className="align-middle mb-0">
               <thead className="table-light">
-                <tr className="fs-13 text-muted text-uppercase">
+                <tr className="small text-muted text-uppercase">
                   <th>Title &amp; Chapter</th>
                   <th>Subject</th>
                   <th>Type</th>
@@ -255,7 +255,7 @@ const StudentStudyMaterial = () => {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="text-center py-5 text-muted fs-14">
+                    <td colSpan={5} className="text-center py-5 text-muted">
                       <Spinner animation="border" size="sm" className="me-2 text-primary" />
                       Loading study materials...
                     </td>
@@ -290,34 +290,34 @@ const StudentStudyMaterial = () => {
                     return (
                       <tr key={item.id || idx}>
                         <td className={cellClass}>
-                          <span className="fw-semibold text-dark fs-14 d-block">
+                          <span className="fw-semibold text-dark d-block">
                             {item.title || '-'}
                           </span>
                           {item.chapter && (
-                            <span className="text-primary fs-12 d-block">
+                            <span className="text-primary small d-block">
                               Chapter: {item.chapter}
                             </span>
                           )}
                           {item.description && (
-                            <span className="text-muted fs-12 d-block">{item.description}</span>
+                            <span className="text-muted small d-block">{item.description}</span>
                           )}
                         </td>
                         <td className={cellClass}>
-                          <Badge bg="primary" className="fs-12 px-2 py-1">
+                          <Badge bg="primary" className="px-2 py-1">
                             {item.subject_name || 'General'}
                           </Badge>
                         </td>
                         <td className={cellClass}>
-                          <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                          <Badge bg="light" text="dark" className="px-2 py-1">
                             {item.material_type_name || 'Study Material'}
                           </Badge>
                         </td>
-                        <td className={`fs-14 ${cellClass}`}>
+                        <td className={cellClass}>
                           <span className="d-block text-dark">
                             {formatDate(item.publish_date || item.created_at)}
                           </span>
                           {(extText || sizeText) && (
-                            <span className="text-muted fs-12">
+                            <span className="text-muted small">
                               {[extText, sizeText].filter(Boolean).join(' · ')}
                             </span>
                           )}
@@ -344,7 +344,7 @@ const StudentStudyMaterial = () => {
                               )}
                             </div>
                           ) : (
-                            <span className="text-muted fs-13">No attachment</span>
+                            <span className="text-muted small">No attachment</span>
                           )}
                         </td>
                       </tr>

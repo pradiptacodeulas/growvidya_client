@@ -103,12 +103,12 @@ const StudentSidebar = ({
             e.preventDefault();
             if (onToggleSidebar) onToggleSidebar();
           }}
-          className={`d-none d-lg-flex text-dark fs-20 align-items-center justify-content-center ${
+          className={`d-none d-lg-flex text-dark fs-5 align-items-center justify-content-center ${
             isCollapsed ? 'active' : ''
           }`}
           title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
         >
-          <i className="ti ti-menu-deep fs-20 text-dark"></i>
+          <i className="ti ti-menu-deep fs-5 text-dark"></i>
         </a>
 
         {/* Mobile Close Button */}
@@ -118,10 +118,11 @@ const StudentSidebar = ({
             e.preventDefault();
             if (onCloseMobileMenu) onCloseMobileMenu();
           }}
-          className="d-flex d-lg-none btn btn-sm btn-icon btn-light rounded-circle text-dark align-items-center justify-content-center border"
+          className="d-flex d-lg-none btn btn-sm btn-outline-secondary rounded-circle align-items-center justify-content-center"
+          style={{ width: '32px', height: '32px' }}
           title="Close Sidebar"
         >
-          <i className="ti ti-x text-dark"></i>
+          <i className="ti ti-x"></i>
         </button>
       </div>
 
@@ -139,14 +140,15 @@ const StudentSidebar = ({
               >
                 <img
                   src={studentPhoto}
-                  className="avatar avatar-md img-fluid rounded-circle flex-shrink-0 object-fit-cover"
+                  className="rounded-circle flex-shrink-0 object-fit-cover border"
+                  style={{ width: '36px', height: '36px' }}
                   alt={studentName}
                   onError={(e) => {
                     e.currentTarget.onerror = null;
                     e.currentTarget.src = maleUserDefault;
                   }}
                 />
-                <div className="ms-2 overflow-hidden text-start flex-grow-1">
+                <div className="ms-2 overflow-hidden text-start flex-grow-1 student-profile-info">
                   <span className="text-dark fw-bold d-block text-truncate small">{studentName}</span>
                   <small className="text-muted d-block">Adm: {admissionNo}</small>
                 </div>
@@ -182,7 +184,7 @@ const StudentSidebar = ({
                 <li className={`submenu ${isAcademicExpanded ? 'active' : ''}`}>
                   <a
                     href="#academic-menu"
-                    className={`subdrop ${isAcademicExpanded ? 'active' : ''}`}
+                    className={isAcademicExpanded ? 'subdrop active' : ''}
                     onClick={(e) => {
                       e.preventDefault();
                       toggleAcademicMenu();
@@ -192,7 +194,7 @@ const StudentSidebar = ({
                     <span>Academic</span>
                     <span className="menu-arrow"></span>
                   </a>
-                  <ul className={isAcademicExpanded ? 'd-block' : 'd-none'}>
+                  <ul className={`sidebar-submenu-list ${isAcademicExpanded ? 'submenu-open' : ''}`}>
                     <li>
                       <NavLink
                         to="/student/timetable"
@@ -317,10 +319,9 @@ const StudentSidebar = ({
                     <span>Messages</span>
                     {messageUnreadCount > 0 && (
                       <Badge
-                        as="small"
                         bg="danger"
                         pill
-                        className="fs-12 px-2 py-1 position-absolute top-50 end-0 translate-middle-y me-2"
+                        className="position-absolute top-50 end-0 translate-middle-y me-2"
                       >
                         {messageUnreadCount > 99 ? '99+' : messageUnreadCount}
                       </Badge>

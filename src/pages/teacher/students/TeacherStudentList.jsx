@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { Badge, Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { fetchStudentsApi } from '../../../api/adminStudent.api';
 import { fetchTeacherClassesApi, fetchTeacherSectionsApi } from '../../../api/teacherAcademic.api';
 import Avatar from '../../../components/common/Avatar';
 import NoData from '../../../components/common/NoData';
+import AppSelect from '../../../components/common/AppSelect';
 import { encodeParam } from '../../../utils/idHelper';
 
 const PAGE_SIZE = 12;
@@ -28,6 +30,34 @@ const TeacherStudentList = () => {
   // Ref for Infinite Scroll Sentinel & search debouncing
   const observerTargetRef = useRef(null);
   const searchTimeoutRef = useRef(null);
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((cls) => ({
+        value: String(cls.id),
+        label: cls.class_name || cls.name || `Class ${cls.id}`,
+      })),
+    [classes]
+  );
+
+  const sectionOptions = useMemo(
+    () =>
+      sections.map((sec) => ({
+        value: String(sec.id),
+        label: sec.section_name || sec.name || `Section ${sec.id}`,
+      })),
+    [sections]
+  );
+
+  const selectedClassOption = useMemo(
+    () => classOptions.find((opt) => String(opt.value) === String(selectedClass)) || null,
+    [classOptions, selectedClass]
+  );
+
+  const selectedSectionOption = useMemo(
+    () => sectionOptions.find((opt) => String(opt.value) === String(selectedSection)) || null,
+    [sectionOptions, selectedSection]
+  );
 
   // Load Classes on mount
   useEffect(() => {
@@ -150,16 +180,16 @@ const TeacherStudentList = () => {
   };
 
   // Handler for class change (also updates section state & triggers batch refresh)
-  const handleClassChange = (e) => {
-    const newClass = e.target.value;
+  const handleClassChange = (selectedOpt) => {
+    const newClass = selectedOpt ? String(selectedOpt.value) : '';
     setSelectedClass(newClass);
     setSelectedSection('');
     fetchStudentBatch(1, false, { classId: newClass, sectionId: '' });
   };
 
   // Handler for section change
-  const handleSectionChange = (e) => {
-    const newSection = e.target.value;
+  const handleSectionChange = (selectedOpt) => {
+    const newSection = selectedOpt ? String(selectedOpt.value) : '';
     setSelectedSection(newSection);
     fetchStudentBatch(1, false, { sectionId: newSection });
   };
@@ -221,11 +251,18 @@ const TeacherStudentList = () => {
   };
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Students</h3>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <div className="d-flex align-items-center gap-2">
+            <h3 className="mb-1 fw-bold">Students</h3>
+            {!loading && totalStudents > 0 && (
+              <Badge bg="primary-subtle" text="primary" className="border border-primary-subtle">
+                {totalStudents}
+              </Badge>
+            )}
+          </div>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -237,142 +274,128 @@ const TeacherStudentList = () => {
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <div className="mb-2">
-            <Link
-              to="/teacher/students/activities"
-              className="btn btn-primary d-flex align-items-center fw-semibold"
-            >
-              <i className="ti ti-activity-heartbeat me-2"></i>Student Activities
-            </Link>
-          </div>
-        </div>
-      </div>
+        </Col>
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+          <Link
+            to="/teacher/students/activities"
+            className="btn btn-primary d-inline-flex align-items-center fw-semibold"
+          >
+            <i className="ti ti-activity-heartbeat me-2"></i>Student Activities
+          </Link>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
       {/* Filter */}
-      <div className="bg-white p-3 border rounded-1 d-flex align-items-center justify-content-between flex-wrap mb-4 pb-0">
-        <form onSubmit={handleSearchSubmit} className="row w-100">
-          {/* Name / ID / Roll Search */}
-          <div className="col-md-2">
-            <div className="mb-3">
-              <label className="form-label">Name</label>
-              <input
-                type="text"
-                name="name"
-                value={name}
-                onChange={handleNameChange}
-                className="form-control"
-                placeholder="Student Name"
-                autoComplete="off"
-              />
-            </div>
-          </div>
+      <Card className="shadow-sm mb-4">
+        <Card.Body>
+          <Form onSubmit={handleSearchSubmit}>
+            <Row className="g-3 align-items-end">
+              {/* Name / ID / Roll Search */}
+              <Col md={2}>
+                <Form.Group controlId="studentFilterName">
+                  <Form.Label>Name</Form.Label>
+                  <Form.Control
+                    type="text"
+                    name="name"
+                    value={name}
+                    onChange={handleNameChange}
+                    placeholder="Student Name"
+                    autoComplete="off"
+                  />
+                </Form.Group>
+              </Col>
 
-          {/* Class Dropdown */}
-          <div className="col-md-2">
-            <div className="mb-3">
-              <label className="form-label">Class</label>
-              <select
-                className="form-select"
-                name="class"
-                id="class"
-                value={selectedClass}
-                onChange={handleClassChange}
-              >
-                <option value="">Select</option>
-                {classes.map((cls) => (
-                  <option key={cls.id} value={cls.id}>
-                    {cls.class_name || cls.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+              {/* Class Dropdown */}
+              <Col md={2}>
+                <Form.Group controlId="class">
+                  <Form.Label>Class</Form.Label>
+                  <AppSelect
+                    id="class"
+                    options={classOptions}
+                    value={selectedClassOption}
+                    onChange={handleClassChange}
+                    placeholder="Select"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-          {/* Section Dropdown */}
-          <div className="col-md-2">
-            <div className="mb-3">
-              <label className="form-label">Section</label>
-              <select
-                className="form-select"
-                name="section"
-                id="section"
-                value={selectedSection}
-                onChange={handleSectionChange}
-                disabled={!selectedClass}
-              >
-                <option value="">Select</option>
-                {sections.map((sec) => (
-                  <option key={sec.id} value={sec.id}>
-                    {sec.section_name || sec.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+              {/* Section Dropdown */}
+              <Col md={2}>
+                <Form.Group controlId="section">
+                  <Form.Label>Section</Form.Label>
+                  <AppSelect
+                    id="section"
+                    options={sectionOptions}
+                    value={selectedSectionOption}
+                    onChange={handleSectionChange}
+                    placeholder="Select"
+                    isDisabled={!selectedClass}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-          {/* Status Dropdown */}
-          <div className="col-md-2">
-            <div className="mb-3">
-              <label className="form-label">Status</label>
-              <select
-                className="form-select"
-                name="status"
-                value={status}
-                onChange={handleStatusChange}
-              >
-                <option value="">All Status</option>
-                <option value="1">Active</option>
-                <option value="2">Inactive</option>
-              </select>
-            </div>
-          </div>
+              {/* Status Dropdown */}
+              <Col md={2}>
+                <Form.Group controlId="studentFilterStatus">
+                  <Form.Label>Status</Form.Label>
+                  <Form.Select
+                    name="status"
+                    value={status}
+                    onChange={handleStatusChange}
+                  >
+                    <option value="">All Status</option>
+                    <option value="1">Active</option>
+                    <option value="2">Inactive</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
 
-          {/* Admission Date Picker */}
-          <div className="col-md-2">
-            <div className="mb-3">
-              <label className="form-label">Admission Date</label>
-              <input
-                type="date"
-                name="date"
-                id="date"
-                value={admissionDate}
-                onChange={handleDateChange}
-                className="form-control"
-              />
-            </div>
-          </div>
+              {/* Admission Date Picker */}
+              <Col md={2}>
+                <Form.Group controlId="date">
+                  <Form.Label>Admission Date</Form.Label>
+                  <Form.Control
+                    type="date"
+                    name="date"
+                    value={admissionDate}
+                    onChange={handleDateChange}
+                  />
+                </Form.Group>
+              </Col>
 
-          {/* Search Button */}
-          <div className="col-md-2 d-flex align-items-center">
-            <button type="submit" className="btn btn-outline-primary w-100">
-              Search
-            </button>
-          </div>
-        </form>
-      </div>
+              {/* Search Button */}
+              <Col md={2}>
+                <Button type="submit" variant="outline-primary" className="w-100">
+                  Search
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
       {/* /Filter */}
 
       {/* Student Card Grid */}
-      <div className="row" id="studentCardDiv">
+      <Row className="g-3" id="studentCardDiv">
         {loading ? (
-          <div className="col-12 text-center py-5">
-            <div className="spinner-border text-primary" role="status">
+          <Col xs={12} className="text-center py-5">
+            <Spinner animation="border" variant="primary" role="status">
               <span className="visually-hidden">Loading...</span>
-            </div>
-            <p className="mt-2 text-muted fs-13">Loading students...</p>
-          </div>
+            </Spinner>
+            <p className="mt-2 text-muted small">Loading students...</p>
+          </Col>
         ) : students.length === 0 ? (
-          <div className="col-12">
+          <Col xs={12}>
             <NoData
               title="No Students Found"
               message="No student records matched the search criteria."
               imageHeight={120}
               py={4}
             />
-          </div>
+          </Col>
         ) : (
           students.map((student, idx) => {
             const isActive = Number(student.status) === 1;
@@ -397,9 +420,12 @@ const TeacherStudentList = () => {
             const joinedOn = formatDate(student.admission_date || student.created_at);
 
             return (
-              <div
+              <Col
                 key={`${student.id}-${idx}`}
-                className="col-xxl-3 col-xl-4 col-md-6 d-flex"
+                xxl={3}
+                xl={4}
+                md={6}
+                className="d-flex"
               >
                 <input
                   type="hidden"
@@ -407,99 +433,107 @@ const TeacherStudentList = () => {
                   className="studentId"
                   value={student.id}
                 />
-                <div className="card flex-fill">
-                  <div className="card-header d-flex align-items-center justify-content-between">
+                <Card className="flex-fill shadow-sm mb-0">
+                  <Card.Header className="bg-white d-flex align-items-center justify-content-between">
                     <Link
                       to={`/teacher/students/details/${encodeParam(student.id)}`}
-                      className="link-primary"
+                      className="link-primary fw-semibold text-decoration-none"
                     >
                       {admissionNo}
                     </Link>
                     <div className="d-flex align-items-center">
-                      <span
-                        className={`badge ${
-                          isActive ? 'badge-soft-success' : 'badge-soft-danger'
-                        } d-inline-flex align-items-center me-1`}
+                      <Badge
+                        bg={isActive ? 'success-subtle' : 'danger-subtle'}
+                        text={isActive ? 'success' : 'danger'}
+                        className={`border ${
+                          isActive ? 'border-success-subtle' : 'border-danger-subtle'
+                        } d-inline-flex align-items-center`}
                       >
-                        <i className="ti ti-circle-filled fs-5 me-1"></i>
+                        <i
+                          className="ti ti-circle-filled me-1"
+                          style={{ fontSize: '0.45rem' }}
+                        ></i>
                         {isActive ? 'Active' : 'Inactive'}
-                      </span>
+                      </Badge>
                     </div>
-                  </div>
-                  <div className="card-body">
-                    <div className="bg-light-300 rounded-2 p-3 mb-3">
+                  </Card.Header>
+                  <Card.Body>
+                    <div className="bg-light rounded-2 p-3 mb-3">
                       <div className="d-flex align-items-center">
                         <Link
                           to={`/teacher/students/details/${encodeParam(student.id)}`}
-                          className="avatar avatar-lg flex-shrink-0"
+                          className="flex-shrink-0 text-decoration-none"
                         >
                           <Avatar
                             src={student.picture}
                             name={studentName}
-                            className="img-fluid rounded-circle"
+                            size={48}
+                            rounded
+                            alt={studentName}
                           />
                         </Link>
                         <div className="ms-2 overflow-hidden">
-                          <h5 className="mb-0 text-truncate">
+                          <h6 className="mb-0 text-truncate">
                             <Link
                               to={`/teacher/students/details/${encodeParam(student.id)}`}
                               className="text-dark fw-bold text-decoration-none"
                             >
                               {studentName}
                             </Link>
-                          </h5>
-                          <p className="text-muted fs-12 mb-0">
+                          </h6>
+                          <p className="text-muted small mb-0">
                             {classSectionLabel}
                           </p>
                         </div>
                       </div>
                     </div>
-                    <div className="d-flex align-items-center justify-content-between gx-2">
+                    <div className="d-flex align-items-center justify-content-between gap-2 small">
                       <div>
-                        <p className="mb-0">Roll No</p>
-                        <p className="text-dark">{rollNo}</p>
+                        <p className="text-muted mb-0">Roll No</p>
+                        <p className="text-dark fw-medium mb-0">{rollNo}</p>
                       </div>
                       <div>
-                        <p className="mb-0">Gender</p>
-                        <p className="text-dark">{genderLabel}</p>
+                        <p className="text-muted mb-0">Gender</p>
+                        <p className="text-dark fw-medium mb-0">{genderLabel}</p>
                       </div>
                       <div>
-                        <p className="mb-0">Joined On</p>
-                        <p className="text-dark">{joinedOn}</p>
+                        <p className="text-muted mb-0">Joined On</p>
+                        <p className="text-dark fw-medium mb-0">{joinedOn}</p>
                       </div>
                     </div>
-                  </div>
-                  <div className="card-footer d-flex align-items-center justify-content-end">
+                  </Card.Body>
+                  <Card.Footer className="bg-white d-flex align-items-center justify-content-end">
                     <Link
                       to={`/teacher/students/details/${encodeParam(student.id)}`}
                       className="btn btn-outline-success btn-sm fw-semibold"
                     >
                       Details
                     </Link>
-                  </div>
-                </div>
-              </div>
+                  </Card.Footer>
+                </Card>
+              </Col>
             );
           })
         )}
 
         {/* Infinite Scroll Bottom Sentinel & Loader */}
-        <div
+        <Col
+          xs={12}
           ref={observerTargetRef}
           id="loadingDiv"
-          className={`col-12 text-center ${loadingMore ? '' : hasMore ? 'py-2' : 'd-none'}`}
+          className={`text-center ${loadingMore ? '' : hasMore ? 'py-2' : 'd-none'}`}
           style={{ margin: '20px auto', width: '100%' }}
         >
           {loadingMore && (
             <div className="d-flex flex-column align-items-center">
-              <div className="spinner-border text-primary spinner-border-sm mb-1" role="status">
+              <Spinner animation="border" variant="primary" size="sm" className="mb-1" role="status">
                 <span className="visually-hidden">Loading more...</span>
-              </div>
-              <span className="text-muted fs-12">Loading more students...</span>
+              </Spinner>
+              <span className="text-muted small">Loading more students...</span>
             </div>
           )}
-        </div>
-      </div>
+        </Col>
+      </Row>
     </div>
   );
 };

@@ -1,33 +1,34 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import { fetchTeacherClassesApi } from '../../../api/teacherAcademic.api';
+import AppSelect from '../../../components/common/AppSelect';
+import Avatar from '../../../components/common/Avatar';
 import TableActionMenu from '../../../components/common/TableActionMenu';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import NoData from '../../../components/common/NoData';
 import { encodeParam, decodeParam } from '../../../utils/idHelper';
-import { resolveImageUrl, maleUserDefault } from '../../../utils/url.util';
 import {
   sortAcademicYearsDesc,
   sortExamsDesc,
   sortClassesDesc,
   sortSectionsDesc,
 } from '../../../utils/dropdownSort.util';
-
-const getPageNumbers = (current, total) => {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, i) => i + 1);
-  }
-  if (current <= 4) {
-    return [1, 2, 3, 4, 5, '...', total];
-  }
-  if (current >= total - 3) {
-    return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
-  }
-  return [1, '...', current - 1, current, current + 1, '...', total];
-};
 
 const ExamAttendance = () => {
   const { teacher, isAuthenticated: isTeacherAuth } = useSelector((state) => state.teacherAuth);
@@ -59,6 +60,7 @@ const ExamAttendance = () => {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [sectionsLoading, setSectionsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
 
   // Server-level Pagination & Search State
@@ -208,6 +210,7 @@ const ExamAttendance = () => {
       return;
     }
     try {
+      setSectionsLoading(true);
       const activeBranchId = isTeacher
         ? (teacher?.branch_id || teacher?.branchId || null)
         : localStorage.getItem('active_branch_id');
@@ -224,11 +227,12 @@ const ExamAttendance = () => {
     } catch (err) {
       console.error('Failed to load sections:', err);
       setSections([]);
+    } finally {
+      setSectionsLoading(false);
     }
   };
 
-  const handleClassChange = async (e) => {
-    const classId = e.target.value;
+  const handleClassChange = async (classId) => {
     setSelectedClass(classId);
     setSelectedSection('');
     if (classId) {
@@ -317,11 +321,11 @@ const ExamAttendance = () => {
     fetchAttendance(selectedExam, selectedClass, selectedSection, selectedYear, newPage, pageSize, searchTerm);
   };
 
-  const handlePageSizeChange = (e) => {
-    const newSize = Number(e.target.value) || 10;
-    setPageSize(newSize);
+  const handlePageSizeChange = (newSize) => {
+    const parsedSize = Number(newSize) || 10;
+    setPageSize(parsedSize);
     setCurrentPage(1);
-    fetchAttendance(selectedExam, selectedClass, selectedSection, selectedYear, 1, newSize, searchTerm);
+    fetchAttendance(selectedExam, selectedClass, selectedSection, selectedYear, 1, parsedSize, searchTerm);
   };
 
   const handleSearchChange = (e) => {
@@ -359,13 +363,51 @@ const ExamAttendance = () => {
     URL.revokeObjectURL(url);
   };
 
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((ay) => ({
+        value: String(ay.id),
+        label: ay.name || ay.academic_year || `Year ${ay.id}`,
+      })),
+    [academicYears]
+  );
+
+  const filteredExamOptions = useMemo(
+    () =>
+      exams
+        .filter((ex) => !selectedYear || String(ex.academic_year) === String(selectedYear))
+        .map((ex) => ({
+          value: String(ex.id),
+          label: ex.exam_name,
+        })),
+    [exams, selectedYear]
+  );
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((cls) => ({
+        value: String(cls.id),
+        label: cls.class_name,
+      })),
+    [classes]
+  );
+
+  const sectionOptions = useMemo(
+    () =>
+      sections.map((sec) => ({
+        value: String(sec.id),
+        label: sec.section_name,
+      })),
+    [sections]
+  );
+
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Exam Attendance</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Exam Attendance</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to={`${basePath}/dashboard`}>Dashboard</Link>
@@ -376,197 +418,249 @@ const ExamAttendance = () => {
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
-            onClick={() => fetchAttendance(selectedExam, selectedClass, selectedSection, selectedYear, currentPage, pageSize, searchTerm)}
-            title="Refresh"
-          >
-            <i className="ti ti-refresh"></i>
-          </button>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              variant="outline-secondary"
+              onClick={() =>
+                fetchAttendance(
+                  selectedExam,
+                  selectedClass,
+                  selectedSection,
+                  selectedYear,
+                  currentPage,
+                  pageSize,
+                  searchTerm
+                )
+              }
+              disabled={loading}
+              title="Refresh"
+            >
+              {loading ? (
+                <Spinner animation="border" size="sm" />
+              ) : (
+                <i className="ti ti-refresh"></i>
+              )}
+            </Button>
 
-          <TableActionMenu
-            trigger={
-              <span className="btn btn-light fw-medium d-inline-flex align-items-center">
-                <i className="ti ti-file-export me-2"></i>Export
-              </span>
-            }
-            items={[
-              {
-                label: 'Export as Excel',
-                icon: 'ti ti-file-type-xls text-success',
-                onClick: exportExcel,
-              },
-            ]}
-          />
+            <TableActionMenu
+              trigger={
+                <Button variant="outline-secondary" className="d-inline-flex align-items-center">
+                  <i className="ti ti-file-export me-2"></i>Export
+                </Button>
+              }
+              items={[
+                {
+                  label: 'Export as Excel',
+                  icon: 'ti ti-file-type-xls text-success',
+                  onClick: exportExcel,
+                },
+              ]}
+            />
 
-          <Link
-            to={`${basePath}/examinations/attendance/add${
-              selectedExam && selectedClass
-                ? `?exam_id=${encodeParam(selectedExam)}&class_id=${encodeParam(selectedClass)}${
-                    selectedYear ? `&academic_year_id=${encodeParam(selectedYear)}` : ''
-                  }${selectedSection ? `&section_id=${encodeParam(selectedSection)}` : ''}`
-                : ''
-            }`}
-            className="btn btn-primary d-flex align-items-center"
-          >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Attendance
-          </Link>
-        </div>
-      </div>
+            <Button
+              as={Link}
+              to={`${basePath}/examinations/attendance/add${
+                selectedExam && selectedClass
+                  ? `?exam_id=${encodeParam(selectedExam)}&class_id=${encodeParam(selectedClass)}${
+                      selectedYear ? `&academic_year_id=${encodeParam(selectedYear)}` : ''
+                    }${selectedSection ? `&section_id=${encodeParam(selectedSection)}` : ''}`
+                  : ''
+              }`}
+              variant="primary"
+              className="d-inline-flex align-items-center"
+            >
+              <i className="ti ti-square-rounded-plus me-2"></i>Add Attendance
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
 
       {/* Filter Card */}
-      <div className="bg-white p-3 border rounded-3 d-flex align-items-center justify-content-between flex-wrap mb-4 shadow-2xs">
-        <form onSubmit={handleSearch} className="w-100">
-          <div className="row g-3 align-items-end w-100">
-            <div className="col-12 col-sm-6 col-md-3">
-              <label className="form-label fw-semibold fs-13 mb-1">
-                Academic Year
-              </label>
-              <select
-                className="form-select form-select-sm"
-                value={selectedYear}
-                onChange={(e) => handleYearChange(e.target.value)}
-              >
-                <option value="">All Academic Years</option>
-                {academicYears.map((ay) => (
-                  <option key={ay.id} value={ay.id}>
-                    {ay.name || ay.academic_year || `Year ${ay.id}`}
-                  </option>
-                ))}
-              </select>
-            </div>
+      <Card className="shadow-sm mb-4">
+        <Card.Body>
+          <Form onSubmit={handleSearch}>
+            <Row className="g-3 align-items-end">
+              <Col xs={12} sm={6} md={3}>
+                <Form.Group controlId="examAttendanceYearFilter">
+                  <Form.Label className="fw-semibold small mb-1">Academic Year</Form.Label>
+                  <AppSelect
+                    id="exam-attendance-year"
+                    size="sm"
+                    isClearable
+                    isLoading={initialLoading}
+                    options={academicYearOptions}
+                    value={
+                      academicYearOptions.find((o) => String(o.value) === String(selectedYear)) ||
+                      null
+                    }
+                    placeholder="All Academic Years"
+                    onChange={(opt) => handleYearChange(opt ? opt.value : '')}
+                  />
+                </Form.Group>
+              </Col>
 
-            <div className="col-12 col-sm-6 col-md-3">
-              <label className="form-label fw-semibold fs-13 mb-1">
-                Exam <strong className="text-danger">*</strong>
-              </label>
-              <select
-                className="form-select form-select-sm"
-                required
-                value={selectedExam}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setSelectedExam(val);
-                  if (val && selectedClass) {
-                    setCurrentPage(1);
-                    fetchAttendance(val, selectedClass, selectedSection, selectedYear, 1, pageSize, searchTerm);
-                  }
-                }}
-              >
-                <option value="">
-                  {selectedYear && exams.filter((ex) => !selectedYear || String(ex.academic_year) === String(selectedYear)).length === 0
-                    ? 'No Exams for Selected Year'
-                    : 'Select Exam'}
-                </option>
-                {exams
-                  .filter((ex) => !selectedYear || String(ex.academic_year) === String(selectedYear))
-                  .map((ex) => (
-                    <option key={ex.id} value={ex.id}>
-                      {ex.exam_name}
-                    </option>
-                  ))}
-              </select>
-            </div>
+              <Col xs={12} sm={6} md={3}>
+                <Form.Group controlId="examAttendanceExamFilter">
+                  <Form.Label className="fw-semibold small mb-1">
+                    Exam <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="exam-attendance-exam"
+                    size="sm"
+                    isClearable
+                    isLoading={initialLoading}
+                    options={filteredExamOptions}
+                    value={
+                      filteredExamOptions.find((o) => String(o.value) === String(selectedExam)) ||
+                      null
+                    }
+                    placeholder={
+                      selectedYear && filteredExamOptions.length === 0
+                        ? 'No Exams for Selected Year'
+                        : 'Select Exam'
+                    }
+                    onChange={(opt) => {
+                      const val = opt ? opt.value : '';
+                      setSelectedExam(val);
+                      if (val && selectedClass) {
+                        setCurrentPage(1);
+                        fetchAttendance(
+                          val,
+                          selectedClass,
+                          selectedSection,
+                          selectedYear,
+                          1,
+                          pageSize,
+                          searchTerm
+                        );
+                      }
+                    }}
+                  />
+                </Form.Group>
+              </Col>
 
-            <div className="col-12 col-sm-6 col-md-2">
-              <label className="form-label fw-semibold fs-13 mb-1">
-                Class <strong className="text-danger">*</strong>
-              </label>
-              <select
-                className="form-select form-select-sm"
-                required
-                value={selectedClass}
-                onChange={handleClassChange}
-              >
-                <option value="">Select Class</option>
-                {classes.map((cls) => (
-                  <option key={cls.id} value={cls.id}>
-                    {cls.class_name}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <Col xs={12} sm={6} md={2}>
+                <Form.Group controlId="examAttendanceClassFilter">
+                  <Form.Label className="fw-semibold small mb-1">
+                    Class <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="exam-attendance-class"
+                    size="sm"
+                    isClearable
+                    isLoading={initialLoading}
+                    options={classOptions}
+                    value={
+                      classOptions.find((o) => String(o.value) === String(selectedClass)) || null
+                    }
+                    placeholder="Select Class"
+                    onChange={(opt) => handleClassChange(opt ? opt.value : '')}
+                  />
+                </Form.Group>
+              </Col>
 
-            <div className="col-12 col-sm-6 col-md-2">
-              <label className="form-label fw-semibold fs-13 mb-1">Section</label>
-              <select
-                className="form-select form-select-sm"
-                value={selectedSection}
-                onChange={(e) => setSelectedSection(e.target.value)}
-              >
-                <option value="">All Sections</option>
-                {sections.map((sec) => (
-                  <option key={sec.id} value={sec.id}>
-                    {sec.section_name}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <Col xs={12} sm={6} md={2}>
+                <Form.Group controlId="examAttendanceSectionFilter">
+                  <Form.Label className="fw-semibold small mb-1">Section</Form.Label>
+                  <AppSelect
+                    id="exam-attendance-section"
+                    size="sm"
+                    isClearable
+                    isDisabled={!selectedClass}
+                    isLoading={sectionsLoading}
+                    options={sectionOptions}
+                    value={
+                      sectionOptions.find((o) => String(o.value) === String(selectedSection)) ||
+                      null
+                    }
+                    placeholder="All Sections"
+                    onChange={(opt) => setSelectedSection(opt ? opt.value : '')}
+                  />
+                </Form.Group>
+              </Col>
 
-            <div className="col-12 col-sm-12 col-md-2">
-              <button className="btn btn-outline-primary btn-sm w-100" type="submit" disabled={loading}>
-                {loading ? (
-                  <>
-                    <span className="spinner-border spinner-border-sm me-1"></span>
-                    Searching...
-                  </>
-                ) : (
-                  <>
-                    <i className="ti ti-search me-1"></i>Search Attendance
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </form>
-      </div>
+              <Col xs={12} sm={12} md={2}>
+                <Button
+                  variant="outline-primary"
+                  size="sm"
+                  type="submit"
+                  className="w-100"
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <>
+                      <Spinner animation="border" size="sm" className="me-1" />
+                      Searching...
+                    </>
+                  ) : (
+                    <>
+                      <i className="ti ti-search me-1"></i>Search Attendance
+                    </>
+                  )}
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
 
       {/* Main Table Card */}
-      <div className="datatable-card">
-        <div className="datatable-card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <div>
-            <h5 className="mb-0 fw-bold text-dark fs-16">Exam Attendance Sheet</h5>
-            <p className="text-muted fs-13 mb-0 mt-1">
-              Rollcall check per student and subject for the selected examination.
-            </p>
-          </div>
+      <Card className="shadow-sm">
+        <Card.Header className="bg-white py-3">
+          <Row className="align-items-center justify-content-between g-2">
+            <Col xs="auto">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Exam Attendance Sheet
+              </Card.Title>
+              <div className="text-muted small mt-1">
+                Rollcall check per student and subject for the selected examination.
+              </div>
+            </Col>
 
-          <div className="d-flex align-items-center flex-wrap gap-2 ms-auto">
-            <div className="position-relative" style={{ minWidth: '220px', maxWidth: '300px' }}>
-              <i className="ti ti-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted fs-14"></i>
-              <input
-                type="text"
-                className="form-control form-control-sm ps-5 pe-4 rounded-3 border"
-                placeholder="Search student or roll..."
-                value={searchTerm}
-                onChange={handleSearchChange}
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-link text-muted position-absolute top-50 end-0 translate-middle-y me-1 p-0 text-decoration-none"
-                  onClick={() => {
-                    setSearchTerm('');
-                    setCurrentPage(1);
-                    fetchAttendance(selectedExam, selectedClass, selectedSection, selectedYear, 1, pageSize, '');
-                  }}
-                  title="Clear search"
-                >
-                  <i className="ti ti-x fs-14"></i>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+            <Col xs={12} md="auto" className="ms-md-auto">
+              <InputGroup size="sm" style={{ minWidth: '220px', maxWidth: '300px' }}>
+                <InputGroup.Text>
+                  <i className="ti ti-search"></i>
+                </InputGroup.Text>
+                <Form.Control
+                  type="text"
+                  placeholder="Search student or roll..."
+                  value={searchTerm}
+                  onChange={handleSearchChange}
+                />
+                {searchTerm && (
+                  <Button
+                    variant="outline-secondary"
+                    onClick={() => {
+                      setSearchTerm('');
+                      setCurrentPage(1);
+                      fetchAttendance(
+                        selectedExam,
+                        selectedClass,
+                        selectedSection,
+                        selectedYear,
+                        1,
+                        pageSize,
+                        ''
+                      );
+                    }}
+                    title="Clear search"
+                  >
+                    <i className="ti ti-x"></i>
+                  </Button>
+                )}
+              </InputGroup>
+            </Col>
+          </Row>
+        </Card.Header>
 
-        <div className="datatable-wrapper">
+        <Card.Body className="p-0">
           {initialLoading || loading ? (
             <div className="text-center py-5">
-              <div className="spinner-border text-primary" role="status"></div>
-              <p className="mt-2 text-muted">Loading exam attendance...</p>
+              <Spinner animation="border" variant="primary" />
+              <p className="mt-2 mb-0 text-muted">Loading exam attendance...</p>
             </div>
           ) : students.length === 0 ? (
             <NoData
@@ -576,21 +670,27 @@ const ExamAttendance = () => {
               py={4}
             />
           ) : (
-            <table className="table-modern table-hover">
-              <thead>
+            <Table striped bordered hover responsive className="align-middle mb-0">
+              <thead className="table-light">
                 <tr>
-                  <th style={{ width: '70px', textAlign: 'center' }}>Sl No.</th>
+                  <th style={{ width: '70px' }} className="text-center">
+                    Sl No.
+                  </th>
                   <th style={{ width: '140px' }}>Admission No</th>
                   <th>Student Name</th>
-                  <th style={{ width: '100px', textAlign: 'center' }}>Class</th>
+                  <th style={{ width: '100px' }} className="text-center">
+                    Class
+                  </th>
                   {subjects.length > 0 ? (
                     subjects.map((sub) => (
-                      <th key={sub.subject_id} style={{ width: '120px', textAlign: 'center' }}>
+                      <th key={sub.subject_id} style={{ width: '120px' }} className="text-center">
                         {sub.subject_name}
                       </th>
                     ))
                   ) : (
-                    <th style={{ width: '120px', textAlign: 'center' }}>Status</th>
+                    <th style={{ width: '120px' }} className="text-center">
+                      Status
+                    </th>
                   )}
                 </tr>
               </thead>
@@ -598,57 +698,67 @@ const ExamAttendance = () => {
               <tbody>
                 {students.map((student, idx) => {
                   const globalIndex = (currentPage - 1) * pageSize + idx + 1;
+                  const studentFullName = `${student.first_name || ''} ${
+                    student.last_name || ''
+                  }`.trim();
                   return (
                     <tr key={student.student_id || idx}>
-                      <td style={{ textAlign: 'center' }}>
+                      <td className="text-center">
                         <span className="text-muted fw-medium">{globalIndex}</span>
                       </td>
                       <td>
-                        <span className="fw-semibold text-primary">{student.admission_no || 'N/A'}</span>
+                        <span className="fw-semibold text-primary">
+                          {student.admission_no || 'N/A'}
+                        </span>
                       </td>
                       <td>
                         <div className="d-flex align-items-center">
-                          <div className="avatar avatar-sm me-2">
-                            <img
-                              src={resolveImageUrl(student.picture, maleUserDefault)}
-                              className="rounded-circle"
-                              style={{ width: '32px', height: '32px', objectFit: 'cover' }}
-                              alt="user"
-                              onError={(e) => {
-                                e.target.onerror = null;
-                                e.target.src = maleUserDefault;
-                              }}
-                            />
-                          </div>
+                          <Avatar
+                            src={student.picture}
+                            name={studentFullName}
+                            size={32}
+                            className="me-2"
+                          />
                           <div>
-                            <p className="text-dark fw-medium mb-0 fs-13">
-                              {student.first_name} {student.last_name || ''}
-                            </p>
-                            <span className="text-muted fs-11">
-                              Roll No: {student.roll_no || '—'}
-                            </span>
+                            <div className="text-dark fw-medium">{studentFullName || '—'}</div>
+                            <small className="text-muted">Roll No: {student.roll_no || '—'}</small>
                           </div>
                         </div>
                       </td>
-                      <td style={{ textAlign: 'center' }}>
-                        <span className="badge bg-light text-dark border px-2 py-1">{student.class_name || '—'}</span>
+                      <td className="text-center">
+                        <Badge bg="light" text="dark" className="border">
+                          {student.class_name || '—'}
+                        </Badge>
                       </td>
 
                       {subjects.length > 0 ? (
                         subjects.map((sub) => {
                           const status = student.subjectAttendance?.[sub.subject_id];
                           const isPresent = status === 1 || `${status}` === '1' || status === 'present';
-                          const isAbsent = status === 2 || `${status}` === '2' || status === 0 || `${status}` === '0' || status === 'absent';
+                          const isAbsent =
+                            status === 2 ||
+                            `${status}` === '2' ||
+                            status === 0 ||
+                            `${status}` === '0' ||
+                            status === 'absent';
                           return (
-                            <td key={sub.subject_id} style={{ textAlign: 'center' }}>
+                            <td key={sub.subject_id} className="text-center">
                               {isPresent ? (
-                                <span className="badge-soft-success">
-                                  <i className="ti ti-circle-check fs-12 me-1"></i>Present
-                                </span>
+                                <Badge
+                                  bg="success-subtle"
+                                  text="success"
+                                  className="border border-success-subtle"
+                                >
+                                  <i className="ti ti-circle-check me-1"></i>Present
+                                </Badge>
                               ) : isAbsent ? (
-                                <span className="badge-soft-danger">
-                                  <i className="ti ti-circle-x fs-12 me-1"></i>Absent
-                                </span>
+                                <Badge
+                                  bg="danger-subtle"
+                                  text="danger"
+                                  className="border border-danger-subtle"
+                                >
+                                  <i className="ti ti-circle-x me-1"></i>Absent
+                                </Badge>
                               ) : (
                                 <span className="text-muted">-</span>
                               )}
@@ -656,15 +766,23 @@ const ExamAttendance = () => {
                           );
                         })
                       ) : (
-                        <td style={{ textAlign: 'center' }}>
+                        <td className="text-center">
                           {student.attendance_status === 1 || `${student.attendance_status}` === '1' ? (
-                            <span className="badge-soft-success">
-                              <i className="ti ti-circle-check fs-12 me-1"></i>Present
-                            </span>
+                            <Badge
+                              bg="success-subtle"
+                              text="success"
+                              className="border border-success-subtle"
+                            >
+                              <i className="ti ti-circle-check me-1"></i>Present
+                            </Badge>
                           ) : (
-                            <span className="badge-soft-danger">
-                              <i className="ti ti-circle-x fs-12 me-1"></i>Absent
-                            </span>
+                            <Badge
+                              bg="danger-subtle"
+                              text="danger"
+                              className="border border-danger-subtle"
+                            >
+                              <i className="ti ti-circle-x me-1"></i>Absent
+                            </Badge>
                           )}
                         </td>
                       )}
@@ -672,96 +790,24 @@ const ExamAttendance = () => {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           )}
-        </div>
+        </Card.Body>
 
-        {/* Modern Datatable Pagination Footer */}
         {!loading && totalRecords > 0 && (
-          <div className="datatable-pagination">
-            <div className="d-flex align-items-center flex-wrap gap-3">
-              <span className="text-muted fs-13">
-                Showing {(currentPage - 1) * pageSize + 1} to{' '}
-                {Math.min(currentPage * pageSize, totalRecords)} of {totalRecords} entries
-              </span>
-              <div className="d-flex align-items-center gap-1.5 fs-13 text-muted">
-                <span>Rows:</span>
-                <select
-                  className="form-select form-select-sm border rounded-2"
-                  style={{ width: '75px', padding: '3px 8px' }}
-                  value={pageSize}
-                  onChange={handlePageSizeChange}
-                >
-                  <option value="10">10</option>
-                  <option value="25">25</option>
-                  <option value="50">50</option>
-                  <option value="100">100</option>
-                </select>
-              </div>
-            </div>
-
-            {totalPages > 1 && (
-              <nav aria-label="Table pagination">
-                <ul className="pagination-modern">
-                  <li>
-                    <button
-                      type="button"
-                      className="page-btn page-btn-prev"
-                      disabled={currentPage === 1}
-                      onClick={() => handlePageChange(currentPage - 1)}
-                      aria-label="Previous Page"
-                    >
-                      <i className="ti ti-chevron-left"></i>
-                    </button>
-                  </li>
-
-                  {getPageNumbers(currentPage, totalPages).map((pageNum, pIdx) => {
-                    if (pageNum === '...') {
-                      return (
-                        <li key={`ellipsis-${pIdx}`}>
-                          <span
-                            className="page-btn text-muted"
-                            style={{
-                              border: 'none',
-                              background: 'transparent',
-                              cursor: 'default',
-                            }}
-                          >
-                            ...
-                          </span>
-                        </li>
-                      );
-                    }
-                    return (
-                      <li key={`page-btn-${pageNum}`}>
-                        <button
-                          type="button"
-                          className={`page-btn ${currentPage === pageNum ? 'active' : ''}`}
-                          onClick={() => handlePageChange(pageNum)}
-                        >
-                          {pageNum}
-                        </button>
-                      </li>
-                    );
-                  })}
-
-                  <li>
-                    <button
-                      type="button"
-                      className="page-btn page-btn-next"
-                      disabled={currentPage === totalPages}
-                      onClick={() => handlePageChange(currentPage + 1)}
-                      aria-label="Next Page"
-                    >
-                      <i className="ti ti-chevron-right"></i>
-                    </button>
-                  </li>
-                </ul>
-              </nav>
-            )}
-          </div>
+          <TablePaginationFooter
+            page={currentPage}
+            limit={pageSize}
+            total={totalRecords}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+            onLimitChange={handlePageSizeChange}
+            pageSizeOptions={[10, 25, 50, 100]}
+            itemLabel="entries"
+            loading={loading}
+          />
         )}
-      </div>
+      </Card>
     </div>
   );
 };

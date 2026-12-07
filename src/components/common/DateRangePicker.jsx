@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { Button, Form, InputGroup } from 'react-bootstrap';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -253,7 +254,7 @@ const DateRangePicker = ({
 
     return (
       <div className="calendar-table p-2" style={{ minWidth: '240px' }}>
-        <div className="text-center fw-bold mb-2 text-dark fs-14">
+        <div className="text-center fw-bold mb-2 text-dark small">
           {MONTH_NAMES[month]} {year}
         </div>
         <div
@@ -292,11 +293,11 @@ const DateRangePicker = ({
             const borderRadius = '4px';
 
             if (isStart || isEnd) {
-              bg = '#3D5EE1';
+              bg = '#0d6efd';
               color = '#ffffff';
             } else if (inRange) {
-              bg = '#EEF2FF';
-              color = '#3D5EE1';
+              bg = '#cfe2ff';
+              color = '#052c65';
             }
 
             return (
@@ -341,31 +342,26 @@ const DateRangePicker = ({
   return (
     <div className="position-relative" ref={containerRef}>
       {/* Trigger Input */}
-      <div
-        className="input-icon-start position-relative cursor-pointer"
-        onClick={() => setIsOpen((prev) => !prev)}
-        style={{ cursor: 'pointer' }}
-      >
-        <span className="icon-addon">
-          <i className="ti ti-calendar text-dark"></i>
-        </span>
-        <input
+      <InputGroup onClick={() => setIsOpen((prev) => !prev)} style={{ cursor: 'pointer' }}>
+        <InputGroup.Text>
+          <i className="ti ti-calendar"></i>
+        </InputGroup.Text>
+        <Form.Control
           type="text"
           name="daterange"
           id="daterange"
-          className="form-control text-dark"
           required={required}
           readOnly
           placeholder={placeholder}
           value={displayString}
-          style={{ cursor: 'pointer', backgroundColor: '#ffffff', color: '#000000' }}
+          style={{ cursor: 'pointer', backgroundColor: '#ffffff' }}
         />
-      </div>
+      </InputGroup>
 
       {/* Dual Date Picker Dropdown */}
       {isOpen && (
         <div
-          className="daterangepicker dropdown-menu ltr show shadow-lg border p-0"
+          className="dropdown-menu show shadow-sm border p-0"
           style={{
             display: 'block',
             position: 'absolute',
@@ -373,8 +369,6 @@ const DateRangePicker = ({
             left: 0,
             zIndex: 1060,
             marginTop: '6px',
-            backgroundColor: '#ffffff',
-            borderRadius: '8px',
             minWidth: '550px',
             maxWidth: '100vw',
           }}
@@ -413,23 +407,15 @@ const DateRangePicker = ({
             <div className="p-3 flex-grow-1">
               {/* Month Navigation Header */}
               <div className="d-flex align-items-center justify-content-between mb-2">
-                <button
-                  type="button"
-                  className="btn btn-sm btn-light border px-2 py-1"
-                  onClick={handlePrevMonth}
-                >
+                <Button size="sm" variant="outline-secondary" type="button" onClick={handlePrevMonth}>
                   <i className="ti ti-chevron-left"></i>
-                </button>
+                </Button>
                 <div className="small text-muted fw-semibold">
                   Select Start &amp; End Dates
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-light border px-2 py-1"
-                  onClick={handleNextMonth}
-                >
+                <Button size="sm" variant="outline-secondary" type="button" onClick={handleNextMonth}>
                   <i className="ti ti-chevron-right"></i>
-                </button>
+                </Button>
               </div>
 
               {/* Dual Calendars Side-by-Side */}
@@ -445,20 +431,17 @@ const DateRangePicker = ({
                   {displayString || 'Select date range'}
                 </div>
                 <div className="d-flex gap-2">
-                  <button
+                  <Button
                     type="button"
-                    className="btn btn-sm btn-light px-3"
+                    size="sm"
+                    variant="outline-secondary"
                     onClick={() => setIsOpen(false)}
                   >
                     Close
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary px-3"
-                    onClick={handleApply}
-                  >
+                  </Button>
+                  <Button type="button" size="sm" variant="primary" onClick={handleApply}>
                     Apply
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>

@@ -2,11 +2,25 @@ import { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
+import AppSelect from '../../../components/common/AppSelect';
+import Avatar from '../../../components/common/Avatar';
 import TableActionMenu from '../../../components/common/TableActionMenu';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import NoData from '../../../components/common/NoData';
-import { resolveImageUrl, maleUserDefault } from '../../../utils/url.util';
 import { confirmAction } from '../../../utils/confirmModal';
 import {
   sortAcademicYearsDesc,
@@ -57,11 +71,12 @@ const ExamResultsList = () => {
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [sectionsLoading, setSectionsLoading] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
 
   // Datatable Search & Pagination
   const [searchTerm, setSearchTerm] = useState('');
-  const [pageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
 
   const fetchSectionsForClass = async (classId) => {
@@ -70,6 +85,7 @@ const ExamResultsList = () => {
       return;
     }
     try {
+      setSectionsLoading(true);
       const activeBranchId = localStorage.getItem('active_branch_id');
       const branchParam =
         activeBranchId && activeBranchId !== 'all' ? { branch_id: activeBranchId } : {};
@@ -88,6 +104,8 @@ const ExamResultsList = () => {
       setSections(sortSectionsDesc(secList));
     } catch {
       setSections([]);
+    } finally {
+      setSectionsLoading(false);
     }
   };
 
@@ -260,8 +278,7 @@ const ExamResultsList = () => {
     }
   };
 
-  const handleClassChange = async (e) => {
-    const classId = e.target.value;
+  const handleClassChange = async (classId) => {
     setSelectedClass(classId);
     setSelectedSection('');
     if (classId) {
@@ -414,13 +431,49 @@ const ExamResultsList = () => {
     URL.revokeObjectURL(url);
   };
 
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((ay) => ({
+        value: String(ay.id),
+        label: ay.name || ay.academic_year || `Year ${ay.id}`,
+      })),
+    [academicYears]
+  );
+
+  const examOptions = useMemo(
+    () =>
+      filteredExams.map((ex) => ({
+        value: String(ex.id),
+        label: ex.exam_name,
+      })),
+    [filteredExams]
+  );
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((cls) => ({
+        value: String(cls.id),
+        label: cls.class_name,
+      })),
+    [classes]
+  );
+
+  const sectionOptions = useMemo(
+    () =>
+      sections.map((sec) => ({
+        value: String(sec.id),
+        label: sec.section_name,
+      })),
+    [sections]
+  );
+
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Exam Results</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Exam Results</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to={`${basePath}/dashboard`}>Dashboard</Link>
@@ -431,182 +484,219 @@ const ExamResultsList = () => {
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
-            onClick={handleSearch}
-            title="Refresh"
-          >
-            <i className="ti ti-refresh"></i>
-          </button>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              variant="outline-secondary"
+              onClick={handleSearch}
+              disabled={loading}
+              title="Refresh"
+            >
+              {loading ? (
+                <Spinner animation="border" size="sm" />
+              ) : (
+                <i className="ti ti-refresh"></i>
+              )}
+            </Button>
 
-          <TableActionMenu
-            trigger={
-              <span className="btn btn-light fw-medium d-inline-flex align-items-center">
-                <i className="ti ti-file-export me-2"></i>Export
-              </span>
-            }
-            items={[
-              {
-                label: 'Export as Excel',
-                icon: 'ti ti-file-type-xls text-success',
-                onClick: exportExcel,
-              },
-            ]}
-          />
+            <TableActionMenu
+              trigger={
+                <Button variant="outline-secondary" className="d-inline-flex align-items-center">
+                  <i className="ti ti-file-export me-2"></i>Export
+                </Button>
+              }
+              items={[
+                {
+                  label: 'Export as Excel',
+                  icon: 'ti ti-file-type-xls text-success',
+                  onClick: exportExcel,
+                },
+              ]}
+            />
 
-          <Link
-            to={`${basePath}/examinations/results/add${
-              selectedExam && selectedClass
-                ? `?exam_id=${btoa(String(selectedExam))}&class_id=${btoa(
-                    String(selectedClass)
-                  )}&academic_year_id=${btoa(String(selectedYear))}${
-                    selectedSection ? `&section_id=${btoa(String(selectedSection))}` : ''
-                  }`
-                : ''
-            }`}
-            className="btn btn-primary d-flex align-items-center"
-          >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add / Manage Marks
-          </Link>
-        </div>
-      </div>
+            <Button
+              as={Link}
+              to={`${basePath}/examinations/results/add${
+                selectedExam && selectedClass
+                  ? `?exam_id=${btoa(String(selectedExam))}&class_id=${btoa(
+                      String(selectedClass)
+                    )}&academic_year_id=${btoa(String(selectedYear))}${
+                      selectedSection ? `&section_id=${btoa(String(selectedSection))}` : ''
+                    }`
+                  : ''
+              }`}
+              variant="primary"
+              className="d-inline-flex align-items-center"
+            >
+              <i className="ti ti-square-rounded-plus me-2"></i>Add / Manage Marks
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
 
       {/* Filter Card */}
-      <div className="bg-white p-3 border rounded-3 d-flex align-items-center justify-content-between flex-wrap mb-4 shadow-2xs">
-        <form onSubmit={handleSearch} className="w-100">
-          <div className="row g-3 align-items-end w-100">
-            <div className="col-12 col-sm-6 col-md-3">
-              <label className="form-label fw-semibold fs-13 mb-1">
-                Academic Year <strong className="text-danger">*</strong>
-              </label>
-              <select
-                className="form-select form-select-sm"
-                required
-                value={selectedYear}
-                onChange={(e) => handleYearChange(e.target.value)}
-              >
-                <option value="">Select Year</option>
-                {academicYears.map((ay) => (
-                  <option key={ay.id} value={ay.id}>
-                    {ay.name || ay.academic_year || `Year ${ay.id}`}
-                  </option>
-                ))}
-              </select>
-            </div>
+      <Card className="shadow-sm mb-4">
+        <Card.Body>
+          <Form onSubmit={handleSearch}>
+            <Row className="g-3 align-items-end">
+              <Col xs={12} sm={6} md={3}>
+                <Form.Group controlId="examResultsYearFilter">
+                  <Form.Label className="fw-semibold small mb-1">
+                    Academic Year <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="exam-results-year"
+                    size="sm"
+                    isClearable
+                    isLoading={initialLoading}
+                    options={academicYearOptions}
+                    value={
+                      academicYearOptions.find((o) => String(o.value) === String(selectedYear)) ||
+                      null
+                    }
+                    placeholder="Select Year"
+                    onChange={(opt) => handleYearChange(opt ? opt.value : '')}
+                  />
+                </Form.Group>
+              </Col>
 
-            <div className="col-12 col-sm-6 col-md-3">
-              <label className="form-label fw-semibold fs-13 mb-1">
-                Exam <strong className="text-danger">*</strong>
-              </label>
-              <select
-                className="form-select form-select-sm"
-                required
-                value={selectedExam}
-                onChange={(e) => setSelectedExam(e.target.value)}
-              >
-                <option value="">
-                  {!selectedYear
-                    ? 'Select Academic Year First'
-                    : filteredExams.length === 0
-                    ? 'No Exams for Selected Year'
-                    : 'Select Exam'}
-                </option>
-                {filteredExams.map((ex) => (
-                  <option key={ex.id} value={ex.id}>
-                    {ex.exam_name}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <Col xs={12} sm={6} md={3}>
+                <Form.Group controlId="examResultsExamFilter">
+                  <Form.Label className="fw-semibold small mb-1">
+                    Exam <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="exam-results-exam"
+                    size="sm"
+                    isClearable
+                    isDisabled={!selectedYear}
+                    isLoading={initialLoading}
+                    options={examOptions}
+                    value={examOptions.find((o) => String(o.value) === String(selectedExam)) || null}
+                    placeholder={
+                      !selectedYear
+                        ? 'Select Academic Year First'
+                        : filteredExams.length === 0
+                        ? 'No Exams for Selected Year'
+                        : 'Select Exam'
+                    }
+                    onChange={(opt) => setSelectedExam(opt ? opt.value : '')}
+                  />
+                </Form.Group>
+              </Col>
 
-            <div className="col-12 col-sm-6 col-md-2">
-              <label className="form-label fw-semibold fs-13 mb-1">Class</label>
-              <select
-                className="form-select form-select-sm"
-                value={selectedClass}
-                onChange={handleClassChange}
-              >
-                <option value="">All Classes</option>
-                {classes.map((cls) => (
-                  <option key={cls.id} value={cls.id}>
-                    {cls.class_name}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <Col xs={12} sm={6} md={2}>
+                <Form.Group controlId="examResultsClassFilter">
+                  <Form.Label className="fw-semibold small mb-1">Class</Form.Label>
+                  <AppSelect
+                    id="exam-results-class"
+                    size="sm"
+                    isClearable
+                    isLoading={initialLoading}
+                    options={classOptions}
+                    value={
+                      classOptions.find((o) => String(o.value) === String(selectedClass)) || null
+                    }
+                    placeholder="All Classes"
+                    onChange={(opt) => handleClassChange(opt ? opt.value : '')}
+                  />
+                </Form.Group>
+              </Col>
 
-            <div className="col-12 col-sm-6 col-md-2">
-              <label className="form-label fw-semibold fs-13 mb-1">Section</label>
-              <select
-                className="form-select form-select-sm"
-                value={selectedSection}
-                onChange={(e) => setSelectedSection(e.target.value)}
-              >
-                <option value="">All Sections</option>
-                {sections.map((sec) => (
-                  <option key={sec.id} value={sec.id}>
-                    {sec.section_name}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <Col xs={12} sm={6} md={2}>
+                <Form.Group controlId="examResultsSectionFilter">
+                  <Form.Label className="fw-semibold small mb-1">Section</Form.Label>
+                  <AppSelect
+                    id="exam-results-section"
+                    size="sm"
+                    isClearable
+                    isDisabled={!selectedClass}
+                    isLoading={sectionsLoading}
+                    options={sectionOptions}
+                    value={
+                      sectionOptions.find((o) => String(o.value) === String(selectedSection)) ||
+                      null
+                    }
+                    placeholder="All Sections"
+                    onChange={(opt) => setSelectedSection(opt ? opt.value : '')}
+                  />
+                </Form.Group>
+              </Col>
 
-            <div className="col-12 col-sm-12 col-md-2">
-              <button
-                className="btn btn-outline-primary btn-sm w-100"
-                type="submit"
-                disabled={loading}
-              >
-                {loading ? (
-                  <>
-                    <span className="spinner-border spinner-border-sm me-1"></span>
-                    Searching...
-                  </>
-                ) : (
-                  <>
-                    <i className="ti ti-search me-1"></i>Search Results
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </form>
-      </div>
+              <Col xs={12} sm={12} md={2}>
+                <Button
+                  variant="outline-primary"
+                  size="sm"
+                  type="submit"
+                  className="w-100"
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <>
+                      <Spinner animation="border" size="sm" className="me-1" />
+                      Searching...
+                    </>
+                  ) : (
+                    <>
+                      <i className="ti ti-search me-1"></i>Search Results
+                    </>
+                  )}
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
 
       {/* Main Table Card */}
-      <div className="datatable-card shadow-2xs border rounded-3 bg-white">
-        <div className="datatable-card-header d-flex align-items-center justify-content-between flex-wrap gap-2 p-3 border-bottom">
-          <div>
-            <h5 className="mb-0 fw-bold text-dark fs-16">Examination Results Matrix</h5>
-            <p className="text-muted fs-13 mb-0 mt-1">
-              Consolidated scores, subject-wise marks, and grand totals per student.
-            </p>
-          </div>
-          <div className="d-flex align-items-center gap-2">
-            <div className="datatable-search-box position-relative">
-              <i className="ti ti-search datatable-search-icon position-absolute top-50 translate-middle-y ms-2 text-muted"></i>
-              <input
-                type="text"
-                className="form-control form-control-sm ps-4"
-                placeholder="Search student..."
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
-                  setCurrentPage(1);
-                }}
-              />
-            </div>
-          </div>
-        </div>
+      <Card className="shadow-sm">
+        <Card.Header className="bg-white py-3">
+          <Row className="align-items-center justify-content-between g-2">
+            <Col xs="auto">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Examination Results Matrix
+              </Card.Title>
+              <div className="text-muted small mt-1">
+                Consolidated scores, subject-wise marks, and grand totals per student.
+              </div>
+            </Col>
+            <Col xs={12} md="auto" className="ms-md-auto">
+              <InputGroup size="sm" style={{ minWidth: '220px', maxWidth: '300px' }}>
+                <InputGroup.Text>
+                  <i className="ti ti-search"></i>
+                </InputGroup.Text>
+                <Form.Control
+                  type="text"
+                  placeholder="Search student..."
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+                {searchTerm && (
+                  <Button
+                    variant="outline-secondary"
+                    onClick={() => {
+                      setSearchTerm('');
+                      setCurrentPage(1);
+                    }}
+                    title="Clear search"
+                  >
+                    <i className="ti ti-x"></i>
+                  </Button>
+                )}
+              </InputGroup>
+            </Col>
+          </Row>
+        </Card.Header>
 
-        <div className="datatable-wrapper">
+        <Card.Body className="p-0">
           {initialLoading || loading ? (
             <div className="text-center py-5">
-              <div className="spinner-border text-primary" role="status"></div>
-              <p className="mt-2 text-muted">Loading exam results...</p>
+              <Spinner animation="border" variant="primary" />
+              <p className="mt-2 mb-0 text-muted">Loading exam results...</p>
             </div>
           ) : filteredResults.length === 0 ? (
             <NoData
@@ -616,242 +706,229 @@ const ExamResultsList = () => {
               py={4}
             />
           ) : (
-            <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0">
-                <thead className="table-light">
-                  <tr>
-                    <th style={{ width: '55px', textAlign: 'center' }}>#</th>
-                    <th style={{ minWidth: '125px' }}>Admission No</th>
-                    <th style={{ minWidth: '210px' }}>Student Name</th>
-                    <th style={{ minWidth: '115px', textAlign: 'center' }}>Class &amp; Sec</th>
-                    {subjects.map((sub) => (
-                      <th
-                        key={sub.subject_id}
-                        style={{ minWidth: '115px', textAlign: 'center' }}
-                        className="text-nowrap"
-                      >
-                        <div className="fw-semibold text-dark">{sub.subject_name}</div>
-                        <span className="text-muted fs-11 fw-normal d-block">
-                          Max: {sub.max_marks || 100}
+            <Table striped bordered hover responsive className="align-middle mb-0">
+              <thead className="table-light">
+                <tr>
+                  <th style={{ width: '55px' }} className="text-center">
+                    #
+                  </th>
+                  <th style={{ minWidth: '125px' }}>Admission No</th>
+                  <th style={{ minWidth: '210px' }}>Student Name</th>
+                  <th style={{ minWidth: '115px' }} className="text-center">
+                    Class &amp; Sec
+                  </th>
+                  {subjects.map((sub) => (
+                    <th
+                      key={sub.subject_id}
+                      style={{ minWidth: '115px' }}
+                      className="text-center text-nowrap"
+                    >
+                      <div className="fw-semibold text-dark">{sub.subject_name}</div>
+                      <small className="text-muted fw-normal d-block">
+                        Max: {sub.max_marks || 100}
+                      </small>
+                    </th>
+                  ))}
+                  <th style={{ minWidth: '135px' }} className="text-center">
+                    Total Marks
+                  </th>
+                  <th style={{ minWidth: '105px' }} className="text-center">
+                    Percentage
+                  </th>
+                  <th style={{ minWidth: '90px' }} className="text-center">
+                    Grade
+                  </th>
+                  <th style={{ minWidth: '140px' }} className="text-center">
+                    Result
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {paginatedResults.map((row, idx) => {
+                  const isPass = row.computedResultStatus === 1;
+                  const isFail = row.computedResultStatus === 2;
+                  const dotColor = isPass ? '#16a34a' : isFail ? '#dc2626' : '#f59e0b';
+                  const textColor = isPass ? '#15803d' : isFail ? '#b91c1c' : '#475569';
+                  const borderColor = isPass
+                    ? '#bbf7d0'
+                    : isFail
+                    ? '#fecaca'
+                    : '#e2e8f0';
+                  const studentFullName = `${row.first_name || ''} ${row.last_name || ''}`.trim();
+
+                  return (
+                    <tr key={row.id || idx}>
+                      <td className="text-center">
+                        <span className="text-muted fw-medium small">
+                          {(currentPage - 1) * pageSize + idx + 1}
                         </span>
-                      </th>
-                    ))}
-                    <th style={{ minWidth: '135px', textAlign: 'center' }}>Total Marks</th>
-                    <th style={{ minWidth: '105px', textAlign: 'center' }}>Percentage</th>
-                    <th style={{ minWidth: '90px', textAlign: 'center' }}>Grade</th>
-                    <th style={{ minWidth: '140px', textAlign: 'center' }}>Result</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {paginatedResults.map((row, idx) => {
-                    const isPass = row.computedResultStatus === 1;
-                    const isFail = row.computedResultStatus === 2;
-                    const dotColor = isPass ? '#16a34a' : isFail ? '#dc2626' : '#f59e0b';
-                    const textColor = isPass ? '#15803d' : isFail ? '#b91c1c' : '#475569';
-                    const borderColor = isPass
-                      ? '#bbf7d0'
-                      : isFail
-                      ? '#fecaca'
-                      : '#e2e8f0';
-
-                    return (
-                      <tr key={row.id || idx}>
-                        <td style={{ textAlign: 'center' }}>
-                          <span className="text-muted fw-medium fs-13">
-                            {(currentPage - 1) * pageSize + idx + 1}
-                          </span>
-                        </td>
-                        <td>
-                          <span className="fw-semibold text-primary fs-13">
-                            {row.admission_no || 'N/A'}
-                          </span>
-                        </td>
-                        <td>
-                          <div className="d-flex align-items-center">
-                            <div className="avatar avatar-sm me-2 flex-shrink-0">
-                              <img
-                                src={resolveImageUrl(row.picture, maleUserDefault)}
-                                className="rounded-circle"
-                                style={{ width: '32px', height: '32px', objectFit: 'cover' }}
-                                alt="student"
-                                onError={(e) => {
-                                  e.target.onerror = null;
-                                  e.target.src = maleUserDefault;
-                                }}
-                              />
+                      </td>
+                      <td>
+                        <span className="fw-semibold text-primary small">
+                          {row.admission_no || 'N/A'}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="d-flex align-items-center">
+                          <Avatar
+                            src={row.picture}
+                            name={studentFullName}
+                            size={32}
+                            className="me-2"
+                          />
+                          <div>
+                            <div className="text-dark fw-semibold small">
+                              {studentFullName || '—'}
                             </div>
-                            <div>
-                              <p className="text-dark fw-semibold mb-0 fs-13">
-                                {row.first_name} {row.last_name || ''}
-                              </p>
-                              <span className="text-muted fs-11">
-                                Roll No: {row.roll_no || '—'}
-                              </span>
-                            </div>
+                            <small className="text-muted">Roll No: {row.roll_no || '—'}</small>
                           </div>
-                        </td>
-                        <td style={{ textAlign: 'center' }}>
-                          <span className="badge bg-light text-dark border px-2 py-1 fs-12">
-                            {row.class_name || '—'}{' '}
-                            {row.section_name ? `(${row.section_name})` : ''}
-                          </span>
-                        </td>
+                        </div>
+                      </td>
+                      <td className="text-center">
+                        <Badge bg="light" text="dark" className="border">
+                          {row.class_name || '—'}{' '}
+                          {row.section_name ? `(${row.section_name})` : ''}
+                        </Badge>
+                      </td>
 
-                        {subjects.map((sub) => {
-                          const subResult = row.subjectTotals?.[sub.subject_id];
-                          return (
-                            <td key={sub.subject_id} style={{ textAlign: 'center' }}>
-                              {subResult !== undefined ? (
-                                <div className="d-inline-flex flex-column align-items-center">
-                                  <span className="fw-bold text-dark fs-13">
-                                    {subResult.total_marks}
-                                  </span>
-                                  {subResult.grade_name && (
-                                    <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-1.5 py-0 fs-10 mt-0.5">
-                                      {subResult.grade_name}
-                                    </span>
-                                  )}
-                                </div>
-                              ) : (
-                                <span className="text-muted fs-13">—</span>
-                              )}
-                            </td>
-                          );
-                        })}
+                      {subjects.map((sub) => {
+                        const subResult = row.subjectTotals?.[sub.subject_id];
+                        return (
+                          <td key={sub.subject_id} className="text-center">
+                            {subResult !== undefined ? (
+                              <div className="d-inline-flex flex-column align-items-center">
+                                <span className="fw-bold text-dark small">
+                                  {subResult.total_marks}
+                                </span>
+                                {subResult.grade_name && (
+                                  <Badge
+                                    bg="primary-subtle"
+                                    text="primary"
+                                    className="border border-primary-subtle mt-1"
+                                  >
+                                    {subResult.grade_name}
+                                  </Badge>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-muted small">—</span>
+                            )}
+                          </td>
+                        );
+                      })}
 
-                        {/* Total Marks */}
-                        <td style={{ textAlign: 'center' }}>
-                          <div className="d-inline-flex align-items-baseline">
-                            <span className="fw-bold text-dark fs-14">
-                              {row.computedObtained}
-                            </span>
-                            <span className="text-muted fs-12 ms-1">
-                              / {row.computedMaxMarks}
-                            </span>
-                          </div>
-                        </td>
+                      {/* Total Marks */}
+                      <td className="text-center">
+                        <div className="d-inline-flex align-items-baseline">
+                          <span className="fw-bold text-dark">{row.computedObtained}</span>
+                          <small className="text-muted ms-1">/ {row.computedMaxMarks}</small>
+                        </div>
+                      </td>
 
-                        {/* Percentage */}
-                        <td style={{ textAlign: 'center' }}>
-                          <span className="fw-semibold text-dark fs-13">
-                            {row.computedPercentage}%
-                          </span>
-                        </td>
+                      {/* Percentage */}
+                      <td className="text-center">
+                        <span className="fw-semibold text-dark small">
+                          {row.computedPercentage}%
+                        </span>
+                      </td>
 
-                        {/* Overall Grade */}
-                        <td style={{ textAlign: 'center' }}>
-                          {row.grade_name ? (
-                            <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 fs-12 fw-semibold">
-                              {row.grade_name}
-                            </span>
-                          ) : (
-                            <span className="text-muted">—</span>
-                          )}
-                        </td>
-
-                        {/* Clean Manual Result Pill Select */}
-                        <td style={{ textAlign: 'center' }}>
-                          <div
-                            className="d-inline-flex align-items-center position-relative bg-white"
-                            style={{
-                              border: `1px solid ${borderColor}`,
-                              borderRadius: '6px',
-                              width: '112px',
-                              height: '30px',
-                              boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
-                            }}
+                      {/* Overall Grade */}
+                      <td className="text-center">
+                        {row.grade_name ? (
+                          <Badge
+                            bg="primary-subtle"
+                            text="primary"
+                            className="border border-primary-subtle fw-semibold"
                           >
-                            <span
-                              style={{
-                                width: '7px',
-                                height: '7px',
-                                borderRadius: '50%',
-                                backgroundColor: dotColor,
-                                position: 'absolute',
-                                left: '10px',
-                                pointerEvents: 'none',
-                              }}
-                            />
-                            <select
-                              className="form-select form-select-sm border-0 bg-transparent shadow-none"
-                              style={{
-                                paddingLeft: '24px',
-                                paddingRight: '24px',
-                                paddingTop: '2px',
-                                paddingBottom: '2px',
-                                height: '100%',
-                                fontSize: '12.5px',
-                                fontWeight: 600,
-                                color: textColor,
-                                cursor: updatingId === row.id ? 'wait' : 'pointer',
-                              }}
-                              value={row.computedResultStatus}
-                              disabled={updatingId === row.id}
-                              onChange={(e) =>
-                                handleManualResultStatusChange(row, Number(e.target.value))
-                              }
-                            >
-                              <option value={0} className="text-dark bg-white">
-                                Pending
-                              </option>
-                              <option value={1} className="text-dark bg-white">
-                                Pass
-                              </option>
-                              <option value={2} className="text-dark bg-white">
-                                Fail
-                              </option>
-                            </select>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                            {row.grade_name}
+                          </Badge>
+                        ) : (
+                          <span className="text-muted">—</span>
+                        )}
+                      </td>
+
+                      {/* Clean Manual Result Pill Select */}
+                      <td className="text-center">
+                        <div
+                          className="d-inline-flex align-items-center position-relative bg-white"
+                          style={{
+                            border: `1px solid ${borderColor}`,
+                            borderRadius: '6px',
+                            width: '112px',
+                            height: '30px',
+                            boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: '7px',
+                              height: '7px',
+                              borderRadius: '50%',
+                              backgroundColor: dotColor,
+                              position: 'absolute',
+                              left: '10px',
+                              pointerEvents: 'none',
+                            }}
+                          />
+                          <Form.Select
+                            size="sm"
+                            aria-label="Result Status"
+                            className="border-0 bg-transparent shadow-none"
+                            style={{
+                              paddingLeft: '24px',
+                              paddingRight: '24px',
+                              paddingTop: '2px',
+                              paddingBottom: '2px',
+                              height: '100%',
+                              fontSize: '12.5px',
+                              fontWeight: 600,
+                              color: textColor,
+                              cursor: updatingId === row.id ? 'wait' : 'pointer',
+                            }}
+                            value={row.computedResultStatus}
+                            disabled={updatingId === row.id}
+                            onChange={(e) =>
+                              handleManualResultStatusChange(row, Number(e.target.value))
+                            }
+                          >
+                            <option value={0} className="text-dark bg-white">
+                              Pending
+                            </option>
+                            <option value={1} className="text-dark bg-white">
+                              Pass
+                            </option>
+                            <option value={2} className="text-dark bg-white">
+                              Fail
+                            </option>
+                          </Form.Select>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
           )}
-        </div>
+        </Card.Body>
 
-        {/* Pagination Footer */}
         {filteredResults.length > 0 && (
-          <div className="datatable-footer d-flex align-items-center justify-content-between flex-wrap gap-2 p-3 border-top">
-            <div className="datatable-info text-muted fs-13">
-              Showing {(currentPage - 1) * pageSize + 1} to{' '}
-              {Math.min(currentPage * pageSize, filteredResults.length)} of{' '}
-              {filteredResults.length} entries
-            </div>
-
-            <div className="datatable-pagination d-flex align-items-center gap-1">
-              <button
-                className="btn btn-sm btn-light px-2"
-                disabled={currentPage <= 1}
-                onClick={() => setCurrentPage((p) => p - 1)}
-              >
-                <i className="ti ti-chevron-left"></i>
-              </button>
-
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <button
-                  key={p}
-                  className={`btn btn-sm px-2.5 ${currentPage === p ? 'btn-primary' : 'btn-light'}`}
-                  onClick={() => setCurrentPage(p)}
-                >
-                  {p}
-                </button>
-              ))}
-
-              <button
-                className="btn btn-sm btn-light px-2"
-                disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage((p) => p + 1)}
-              >
-                <i className="ti ti-chevron-right"></i>
-              </button>
-            </div>
-          </div>
+          <TablePaginationFooter
+            page={currentPage}
+            limit={pageSize}
+            total={filteredResults.length}
+            totalPages={totalPages}
+            onPageChange={(newPage) => setCurrentPage(newPage)}
+            onLimitChange={(newLimit) => {
+              setPageSize(newLimit);
+              setCurrentPage(1);
+            }}
+            pageSizeOptions={[10, 25, 50, 100]}
+            itemLabel="entries"
+            loading={loading}
+          />
         )}
-      </div>
+      </Card>
     </div>
   );
 };

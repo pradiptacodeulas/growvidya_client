@@ -2,6 +2,16 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  Row,
+  Spinner,
+} from 'react-bootstrap';
+import {
   fetchHelperByIdApi,
   createHelperApi,
   updateHelperApi,
@@ -69,9 +79,13 @@ const compressDocIfNeeded = async (file) => {
               canvas.toBlob(
                 (blob2) => {
                   if (blob2 && blob2.size <= MAX_DOC_SIZE_BYTES) {
-                    const compressedFile2 = new File([blob2], file.name.replace(/\.[^.]+$/, '.jpg'), {
-                      type: 'image/jpeg',
-                    });
+                    const compressedFile2 = new File(
+                      [blob2],
+                      file.name.replace(/\.[^.]+$/, '.jpg'),
+                      {
+                        type: 'image/jpeg',
+                      }
+                    );
                     resolve(compressedFile2);
                   } else {
                     reject(
@@ -269,7 +283,9 @@ const EditHelper = () => {
       setCompressingIdProof(true);
       const readyFile = await compressDocIfNeeded(file);
       if (readyFile.size > MAX_DOC_SIZE_BYTES) {
-        toast.error(`ID Proof document exceeds 100 KB limit (${(readyFile.size / 1024).toFixed(1)} KB).`);
+        toast.error(
+          `ID Proof document exceeds 100 KB limit (${(readyFile.size / 1024).toFixed(1)} KB).`
+        );
         e.target.value = '';
         return;
       }
@@ -410,297 +426,288 @@ const EditHelper = () => {
   };
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1">{isEditing ? 'Edit Helper' : 'Add Helper'}</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/transport/helper">Helper List</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                {isEditing ? 'Edit Helper' : 'Add Helper'}
-              </li>
-            </ol>
-          </nav>
-        </div>
-      </div>
-      {/* /Page Header */}
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">{isEditing ? 'Edit Helper' : 'Add Helper'}</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/transport/helper' }}>
+              Helper List
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>{isEditing ? 'Edit Helper' : 'Add Helper'}</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+      </Row>
 
-      <div className="row">
-        <div className="col-md-12">
-          <form onSubmit={handleSubmit}>
-            {/* Card 1: Helper Basic Information */}
-            <div className="card mb-3">
-              <div className="card-header bg-light">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark mb-0">{isEditing ? 'Helper Edit' : 'Add Helper'}</h4>
-                </div>
+      <Form onSubmit={handleSubmit}>
+        {/* Card 1: Helper Basic Information */}
+        <Card className="shadow-sm mb-3">
+          <Card.Header className="bg-white py-3">
+            <Card.Title as="h5" className="mb-0 fw-bold">
+              {isEditing ? 'Helper Edit' : 'Add Helper'}
+            </Card.Title>
+          </Card.Header>
+          <Card.Body>
+            {loading ? (
+              <div className="text-center py-5 text-muted">
+                <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+                Loading helper details...
               </div>
-              <div className="card-body pb-1">
-                {loading ? (
-                  <div className="text-center py-5">
-                    <div className="spinner-border text-primary me-2" role="status"></div>
-                    <span className="text-muted">Loading helper details...</span>
+            ) : (
+              <Row className="g-3">
+                <Col md={4}>
+                  <Form.Group controlId="first_name">
+                    <Form.Label className="fw-semibold">
+                      First Name <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      name="first_name"
+                      value={formData.first_name}
+                      onChange={handleChange}
+                      placeholder="e.g. John"
+                      required
+                      disabled={submitting}
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col md={4}>
+                  <Form.Group controlId="last_name">
+                    <Form.Label className="fw-semibold">
+                      Last Name <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      name="last_name"
+                      value={formData.last_name}
+                      onChange={handleChange}
+                      placeholder="e.g. Doe"
+                      required
+                      disabled={submitting}
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col md={4}>
+                  <Form.Group controlId="phone">
+                    <Form.Label className="fw-semibold">
+                      Phone Number <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="tel"
+                      name="phone"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      placeholder="e.g. 9876543210"
+                      isInvalid={Boolean(errors.phone)}
+                      required
+                      disabled={submitting}
+                    />
+                    {errors.phone && (
+                      <Form.Control.Feedback type="invalid">{errors.phone}</Form.Control.Feedback>
+                    )}
+                  </Form.Group>
+                </Col>
+
+                <Col md={6}>
+                  <Form.Group controlId="email">
+                    <Form.Label className="fw-semibold">Email</Form.Label>
+                    <Form.Control
+                      type="email"
+                      name="email"
+                      value={formData.email}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      placeholder="e.g. helper@school.com"
+                      isInvalid={Boolean(errors.email)}
+                      disabled={submitting}
+                    />
+                    {errors.email && (
+                      <Form.Control.Feedback type="invalid">{errors.email}</Form.Control.Feedback>
+                    )}
+                  </Form.Group>
+                </Col>
+
+                <Col md={6}>
+                  <Form.Group controlId="status">
+                    <Form.Label className="fw-semibold">
+                      Status <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Select
+                      name="status"
+                      value={formData.status}
+                      onChange={handleChange}
+                      required
+                      disabled={submitting}
+                    >
+                      <option value="1">Active</option>
+                      <option value="2">Inactive</option>
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+              </Row>
+            )}
+          </Card.Body>
+        </Card>
+
+        {/* Card 2: Government ID Proof (Mandatory) */}
+        <Card className="shadow-sm mb-3">
+          <Card.Header className="bg-white py-3">
+            <Card.Title as="h5" className="mb-0 fw-bold">
+              Government ID Proof Verification
+            </Card.Title>
+          </Card.Header>
+          <Card.Body>
+            <Row className="g-3">
+              <Col md={4}>
+                <Form.Group controlId="id_proof_type">
+                  <Form.Label className="fw-semibold">
+                    ID Proof Type <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    name="id_proof_type"
+                    value={formData.id_proof_type}
+                    onChange={handleChange}
+                    required
+                    disabled={submitting}
+                  >
+                    <option value="">-- Select ID Proof Type --</option>
+                    {ID_PROOF_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    ))}
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+
+              <Col md={4}>
+                <Form.Group controlId="id_proof_number">
+                  <Form.Label className="fw-semibold">
+                    ID Proof Number <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    name="id_proof_number"
+                    value={formData.id_proof_number}
+                    onChange={handleChange}
+                    placeholder={getIdProofPlaceholder()}
+                    required
+                    disabled={submitting}
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={4}>
+                <Form.Group controlId="helper_id_proof_input">
+                  <div className="d-flex justify-content-between align-items-center mb-2">
+                    <Form.Label className="fw-semibold mb-0">
+                      Government ID Document <span className="text-danger">*</span>{' '}
+                      <small className="text-muted fw-normal">(Max 100 KB)</small>
+                    </Form.Label>
+                    {idProofSizeInfo && (
+                      <Badge bg="light" text="primary" className="border fw-normal">
+                        {idProofSizeInfo}
+                      </Badge>
+                    )}
                   </div>
-                ) : (
-                  <div className="row">
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          First Name <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          name="first_name"
-                          id="first_name"
-                          value={formData.first_name}
-                          onChange={handleChange}
-                          placeholder="e.g. John"
-                          required
-                        />
-                      </div>
+                  <Form.Control
+                    type="file"
+                    accept=".pdf,image/jpeg,image/png,image/webp"
+                    onChange={handleIdProofFileChange}
+                    disabled={compressingIdProof || submitting}
+                  />
+                  <Form.Text className="text-muted d-block mt-1">
+                    Accepted formats: PDF, JPG, PNG, WEBP (Max 100 KB).
+                  </Form.Text>
+
+                  {compressingIdProof && (
+                    <div className="text-muted small mt-1">
+                      <Spinner animation="border" size="sm" className="me-1" />
+                      Optimizing document to fit under 100 KB...
                     </div>
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Last Name <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          name="last_name"
-                          id="last_name"
-                          value={formData.last_name}
-                          onChange={handleChange}
-                          placeholder="e.g. Doe"
-                          required
-                        />
-                      </div>
-                    </div>
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Phone Number <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="tel"
-                          className={`form-control ${errors.phone ? 'is-invalid' : ''}`}
-                          name="phone"
-                          id="phone"
-                          value={formData.phone}
-                          onChange={handleChange}
-                          onBlur={handleBlur}
-                          placeholder="e.g. 9876543210"
-                          required
-                        />
-                        {errors.phone && (
-                          <div className="invalid-feedback d-block">{errors.phone}</div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label">Email</label>
-                        <input
-                          type="email"
-                          className={`form-control ${errors.email ? 'is-invalid' : ''}`}
-                          name="email"
-                          id="email"
-                          value={formData.email}
-                          onChange={handleChange}
-                          onBlur={handleBlur}
-                          placeholder="e.g. helper@school.com"
-                        />
-                        {errors.email && (
-                          <div className="invalid-feedback d-block">{errors.email}</div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Status <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className="form-select"
-                          name="status"
-                          id="status"
-                          value={formData.status}
-                          onChange={handleChange}
-                          required
+                  )}
+
+                  {idProofPreview && (
+                    <div className="d-flex align-items-center gap-2 mt-2 p-2 bg-light rounded border">
+                      {isPdfFile(idProofFile, idProofPreview) ? (
+                        <div
+                          className="d-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded border flex-shrink-0"
+                          style={{ width: '48px', height: '48px' }}
                         >
-                          <option value="1">Active</option>
-                          <option value="2">Inactive</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Card 2: Government ID Proof (Mandatory) */}
-            <div className="card mb-3">
-              <div className="card-header bg-light">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark mb-0">Government ID Proof Verification</h4>
-                </div>
-              </div>
-              <div className="card-body">
-                <div className="row">
-                  <div className="col-md-4">
-                    <div className="mb-3">
-                      <label className="form-label">
-                        ID Proof Type <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        name="id_proof_type"
-                        id="id_proof_type"
-                        value={formData.id_proof_type}
-                        onChange={handleChange}
-                        required
-                      >
-                        <option value="">-- Select ID Proof Type --</option>
-                        {ID_PROOF_TYPES.map((type) => (
-                          <option key={type} value={type}>
-                            {type}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="col-md-4">
-                    <div className="mb-3">
-                      <label className="form-label">
-                        ID Proof Number <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        name="id_proof_number"
-                        id="id_proof_number"
-                        value={formData.id_proof_number}
-                        onChange={handleChange}
-                        placeholder={getIdProofPlaceholder()}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="col-md-4">
-                    <div className="mb-3">
-                      <div className="d-flex justify-content-between align-items-center mb-1">
-                        <label className="form-label mb-0">
-                          Government ID Document <span className="text-danger">*</span> <small className="text-muted">(Max 100 KB)</small>
-                        </label>
-                        {idProofSizeInfo && (
-                          <span className="badge bg-light text-primary border fs-11">
-                            {idProofSizeInfo}
+                          <i className="ti ti-file-type-pdf fs-4"></i>
+                        </div>
+                      ) : (
+                        <img
+                          src={idProofPreview}
+                          alt="ID Proof Preview"
+                          className="rounded border flex-shrink-0"
+                          style={{ width: '48px', height: '48px', objectFit: 'cover' }}
+                        />
+                      )}
+                      <div className="flex-grow-1 overflow-hidden">
+                        <span className="small text-truncate d-block fw-medium">
+                          {idProofFile ? idProofFile.name : 'Current ID Proof Document'}
+                        </span>
+                        <div className="d-flex align-items-center gap-2 flex-wrap">
+                          <span className="small text-success">
+                            <i className="ti ti-check me-1"></i>Within 100 KB limit
                           </span>
-                        )}
-                      </div>
-                      <input
-                        type="file"
-                        id="helper_id_proof_input"
-                        className="form-control"
-                        accept=".pdf,image/jpeg,image/png,image/webp"
-                        onChange={handleIdProofFileChange}
-                        disabled={compressingIdProof}
-                      />
-                      <small className="text-muted fs-11 d-block mt-1">
-                        Accepted formats: PDF, JPG, PNG, WEBP (Max 100 KB).
-                      </small>
-
-                      {compressingIdProof && (
-                        <div className="text-muted fs-11 mt-1">
-                          <span className="spinner-border spinner-border-sm me-1"></span>
-                          Optimizing document to fit under 100 KB...
-                        </div>
-                      )}
-
-                      {idProofPreview && (
-                        <div className="d-flex align-items-center gap-2 mt-2 p-2 bg-light rounded border">
-                          {isPdfFile(idProofFile, idProofPreview) ? (
-                            <div
-                              className="d-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded border"
-                              style={{ width: '48px', height: '48px' }}
+                          {existingIdProofDoc && !idProofFile && (
+                            <a
+                              href={resolveImageUrl(existingIdProofDoc)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="small text-primary text-decoration-underline"
                             >
-                              <i className="ti ti-file-type-pdf fs-24"></i>
-                            </div>
-                          ) : (
-                            <img
-                              src={idProofPreview}
-                              alt="ID Proof Preview"
-                              className="rounded border"
-                              style={{ width: '48px', height: '48px', objectFit: 'cover' }}
-                            />
+                              View Full Document
+                            </a>
                           )}
-                          <div className="flex-grow-1 overflow-hidden">
-                            <span className="fs-12 text-truncate d-block fw-medium">
-                              {idProofFile ? idProofFile.name : 'Current ID Proof Document'}
-                            </span>
-                            <div className="d-flex align-items-center gap-2">
-                              <span className="fs-11 text-success">
-                                <i className="ti ti-check me-1"></i>Within 100 KB limit
-                              </span>
-                              {existingIdProofDoc && !idProofFile && (
-                                <a
-                                  href={resolveImageUrl(existingIdProofDoc)}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="fs-11 text-primary text-decoration-underline"
-                                >
-                                  View Full Document
-                                </a>
-                              )}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            className="btn btn-outline-danger btn-sm btn-icon"
-                            onClick={handleRemoveIdProofDoc}
-                            title="Remove ID Proof Document"
-                          >
-                            <i className="ti ti-trash"></i>
-                          </button>
                         </div>
-                      )}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline-danger"
+                        size="sm"
+                        onClick={handleRemoveIdProofDoc}
+                        title="Remove ID Proof Document"
+                        disabled={submitting}
+                      >
+                        <i className="ti ti-trash"></i>
+                      </Button>
                     </div>
-                  </div>
-                </div>
-              </div>
+                  )}
+                </Form.Group>
+              </Col>
+            </Row>
+          </Card.Body>
 
-              <div className="text-end mb-2 p-3 border-top">
-                <button
-                  type="button"
-                  onClick={() => navigate('/admin/transport/helper')}
-                  className="btn btn-light me-3"
-                  disabled={submitting}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={submitting || loading || compressingIdProof}
-                >
-                  {submitting ? 'Submitting...' : 'Submit'}
-                </button>
-              </div>
-            </div>
-            {/* /Card 2 */}
-          </form>
-        </div>
-      </div>
+          <Card.Footer className="bg-white d-flex justify-content-end gap-2 py-3">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => navigate('/admin/transport/helper')}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={submitting || loading || compressingIdProof}
+            >
+              {submitting && <Spinner animation="border" size="sm" className="me-2" />}
+              {submitting ? 'Submitting...' : 'Submit'}
+            </Button>
+          </Card.Footer>
+        </Card>
+      </Form>
     </div>
   );
 };

@@ -221,8 +221,8 @@ const StudentProfile = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">My Profile</h3>
-          <p className="text-muted fs-14 mb-0">
+          <h3 className="mb-1 fw-bold">My Profile</h3>
+          <p className="text-muted mb-0">
             Review your academic identity, personal details, guardian contact, and address.
           </p>
         </div>
@@ -266,7 +266,7 @@ const StudentProfile = () => {
             />
             <div>
               <h4 className="fw-bold text-dark mb-1">{fullName}</h4>
-              <div className="d-flex align-items-center flex-wrap gap-2 fs-14 text-muted">
+              <div className="d-flex align-items-center flex-wrap gap-2 text-muted">
                 <span>
                   Class:{' '}
                   <strong className="text-dark">
@@ -288,7 +288,7 @@ const StudentProfile = () => {
           </div>
           {activeStudent?.academic_year_name && (
             <div className="mt-2 mt-md-0">
-              <Badge bg="primary" className="fs-13 px-3 py-2">
+              <Badge bg="primary" className="px-3 py-2">
                 Session: {activeStudent.academic_year_name}
               </Badge>
             </div>
@@ -298,7 +298,7 @@ const StudentProfile = () => {
 
       {loading ? (
         <Card className="border-0 shadow-sm">
-          <Card.Body className="text-center py-5 text-muted fs-14">
+          <Card.Body className="text-center py-5 text-muted">
             <Spinner animation="border" size="sm" className="me-2 text-primary" />
             Loading profile details...
           </Card.Body>
@@ -317,14 +317,14 @@ const StudentProfile = () => {
                     key={row.label}
                     className="py-3 px-3 d-flex align-items-center justify-content-between gap-3"
                   >
-                    <span className="text-muted fs-14 fw-semibold">{row.label}</span>
+                    <span className="text-muted fw-semibold">{row.label}</span>
                     {row.badge ? (
-                      <Badge bg="danger" className="fs-13 px-3 py-2">
+                      <Badge bg="danger" className="px-3 py-2">
                         {row.badge}
                       </Badge>
                     ) : (
                       <span
-                        className={`text-end fs-14 ${
+                        className={`text-end ${
                           row.bold ? 'fw-semibold text-dark' : 'text-dark'
                         }`}
                       >
@@ -347,14 +347,14 @@ const StudentProfile = () => {
                 <ListGroup.Item className="py-3 px-3">
                   <Row className="g-3">
                     <Col sm={6}>
-                      <div className="text-muted fs-13 mb-1">Primary Contact Number</div>
-                      <span className="fw-semibold text-dark fs-14">
+                      <div className="text-muted small mb-1">Primary Contact Number</div>
+                      <span className="fw-semibold text-dark">
                         {activeStudent?.primary_contact_number || 'N/A'}
                       </span>
                     </Col>
                     <Col sm={6}>
-                      <div className="text-muted fs-13 mb-1">Email Address</div>
-                      <span className="fw-semibold text-dark fs-14 text-break">
+                      <div className="text-muted small mb-1">Email Address</div>
+                      <span className="fw-semibold text-dark text-break">
                         {activeStudent?.email_address || 'N/A'}
                       </span>
                     </Col>
@@ -368,26 +368,26 @@ const StudentProfile = () => {
                       {guardiansList.map((g, idx) => (
                         <div key={g.id || idx} className="p-3 bg-white rounded border">
                           <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                            <span className="fw-semibold text-dark fs-15">
+                            <span className="fw-semibold text-dark fs-6">
                               {g.full_name ||
                                 `${g.first_name || ''} ${g.last_name || ''}`.trim() ||
                                 'Guardian'}
                             </span>
                             <div className="d-flex align-items-center gap-1">
-                              <Badge bg="primary" className="fs-12 px-2 py-1">
+                              <Badge bg="primary" className="px-2 py-1">
                                 {g.relation || 'Guardian'}
                               </Badge>
                               {g.is_guardian && guardiansList.length > 1 && (
-                                <Badge bg="info" className="fs-12 px-2 py-1">
+                                <Badge bg="info" className="px-2 py-1">
                                   Primary
                                 </Badge>
                               )}
                             </div>
                           </div>
                           {g.occupation && (
-                            <div className="fs-13 text-muted mb-1">Occupation: {g.occupation}</div>
+                            <div className="small text-muted mb-1">Occupation: {g.occupation}</div>
                           )}
-                          <div className="d-flex flex-wrap gap-3 fs-13 text-muted">
+                          <div className="d-flex flex-wrap gap-3 small text-muted">
                             <span>Phone: {g.phone || 'N/A'}</span>
                             <span className="text-break">Email: {g.email || 'N/A'}</span>
                           </div>
@@ -395,13 +395,13 @@ const StudentProfile = () => {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-muted fs-14 mb-0">No guardian contact linked yet.</p>
+                    <p className="text-muted mb-0">No guardian contact linked yet.</p>
                   )}
                 </ListGroup.Item>
 
                 <ListGroup.Item className="py-3 px-3">
                   <h6 className="fw-bold text-dark mb-1">Address</h6>
-                  <p className="text-muted fs-14 mb-0">
+                  <p className="text-muted mb-0">
                     {formattedAddress || 'No address recorded.'}
                   </p>
                 </ListGroup.Item>
@@ -426,7 +426,7 @@ const StudentProfile = () => {
                 rounded
               />
               <div className="flex-grow-1">
-                <Form.Label className="fs-13 fw-semibold mb-1">Profile Picture</Form.Label>
+                <Form.Label className="small fw-semibold mb-1">Profile Picture</Form.Label>
                 <Form.Control
                   type="file"
                   size="sm"
@@ -440,7 +440,7 @@ const StudentProfile = () => {
             <Row className="g-3">
               <Col sm={6}>
                 <Form.Group>
-                  <Form.Label className="fs-13 fw-semibold">
+                  <Form.Label className="small fw-semibold">
                     First Name <span className="text-danger">*</span>
                   </Form.Label>
                   <Form.Control
@@ -453,7 +453,7 @@ const StudentProfile = () => {
               </Col>
               <Col sm={6}>
                 <Form.Group>
-                  <Form.Label className="fs-13 fw-semibold">Last Name</Form.Label>
+                  <Form.Label className="small fw-semibold">Last Name</Form.Label>
                   <Form.Control
                     type="text"
                     value={formData.last_name}
@@ -463,7 +463,7 @@ const StudentProfile = () => {
               </Col>
               <Col sm={6}>
                 <Form.Group>
-                  <Form.Label className="fs-13 fw-semibold">Gender</Form.Label>
+                  <Form.Label className="small fw-semibold">Gender</Form.Label>
                   <Form.Control
                     type="text"
                     value={formatGenderLabel(activeStudent?.gender, activeStudent?.gender_name)}
@@ -474,7 +474,7 @@ const StudentProfile = () => {
               </Col>
               <Col sm={6}>
                 <Form.Group>
-                  <Form.Label className="fs-13 fw-semibold">Date of Birth</Form.Label>
+                  <Form.Label className="small fw-semibold">Date of Birth</Form.Label>
                   <Form.Control
                     type="text"
                     value={formatDate(activeStudent?.date_of_birth)}
@@ -485,7 +485,7 @@ const StudentProfile = () => {
               </Col>
               <Col sm={6}>
                 <Form.Group>
-                  <Form.Label className="fs-13 fw-semibold">Primary Phone</Form.Label>
+                  <Form.Label className="small fw-semibold">Primary Phone</Form.Label>
                   <Form.Control
                     type="text"
                     value={activeStudent?.primary_contact_number || ''}
@@ -496,7 +496,7 @@ const StudentProfile = () => {
               </Col>
               <Col sm={6}>
                 <Form.Group>
-                  <Form.Label className="fs-13 fw-semibold">Email Address</Form.Label>
+                  <Form.Label className="small fw-semibold">Email Address</Form.Label>
                   <Form.Control
                     type="email"
                     value={activeStudent?.email_address || ''}

@@ -1,8 +1,21 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
-import { getServerBaseUrl } from '../../../utils/url.util';
+import {
+  Alert,
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Dropdown,
+  Form,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
 import {
   fetchAttendanceMetaApi,
   fetchStudentsForAttendanceApi,
@@ -14,11 +27,10 @@ import {
   saveTeacherStudentAttendanceApi,
 } from '../../../api/teacherAttendance.api';
 import Avatar from '../../../components/common/Avatar';
-import { getPaginationRange } from '../../../utils/pagination.util';
+import AppSelect from '../../../components/common/AppSelect';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import { encodeParam } from '../../../utils/idHelper';
 import NoData from '../../../components/common/NoData';
-
-const SERVER_BASE_URL = getServerBaseUrl();
 
 const AddStudentAttendance = () => {
   const { teacher, isAuthenticated: isTeacherAuth } = useSelector((state) => state.teacherAuth);
@@ -265,51 +277,93 @@ const AddStudentAttendance = () => {
     }
   };
 
-  return (
-    <div className="content content-two">
-      {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Add Attendance</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to={`${basePath}/dashboard`}>Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to={`${basePath}/attendance/student`}>Student Attendance</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Add Attendance
-              </li>
-            </ol>
-          </nav>
-        </div>
+  const handleLimitChange = (newLimit) => {
+    setPageSize(newLimit);
+    setCurrentPage(1);
+  };
 
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap">
-          <div className="pe-1 mb-2">
-            <button
-              type="button"
-              className="btn btn-outline-light bg-white btn-icon me-1"
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((y) => ({
+        value: String(y.id),
+        label: y.title || y.academic_year,
+      })),
+    [academicYears]
+  );
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((c) => ({
+        value: String(c.id),
+        label: c.class_name,
+      })),
+    [classes]
+  );
+
+  const sectionOptions = useMemo(
+    () =>
+      filteredSections.map((s) => ({
+        value: String(s.id),
+        label: s.section_name,
+      })),
+    [filteredSections]
+  );
+
+  const selectedAcademicYearOption = useMemo(
+    () =>
+      academicYearOptions.find((opt) => String(opt.value) === String(filter.academic_year)) || null,
+    [academicYearOptions, filter.academic_year]
+  );
+
+  const selectedClassOption = useMemo(
+    () => classOptions.find((opt) => String(opt.value) === String(filter.class_id)) || null,
+    [classOptions, filter.class_id]
+  );
+
+  const selectedSectionOption = useMemo(
+    () => sectionOptions.find((opt) => String(opt.value) === String(filter.section_id)) || null,
+    [sectionOptions, filter.section_id]
+  );
+
+  return (
+    <div className="content">
+      {/* Page Header */}
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Add Attendance</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: `${basePath}/dashboard` }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: `${basePath}/attendance/student` }}>
+              Student Attendance
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Add Attendance</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              variant="outline-primary"
               onClick={() => handleSearch()}
+              disabled={loading}
               title="Refresh"
             >
-              <i className="ti ti-refresh"></i>
-            </button>
-          </div>
-          <div className="dropdown me-2 mb-2">
-            <button
-              className="dropdown-toggle btn btn-light fw-medium d-inline-flex align-items-center"
-              data-bs-toggle="dropdown"
-              type="button"
-            >
-              <i className="ti ti-file-export me-2"></i>Export
-            </button>
-            <ul className="dropdown-menu dropdown-menu-end p-3">
-              <li>
-                <button
-                  type="button"
-                  className="dropdown-item rounded-1"
+              {loading ? (
+                <Spinner animation="border" size="sm" className="me-2" />
+              ) : (
+                <i className="ti ti-refresh me-2"></i>
+              )}
+              Refresh
+            </Button>
+
+            <Dropdown align="end">
+              <Dropdown.Toggle variant="outline-secondary" id="student-attendance-export-dropdown">
+                <i className="ti ti-file-export me-2"></i>Export
+              </Dropdown.Toggle>
+              <Dropdown.Menu>
+                <Dropdown.Item
                   onClick={() => {
                     if (!students || students.length === 0) return toast.info('No student attendance records to export.');
                     const statusLabel = (v) => (Number(v) === 1 ? 'Present' : Number(v) === 2 ? 'Late' : Number(v) === 3 ? 'Absent' : Number(v) === 4 ? 'Holiday' : 'Halfday');
@@ -329,343 +383,270 @@ const AddStudentAttendance = () => {
                     URL.revokeObjectURL(url);
                   }}
                 >
-                  <i className="ti ti-file-type-xls me-1"></i>Export as Excel
-                </button>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </div>
+                  <i className="ti ti-file-type-xls me-2"></i>Export as Excel
+                </Dropdown.Item>
+              </Dropdown.Menu>
+            </Dropdown>
+          </Stack>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
       {/* Student Attendance Card */}
-      <div className="card">
-        <div className="card-header d-flex align-items-center justify-content-between flex-wrap pb-0">
-          <h4 className="mb-3">Add Student Attendance</h4>
-          <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 fs-13 mb-3">
+      <Card className="shadow-sm">
+        <Card.Header className="bg-white d-flex align-items-center justify-content-between flex-wrap gap-2 py-3">
+          <Card.Title as="h5" className="mb-0 fw-bold">
+            Add Student Attendance
+          </Card.Title>
+          <Badge
+            bg="primary-subtle"
+            text="primary"
+            className="border border-primary-subtle px-3 py-2 fw-medium"
+          >
             <i className="ti ti-calendar me-1"></i>
             Today: {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-          </span>
-        </div>
+          </Badge>
+        </Card.Header>
 
         {/* Filter Bar */}
-        <div className="bg-white p-3 border rounded-1 d-flex align-items-center justify-content-between flex-wrap mb-4 pb-0">
-          <form onSubmit={handleSearch} className="w-100">
-            <div className="row w-100">
-              <div className="col-md-3">
-                <div className="mb-3">
-                  <label className="form-label" htmlFor="academic_year">
-                    Academic Year
-                  </label>
-                  <select
-                    className="form-select"
-                    name="academic_year"
-                    id="academic_year"
-                    value={filter.academic_year}
-                    onChange={(e) => handleAcademicYearChange(e.target.value)}
-                  >
-                    <option value="">All Academic Years</option>
-                    {academicYears.map((y) => (
-                      <option key={y.id} value={y.id}>
-                        {y.title || y.academic_year}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+        <Card.Body className="border-bottom">
+          <Form onSubmit={handleSearch}>
+            <Row className="g-3 align-items-end">
+              <Col md={3}>
+                <Form.Group controlId="academic_year">
+                  <Form.Label className="fw-semibold">Academic Year</Form.Label>
+                  <AppSelect
+                    inputId="academic_year"
+                    options={academicYearOptions}
+                    value={selectedAcademicYearOption}
+                    onChange={(opt) => handleAcademicYearChange(opt ? opt.value : '')}
+                    placeholder="All Academic Years"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-4">
-                <div className="mb-3">
-                  <label className="form-label" htmlFor="section_class">
-                    Class
-                  </label>
-                  <select
-                    className="form-select"
-                    name="section_class"
-                    id="section_class"
-                    value={filter.class_id}
-                    onChange={(e) => handleClassChange(e.target.value)}
-                  >
-                    <option value="">All Classes</option>
-                    {classes.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.class_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              <Col md={4}>
+                <Form.Group controlId="section_class">
+                  <Form.Label className="fw-semibold">Class</Form.Label>
+                  <AppSelect
+                    inputId="section_class"
+                    options={classOptions}
+                    value={selectedClassOption}
+                    onChange={(opt) => handleClassChange(opt ? opt.value : '')}
+                    placeholder="All Classes"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-3">
-                <div className="mb-3">
-                  <label className="form-label" htmlFor="section_student">
-                    Section
-                  </label>
-                  <select
-                    className="form-select"
-                    name="section_student"
-                    id="section_student"
-                    value={filter.section_id}
-                    onChange={(e) => handleSectionChange(e.target.value)}
-                  >
-                    <option value="">All Sections</option>
-                    {filteredSections.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.section_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              <Col md={3}>
+                <Form.Group controlId="section_student">
+                  <Form.Label className="fw-semibold">Section</Form.Label>
+                  <AppSelect
+                    inputId="section_student"
+                    options={sectionOptions}
+                    value={selectedSectionOption}
+                    onChange={(opt) => handleSectionChange(opt ? opt.value : '')}
+                    placeholder={filter.class_id ? 'All Sections' : 'Select class first'}
+                    isDisabled={!filter.class_id}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-2 d-flex align-items-center">
-                <button className="btn btn-outline-primary mt-2 w-100" type="submit" disabled={loading}>
+              <Col md={2}>
+                <Button variant="outline-primary" className="w-100" type="submit" disabled={loading}>
                   <i className="ti ti-search me-1"></i>Search
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
 
-        {/* Student List & Attendance Form */}
-        <div className="card-body p-0 py-3">
-          {isTeacher && isLockedForTeacher && (
-            <div className="alert alert-warning border border-warning-subtle d-flex align-items-center mb-3 mx-3">
-              <i className="ti ti-lock fs-20 me-2 text-warning"></i>
+        {isTeacher && isLockedForTeacher && (
+          <div className="px-3 pt-3">
+            <Alert variant="warning" className="d-flex align-items-center mb-0">
+              <i className="ti ti-lock fs-5 me-2 text-warning"></i>
               <div>
                 <strong>Attendance Locked:</strong> Previous and future day attendance cannot be modified by teachers. Past records are displayed in read-only mode.
               </div>
-            </div>
-          )}
+            </Alert>
+          </div>
+        )}
 
-          {loading ? (
-            <div className="text-center py-5">
-              <div className="spinner-border text-primary" role="status"></div>
-              <p className="mt-2 text-muted">Fetching students...</p>
-            </div>
-          ) : students.length === 0 ? (
-            <div className="py-4">
-              <NoData
-                title={filter.class_id ? 'No Students Found' : 'No Students Loaded'}
-                message={filter.class_id ? 'No students found matching the selected class and criteria.' : 'Select Class and click Search to load students roster.'}
-              />
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit}>
-              <div className="custom-datatable-filter table-responsive">
-                <table className="table">
-                  <thead className="thead-light">
-                    <tr>
-                      <th>Admission No</th>
-                      <th>Roll No</th>
-                      <th>Name</th>
-                      <th>Class </th>
-                      <th>Section</th>
-                      <th>Attendance</th>
-                      <th style={{ minWidth: '200px' }}>Notes</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {students.map((st) => {
-                      return (
-                        <tr key={st.id}>
-                          <td>
-                            <Link
-                              to={`${basePath}/students/${encodeParam(st.id)}`}
-                              className="link-primary"
-                            >
-                              {st.admission_number || 'N/A'}
-                            </Link>
-                          </td>
-                          <td>{st.roll_number || '—'}</td>
-                          <td>
-                            <div className="d-flex align-items-center">
-                              <Avatar
-                                src={st.picture}
-                                name={`${st.first_name} ${st.last_name || ''}`}
-                                size={32}
-                                rounded={true}
-                                className="me-2 flex-shrink-0"
-                              />
-                              <div className="ms-2">
-                                <p className="text-dark mb-0">
-                                  {st.first_name} {st.last_name}
-                                </p>
-                              </div>
-                            </div>
-                          </td>
-                          <td>{st.class_name || '—'}</td>
-                          <td>{st.section_name || '—'}</td>
-                          <td>
-                            <div className="d-flex align-items-center check-radio-group flex-nowrap">
-                              <label className={`custom-radio ${isLockedForTeacher ? 'opacity-75 pe-none' : ''}`}>
-                                <input
-                                  type="radio"
-                                  name={`student[${st.id}]`}
-                                  value="1"
-                                  checked={attendanceData[st.id] === 1}
-                                  onChange={() => handleStatusChange(st.id, 1)}
-                                  disabled={isLockedForTeacher || submitting}
-                                />
-                                <span className="checkmark"></span>
-                                Present
-                              </label>
-                              <label className={`custom-radio ${isLockedForTeacher ? 'opacity-75 pe-none' : ''}`}>
-                                <input
-                                  type="radio"
-                                  name={`student[${st.id}]`}
-                                  value="2"
-                                  checked={attendanceData[st.id] === 2}
-                                  onChange={() => handleStatusChange(st.id, 2)}
-                                  disabled={isLockedForTeacher || submitting}
-                                />
-                                <span className="checkmark"></span>
-                                Late
-                              </label>
-                              <label className={`custom-radio ${isLockedForTeacher ? 'opacity-75 pe-none' : ''}`}>
-                                <input
-                                  type="radio"
-                                  name={`student[${st.id}]`}
-                                  value="0"
-                                  checked={attendanceData[st.id] === 0}
-                                  onChange={() => handleStatusChange(st.id, 0)}
-                                  disabled={isLockedForTeacher || submitting}
-                                />
-                                <span className="checkmark"></span>
-                                Absent
-                              </label>
-                              <label className={`custom-radio ${isLockedForTeacher ? 'opacity-75 pe-none' : ''}`}>
-                                <input
-                                  type="radio"
-                                  name={`student[${st.id}]`}
-                                  value="3"
-                                  checked={attendanceData[st.id] === 3}
-                                  onChange={() => handleStatusChange(st.id, 3)}
-                                  disabled={isLockedForTeacher || submitting}
-                                />
-                                <span className="checkmark"></span>
-                                Halfday
-                              </label>
-                            </div>
-                          </td>
-                          <td>
-                            <input
-                              type="text"
-                              className="form-control"
-                              name={`notes[${st.id}]`}
-                              value={notesData[st.id] || ''}
-                              placeholder={isLockedForTeacher ? 'No notes' : 'Note'}
-                              onChange={(e) => handleNoteChange(st.id, e.target.value)}
-                              disabled={isLockedForTeacher || submitting}
+        {/* Student List & Attendance Form */}
+        {loading ? (
+          <Card.Body className="text-center py-5">
+            <Spinner animation="border" variant="primary" />
+            <p className="mt-2 mb-0 text-muted">Fetching students...</p>
+          </Card.Body>
+        ) : students.length === 0 ? (
+          <Card.Body className="py-4">
+            <NoData
+              title={filter.class_id ? 'No Students Found' : 'No Students Loaded'}
+              message={filter.class_id ? 'No students found matching the selected class and criteria.' : 'Select Class and click Search to load students roster.'}
+            />
+          </Card.Body>
+        ) : (
+          <Form onSubmit={handleSubmit}>
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr>
+                    <th>Admission No</th>
+                    <th>Roll No</th>
+                    <th>Name</th>
+                    <th>Class</th>
+                    <th>Section</th>
+                    <th>Attendance</th>
+                    <th style={{ minWidth: '200px' }}>Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {students.map((st) => {
+                    return (
+                      <tr key={st.id}>
+                        <td>
+                          <Link
+                            to={`${basePath}/students/${encodeParam(st.id)}`}
+                            className="link-primary fw-semibold text-decoration-none"
+                          >
+                            {st.admission_number || 'N/A'}
+                          </Link>
+                        </td>
+                        <td>{st.roll_number || '—'}</td>
+                        <td>
+                          <div className="d-flex align-items-center gap-2">
+                            <Avatar
+                              src={st.picture}
+                              name={`${st.first_name} ${st.last_name || ''}`}
+                              size={32}
+                              rounded={true}
+                              className="flex-shrink-0"
                             />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                            <span className="fw-medium text-dark">
+                              {st.first_name} {st.last_name}
+                            </span>
+                          </div>
+                        </td>
+                        <td>{st.class_name || '—'}</td>
+                        <td>{st.section_name || '—'}</td>
+                        <td>
+                          <Stack direction="horizontal" gap={3} className="flex-nowrap">
+                            <Form.Check
+                              inline
+                              type="radio"
+                              id={`student-att-${st.id}-1`}
+                              name={`student[${st.id}]`}
+                              value="1"
+                              label="Present"
+                              checked={attendanceData[st.id] === 1}
+                              onChange={() => handleStatusChange(st.id, 1)}
+                              disabled={isLockedForTeacher || submitting}
+                              className="mb-0"
+                            />
+                            <Form.Check
+                              inline
+                              type="radio"
+                              id={`student-att-${st.id}-2`}
+                              name={`student[${st.id}]`}
+                              value="2"
+                              label="Late"
+                              checked={attendanceData[st.id] === 2}
+                              onChange={() => handleStatusChange(st.id, 2)}
+                              disabled={isLockedForTeacher || submitting}
+                              className="mb-0"
+                            />
+                            <Form.Check
+                              inline
+                              type="radio"
+                              id={`student-att-${st.id}-0`}
+                              name={`student[${st.id}]`}
+                              value="0"
+                              label="Absent"
+                              checked={attendanceData[st.id] === 0}
+                              onChange={() => handleStatusChange(st.id, 0)}
+                              disabled={isLockedForTeacher || submitting}
+                              className="mb-0"
+                            />
+                            <Form.Check
+                              inline
+                              type="radio"
+                              id={`student-att-${st.id}-3`}
+                              name={`student[${st.id}]`}
+                              value="3"
+                              label="Halfday"
+                              checked={attendanceData[st.id] === 3}
+                              onChange={() => handleStatusChange(st.id, 3)}
+                              disabled={isLockedForTeacher || submitting}
+                              className="mb-0"
+                            />
+                          </Stack>
+                        </td>
+                        <td>
+                          <Form.Control
+                            type="text"
+                            name={`notes[${st.id}]`}
+                            value={notesData[st.id] || ''}
+                            placeholder={isLockedForTeacher ? 'No notes' : 'Note'}
+                            onChange={(e) => handleNoteChange(st.id, e.target.value)}
+                            disabled={isLockedForTeacher || submitting}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
+            </Card.Body>
 
-                {/* Pagination Footer */}
-                {totalRecords > 0 && totalPages > 1 && (
-                  <div className="row px-3 mt-3 align-items-center">
-                    <div className="col-sm-12 col-md-5">
-                      <div className="dataTables_info text-muted small">
-                        Showing {(currentPage - 1) * pageSize + 1} to{' '}
-                        {Math.min(currentPage * pageSize, totalRecords)} of {totalRecords} entries
-                      </div>
-                    </div>
-                    <div className="col-sm-12 col-md-7">
-                      <div className="dataTables_paginate paging_simple_numbers d-flex justify-content-md-end">
-                        <ul className="pagination mb-0">
-                          <li className={`paginate_button page-item previous ${currentPage === 1 ? 'disabled' : ''}`}>
-                            <button
-                              type="button"
-                              className="page-link"
-                              disabled={currentPage === 1}
-                              onClick={() => handlePageChange(currentPage - 1)}
-                            >
-                              Prev
-                            </button>
-                          </li>
+            {/* Pagination Footer */}
+            {totalRecords > 0 && (
+              <TablePaginationFooter
+                page={currentPage}
+                limit={pageSize}
+                total={totalRecords}
+                totalPages={totalPages}
+                onPageChange={handlePageChange}
+                onLimitChange={handleLimitChange}
+                itemLabel="entries"
+                loading={loading}
+              />
+            )}
 
-                          {getPaginationRange(currentPage, totalPages).map((p, pIdx) => {
-                            if (p === '...') {
-                              return (
-                                <li key={`ellipsis-${pIdx}`} className="paginate_button page-item disabled">
-                                  <span className="page-link">...</span>
-                                </li>
-                              );
-                            }
-                            return (
-                              <li
-                                key={p}
-                                className={`paginate_button page-item ${currentPage === p ? 'active' : ''}`}
-                              >
-                                <button
-                                  type="button"
-                                  className="page-link"
-                                  onClick={() => handlePageChange(p)}
-                                >
-                                  {p}
-                                </button>
-                              </li>
-                            );
-                          })}
-
-                          <li className={`paginate_button page-item next ${currentPage === totalPages ? 'disabled' : ''}`}>
-                            <button
-                              type="button"
-                              className="page-link"
-                              disabled={currentPage === totalPages}
-                              onClick={() => handlePageChange(currentPage + 1)}
-                            >
-                              Next
-                            </button>
-                          </li>
-                        </ul>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <input
-                  type="hidden"
-                  name="attendanceDate"
-                  id="attendanceDate"
-                  value={filter.date}
-                />
-                {isTeacher && isLockedForTeacher ? (
-                  <button
-                    type="button"
-                    style={{ float: 'right' }}
-                    className="btn btn-secondary mt-3 mb-3 me-4"
-                    disabled
-                    title="Attendance is locked for previous/future dates"
-                  >
-                    <i className="ti ti-lock me-1"></i>Attendance Locked
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    style={{ float: 'right' }}
-                    className="btn btn-primary mt-3 mb-3 me-4"
-                    disabled={submitting}
-                  >
-                    {submitting ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1"></span>
-                        Submitting...
-                      </>
-                    ) : (
-                      'Submit'
-                    )}
-                  </button>
-                )}
-              </div>
-            </form>
-          )}
-        </div>
-      </div>
+            <Card.Footer className="bg-white d-flex justify-content-end py-3">
+              <input
+                type="hidden"
+                name="attendanceDate"
+                id="attendanceDate"
+                value={filter.date}
+              />
+              {isTeacher && isLockedForTeacher ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled
+                  title="Attendance is locked for previous/future dates"
+                >
+                  <i className="ti ti-lock me-1"></i>Attendance Locked
+                </Button>
+              ) : (
+                <Button type="submit" variant="primary" disabled={submitting}>
+                  {submitting ? (
+                    <>
+                      <Spinner animation="border" size="sm" className="me-2" />
+                      Submitting...
+                    </>
+                  ) : (
+                    'Submit'
+                  )}
+                </Button>
+              )}
+            </Card.Footer>
+          </Form>
+        )}
+      </Card>
     </div>
   );
 };

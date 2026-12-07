@@ -889,17 +889,17 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
           {/* Header & Search */}
           <div className="p-3 border-bottom bg-light bg-opacity-40" style={{ borderColor: '#f1f5f9' }}>
             <div className="d-flex align-items-center justify-content-between mb-2">
-              <h5 className="mb-0 fw-bold text-dark d-flex align-items-center gap-2 fs-16">
-                <i className="ti ti-message-dots text-primary fs-20"></i>
+              <h5 className="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
+                <i className="ti ti-message-dots text-primary fs-5"></i>
                 {title}
               </h5>
               <div className="d-flex align-items-center gap-2">
-                <span className="badge bg-white text-secondary border px-2 py-1 fs-11 fw-normal">
+                <span className="badge bg-white text-secondary border px-2 py-1 small fw-normal">
                   {contacts.length} Contacts
                 </span>
                 {totalUnreadCount > 0 && (
                   <span
-                    className="badge rounded-pill bg-primary text-white px-2 py-1 fs-10 fw-bold d-inline-flex align-items-center gap-1 shadow-xs"
+                    className="badge rounded-pill bg-primary text-white px-2 py-1 small fw-bold d-inline-flex align-items-center gap-1 shadow-sm"
                     title={`${totalUnreadCount} total unread message${totalUnreadCount > 1 ? 's' : ''}`}
                   >
                     <span className="bg-white rounded-circle d-inline-block" style={{ width: 5, height: 5 }}></span>
@@ -947,9 +947,9 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                   <button
                     key={tab.key}
                     type="button"
-                    className={`btn btn-sm py-1 px-2 flex-grow-1 fs-11 fw-semibold ${
+                    className={`btn btn-sm py-1 px-2 flex-grow-1 small fw-semibold ${
                       activeTab === tab.key
-                        ? 'btn-primary text-white shadow-xs'
+                        ? 'btn-primary text-white shadow-sm'
                         : 'btn-light text-secondary border'
                     }`}
                     style={{ borderRadius: '15px' }}
@@ -967,13 +967,13 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
             {loadingContacts ? (
               <div className="text-center py-5 text-muted">
                 <Loader2 size={24} className="animate-spin mb-2 d-inline-block text-primary" />
-                <p className="fs-12 mb-0">Loading contacts...</p>
+                <p className="small mb-0">Loading contacts...</p>
               </div>
             ) : contactsError ? (
               <div className="text-center py-5 px-3">
                 <AlertCircle size={32} className="text-danger mb-2 d-inline-block" />
-                <p className="fs-13 fw-semibold text-danger mb-1">Database / Server Error</p>
-                <small className="fs-11 text-muted d-block mb-3">{contactsError}</small>
+                <p className="small fw-semibold text-danger mb-1">Database / Server Error</p>
+                <small className="small text-muted d-block mb-3">{contactsError}</small>
                 <button
                   type="button"
                   className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
@@ -986,8 +986,8 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
             ) : filteredContacts.length === 0 ? (
               <div className="text-center py-5 text-muted px-3">
                 <Users size={32} className="text-muted opacity-50 mb-2" />
-                <p className="fs-13 fw-medium mb-1">No contacts found</p>
-                <small className="fs-11 text-muted">
+                <p className="small fw-medium mb-1">No contacts found</p>
+                <small className="small text-muted">
                   {searchTerm
                     ? 'No contacts match your search query.'
                     : 'No registered contacts found in the school database.'}
@@ -1050,7 +1050,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                       <div className="flex-grow-1 overflow-hidden" style={{ minWidth: 0 }}>
                         <div className="d-flex align-items-center justify-content-between mb-1" style={{ minWidth: 0 }}>
                           <h6
-                            className={`mb-0 text-truncate fs-13 ${
+                            className={`mb-0 text-truncate small ${
                               contact.unread_count > 0 ? 'fw-bold text-dark' : 'fw-semibold text-dark'
                             }`}
                             style={{ minWidth: 0 }}
@@ -1058,7 +1058,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                             {contact.name}
                           </h6>
                           {contact.last_message_time && (
-                            <span className={`fs-10 flex-shrink-0 ms-2 ${contact.unread_count > 0 ? 'text-primary fw-semibold' : 'text-muted'}`}>
+                            <span className={`small flex-shrink-0 ms-2 ${contact.unread_count > 0 ? 'text-primary fw-semibold' : 'text-muted'}`}>
                               {formatMessageTime(contact.last_message_time)}
                             </span>
                           )}
@@ -1067,7 +1067,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                         {/* Role & Secondary Meta */}
                         <div className="d-flex align-items-center gap-1 mb-1 overflow-hidden" style={{ minWidth: 0 }}>
                           <span
-                            className="badge d-inline-flex align-items-center gap-1 py-1 px-2 fs-10 fw-normal flex-shrink-0"
+                            className="badge d-inline-flex align-items-center gap-1 py-1 px-2 small fw-normal flex-shrink-0"
                             style={{
                               backgroundColor: roleBadge.bg,
                               color: roleBadge.text,
@@ -1079,22 +1079,22 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                             {roleBadge.label}
                           </span>
                           {contact.subject_name && (
-                            <span className="fs-10 text-muted text-truncate" style={{ minWidth: 0 }}>
+                            <span className="small text-muted text-truncate" style={{ minWidth: 0 }}>
                               • {contact.subject_name}
                             </span>
                           )}
                           {contact.class_name && (
-                            <span className="fs-10 text-muted text-truncate" style={{ minWidth: 0 }}>
+                            <span className="small text-muted text-truncate" style={{ minWidth: 0 }}>
                               • Cls: {contact.class_name} {contact.section_name ? `(${contact.section_name})` : ''}
                             </span>
                           )}
                           {contact.child_name && (
-                            <span className="fs-10 text-muted text-truncate" style={{ minWidth: 0 }} title={`Child: ${contact.child_name}`}>
+                            <span className="small text-muted text-truncate" style={{ minWidth: 0 }} title={`Child: ${contact.child_name}`}>
                               • Child: {contact.child_name}
                             </span>
                           )}
                           {extraDesignation && (
-                            <span className="fs-10 text-muted text-truncate" style={{ minWidth: 0 }}>
+                            <span className="small text-muted text-truncate" style={{ minWidth: 0 }}>
                               • {extraDesignation}
                             </span>
                           )}
@@ -1103,7 +1103,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                         {/* Last Message Snippet */}
                         <div className="d-flex align-items-center justify-content-between overflow-hidden" style={{ minWidth: 0 }}>
                           <p
-                            className={`mb-0 fs-12 text-truncate pe-2 ${
+                            className={`mb-0 small text-truncate pe-2 ${
                               contact.unread_count > 0 ? 'fw-bold text-primary' : 'text-muted'
                             }`}
                             style={{ minWidth: 0, flex: 1 }}
@@ -1122,7 +1122,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
 
                           {contact.unread_count > 0 && (
                             <span
-                              className="badge rounded-pill bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold shadow-xs flex-shrink-0 ms-2"
+                              className="badge rounded-pill bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold shadow-sm flex-shrink-0 ms-2"
                               style={{
                                 minWidth: '20px',
                                 height: '20px',
@@ -1199,13 +1199,13 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
 
                   <div>
                     <div className="d-flex align-items-center gap-2">
-                      <h6 className="mb-0 fw-bold text-dark fs-14">{selectedContact.name}</h6>
+                      <h6 className="mb-0 fw-bold text-dark">{selectedContact.name}</h6>
                       {(() => {
                         const b = getRoleBadge(selectedContact);
                         const BIcon = b.icon;
                         return (
                           <span
-                            className="badge d-inline-flex align-items-center gap-1 py-1 px-2 fs-10 fw-medium"
+                            className="badge d-inline-flex align-items-center gap-1 py-1 px-2 small fw-medium"
                             style={{
                               backgroundColor: b.bg,
                               color: b.text,
@@ -1219,7 +1219,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                         );
                       })()}
                     </div>
-                    <div className="fs-11 text-muted d-flex align-items-center gap-2 mt-1 flex-wrap">
+                    <div className="small text-muted d-flex align-items-center gap-2 mt-1 flex-wrap">
                       {isTyping ? (
                         <span className="text-primary fw-medium d-inline-flex align-items-center gap-1">
                           <span className="spinner-grow spinner-grow-sm text-primary" style={{ width: '6px', height: '6px' }} />
@@ -1273,7 +1273,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                   <div className="text-center my-2">
                     <button
                       type="button"
-                      className="btn btn-sm btn-white border shadow-xs fs-11 text-muted d-inline-flex align-items-center gap-2 px-3 py-1 bg-white"
+                      className="btn btn-sm btn-light border shadow-sm small text-muted d-inline-flex align-items-center gap-2 px-3 py-1 bg-white"
                       style={{ borderRadius: '15px' }}
                       onClick={loadOlderMessages}
                       disabled={loadingOlder}
@@ -1296,13 +1296,13 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                 {loadingMessages ? (
                   <div className="my-auto text-center py-5 text-muted">
                     <Loader2 size={24} className="animate-spin mb-2 d-inline-block text-primary" />
-                    <p className="fs-12 mb-0">Loading conversation...</p>
+                    <p className="small mb-0">Loading conversation...</p>
                   </div>
                 ) : conversationError ? (
                   <div className="my-auto text-center py-5 px-4">
                     <AlertCircle size={36} className="text-danger mb-2 d-inline-block" />
                     <h6 className="fw-bold text-danger mb-1">Failed to load conversation</h6>
-                    <p className="fs-12 text-muted mb-3">{conversationError}</p>
+                    <p className="small text-muted mb-3">{conversationError}</p>
                     <button
                       type="button"
                       className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
@@ -1315,7 +1315,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                 ) : messages.length === 0 ? (
                   <div className="my-auto text-center py-5 text-muted px-4">
                     <div
-                      className="rounded-circle d-inline-flex align-items-center justify-content-center mb-3 shadow-xs"
+                      className="rounded-circle d-inline-flex align-items-center justify-content-center mb-3 shadow-sm"
                       style={{
                         width: '72px',
                         height: '72px',
@@ -1325,8 +1325,8 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                     >
                       <MessageSquare size={32} />
                     </div>
-                    <h6 className="fw-bold text-dark mb-1 fs-15">No messages yet</h6>
-                    <p className="fs-12 text-muted mb-3" style={{ maxWidth: '340px', margin: '0 auto' }}>
+                    <h6 className="fw-bold text-dark mb-1">No messages yet</h6>
+                    <p className="small text-muted mb-3" style={{ maxWidth: '340px', margin: '0 auto' }}>
                       Start the conversation with <strong className="text-dark">{selectedContact.name}</strong>. Send a quick message below!
                     </p>
                     <div className="d-flex flex-wrap gap-2 justify-content-center" style={{ maxWidth: '420px', margin: '0 auto' }}>
@@ -1338,7 +1338,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                         <button
                           key={i}
                           type="button"
-                          className="btn btn-sm btn-white border bg-white shadow-xs starter-chip fs-11 text-dark px-3 py-1"
+                          className="btn btn-sm btn-light border bg-white shadow-sm starter-chip small text-dark px-3 py-1"
                           style={{ borderRadius: '16px' }}
                           onClick={() => setMessageInput(starter)}
                         >
@@ -1353,7 +1353,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                       return (
                         <div key={`date_${idx}`} className="text-center my-3 position-relative">
                           <span
-                            className="badge bg-white text-secondary border px-3 py-1 shadow-xs"
+                            className="badge bg-white text-secondary border px-3 py-1 shadow-sm"
                             style={{
                               borderRadius: '16px',
                               fontSize: '10.5px',
@@ -1543,7 +1543,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                                         <FileText size={13} />
                                       </div>
                                       <div className="flex-grow-1 overflow-hidden">
-                                        <div className="fs-11 fw-semibold text-truncate">
+                                        <div className="small fw-semibold text-truncate">
                                           {msg.file.split('/').pop()}
                                         </div>
                                       </div>
@@ -1636,13 +1636,13 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                       />
                     </div>
                     <div
-                      className="bg-white border px-3 py-2 shadow-xs d-flex align-items-center gap-1"
+                      className="bg-white border px-3 py-2 shadow-sm d-flex align-items-center gap-1"
                       style={{
                         borderRadius: '14px 14px 14px 3px',
                         borderColor: '#e2e8f0',
                       }}
                     >
-                      <span className="fs-10 text-muted me-1 fw-medium">
+                      <span className="small text-muted me-1 fw-medium">
                         {selectedContact.name.split(' ')[0]} is typing
                       </span>
                       <span className="chat-bubble-typing-dot" style={{ animationDelay: '0s' }} />
@@ -1673,15 +1673,15 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                       )}
                     </div>
                     <div className="overflow-hidden">
-                      <div className="fs-12 text-truncate fw-semibold text-dark" style={{ maxWidth: '280px' }}>
+                      <div className="small text-truncate fw-semibold text-dark" style={{ maxWidth: '280px' }}>
                         {attachment.name}
                       </div>
-                      <div className="fs-10 text-muted">Ready to send</div>
+                      <div className="small text-muted">Ready to send</div>
                     </div>
                   </div>
                   <button
                     type="button"
-                    className="btn btn-sm btn-icon btn-light rounded-circle border"
+                    className="btn btn-sm btn-light rounded-circle border"
                     onClick={handleRemoveAttachment}
                     title="Remove attachment"
                     style={{ width: '28px', height: '28px', padding: 0 }}
@@ -1795,7 +1795,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
             /* Blank state when no contact selected */
             <div className="my-auto text-center py-5 text-muted px-4 d-flex flex-column align-items-center justify-content-center">
               <div
-                className="rounded-circle d-inline-flex align-items-center justify-content-center mb-3 shadow-xs"
+                className="rounded-circle d-inline-flex align-items-center justify-content-center mb-3 shadow-sm"
                 style={{
                   width: '84px',
                   height: '84px',
@@ -1805,18 +1805,18 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
               >
                 <MessageSquare size={38} />
               </div>
-              <h5 className="fw-bold text-dark mb-2 fs-18">Your Messages</h5>
-              <p className="fs-13 text-muted mb-4" style={{ maxWidth: '360px' }}>
+              <h5 className="fw-bold text-dark mb-2 fs-5">Your Messages</h5>
+              <p className="small text-muted mb-4" style={{ maxWidth: '360px' }}>
                 Select a conversation from the left to view messages, send replies, share attachments, and see active presence.
               </p>
               <div className="d-flex align-items-center gap-2 flex-wrap justify-content-center">
-                <span className="badge bg-white text-secondary border px-3 py-1 shadow-xs fs-11 d-inline-flex align-items-center gap-1">
+                <span className="badge bg-white text-secondary border px-3 py-1 shadow-sm small d-inline-flex align-items-center gap-1">
                   <Sparkles size={13} className="text-primary" /> Real-time sync
                 </span>
-                <span className="badge bg-white text-secondary border px-3 py-1 shadow-xs fs-11 d-inline-flex align-items-center gap-1">
+                <span className="badge bg-white text-secondary border px-3 py-1 shadow-sm small d-inline-flex align-items-center gap-1">
                   <Paperclip size={13} className="text-primary" /> File sharing
                 </span>
-                <span className="badge bg-white text-secondary border px-3 py-1 shadow-xs fs-11 d-inline-flex align-items-center gap-1">
+                <span className="badge bg-white text-secondary border px-3 py-1 shadow-sm small d-inline-flex align-items-center gap-1">
                   <Shield size={13} className="text-primary" /> Secure portal
                 </span>
               </div>

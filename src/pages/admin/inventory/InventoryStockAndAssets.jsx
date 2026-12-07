@@ -1,5 +1,20 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Row,
+  Spinner,
+  Stack,
+  Tab,
+  Table,
+  Tabs,
+} from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   fetchInventoryStockApi,
   postInventoryOpeningStockApi,
@@ -8,6 +23,11 @@ import {
   fetchInventoryStoresApi,
   fetchInventoryItemsApi,
 } from '../../../api/adminInventory.api';
+
+const findOption = (options, value) =>
+  value !== '' && value !== null && value !== undefined
+    ? options.find((opt) => String(opt.value) === String(value)) || null
+    : null;
 
 const InventoryStockAndAssets = () => {
   const [activeTab, setActiveTab] = useState('balances');
@@ -34,6 +54,16 @@ const InventoryStockAndAssets = () => {
     warranty_expiry_date: '',
     remarks: '',
   });
+
+  const storeOptions = useMemo(
+    () => stores.map((s) => ({ value: String(s.id), label: s.store_name })),
+    [stores]
+  );
+
+  const itemOptions = useMemo(
+    () => items.map((it) => ({ value: String(it.id), label: `${it.item_name} (${it.sku_code})` })),
+    [items]
+  );
 
   const loadData = useCallback(async () => {
     try {
@@ -93,231 +123,245 @@ const InventoryStockAndAssets = () => {
 
   return (
     <div className="content">
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div>
-          <h3 className="page-title mb-1 fw-bold">Live Stock, FEFO Batches &amp; Serialized Assets</h3>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col>
+          <h3 className="mb-1 fw-bold">Live Stock, FEFO Batches &amp; Serialized Assets</h3>
           <p className="text-muted small mb-0">
-            Real-time store stock snapshots, Weighted Average Cost valuation, expiry lots &amp; QR fixed asset tags
+            Real-time store stock snapshots, Weighted Average Cost valuation, expiry lots &amp; QR
+            fixed asset tags
           </p>
-        </div>
-        <div className="d-flex align-items-center gap-2">
-          <select
-            className="form-select form-select-sm"
-            style={{ width: '190px' }}
-            value={storeFilter}
-            onChange={(e) => setStoreFilter(e.target.value)}
-          >
-            <option value="">All Campus Stores</option>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.store_name}
-              </option>
-            ))}
-          </select>
-          <input
-            type="text"
-            className="form-control form-control-sm"
-            placeholder="Search SKU / Item / Asset Tag..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ width: '210px' }}
-          />
-        </div>
-      </div>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <div style={{ minWidth: '210px' }}>
+              <AppSelect
+                id="stock-store-filter"
+                size="sm"
+                options={storeOptions}
+                value={findOption(storeOptions, storeFilter)}
+                onChange={(opt) => setStoreFilter(opt ? opt.value : '')}
+                placeholder="All Campus Stores"
+                isClearable
+              />
+            </div>
+            <InputGroup size="sm" style={{ width: '230px' }}>
+              <InputGroup.Text>
+                <i className="ti ti-search"></i>
+              </InputGroup.Text>
+              <Form.Control
+                type="text"
+                placeholder="Search SKU / Item / Asset Tag..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </InputGroup>
+            <Button variant="outline-primary" size="sm" onClick={loadData} disabled={loading}>
+              {loading ? (
+                <Spinner animation="border" size="sm" className="me-1" />
+              ) : (
+                <i className="ti ti-refresh me-1"></i>
+              )}
+              Refresh
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
 
-      <ul className="nav nav-tabs nav-tabs-solid mb-4">
-        <li className="nav-item">
-          <button
-            type="button"
-            className={`nav-link ${activeTab === 'balances' ? 'active' : ''}`}
-            onClick={() => setActiveTab('balances')}
-          >
-            <i className="ti ti-database me-1"></i>
-            Live Stock Balances ({balances.length})
-          </button>
-        </li>
-        <li className="nav-item">
-          <button
-            type="button"
-            className={`nav-link ${activeTab === 'serials' ? 'active' : ''}`}
-            onClick={() => setActiveTab('serials')}
-          >
-            <i className="ti ti-qrcode me-1"></i>
-            Serialized Fixed Assets ({serials.length})
-          </button>
-        </li>
-        <li className="nav-item">
-          <button
-            type="button"
-            className={`nav-link ${activeTab === 'batches' ? 'active' : ''}`}
-            onClick={() => setActiveTab('batches')}
-          >
-            <i className="ti ti-calendar-time me-1"></i>
-            FEFO Batch Lots ({batches.length})
-          </button>
-        </li>
-      </ul>
-
-      {/* TAB 1: LIVE STOCK BALANCES + OPENING STOCK ENTRY */}
-      {activeTab === 'balances' && (
-        <div className="row g-3">
-          <div className="col-lg-4">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white">
-                <h5 className="card-title mb-0 fw-bold">Post Opening Stock</h5>
-              </div>
-              <div className="card-body">
-                <form onSubmit={handlePostOpeningStock}>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Target Store *</label>
-                    <select
-                      className="form-select form-select-sm"
-                      value={openingForm.store_id}
-                      onChange={(e) =>
-                        setOpeningForm({ ...openingForm, store_id: e.target.value })
-                      }
-                      required
-                    >
-                      <option value="">Select Store</option>
-                      {stores.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.store_name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Catalog Item *</label>
-                    <select
-                      className="form-select form-select-sm"
-                      value={openingForm.item_id}
-                      onChange={(e) => {
-                        const sel = items.find((i) => Number(i.id) === Number(e.target.value));
-                        setOpeningForm({
-                          ...openingForm,
-                          item_id: e.target.value,
-                          unit_cost: sel ? sel.standard_purchase_price || '' : '',
-                        });
-                      }}
-                      required
-                    >
-                      <option value="">Select Item</option>
-                      {items.map((it) => (
-                        <option key={it.id} value={it.id}>
-                          {it.item_name} ({it.sku_code})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="row g-2 mb-2">
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Quantity *</label>
-                      <input
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        className="form-control form-control-sm"
-                        value={openingForm.quantity}
-                        onChange={(e) =>
-                          setOpeningForm({ ...openingForm, quantity: e.target.value })
+      <Tabs
+        id="inventory-stock-assets-tabs"
+        activeKey={activeTab}
+        onSelect={(key) => key && setActiveTab(key)}
+        className="mb-3"
+      >
+        {/* TAB 1: LIVE STOCK BALANCES + OPENING STOCK ENTRY */}
+        <Tab
+          eventKey="balances"
+          title={
+            <>
+              <i className="ti ti-database me-1"></i>
+              Live Stock Balances ({balances.length})
+            </>
+          }
+        >
+          <Row className="g-3">
+            <Col lg={4}>
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Post Opening Stock
+                  </Card.Title>
+                </Card.Header>
+                <Card.Body>
+                  <Form onSubmit={handlePostOpeningStock}>
+                    <Form.Group className="mb-2" controlId="openingStore">
+                      <Form.Label className="small fw-semibold">
+                        Target Store <span className="text-danger">*</span>
+                      </Form.Label>
+                      <AppSelect
+                        id="openingStore"
+                        size="sm"
+                        options={storeOptions}
+                        value={findOption(storeOptions, openingForm.store_id)}
+                        onChange={(opt) =>
+                          setOpeningForm({ ...openingForm, store_id: opt ? opt.value : '' })
                         }
+                        placeholder="Select Store"
                         required
                       />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Unit Cost (₹) *</label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        className="form-control form-control-sm"
-                        value={openingForm.unit_cost}
-                        onChange={(e) =>
-                          setOpeningForm({ ...openingForm, unit_cost: e.target.value })
-                        }
-                        required
-                      />
-                    </div>
-                  </div>
-                  <div className="row g-2 mb-2">
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Rack / Bin Code</label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        value={openingForm.rack_bin_code}
-                        onChange={(e) =>
-                          setOpeningForm({ ...openingForm, rack_bin_code: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Batch No (If Batch)</label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        value={openingForm.batch_no}
-                        onChange={(e) =>
-                          setOpeningForm({ ...openingForm, batch_no: e.target.value })
-                        }
-                      />
-                    </div>
-                  </div>
-                  <div className="row g-2 mb-3">
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Expiry Date</label>
-                      <input
-                        type="date"
-                        className="form-control form-control-sm"
-                        value={openingForm.expiry_date}
-                        onChange={(e) =>
-                          setOpeningForm({ ...openingForm, expiry_date: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-semibold">Warranty Expiry</label>
-                      <input
-                        type="date"
-                        className="form-control form-control-sm"
-                        value={openingForm.warranty_expiry_date}
-                        onChange={(e) =>
+                    </Form.Group>
+
+                    <Form.Group className="mb-2" controlId="openingItem">
+                      <Form.Label className="small fw-semibold">
+                        Catalog Item <span className="text-danger">*</span>
+                      </Form.Label>
+                      <AppSelect
+                        id="openingItem"
+                        size="sm"
+                        options={itemOptions}
+                        value={findOption(itemOptions, openingForm.item_id)}
+                        onChange={(opt) => {
+                          const val = opt ? opt.value : '';
+                          const sel = items.find((i) => Number(i.id) === Number(val));
                           setOpeningForm({
                             ...openingForm,
-                            warranty_expiry_date: e.target.value,
-                          })
-                        }
+                            item_id: val,
+                            unit_cost: sel ? sel.standard_purchase_price || '' : '',
+                          });
+                        }}
+                        placeholder="Select Item"
+                        required
                       />
-                    </div>
-                  </div>
-                  <button type="submit" className="btn btn-primary btn-sm w-100">
-                    Post Opening Stock
-                  </button>
-                </form>
-              </div>
-            </div>
-          </div>
+                    </Form.Group>
 
-          <div className="col-lg-8">
-            <div className="card border-0 shadow-sm">
-              <div className="card-header bg-white d-flex justify-content-between align-items-center">
-                <h5 className="card-title mb-0 fw-bold">Store-wise Live Stock Snapshot</h5>
-                <div className="form-check mb-0">
-                  <input
+                    <Row className="g-2 mb-2">
+                      <Col xs={6}>
+                        <Form.Group controlId="openingQty">
+                          <Form.Label className="small fw-semibold">
+                            Quantity <span className="text-danger">*</span>
+                          </Form.Label>
+                          <Form.Control
+                            type="number"
+                            size="sm"
+                            min="0.01"
+                            step="0.01"
+                            value={openingForm.quantity}
+                            onChange={(e) =>
+                              setOpeningForm({ ...openingForm, quantity: e.target.value })
+                            }
+                            required
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col xs={6}>
+                        <Form.Group controlId="openingUnitCost">
+                          <Form.Label className="small fw-semibold">
+                            Unit Cost (₹) <span className="text-danger">*</span>
+                          </Form.Label>
+                          <Form.Control
+                            type="number"
+                            size="sm"
+                            min="0"
+                            step="0.01"
+                            value={openingForm.unit_cost}
+                            onChange={(e) =>
+                              setOpeningForm({ ...openingForm, unit_cost: e.target.value })
+                            }
+                            required
+                          />
+                        </Form.Group>
+                      </Col>
+                    </Row>
+
+                    <Row className="g-2 mb-2">
+                      <Col xs={6}>
+                        <Form.Group controlId="openingRackBin">
+                          <Form.Label className="small fw-semibold">Rack / Bin Code</Form.Label>
+                          <Form.Control
+                            type="text"
+                            size="sm"
+                            value={openingForm.rack_bin_code}
+                            onChange={(e) =>
+                              setOpeningForm({ ...openingForm, rack_bin_code: e.target.value })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col xs={6}>
+                        <Form.Group controlId="openingBatchNo">
+                          <Form.Label className="small fw-semibold">Batch No (If Batch)</Form.Label>
+                          <Form.Control
+                            type="text"
+                            size="sm"
+                            value={openingForm.batch_no}
+                            onChange={(e) =>
+                              setOpeningForm({ ...openingForm, batch_no: e.target.value })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
+                    </Row>
+
+                    <Row className="g-2 mb-3">
+                      <Col xs={6}>
+                        <Form.Group controlId="openingExpiryDate">
+                          <Form.Label className="small fw-semibold">Expiry Date</Form.Label>
+                          <Form.Control
+                            type="date"
+                            size="sm"
+                            value={openingForm.expiry_date}
+                            onChange={(e) =>
+                              setOpeningForm({ ...openingForm, expiry_date: e.target.value })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col xs={6}>
+                        <Form.Group controlId="openingWarrantyExpiry">
+                          <Form.Label className="small fw-semibold">Warranty Expiry</Form.Label>
+                          <Form.Control
+                            type="date"
+                            size="sm"
+                            value={openingForm.warranty_expiry_date}
+                            onChange={(e) =>
+                              setOpeningForm({
+                                ...openingForm,
+                                warranty_expiry_date: e.target.value,
+                              })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
+                    </Row>
+
+                    <Button type="submit" variant="primary" size="sm" className="w-100">
+                      Post Opening Stock
+                    </Button>
+                  </Form>
+                </Card.Body>
+              </Card>
+            </Col>
+
+            <Col lg={8}>
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Store-wise Live Stock Snapshot
+                  </Card.Title>
+                  <Form.Check
                     type="checkbox"
-                    className="form-check-input"
                     id="chkLowOnly"
+                    className="mb-0"
                     checked={lowStockFilter}
                     onChange={(e) => setLowStockFilter(e.target.checked)}
+                    label={
+                      <span className="small fw-semibold text-danger">
+                        Low-Stock Reorder Alerts Only
+                      </span>
+                    }
                   />
-                  <label className="form-check-label small fw-semibold text-danger" htmlFor="chkLowOnly">
-                    Low-Stock Reorder Alerts Only
-                  </label>
-                </div>
-              </div>
-              <div className="card-body p-0">
-                <div className="table-responsive">
-                  <table className="table table-hover align-middle mb-0">
+                </Card.Header>
+                <Card.Body className="p-0">
+                  <Table striped bordered hover responsive className="align-middle mb-0">
                     <thead className="table-light">
                       <tr className="small text-muted">
                         <th>Store / Bin</th>
@@ -332,8 +376,15 @@ const InventoryStockAndAssets = () => {
                     <tbody>
                       {balances.length === 0 ? (
                         <tr>
-                          <td colSpan="7" className="text-center py-4 text-muted">
-                            {loading ? 'Loading stock...' : 'No stock balances recorded yet.'}
+                          <td colSpan={7} className="text-center py-4 text-muted">
+                            {loading ? (
+                              <>
+                                <Spinner animation="border" size="sm" className="me-2" />
+                                Loading stock...
+                              </>
+                            ) : (
+                              'No stock balances recorded yet.'
+                            )}
                           </td>
                         </tr>
                       ) : (
@@ -360,13 +411,9 @@ const InventoryStockAndAssets = () => {
                                 {Number(b.reserved_qty)}
                               </td>
                               <td className="text-end">
-                                <span
-                                  className={`badge ${
-                                    isLow ? 'bg-danger text-white' : 'bg-success-transparent text-success'
-                                  }`}
-                                >
+                                <Badge bg={isLow ? 'danger' : 'success'}>
                                   {Number(b.available_qty)} {b.unit_symbol}
-                                </span>
+                                </Badge>
                               </td>
                               <td className="text-end">
                                 ₹{Number(b.avg_unit_cost || 0).toLocaleString('en-IN')}
@@ -379,30 +426,34 @@ const InventoryStockAndAssets = () => {
                         })
                       )}
                     </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+                  </Table>
+                </Card.Body>
+              </Card>
+            </Col>
+          </Row>
+        </Tab>
 
-      {/* TAB 2: SERIALIZED FIXED ASSETS */}
-      {activeTab === 'serials' && (
-        <div className="card border-0 shadow-sm">
-          <div className="card-header bg-white d-flex justify-content-between align-items-center">
-            <h5 className="card-title mb-0 fw-bold">Serialized Fixed Assets &amp; Custody Register</h5>
-            <button
-              type="button"
-              className="btn btn-sm btn-outline-dark"
-              onClick={() => window.print()}
-            >
-              <i className="ti ti-printer me-1"></i>Print Asset Tag Register
-            </button>
-          </div>
-          <div className="card-body p-0">
-            <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0">
+        {/* TAB 2: SERIALIZED FIXED ASSETS */}
+        <Tab
+          eventKey="serials"
+          title={
+            <>
+              <i className="ti ti-qrcode me-1"></i>
+              Serialized Fixed Assets ({serials.length})
+            </>
+          }
+        >
+          <Card className="shadow-sm">
+            <Card.Header className="bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Serialized Fixed Assets &amp; Custody Register
+              </Card.Title>
+              <Button variant="outline-dark" size="sm" onClick={() => window.print()}>
+                <i className="ti ti-printer me-1"></i>Print Asset Tag Register
+              </Button>
+            </Card.Header>
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
                 <thead className="table-light">
                   <tr className="small text-muted">
                     <th>Asset Tag Code</th>
@@ -417,7 +468,7 @@ const InventoryStockAndAssets = () => {
                 <tbody>
                   {serials.length === 0 ? (
                     <tr>
-                      <td colSpan="7" className="text-center py-4 text-muted">
+                      <td colSpan={7} className="text-center py-4 text-muted">
                         No serialized fixed assets found.
                       </td>
                     </tr>
@@ -425,10 +476,10 @@ const InventoryStockAndAssets = () => {
                     serials.map((s) => (
                       <tr key={s.id}>
                         <td>
-                          <span className="badge bg-dark text-white font-monospace">
+                          <Badge bg="dark" className="font-monospace">
                             <i className="ti ti-qrcode me-1"></i>
                             {s.asset_tag_code}
-                          </span>
+                          </Badge>
                         </td>
                         <td>
                           <span className="fw-bold text-dark d-block">{s.item_name}</span>
@@ -439,22 +490,27 @@ const InventoryStockAndAssets = () => {
                           <span className="d-block small text-muted">{s.branch_name}</span>
                         </td>
                         <td>
-                          <span className="badge bg-light text-dark border">
+                          <Badge bg="light" text="dark" className="border">
                             {s.condition_status}
-                          </span>
+                          </Badge>
                         </td>
                         <td>
-                          <span
-                            className={`badge ${
+                          <Badge
+                            bg={
                               s.lifecycle_state === 'IN_STORE'
-                                ? 'bg-success'
+                                ? 'success'
                                 : s.lifecycle_state === 'ISSUED'
-                                ? 'bg-primary'
-                                : 'bg-warning text-dark'
-                            }`}
+                                ? 'primary'
+                                : 'warning'
+                            }
+                            text={
+                              s.lifecycle_state !== 'IN_STORE' && s.lifecycle_state !== 'ISSUED'
+                                ? 'dark'
+                                : undefined
+                            }
                           >
                             {s.lifecycle_state}
-                          </span>
+                          </Badge>
                         </td>
                         <td>
                           {s.custodian_name ? (
@@ -477,74 +533,83 @@ const InventoryStockAndAssets = () => {
                     ))
                   )}
                 </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
+              </Table>
+            </Card.Body>
+          </Card>
+        </Tab>
 
-      {/* TAB 3: FEFO BATCH LOTS */}
-      {activeTab === 'batches' && (
-        <div className="card border-0 shadow-sm">
-          <div className="card-header bg-white">
-            <h5 className="card-title mb-0 fw-bold">Batch &amp; Expiry Layers (FEFO Picking Queue)</h5>
-          </div>
-          <div className="card-body p-0">
-            <table className="table table-hover align-middle mb-0">
-              <thead className="table-light">
-                <tr className="small text-muted">
-                  <th>Batch No</th>
-                  <th>Item</th>
-                  <th>Store</th>
-                  <th>Expiry Date</th>
-                  <th className="text-end">Initial Qty</th>
-                  <th className="text-end">Remaining Qty</th>
-                  <th className="text-end">Batch Cost (₹)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {batches.length === 0 ? (
-                  <tr>
-                    <td colSpan="7" className="text-center py-4 text-muted">
-                      No batch-tracked lots recorded yet.
-                    </td>
+        {/* TAB 3: FEFO BATCH LOTS */}
+        <Tab
+          eventKey="batches"
+          title={
+            <>
+              <i className="ti ti-calendar-time me-1"></i>
+              FEFO Batch Lots ({batches.length})
+            </>
+          }
+        >
+          <Card className="shadow-sm">
+            <Card.Header className="bg-white">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Batch &amp; Expiry Layers (FEFO Picking Queue)
+              </Card.Title>
+            </Card.Header>
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr className="small text-muted">
+                    <th>Batch No</th>
+                    <th>Item</th>
+                    <th>Store</th>
+                    <th>Expiry Date</th>
+                    <th className="text-end">Initial Qty</th>
+                    <th className="text-end">Remaining Qty</th>
+                    <th className="text-end">Batch Cost (₹)</th>
                   </tr>
-                ) : (
-                  batches.map((b) => (
-                    <tr key={b.id}>
-                      <td className="fw-bold text-primary">{b.batch_no}</td>
-                      <td>
-                        {b.item_name} ({b.sku_code})
-                      </td>
-                      <td>{b.store_name}</td>
-                      <td>
-                        {b.expiry_date ? (
-                          <span
-                            className={`badge ${
-                              Number(b.days_to_expiry) <= 30
-                                ? 'bg-danger text-white'
-                                : 'bg-light text-dark border'
-                            }`}
-                          >
-                            {new Date(b.expiry_date).toLocaleDateString('en-GB')} ({b.days_to_expiry}d)
-                          </span>
-                        ) : (
-                          'No Expiry'
-                        )}
-                      </td>
-                      <td className="text-end">{Number(b.initial_qty)}</td>
-                      <td className="text-end fw-bold">{Number(b.remaining_qty)}</td>
-                      <td className="text-end">
-                        ₹{Number(b.batch_unit_cost || 0).toLocaleString('en-IN')}
+                </thead>
+                <tbody>
+                  {batches.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="text-center py-4 text-muted">
+                        No batch-tracked lots recorded yet.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+                  ) : (
+                    batches.map((b) => (
+                      <tr key={b.id}>
+                        <td className="fw-bold text-primary">{b.batch_no}</td>
+                        <td>
+                          {b.item_name} ({b.sku_code})
+                        </td>
+                        <td>{b.store_name}</td>
+                        <td>
+                          {b.expiry_date ? (
+                            <Badge
+                              bg={Number(b.days_to_expiry) <= 30 ? 'danger' : 'light'}
+                              text={Number(b.days_to_expiry) <= 30 ? undefined : 'dark'}
+                              className={Number(b.days_to_expiry) <= 30 ? '' : 'border'}
+                            >
+                              {new Date(b.expiry_date).toLocaleDateString('en-GB')} (
+                              {b.days_to_expiry}d)
+                            </Badge>
+                          ) : (
+                            'No Expiry'
+                          )}
+                        </td>
+                        <td className="text-end">{Number(b.initial_qty)}</td>
+                        <td className="text-end fw-bold">{Number(b.remaining_qty)}</td>
+                        <td className="text-end">
+                          ₹{Number(b.batch_unit_cost || 0).toLocaleString('en-IN')}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </Table>
+            </Card.Body>
+          </Card>
+        </Tab>
+      </Tabs>
     </div>
   );
 };

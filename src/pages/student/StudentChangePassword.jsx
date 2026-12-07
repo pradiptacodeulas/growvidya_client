@@ -160,7 +160,7 @@ const StudentChangePassword = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">Change Password</h3>
+          <h3 className="mb-1 fw-bold">Change Password</h3>
           <p className="text-muted small mb-0">
             Update your student portal password with 6-digit email OTP verification.
           </p>
@@ -172,7 +172,7 @@ const StudentChangePassword = () => {
           <Card className="border-0 shadow-sm">
             <Card.Header className="bg-white border-bottom py-3">
               <h5 className="card-title mb-0 fw-bold">Security Settings</h5>
-              <span className="text-muted fs-13">
+              <span className="text-muted small">
                 Keep your student account secure with a strong password.
               </span>
             </Card.Header>

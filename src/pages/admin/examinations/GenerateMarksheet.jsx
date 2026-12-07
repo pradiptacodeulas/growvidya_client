@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import { Badge, Button, Card, Col, Form, Row, Spinner, Table } from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import apiClient from '../../../api/axios.config';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import Avatar from '../../../components/common/Avatar';
@@ -26,6 +28,8 @@ const GenerateMarksheet = () => {
 
   const [students, setStudents] = useState([]);
   const [selectedStudentIds, setSelectedStudentIds] = useState([]);
+  const [mastersLoading, setMastersLoading] = useState(false);
+  const [sectionsLoading, setSectionsLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
@@ -37,6 +41,7 @@ const GenerateMarksheet = () => {
       return;
     }
     try {
+      setSectionsLoading(true);
       const res = await apiClient.get('/admin/academics/sections', {
         params: { classId, activeOnly: true },
       });
@@ -46,6 +51,8 @@ const GenerateMarksheet = () => {
       setSections(list);
     } catch {
       setSections([]);
+    } finally {
+      setSectionsLoading(false);
     }
   };
 
@@ -53,6 +60,7 @@ const GenerateMarksheet = () => {
     let active = true;
     const loadMasters = async () => {
       try {
+        setMastersLoading(true);
         const [yearsRes, classesRes] = await Promise.all([
           apiClient.get('/admin/academics/years'),
           apiClient.get('/admin/academics/classes', { params: { activeOnly: true } }),
@@ -75,6 +83,8 @@ const GenerateMarksheet = () => {
         }
       } catch {
         if (active) toast.error('Unable to load academic years and classes.');
+      } finally {
+        if (active) setMastersLoading(false);
       }
     };
 
@@ -220,13 +230,55 @@ const GenerateMarksheet = () => {
     }
   };
 
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((y) => ({
+        value: String(y.id),
+        label: y.academic_year || y.name || `Year ${y.id}`,
+      })),
+    [academicYears]
+  );
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((c) => ({
+        value: String(c.id),
+        label: c.class_name,
+      })),
+    [classes]
+  );
+
+  const sectionOptions = useMemo(
+    () =>
+      sections.map((s) => ({
+        value: String(s.id),
+        label: s.section_name,
+      })),
+    [sections]
+  );
+
+  const selectedYearOption = useMemo(
+    () => academicYearOptions.find((o) => String(o.value) === String(selectedYear)) || null,
+    [academicYearOptions, selectedYear]
+  );
+
+  const selectedClassOption = useMemo(
+    () => classOptions.find((o) => String(o.value) === String(selectedClass)) || null,
+    [classOptions, selectedClass]
+  );
+
+  const selectedSectionOption = useMemo(
+    () => sectionOptions.find((o) => String(o.value) === String(selectedSection)) || null,
+    [sectionOptions, selectedSection]
+  );
+
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Generate Marksheet</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Generate Marksheet</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to={`${basePath}/dashboard`}>Dashboard</Link>
@@ -237,126 +289,146 @@ const GenerateMarksheet = () => {
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <Link
+        </Col>
+        <Col xs="auto">
+          <Button
+            as={Link}
             to={`${basePath}/examinations/results`}
-            className="btn btn-outline-light bg-white text-dark"
+            variant="outline-secondary"
           >
             <i className="ti ti-arrow-left me-2"></i>Back to Exam Results
-          </Link>
-        </div>
-      </div>
+          </Button>
+        </Col>
+      </Row>
 
       {/* Filter Card */}
-      <div className="card mb-4">
-        <div className="card-header bg-light">
-          <h5 className="mb-0 text-dark fw-bold">Select Class Criteria</h5>
-        </div>
-        <div className="card-body">
-          <form onSubmit={handleFetchStudents}>
-            <div className="row g-3 align-items-end">
-              <div className="col-md-4">
-                <label className="form-label fw-semibold">
-                  Academic Year <span className="text-danger">*</span>
-                </label>
-                <select
-                  className="form-select"
-                  value={selectedYear}
-                  onChange={(e) => setSelectedYear(e.target.value)}
-                  required
-                >
-                  <option value="">Select Academic Year</option>
-                  {academicYears.map((y) => (
-                    <option key={y.id} value={y.id}>
-                      {y.academic_year || y.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+      <Card className="shadow-sm mb-4">
+        <Card.Header className="bg-white">
+          <Card.Title as="h5" className="mb-0 fw-bold">
+            Select Class Criteria
+          </Card.Title>
+        </Card.Header>
+        <Card.Body>
+          <Form onSubmit={handleFetchStudents}>
+            <Row className="g-3 align-items-end">
+              <Col md={4}>
+                <Form.Group controlId="marksheetAcademicYear">
+                  <Form.Label className="fw-semibold">
+                    Academic Year <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="marksheetAcademicYear"
+                    options={academicYearOptions}
+                    value={selectedYearOption}
+                    onChange={(opt) => setSelectedYear(opt ? opt.value : '')}
+                    isLoading={mastersLoading}
+                    isDisabled={mastersLoading || generating}
+                    placeholder="Select Academic Year"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-4">
-                <label className="form-label fw-semibold">
-                  Class <span className="text-danger">*</span>
-                </label>
-                <select
-                  className="form-select"
-                  value={selectedClass}
-                  onChange={(e) => handleClassChange(e.target.value)}
-                  required
-                >
-                  <option value="">Select Class</option>
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.class_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Col md={4}>
+                <Form.Group controlId="marksheetClass">
+                  <Form.Label className="fw-semibold">
+                    Class <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="marksheetClass"
+                    options={classOptions}
+                    value={selectedClassOption}
+                    onChange={(opt) => handleClassChange(opt ? opt.value : '')}
+                    isLoading={mastersLoading}
+                    isDisabled={mastersLoading || generating}
+                    placeholder="Select Class"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-4">
-                <label className="form-label fw-semibold">Section</label>
-                <select
-                  className="form-select"
-                  value={selectedSection}
-                  onChange={(e) => setSelectedSection(e.target.value)}
-                >
-                  <option value="">All Sections</option>
-                  {sections.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.section_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Col md={4}>
+                <Form.Group controlId="marksheetSection">
+                  <Form.Label className="fw-semibold">Section</Form.Label>
+                  <AppSelect
+                    inputId="marksheetSection"
+                    options={sectionOptions}
+                    value={selectedSectionOption}
+                    onChange={(opt) => setSelectedSection(opt ? opt.value : '')}
+                    isLoading={sectionsLoading}
+                    isDisabled={!selectedClass || sectionsLoading || generating}
+                    placeholder="All Sections"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-              <div className="col-12 text-end mt-3">
-                <button
+              <Col xs={12} className="text-end">
+                <Button
                   type="submit"
-                  className="btn btn-primary"
+                  variant="primary"
                   disabled={loading || generating}
                 >
-                  <i className="ti ti-search me-2"></i>
-                  {loading ? 'Loading...' : 'Get Students'}
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+                  {loading ? (
+                    <>
+                      <Spinner animation="border" size="sm" className="me-2" />
+                      Loading...
+                    </>
+                  ) : (
+                    <>
+                      <i className="ti ti-search me-2"></i>Get Students
+                    </>
+                  )}
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
 
       {/* Students Table */}
       {hasSearched && (
-        <div className="card">
-          <div className="card-header bg-white border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <Card className="shadow-sm">
+          <Card.Header className="bg-white d-flex align-items-center justify-content-between flex-wrap gap-2">
             <div>
-              <h5 className="mb-0 fw-bold">
+              <Card.Title as="h5" className="mb-0 fw-bold">
                 Students List ({selectedStudentIds.length} of {eligiblePassStudents.length} Eligible
                 Passed selected)
-              </h5>
+              </Card.Title>
               <span className="text-muted small">
                 Only passed students whose marksheet has not yet been generated can be selected.
               </span>
             </div>
 
             {students.length > 0 && (
-              <button
+              <Button
                 type="button"
-                className="btn btn-success btn-sm d-flex align-items-center px-3"
-                style={{ height: '34px' }}
+                variant="success"
+                size="sm"
+                className="d-inline-flex align-items-center"
                 onClick={handleGenerateMarksheets}
                 disabled={generating}
               >
-                <i className="ti ti-file-certificate me-1"></i>
-                {generating ? 'Generating...' : 'Generate Marksheet'}
-              </button>
+                {generating ? (
+                  <>
+                    <Spinner animation="border" size="sm" className="me-2" />
+                    Generating...
+                  </>
+                ) : (
+                  <>
+                    <i className="ti ti-file-certificate me-1"></i>Generate Marksheet
+                  </>
+                )}
+              </Button>
             )}
-          </div>
+          </Card.Header>
 
-          <div className="card-body p-0">
+          <Card.Body className="p-0">
             {loading ? (
               <div className="text-center py-5">
-                <div className="spinner-border text-primary" role="status"></div>
+                <Spinner animation="border" variant="primary" role="status">
+                  <span className="visually-hidden">Loading...</span>
+                </Spinner>
               </div>
             ) : students.length === 0 ? (
               <NoData
@@ -366,129 +438,143 @@ const GenerateMarksheet = () => {
                 py={4}
               />
             ) : (
-              <div className="table-responsive">
-                <table className="table table-hover align-middle mb-0">
-                  <thead className="table-light">
-                    <tr>
-                      <th style={{ width: '48px' }} className="text-center">
-                        <input
-                          type="checkbox"
-                          className="form-check-input"
-                          checked={isAllEligibleSelected}
-                          disabled={eligiblePassStudents.length === 0}
-                          onChange={handleSelectAll}
-                        />
-                      </th>
-                      <th>Roll No</th>
-                      <th>Admission No</th>
-                      <th>Student Name</th>
-                      <th>Class &amp; Section</th>
-                      <th className="text-center">Total Marks</th>
-                      <th className="text-center">Percentage</th>
-                      <th className="text-center">Result Status</th>
-                      <th className="text-center">Marksheet Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {students.map((student) => {
-                      const hasMarks = Number(student.has_marksheet) === 1;
-                      const resCode = Number(student.result_status) || 0;
-                      const isPassed = resCode === 1;
-                      const isFailed = resCode === 2;
-                      const isGenerated = Number(student.is_marksheet_generated) === 1;
-                      const isSelected = selectedStudentIds.includes(student.id);
-                      const fullName = `${student.first_name || ''} ${student.last_name || ''}`.trim();
+              <Table striped bordered hover responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr>
+                    <th style={{ width: '48px' }} className="text-center">
+                      <Form.Check
+                        type="checkbox"
+                        aria-label="Select all eligible students"
+                        checked={isAllEligibleSelected}
+                        disabled={eligiblePassStudents.length === 0}
+                        onChange={handleSelectAll}
+                      />
+                    </th>
+                    <th>Roll No</th>
+                    <th>Admission No</th>
+                    <th>Student Name</th>
+                    <th>Class &amp; Section</th>
+                    <th className="text-center">Total Marks</th>
+                    <th className="text-center">Percentage</th>
+                    <th className="text-center">Result Status</th>
+                    <th className="text-center">Marksheet Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {students.map((student) => {
+                    const hasMarks = Number(student.has_marksheet) === 1;
+                    const resCode = Number(student.result_status) || 0;
+                    const isPassed = resCode === 1;
+                    const isFailed = resCode === 2;
+                    const isGenerated = Number(student.is_marksheet_generated) === 1;
+                    const isSelected = selectedStudentIds.includes(student.id);
+                    const fullName = `${student.first_name || ''} ${student.last_name || ''}`.trim();
 
-                      return (
-                        <tr key={student.id}>
-                          <td className="text-center">
-                            <input
-                              type="checkbox"
-                              className="form-check-input"
-                              checked={isSelected && !isGenerated}
-                              disabled={!isPassed || isGenerated}
-                              onChange={() => handleSelectStudent(student)}
+                    return (
+                      <tr key={student.id}>
+                        <td className="text-center">
+                          <Form.Check
+                            type="checkbox"
+                            aria-label={`Select ${fullName}`}
+                            checked={isSelected && !isGenerated}
+                            disabled={!isPassed || isGenerated}
+                            onChange={() => handleSelectStudent(student)}
+                          />
+                        </td>
+                        <td>
+                          <span className="fw-medium">{student.roll_number || '—'}</span>
+                        </td>
+                        <td>
+                          <span className="fw-semibold text-primary">
+                            {student.admission_number || '—'}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="d-flex align-items-center gap-2">
+                            <Avatar
+                              src={student.picture}
+                              name={fullName}
+                              size={36}
+                              rounded={true}
                             />
-                          </td>
-                          <td>
-                            <span className="fw-medium">{student.roll_number || '—'}</span>
-                          </td>
-                          <td>
-                            <span className="fw-semibold text-primary">
-                              {student.admission_number || '—'}
+                            <span className="fw-medium text-dark">{fullName}</span>
+                          </div>
+                        </td>
+                        <td>
+                          {student.class_name || '—'}{' '}
+                          {student.section_name ? `(${student.section_name})` : ''}
+                        </td>
+                        <td className="text-center">
+                          {hasMarks && Number(student.max_marks) > 0 ? (
+                            <span className="fw-semibold text-dark">
+                              {Number(student.total_marks || 0)} /{' '}
+                              {Number(student.max_marks || 0)}
                             </span>
-                          </td>
-                          <td>
-                            <div className="d-flex align-items-center gap-2">
-                              <Avatar
-                                src={student.picture}
-                                name={fullName}
-                                size={34}
-                                rounded={true}
-                              />
-                              <span className="fw-medium text-dark">{fullName}</span>
-                            </div>
-                          </td>
-                          <td>
-                            {student.class_name || '—'}{' '}
-                            {student.section_name ? `(${student.section_name})` : ''}
-                          </td>
-                          <td className="text-center">
-                            {hasMarks && Number(student.max_marks) > 0 ? (
-                              <span className="fw-semibold text-dark">
-                                {Number(student.total_marks || 0)} /{' '}
-                                {Number(student.max_marks || 0)}
-                              </span>
-                            ) : (
-                              <span className="text-muted">—</span>
-                            )}
-                          </td>
-                          <td className="text-center">
-                            {hasMarks && Number(student.max_marks) > 0 ? (
-                              <span className="fw-semibold text-dark">
-                                {Number(student.percentage || 0)}%
-                              </span>
-                            ) : (
-                              <span className="text-muted">—</span>
-                            )}
-                          </td>
-                          <td className="text-center">
-                            {!hasMarks ? (
-                              <span className="text-muted">—</span>
-                            ) : isPassed ? (
-                              <span className="badge badge-soft-success d-inline-flex align-items-center">
-                                <i className="ti ti-circle-filled fs-5 me-1"></i>Pass
-                              </span>
-                            ) : isFailed ? (
-                              <span className="badge badge-soft-danger d-inline-flex align-items-center">
-                                <i className="ti ti-circle-filled fs-5 me-1"></i>Fail
-                              </span>
-                            ) : (
-                              <span className="badge bg-warning-subtle text-dark border">
-                                Pending
-                              </span>
-                            )}
-                          </td>
-                          <td className="text-center">
-                            {isPassed && isGenerated ? (
-                              <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 fw-semibold">
-                                Generated
-                              </span>
-                            ) : (
-                              <span className="badge bg-light text-muted border px-2 py-1">
-                                Not Generated
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                        </td>
+                        <td className="text-center">
+                          {hasMarks && Number(student.max_marks) > 0 ? (
+                            <span className="fw-semibold text-dark">
+                              {Number(student.percentage || 0)}%
+                            </span>
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                        </td>
+                        <td className="text-center">
+                          {!hasMarks ? (
+                            <span className="text-muted">—</span>
+                          ) : isPassed ? (
+                            <Badge
+                              bg="success-subtle"
+                              text="success"
+                              className="border border-success-subtle d-inline-flex align-items-center"
+                            >
+                              <i className="ti ti-check me-1"></i>Pass
+                            </Badge>
+                          ) : isFailed ? (
+                            <Badge
+                              bg="danger-subtle"
+                              text="danger"
+                              className="border border-danger-subtle d-inline-flex align-items-center"
+                            >
+                              <i className="ti ti-x me-1"></i>Fail
+                            </Badge>
+                          ) : (
+                            <Badge
+                              bg="warning-subtle"
+                              text="dark"
+                              className="border border-warning-subtle"
+                            >
+                              Pending
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="text-center">
+                          {isPassed && isGenerated ? (
+                            <Badge
+                              bg="success-subtle"
+                              text="success"
+                              className="border border-success-subtle"
+                            >
+                              Generated
+                            </Badge>
+                          ) : (
+                            <Badge bg="light" text="secondary" className="border">
+                              Not Generated
+                            </Badge>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
             )}
-          </div>
-        </div>
+          </Card.Body>
+        </Card>
       )}
     </div>
   );

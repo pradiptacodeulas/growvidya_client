@@ -1,11 +1,25 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { confirmAction } from '../../../utils/confirmModal';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
+import { confirmAction } from '../../../utils/confirmModal';
 import adminFeesApi from '../../../api/adminFees.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
-import { getPaginationRange } from '../../../utils/pagination.util';
 import NoData from '../../../components/common/NoData';
+import AppSelect from '../../../components/common/AppSelect';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 
 const FeesAllocations = () => {
   const [allocations, setAllocations] = useState([]);
@@ -23,27 +37,6 @@ const FeesAllocations = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
-
-  useEffect(() => {
-    fetchInitialDropdowns();
-
-    const handleBranchChanged = () => {
-      fetchInitialDropdowns();
-      loadAllocations(1, pageSize);
-    };
-    window.addEventListener('branch_changed', handleBranchChanged);
-    return () => {
-      window.removeEventListener('branch_changed', handleBranchChanged);
-    };
-  }, []);
-
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      loadAllocations(currentPage, pageSize);
-    }, 250);
-
-    return () => clearTimeout(handler);
-  }, [currentPage, pageSize, selectedClass, selectedStructure, selectedYear, searchTerm]);
 
   const fetchInitialDropdowns = async () => {
     try {
@@ -93,7 +86,9 @@ const FeesAllocations = () => {
 
       setAllocations(allocList);
       setTotalRecords(pagination.total !== undefined ? pagination.total : allocList.length);
-      setTotalPages(pagination.totalPages || Math.ceil((pagination.total || allocList.length) / limit) || 1);
+      setTotalPages(
+        pagination.totalPages || Math.ceil((pagination.total || allocList.length) / limit) || 1
+      );
     } catch (err) {
       console.error('Failed to load allocations:', err);
       toast.error('Failed to load student allocations data');
@@ -102,9 +97,37 @@ const FeesAllocations = () => {
     }
   };
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchInitialDropdowns();
+    }, 0);
+
+    const handleBranchChanged = () => {
+      fetchInitialDropdowns();
+      loadAllocations(1, pageSize);
+    };
+    window.addEventListener('branch_changed', handleBranchChanged);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('branch_changed', handleBranchChanged);
+    };
+  }, []);
+
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      loadAllocations(currentPage, pageSize);
+    }, 250);
+
+    return () => clearTimeout(handler);
+  }, [currentPage, pageSize, selectedClass, selectedStructure, selectedYear, searchTerm]);
+
   const filteredStructures = useMemo(() => {
     return structures.filter((st) => {
-      if (selectedYear && st.academic_year_id && String(st.academic_year_id) !== String(selectedYear)) {
+      if (
+        selectedYear &&
+        st.academic_year_id &&
+        String(st.academic_year_id) !== String(selectedYear)
+      ) {
         return false;
       }
       if (!selectedClass) return true;
@@ -116,8 +139,42 @@ const FeesAllocations = () => {
     });
   }, [structures, selectedClass, selectedYear]);
 
+  const classOptions = useMemo(
+    () =>
+      classes.map((c) => ({
+        value: String(c.id),
+        label: c.class_name,
+      })),
+    [classes]
+  );
+
+  const structureOptions = useMemo(
+    () =>
+      filteredStructures.map((st) => ({
+        value: String(st.id),
+        label: st.name,
+      })),
+    [filteredStructures]
+  );
+
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((ay) => ({
+        value: String(ay.id),
+        label: ay.academic_year,
+      })),
+    [academicYears]
+  );
+
   const handleDelete = async (id, studentName) => {
-    if (!(await confirmAction({ title: 'Remove Fee Allocation', message: `Are you sure you want to remove fee allocation for "${studentName}"?`, confirmText: 'Yes, Remove', variant: 'danger' }))) {
+    if (
+      !(await confirmAction({
+        title: 'Remove Fee Allocation',
+        message: `Are you sure you want to remove fee allocation for "${studentName}"?`,
+        confirmText: 'Yes, Remove',
+        variant: 'danger',
+      }))
+    ) {
       return;
     }
 
@@ -134,57 +191,64 @@ const FeesAllocations = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">
             <i className="ti ti-users-group me-2 text-primary"></i>Student Fee Allocations
           </h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/fees/dashboard">Fees</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Allocations
-              </li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => loadAllocations(currentPage, pageSize)}
-            className="btn btn-outline-light bg-white btn-icon"
-            title="Refresh"
-          >
-            <i className="ti ti-refresh"></i>
-          </button>
-          <Link
-            to="/admin/fees/structures"
-            className="btn btn-primary d-flex align-items-center"
-          >
-            <i className="ti ti-layout-grid me-1"></i> Fee Structures
-          </Link>
-        </div>
-      </div>
-      {/* /Page Header */}
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/fees/dashboard' }}>
+              Fees
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Allocations</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => loadAllocations(currentPage, pageSize)}
+              disabled={loading}
+              title="Refresh"
+            >
+              {loading ? (
+                <Spinner animation="border" size="sm" className="me-1" />
+              ) : (
+                <i className="ti ti-refresh me-1"></i>
+              )}
+              Refresh
+            </Button>
+            <Button as={Link} to="/admin/fees/structures" variant="primary">
+              <i className="ti ti-layout-grid me-1"></i>Fee Structures
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
 
       {/* Main Card */}
-      <div className="card border-0 shadow-sm">
-        <div className="card-header bg-white py-3">
-          <div className="row g-2 align-items-center">
-            <div className="col-md-3">
-              <select
-                className="form-select form-select-sm"
-                value={selectedClass}
-                onChange={(e) => {
-                  const nextClass = e.target.value;
+      <Card className="shadow-sm">
+        <Card.Header className="bg-white py-3">
+          <Row className="g-2 align-items-center">
+            <Col md={3}>
+              <AppSelect
+                inputId="allocation-filter-class"
+                size="sm"
+                options={classOptions}
+                value={
+                  classOptions.find((o) => String(o.value) === String(selectedClass)) || null
+                }
+                placeholder="All Classes"
+                onChange={(opt) => {
+                  const nextClass = opt ? opt.value : '';
                   setSelectedClass(nextClass);
                   if (selectedStructure && nextClass) {
-                    const currStruct = structures.find((st) => String(st.id) === String(selectedStructure));
+                    const currStruct = structures.find(
+                      (st) => String(st.id) === String(selectedStructure)
+                    );
                     if (currStruct) {
                       const cIds = String(currStruct.class_id || '')
                         .split(',')
@@ -197,205 +261,192 @@ const FeesAllocations = () => {
                   }
                   setCurrentPage(1);
                 }}
-              >
-                <option value="">All Classes</option>
-                {classes.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.class_name}
-                  </option>
-                ))}
-              </select>
-            </div>
+              />
+            </Col>
 
-            <div className="col-md-3">
-              <select
-                className="form-select form-select-sm"
-                value={selectedStructure}
-                onChange={(e) => {
-                  setSelectedStructure(e.target.value);
-                  setCurrentPage(1);
-                }}
-              >
-                <option value="">All Fee Structures</option>
-                {filteredStructures.map((st) => (
-                  <option key={st.id} value={st.id}>
-                    {st.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="col-md-3">
-              <select
-                className="form-select form-select-sm"
-                value={selectedYear}
-                onChange={(e) => {
-                  setSelectedYear(e.target.value);
-                  setCurrentPage(1);
-                }}
-              >
-                <option value="">All Academic Years</option>
-                {academicYears.map((ay) => (
-                  <option key={ay.id} value={ay.id}>
-                    {ay.academic_year}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="col-md-3">
-              <input
-                type="search"
-                className="form-control form-control-sm"
-                placeholder="Search student or admission no..."
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
+            <Col md={3}>
+              <AppSelect
+                inputId="allocation-filter-structure"
+                size="sm"
+                options={structureOptions}
+                value={
+                  structureOptions.find((o) => String(o.value) === String(selectedStructure)) ||
+                  null
+                }
+                placeholder="All Fee Structures"
+                onChange={(opt) => {
+                  setSelectedStructure(opt ? opt.value : '');
                   setCurrentPage(1);
                 }}
               />
-            </div>
-          </div>
-        </div>
+            </Col>
 
-        <div className="card-body p-0">
-          <div className="table-responsive">
-            <table className="table table-hover align-middle mb-0">
-              <thead className="table-light">
+            <Col md={3}>
+              <AppSelect
+                inputId="allocation-filter-year"
+                size="sm"
+                options={academicYearOptions}
+                value={
+                  academicYearOptions.find((o) => String(o.value) === String(selectedYear)) || null
+                }
+                placeholder="All Academic Years"
+                onChange={(opt) => {
+                  setSelectedYear(opt ? opt.value : '');
+                  setCurrentPage(1);
+                }}
+              />
+            </Col>
+
+            <Col md={3}>
+              <InputGroup size="sm">
+                <InputGroup.Text>
+                  <i className="ti ti-search"></i>
+                </InputGroup.Text>
+                <Form.Control
+                  type="search"
+                  placeholder="Search student or admission no..."
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+              </InputGroup>
+            </Col>
+          </Row>
+        </Card.Header>
+
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th style={{ width: '60px' }}>#</th>
+                <th>Student Name</th>
+                <th>Admission No</th>
+                <th>Class</th>
+                <th>Assigned Fee Structure</th>
+                <th>Frequency</th>
+                <th>Assigned Date</th>
+                <th>Partial Pay</th>
+                <th style={{ width: '100px' }} className="text-center">
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
                 <tr>
-                  <th style={{ width: '60px' }}>#</th>
-                  <th>Student Name</th>
-                  <th>Admission No</th>
-                  <th>Class</th>
-                  <th>Assigned Fee Structure</th>
-                  <th>Frequency</th>
-                  <th>Assigned Date</th>
-                  <th>Partial Pay</th>
-                  <th style={{ width: '100px' }} className="text-center">Action</th>
+                  <td colSpan={9} className="text-center py-4 text-muted">
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                    Loading fee allocations...
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan="9" className="text-center py-4 text-muted">
-                      <div className="spinner-border text-primary spinner-border-sm me-2" role="status"></div>
-                      Loading fee allocations...
-                    </td>
-                  </tr>
-                ) : allocations.length === 0 ? (
-                  <tr>
-                    <td colSpan="9" className="text-center py-4">
-                      <NoData title="No Allocations Found" message="No fee allocations found for selected filters." />
-                    </td>
-                  </tr>
-                ) : (
-                  allocations.map((alloc, idx) => (
-                    <tr key={alloc.id}>
-                      <td>{(currentPage - 1) * pageSize + idx + 1}</td>
-                      <td>
-                        <div className="d-flex align-items-center flex-wrap gap-1">
-                          <span className="fw-bold text-dark">
-                            {alloc.first_name} {alloc.last_name || ''}
-                          </span>
-                          {alloc.branch_name && (
-                            <span className="badge bg-primary-transparent text-primary fs-11" title={`Campus: ${alloc.branch_name}`}>
-                              <i className="ti ti-building me-1"></i>{alloc.branch_name}
-                            </span>
-                          )}
-                        </div>
-                        {alloc.roll_number && (
-                          <small className="text-muted d-block fs-12">(Roll: {alloc.roll_number})</small>
-                        )}
-                      </td>
-                      <td>
-                        <span className="badge bg-light text-dark border">
-                          {alloc.admission_number || '-'}
+              ) : allocations.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="text-center py-4">
+                    <NoData
+                      title="No Allocations Found"
+                      message="No fee allocations found for selected filters."
+                    />
+                  </td>
+                </tr>
+              ) : (
+                allocations.map((alloc, idx) => (
+                  <tr key={alloc.id}>
+                    <td>{(currentPage - 1) * pageSize + idx + 1}</td>
+                    <td>
+                      <div className="d-flex align-items-center flex-wrap gap-1">
+                        <span className="fw-bold text-dark">
+                          {alloc.first_name} {alloc.last_name || ''}
                         </span>
-                      </td>
-                      <td>
-                        {alloc.class_name} {alloc.section_name && `(${alloc.section_name})`}
-                      </td>
-                      <td className="fw-medium text-primary">{alloc.structure_name}</td>
-                      <td>
-                        <span className="badge bg-light text-dark border">
-                          {alloc.frequency || 'Monthly'}
-                        </span>
-                      </td>
-                      <td>{alloc.assigned_date ? new Date(alloc.assigned_date).toLocaleDateString() : '-'}</td>
-                      <td>
-                        {alloc.allow_partial_payment === 1 ? (
-                          <span className="badge bg-success-subtle text-success border border-success-subtle">
-                            Allowed
-                          </span>
-                        ) : (
-                          <span className="badge bg-danger-subtle text-danger border border-danger-subtle">
-                            Full Only
-                          </span>
+                        {alloc.branch_name && (
+                          <Badge
+                            bg="primary-subtle"
+                            text="primary"
+                            className="border border-primary-subtle"
+                            title={`Campus: ${alloc.branch_name}`}
+                          >
+                            <i className="ti ti-building me-1"></i>
+                            {alloc.branch_name}
+                          </Badge>
                         )}
-                      </td>
-                      <td className="text-center">
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-danger"
-                          onClick={() =>
-                            handleDelete(alloc.id, `${alloc.first_name} ${alloc.last_name || ''}`)
-                          }
-                          title="Remove Allocation"
+                      </div>
+                      {alloc.roll_number && (
+                        <small className="text-muted d-block">(Roll: {alloc.roll_number})</small>
+                      )}
+                    </td>
+                    <td>
+                      <Badge bg="light" text="dark" className="border">
+                        {alloc.admission_number || '-'}
+                      </Badge>
+                    </td>
+                    <td>
+                      {alloc.class_name} {alloc.section_name && `(${alloc.section_name})`}
+                    </td>
+                    <td className="fw-medium text-primary">{alloc.structure_name}</td>
+                    <td>
+                      <Badge bg="light" text="dark" className="border">
+                        {alloc.frequency || 'Monthly'}
+                      </Badge>
+                    </td>
+                    <td>
+                      {alloc.assigned_date
+                        ? new Date(alloc.assigned_date).toLocaleDateString()
+                        : '-'}
+                    </td>
+                    <td>
+                      {alloc.allow_partial_payment === 1 ? (
+                        <Badge
+                          bg="success-subtle"
+                          text="success"
+                          className="border border-success-subtle"
                         >
-                          <i className="ti ti-trash"></i>
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                          Allowed
+                        </Badge>
+                      ) : (
+                        <Badge
+                          bg="danger-subtle"
+                          text="danger"
+                          className="border border-danger-subtle"
+                        >
+                          Full Only
+                        </Badge>
+                      )}
+                    </td>
+                    <td className="text-center">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline-danger"
+                        onClick={() =>
+                          handleDelete(alloc.id, `${alloc.first_name} ${alloc.last_name || ''}`)
+                        }
+                        title="Remove Allocation"
+                      >
+                        <i className="ti ti-trash"></i>
+                      </Button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </Table>
+        </Card.Body>
 
-          {/* Server-Level Pagination with Ellipsis */}
-          {totalRecords > pageSize && (
-            <div className="p-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
-              <span className="text-muted fs-13">
-                Showing {(currentPage - 1) * pageSize + 1} to{' '}
-                {Math.min(currentPage * pageSize, totalRecords)} of {totalRecords} entries
-              </span>
-              <ul className="pagination pagination-sm mb-0">
-                <li className={`page-item ${currentPage === 1 ? 'disabled' : ''}`}>
-                  <button
-                    className="page-link"
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    disabled={currentPage === 1}
-                  >
-                    Prev
-                  </button>
-                </li>
-                {getPaginationRange(currentPage, totalPages).map((p, idx) =>
-                  p === '...' ? (
-                    <li key={`ellipsis-${idx}`} className="page-item disabled">
-                      <span className="page-link">...</span>
-                    </li>
-                  ) : (
-                    <li key={`page-${p}`} className={`page-item ${currentPage === p ? 'active' : ''}`}>
-                      <button className="page-link" onClick={() => setCurrentPage(p)}>
-                        {p}
-                      </button>
-                    </li>
-                  )
-                )}
-                <li className={`page-item ${currentPage === totalPages ? 'disabled' : ''}`}>
-                  <button
-                    className="page-link"
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={currentPage === totalPages}
-                  >
-                    Next
-                  </button>
-                </li>
-              </ul>
-            </div>
-          )}
-        </div>
-      </div>
+        <TablePaginationFooter
+          page={currentPage}
+          limit={pageSize}
+          total={totalRecords}
+          totalPages={totalPages}
+          onPageChange={(nextPage) => setCurrentPage(nextPage)}
+          onLimitChange={(nextLimit) => {
+            setPageSize(nextLimit);
+            setCurrentPage(1);
+          }}
+          itemLabel="allocations"
+          loading={loading}
+        />
+      </Card>
     </div>
   );
 };

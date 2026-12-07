@@ -136,13 +136,13 @@ const StudentExamResults = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">Examination Results &amp; Marksheets</h3>
-          <p className="text-muted fs-14 mb-0">
+          <h3 className="mb-1 fw-bold">Examination Results &amp; Marksheets</h3>
+          <p className="text-muted mb-0">
             Review your published exam marksheets, subject-wise marks breakdown, overall percentage, and grades.
           </p>
         </div>
         <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
-          <Badge bg="primary" className="fs-13 px-3 py-2">
+          <Badge bg="primary" className="px-3 py-2">
             {pagination.total} Published Exam{pagination.total === 1 ? '' : 's'}
           </Badge>
           <Button
@@ -168,7 +168,7 @@ const StudentExamResults = () => {
         </Card.Header>
         <Card.Body>
           {loading ? (
-            <div className="text-center py-5 text-muted fs-14">
+            <div className="text-center py-5 text-muted">
               <Spinner animation="border" size="sm" className="me-2 text-primary" />
               Loading examination results...
             </div>
@@ -201,22 +201,22 @@ const StudentExamResults = () => {
                     <Accordion.Header>
                       <div className="d-flex align-items-center justify-content-between w-100 flex-wrap gap-2 pe-3">
                         <div>
-                          <span className="fw-bold text-dark fs-15 d-block">
+                          <span className="fw-bold text-dark fs-6 d-block">
                             {exam.exam_name || exam.name || `Examination ${eIdx + 1}`}
                           </span>
-                          <span className="text-muted fs-13">
+                          <span className="text-muted small">
                             Session: {exam.academic_year || 'Current Session'} &middot; Class:{' '}
                             {examClass}
                           </span>
                         </div>
                         <div className="d-flex align-items-center gap-2">
                           {hasPct && (
-                            <Badge bg="primary" className="fs-13 px-3 py-2">
+                            <Badge bg="primary" className="px-3 py-2">
                               Overall: {exam.percentage}%
                             </Badge>
                           )}
                           {(exam.overallGrade || exam.grade) && (
-                            <Badge bg="success" className="fs-13 px-3 py-2">
+                            <Badge bg="success" className="px-3 py-2">
                               Grade: {exam.overallGrade || exam.grade}
                             </Badge>
                           )}
@@ -236,7 +236,7 @@ const StudentExamResults = () => {
                       <div className="table-responsive">
                         <Table hover className="align-middle mb-0">
                           <thead className="table-light">
-                            <tr className="fs-13 text-muted text-uppercase">
+                            <tr className="small text-muted text-uppercase">
                               <th>Subject</th>
                               {dynamicTypes ? (
                                 dynamicTypes.map((typeName) => (
@@ -261,7 +261,7 @@ const StudentExamResults = () => {
                               <tr>
                                 <td
                                   colSpan={(dynamicTypes ? dynamicTypes.length : 3) + 4}
-                                  className="text-center py-4 text-muted border-bottom-0 fs-14"
+                                  className="text-center py-4 text-muted border-bottom-0"
                                 >
                                   No subject marks recorded for this examination.
                                 </td>
@@ -272,36 +272,36 @@ const StudentExamResults = () => {
                                 const maxVal = sub.full_marks ?? sub.max_marks;
                                 return (
                                   <tr key={sub.subject_id || sub.id || sIdx}>
-                                    <td className="fw-semibold text-dark fs-14">
+                                    <td className="fw-semibold text-dark">
                                       {sub.subject_name || sub.name || `Subject ${sIdx + 1}`}
                                     </td>
                                     {dynamicTypes ? (
                                       dynamicTypes.map((typeName) => (
-                                        <td key={typeName} className="text-center fs-14">
+                                        <td key={typeName} className="text-center">
                                           {formatScore(sub.marks_by_type?.[typeName])}
                                         </td>
                                       ))
                                     ) : (
                                       <>
-                                        <td className="text-center fs-14">
+                                        <td className="text-center">
                                           {formatScore(sub.practical)}
                                         </td>
-                                        <td className="text-center fs-14">
+                                        <td className="text-center">
                                           {formatScore(sub.assessment)}
                                         </td>
-                                        <td className="text-center fs-14">
+                                        <td className="text-center">
                                           {formatScore(sub.theory)}
                                         </td>
                                       </>
                                     )}
-                                    <td className="text-center fs-14 text-muted">
+                                    <td className="text-center text-muted">
                                       {maxVal && Number(maxVal) > 0 ? formatScore(maxVal) : '-'}
                                     </td>
-                                    <td className="text-center fw-bold text-dark fs-14">
+                                    <td className="text-center fw-bold text-dark">
                                       {formatScore(obtainedVal)}
                                     </td>
                                     <td className="text-end">
-                                      <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                                      <Badge bg="light" text="dark" className="px-2 py-1">
                                         {sub.grade_name || sub.grade || '-'}
                                       </Badge>
                                     </td>

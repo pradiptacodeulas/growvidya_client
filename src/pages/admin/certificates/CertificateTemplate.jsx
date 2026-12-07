@@ -1,11 +1,26 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  Dropdown,
+  Form,
+  InputGroup,
+  Modal,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
 import {
   fetchCertificateTemplatesApi,
   deleteCertificateTemplateApi,
 } from '../../../api/adminCertificate.api';
 import TableActionMenu from '../../../components/common/TableActionMenu';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import { encodeParam } from '../../../utils/idHelper';
 import NoData from '../../../components/common/NoData';
 
@@ -17,8 +32,6 @@ const CertificateTemplate = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState([]);
   const [deleteModal, setDeleteModal] = useState({ show: false, id: null, name: '' });
-  const [activeDropdownId, setActiveDropdownId] = useState(null);
-  const dropdownRef = useRef(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -43,21 +56,7 @@ const CertificateTemplate = () => {
     loadData();
   }, [loadData]);
 
-  // Click outside listener to close active dropdown
-  useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setActiveDropdownId(null);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => {
-      document.removeEventListener('mousedown', handleOutsideClick);
-    };
-  }, []);
-
   const handleOpenDelete = (tpl) => {
-    setActiveDropdownId(null);
     setDeleteModal({ show: true, id: tpl.id, name: tpl.template_name });
   };
 
@@ -135,12 +134,12 @@ const CertificateTemplate = () => {
 
 
   return (
-    <div className="content" ref={dropdownRef}>
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Certificate Template List</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Certificate Template List</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -151,319 +150,227 @@ const CertificateTemplate = () => {
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap">
-          <div className="pe-1 mb-2">
-            <button
-              type="button"
-              className="btn btn-outline-light bg-white btn-icon me-1"
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              variant="outline-secondary"
               onClick={loadData}
+              disabled={loading}
               title="Refresh"
+              aria-label="Refresh"
             >
-              <i className="ti ti-refresh"></i>
-            </button>
-          </div>
-          <div className="dropdown me-2 mb-2">
-            <button
-              type="button"
-              className="dropdown-toggle btn btn-light fw-medium d-inline-flex align-items-center"
-              data-bs-toggle="dropdown"
-              aria-expanded="false"
-            >
-              <i className="ti ti-file-export me-2"></i>Export
-            </button>
-            <ul className="dropdown-menu dropdown-menu-end p-3">
-              <li>
-                <button
-                  type="button"
-                  className="dropdown-item rounded-1"
-                  onClick={handleExportExcel}
-                >
-                  <i className="ti ti-file-type-xls me-2"></i>Export as Excel
-                </button>
-              </li>
-            </ul>
-          </div>
-          <div className="mb-2">
-            <Link
+              {loading ? (
+                <Spinner animation="border" size="sm" />
+              ) : (
+                <i className="ti ti-refresh"></i>
+              )}
+            </Button>
+
+            <Dropdown align="end">
+              <Dropdown.Toggle
+                variant="outline-secondary"
+                id="export-templates-dropdown"
+                className="d-inline-flex align-items-center"
+              >
+                <i className="ti ti-file-export me-2"></i>Export
+              </Dropdown.Toggle>
+              <Dropdown.Menu>
+                <Dropdown.Item onClick={handleExportExcel}>
+                  <i className="ti ti-file-type-xls text-success me-2"></i>Export as Excel
+                </Dropdown.Item>
+              </Dropdown.Menu>
+            </Dropdown>
+
+            <Button
+              as={Link}
               to="/admin/certificates/template/add"
-              className="btn btn-primary d-flex align-items-center"
+              variant="primary"
+              className="d-inline-flex align-items-center"
             >
               <i className="ti ti-square-rounded-plus me-2"></i>Add Template
-            </Link>
-          </div>
-        </div>
-      </div>
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
       {/* Templates List Card */}
-      <div className="card">
-        <div className="card-header d-flex align-items-center justify-content-between flex-wrap pb-0">
-          <h4 className="mb-3">All Template</h4>
-        </div>
-        <div className="card-body p-0 py-3">
-          <div className="custom-datatable-filter">
-            <div id="DataTables_Table_0_wrapper" className="dataTables_wrapper dt-bootstrap5 no-footer">
-              <div className="row px-3 mb-3">
-                <div className="col-sm-12 col-md-6 mb-2 mb-md-0">
-                  <div className="dataTables_length" id="DataTables_Table_0_length">
-                    <label className="d-inline-flex align-items-center">
-                      Row Per Page
-                      <select
-                        name="DataTables_Table_0_length"
-                        aria-controls="DataTables_Table_0"
-                        className="form-select form-select-sm mx-2"
-                        style={{ width: '75px' }}
-                        value={itemsPerPage}
-                        onChange={(e) => {
-                          setItemsPerPage(Number(e.target.value));
-                          setCurrentPage(1);
-                        }}
-                      >
-                        <option value="10">10</option>
-                        <option value="25">25</option>
-                        <option value="50">50</option>
-                        <option value="100">100</option>
-                      </select>
-                      Entries
-                    </label>
-                  </div>
-                </div>
-                <div className="col-sm-12 col-md-6">
-                  <div id="DataTables_Table_0_filter" className="dataTables_filter text-md-end">
-                    <label className="d-inline-flex align-items-center">
-                      <input
-                        type="search"
-                        className="form-control form-control-sm"
-                        placeholder="Search"
-                        aria-controls="DataTables_Table_0"
-                        value={search}
-                        onChange={(e) => {
-                          setSearch(e.target.value);
-                          setCurrentPage(1);
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
-              </div>
+      <Card className="shadow-sm">
+        <Card.Header className="bg-white">
+          <Row className="align-items-center justify-content-between g-2">
+            <Col xs="auto">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                All Template
+              </Card.Title>
+            </Col>
+            <Col sm={5} md={4}>
+              <InputGroup size="sm">
+                <InputGroup.Text>
+                  <i className="ti ti-search"></i>
+                </InputGroup.Text>
+                <Form.Control
+                  type="search"
+                  placeholder="Search templates..."
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+              </InputGroup>
+            </Col>
+          </Row>
+        </Card.Header>
 
-              <div
-                className="table-responsive"
-                style={{
-                  overflowX: 'auto',
-                  WebkitOverflowScrolling: 'touch',
-                  minHeight: '280px',
-                  paddingBottom: '20px',
-                }}
-              >
-                <table
-                  className="table datatable dataTable no-footer w-100"
-                  id="DataTables_Table_0"
-                  style={{ minWidth: '650px', verticalAlign: 'middle' }}
-                >
-                  <thead className="thead-light">
-                    <tr>
-                      <th
-                        className="no-sort text-center align-middle sorting sorting_asc"
-                        style={{ width: '60px' }}
-                      >
-                        <div className="form-check form-check-md d-inline-block">
-                          <input
-                            className="form-check-input"
-                            type="checkbox"
-                            id="select-all"
-                            checked={
-                              currentRecords.length > 0 &&
-                              currentRecords.every((r) => selectedIds.includes(r.id))
-                            }
-                            onChange={handleSelectAll}
-                          />
-                        </div>
-                      </th>
-                      <th className="text-center align-middle sorting" style={{ width: '100px' }}>
-                        Sl No.
-                      </th>
-                      <th className="text-center align-middle sorting" style={{ minWidth: '220px' }}>
-                        Template Name
-                      </th>
-                      <th className="text-center align-middle sorting" style={{ width: '140px' }}>
-                        Status
-                      </th>
-                      <th className="text-center align-middle sorting" style={{ width: '120px' }}>
-                        Action
-                      </th>
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th className="text-center" style={{ width: '60px' }}>
+                  <Form.Check
+                    type="checkbox"
+                    id="select-all"
+                    className="d-inline-block mb-0"
+                    checked={
+                      currentRecords.length > 0 &&
+                      currentRecords.every((r) => selectedIds.includes(r.id))
+                    }
+                    onChange={handleSelectAll}
+                    aria-label="Select all templates"
+                  />
+                </th>
+                <th className="text-center" style={{ width: '100px' }}>
+                  Sl No.
+                </th>
+                <th className="text-center" style={{ minWidth: '220px' }}>
+                  Template Name
+                </th>
+                <th className="text-center" style={{ width: '140px' }}>
+                  Status
+                </th>
+                <th className="text-center" style={{ width: '120px' }}>
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="text-center py-4 text-muted">
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                    Loading certificate templates...
+                  </td>
+                </tr>
+              ) : currentRecords.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="text-center py-4">
+                    <NoData
+                      title="No Templates Found"
+                      message="No certificate templates found."
+                      imageHeight={80}
+                      py={2}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                currentRecords.map((tpl, idx) => {
+                  const slNo = (currentPage - 1) * itemsPerPage + idx + 1;
+                  const isActive = tpl.status === 1 || String(tpl.status) === '1';
+                  return (
+                    <tr key={tpl.id || idx}>
+                      <td className="text-center">
+                        <Form.Check
+                          type="checkbox"
+                          className="d-inline-block mb-0"
+                          checked={selectedIds.includes(tpl.id)}
+                          onChange={() => handleSelectRow(tpl.id)}
+                          aria-label={`Select ${tpl.template_name || `template ${slNo}`}`}
+                        />
+                      </td>
+                      <td className="text-center">{slNo}</td>
+                      <td className="text-center">{tpl.template_name}</td>
+                      <td className="text-center">
+                        <Badge
+                          bg={isActive ? 'success-subtle' : 'danger-subtle'}
+                          text={isActive ? 'success' : 'danger'}
+                          className="fw-semibold px-2 py-1"
+                        >
+                          {isActive ? 'Active' : 'Inactive'}
+                        </Badge>
+                      </td>
+                      <td className="text-center">
+                        <TableActionMenu
+                          items={[
+                            {
+                              label: 'Edit',
+                              icon: 'ti ti-edit-circle text-primary',
+                              to: `/admin/certificates/template/edit/${encodeParam(tpl.id)}`,
+                            },
+                            {
+                              label: 'Delete',
+                              icon: 'ti ti-trash-x',
+                              variant: 'danger',
+                              onClick: () => handleOpenDelete(tpl),
+                            },
+                          ]}
+                        />
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {loading ? (
-                      <tr>
-                        <td colSpan="5" className="text-center py-4 align-middle">
-                          <div className="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                          Loading certificate templates...
-                        </td>
-                      </tr>
-                    ) : currentRecords.length === 0 ? (
-                      <tr>
-                        <td colSpan="5" className="text-center py-4 align-middle">
-                          <NoData title="No Templates Found" message="No certificate templates found." imageHeight={80} py={2} />
-                        </td>
-                      </tr>
-                    ) : (
-                      currentRecords.map((tpl, idx) => {
-                        const slNo = (currentPage - 1) * itemsPerPage + idx + 1;
-                        const isOdd = idx % 2 === 0;
-                        const isDropdownOpen = activeDropdownId === tpl.id;
-                        return (
-                          <tr key={tpl.id || idx} className={isOdd ? 'odd' : 'even'}>
-                            <td className="text-center align-middle sorting_1">
-                              <div className="form-check form-check-md d-inline-block">
-                                <input
-                                  className="form-check-input"
-                                  type="checkbox"
-                                  checked={selectedIds.includes(tpl.id)}
-                                  onChange={() => handleSelectRow(tpl.id)}
-                                />
-                              </div>
-                            </td>
-                            <td className="text-center align-middle">{slNo}</td>
-                            <td className="text-center align-middle">{tpl.template_name}</td>
-                            <td className="text-center align-middle">
-                              {tpl.status === 1 || String(tpl.status) === '1' ? (
-                                <span className="text-success">Active</span>
-                              ) : (
-                                <span className="text-danger">Inactive</span>
-                              )}
-                            </td>
-                            <td className="text-center align-middle">
-                              <TableActionMenu
-                                items={[
-                                  {
-                                    label: 'Edit',
-                                    icon: 'ti ti-edit-circle text-primary',
-                                    to: `/admin/certificates/template/edit/${encodeParam(tpl.id)}`,
-                                  },
-                                  {
-                                    label: 'Delete',
-                                    icon: 'ti ti-trash-x',
-                                    variant: 'danger',
-                                    onClick: () => handleOpenDelete(tpl),
-                                  },
-                                ]}
-                              />
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                  );
+                })
+              )}
+            </tbody>
+          </Table>
+        </Card.Body>
 
-              {/* Pagination */}
-              <div className="row px-3 mt-3 align-items-center">
-                <div className="col-sm-12 col-md-5">
-                  <div className="dataTables_info text-muted fs-13">
-                    Showing {filteredTemplates.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to{' '}
-                    {Math.min(currentPage * itemsPerPage, filteredTemplates.length)} of{' '}
-                    {filteredTemplates.length} entries
-                  </div>
-                </div>
-                <div className="col-sm-12 col-md-7">
-                  <div className="dataTables_paginate paging_simple_numbers d-flex justify-content-md-end justify-content-center" id="DataTables_Table_0_paginate">
-                    <ul className="pagination mb-0">
-                      <li
-                        className={`paginate_button page-item previous ${
-                          currentPage === 1 ? 'disabled' : ''
-                        }`}
-                        id="DataTables_Table_0_previous"
-                      >
-                        <button
-                          type="button"
-                          className="page-link"
-                          disabled={currentPage === 1}
-                          onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                        >
-                          Prev
-                        </button>
-                      </li>
-                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-                        <li
-                          key={pageNum}
-                          className={`paginate_button page-item ${
-                            currentPage === pageNum ? 'active' : ''
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            className="page-link"
-                            onClick={() => setCurrentPage(pageNum)}
-                          >
-                            {pageNum}
-                          </button>
-                        </li>
-                      ))}
-                      <li
-                        className={`paginate_button page-item next ${
-                          currentPage >= totalPages ? 'disabled' : ''
-                        }`}
-                        id="DataTables_Table_0_next"
-                      >
-                        <button
-                          type="button"
-                          className="page-link"
-                          disabled={currentPage >= totalPages}
-                          onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                        >
-                          Next
-                        </button>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+        <TablePaginationFooter
+          page={currentPage}
+          limit={itemsPerPage}
+          total={filteredTemplates.length}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          onLimitChange={(newLimit) => {
+            setItemsPerPage(newLimit);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={[10, 25, 50, 100]}
+          itemLabel="templates"
+          loading={loading}
+        />
+      </Card>
       {/* /Templates List Card */}
 
       {/* Delete Confirmation Modal */}
-      {deleteModal.show && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1080 }}
-        >
-          <div className="modal-dialog modal-dialog-centered modal-sm">
-            <div className="modal-content text-center p-3">
-              <div className="modal-body">
-                <i className="ti ti-trash-x text-danger display-4 mb-3 d-inline-block"></i>
-                <h5>Delete Template</h5>
-                <p className="text-muted mb-4">
-                  Are you sure you want to delete <strong>"{deleteModal.name}"</strong>?
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light"
-                    onClick={() => setDeleteModal({ show: false, id: null, name: '' })}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger"
-                    onClick={handleConfirmDelete}
-                  >
-                    Yes, Delete
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        show={deleteModal.show}
+        onHide={() => setDeleteModal({ show: false, id: null, name: '' })}
+        centered
+        size="sm"
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h5" className="fw-bold">
+            Delete Template
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="text-center py-4">
+          <i className="ti ti-trash-x text-danger display-5 mb-3 d-inline-block"></i>
+          <p className="text-muted mb-0">
+            Are you sure you want to delete <strong>&quot;{deleteModal.name}&quot;</strong>?
+          </p>
+        </Modal.Body>
+        <Modal.Footer className="justify-content-center">
+          <Button
+            variant="outline-secondary"
+            onClick={() => setDeleteModal({ show: false, id: null, name: '' })}
+          >
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={handleConfirmDelete}>
+            Yes, Delete
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

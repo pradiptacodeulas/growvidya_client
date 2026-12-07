@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { Badge, Button, ButtonGroup, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import {
   fetchTeacherClassesApi,
   fetchTeacherSectionsApi,
@@ -9,6 +10,7 @@ import {
 } from '../../../api/teacherAcademic.api';
 import { toast } from 'react-toastify';
 import NoData from '../../../components/common/NoData';
+import AppSelect from '../../../components/common/AppSelect';
 import { openTimetablePdfInTab } from '../../../pdf/academicAndNoticePdf';
 
 const TeacherRoutine = () => {
@@ -27,6 +29,34 @@ const TeacherRoutine = () => {
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'calendar'
 
   const todayDayName = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((cls) => ({
+        value: String(cls.id),
+        label: cls.class_name || cls.name || `Class ${cls.id}`,
+      })),
+    [classes]
+  );
+
+  const sectionOptions = useMemo(
+    () =>
+      sections.map((sec) => ({
+        value: String(sec.id),
+        label: sec.section_name || sec.name || `Section ${sec.id}`,
+      })),
+    [sections]
+  );
+
+  const selectedClassOption = useMemo(
+    () => classOptions.find((opt) => String(opt.value) === String(selectedClass)) || null,
+    [classOptions, selectedClass]
+  );
+
+  const selectedSectionOption = useMemo(
+    () => sectionOptions.find((opt) => String(opt.value) === String(selectedSection)) || null,
+    [sectionOptions, selectedSection]
+  );
 
   // Load Classes & Active Days
   useEffect(() => {
@@ -140,8 +170,8 @@ const TeacherRoutine = () => {
     loadRoutines('', '');
   };
 
-  const handleClassChange = (e) => {
-    const classVal = e.target.value;
+  const handleClassChange = (selectedOpt) => {
+    const classVal = selectedOpt ? String(selectedOpt.value) : '';
     setSelectedClass(classVal);
     setSelectedSection('');
   };
@@ -184,9 +214,9 @@ const TeacherRoutine = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1 fw-bold">Class Routine &amp; Timetable</h3>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Class Routine &amp; Timetable</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -198,12 +228,13 @@ const TeacherRoutine = () => {
               </li>
             </ol>
           </nav>
-        </div>
+        </Col>
 
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+          <Button
             type="button"
-            className="btn btn-outline-primary d-flex align-items-center"
+            variant="outline-primary"
+            className="d-inline-flex align-items-center"
             disabled={loading || routines.length === 0}
             onClick={async () => {
               try {
@@ -221,127 +252,121 @@ const TeacherRoutine = () => {
             }}
           >
             <i className="ti ti-file-type-pdf me-1"></i> Timetable PDF
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="outline-secondary"
             onClick={() => loadRoutines(selectedClass, selectedSection)}
-            className="btn btn-outline-light bg-white btn-icon"
             title="Refresh Schedule"
           >
             <i className="ti ti-refresh"></i>
-          </button>
+          </Button>
 
           {/* View Mode Switcher Buttons */}
-          <div className="btn-group" role="group" aria-label="Routine View Modes">
-            <button
+          <ButtonGroup role="group" aria-label="Routine View Modes">
+            <Button
               type="button"
-              className={`btn ${viewMode === 'grid' ? 'btn-primary active' : 'btn-outline-primary'}`}
+              variant={viewMode === 'grid' ? 'primary' : 'outline-primary'}
               onClick={() => setViewMode('grid')}
             >
               <i className="ti ti-layout-grid me-1"></i> Timetable Grid
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={`btn ${viewMode === 'calendar' ? 'btn-primary active' : 'btn-outline-primary'} d-none`}
+              variant={viewMode === 'calendar' ? 'primary' : 'outline-primary'}
+              className="d-none"
               onClick={() => setViewMode('calendar')}
             >
               <i className="ti ti-calendar me-1"></i> Interactive Calendar
-            </button>
-          </div>
-        </div>
-      </div>
+            </Button>
+          </ButtonGroup>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
       {/* Filter Card */}
-      <div className="card mb-4 shadow-sm border-0">
-        <div className="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-3">
-          <h5 className="card-title mb-0 d-flex align-items-center fs-16 fw-semibold">
-            <i className="ti ti-filter text-primary me-2 fs-18"></i>
+      <Card className="mb-4 shadow-sm border-0">
+        <Card.Header className="bg-white border-bottom d-flex align-items-center justify-content-between py-3">
+          <Card.Title as="h5" className="mb-0 d-flex align-items-center fw-semibold">
+            <i className="ti ti-filter text-primary me-2 fs-5"></i>
             Filter Routine Schedule
-          </h5>
-          <span className="badge bg-light text-dark border text-xs">
+          </Card.Title>
+          <Badge bg="light" text="dark" className="border">
             Mode: {appliedClass ? 'Class Schedule' : 'My Personal Schedule'}
-          </span>
-        </div>
-        <div className="card-body">
-          <form onSubmit={handleFilterSubmit} id="routineFilterForm">
-            <div className="row g-3 align-items-end">
+          </Badge>
+        </Card.Header>
+        <Card.Body>
+          <Form onSubmit={handleFilterSubmit} id="routineFilterForm">
+            <Row className="g-3 align-items-end">
               {/* Class Select */}
-              <div className="col-md-4">
-                <label className="form-label fw-medium text-dark text-xs">Class</label>
-                <select
-                  name="class_id"
-                  id="routine_class_id"
-                  className="form-select"
-                  value={selectedClass}
-                  onChange={handleClassChange}
-                >
-                  <option value="">My Personal Routine (Teacher)</option>
-                  {classes.map((cls) => (
-                    <option key={cls.id} value={cls.id}>
-                      {cls.class_name || cls.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Col md={4}>
+                <Form.Group controlId="routine_class_id">
+                  <Form.Label className="fw-medium text-dark small">Class</Form.Label>
+                  <AppSelect
+                    id="routine_class_id"
+                    options={classOptions}
+                    value={selectedClassOption}
+                    onChange={handleClassChange}
+                    placeholder="My Personal Routine (Teacher)"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
               {/* Section Select */}
-              <div className="col-md-4">
-                <label className="form-label fw-medium text-dark text-xs">Section</label>
-                <select
-                  name="section_id"
-                  id="routine_section_id"
-                  className="form-select"
-                  value={selectedSection}
-                  onChange={(e) => setSelectedSection(e.target.value)}
-                  disabled={!selectedClass}
-                >
-                  <option value="">All Sections</option>
-                  {sections.map((sec) => (
-                    <option key={sec.id} value={sec.id}>
-                      {sec.section_name || sec.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Col md={4}>
+                <Form.Group controlId="routine_section_id">
+                  <Form.Label className="fw-medium text-dark small">Section</Form.Label>
+                  <AppSelect
+                    id="routine_section_id"
+                    options={sectionOptions}
+                    value={selectedSectionOption}
+                    onChange={(opt) => setSelectedSection(opt ? String(opt.value) : '')}
+                    placeholder="All Sections"
+                    isDisabled={!selectedClass}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
               {/* Action Buttons */}
-              <div className="col-md-4 d-flex gap-2">
-                <button type="submit" className="btn btn-primary w-100">
+              <Col md={4} className="d-flex gap-2">
+                <Button type="submit" variant="primary" className="w-100">
                   <i className="ti ti-filter me-1"></i> Apply Filter
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="outline-secondary"
                   onClick={handleReset}
-                  className="btn btn-outline-secondary w-100"
+                  className="w-100"
                   title="Reset Filters"
                 >
                   <i className="ti ti-rotate me-1"></i> Reset
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
       {/* /Filter Card */}
 
       {/* GRID TIMETABLE VIEW CONTAINER */}
       <div id="grid-view-container">
-        <div className="card shadow-sm border-0">
-          <div className="card-header bg-transparent border-bottom py-3 d-flex align-items-center justify-content-between">
-            <h5 className="card-title mb-0 fs-18 fw-bold text-dark">
+        <Card className="shadow-sm border-0">
+          <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+            <Card.Title as="h5" className="mb-0 fw-bold text-dark">
               <i className="ti ti-clock text-primary me-2"></i>
               {appliedClass ? 'Weekly Class Routine Schedule' : 'My Weekly Routine Schedule'}
-            </h5>
-            <span className="text-xs text-muted">Showing all active days</span>
-          </div>
-          <div className="card-body p-3">
+            </Card.Title>
+            <span className="small text-muted">Showing all active days</span>
+          </Card.Header>
+          <Card.Body className="p-3">
             {loading ? (
               <div className="text-center py-5">
-                <div className="spinner-border text-primary" role="status">
+                <Spinner animation="border" variant="primary" role="status">
                   <span className="visually-hidden">Loading...</span>
-                </div>
-                <p className="mt-2 text-muted fs-13">Loading timetable routine...</p>
+                </Spinner>
+                <p className="mt-2 text-muted small">Loading timetable routine...</p>
               </div>
             ) : routines.length === 0 || days.length === 0 ? (
               <NoData
@@ -361,7 +386,7 @@ const TeacherRoutine = () => {
                   return (
                     <div
                       key={day.id}
-                      className={`d-flex flex-column flex-fill min-w-220 border rounded-3 p-2 bg-light-subtle ${
+                      className={`d-flex flex-column flex-fill border rounded-3 p-2 bg-light-subtle ${
                         isToday ? 'border-primary shadow-sm' : ''
                       }`}
                       style={{ minWidth: '220px' }}
@@ -371,9 +396,9 @@ const TeacherRoutine = () => {
                         <div className="p-2 mb-2 rounded text-center bg-primary text-white">
                           <h6 className="mb-0 fw-bold text-white">
                             {dayLabel}
-                            <span className="badge bg-white text-primary ms-1 text-xxs">
+                            <Badge bg="white" text="primary" className="ms-1">
                               TODAY
-                            </span>
+                            </Badge>
                           </h6>
                         </div>
                       ) : (
@@ -385,9 +410,9 @@ const TeacherRoutine = () => {
                       {/* Periods List */}
                       <div className="d-flex flex-column gap-2">
                         {dayPeriods.length === 0 ? (
-                          <div className="card border-0 shadow-xs rounded-3 p-3 bg-white text-center text-muted fs-12">
+                          <Card className="border-0 shadow-sm rounded-3 p-3 bg-white text-center text-muted small">
                             No classes scheduled
-                          </div>
+                          </Card>
                         ) : (
                           dayPeriods.map((item, idx) => {
                             const periodLabel = item.period_name || `Period ${idx + 1}`;
@@ -397,38 +422,45 @@ const TeacherRoutine = () => {
                             const timeLabel = formatPeriodTime(item.start_time, item.end_time);
 
                             return (
-                              <div
+                              <Card
                                 key={item.id || idx}
-                                className="card border-0 shadow-xs rounded-3 p-3 bg-white hover-shadow transition-all"
+                                className="border-0 shadow-sm rounded-3 p-3 bg-white"
                               >
                                 <div className="d-flex align-items-center justify-content-between border-bottom pb-2 mb-2">
-                                  <span className="badge bg-primary-subtle text-primary fw-semibold px-2 py-1 text-xs">
-                                    <i className="ti ti-circle-filled fs-8 me-1"></i>
+                                  <Badge
+                                    bg="primary-subtle"
+                                    text="primary"
+                                    className="fw-semibold px-2 py-1 d-inline-flex align-items-center"
+                                  >
+                                    <i
+                                      className="ti ti-circle-filled me-1"
+                                      style={{ fontSize: '0.45rem' }}
+                                    ></i>
                                     {periodLabel}
-                                  </span>
+                                  </Badge>
                                 </div>
 
-                                <h6 className="fw-bold text-dark mb-1 fs-14">
+                                <h6 className="fw-bold text-dark mb-1">
                                   {subjectLabel}
                                 </h6>
 
-                                <div className="text-xs text-muted mb-1">
+                                <div className="small text-muted mb-1">
                                   <i className="ti ti-school me-1 text-secondary"></i>
                                   <strong>Class:</strong> {classLabel} {sectionLabel}
                                 </div>
 
                                 {appliedClass && item.teacher_name && (
-                                  <div className="text-xs text-muted mb-1">
+                                  <div className="small text-muted mb-1">
                                     <i className="ti ti-user me-1 text-secondary"></i>
                                     <strong>Teacher:</strong> {item.teacher_name}
                                   </div>
                                 )}
 
-                                <div className="text-xs text-primary fw-medium bg-light p-1-5 rounded text-center mt-1">
+                                <div className="small text-primary fw-medium bg-light p-2 rounded text-center mt-1">
                                   <i className="ti ti-clock me-1"></i>
                                   {timeLabel}
                                 </div>
-                              </div>
+                              </Card>
                             );
                           })
                         )}
@@ -438,8 +470,8 @@ const TeacherRoutine = () => {
                 })}
               </div>
             )}
-          </div>
-        </div>
+          </Card.Body>
+        </Card>
       </div>
       {/* /GRID TIMETABLE VIEW CONTAINER */}
     </div>

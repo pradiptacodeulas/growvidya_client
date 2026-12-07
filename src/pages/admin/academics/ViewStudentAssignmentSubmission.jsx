@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Badge, Button, Card, Col, Form, Modal, Row, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import {
   fetchStudentAssignmentSubmissionDetailApi,
@@ -267,10 +268,10 @@ const ViewStudentAssignmentSubmission = () => {
 
   if (loading) {
     return (
-      <div className="content content-two text-center py-5">
-        <div className="spinner-border text-primary" role="status">
+      <div className="content text-center py-5">
+        <Spinner animation="border" variant="primary" role="status">
           <span className="visually-hidden">Loading...</span>
-        </div>
+        </Spinner>
         <p className="text-muted mt-2">Loading student submission details...</p>
       </div>
     );
@@ -278,8 +279,8 @@ const ViewStudentAssignmentSubmission = () => {
 
   if (!assignment || !student) {
     return (
-      <div className="content content-two py-4">
-        <div className="card shadow-sm border-0 p-4 text-center">
+      <div className="content py-4">
+        <Card className="shadow-sm p-4 text-center">
           <NoData
             title="Submission Details Unavailable"
             message="Could not load student assignment submission details."
@@ -291,7 +292,7 @@ const ViewStudentAssignmentSubmission = () => {
               <i className="ti ti-arrow-left me-1"></i> Back to View Assignment
             </Link>
           </div>
-        </div>
+        </Card>
       </div>
     );
   }
@@ -305,7 +306,7 @@ const ViewStudentAssignmentSubmission = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
         <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Student Assignment Submission Details</h3>
+          <h3 className="mb-1 fw-bold">Student Assignment Submission Details</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -329,15 +330,21 @@ const ViewStudentAssignmentSubmission = () => {
 
         <div className="d-flex align-items-center gap-2 flex-wrap">
           {isSubmitted && (
-            <button
+            <Button
               type="button"
-              className="btn btn-success btn-sm fw-semibold d-inline-flex align-items-center"
+              variant="success"
+              size="sm"
+              className="fw-semibold d-inline-flex align-items-center"
               onClick={handleSaveEvaluation}
               disabled={savingEvaluation}
             >
-              <i className="ti ti-device-floppy me-1"></i>
+              {savingEvaluation ? (
+                <Spinner animation="border" size="sm" className="me-1" />
+              ) : (
+                <i className="ti ti-device-floppy me-1"></i>
+              )}
               {savingEvaluation ? 'Saving Evaluation...' : 'Save Evaluation & Marks'}
-            </button>
+            </Button>
           )}
           <Link
             to={backToSubmissionsListUrl}
@@ -356,11 +363,11 @@ const ViewStudentAssignmentSubmission = () => {
       {/* /Page Header */}
 
       {/* Student & Assignment Overview Banner */}
-      <div
-        className="card border-0 shadow-sm mb-4 rounded-3 text-white"
+      <Card
+        className="border-0 shadow-sm mb-4 rounded-3 text-white"
         style={{ background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)' }}
       >
-        <div className="card-body p-4">
+        <Card.Body className="p-4">
           <div className="d-flex align-items-center justify-content-between flex-wrap gap-3">
             {/* Student Information */}
             <div className="d-flex align-items-center gap-3">
@@ -374,38 +381,36 @@ const ViewStudentAssignmentSubmission = () => {
               <div>
                 <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
                   <h4 className="text-white fw-bold mb-0">{student.full_name}</h4>
-                  <span
-                    className={`badge rounded-pill px-3 py-1 fs-12 fw-semibold ${
-                      isSubmitted ? 'bg-success text-white' : 'bg-warning text-dark'
-                    }`}
+                  <Badge
+                    pill
+                    bg={isSubmitted ? 'success' : 'warning'}
+                    text={isSubmitted ? 'white' : 'dark'}
+                    className="px-3 py-1 fw-semibold"
                   >
                     <i className={`ti ${isSubmitted ? 'ti-circle-check' : 'ti-clock'} me-1`}></i>
                     {submissionStatus}
-                  </span>
+                  </Badge>
                   {isSubmitted && (
-                    <span
-                      className={`badge rounded-pill px-3 py-1 fs-12 fw-semibold ${
-                        isPendingEvaluation
-                          ? 'bg-warning text-dark'
-                          : isPassed
-                          ? 'bg-info text-dark'
-                          : 'bg-danger text-white'
-                      }`}
+                    <Badge
+                      pill
+                      bg={isPendingEvaluation ? 'warning' : isPassed ? 'info' : 'danger'}
+                      text={isPendingEvaluation || isPassed ? 'dark' : 'white'}
+                      className="px-3 py-1 fw-semibold"
                     >
                       {isPendingEvaluation
                         ? 'Pending Teacher Evaluation'
                         : isPassed
                         ? 'Passed'
                         : 'Below Passing Marks'}
-                    </span>
+                    </Badge>
                   )}
                   {Number(attempt?.is_auto_submitted) === 1 && (
-                    <span className="badge bg-warning text-dark rounded-pill px-2.5 py-1 fs-11 fw-semibold">
+                    <Badge pill bg="warning" text="dark" className="px-2 py-1 fw-semibold">
                       <i className="ti ti-hourglass-low me-1"></i> Auto-Submitted on Timer Expiry
-                    </span>
+                    </Badge>
                   )}
                 </div>
-                <p className="text-white-50 mb-1 fs-13">
+                <p className="text-white-50 mb-1 small">
                   Admission No: <strong className="text-white">{student.admission_number || '—'}</strong> •{' '}
                   Roll No: <strong className="text-white">{student.roll_number || '—'}</strong> •{' '}
                   Class: <strong className="text-white">{student.class_name || assignment.class_name || '—'}</strong>
@@ -413,7 +418,7 @@ const ViewStudentAssignmentSubmission = () => {
                     ? ` (${student.section_name || assignment.section_name})`
                     : ''}
                 </p>
-                <p className="text-white-50 mb-0 fs-12">
+                <p className="text-white-50 mb-0 small">
                   Assignment: <strong className="text-warning">{assignment.title}</strong> •{' '}
                   Subject: <strong className="text-white">{assignment.subject_name || '—'}</strong> •{' '}
                   Submission Date:{' '}
@@ -427,12 +432,12 @@ const ViewStudentAssignmentSubmission = () => {
             {/* Right Score & Action */}
             <div className="d-flex align-items-center gap-4 flex-wrap">
               <div className="text-end">
-                <div className="text-white-50 fs-11 text-uppercase fw-semibold">Obtained / Total Marks</div>
-                <div className="fs-22 fw-bold text-warning">
+                <div className="text-white-50 small text-uppercase fw-semibold">Obtained / Total Marks</div>
+                <div className="fs-4 fw-bold text-warning">
                   {isSubmitted ? `${calculatedObtainedMarks} / ${totalMarks}` : `0 / ${totalMarks}`}
-                  <span className="fs-13 text-white-50 fw-normal ms-1">Marks</span>
+                  <span className="small text-white-50 fw-normal ms-1">Marks</span>
                 </div>
-                <div className="text-white-50 fs-12">
+                <div className="text-white-50 small">
                   Score:{' '}
                   <strong className="text-white">
                     {attempt?.score_percentage != null
@@ -451,75 +456,75 @@ const ViewStudentAssignmentSubmission = () => {
               </Link>
             </div>
           </div>
-        </div>
-      </div>
+        </Card.Body>
+      </Card>
 
       {/* Key Metrics Cards */}
-      <div className="row g-3 mb-4">
-        <div className="col-sm-6 col-lg-3">
-          <div className="card shadow-xs border mb-0 h-100">
-            <div className="card-body p-3">
-              <span className="text-muted fs-12 fw-semibold text-uppercase d-block">Submission Status</span>
+      <Row className="g-3 mb-4">
+        <Col sm={6} lg={3}>
+          <Card className="shadow-sm mb-0 h-100">
+            <Card.Body className="p-3">
+              <span className="text-muted small fw-semibold text-uppercase d-block">Submission Status</span>
               <h5 className={`fw-bold mb-1 mt-1 ${isSubmitted ? 'text-success' : 'text-warning'}`}>
                 {isPendingEvaluation ? 'Pending Evaluation' : submissionStatus}
               </h5>
-              <small className="text-muted fs-12">
+              <small className="text-muted">
                 Attempt #{attempt?.attempt_number || 1} of {assignment.max_attempts || 1}
               </small>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-sm-6 col-lg-3">
-          <div className="card shadow-xs border mb-0 h-100">
-            <div className="card-body p-3">
-              <span className="text-muted fs-12 fw-semibold text-uppercase d-block">Submission Date &amp; Time</span>
-              <h5 className="fw-bold text-dark mb-1 mt-1 fs-15">
+        <Col sm={6} lg={3}>
+          <Card className="shadow-sm mb-0 h-100">
+            <Card.Body className="p-3">
+              <span className="text-muted small fw-semibold text-uppercase d-block">Submission Date &amp; Time</span>
+              <h6 className="fw-bold text-dark mb-1 mt-1">
                 {isSubmitted ? formatDateTime(attempt?.submitted_at || attempt?.attempted_at) : '—'}
-              </h5>
-              <small className="text-muted fs-12">
+              </h6>
+              <small className="text-muted">
                 Due: {formatDate(assignment.due_date)} {formatTime12h(assignment.end_time)}
               </small>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-sm-6 col-lg-3">
-          <div className="card shadow-xs border mb-0 h-100">
-            <div className="card-body p-3">
-              <span className="text-muted fs-12 fw-semibold text-uppercase d-block">Marks Breakdown</span>
+        <Col sm={6} lg={3}>
+          <Card className="shadow-sm mb-0 h-100">
+            <Card.Body className="p-3">
+              <span className="text-muted small fw-semibold text-uppercase d-block">Marks Breakdown</span>
               <h5 className="fw-bold text-primary mb-1 mt-1">
                 {isSubmitted ? calculatedObtainedMarks : 0} / {totalMarks} Marks
               </h5>
-              <small className="text-muted fs-12">
+              <small className="text-muted">
                 Passing Marks: {assignment.passing_marks != null ? Number(assignment.passing_marks) : 'Not Set'}
               </small>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-sm-6 col-lg-3">
-          <div className="card shadow-xs border mb-0 h-100">
-            <div className="card-body p-3">
-              <span className="text-muted fs-12 fw-semibold text-uppercase d-block">Score &amp; Handwritten Pages</span>
+        <Col sm={6} lg={3}>
+          <Card className="shadow-sm mb-0 h-100">
+            <Card.Body className="p-3">
+              <span className="text-muted small fw-semibold text-uppercase d-block">Score &amp; Handwritten Pages</span>
               <h5 className="fw-bold text-success mb-1 mt-1">
                 {attempt?.score_percentage != null ? `${Number(attempt.score_percentage).toFixed(2)}%` : '0.00%'}
               </h5>
-              <small className="text-muted fs-12">
+              <small className="text-muted">
                 {handwrittenCount} Question(s) with Handwritten Photos
               </small>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
       {/* Question-wise Submitted Answers & Marks Breakdown */}
-      <div className="card shadow-sm border-0 mb-4">
-        <div className="card-header bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2 border-bottom">
+      <Card className="shadow-sm mb-4">
+        <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
           <div className="d-flex align-items-center gap-2 flex-wrap">
-            <h5 className="mb-0 text-dark fw-bold me-2">
+            <Card.Title as="h5" className="mb-0 fw-bold me-2">
               <i className="ti ti-file-check me-2 text-primary"></i> Submitted Answers &amp; Evaluation ({questions.length})
-            </h5>
+            </Card.Title>
             {[
               { key: 'ALL', label: `All (${questions.length})` },
               {
@@ -535,31 +540,34 @@ const ViewStudentAssignmentSubmission = () => {
                 label: `Incorrect / Pending (${questions.filter((q) => Number(q.studentSubmission?.is_correct) !== 1).length})`,
               },
             ].map((tab) => (
-              <button
+              <Button
                 key={tab.key}
                 type="button"
+                size="sm"
+                variant={questionFilter === tab.key ? 'primary' : 'light'}
                 onClick={() => setQuestionFilter(tab.key)}
-                className={`btn btn-sm rounded-pill px-3 fw-semibold ${
-                  questionFilter === tab.key ? 'btn-primary text-white' : 'btn-light text-muted border'
+                className={`rounded-pill px-3 fw-semibold ${
+                  questionFilter === tab.key ? '' : 'text-muted border'
                 }`}
               >
                 {tab.label}
-              </button>
+              </Button>
             ))}
           </div>
 
           <div style={{ minWidth: '240px' }}>
-            <input
+            <Form.Control
               type="search"
-              className="form-control form-control-sm rounded-pill px-3"
+              size="sm"
+              className="rounded-pill px-3"
               placeholder="Search questions or answers..."
               value={questionSearch}
               onChange={(e) => setQuestionSearch(e.target.value)}
             />
           </div>
-        </div>
+        </Card.Header>
 
-        <div className="card-body p-4 bg-light">
+        <Card.Body className="p-4 bg-light">
           {filteredQuestions.length === 0 ? (
             <div className="bg-white rounded-3 border p-4 text-center">
               <NoData
@@ -598,58 +606,74 @@ const ViewStudentAssignmentSubmission = () => {
                 const displayNum = origIdx >= 0 ? origIdx + 1 : qIdx + 1;
 
                 return (
-                  <div key={q.id || qIdx} className="card border shadow-xs mb-0 bg-white rounded-3 overflow-hidden">
-                    <div className="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                  <Card key={q.id || qIdx} className="border shadow-sm mb-0 bg-white rounded-3 overflow-hidden">
+                    <Card.Header className="bg-white py-3 px-4 d-flex align-items-center justify-content-between gap-2 flex-wrap">
                       <div className="d-flex align-items-center gap-2 flex-wrap">
-                        <span className="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 fw-bold fs-12">
+                        <Badge
+                          bg="primary-subtle"
+                          text="primary-emphasis"
+                          pill
+                          className="border border-primary-subtle px-3 py-1 fw-bold"
+                        >
                           Question #{displayNum}
-                        </span>
-                        <span className="badge bg-light text-dark border rounded-pill px-2.5 py-1 fs-11">
+                        </Badge>
+                        <Badge bg="light" text="dark" pill className="border px-2 py-1">
                           {QUESTION_TYPE_LABELS[qType] || qType}
-                        </span>
+                        </Badge>
                         {hasHandwritten && (
-                          <span className="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-2.5 py-1 fs-11 fw-semibold">
+                          <Badge
+                            bg="info-subtle"
+                            text="info-emphasis"
+                            pill
+                            className="border border-info-subtle px-2 py-1 fw-semibold"
+                          >
                             <i className="ti ti-camera me-1"></i> Handwritten Answer ({attachments.length} Page{attachments.length !== 1 ? 's' : ''})
-                          </span>
+                          </Badge>
                         )}
-                        <h6 className="mb-0 fw-bold text-dark fs-15">{q.question}</h6>
+                        <h6 className="mb-0 fw-bold text-dark">{q.question}</h6>
                       </div>
 
                       <div className="d-flex align-items-center gap-2">
-                        <span
-                          className={`badge border rounded-pill px-3 py-1 fs-12 fw-bold ${
-                            awardedMarks > 0
-                              ? 'bg-success-subtle text-success border-success-subtle'
-                              : 'bg-light text-dark'
+                        <Badge
+                          pill
+                          bg={awardedMarks > 0 ? 'success-subtle' : 'light'}
+                          text={awardedMarks > 0 ? 'success-emphasis' : 'dark'}
+                          className={`border px-3 py-1 fw-bold ${
+                            awardedMarks > 0 ? 'border-success-subtle' : ''
                           }`}
                         >
                           Marks: {awardedMarks} / {qMarks}
-                        </span>
+                        </Badge>
                         {isAnswered ? (
                           awardedMarks > 0 ? (
-                            <span className="badge bg-success text-white rounded-pill px-3 py-1 fw-semibold fs-12">
+                            <Badge pill bg="success" className="px-3 py-1 fw-semibold">
                               <i className="ti ti-check me-1"></i> Correct / Graded
-                            </span>
+                            </Badge>
                           ) : hasHandwritten && isPendingEvaluation ? (
-                            <span className="badge bg-warning text-dark rounded-pill px-3 py-1 fw-semibold fs-12">
+                            <Badge pill bg="warning" text="dark" className="px-3 py-1 fw-semibold">
                               <i className="ti ti-clock me-1"></i> Needs Grading
-                            </span>
+                            </Badge>
                           ) : (
-                            <span className="badge bg-danger text-white rounded-pill px-3 py-1 fw-semibold fs-12">
+                            <Badge pill bg="danger" className="px-3 py-1 fw-semibold">
                               <i className="ti ti-x me-1"></i> Incorrect (0)
-                            </span>
+                            </Badge>
                           )
                         ) : (
-                          <span className="badge bg-secondary-subtle text-secondary border rounded-pill px-3 py-1 fw-semibold fs-12">
+                          <Badge
+                            pill
+                            bg="secondary-subtle"
+                            text="secondary-emphasis"
+                            className="border border-secondary-subtle px-3 py-1 fw-semibold"
+                          >
                             Not Answered
-                          </span>
+                          </Badge>
                         )}
                       </div>
-                    </div>
+                    </Card.Header>
 
-                    <div className="card-body p-4">
+                    <Card.Body className="p-4">
                       {q.instructions && (
-                        <div className="text-muted fs-12 mb-3 p-2 bg-light rounded border-start border-3 border-info">
+                        <div className="text-muted small mb-3 p-2 bg-light rounded border-start border-3 border-info">
                           <i className="ti ti-info-circle text-info me-1"></i>
                           {q.instructions}
                         </div>
@@ -659,19 +683,19 @@ const ViewStudentAssignmentSubmission = () => {
                       {hasHandwritten && (
                         <div className="mb-3 p-3 rounded-3 border bg-light">
                           <div className="d-flex align-items-center justify-content-between mb-2">
-                            <span className="fw-bold text-dark fs-13">
+                            <span className="fw-bold text-dark small">
                               <i className="ti ti-photo text-primary me-1"></i>
                               Student&apos;s Handwritten Answer Photos ({attachments.length})
                             </span>
-                            <small className="text-muted fs-11">Click any image to zoom or rotate</small>
+                            <small className="text-muted">Click any image to zoom or rotate</small>
                           </div>
-                          <div className="row g-3">
+                          <Row className="g-3">
                             {attachments.map((imgPath, imgIdx) => {
                               const fullUrl = resolveImageUrl(imgPath);
                               return (
-                                <div key={imgIdx} className="col-6 col-sm-4 col-md-3">
-                                  <div
-                                    className="card border shadow-2xs h-100 mb-0 overflow-hidden"
+                                <Col key={imgIdx} xs={6} sm={4} md={3}>
+                                  <Card
+                                    className="border shadow-sm h-100 mb-0 overflow-hidden"
                                     style={{ cursor: 'pointer' }}
                                     onClick={() => {
                                       setLightboxImage({
@@ -691,32 +715,32 @@ const ViewStudentAssignmentSubmission = () => {
                                         alt={`Question ${displayNum} Page ${imgIdx + 1}`}
                                         style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
                                       />
-                                      <span className="badge bg-dark bg-opacity-75 text-white position-absolute top-0 start-0 m-2 fs-11">
+                                      <Badge bg="dark" className="bg-opacity-75 position-absolute top-0 start-0 m-2">
                                         Page {imgIdx + 1}
-                                      </span>
+                                      </Badge>
                                     </div>
-                                    <div className="card-footer bg-white py-1.5 px-2 text-center">
-                                      <span className="text-primary fw-semibold fs-12">
+                                    <Card.Footer className="bg-white py-1 px-2 text-center">
+                                      <span className="text-primary fw-semibold small">
                                         <i className="ti ti-zoom-in me-1"></i> View &amp; Inspect
                                       </span>
-                                    </div>
-                                  </div>
-                                </div>
+                                    </Card.Footer>
+                                  </Card>
+                                </Col>
                               );
                             })}
-                          </div>
+                          </Row>
                         </div>
                       )}
 
                       {/* Online Written Response or MCQ Options */}
                       {isWritten ? (
-                        <div className="row g-3">
-                          <div className="col-12 col-md-6">
+                        <Row className="g-3">
+                          <Col xs={12} md={6}>
                             <div className="p-3 rounded-3 border bg-light h-100">
-                              <div className="text-muted fs-11 fw-bold text-uppercase mb-1">
+                              <div className="text-muted small fw-bold text-uppercase mb-1">
                                 Student&apos;s Typed Response / Note
                               </div>
-                              <div className="fs-14 text-dark fw-medium" style={{ whiteSpace: 'pre-wrap' }}>
+                              <div className="text-dark fw-medium" style={{ whiteSpace: 'pre-wrap' }}>
                                 {sub?.answer_text || (
                                   <span className="text-muted fst-italic">
                                     {hasHandwritten ? 'Submitted via handwritten photo(s) above' : 'No typed response submitted'}
@@ -724,13 +748,13 @@ const ViewStudentAssignmentSubmission = () => {
                                 )}
                               </div>
                             </div>
-                          </div>
-                          <div className="col-12 col-md-6">
+                          </Col>
+                          <Col xs={12} md={6}>
                             <div className="p-3 rounded-3 border border-success-subtle bg-success-subtle bg-opacity-25 h-100">
-                              <div className="text-success fs-11 fw-bold text-uppercase mb-1">
+                              <div className="text-success small fw-bold text-uppercase mb-1">
                                 <i className="ti ti-check me-1"></i> Expected / Reference Answer Key
                               </div>
-                              <div className="fs-14 text-dark fw-medium" style={{ whiteSpace: 'pre-wrap' }}>
+                              <div className="text-dark fw-medium" style={{ whiteSpace: 'pre-wrap' }}>
                                 {q.correct_answer_text || (
                                   <span className="text-muted fst-italic">
                                     Open descriptive question (evaluate manually below)
@@ -738,10 +762,10 @@ const ViewStudentAssignmentSubmission = () => {
                                 )}
                               </div>
                             </div>
-                          </div>
-                        </div>
+                          </Col>
+                        </Row>
                       ) : (
-                        <div className="row g-3">
+                        <Row className="g-3">
                           {opts.map((opt, oIdx) => {
                             const letter = String.fromCharCode(65 + oIdx);
                             const isStudentChoice = Number(sub?.selected_answer_id) === Number(opt.id);
@@ -758,14 +782,14 @@ const ViewStudentAssignmentSubmission = () => {
                             }
 
                             return (
-                              <div key={opt.id || oIdx} className="col-12 col-md-6">
+                              <Col key={opt.id || oIdx} xs={12} md={6}>
                                 <div
                                   className="rounded-3 d-flex align-items-center justify-content-between gap-2 h-100"
                                   style={{ border: borderStyle, backgroundColor: bgStyle, padding: '12px 16px' }}
                                 >
                                   <div className="d-flex align-items-center gap-2">
                                     <span
-                                      className="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold fs-12 flex-shrink-0"
+                                      className="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold small flex-shrink-0"
                                       style={{
                                         width: '28px',
                                         height: '28px',
@@ -779,69 +803,73 @@ const ViewStudentAssignmentSubmission = () => {
                                     >
                                       {letter}
                                     </span>
-                                    <span className="fs-14 fw-medium text-dark">{opt.answer}</span>
+                                    <span className="fw-medium text-dark">{opt.answer}</span>
                                   </div>
                                   <div className="d-flex align-items-center gap-1 flex-shrink-0">
                                     {isStudentChoice && (
-                                      <span
-                                        className={`badge rounded-pill fs-11 ${
-                                          isActualCorrect ? 'bg-primary text-white' : 'bg-danger text-white'
-                                        }`}
-                                      >
+                                      <Badge pill bg={isActualCorrect ? 'primary' : 'danger'}>
                                         Student&apos;s Choice
-                                      </span>
+                                      </Badge>
                                     )}
                                     {isActualCorrect && (
-                                      <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill fs-11">
-                                        <i className="ti ti-check me-0.5"></i> Correct Answer
-                                      </span>
+                                      <Badge
+                                        pill
+                                        bg="success-subtle"
+                                        text="success-emphasis"
+                                        className="border border-success-subtle"
+                                      >
+                                        <i className="ti ti-check me-1"></i> Correct Answer
+                                      </Badge>
                                     )}
                                   </div>
                                 </div>
-                              </div>
+                              </Col>
                             );
                           })}
-                        </div>
+                        </Row>
                       )}
 
                       {/* Teacher / Admin Question Evaluation Bar */}
                       {isSubmitted && (
                         <div className="mt-3 pt-3 border-top d-flex align-items-center justify-content-between flex-wrap gap-3">
                           <div className="d-flex align-items-center gap-2 flex-wrap">
-                            <label className="small fw-bold text-dark mb-0">
+                            <Form.Label className="small fw-bold text-dark mb-0">
                               <i className="ti ti-pencil-check text-primary me-1"></i>
                               Award Marks (Max {qMarks}):
-                            </label>
-                            <input
+                            </Form.Label>
+                            <Form.Control
                               type="number"
+                              size="sm"
                               min="0"
                               max={qMarks}
                               step="0.25"
-                              className="form-control form-control-sm text-center fw-bold"
+                              className="text-center fw-bold"
                               style={{ width: '90px' }}
                               value={draft.marks_awarded}
                               onChange={(e) => handleDraftChange(q.id, 'marks_awarded', e.target.value)}
                             />
-                            <button
+                            <Button
                               type="button"
-                              className="btn btn-xs btn-outline-success py-1 px-2 fs-11"
+                              size="sm"
+                              variant="outline-success"
                               onClick={() => handleDraftChange(q.id, 'marks_awarded', String(qMarks))}
                             >
                               Full Marks ({qMarks})
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
-                              className="btn btn-xs btn-outline-danger py-1 px-2 fs-11"
+                              size="sm"
+                              variant="outline-danger"
                               onClick={() => handleDraftChange(q.id, 'marks_awarded', '0')}
                             >
                               0 Marks
-                            </button>
+                            </Button>
                           </div>
 
                           <div className="flex-grow-1" style={{ maxWidth: '420px' }}>
-                            <input
+                            <Form.Control
                               type="text"
-                              className="form-control form-control-sm"
+                              size="sm"
                               placeholder="Optional teacher remarks / feedback for this question..."
                               value={draft.teacher_remarks}
                               onChange={(e) => handleDraftChange(q.id, 'teacher_remarks', e.target.value)}
@@ -849,30 +877,36 @@ const ViewStudentAssignmentSubmission = () => {
                           </div>
                         </div>
                       )}
-                    </div>
-                  </div>
+                    </Card.Body>
+                  </Card>
                 );
               })}
             </div>
           )}
-        </div>
+        </Card.Body>
 
-        <div className="card-footer bg-white py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <div className="text-muted fs-13">
+        <Card.Footer className="bg-white py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div className="text-muted small">
             Obtained Marks: <strong className="text-dark">{isSubmitted ? calculatedObtainedMarks : 0}</strong> /{' '}
             <strong className="text-dark">{totalMarks}</strong>
           </div>
           <div className="d-flex align-items-center gap-2 flex-wrap">
             {isSubmitted && (
-              <button
+              <Button
                 type="button"
-                className="btn btn-success btn-sm px-4 fw-bold"
+                variant="success"
+                size="sm"
+                className="px-4 fw-bold"
                 onClick={handleSaveEvaluation}
                 disabled={savingEvaluation}
               >
-                <i className="ti ti-device-floppy me-1"></i>
+                {savingEvaluation ? (
+                  <Spinner animation="border" size="sm" className="me-1" />
+                ) : (
+                  <i className="ti ti-device-floppy me-1"></i>
+                )}
                 {savingEvaluation ? 'Saving Evaluation...' : 'Save Evaluation & Update Marks'}
-              </button>
+              </Button>
             )}
             <Link to={backToSubmissionsListUrl} className="btn btn-outline-primary btn-sm px-3">
               <i className="ti ti-users me-1"></i> Back to Submissions List
@@ -881,80 +915,84 @@ const ViewStudentAssignmentSubmission = () => {
               <i className="ti ti-arrow-left me-1"></i> Back to View Assignment
             </Link>
           </div>
-        </div>
-      </div>
+        </Card.Footer>
+      </Card>
 
       {/* Handwritten Answer Image Lightbox with Zoom & Rotate */}
-      {lightboxImage && (
-        <div
-          className="modal show d-block"
-          style={{ backgroundColor: 'rgba(15, 23, 42, 0.88)', zIndex: 1070 }}
-          onClick={() => setLightboxImage(null)}
-        >
-          <div
-            className="modal-dialog modal-dialog-centered modal-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-content border-0 shadow-lg rounded-3 overflow-hidden">
-              <div className="modal-header bg-white py-2.5 px-4 border-bottom d-flex align-items-center justify-content-between">
-                <h6 className="modal-title fw-bold text-dark mb-0">{lightboxImage.title}</h6>
-                <div className="d-flex align-items-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-light border"
-                    onClick={() => setLightboxZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
-                    title="Zoom Out"
-                  >
-                    <i className="ti ti-zoom-out"></i>
-                  </button>
-                  <span className="badge bg-light text-dark border px-2.5 py-1.5">
-                    {Math.round(lightboxZoom * 100)}%
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-light border"
-                    onClick={() => setLightboxZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
-                    title="Zoom In"
-                  >
-                    <i className="ti ti-zoom-in"></i>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-light border"
-                    onClick={() => setLightboxRotation((r) => (r + 90) % 360)}
-                    title="Rotate 90°"
-                  >
-                    <i className="ti ti-rotate-clockwise me-1"></i> Rotate
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-secondary ms-2"
-                    onClick={() => setLightboxImage(null)}
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
-              <div
-                className="modal-body bg-dark d-flex align-items-center justify-content-center p-4"
-                style={{ height: '78vh', overflow: 'auto' }}
-              >
-                <img
-                  src={lightboxImage.url}
-                  alt={lightboxImage.title}
-                  style={{
-                    maxWidth: '100%',
-                    maxHeight: '100%',
-                    objectFit: 'contain',
-                    transform: `scale(${lightboxZoom}) rotate(${lightboxRotation}deg)`,
-                    transition: 'transform 0.2s ease',
-                  }}
-                />
-              </div>
-            </div>
+      <Modal
+        show={Boolean(lightboxImage)}
+        onHide={() => setLightboxImage(null)}
+        size="xl"
+        centered
+      >
+        <Modal.Header className="bg-white py-2 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <Modal.Title as="h6" className="fw-bold text-dark mb-0">
+            {lightboxImage?.title}
+          </Modal.Title>
+          <div className="d-flex align-items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="light"
+              className="border"
+              onClick={() => setLightboxZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
+              title="Zoom Out"
+            >
+              <i className="ti ti-zoom-out"></i>
+            </Button>
+            <Badge bg="light" text="dark" className="border px-2 py-1">
+              {Math.round(lightboxZoom * 100)}%
+            </Badge>
+            <Button
+              type="button"
+              size="sm"
+              variant="light"
+              className="border"
+              onClick={() => setLightboxZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
+              title="Zoom In"
+            >
+              <i className="ti ti-zoom-in"></i>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="light"
+              className="border"
+              onClick={() => setLightboxRotation((r) => (r + 90) % 360)}
+              title="Rotate 90°"
+            >
+              <i className="ti ti-rotate-clockwise me-1"></i> Rotate
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline-secondary"
+              className="ms-2"
+              onClick={() => setLightboxImage(null)}
+            >
+              Close
+            </Button>
           </div>
-        </div>
-      )}
+        </Modal.Header>
+        <Modal.Body
+          className="bg-dark d-flex align-items-center justify-content-center p-4"
+          style={{ height: '78vh', overflow: 'auto' }}
+        >
+          {lightboxImage && (
+            <img
+              src={lightboxImage.url}
+              alt={lightboxImage.title}
+              style={{
+                maxWidth: '100%',
+                maxHeight: '100%',
+                objectFit: 'contain',
+                transform: `scale(${lightboxZoom}) rotate(${lightboxRotation}deg)`,
+                transition: 'transform 0.2s ease',
+              }}
+            />
+          )}
+        </Modal.Body>
+      </Modal>
     </div>
   );
 };

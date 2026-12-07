@@ -2,6 +2,20 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Modal,
+  Row,
+  Spinner,
+  Table,
+} from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
+import {
   fetchSchoolSupportTickets,
   createSchoolSupportTicket,
 } from '../../../api/supportTicket.api';
@@ -15,18 +29,44 @@ const CATEGORY_LABELS = {
   other: 'Other Inquiry',
 };
 
+const STATUS_FILTER_OPTIONS = [
+  { value: 'all', label: 'All Statuses' },
+  { value: 'open', label: 'Open' },
+  { value: 'in_progress', label: 'In Progress' },
+  { value: 'resolved', label: 'Resolved' },
+  { value: 'closed', label: 'Closed' },
+];
+
+const CATEGORY_FILTER_OPTIONS = [
+  { value: 'all', label: 'All Categories' },
+  { value: 'technical', label: 'Technical Issue' },
+  { value: 'billing', label: 'Billing & Payments' },
+  { value: 'subscription', label: 'Subscription & Plan' },
+  { value: 'hardware_rfid', label: 'Attendance Machine / RFID' },
+  { value: 'feature_request', label: 'Feature Request' },
+  { value: 'other', label: 'Other Inquiry' },
+];
+
+const PRIORITY_FILTER_OPTIONS = [
+  { value: 'all', label: 'All Priorities' },
+  { value: 'low', label: 'Low Priority' },
+  { value: 'medium', label: 'Medium Priority' },
+  { value: 'high', label: 'High Priority' },
+  { value: 'urgent', label: 'Urgent Priority' },
+];
+
 const PRIORITY_BADGES = {
-  low: { label: 'Low', className: 'badge bg-secondary-subtle text-secondary border border-secondary-subtle' },
-  medium: { label: 'Medium', className: 'badge bg-info-subtle text-info border border-info-subtle' },
-  high: { label: 'High', className: 'badge bg-warning-subtle text-warning border border-warning-subtle' },
-  urgent: { label: 'Urgent', className: 'badge bg-danger-subtle text-danger border border-danger-subtle' },
+  low: { label: 'Low', bg: 'secondary-subtle', text: 'secondary-emphasis', border: 'border-secondary-subtle' },
+  medium: { label: 'Medium', bg: 'info-subtle', text: 'info-emphasis', border: 'border-info-subtle' },
+  high: { label: 'High', bg: 'warning-subtle', text: 'warning-emphasis', border: 'border-warning-subtle' },
+  urgent: { label: 'Urgent', bg: 'danger-subtle', text: 'danger-emphasis', border: 'border-danger-subtle' },
 };
 
 const STATUS_BADGES = {
-  open: { label: 'Open', className: 'badge bg-primary-subtle text-primary border border-primary-subtle' },
-  in_progress: { label: 'In Progress', className: 'badge bg-warning-subtle text-warning border border-warning-subtle' },
-  resolved: { label: 'Resolved', className: 'badge bg-success-subtle text-success border border-success-subtle' },
-  closed: { label: 'Closed', className: 'badge bg-secondary-subtle text-secondary border border-secondary-subtle' },
+  open: { label: 'Open', bg: 'primary-subtle', text: 'primary-emphasis', border: 'border-primary-subtle' },
+  in_progress: { label: 'In Progress', bg: 'warning-subtle', text: 'warning-emphasis', border: 'border-warning-subtle' },
+  resolved: { label: 'Resolved', bg: 'success-subtle', text: 'success-emphasis', border: 'border-success-subtle' },
+  closed: { label: 'Closed', bg: 'secondary-subtle', text: 'secondary-emphasis', border: 'border-secondary-subtle' },
 };
 
 const HelpSupport = () => {
@@ -195,10 +235,10 @@ const HelpSupport = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Help &amp; Support</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Help &amp; Support</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -208,451 +248,429 @@ const HelpSupport = () => {
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
+        </Col>
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+          <Button
             type="button"
-            className="btn btn-light border d-flex align-items-center gap-1"
+            variant="outline-primary"
+            className="d-flex align-items-center gap-1"
             onClick={loadTickets}
             disabled={loading}
           >
-            <i className="ti ti-refresh"></i>
+            {loading ? (
+              <Spinner animation="border" size="sm" />
+            ) : (
+              <i className="ti ti-refresh"></i>
+            )}
             <span>Refresh</span>
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn btn-primary d-flex align-items-center gap-1"
+            variant="primary"
+            className="d-flex align-items-center gap-1"
             onClick={handleOpenCreateModal}
           >
             <i className="ti ti-plus"></i>
             <span>Raise Support Ticket</span>
-          </button>
-        </div>
-      </div>
+          </Button>
+        </Col>
+      </Row>
 
       {/* KPI Summary Cards */}
-      <div className="row g-3 mb-4">
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card flex-fill mb-0 border shadow-sm">
-            <div className="card-body d-flex align-items-center justify-content-between">
+      <Row className="g-3 mb-4">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="flex-fill mb-0 border shadow-sm">
+            <Card.Body className="d-flex align-items-center justify-content-between">
               <div>
-                <p className="text-muted mb-1 fs-13 fw-medium">Total Tickets</p>
+                <p className="text-muted mb-1 small fw-medium">Total Tickets</p>
                 <h4 className="mb-0 fw-bold">{counts.total_tickets}</h4>
               </div>
-              <div className="avatar avatar-lg bg-primary-subtle text-primary rounded-circle d-flex align-items-center justify-content-center">
-                <i className="ti ti-ticket fs-22"></i>
+              <div
+                className="d-inline-flex align-items-center justify-content-center bg-primary-subtle text-primary rounded-circle"
+                style={{ width: '48px', height: '48px' }}
+              >
+                <i className="ti ti-ticket fs-4"></i>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card flex-fill mb-0 border shadow-sm">
-            <div className="card-body d-flex align-items-center justify-content-between">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="flex-fill mb-0 border shadow-sm">
+            <Card.Body className="d-flex align-items-center justify-content-between">
               <div>
-                <p className="text-muted mb-1 fs-13 fw-medium">Open Tickets</p>
+                <p className="text-muted mb-1 small fw-medium">Open Tickets</p>
                 <h4 className="mb-0 fw-bold text-primary">{counts.open_tickets}</h4>
               </div>
-              <div className="avatar avatar-lg bg-info-subtle text-info rounded-circle d-flex align-items-center justify-content-center">
-                <i className="ti ti-alert-circle fs-22"></i>
+              <div
+                className="d-inline-flex align-items-center justify-content-center bg-info-subtle text-info rounded-circle"
+                style={{ width: '48px', height: '48px' }}
+              >
+                <i className="ti ti-alert-circle fs-4"></i>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card flex-fill mb-0 border shadow-sm">
-            <div className="card-body d-flex align-items-center justify-content-between">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="flex-fill mb-0 border shadow-sm">
+            <Card.Body className="d-flex align-items-center justify-content-between">
               <div>
-                <p className="text-muted mb-1 fs-13 fw-medium">In Progress</p>
+                <p className="text-muted mb-1 small fw-medium">In Progress</p>
                 <h4 className="mb-0 fw-bold text-warning">{counts.in_progress_tickets}</h4>
               </div>
-              <div className="avatar avatar-lg bg-warning-subtle text-warning rounded-circle d-flex align-items-center justify-content-center">
-                <i className="ti ti-clock-hour-4 fs-22"></i>
+              <div
+                className="d-inline-flex align-items-center justify-content-center bg-warning-subtle text-warning rounded-circle"
+                style={{ width: '48px', height: '48px' }}
+              >
+                <i className="ti ti-clock-hour-4 fs-4"></i>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-xl-3 col-sm-6 d-flex">
-          <div className="card flex-fill mb-0 border shadow-sm">
-            <div className="card-body d-flex align-items-center justify-content-between">
+        <Col xl={3} sm={6} className="d-flex">
+          <Card className="flex-fill mb-0 border shadow-sm">
+            <Card.Body className="d-flex align-items-center justify-content-between">
               <div>
-                <p className="text-muted mb-1 fs-13 fw-medium">Resolved / Closed</p>
+                <p className="text-muted mb-1 small fw-medium">Resolved / Closed</p>
                 <h4 className="mb-0 fw-bold text-success">
                   {counts.resolved_tickets + counts.closed_tickets}
                 </h4>
               </div>
-              <div className="avatar avatar-lg bg-success-subtle text-success rounded-circle d-flex align-items-center justify-content-center">
-                <i className="ti ti-circle-check fs-22"></i>
+              <div
+                className="d-inline-flex align-items-center justify-content-center bg-success-subtle text-success rounded-circle"
+                style={{ width: '48px', height: '48px' }}
+              >
+                <i className="ti ti-circle-check fs-4"></i>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
       {/* Filters & Tickets Table Card */}
-      <div className="card border shadow-sm">
-        <div className="card-header bg-white border-bottom py-3">
-          <div className="row g-2 align-items-center">
-            <div className="col-lg-4 col-md-6">
-              <div className="input-icon-start position-relative">
-                <span className="icon-addon">
+      <Card className="border shadow-sm">
+        <Card.Header className="bg-white border-bottom py-3">
+          <Row className="g-2 align-items-center">
+            <Col lg={4} md={6}>
+              <InputGroup>
+                <InputGroup.Text>
                   <i className="ti ti-search"></i>
-                </span>
-                <input
+                </InputGroup.Text>
+                <Form.Control
                   type="text"
-                  className="form-control ps-5"
                   placeholder="Search by Ticket # or Subject..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
-              </div>
-            </div>
+              </InputGroup>
+            </Col>
 
-            <div className="col-lg-2 col-md-6">
-              <select
-                className="form-select"
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
+            <Col lg={2} md={6}>
+              <AppSelect
+                options={STATUS_FILTER_OPTIONS}
+                value={STATUS_FILTER_OPTIONS.find((o) => o.value === statusFilter) || STATUS_FILTER_OPTIONS[0]}
+                isClearable={false}
+                isSearchable={false}
+                onChange={(opt) => {
+                  setStatusFilter(opt ? opt.value : 'all');
                   setPage(1);
                 }}
-              >
-                <option value="all">All Statuses</option>
-                <option value="open">Open</option>
-                <option value="in_progress">In Progress</option>
-                <option value="resolved">Resolved</option>
-                <option value="closed">Closed</option>
-              </select>
-            </div>
+              />
+            </Col>
 
-            <div className="col-lg-3 col-md-6">
-              <select
-                className="form-select"
-                value={categoryFilter}
-                onChange={(e) => {
-                  setCategoryFilter(e.target.value);
+            <Col lg={3} md={6}>
+              <AppSelect
+                options={CATEGORY_FILTER_OPTIONS}
+                value={CATEGORY_FILTER_OPTIONS.find((o) => o.value === categoryFilter) || CATEGORY_FILTER_OPTIONS[0]}
+                isClearable={false}
+                onChange={(opt) => {
+                  setCategoryFilter(opt ? opt.value : 'all');
                   setPage(1);
                 }}
-              >
-                <option value="all">All Categories</option>
-                <option value="technical">Technical Issue</option>
-                <option value="billing">Billing &amp; Payments</option>
-                <option value="subscription">Subscription &amp; Plan</option>
-                <option value="hardware_rfid">Attendance Machine / RFID</option>
-                <option value="feature_request">Feature Request</option>
-                <option value="other">Other Inquiry</option>
-              </select>
-            </div>
+              />
+            </Col>
 
-            <div className="col-lg-3 col-md-6">
-              <select
-                className="form-select"
-                value={priorityFilter}
-                onChange={(e) => {
-                  setPriorityFilter(e.target.value);
+            <Col lg={3} md={6}>
+              <AppSelect
+                options={PRIORITY_FILTER_OPTIONS}
+                value={PRIORITY_FILTER_OPTIONS.find((o) => o.value === priorityFilter) || PRIORITY_FILTER_OPTIONS[0]}
+                isClearable={false}
+                isSearchable={false}
+                onChange={(opt) => {
+                  setPriorityFilter(opt ? opt.value : 'all');
                   setPage(1);
                 }}
-              >
-                <option value="all">All Priorities</option>
-                <option value="low">Low Priority</option>
-                <option value="medium">Medium Priority</option>
-                <option value="high">High Priority</option>
-                <option value="urgent">Urgent Priority</option>
-              </select>
-            </div>
-          </div>
-        </div>
+              />
+            </Col>
+          </Row>
+        </Card.Header>
 
-        <div className="card-body p-0">
-          <div className="table-responsive">
-            <table className="table table-hover align-middle mb-0">
-              <thead className="table-light">
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th className="ps-3">Ticket #</th>
+                <th>Subject</th>
+                <th>Category</th>
+                <th>Priority</th>
+                <th>Last Update</th>
+                <th>Status</th>
+                <th>Created On</th>
+                <th className="text-end pe-3">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
                 <tr>
-                  <th className="ps-3">Ticket #</th>
-                  <th>Subject</th>
-                  <th>Category</th>
-                  <th>Priority</th>
-                  <th>Last Update</th>
-                  <th>Status</th>
-                  <th>Created On</th>
-                  <th className="text-end pe-3">Action</th>
+                  <td colSpan={8} className="text-center py-5">
+                    <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+                    <span className="text-muted">Loading support tickets...</span>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={8} className="text-center py-5">
-                      <div className="spinner-border text-primary spinner-border-sm me-2" role="status"></div>
-                      <span className="text-muted">Loading support tickets...</span>
-                    </td>
-                  </tr>
-                ) : tickets.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="text-center py-5">
-                      <div className="mb-2">
-                        <i className="ti ti-headset fs-36 text-muted"></i>
-                      </div>
-                      <h6 className="mb-1">No Support Tickets Found</h6>
-                      <p className="text-muted fs-13 mb-3">
-                        Need assistance with your school portal, billing, or hardware? Raise a support ticket and our team will assist you.
-                      </p>
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={handleOpenCreateModal}
-                      >
-                        <i className="ti ti-plus me-1"></i>
-                        Raise Support Ticket
-                      </button>
-                    </td>
-                  </tr>
-                ) : (
-                  tickets.map((t) => {
-                    const pBadge = PRIORITY_BADGES[t.priority] || PRIORITY_BADGES.medium;
-                    const sBadge = STATUS_BADGES[t.status] || STATUS_BADGES.open;
-                    return (
-                      <tr key={t.id}>
-                        <td className="ps-3">
-                          <Link
-                            to={`/admin/help-support/${t.id}`}
-                            className="fw-semibold text-primary font-monospace text-decoration-none"
-                          >
-                            {t.ticket_number}
-                          </Link>
-                        </td>
-                        <td>
-                          <Link
-                            to={`/admin/help-support/${t.id}`}
-                            className="fw-semibold text-dark text-decoration-none d-block text-truncate"
-                            style={{ maxWidth: '280px' }}
-                            title={t.subject}
-                          >
-                            {t.subject}
-                          </Link>
-                          <div className="text-muted fs-12">
-                            {t.branch_name ? `Branch: ${t.branch_name} • ` : ''}
-                            {Number(t.message_count || 1)} message{Number(t.message_count || 1) === 1 ? '' : 's'}
-                          </div>
-                        </td>
-                        <td>
-                          <span className="badge bg-light text-dark border">
-                            {CATEGORY_LABELS[t.category] || t.category}
-                          </span>
-                        </td>
-                        <td>
-                          <span className={pBadge.className}>{pBadge.label}</span>
-                        </td>
-                        <td>
-                          <div className="fs-13">{formatDateTime(t.last_reply_at || t.updated_at)}</div>
-                          {t.last_reply_by === 'saas_admin' ? (
-                            <span className="badge bg-success-subtle text-success fs-11 mt-1">
-                              Support Replied
-                            </span>
-                          ) : (
-                            <span className="badge bg-light text-muted border fs-11 mt-1">
-                              Awaiting Support
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          <span className={sBadge.className}>{sBadge.label}</span>
-                        </td>
-                        <td className="text-muted fs-13">{formatDateTime(t.created_at)}</td>
-                        <td className="text-end pe-3">
-                          <Link
-                            to={`/admin/help-support/${t.id}`}
-                            className="btn btn-sm btn-outline-primary"
-                          >
-                            <i className="ti ti-message-dots me-1"></i>
-                            View / Reply
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              ) : tickets.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="text-center py-5">
+                    <div className="mb-2">
+                      <i className="ti ti-headset fs-1 text-muted"></i>
+                    </div>
+                    <h6 className="mb-1">No Support Tickets Found</h6>
+                    <p className="text-muted small mb-3">
+                      Need assistance with your school portal, billing, or hardware? Raise a support ticket and our team will assist you.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={handleOpenCreateModal}
+                    >
+                      <i className="ti ti-plus me-1"></i>
+                      Raise Support Ticket
+                    </Button>
+                  </td>
+                </tr>
+              ) : (
+                tickets.map((t) => {
+                  const pBadge = PRIORITY_BADGES[t.priority] || PRIORITY_BADGES.medium;
+                  const sBadge = STATUS_BADGES[t.status] || STATUS_BADGES.open;
+                  return (
+                    <tr key={t.id}>
+                      <td className="ps-3">
+                        <Link
+                          to={`/admin/help-support/${t.id}`}
+                          className="fw-semibold text-primary font-monospace text-decoration-none"
+                        >
+                          {t.ticket_number}
+                        </Link>
+                      </td>
+                      <td>
+                        <Link
+                          to={`/admin/help-support/${t.id}`}
+                          className="fw-semibold text-dark text-decoration-none d-block text-truncate"
+                          style={{ maxWidth: '280px' }}
+                          title={t.subject}
+                        >
+                          {t.subject}
+                        </Link>
+                        <div className="text-muted small">
+                          {t.branch_name ? `Branch: ${t.branch_name} • ` : ''}
+                          {Number(t.message_count || 1)} message{Number(t.message_count || 1) === 1 ? '' : 's'}
+                        </div>
+                      </td>
+                      <td>
+                        <Badge bg="light" text="dark" className="border">
+                          {CATEGORY_LABELS[t.category] || t.category}
+                        </Badge>
+                      </td>
+                      <td>
+                        <Badge bg={pBadge.bg} text={pBadge.text} className={`border ${pBadge.border}`}>
+                          {pBadge.label}
+                        </Badge>
+                      </td>
+                      <td>
+                        <div className="small">{formatDateTime(t.last_reply_at || t.updated_at)}</div>
+                        {t.last_reply_by === 'saas_admin' ? (
+                          <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle mt-1">
+                            Support Replied
+                          </Badge>
+                        ) : (
+                          <Badge bg="light" text="dark" className="border mt-1">
+                            Awaiting Support
+                          </Badge>
+                        )}
+                      </td>
+                      <td>
+                        <Badge bg={sBadge.bg} text={sBadge.text} className={`border ${sBadge.border}`}>
+                          {sBadge.label}
+                        </Badge>
+                      </td>
+                      <td className="text-muted small">{formatDateTime(t.created_at)}</td>
+                      <td className="text-end pe-3">
+                        <Button
+                          as={Link}
+                          to={`/admin/help-support/${t.id}`}
+                          size="sm"
+                          variant="outline-primary"
+                        >
+                          <i className="ti ti-message-dots me-1"></i>
+                          View / Reply
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </Table>
+        </Card.Body>
 
         {/* Pagination Footer */}
         {pagination.total > 0 && (
-          <div className="card-footer bg-white d-flex flex-wrap align-items-center justify-content-between gap-2 py-3">
-            <div className="d-flex align-items-center gap-2 text-muted fs-13">
-              <span>
-                Showing {(pagination.page - 1) * pagination.limit + 1} to{' '}
-                {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total} tickets
-              </span>
-              <select
-                className="form-select form-select-sm w-auto ms-2"
-                value={limit}
-                onChange={(e) => {
-                  setLimit(Number(e.target.value));
-                  setPage(1);
-                }}
-              >
-                <option value={10}>10 / page</option>
-                <option value={25}>25 / page</option>
-                <option value={50}>50 / page</option>
-              </select>
-            </div>
-            <div className="d-flex align-items-center gap-1">
-              <button
-                type="button"
-                className="btn btn-sm btn-light border"
-                disabled={pagination.page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                Previous
-              </button>
-              <span className="px-2 fs-13 fw-medium">
-                Page {pagination.page} of {pagination.totalPages}
-              </span>
-              <button
-                type="button"
-                className="btn btn-sm btn-light border"
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
-              >
-                Next
-              </button>
-            </div>
-          </div>
+          <TablePaginationFooter
+            page={pagination.page}
+            limit={limit}
+            total={pagination.total}
+            totalPages={pagination.totalPages}
+            onPageChange={(nextPage) => setPage(nextPage)}
+            onLimitChange={(nextLimit) => {
+              setLimit(nextLimit);
+              setPage(1);
+            }}
+            pageSizeOptions={[10, 25, 50]}
+            itemLabel="tickets"
+            loading={loading}
+          />
         )}
-      </div>
+      </Card>
 
       {/* Raise Support Ticket Modal */}
-      {showCreateModal && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
-        >
-          <div className="modal-dialog modal-lg modal-dialog-centered">
-            <div className="modal-content border-0 shadow">
-              <div className="modal-header border-bottom">
-                <h5 className="modal-title fw-bold">
-                  <i className="ti ti-headset text-primary me-2"></i>
-                  Raise New Support Ticket
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => !submitting && setShowCreateModal(false)}
-                ></button>
-              </div>
-              <form onSubmit={handleCreateTicket}>
-                <div className="modal-body">
-                  <div className="row g-3">
-                    <div className="col-12">
-                      <label className="form-label fw-semibold">
-                        Subject <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="Brief summary of the issue or request"
-                        value={formData.subject}
-                        onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                        required
-                      />
-                    </div>
+      <Modal
+        show={showCreateModal}
+        onHide={() => {
+          if (!submitting) setShowCreateModal(false);
+        }}
+        size="lg"
+        centered
+      >
+        <Modal.Header closeButton={!submitting} className="border-bottom">
+          <Modal.Title as="h5" className="fw-bold">
+            <i className="ti ti-headset text-primary me-2"></i>
+            Raise New Support Ticket
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleCreateTicket}>
+          <Modal.Body>
+            <Row className="g-3">
+              <Col xs={12}>
+                <Form.Group controlId="supportTicketSubject">
+                  <Form.Label className="fw-semibold">
+                    Subject <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="Brief summary of the issue or request"
+                    value={formData.subject}
+                    onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                    required
+                  />
+                </Form.Group>
+              </Col>
 
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">
-                        Category <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        value={formData.category}
-                        onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                      >
-                        <option value="technical">Technical Issue</option>
-                        <option value="billing">Billing &amp; Payments</option>
-                        <option value="subscription">Subscription &amp; Plan</option>
-                        <option value="hardware_rfid">Attendance Machine / RFID</option>
-                        <option value="feature_request">Feature Request</option>
-                        <option value="other">Other Inquiry</option>
-                      </select>
-                    </div>
-
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">
-                        Priority <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        value={formData.priority}
-                        onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
-                      >
-                        <option value="low">Low</option>
-                        <option value="medium">Medium</option>
-                        <option value="high">High</option>
-                        <option value="urgent">Urgent</option>
-                      </select>
-                    </div>
-
-                    <div className="col-12">
-                      <label className="form-label fw-semibold">
-                        Description <span className="text-danger">*</span>
-                      </label>
-                      <textarea
-                        className="form-control"
-                        rows={5}
-                        placeholder="Describe your issue in detail, including any steps or error messages..."
-                        value={formData.message}
-                        onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                        required
-                      ></textarea>
-                    </div>
-
-                    <div className="col-12">
-                      <label className="form-label fw-semibold">
-                        Attachment (Optional Screenshot or Document)
-                      </label>
-                      <input
-                        type="file"
-                        className="form-control"
-                        accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.txt,.csv,.xls,.xlsx"
-                        onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}
-                      />
-                      <small className="text-muted">
-                        Supported formats: JPG, PNG, WEBP, PDF, DOC, DOCX, XLS, CSV (Max 10MB)
-                      </small>
-                    </div>
-                  </div>
-                </div>
-                <div className="modal-footer border-top gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light border me-2"
-                    onClick={() => setShowCreateModal(false)}
-                    disabled={submitting}
+              <Col md={6}>
+                <Form.Group controlId="supportTicketCategory">
+                  <Form.Label className="fw-semibold">
+                    Category <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    value={formData.category}
+                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                   >
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn btn-primary" disabled={submitting}>
-                    {submitting ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-2"></span>
-                        Submitting...
-                      </>
-                    ) : (
-                      <>
-                        <i className="ti ti-send me-1"></i>
-                        Submit Ticket
-                      </>
-                    )}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+                    <option value="technical">Technical Issue</option>
+                    <option value="billing">Billing &amp; Payments</option>
+                    <option value="subscription">Subscription &amp; Plan</option>
+                    <option value="hardware_rfid">Attendance Machine / RFID</option>
+                    <option value="feature_request">Feature Request</option>
+                    <option value="other">Other Inquiry</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+
+              <Col md={6}>
+                <Form.Group controlId="supportTicketPriority">
+                  <Form.Label className="fw-semibold">
+                    Priority <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    value={formData.priority}
+                    onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="urgent">Urgent</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+
+              <Col xs={12}>
+                <Form.Group controlId="supportTicketDescription">
+                  <Form.Label className="fw-semibold">
+                    Description <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    as="textarea"
+                    rows={5}
+                    placeholder="Describe your issue in detail, including any steps or error messages..."
+                    value={formData.message}
+                    onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col xs={12}>
+                <Form.Group controlId="supportTicketAttachment">
+                  <Form.Label className="fw-semibold">
+                    Attachment (Optional Screenshot or Document)
+                  </Form.Label>
+                  <Form.Control
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.txt,.csv,.xls,.xlsx"
+                    onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}
+                  />
+                  <Form.Text className="text-muted">
+                    Supported formats: JPG, PNG, WEBP, PDF, DOC, DOCX, XLS, CSV (Max 10MB)
+                  </Form.Text>
+                </Form.Group>
+              </Col>
+            </Row>
+          </Modal.Body>
+          <Modal.Footer className="border-top gap-2">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => setShowCreateModal(false)}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={submitting}>
+              {submitting ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-2" />
+                  Submitting...
+                </>
+              ) : (
+                <>
+                  <i className="ti ti-send me-1"></i>
+                  Submit Ticket
+                </>
+              )}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </div>
   );
 };

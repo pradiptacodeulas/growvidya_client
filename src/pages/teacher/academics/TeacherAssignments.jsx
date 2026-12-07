@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import { Badge, Card, Col, Row, Spinner } from 'react-bootstrap';
 import { fetchTeacherClassesApi, fetchTeacherShiftsApi } from '../../../api/teacherAcademic.api';
 import { encodeParam } from '../../../utils/idHelper';
 import NoData from '../../../components/common/NoData';
@@ -101,9 +102,9 @@ const TeacherAssignments = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">My Class Assignments</h3>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">My Class Assignments</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -114,28 +115,28 @@ const TeacherAssignments = () => {
               </li>
             </ol>
           </nav>
-        </div>
-      </div>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
       {/* Shifts & Classes List */}
-      <div className="row">
+      <Row>
         {loading ? (
-          <div className="col-12 text-center py-5">
-            <div className="spinner-border text-primary" role="status">
+          <Col xs={12} className="text-center py-5">
+            <Spinner animation="border" variant="primary" role="status">
               <span className="visually-hidden">Loading...</span>
-            </div>
-            <p className="mt-2 text-muted fs-13">Loading class assignments...</p>
-          </div>
+            </Spinner>
+            <p className="mt-2 text-muted small">Loading class assignments...</p>
+          </Col>
         ) : groupedShifts.length === 0 && unassignedClasses.length === 0 ? (
-          <div className="col-12">
+          <Col xs={12}>
             <NoData
               title="No Assigned Classes Found"
               message="You do not have any classes or shifts assigned yet."
               imageHeight={120}
               py={4}
             />
-          </div>
+          </Col>
         ) : (
           <>
             {groupedShifts.map((shift) => {
@@ -146,17 +147,17 @@ const TeacherAssignments = () => {
                 : `Shift ${shift.id}`;
 
               return (
-                <div key={shift.id} className="col-md-12 mb-4">
-                  <div className="card shadow-sm border">
-                    <div className="card-header bg-light d-flex align-items-center justify-content-between py-3 px-4 border-bottom">
-                      <h5 className="mb-0 text-dark fw-bold">
-                        <i className="fa-solid fa-clock me-2 text-primary"></i> {shiftTitle}
-                      </h5>
-                      <span className="badge bg-white text-primary border px-3 py-1.5 fs-12 fw-semibold">
+                <Col md={12} key={shift.id} className="mb-4">
+                  <Card className="shadow-sm border">
+                    <Card.Header className="bg-light d-flex align-items-center justify-content-between py-3 px-4 border-bottom">
+                      <Card.Title as="h5" className="mb-0 text-dark fw-bold">
+                        <i className="ti ti-clock me-2 text-primary"></i> {shiftTitle}
+                      </Card.Title>
+                      <Badge bg="white" text="primary" className="border px-3 py-2 fw-semibold">
                         {shift.classes.length} Class(es)
-                      </span>
-                    </div>
-                    <div className="card-body p-4 bg-light">
+                      </Badge>
+                    </Card.Header>
+                    <Card.Body className="p-4 bg-light">
                       {shift.classes.length === 0 ? (
                         <NoData
                           title="No Classes Assigned"
@@ -165,100 +166,90 @@ const TeacherAssignments = () => {
                           py={2}
                         />
                       ) : (
-                        <div className="row g-3">
-                          {shift.classes.map((cls) => {
-                            return (
-                              <div
-                                key={cls.id}
-                                className="col-md-6 col-lg-4 col-xl-3"
-                              >
-                                <div className="card h-100 border-0 shadow-sm rounded-3 overflow-hidden position-relative hover-top transition-all">
-                                  <div className="card-body p-3 text-center bg-white">
-                                    <div
-                                      className="avatar avatar-md bg-primary-subtle text-primary rounded-circle mb-3 mx-auto d-flex align-items-center justify-content-center"
-                                      style={{ width: '50px', height: '50px' }}
-                                    >
-                                      <i className="fa-solid fa-chalkboard-user fs-20"></i>
-                                    </div>
-                                    <h5 className="fw-bold text-dark mb-1">
-                                      {cls.class_name || cls.name}
-                                    </h5>
-                                    <p className="text-muted small mb-3">
-                                      Manage assignments for this class
-                                    </p>
-                                    <Link
-                                      to={`/teacher/academics/assignments/section/${encodeParam(cls.id)}`}
-                                      className="btn btn-outline-primary btn-sm w-100 rounded-pill fw-semibold"
-                                    >
-                                      Select Class{' '}
-                                      <i className="fa-solid fa-arrow-right ms-1"></i>
-                                    </Link>
+                        <Row className="g-3">
+                          {shift.classes.map((cls) => (
+                            <Col key={cls.id} md={6} lg={4} xl={3}>
+                              <Card className="h-100 border-0 shadow-sm rounded-3 overflow-hidden">
+                                <Card.Body className="p-3 text-center bg-white">
+                                  <div
+                                    className="bg-primary-subtle text-primary rounded-circle mb-3 mx-auto d-inline-flex align-items-center justify-content-center"
+                                    style={{ width: '50px', height: '50px' }}
+                                  >
+                                    <i className="ti ti-chalkboard fs-5"></i>
                                   </div>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
+                                  <h5 className="fw-bold text-dark mb-1">
+                                    {cls.class_name || cls.name}
+                                  </h5>
+                                  <p className="text-muted small mb-3">
+                                    Manage assignments for this class
+                                  </p>
+                                  <Link
+                                    to={`/teacher/academics/assignments/section/${encodeParam(cls.id)}`}
+                                    className="btn btn-outline-primary btn-sm w-100 rounded-pill fw-semibold"
+                                  >
+                                    Select Class{' '}
+                                    <i className="ti ti-arrow-right ms-1"></i>
+                                  </Link>
+                                </Card.Body>
+                              </Card>
+                            </Col>
+                          ))}
+                        </Row>
                       )}
-                    </div>
-                  </div>
-                </div>
+                    </Card.Body>
+                  </Card>
+                </Col>
               );
             })}
 
             {unassignedClasses.length > 0 && (
-              <div className="col-md-12 mb-4">
-                <div className="card shadow-sm border">
-                  <div className="card-header bg-light d-flex align-items-center justify-content-between py-3 px-4 border-bottom">
-                    <h5 className="mb-0 text-dark fw-bold">
-                      <i className="fa-solid fa-clock me-2 text-primary"></i> General Classes
-                    </h5>
-                    <span className="badge bg-white text-primary border px-3 py-1.5 fs-12 fw-semibold">
+              <Col md={12} className="mb-4">
+                <Card className="shadow-sm border">
+                  <Card.Header className="bg-light d-flex align-items-center justify-content-between py-3 px-4 border-bottom">
+                    <Card.Title as="h5" className="mb-0 text-dark fw-bold">
+                      <i className="ti ti-clock me-2 text-primary"></i> General Classes
+                    </Card.Title>
+                    <Badge bg="white" text="primary" className="border px-3 py-2 fw-semibold">
                       {unassignedClasses.length} Class(es)
-                    </span>
-                  </div>
-                  <div className="card-body p-4 bg-light">
-                    <div className="row g-3">
-                      {unassignedClasses.map((cls) => {
-                        return (
-                          <div
-                            key={cls.id}
-                            className="col-md-6 col-lg-4 col-xl-3"
-                          >
-                            <div className="card h-100 border-0 shadow-sm rounded-3 overflow-hidden position-relative hover-top transition-all">
-                              <div className="card-body p-3 text-center bg-white">
-                                <div
-                                  className="avatar avatar-md bg-primary-subtle text-primary rounded-circle mb-3 mx-auto d-flex align-items-center justify-content-center"
-                                  style={{ width: '50px', height: '50px' }}
-                                >
-                                  <i className="fa-solid fa-chalkboard-user fs-20"></i>
-                                </div>
-                                <h5 className="fw-bold text-dark mb-1">
-                                  {cls.class_name || cls.name}
-                                </h5>
-                                <p className="text-muted small mb-3">
-                                  Manage assignments for this class
-                                </p>
-                                <Link
-                                  to={`/teacher/academics/assignments/section/${encodeParam(cls.id)}`}
-                                  className="btn btn-outline-primary btn-sm w-100 rounded-pill fw-semibold"
-                                >
-                                  Select Class{' '}
-                                  <i className="fa-solid fa-arrow-right ms-1"></i>
-                                </Link>
+                    </Badge>
+                  </Card.Header>
+                  <Card.Body className="p-4 bg-light">
+                    <Row className="g-3">
+                      {unassignedClasses.map((cls) => (
+                        <Col key={cls.id} md={6} lg={4} xl={3}>
+                          <Card className="h-100 border-0 shadow-sm rounded-3 overflow-hidden">
+                            <Card.Body className="p-3 text-center bg-white">
+                              <div
+                                className="bg-primary-subtle text-primary rounded-circle mb-3 mx-auto d-inline-flex align-items-center justify-content-center"
+                                style={{ width: '50px', height: '50px' }}
+                              >
+                                <i className="ti ti-chalkboard fs-5"></i>
                               </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </div>
+                              <h5 className="fw-bold text-dark mb-1">
+                                {cls.class_name || cls.name}
+                              </h5>
+                              <p className="text-muted small mb-3">
+                                Manage assignments for this class
+                              </p>
+                              <Link
+                                to={`/teacher/academics/assignments/section/${encodeParam(cls.id)}`}
+                                className="btn btn-outline-primary btn-sm w-100 rounded-pill fw-semibold"
+                              >
+                                Select Class{' '}
+                                <i className="ti ti-arrow-right ms-1"></i>
+                              </Link>
+                            </Card.Body>
+                          </Card>
+                        </Col>
+                      ))}
+                    </Row>
+                  </Card.Body>
+                </Card>
+              </Col>
             )}
           </>
         )}
-      </div>
+      </Row>
     </div>
   );
 };

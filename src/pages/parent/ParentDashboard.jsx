@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Badge, Button, Card, Col, ListGroup, Row } from 'react-bootstrap';
 import { fetchParentDashboardApi } from '../../api/parentDashboard.api';
 import { switchStudent } from '../../store/slices/parentAuthSlice';
 import Avatar from '../../components/common/Avatar';
@@ -56,22 +57,25 @@ const ParentDashboard = () => {
   };
 
   const currentChild = dashboardData.activeChild || activeChild;
-  const childName = currentChild?.full_name || `${currentChild?.first_name || ''} ${currentChild?.last_name || ''}`.trim() || 'Student';
+  const childName =
+    currentChild?.full_name ||
+    `${currentChild?.first_name || ''} ${currentChild?.last_name || ''}`.trim() ||
+    'Student';
+  const isCurrentChildActive = Number(currentChild?.student_status ?? currentChild?.status) === 1;
 
   return (
     <div className="content">
       {/* 1. Welcome & Child Selector Hero Banner */}
-      <div
-        className="card border-0 shadow-sm mb-4"
+      <Card
+        className="border-0 shadow-sm mb-4 rounded-4"
         style={{
           background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)',
           color: '#ffffff',
-          borderRadius: '16px',
         }}
       >
-        <div className="card-body p-4">
-          <div className="row align-items-center">
-            <div className="col-lg-7 mb-3 mb-lg-0">
+        <Card.Body className="p-4">
+          <Row className="align-items-center g-3">
+            <Col lg={7}>
               <div className="d-flex align-items-center">
                 <div className="position-relative me-3 flex-shrink-0">
                   <Avatar
@@ -83,33 +87,33 @@ const ParentDashboard = () => {
                   />
                   <span
                     className={`position-absolute bottom-0 end-0 ${
-                      Number(currentChild?.student_status ?? currentChild?.status) === 1 ? 'bg-success' : 'bg-danger'
+                      isCurrentChildActive ? 'bg-success' : 'bg-danger'
                     } border border-2 border-white rounded-circle`}
                     style={{ width: '14px', height: '14px' }}
                   ></span>
                 </div>
                 <div>
                   <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                    <span className="badge bg-primary bg-opacity-25 text-white fs-12 border border-primary border-opacity-30">
+                    <Badge bg="primary" className="bg-opacity-25 text-white border border-primary border-opacity-25">
                       <i className="ti ti-id me-1"></i>Adm No: {currentChild?.admission_number || 'N/A'}
-                    </span>
+                    </Badge>
                     {currentChild && (
-                      <span
-                        className={`badge ${
-                          Number(currentChild.student_status ?? currentChild.status) === 1
-                            ? 'bg-success'
-                            : 'bg-danger'
-                        } text-white fs-12 d-inline-flex align-items-center`}
+                      <Badge
+                        bg={isCurrentChildActive ? 'success' : 'danger'}
+                        className="text-white d-inline-flex align-items-center"
                       >
-                        <i className="ti ti-circle-filled fs-5 me-1"></i>
-                        {Number(currentChild.student_status ?? currentChild.status) === 1 ? 'Active' : 'Inactive'}
-                      </span>
+                        <span
+                          className="rounded-circle bg-white me-1 d-inline-block"
+                          style={{ width: '6px', height: '6px' }}
+                        ></span>
+                        {isCurrentChildActive ? 'Active' : 'Inactive'}
+                      </Badge>
                     )}
                   </div>
-                  <h3 className="fw-bold text-white mb-1 fs-22">
+                  <h4 className="fw-bold text-white mb-1">
                     Welcome Back, {parent?.firstName || parent?.name || 'Parent'}!
-                  </h3>
-                  <div className="d-flex align-items-center flex-wrap gap-3 fs-13 text-white-50">
+                  </h4>
+                  <div className="d-flex align-items-center flex-wrap gap-3 small text-white-50">
                     <span>
                       <i className="ti ti-user text-info me-1"></i>Child:{' '}
                       <strong className="text-white">{childName}</strong>
@@ -128,14 +132,14 @@ const ParentDashboard = () => {
                   </div>
                 </div>
               </div>
-            </div>
+            </Col>
 
             {/* Multiple Children Switcher */}
-            <div className="col-lg-5 text-lg-end">
-              <div className="bg-white bg-opacity-10 p-3 rounded-3 d-inline-block text-start border border-white border-opacity-10 w-100 w-lg-auto">
-                <span className="fs-11 text-uppercase fw-bold text-white-50 d-block mb-2">
+            <Col lg={5} className="text-lg-end">
+              <div className="bg-white bg-opacity-10 p-3 rounded-3 d-inline-block text-start border border-white border-opacity-10 w-100">
+                <small className="text-uppercase fw-bold text-white-50 d-block mb-2">
                   <i className="ti ti-users me-1"></i>Select Child Profile
-                </span>
+                </small>
                 <div className="d-flex align-items-center flex-wrap gap-2">
                   {children && children.length > 0 ? (
                     Array.from(
@@ -149,13 +153,15 @@ const ParentDashboard = () => {
                       const isActive = activeChild?.id === c.id;
                       const isChildActive = Number(c.student_status ?? c.status) === 1;
                       return (
-                        <button
+                        <Button
                           key={`dash-child-${c.id || idx}-${idx}`}
                           type="button"
-                          className={`btn btn-sm d-flex align-items-center gap-2 rounded-pill px-3 py-1 fw-semibold transition-all border-0 ${
+                          size="sm"
+                          variant={isActive ? 'primary' : 'dark'}
+                          className={`d-inline-flex align-items-center gap-2 rounded-pill px-3 py-1 fw-semibold ${
                             isActive
-                              ? 'btn-primary shadow-sm'
-                              : 'btn-outline-light text-white bg-white bg-opacity-10'
+                              ? 'shadow-sm border-0'
+                              : 'bg-white bg-opacity-10 text-white border border-white border-opacity-25'
                           }`}
                           onClick={() => handleChildSwitch(c.id)}
                           disabled={switching}
@@ -168,240 +174,261 @@ const ParentDashboard = () => {
                             className="rounded-circle"
                           />
                           <span>{c.first_name || c.full_name}</span>
-                          <span
-                            className={`badge ${
-                              isChildActive ? 'bg-success' : 'bg-danger'
-                            } text-white fs-10 px-2 py-0 rounded-pill`}
+                          <Badge
+                            pill
+                            bg={isChildActive ? 'success' : 'danger'}
+                            className="text-white"
                           >
                             {isChildActive ? 'Active' : 'Inactive'}
-                          </span>
-                          {isActive && <i className="ti ti-circle-check fs-14 ms-1"></i>}
-                        </button>
+                          </Badge>
+                          {isActive && <i className="ti ti-circle-check ms-1"></i>}
+                        </Button>
                       );
                     })
                   ) : (
-                    <span className="text-white-50 fs-12">No Linked Children</span>
+                    <small className="text-white-50">No Linked Children</small>
                   )}
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
 
       {/* 2. Top Quick Feature Shortcuts */}
-      <div className="row g-3 mb-4">
-        <div className="col-6 col-md-4 col-xl-2">
+      <Row className="g-3 mb-4">
+        <Col xs={6} md={4} xl={2}>
           <Link to="/parent/studymaterial" className="text-decoration-none">
-            <div className="card shadow-sm border-0 h-100 hover-lift text-center p-3">
-              <div
-                className="rounded-circle bg-secondary bg-opacity-10 text-secondary d-flex align-items-center justify-content-center mx-auto mb-2"
-                style={{ width: '48px', height: '48px' }}
-              >
-                <i className="ti ti-books fs-22"></i>
-              </div>
-              <h6 className="fw-bold mb-0 fs-14 text-dark">Study Material</h6>
-              <small className="text-muted fs-11">Class Notes</small>
-            </div>
+            <Card className="shadow-sm h-100 text-center">
+              <Card.Body className="p-3">
+                <div
+                  className="rounded-circle bg-secondary-subtle text-secondary-emphasis d-inline-flex align-items-center justify-content-center mx-auto mb-2"
+                  style={{ width: '48px', height: '48px' }}
+                >
+                  <i className="ti ti-books fs-4"></i>
+                </div>
+                <h6 className="fw-bold mb-0 text-dark">Study Material</h6>
+                <small className="text-muted">Class Notes</small>
+              </Card.Body>
+            </Card>
           </Link>
-        </div>
+        </Col>
 
-        <div className="col-6 col-md-4 col-xl-2">
+        <Col xs={6} md={4} xl={2}>
           <Link to="/parent/fees" className="text-decoration-none">
-            <div className="card shadow-sm border-0 h-100 hover-lift text-center p-3">
-              <div
-                className="rounded-circle bg-warning bg-opacity-10 text-warning d-flex align-items-center justify-content-center mx-auto mb-2"
-                style={{ width: '48px', height: '48px' }}
-              >
-                <i className="ti ti-report-money fs-22"></i>
-              </div>
-              <h6 className="fw-bold mb-0 fs-14 text-dark">Fee Payments</h6>
-              <small className="text-muted fs-11">Due & Receipts</small>
-            </div>
+            <Card className="shadow-sm h-100 text-center">
+              <Card.Body className="p-3">
+                <div
+                  className="rounded-circle bg-warning-subtle text-warning-emphasis d-inline-flex align-items-center justify-content-center mx-auto mb-2"
+                  style={{ width: '48px', height: '48px' }}
+                >
+                  <i className="ti ti-report-money fs-4"></i>
+                </div>
+                <h6 className="fw-bold mb-0 text-dark">Fee Payments</h6>
+                <small className="text-muted">Due &amp; Receipts</small>
+              </Card.Body>
+            </Card>
           </Link>
-        </div>
+        </Col>
 
-        <div className="col-6 col-md-4 col-xl-2">
+        <Col xs={6} md={4} xl={2}>
           <Link to="/parent/attendance" className="text-decoration-none">
-            <div className="card shadow-sm border-0 h-100 hover-lift text-center p-3">
-              <div
-                className="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center mx-auto mb-2"
-                style={{ width: '48px', height: '48px' }}
-              >
-                <i className="ti ti-calendar-check fs-22"></i>
-              </div>
-              <h6 className="fw-bold mb-0 fs-14 text-dark">Attendance</h6>
-              <small className="text-muted fs-11">Monthly Record</small>
-            </div>
+            <Card className="shadow-sm h-100 text-center">
+              <Card.Body className="p-3">
+                <div
+                  className="rounded-circle bg-primary-subtle text-primary-emphasis d-inline-flex align-items-center justify-content-center mx-auto mb-2"
+                  style={{ width: '48px', height: '48px' }}
+                >
+                  <i className="ti ti-calendar-check fs-4"></i>
+                </div>
+                <h6 className="fw-bold mb-0 text-dark">Attendance</h6>
+                <small className="text-muted">Monthly Record</small>
+              </Card.Body>
+            </Card>
           </Link>
-        </div>
+        </Col>
 
-        <div className="col-6 col-md-4 col-xl-2">
+        <Col xs={6} md={4} xl={2}>
           <Link to="/parent/results" className="text-decoration-none">
-            <div className="card shadow-sm border-0 h-100 hover-lift text-center p-3">
-              <div
-                className="rounded-circle bg-success bg-opacity-10 text-success d-flex align-items-center justify-content-center mx-auto mb-2"
-                style={{ width: '48px', height: '48px' }}
-              >
-                <i className="ti ti-certificate fs-22"></i>
-              </div>
-              <h6 className="fw-bold mb-0 fs-14 text-dark">Exam Results</h6>
-              <small className="text-muted fs-11">Grades & Marks</small>
-            </div>
+            <Card className="shadow-sm h-100 text-center">
+              <Card.Body className="p-3">
+                <div
+                  className="rounded-circle bg-success-subtle text-success-emphasis d-inline-flex align-items-center justify-content-center mx-auto mb-2"
+                  style={{ width: '48px', height: '48px' }}
+                >
+                  <i className="ti ti-certificate fs-4"></i>
+                </div>
+                <h6 className="fw-bold mb-0 text-dark">Exam Results</h6>
+                <small className="text-muted">Grades &amp; Marks</small>
+              </Card.Body>
+            </Card>
           </Link>
-        </div>
+        </Col>
 
-        <div className="col-6 col-md-4 col-xl-2">
+        <Col xs={6} md={4} xl={2}>
           <Link to="/parent/timetable" className="text-decoration-none">
-            <div className="card shadow-sm border-0 h-100 hover-lift text-center p-3">
-              <div
-                className="rounded-circle bg-info bg-opacity-10 text-info d-flex align-items-center justify-content-center mx-auto mb-2"
-                style={{ width: '48px', height: '48px' }}
-              >
-                <i className="ti ti-calendar-time fs-22"></i>
-              </div>
-              <h6 className="fw-bold mb-0 fs-14 text-dark">Routine</h6>
-              <small className="text-muted fs-11">Class Schedule</small>
-            </div>
+            <Card className="shadow-sm h-100 text-center">
+              <Card.Body className="p-3">
+                <div
+                  className="rounded-circle bg-info-subtle text-info-emphasis d-inline-flex align-items-center justify-content-center mx-auto mb-2"
+                  style={{ width: '48px', height: '48px' }}
+                >
+                  <i className="ti ti-calendar-time fs-4"></i>
+                </div>
+                <h6 className="fw-bold mb-0 text-dark">Routine</h6>
+                <small className="text-muted">Class Schedule</small>
+              </Card.Body>
+            </Card>
           </Link>
-        </div>
+        </Col>
 
-        <div className="col-6 col-md-4 col-xl-2">
+        <Col xs={6} md={4} xl={2}>
           <Link to="/parent/transport" className="text-decoration-none">
-            <div className="card shadow-sm border-0 h-100 hover-lift text-center p-3">
-              <div
-                className="rounded-circle bg-danger bg-opacity-10 text-danger d-flex align-items-center justify-content-center mx-auto mb-2"
-                style={{ width: '48px', height: '48px' }}
-              >
-                <i className="ti ti-bus fs-22"></i>
-              </div>
-              <h6 className="fw-bold mb-0 fs-14 text-dark">Transport</h6>
-              <small className="text-muted fs-11">Bus & Route</small>
-            </div>
+            <Card className="shadow-sm h-100 text-center">
+              <Card.Body className="p-3">
+                <div
+                  className="rounded-circle bg-danger-subtle text-danger-emphasis d-inline-flex align-items-center justify-content-center mx-auto mb-2"
+                  style={{ width: '48px', height: '48px' }}
+                >
+                  <i className="ti ti-bus fs-4"></i>
+                </div>
+                <h6 className="fw-bold mb-0 text-dark">Transport</h6>
+                <small className="text-muted">Bus &amp; Route</small>
+              </Card.Body>
+            </Card>
           </Link>
-        </div>
-      </div>
+        </Col>
+      </Row>
 
       {/* 3. Metric Summaries: Attendance & Fees */}
-      <div className="row g-3 mb-4">
+      <Row className="g-3 mb-4">
         {/* Attendance Summary */}
-        <div className="col-lg-6">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-3">
-              <h5 className="card-title mb-0 fs-16 fw-bold text-dark">
+        <Col lg={6}>
+          <Card className="shadow-sm h-100">
+            <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold text-dark">
                 <i className="ti ti-chart-pie me-2 text-primary"></i>Attendance Overview
-              </h5>
-              <Link to="/parent/attendance" className="btn btn-sm btn-outline-primary rounded-pill px-3 py-0 fs-12">
+              </Card.Title>
+              <Link to="/parent/attendance" className="btn btn-sm btn-outline-primary rounded-pill px-3">
                 View Full Sheet
               </Link>
-            </div>
-            <div className="card-body p-4">
-              <div className="row align-items-center">
-                <div className="col-sm-5 text-center mb-3 mb-sm-0">
-                  <div className="position-relative d-inline-block">
-                    <div
-                      className="rounded-circle bg-primary-subtle text-primary d-flex flex-column align-items-center justify-content-center mx-auto"
-                      style={{ width: '110px', height: '110px' }}
-                    >
-                      <h2 className="mb-0 fw-bold">{dashboardData.attendance?.percentage || 100}%</h2>
-                      <small className="fs-11 fw-semibold">Attendance</small>
-                    </div>
+            </Card.Header>
+            <Card.Body className="p-4">
+              <Row className="align-items-center">
+                <Col sm={5} className="text-center mb-3 mb-sm-0">
+                  <div
+                    className="rounded-circle bg-primary-subtle text-primary-emphasis d-flex flex-column align-items-center justify-content-center mx-auto"
+                    style={{ width: '110px', height: '110px' }}
+                  >
+                    <h3 className="mb-0 fw-bold">
+                      {loading ? '...' : `${dashboardData.attendance?.percentage ?? 100}%`}
+                    </h3>
+                    <small className="fw-semibold">Attendance</small>
                   </div>
-                </div>
-                <div className="col-sm-7">
-                  <div className="d-flex justify-content-between py-2 border-bottom fs-13">
+                </Col>
+                <Col sm={7}>
+                  <div className="d-flex justify-content-between py-2 border-bottom small">
                     <span className="text-muted">Total Recorded Days:</span>
                     <strong className="text-dark">{dashboardData.attendance?.total || 0}</strong>
                   </div>
-                  <div className="d-flex justify-content-between py-2 border-bottom fs-13">
+                  <div className="d-flex justify-content-between py-2 border-bottom small">
                     <span className="text-muted">Present Days:</span>
                     <strong className="text-success">{dashboardData.attendance?.present || 0}</strong>
                   </div>
-                  <div className="d-flex justify-content-between py-2 fs-13">
+                  <div className="d-flex justify-content-between py-2 small">
                     <span className="text-muted">Absent Days:</span>
                     <strong className="text-danger">{dashboardData.attendance?.absent || 0}</strong>
                   </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+                </Col>
+              </Row>
+            </Card.Body>
+          </Card>
+        </Col>
 
         {/* Fees Summary */}
-        <div className="col-lg-6">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-3">
-              <h5 className="card-title mb-0 fs-16 fw-bold text-dark">
-                <i className="ti ti-wallet me-2 text-warning"></i>Fee Status & Balance
-              </h5>
-              <Link to="/parent/fees" className="btn btn-sm btn-outline-warning rounded-pill px-3 py-0 fs-12">
+        <Col lg={6}>
+          <Card className="shadow-sm h-100">
+            <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold text-dark">
+                <i className="ti ti-wallet me-2 text-warning"></i>Fee Status &amp; Balance
+              </Card.Title>
+              <Link to="/parent/fees" className="btn btn-sm btn-outline-warning text-dark rounded-pill px-3">
                 View Invoices
               </Link>
-            </div>
-            <div className="card-body p-4">
-              <div className="row align-items-center">
-                <div className="col-sm-5 text-center mb-3 mb-sm-0">
+            </Card.Header>
+            <Card.Body className="p-4">
+              <Row className="align-items-center">
+                <Col sm={5} className="text-center mb-3 mb-sm-0">
                   <div
-                    className="rounded-circle bg-warning-subtle text-warning d-flex flex-column align-items-center justify-content-center mx-auto"
+                    className="rounded-circle bg-warning-subtle text-warning-emphasis d-flex flex-column align-items-center justify-content-center mx-auto"
                     style={{ width: '110px', height: '110px' }}
                   >
-                    <small className="fs-11 text-muted fw-semibold">Pending Due</small>
-                    <h3 className="mb-0 fw-bold text-danger">₹{dashboardData.fees?.totalDue || 0}</h3>
+                    <small className="text-muted fw-semibold">Pending Due</small>
+                    <h4 className="mb-0 fw-bold text-danger">₹{dashboardData.fees?.totalDue || 0}</h4>
                   </div>
-                </div>
-                <div className="col-sm-7">
-                  <div className="d-flex justify-content-between py-2 border-bottom fs-13">
+                </Col>
+                <Col sm={7}>
+                  <div className="d-flex justify-content-between py-2 border-bottom small">
                     <span className="text-muted">Total Paid Fees:</span>
                     <strong className="text-success">₹{dashboardData.fees?.totalPaid || 0}</strong>
                   </div>
-                  <div className="d-flex justify-content-between py-2 border-bottom fs-13">
+                  <div className="d-flex justify-content-between py-2 border-bottom small">
                     <span className="text-muted">Total Outstanding Due:</span>
                     <strong className="text-danger">₹{dashboardData.fees?.totalDue || 0}</strong>
                   </div>
-                  <div className="d-flex justify-content-between py-2 fs-13">
+                  <div className="d-flex justify-content-between py-2 small">
                     <span className="text-muted">Total Fee Amount:</span>
                     <strong className="text-dark">₹{dashboardData.fees?.totalAmount || 0}</strong>
                   </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+                </Col>
+              </Row>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
       {/* 4. Today's Class Routine & Announcements */}
-      <div className="row g-3">
+      <Row className="g-3">
         {/* Today's Schedule */}
-        <div className="col-lg-6">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-3">
-              <h5 className="card-title mb-0 fs-16 fw-bold text-dark">
-                <i className="ti ti-clock me-2 text-info"></i>Today's Class Schedule
-              </h5>
-              <Link to="/parent/timetable" className="btn btn-sm btn-outline-info rounded-pill px-3 py-0 fs-12">
+        <Col lg={6}>
+          <Card className="shadow-sm h-100">
+            <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold text-dark">
+                <i className="ti ti-clock me-2 text-info"></i>Today&apos;s Class Schedule
+              </Card.Title>
+              <Link to="/parent/timetable" className="btn btn-sm btn-outline-info rounded-pill px-3">
                 Full Weekly Routine
               </Link>
-            </div>
-            <div className="card-body p-3">
+            </Card.Header>
+            <Card.Body className="p-3">
               {dashboardData.todayClasses && dashboardData.todayClasses.length > 0 ? (
-                <div className="list-group list-group-flush">
+                <ListGroup variant="flush">
                   {dashboardData.todayClasses.map((item, idx) => (
-                    <div key={idx} className="list-group-item px-0 py-2 d-flex align-items-center justify-content-between">
+                    <ListGroup.Item
+                      key={idx}
+                      className="px-0 py-2 d-flex align-items-center justify-content-between"
+                    >
                       <div className="d-flex align-items-center gap-3">
-                        <span className="badge bg-light text-dark border px-2 py-1 fs-12">
-                          {item.start_time && item.end_time ? `${item.start_time} - ${item.end_time}` : item.start_time || '-'}
-                        </span>
+                        <Badge bg="light" text="dark" className="border px-2 py-1 fw-semibold">
+                          {item.start_time && item.end_time
+                            ? `${item.start_time} - ${item.end_time}`
+                            : item.start_time || '-'}
+                        </Badge>
                         <div>
-                          <h6 className="mb-0 fw-bold fs-13 text-dark">{item.subject_name || '-'}</h6>
-                          <small className="text-muted fs-11">Teacher: {item.teacher_name || 'Not Assigned'}</small>
+                          <div className="fw-bold text-dark small">{item.subject_name || '-'}</div>
+                          <small className="text-muted">
+                            Teacher: {item.teacher_name || 'Not Assigned'}
+                          </small>
                         </div>
                       </div>
                       {item.room_no && (
-                        <span className="badge bg-info-subtle text-info fs-11">Room {item.room_no}</span>
+                        <Badge bg="info-subtle" text="info-emphasis" className="border border-info-subtle">
+                          Room {item.room_no}
+                        </Badge>
                       )}
-                    </div>
+                    </ListGroup.Item>
                   ))}
-                </div>
+                </ListGroup>
               ) : (
                 <div className="py-2">
                   <NoData
@@ -412,46 +439,47 @@ const ParentDashboard = () => {
                   />
                 </div>
               )}
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
         {/* School Announcements / Notices */}
-        <div className="col-lg-6">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-3">
-              <h5 className="card-title mb-0 fs-16 fw-bold text-dark">
+        <Col lg={6}>
+          <Card className="shadow-sm h-100">
+            <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold text-dark">
                 <i className="ti ti-bell me-2 text-primary"></i>School Notices &amp; Announcements
-              </h5>
-              <Link to="/parent/notices" className="btn btn-sm btn-outline-primary rounded-pill px-3 py-0 fs-12">
+              </Card.Title>
+              <Link to="/parent/notices" className="btn btn-sm btn-outline-primary rounded-pill px-3">
                 View All
               </Link>
-            </div>
-            <div className="card-body p-3">
+            </Card.Header>
+            <Card.Body className="p-3">
               {dashboardData.notices && dashboardData.notices.length > 0 ? (
-                <div className="list-group list-group-flush">
+                <ListGroup variant="flush">
                   {dashboardData.notices.map((notice, idx) => (
-                    <div key={notice.id || idx} className="list-group-item px-0 py-2">
-                      <div className="d-flex justify-content-between align-items-start">
-                        <h6
-                          className="mb-1 fw-bold fs-13 text-dark"
-                          style={{ lineHeight: '1.6', paddingTop: '2px' }}
-                        >
+                    <ListGroup.Item key={notice.id || idx} className="px-0 py-2">
+                      <div className="d-flex justify-content-between align-items-start gap-2">
+                        <h6 className="mb-1 fw-bold text-dark small" style={{ lineHeight: '1.5' }}>
                           {notice.title}
                         </h6>
-                        <span className="badge bg-light text-muted border fs-10">
+                        <Badge bg="light" text="muted" className="border fw-normal flex-shrink-0">
                           {notice.created_at ? new Date(notice.created_at).toLocaleDateString() : ''}
-                        </span>
+                        </Badge>
                       </div>
                       <p
-                        className="mb-0 fs-12 text-muted text-truncate"
-                        style={{ maxWidth: '480px', lineHeight: '1.6', paddingTop: '2px', paddingBottom: '2px' }}
+                        className="mb-0 small text-muted text-truncate"
+                        style={{ maxWidth: '480px', lineHeight: '1.5' }}
                       >
-                        {String(notice.message || notice.description || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim()}
+                        {String(notice.message || notice.description || '')
+                          .replace(/<[^>]*>/g, ' ')
+                          .replace(/&nbsp;/gi, ' ')
+                          .replace(/\s+/g, ' ')
+                          .trim()}
                       </p>
-                    </div>
+                    </ListGroup.Item>
                   ))}
-                </div>
+                </ListGroup>
               ) : (
                 <div className="py-2">
                   <NoData
@@ -462,10 +490,10 @@ const ParentDashboard = () => {
                   />
                 </div>
               )}
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
     </div>
   );
 };

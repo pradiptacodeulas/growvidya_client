@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   fetchAcademicYearsApi,
   fetchClassesApi,
@@ -93,9 +95,40 @@ const AddSyllabus = () => {
     }
   };
 
-  const filteredSubjects = formData.class_id
-    ? subjects.filter((s) => String(s.class_id) === String(formData.class_id))
-    : subjects;
+  const filteredSubjects = useMemo(
+    () =>
+      formData.class_id
+        ? subjects.filter((s) => String(s.class_id) === String(formData.class_id))
+        : [],
+    [formData.class_id, subjects]
+  );
+
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((ay) => ({
+        value: String(ay.id),
+        label: formatAcademicYear(ay),
+      })),
+    [academicYears]
+  );
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((cls) => ({
+        value: String(cls.id),
+        label: cls.class_name || `Class ${cls.id}`,
+      })),
+    [classes]
+  );
+
+  const subjectOptions = useMemo(
+    () =>
+      filteredSubjects.map((sub) => ({
+        value: String(sub.id),
+        label: sub.subject_name || `Subject ${sub.id}`,
+      })),
+    [filteredSubjects]
+  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -126,20 +159,20 @@ const AddSyllabus = () => {
     return (
       <div className="content">
         <div className="d-flex justify-content-center align-items-center py-5">
-          <div className="spinner-border text-primary" role="status">
+          <Spinner animation="border" variant="primary" role="status">
             <span className="visually-hidden">Loading...</span>
-          </div>
+          </Spinner>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
         <div className="my-auto mb-2">
-          <h3 className="mb-1">Add Syllabus</h3>
+          <h3 className="mb-1 fw-bold">Add Syllabus</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -157,146 +190,151 @@ const AddSyllabus = () => {
       </div>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
-          <form onSubmit={handleSubmit}>
-            <div className="card shadow-sm border-0">
-              <div className="card-header bg-light">
-                <h4 className="text-dark mb-0 fw-bold">Syllabus Details</h4>
-              </div>
-              <div className="card-body pb-1">
-                <div className="row row-cols-md-6">
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">
-                        Academic Year <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        value={formData.academic_year}
-                        onChange={(e) => setFormData({ ...formData, academic_year: e.target.value })}
-                        required
-                      >
-                        <option value="">Select Academic Year</option>
-                        {academicYears.map((ay) => (
-                          <option key={ay.id} value={ay.id}>
-                            {formatAcademicYear(ay)}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+      <Form onSubmit={handleSubmit}>
+        <Card className="shadow-sm">
+          <Card.Header className="bg-white">
+            <Card.Title as="h5" className="mb-0 fw-bold">
+              Syllabus Details
+            </Card.Title>
+          </Card.Header>
+          <Card.Body>
+            <Row className="g-3">
+              <Col md={3}>
+                <Form.Group controlId="academic_year">
+                  <Form.Label className="fw-semibold">
+                    Academic Year <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="academic_year"
+                    options={academicYearOptions}
+                    value={
+                      academicYearOptions.find(
+                        (opt) => String(opt.value) === String(formData.academic_year)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        academic_year: opt?.value ?? '',
+                      }))
+                    }
+                    placeholder="Select Academic Year"
+                    isDisabled={submitting}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">
-                        Class <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        value={formData.class_id}
-                        onChange={(e) => {
-                          setFormData({ ...formData, class_id: e.target.value, subject_id: '' });
-                        }}
-                        required
-                      >
-                        <option value="">Select Class</option>
-                        {classes.map((cls) => (
-                          <option key={cls.id} value={cls.id}>
-                            {cls.class_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+              <Col md={3}>
+                <Form.Group controlId="class_id">
+                  <Form.Label className="fw-semibold">
+                    Class <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="class_id"
+                    options={classOptions}
+                    value={
+                      classOptions.find(
+                        (opt) => String(opt.value) === String(formData.class_id)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        class_id: opt?.value ?? '',
+                        subject_id: '',
+                      }))
+                    }
+                    placeholder="Select Class"
+                    isDisabled={submitting}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">
-                        Subject <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        value={formData.subject_id}
-                        onChange={(e) => setFormData({ ...formData, subject_id: e.target.value })}
-                        required
-                      >
-                        <option value="">Select Subject</option>
-                        {filteredSubjects.map((sub) => (
-                          <option key={sub.id} value={sub.id}>
-                            {sub.subject_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+              <Col md={3}>
+                <Form.Group controlId="subject_id">
+                  <Form.Label className="fw-semibold">
+                    Subject <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="subject_id"
+                    options={subjectOptions}
+                    value={
+                      subjectOptions.find(
+                        (opt) => String(opt.value) === String(formData.subject_id)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        subject_id: opt?.value ?? '',
+                      }))
+                    }
+                    placeholder={formData.class_id ? 'Select Subject' : 'Select Class first'}
+                    isDisabled={!formData.class_id || submitting}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">
-                        Status <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        value={formData.status}
-                        onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                        required
-                      >
-                        <option value="1">Pending</option>
-                        <option value="2">Progress</option>
-                        <option value="3">Complete</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="row row-cols-md-6 syllabus-row">
-                  <div className="col-md-12">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">
-                        Lession <span className="text-danger">*</span>
-                      </label>
-                      <textarea
-                        className="form-control"
-                        rows="4"
-                        placeholder="e.g. Unit 1 : A Happy Child"
-                        value={formData.lession}
-                        onChange={(e) => setFormData({ ...formData, lession: e.target.value })}
-                        required
-                      ></textarea>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="text-end mb-3">
-                  <button
-                    type="button"
-                    onClick={() => navigate(`${basePath}/academics/syllabus`)}
-                    className="btn btn-light me-3"
-                    disabled={submitting}
+              <Col md={3}>
+                <Form.Group controlId="status">
+                  <Form.Label className="fw-semibold">
+                    Status <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                    required
                   >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={submitting}
-                  >
-                    {submitting ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        Saving...
-                      </>
-                    ) : (
-                      'Submit'
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+                    <option value="1">Pending</option>
+                    <option value="2">Progress</option>
+                    <option value="3">Complete</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+
+              <Col xs={12}>
+                <Form.Group controlId="lession">
+                  <Form.Label className="fw-semibold">
+                    Lession <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    as="textarea"
+                    rows={4}
+                    placeholder="e.g. Unit 1 : A Happy Child"
+                    value={formData.lession}
+                    onChange={(e) => setFormData({ ...formData, lession: e.target.value })}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+          </Card.Body>
+
+          <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => navigate(`${basePath}/academics/syllabus`)}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={submitting}>
+              {submitting ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-1" />
+                  Saving...
+                </>
+              ) : (
+                'Submit'
+              )}
+            </Button>
+          </Card.Footer>
+        </Card>
+      </Form>
     </div>
   );
 };

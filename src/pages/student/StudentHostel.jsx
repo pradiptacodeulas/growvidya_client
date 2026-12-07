@@ -69,8 +69,8 @@ const StudentHostel = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">Hostel Allocation</h3>
-          <p className="text-muted fs-14 mb-0">
+          <h3 className="mb-1 fw-bold">Hostel Allocation</h3>
+          <p className="text-muted mb-0">
             View your hostel residence status, assigned building, and room allocation details.
           </p>
         </div>
@@ -79,7 +79,7 @@ const StudentHostel = () => {
             <Badge
               bg={hostel ? 'success' : 'light'}
               text={hostel ? undefined : 'dark'}
-              className="fs-13 px-3 py-2"
+              className="px-3 py-2"
             >
               {hostel ? 'Hostel Boarder' : 'Day Scholar'}
             </Badge>
@@ -102,7 +102,7 @@ const StudentHostel = () => {
 
       {loading ? (
         <Card className="border-0 shadow-sm">
-          <Card.Body className="text-center py-5 text-muted fs-14">
+          <Card.Body className="text-center py-5 text-muted">
             <Spinner animation="border" size="sm" className="me-2 text-primary" />
             Loading hostel details...
           </Card.Body>
@@ -123,21 +123,21 @@ const StudentHostel = () => {
         <Card className="border-0 shadow-sm">
           <div className="bg-light border-bottom p-3 p-md-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div>
-              <div className="text-muted fs-13 fw-semibold mb-1">Assigned Residence</div>
+              <div className="text-muted small fw-semibold mb-1">Assigned Residence</div>
               <h4 className="fw-bold text-dark mb-2">{hostel.hostel_name || 'School Hostel'}</h4>
               <div className="d-flex align-items-center flex-wrap gap-2">
-                <Badge bg="primary" className="fs-13 px-3 py-2">
+                <Badge bg="primary" className="px-3 py-2">
                   {roomDisplay}
                 </Badge>
-                <Badge bg="success" className="fs-13 px-3 py-2">
+                <Badge bg="success" className="px-3 py-2">
                   Active Resident
                 </Badge>
               </div>
             </div>
 
             <div className="text-md-end">
-              <div className="text-muted fs-13">Academic Session</div>
-              <span className="fw-bold text-dark fs-16">
+              <div className="text-muted small">Academic Session</div>
+              <span className="fw-bold text-dark fs-6">
                 {hostel.academic_year_name || hostel.academic_year || 'Current'}
               </span>
             </div>
@@ -149,13 +149,13 @@ const StudentHostel = () => {
                 key={row.label}
                 className="py-3 px-3 px-md-4 d-flex align-items-center justify-content-between gap-3"
               >
-                <span className="text-muted fs-14 fw-semibold">{row.label}</span>
+                <span className="text-muted fw-semibold">{row.label}</span>
                 {row.badge !== undefined ? (
-                  <Badge bg="light" text="dark" className="fs-13 px-2 py-1">
+                  <Badge bg="light" text="dark" className="px-2 py-1">
                     {row.badge}
                   </Badge>
                 ) : (
-                  <span className={`fs-14 ${row.bold ? 'fw-semibold text-dark' : 'text-dark'}`}>
+                  <span className={row.bold ? 'fw-semibold text-dark' : 'text-dark'}>
                     {row.value}
                   </span>
                 )}

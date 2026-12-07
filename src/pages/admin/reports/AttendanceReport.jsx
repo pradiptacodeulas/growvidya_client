@@ -1,10 +1,26 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  Dropdown,
+  Form,
+  InputGroup,
+  Row,
+  Spinner,
+  Stack,
+  Tab,
+  Table,
+  Tabs,
+} from 'react-bootstrap';
 import { getClassReportOptionsApi, getAttendanceReportApi } from '../../../api/adminReport.api';
-import { resolveImageUrl } from '../../../utils/url.util';
-import defaultAvatar from '../../../assets/male-user.png';
+import AppSelect from '../../../components/common/AppSelect';
+import Avatar from '../../../components/common/Avatar';
 import NoData from '../../../components/common/NoData';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 
 const AttendanceReport = () => {
   // Tab state: 'student', 'teacher', 'user'
@@ -185,8 +201,7 @@ const AttendanceReport = () => {
   }, [options.sections, filters.class]);
 
   // When shift changes, update available class
-  const handleShiftChange = (e) => {
-    const shiftVal = e.target.value;
+  const handleShiftChange = (shiftVal) => {
     setFilters((prev) => ({
       ...prev,
       shift: shiftVal,
@@ -196,8 +211,7 @@ const AttendanceReport = () => {
   };
 
   // When class changes, reset section
-  const handleClassChange = (e) => {
-    const classVal = e.target.value;
+  const handleClassChange = (classVal) => {
     setFilters((prev) => ({
       ...prev,
       class: classVal,
@@ -284,8 +298,8 @@ const AttendanceReport = () => {
   };
 
   // Refetch when page size or search term changes
-  const handlePageSizeChange = (e) => {
-    const newSize = Number(e.target.value);
+  const handlePageSizeChange = (newSizeVal) => {
+    const newSize = Number(newSizeVal);
     setPageSize(newSize);
     setCurrentPage(1);
     if (activeParams) {
@@ -319,542 +333,608 @@ const AttendanceReport = () => {
     }
   };
 
+  // AppSelect memoized options
+  const academicYearOptions = useMemo(
+    () => options.academicYears.map((y) => ({ value: String(y.id), label: y.label })),
+    [options.academicYears]
+  );
+
+  const shiftOptions = useMemo(
+    () => options.shifts.map((s) => ({ value: String(s.id), label: s.shift_name })),
+    [options.shifts]
+  );
+
+  const classOptions = useMemo(
+    () => availableClasses.map((c) => ({ value: String(c.id), label: c.class_name })),
+    [availableClasses]
+  );
+
+  const sectionOptions = useMemo(
+    () => availableSections.map((sec) => ({ value: String(sec.id), label: sec.section_name })),
+    [availableSections]
+  );
+
+  const selectedAcademicYearOption = useMemo(
+    () => academicYearOptions.find((o) => o.value === String(filters.academicYear)) || null,
+    [academicYearOptions, filters.academicYear]
+  );
+
+  const selectedShiftOption = useMemo(
+    () => shiftOptions.find((o) => o.value === String(filters.shift)) || null,
+    [shiftOptions, filters.shift]
+  );
+
+  const selectedClassOption = useMemo(
+    () => classOptions.find((o) => o.value === String(filters.class)) || null,
+    [classOptions, filters.class]
+  );
+
+  const selectedSectionOption = useMemo(
+    () => sectionOptions.find((o) => o.value === String(filters.section)) || null,
+    [sectionOptions, filters.section]
+  );
+
+  const handleExportExcel = () => {
+    const rows = reportResult?.records || [];
+    if (!rows.length) return toast.info('No attendance records to export.');
+    let csv = 'Sl No,Name,Admission/ID,Class/Role,Present,Late,Absent,Halfday,Holiday,Percentage\n';
+    rows.forEach((r, i) => {
+      const name = (r.full_name || r.name || '').replace(/"/g, '""');
+      const code = (r.admission_number || r.teacher_id || r.entity_id || '').replace(/"/g, '""');
+      const cls = (
+        r.class_name
+          ? `${r.class_name}${r.section_name ? ' (' + r.section_name + ')' : ''}`
+          : r.role_name || ''
+      ).replace(/"/g, '""');
+      csv += `"${i + 1}","${name}","${code}","${cls}","${r.p || 0}","${r.l || 0}","${r.a || 0}","${r.h || 0}","${r.f || 0}","${r.percentage || 0}%"\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Attendance_Report_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   // Render attendance badge in cell
   const renderAttendanceCell = (status) => {
+    const iconBadgeStyle = { width: '24px', height: '24px', fontSize: '0.75rem' };
     switch (status) {
       case 'P':
         return (
-          <span className="badge bg-success-light text-success fw-bold p-1 rounded-circle d-inline-flex align-items-center justify-content-center" style={{ width: '22px', height: '22px' }} title="Present">
-            <i className="ti ti-checks fs-12"></i>
-          </span>
+          <Badge
+            bg="success-subtle"
+            text="success"
+            pill
+            className="d-inline-flex align-items-center justify-content-center p-0"
+            style={iconBadgeStyle}
+            title="Present"
+          >
+            <i className="ti ti-checks"></i>
+          </Badge>
         );
       case 'A':
         return (
-          <span className="badge bg-danger-light text-danger fw-bold p-1 rounded-circle d-inline-flex align-items-center justify-content-center" style={{ width: '22px', height: '22px' }} title="Absent">
-            <i className="ti ti-x fs-12"></i>
-          </span>
+          <Badge
+            bg="danger-subtle"
+            text="danger"
+            pill
+            className="d-inline-flex align-items-center justify-content-center p-0"
+            style={iconBadgeStyle}
+            title="Absent"
+          >
+            <i className="ti ti-x"></i>
+          </Badge>
         );
       case 'L':
         return (
-          <span className="badge bg-warning-light text-warning fw-bold p-1 rounded-circle d-inline-flex align-items-center justify-content-center" style={{ width: '22px', height: '22px' }} title="Late">
-            <i className="ti ti-clock-x fs-12"></i>
-          </span>
+          <Badge
+            bg="warning-subtle"
+            text="warning"
+            pill
+            className="d-inline-flex align-items-center justify-content-center p-0"
+            style={iconBadgeStyle}
+            title="Late"
+          >
+            <i className="ti ti-clock-x"></i>
+          </Badge>
         );
       case 'H':
         return (
-          <span className="badge bg-dark text-white fw-bold p-1 rounded-circle d-inline-flex align-items-center justify-content-center" style={{ width: '22px', height: '22px' }} title="Halfday">
-            <i className="ti ti-calendar-event fs-12"></i>
-          </span>
+          <Badge
+            bg="dark"
+            text="white"
+            pill
+            className="d-inline-flex align-items-center justify-content-center p-0"
+            style={iconBadgeStyle}
+            title="Halfday"
+          >
+            <i className="ti ti-calendar-event"></i>
+          </Badge>
         );
       case 'F':
         return (
-          <span className="badge bg-info-light text-info fw-bold p-1 rounded-circle d-inline-flex align-items-center justify-content-center" style={{ width: '22px', height: '22px' }} title="Holiday">
-            <i className="ti ti-clock-up fs-12"></i>
-          </span>
+          <Badge
+            bg="info-subtle"
+            text="info"
+            pill
+            className="d-inline-flex align-items-center justify-content-center p-0"
+            style={iconBadgeStyle}
+            title="Holiday"
+          >
+            <i className="ti ti-clock-up"></i>
+          </Badge>
         );
       default:
-        return <span className="text-muted fs-13">-</span>;
+        return <span className="text-muted small">-</span>;
     }
   };
+
+  const legendIconStyle = { width: '22px', height: '22px', fontSize: '0.75rem' };
 
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1 text-dark fw-semibold">Attendance Report</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Attendance Report</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
               </li>
               <li className="breadcrumb-item text-muted">Report</li>
               <li className="breadcrumb-item active" aria-current="page">
-                {activeTab === 'student' ? "Student's Report" : activeTab === 'teacher' ? "Teacher's Report" : "User's Report"}
+                {activeTab === 'student'
+                  ? "Student's Report"
+                  : activeTab === 'teacher'
+                  ? "Teacher's Report"
+                  : "User's Report"}
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap">
-          <div className="pe-1 mb-2">
-            <button
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
               type="button"
-              className="btn btn-outline-light bg-white btn-icon me-1"
+              variant="outline-primary"
+              size="sm"
               onClick={handleRefresh}
+              disabled={loading || optionsLoading}
               title="Refresh"
             >
-              <i className="ti ti-refresh"></i>
-            </button>
-          </div>
-          <div className="dropdown me-2 mb-2">
-            <button
-              className="dropdown-toggle btn btn-light fw-medium d-inline-flex align-items-center"
-              type="button"
-              data-bs-toggle="dropdown"
-            >
-              <i className="ti ti-file-export me-2"></i>Export
-            </button>
-            <ul className="dropdown-menu dropdown-menu-end p-3">
-              <li>
-                <button
-                  type="button"
-                  className="dropdown-item rounded-1"
-                  onClick={() => {
-                    const rows = reportResult?.records || [];
-                    if (!rows.length) return toast.info('No attendance records to export.');
-                    let csv = 'Sl No,Name,Admission/ID,Class/Role,Present,Late,Absent,Halfday,Holiday,Percentage\n';
-                    rows.forEach((r, i) => {
-                      const name = (r.full_name || r.name || '').replace(/"/g, '""');
-                      const code = (r.admission_number || r.teacher_id || r.entity_id || '').replace(/"/g, '""');
-                      const cls = (r.class_name ? `${r.class_name}${r.section_name ? ' (' + r.section_name + ')' : ''}` : r.role_name || '').replace(/"/g, '""');
-                      csv += `"${i + 1}","${name}","${code}","${cls}","${r.p || 0}","${r.l || 0}","${r.a || 0}","${r.h || 0}","${r.f || 0}","${r.percentage || 0}%"\n`;
-                    });
-                    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `Attendance_Report_${new Date().toISOString().split('T')[0]}.csv`;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                  }}
-                >
-                  <i className="ti ti-file-type-xls me-2 text-success"></i>Export as Excel
-                </button>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </div>
-      {/* /Page Header */}
+              {loading || optionsLoading ? (
+                <Spinner animation="border" size="sm" className="me-1" />
+              ) : (
+                <i className="ti ti-refresh me-1"></i>
+              )}
+              Refresh
+            </Button>
 
-      {/* Filter Section Tabs */}
-      <div className="filter-wrapper mb-4 pb-3 " style={{ paddingBottom: '16px', marginBottom: '24px', }}>
-        <div className="list-tab">
-          <ul className="nav nav-pills d-flex align-items-center flex-wrap gap-2 pb-2">
-            <li className="nav-item">
-              <button
-                type="button"
-                className={`report-link btn btn-sm rounded-2 px-3 py-2 fw-medium ${activeTab === 'student' ? 'btn-primary active text-white shadow-sm' : 'btn-outline-light bg-white text-dark border'}`}
-                onClick={() => handleTabChange('student')}
+            <Dropdown align="end">
+              <Dropdown.Toggle
+                variant="outline-secondary"
+                size="sm"
+                id="attendance-export-dropdown"
+                className="d-inline-flex align-items-center"
               >
-                Student Report
-              </button>
-            </li>
-            <li className="nav-item">
-              <button
-                type="button"
-                className={`report-link btn btn-sm rounded-2 px-3 py-2 fw-medium ${activeTab === 'teacher' ? 'btn-primary active text-white shadow-sm' : 'btn-outline-light bg-white text-dark border'}`}
-                onClick={() => handleTabChange('teacher')}
-              >
-                Teacher Report
-              </button>
-            </li>
-            <li className="nav-item">
-              <button
-                type="button"
-                className={`report-link btn btn-sm rounded-2 px-3 py-2 fw-medium ${activeTab === 'user' ? 'btn-primary active text-white shadow-sm' : 'btn-outline-light bg-white text-dark border'}`}
-                onClick={() => handleTabChange('user')}
-              >
-                User Report
-              </button>
-            </li>
-          </ul>
-        </div>
-      </div>
-      {/* /Filter Section Tabs */}
+                <i className="ti ti-file-export me-2"></i>Export
+              </Dropdown.Toggle>
+              <Dropdown.Menu>
+                <Dropdown.Item onClick={handleExportExcel}>
+                  <i className="ti ti-file-type-xls me-2 text-success"></i>Export as Excel
+                </Dropdown.Item>
+              </Dropdown.Menu>
+            </Dropdown>
+          </Stack>
+        </Col>
+      </Row>
+
+      {/* Report Type Tabs */}
+      <Tabs
+        id="attendance-report-tabs"
+        activeKey={activeTab}
+        onSelect={(key) => key && handleTabChange(key)}
+        className="mb-3"
+      >
+        <Tab eventKey="student" title="Student Report" />
+        <Tab eventKey="teacher" title="Teacher Report" />
+        <Tab eventKey="user" title="User Report" />
+      </Tabs>
 
       {/* Attendance Legend */}
-      <div className="attendance-types page-header justify-content-end mb-4">
-        <ul className="attendance-type-list d-flex flex-wrap list-unstyled mb-0 gap-3">
-          <li className="d-flex align-items-center">
-            <span className="attendance-icon bg-success me-2 d-inline-flex align-items-center justify-content-center" style={{ width: '22px', height: '22px', borderRadius: '50%' }}>
-              <i className="ti ti-checks fs-12 text-white"></i>
-            </span>
-            <span className="small text-dark fw-medium">Present</span>
-          </li>
-          <li className="d-flex align-items-center">
-            <span className="attendance-icon bg-danger me-2 d-inline-flex align-items-center justify-content-center" style={{ width: '22px', height: '22px', borderRadius: '50%' }}>
-              <i className="ti ti-x fs-12 text-white"></i>
-            </span>
-            <span className="small text-dark fw-medium">Absent</span>
-          </li>
-          <li className="d-flex align-items-center">
-            <span className="attendance-icon bg-pending me-2 d-inline-flex align-items-center justify-content-center" style={{ width: '22px', height: '22px', borderRadius: '50%' }}>
-              <i className="ti ti-clock-x fs-12 text-white"></i>
-            </span>
-            <span className="small text-dark fw-medium">Late</span>
-          </li>
-          <li className="d-flex align-items-center">
-            <span className="attendance-icon bg-dark me-2 d-inline-flex align-items-center justify-content-center" style={{ width: '22px', height: '22px', borderRadius: '50%' }}>
-              <i className="ti ti-calendar-event fs-12 text-white"></i>
-            </span>
-            <span className="small text-dark fw-medium">Halfday</span>
-          </li>
-          <li className="d-flex align-items-center">
-            <span className="attendance-icon bg-info me-2 d-inline-flex align-items-center justify-content-center" style={{ width: '22px', height: '22px', borderRadius: '50%' }}>
-              <i className="ti ti-clock-up fs-12 text-white"></i>
-            </span>
-            <span className="small text-dark fw-medium">Holiday</span>
-          </li>
-        </ul>
-      </div>
-      {/* /Attendance Legend */}
+      <Stack direction="horizontal" gap={3} className="justify-content-end flex-wrap mb-3">
+        <div className="d-flex align-items-center gap-2">
+          <span
+            className="bg-success text-white rounded-circle d-inline-flex align-items-center justify-content-center"
+            style={legendIconStyle}
+          >
+            <i className="ti ti-checks"></i>
+          </span>
+          <span className="small text-dark fw-medium">Present</span>
+        </div>
+        <div className="d-flex align-items-center gap-2">
+          <span
+            className="bg-danger text-white rounded-circle d-inline-flex align-items-center justify-content-center"
+            style={legendIconStyle}
+          >
+            <i className="ti ti-x"></i>
+          </span>
+          <span className="small text-dark fw-medium">Absent</span>
+        </div>
+        <div className="d-flex align-items-center gap-2">
+          <span
+            className="bg-warning text-dark rounded-circle d-inline-flex align-items-center justify-content-center"
+            style={legendIconStyle}
+          >
+            <i className="ti ti-clock-x"></i>
+          </span>
+          <span className="small text-dark fw-medium">Late</span>
+        </div>
+        <div className="d-flex align-items-center gap-2">
+          <span
+            className="bg-dark text-white rounded-circle d-inline-flex align-items-center justify-content-center"
+            style={legendIconStyle}
+          >
+            <i className="ti ti-calendar-event"></i>
+          </span>
+          <span className="small text-dark fw-medium">Halfday</span>
+        </div>
+        <div className="d-flex align-items-center gap-2">
+          <span
+            className="bg-info text-white rounded-circle d-inline-flex align-items-center justify-content-center"
+            style={legendIconStyle}
+          >
+            <i className="ti ti-clock-up"></i>
+          </span>
+          <span className="small text-dark fw-medium">Holiday</span>
+        </div>
+      </Stack>
 
-      {/* Attendance Form & List Card */}
+      {/* Filter Card */}
       <div id="attendanceCardDiv">
-        <div className="card shadow-sm border-0 mb-4">
-          <div className="card-header d-flex align-items-center justify-content-between flex-wrap pb-0">
-            <h4 className="mb-3 text-dark fw-semibold">
-              {activeTab === 'student' ? 'Student Attendance Report' : activeTab === 'teacher' ? 'Teacher Attendance Report' : 'Staff / User Attendance Report'}
-            </h4>
-          </div>
-          <div className="card-body">
-            <form className="row g-3 align-items-end" onSubmit={handleShowReport}>
-              {/* Academic Year */}
-              <div className="col-12 col-sm-6 col-md-3 col-lg-2">
-                <div>
-                  <label className="form-label text-dark fw-semibold small mb-1">
-                    Academic Year <span className="text-danger">*</span>
-                  </label>
-                  <select
-                    className="form-select form-select-sm text-dark"
-                    name="academic_year"
-                    id="academic_year"
-                    required
-                    value={filters.academicYear}
-                    onChange={(e) => setFilters((prev) => ({ ...prev, academicYear: e.target.value }))}
-                    disabled={optionsLoading}
-                  >
-                    <option value="">Select</option>
-                    {options.academicYears.map((y) => (
-                      <option key={y.id} value={y.id}>
-                        {y.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Student specific fields */}
-              {activeTab === 'student' && (
-                <>
-                  {/* Shift */}
-                  <div className="col-12 col-sm-6 col-md-3 col-lg-2">
-                    <div>
-                      <label className="form-label text-dark fw-semibold small mb-1">
-                        Shift <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select form-select-sm text-dark"
-                        name="shift"
-                        id="shift"
-                        required
-                        value={filters.shift}
-                        onChange={handleShiftChange}
-                        disabled={optionsLoading}
-                      >
-                        <option value="">Select</option>
-                        {options.shifts.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.shift_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Class */}
-                  <div className="col-12 col-sm-6 col-md-3 col-lg-2">
-                    <div>
-                      <label className="form-label text-dark fw-semibold small mb-1">
-                        Class <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select form-select-sm text-dark"
-                        name="class"
-                        id="class"
-                        required
-                        value={filters.class}
-                        onChange={handleClassChange}
-                        disabled={optionsLoading || availableClasses.length === 0}
-                      >
-                        <option value="">Select</option>
-                        {availableClasses.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.class_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Section */}
-                  <div className="col-12 col-sm-6 col-md-3 col-lg-2">
-                    <div>
-                      <label className="form-label text-dark fw-semibold small mb-1">
-                        Section <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select form-select-sm text-dark"
-                        name="section"
-                        id="section"
-                        required
-                        value={filters.section}
-                        onChange={(e) => setFilters((prev) => ({ ...prev, section: e.target.value }))}
-                        disabled={optionsLoading || availableSections.length === 0}
-                      >
-                        <option value="">Select</option>
-                        {availableSections.map((sec) => (
-                          <option key={sec.id} value={sec.id}>
-                            {sec.section_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {/* Attendance Month */}
-              <div className="col-12 col-sm-6 col-md-3 col-lg-2">
-                <div>
-                  <label className="form-label text-dark fw-semibold small mb-1">
-                    Month <span className="text-danger">*</span>
-                  </label>
-                  <select
-                    className="form-select form-select-sm text-dark"
-                    name="month"
-                    id="month"
-                    required
-                    value={filters.monthYear || (availableMonths.length > 0 ? availableMonths[0].value : '')}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const item = availableMonths.find((m) => m.value === val);
-                      if (item) {
+        <Card className="shadow-sm mb-4">
+          <Card.Header className="bg-white">
+            <Card.Title as="h5" className="mb-0 fw-bold">
+              {activeTab === 'student'
+                ? 'Student Attendance Report'
+                : activeTab === 'teacher'
+                ? 'Teacher Attendance Report'
+                : 'Staff / User Attendance Report'}
+            </Card.Title>
+          </Card.Header>
+          <Card.Body>
+            <Form onSubmit={handleShowReport}>
+              <Row className="g-3 align-items-end">
+                {/* Academic Year */}
+                <Col xs={12} sm={6} md={3} lg={2}>
+                  <Form.Group controlId="academic_year">
+                    <Form.Label className="fw-semibold small mb-1">
+                      Academic Year <span className="text-danger">*</span>
+                    </Form.Label>
+                    <AppSelect
+                      inputId="academic_year"
+                      size="sm"
+                      options={academicYearOptions}
+                      value={selectedAcademicYearOption}
+                      onChange={(opt) =>
                         setFilters((prev) => ({
                           ...prev,
-                          monthYear: val,
-                          month: String(item.month),
-                          year: String(item.year),
-                        }));
+                          academicYear: opt ? opt.value : '',
+                        }))
                       }
-                    }}
-                    disabled={optionsLoading || availableMonths.length === 0}
-                  >
-                    {availableMonths.length === 0 ? (
-                      <option value="">No months</option>
-                    ) : (
-                      availableMonths.map((m) => (
-                        <option key={m.value} value={m.value}>
-                          {m.label}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
-              </div>
+                      placeholder="Select"
+                      isLoading={optionsLoading}
+                      isDisabled={optionsLoading}
+                      isClearable
+                    />
+                  </Form.Group>
+                </Col>
 
-              {/* Submit Button */}
-              <div className="col-12 col-sm-6 col-md-3 col-lg-2">
-                <button className="btn btn-outline-primary w-100" type="submit" disabled={loading}>
-                  {loading ? (
-                    <>
-                      <span className="spinner-border spinner-border-sm me-1"></span> Loading...
-                    </>
-                  ) : (
-                    'Show Report'
-                  )}
-                </button>
-              </div>
-            </form>
-
-            {/* Matrix Table */}
-            {reportResult && (
-              <div className="mt-4">
-                {/* Table Header Controls */}
-                <div className="row g-3 mb-3 align-items-center">
-                  <div className="col-12 col-sm-6">
-                    <div className="dataTables_length">
-                      <label className="d-inline-flex align-items-center small text-muted mb-0">
-                        Show
-                        <select
-                          className="form-select form-select-sm mx-2"
-                          style={{ width: '70px' }}
-                          value={pageSize}
-                          onChange={handlePageSizeChange}
-                        >
-                          <option value="10">10</option>
-                          <option value="25">25</option>
-                          <option value="50">50</option>
-                          <option value="100">100</option>
-                        </select>
-                        entries
-                      </label>
-                    </div>
-                  </div>
-                  <div className="col-12 col-sm-6 d-flex justify-content-sm-end">
-                    <div className="dataTables_filter w-100 w-sm-auto">
-                      <label className="d-inline-flex align-items-center small text-muted mb-0 w-100 justify-content-sm-end">
-                        Search:
-                        <input
-                          type="search"
-                          className="form-control form-control-sm ms-2"
-                          placeholder=""
-                          value={searchTerm}
-                          onChange={handleSearchChange}
+                {/* Student specific fields */}
+                {activeTab === 'student' && (
+                  <>
+                    {/* Shift */}
+                    <Col xs={12} sm={6} md={3} lg={2}>
+                      <Form.Group controlId="shift">
+                        <Form.Label className="fw-semibold small mb-1">
+                          Shift <span className="text-danger">*</span>
+                        </Form.Label>
+                        <AppSelect
+                          inputId="shift"
+                          size="sm"
+                          options={shiftOptions}
+                          value={selectedShiftOption}
+                          onChange={(opt) => handleShiftChange(opt ? opt.value : '')}
+                          placeholder="Select"
+                          isLoading={optionsLoading}
+                          isDisabled={optionsLoading}
+                          isClearable
                         />
-                      </label>
-                    </div>
-                  </div>
-                </div>
+                      </Form.Group>
+                    </Col>
 
-                {/* Table */}
-                <div
-                  className="custom-datatable-filter table-responsive"
-                  style={{
-                    overflowX: 'auto',
-                    WebkitOverflowScrolling: 'touch',
-                    minHeight: '220px',
-                  }}
-                >
-                  <table className="table datatable dataTable no-footer table-hover text-nowrap align-middle mb-0" style={{ width: '100%' }}>
-                    <thead className="thead-light">
-                      <tr>
-                        <th style={{ minWidth: '220px', whiteSpace: 'nowrap' }}>
-                          {activeTab === 'student' ? 'Student / Date' : activeTab === 'teacher' ? 'Teacher / Date' : 'Staff / Date'}
-                        </th>
-                        <th className="text-center" style={{ width: '60px', whiteSpace: 'nowrap' }}>%</th>
-                        <th className="text-center no-sort" style={{ width: '45px', whiteSpace: 'nowrap' }}>P</th>
-                        <th className="text-center no-sort" style={{ width: '45px', whiteSpace: 'nowrap' }}>L</th>
-                        <th className="text-center no-sort" style={{ width: '45px', whiteSpace: 'nowrap' }}>A</th>
-                        <th className="text-center no-sort" style={{ width: '45px', whiteSpace: 'nowrap' }}>H</th>
-                        <th className="text-center no-sort" style={{ width: '45px', whiteSpace: 'nowrap' }}>F</th>
-                        {reportResult.daysMeta.map((day) => (
-                          <th key={day.dayNumber} className="no-sort text-center px-1" style={{ minWidth: '34px', whiteSpace: 'nowrap' }}>
-                            <div className="text-center">
-                              <span className="day-num d-block small fw-bold">{day.dayString}</span>
-                              <span className="text-muted fs-11">{day.dayOfWeek}</span>
+                    {/* Class */}
+                    <Col xs={12} sm={6} md={3} lg={2}>
+                      <Form.Group controlId="class">
+                        <Form.Label className="fw-semibold small mb-1">
+                          Class <span className="text-danger">*</span>
+                        </Form.Label>
+                        <AppSelect
+                          inputId="class"
+                          size="sm"
+                          options={classOptions}
+                          value={selectedClassOption}
+                          onChange={(opt) => handleClassChange(opt ? opt.value : '')}
+                          placeholder="Select"
+                          isLoading={optionsLoading}
+                          isDisabled={optionsLoading || availableClasses.length === 0}
+                          isClearable
+                        />
+                      </Form.Group>
+                    </Col>
+
+                    {/* Section */}
+                    <Col xs={12} sm={6} md={3} lg={2}>
+                      <Form.Group controlId="section">
+                        <Form.Label className="fw-semibold small mb-1">
+                          Section <span className="text-danger">*</span>
+                        </Form.Label>
+                        <AppSelect
+                          inputId="section"
+                          size="sm"
+                          options={sectionOptions}
+                          value={selectedSectionOption}
+                          onChange={(opt) =>
+                            setFilters((prev) => ({
+                              ...prev,
+                              section: opt ? opt.value : '',
+                            }))
+                          }
+                          placeholder="Select"
+                          isLoading={optionsLoading}
+                          isDisabled={optionsLoading || availableSections.length === 0}
+                          isClearable
+                        />
+                      </Form.Group>
+                    </Col>
+                  </>
+                )}
+
+                {/* Attendance Month */}
+                <Col xs={12} sm={6} md={3} lg={2}>
+                  <Form.Group controlId="month">
+                    <Form.Label className="fw-semibold small mb-1">
+                      Month <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Select
+                      size="sm"
+                      name="month"
+                      required
+                      value={
+                        filters.monthYear ||
+                        (availableMonths.length > 0 ? availableMonths[0].value : '')
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const item = availableMonths.find((m) => m.value === val);
+                        if (item) {
+                          setFilters((prev) => ({
+                            ...prev,
+                            monthYear: val,
+                            month: String(item.month),
+                            year: String(item.year),
+                          }));
+                        }
+                      }}
+                      disabled={optionsLoading || availableMonths.length === 0}
+                    >
+                      {availableMonths.length === 0 ? (
+                        <option value="">No months</option>
+                      ) : (
+                        availableMonths.map((m) => (
+                          <option key={m.value} value={m.value}>
+                            {m.label}
+                          </option>
+                        ))
+                      )}
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+
+                {/* Submit Button */}
+                <Col xs={12} sm={6} md={3} lg={2}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    type="submit"
+                    className="w-100"
+                    disabled={loading}
+                  >
+                    {loading ? (
+                      <>
+                        <Spinner animation="border" size="sm" className="me-1" /> Loading...
+                      </>
+                    ) : (
+                      'Show Report'
+                    )}
+                  </Button>
+                </Col>
+              </Row>
+            </Form>
+          </Card.Body>
+        </Card>
+
+        {/* Matrix Table Card */}
+        {reportResult && (
+          <Card className="shadow-sm mb-4">
+            <Card.Header className="bg-white">
+              <Row className="align-items-center justify-content-between g-2">
+                <Col xs="auto">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Attendance Matrix
+                  </Card.Title>
+                </Col>
+                <Col xs={12} sm={6} md={4} lg={3}>
+                  <InputGroup size="sm">
+                    <InputGroup.Text className="bg-white">
+                      <i className="ti ti-search text-muted"></i>
+                    </InputGroup.Text>
+                    <Form.Control
+                      type="search"
+                      placeholder="Search..."
+                      value={searchTerm}
+                      onChange={handleSearchChange}
+                    />
+                  </InputGroup>
+                </Col>
+              </Row>
+            </Card.Header>
+
+            <Card.Body className="p-0">
+              <Table
+                striped
+                bordered
+                hover
+                responsive
+                className="align-middle text-nowrap mb-0"
+              >
+                <thead className="table-light">
+                  <tr>
+                    <th style={{ minWidth: '220px' }}>
+                      {activeTab === 'student'
+                        ? 'Student / Date'
+                        : activeTab === 'teacher'
+                        ? 'Teacher / Date'
+                        : 'Staff / Date'}
+                    </th>
+                    <th className="text-center" style={{ width: '60px' }}>
+                      %
+                    </th>
+                    <th className="text-center" style={{ width: '45px' }}>
+                      P
+                    </th>
+                    <th className="text-center" style={{ width: '45px' }}>
+                      L
+                    </th>
+                    <th className="text-center" style={{ width: '45px' }}>
+                      A
+                    </th>
+                    <th className="text-center" style={{ width: '45px' }}>
+                      H
+                    </th>
+                    <th className="text-center" style={{ width: '45px' }}>
+                      F
+                    </th>
+                    {reportResult.daysMeta.map((day) => (
+                      <th
+                        key={day.dayNumber}
+                        className="text-center px-1"
+                        style={{ minWidth: '34px' }}
+                      >
+                        <div className="text-center">
+                          <span className="d-block small fw-bold">{day.dayString}</span>
+                          <small className="text-muted" style={{ fontSize: '0.7rem' }}>
+                            {day.dayOfWeek}
+                          </small>
+                        </div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr>
+                      <td
+                        colSpan={7 + reportResult.daysMeta.length}
+                        className="text-center py-5 text-muted"
+                      >
+                        <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                        Loading attendance matrix...
+                      </td>
+                    </tr>
+                  ) : reportResult.entities.length === 0 ? (
+                    <tr>
+                      <td colSpan={7 + reportResult.daysMeta.length} className="text-center py-4">
+                        <NoData
+                          title="No Attendance Records Found"
+                          message="No records found for the selected criteria."
+                          imageHeight={100}
+                          py={2}
+                        />
+                      </td>
+                    </tr>
+                  ) : (
+                    reportResult.entities.map((item, idx) => (
+                      <tr key={item.id || idx}>
+                        <td>
+                          <div className="d-flex align-items-center gap-2">
+                            <Avatar
+                              src={item.picture}
+                              name={item.name}
+                              size={36}
+                              rounded={true}
+                            />
+                            <div>
+                              <div className="text-dark fw-semibold">{item.name}</div>
+                              {activeTab === 'student' && item.rollNumber && (
+                                <small className="text-muted">Roll: {item.rollNumber}</small>
+                              )}
                             </div>
-                          </th>
+                          </div>
+                        </td>
+                        <td className="text-center">
+                          <Badge
+                            bg={
+                              item.percentage >= 75
+                                ? 'success-subtle'
+                                : item.percentage >= 50
+                                ? 'warning-subtle'
+                                : 'danger-subtle'
+                            }
+                            text={
+                              item.percentage >= 75
+                                ? 'success'
+                                : item.percentage >= 50
+                                ? 'warning'
+                                : 'danger'
+                            }
+                          >
+                            {item.percentage}%
+                          </Badge>
+                        </td>
+                        <td className="text-center text-success fw-semibold">{item.p}</td>
+                        <td className="text-center text-warning fw-semibold">{item.l}</td>
+                        <td className="text-center text-danger fw-semibold">{item.a}</td>
+                        <td className="text-center text-dark fw-semibold">{item.h}</td>
+                        <td className="text-center text-info fw-semibold">{item.f}</td>
+                        {reportResult.daysMeta.map((day) => (
+                          <td key={day.dayNumber} className="text-center px-1">
+                            {renderAttendanceCell(item.days[day.dayNumber])}
+                          </td>
                         ))}
                       </tr>
-                    </thead>
-                    <tbody>
-                      {loading ? (
-                        <tr>
-                          <td colSpan={7 + reportResult.daysMeta.length} className="text-center py-5">
-                            <div className="spinner-border spinner-border-sm text-primary me-2"></div>
-                            Loading attendance matrix...
-                          </td>
-                        </tr>
-                      ) : reportResult.entities.length === 0 ? (
-                        <tr>
-                          <td colSpan={7 + reportResult.daysMeta.length} className="text-center py-4">
-                            <NoData
-                              title="No Attendance Records Found"
-                              message="No records found for the selected criteria."
-                              imageHeight={100}
-                              py={2}
-                            />
-                          </td>
-                        </tr>
-                      ) : (
-                        reportResult.entities.map((item, idx) => {
-                          const isOdd = idx % 2 === 0;
-                          return (
-                            <tr key={item.id || idx} className={isOdd ? 'odd' : 'even'}>
-                              <td style={{ whiteSpace: 'nowrap' }}>
-                                <div className="d-flex align-items-center">
-                                  <span className="avatar avatar-md me-2 flex-shrink-0">
-                                    <img
-                                      src={resolveImageUrl(item.picture, defaultAvatar)}
-                                      className="img-fluid rounded-circle"
-                                      alt={item.name}
-                                      onError={(e) => {
-                                        e.target.onerror = null;
-                                        e.target.src = defaultAvatar;
-                                      }}
-                                    />
-                                  </span>
-                                  <div>
-                                    <p className="text-dark fw-semibold mb-0">{item.name}</p>
-                                    {activeTab === 'student' && item.rollNumber && (
-                                      <span className="text-muted fs-12">Roll: {item.rollNumber}</span>
-                                    )}
-                                  </div>
-                                </div>
-                              </td>
-                              <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
-                                <span className={`badge ${item.percentage >= 75 ? 'badge-soft-success' : item.percentage >= 50 ? 'badge-soft-warning' : 'badge-soft-danger'}`}>
-                                  {item.percentage}%
-                                </span>
-                              </td>
-                              <td className="text-center text-success fw-semibold" style={{ whiteSpace: 'nowrap' }}>{item.p}</td>
-                              <td className="text-center text-warning fw-semibold" style={{ whiteSpace: 'nowrap' }}>{item.l}</td>
-                              <td className="text-center text-danger fw-semibold" style={{ whiteSpace: 'nowrap' }}>{item.a}</td>
-                              <td className="text-center text-dark fw-semibold" style={{ whiteSpace: 'nowrap' }}>{item.h}</td>
-                              <td className="text-center text-info fw-semibold" style={{ whiteSpace: 'nowrap' }}>{item.f}</td>
-                              {reportResult.daysMeta.map((day) => (
-                                <td key={day.dayNumber} className="text-center px-1" style={{ whiteSpace: 'nowrap' }}>
-                                  {renderAttendanceCell(item.days[day.dayNumber])}
-                                </td>
-                              ))}
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                    ))
+                  )}
+                </tbody>
+              </Table>
+            </Card.Body>
 
-                {/* Table Footer & Pagination */}
-                <div className="row g-3 mt-3 align-items-center">
-                  <div className="col-12 col-sm-6 text-center text-sm-start">
-                    <div className="dataTables_info text-muted small" role="status" aria-live="polite">
-                      Showing{' '}
-                      {totalRecords > 0 ? (currentPage - 1) * pageSize + 1 : 0} to{' '}
-                      {Math.min(currentPage * pageSize, totalRecords)} of {totalRecords} entries
-                    </div>
-                  </div>
-                  <div className="col-12 col-sm-6 d-flex justify-content-center justify-content-sm-end">
-                    <div className="dataTables_paginate paging_simple_numbers">
-                      <ul className="pagination pagination-sm mb-0 flex-wrap justify-content-center">
-                        <li className={`paginate_button page-item previous ${currentPage === 1 ? 'disabled' : ''}`}>
-                          <button
-                            className="page-link"
-                            onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
-                            disabled={currentPage === 1}
-                          >
-                            Previous
-                          </button>
-                        </li>
-                        {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                          <li
-                            key={page}
-                            className={`paginate_button page-item ${currentPage === page ? 'active' : ''}`}
-                          >
-                            <button className="page-link" onClick={() => handlePageChange(page)}>
-                              {page}
-                            </button>
-                          </li>
-                        ))}
-                        <li className={`paginate_button page-item next ${currentPage === totalPages || totalPages === 0 ? 'disabled' : ''}`}>
-                          <button
-                            className="page-link"
-                            onClick={() => handlePageChange(Math.min(totalPages, currentPage + 1))}
-                            disabled={currentPage === totalPages || totalPages === 0}
-                          >
-                            Next
-                          </button>
-                        </li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+            <TablePaginationFooter
+              page={currentPage}
+              limit={pageSize}
+              total={totalRecords}
+              totalPages={totalPages}
+              onPageChange={handlePageChange}
+              onLimitChange={handlePageSizeChange}
+              pageSizeOptions={[10, 25, 50, 100]}
+              itemLabel="entries"
+              loading={loading}
+            />
+          </Card>
+        )}
       </div>
     </div>
   );

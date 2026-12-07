@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Badge, Button, Card, Col, Row, Spinner } from 'react-bootstrap';
 import { fetchChildTimetableApi } from '../../api/parentChild.api';
 import { openTimetablePdfInTab } from '../../pdf/academicAndNoticePdf';
 import Avatar from '../../components/common/Avatar';
@@ -107,53 +108,57 @@ const ParentTimetable = () => {
   const displayDays = days;
 
   return (
-    <div className="content content-two">
-      {/* Student Profile Card (Clean Light Theme) */}
-      <div className="card border shadow-sm rounded-3 mb-4 bg-white">
-        <div className="card-body p-3 p-md-4">
-          <div className="d-md-flex align-items-center justify-content-between">
+    <div className="content">
+      {/* Student Profile Card */}
+      <Card className="shadow-sm mb-4">
+        <Card.Body className="p-3 p-md-4">
+          <div className="d-md-flex align-items-center justify-content-between gap-3">
             <div className="d-flex align-items-center mb-3 mb-md-0">
               <Avatar
                 src={photo}
                 name={fullName}
                 size={60}
                 rounded={true}
-                className="rounded-circle border border-2 border-primary border-opacity-25 flex-shrink-0 me-3 shadow-2xs"
+                className="rounded-circle border border-2 border-primary border-opacity-25 flex-shrink-0 me-3"
               />
               <div>
                 <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                  <h4 className="fw-bold text-dark mb-0 fs-18">{fullName}</h4>
-                  <span className="badge bg-primary-subtle text-primary border border-primary-subtle fs-12 fw-semibold px-2 py-1">
-                    <i className="fa-solid fa-id-badge me-1"></i>Adm: {admNo}
-                  </span>
+                  <h5 className="fw-bold text-dark mb-0">{fullName}</h5>
+                  <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle">
+                    <i className="ti ti-id-badge me-1"></i>Adm: {admNo}
+                  </Badge>
                 </div>
-                <div className="d-flex align-items-center flex-wrap gap-3 fs-13 text-muted">
-                  <span className="d-flex align-items-center">
-                    <i className="fa-solid fa-graduation-cap me-1 text-primary"></i>
+                <div className="d-flex align-items-center flex-wrap gap-3 small text-muted">
+                  <span className="d-inline-flex align-items-center">
+                    <i className="ti ti-school me-1 text-primary"></i>
                     Class:{' '}
                     <strong className="text-dark ms-1">
                       {className} {sectionName !== '-' ? `(${sectionName})` : ''}
                     </strong>
                   </span>
-                  <span className="text-muted opacity-50">•</span>
-                  <span className="d-flex align-items-center">
-                    <i className="fa-solid fa-list-ol me-1 text-info"></i>
+                  <span className="text-muted opacity-50">&bull;</span>
+                  <span className="d-inline-flex align-items-center">
+                    <i className="ti ti-list-numbers me-1 text-info"></i>
                     Roll No: <strong className="text-dark ms-1">{rollNumber}</strong>
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="d-flex gap-2">
-              <button
+            <div className="d-flex gap-2 flex-wrap">
+              <Button
                 type="button"
-                className="btn btn-outline-primary btn-sm fw-semibold shadow-2xs d-flex align-items-center px-3"
+                variant="outline-primary"
+                size="sm"
+                className="fw-semibold d-inline-flex align-items-center"
                 disabled={routines.length === 0}
                 onClick={async () => {
                   try {
                     await openTimetablePdfInTab({
                       title: 'Class Weekly Timetable',
-                      subtitle: `${activeChild?.class_name || ''}${activeChild?.section_name ? ` (${activeChild.section_name})` : ''}`,
+                      subtitle: `${activeChild?.class_name || ''}${
+                        activeChild?.section_name ? ` (${activeChild.section_name})` : ''
+                      }`,
                       routines,
                     });
                   } catch (err) {
@@ -162,39 +167,41 @@ const ParentTimetable = () => {
                   }
                 }}
               >
-                <i className="fa-solid fa-file-pdf me-1"></i> Timetable PDF
-              </button>
+                <i className="ti ti-file-type-pdf me-1"></i> Timetable PDF
+              </Button>
               <Link
                 to="/parent/dashboard"
-                className="btn btn-outline-secondary btn-sm fw-semibold shadow-2xs d-flex align-items-center px-3"
+                className="btn btn-outline-secondary btn-sm fw-semibold d-inline-flex align-items-center"
               >
-                <i className="fa-solid fa-arrow-left me-1"></i> Back to Dashboard
+                <i className="ti ti-arrow-left me-1"></i> Back to Dashboard
               </Link>
             </div>
           </div>
-        </div>
-      </div>
-      {/* /Student Profile Card */}
+        </Card.Body>
+      </Card>
 
       {/* Routine Schedule Card */}
-      <div className="card border-0 shadow-sm rounded-3 mb-4">
-        <div className="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <h5 className="fw-bold text-dark mb-0 fs-16 d-flex align-items-center">
-            <i className="ti ti-calendar-time me-2 text-primary fs-20"></i>
+      <Card className="shadow-sm mb-4">
+        <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <Card.Title as="h5" className="fw-bold text-dark mb-0 d-flex align-items-center">
+            <i className="ti ti-calendar-time me-2 text-primary fs-5"></i>
             Weekly Class Routine ({routines.length} Periods Scheduled)
-          </h5>
+          </Card.Title>
 
           {/* Day Selector Pills */}
           <div className="d-flex align-items-center flex-wrap gap-1">
-            <button
+            <Button
               type="button"
-              className={`btn btn-sm rounded-pill px-3 ${
-                selectedDay === 'all' ? 'btn-primary shadow-sm' : 'btn-outline-secondary'
-              }`}
+              size="sm"
+              variant={selectedDay === 'all' ? 'primary' : 'outline-secondary'}
+              className="rounded-pill px-3"
               onClick={() => setSelectedDay('all')}
             >
-              All Days <span className="badge bg-white text-dark ms-1">{routines.length}</span>
-            </button>
+              All Days{' '}
+              <Badge bg="light" text="dark" className="ms-1">
+                {routines.length}
+              </Badge>
+            </Button>
             {displayDays.map((d) => {
               const dayLabel = d.day_name;
               const count = routinesByDay[String(d.id)]?.length || 0;
@@ -203,57 +210,51 @@ const ParentTimetable = () => {
               const isSelected = String(selectedDay) === String(d.id);
 
               return (
-                <button
+                <Button
                   key={d.id}
                   type="button"
-                  className={`btn btn-sm rounded-pill px-3 ${
-                    isSelected
-                      ? 'btn-primary shadow-sm'
-                      : count > 0
-                      ? 'btn-outline-primary'
-                      : 'btn-outline-secondary'
-                  }`}
+                  size="sm"
+                  variant={isSelected ? 'primary' : count > 0 ? 'outline-primary' : 'outline-secondary'}
+                  className="rounded-pill px-3"
                   onClick={() => setSelectedDay(d.id)}
                 >
                   {dayLabel}
-                  <span
-                    className={`badge ms-1 ${
-                      isSelected
-                        ? 'bg-white text-primary'
-                        : count > 0
-                        ? 'bg-primary text-white'
-                        : 'bg-light text-muted border'
-                    }`}
+                  <Badge
+                    bg={isSelected ? 'light' : count > 0 ? 'primary' : 'light'}
+                    text={isSelected ? 'primary' : count > 0 ? 'white' : 'muted'}
+                    className={`ms-1 ${!isSelected && count === 0 ? 'border' : ''}`}
                   >
                     {count}
-                  </span>
+                  </Badge>
                   {isToday && (
-                    <span className="badge bg-warning text-dark ms-1" style={{ fontSize: '10px' }}>
+                    <Badge bg="warning" text="dark" className="ms-1">
                       Today
-                    </span>
+                    </Badge>
                   )}
-                </button>
+                </Button>
               );
             })}
           </div>
-        </div>
+        </Card.Header>
 
-        <div className="card-body p-4">
+        <Card.Body className="p-4">
           {loading ? (
-            <div className="text-center py-5">
-              <div className="spinner-border text-primary me-2" role="status"></div>
-              <span className="text-muted fw-semibold">Loading class routine...</span>
+            <div className="text-center py-5 text-muted">
+              <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+              <span className="fw-semibold">Loading class routine...</span>
             </div>
           ) : routines.length === 0 || displayDays.length === 0 ? (
             <NoData
               title="No Routine Scheduled Yet"
-              message={`The school has not published the class routine for Class ${className} ${sectionName !== '-' ? `(${sectionName})` : ''} yet.`}
+              message={`The school has not published the class routine for Class ${className} ${
+                sectionName !== '-' ? `(${sectionName})` : ''
+              } yet.`}
               imageHeight={120}
               py={4}
             />
           ) : selectedDay === 'all' ? (
             /* All Days Grid View */
-            <div className="row g-4">
+            <Row className="g-4">
               {displayDays.map((d) => {
                 const dayLabel = d.day_name;
                 const dayPeriods = routinesByDay[String(d.id)] || [];
@@ -261,59 +262,54 @@ const ParentTimetable = () => {
                   dayLabel && String(dayLabel).trim().toLowerCase() === todayDayName.toLowerCase();
 
                 return (
-                  <div key={d.id} className="col-lg-6 col-xl-4">
-                    <div
-                      className={`card h-100 border shadow-2xs ${
-                        isToday ? 'border-primary border-2' : ''
-                      }`}
-                      style={{ borderRadius: '12px' }}
-                    >
-                      <div
-                        className={`card-header py-3 px-3 border-bottom d-flex align-items-center justify-content-between ${
+                  <Col key={d.id} lg={6} xl={4}>
+                    <Card className={`h-100 shadow-sm ${isToday ? 'border-primary border-2' : ''}`}>
+                      <Card.Header
+                        className={`py-3 px-3 d-flex align-items-center justify-content-between ${
                           isToday ? 'bg-primary text-white' : 'bg-light text-dark'
                         }`}
                       >
-                        <h6 className={`fw-bold mb-0 fs-14 ${isToday ? 'text-white' : 'text-dark'}`}>
-                          <i className="ti ti-calendar-event me-2"></i>{dayLabel}
+                        <h6 className={`fw-bold mb-0 ${isToday ? 'text-white' : 'text-dark'}`}>
+                          <i className="ti ti-calendar-event me-2"></i>
+                          {dayLabel}
                         </h6>
                         <div className="d-flex align-items-center gap-1">
-                          <span
-                            className={`badge ${
-                              isToday ? 'bg-white text-primary' : 'bg-secondary-subtle text-secondary'
-                            }`}
+                          <Badge
+                            bg={isToday ? 'light' : 'secondary-subtle'}
+                            text={isToday ? 'primary' : 'secondary-emphasis'}
                           >
                             {dayPeriods.length} Period{dayPeriods.length !== 1 ? 's' : ''}
-                          </span>
+                          </Badge>
                           {isToday && (
-                            <span className="badge bg-warning text-dark fw-bold">Today</span>
+                            <Badge bg="warning" text="dark">
+                              Today
+                            </Badge>
                           )}
                         </div>
-                      </div>
+                      </Card.Header>
 
-                      <div className="card-body p-3">
+                      <Card.Body className="p-3">
                         {dayPeriods.length > 0 ? (
                           <div className="d-flex flex-column gap-2">
                             {dayPeriods.map((p, idx) => (
                               <div
                                 key={p.id || idx}
-                                className="p-3 rounded border bg-white shadow-2xs position-relative"
-                                style={{
-                                  borderLeft: '4px solid #0d6efd',
-                                }}
+                                className="p-3 rounded border bg-white"
+                                style={{ borderLeft: '4px solid #0d6efd' }}
                               >
-                                <div className="d-flex align-items-center justify-content-between mb-1">
-                                  <span className="badge bg-primary-subtle text-primary fw-semibold fs-11">
+                                <div className="d-flex align-items-center justify-content-between mb-1 gap-2 flex-wrap">
+                                  <Badge bg="primary-subtle" text="primary-emphasis">
                                     <i className="ti ti-clock me-1"></i>
                                     {p.start_time && p.end_time
                                       ? `${formatTime(p.start_time)} - ${formatTime(p.end_time)}`
                                       : p.period_name || `Period ${idx + 1}`}
-                                  </span>
-                                  <span className="badge bg-light text-muted border fs-11">
+                                  </Badge>
+                                  <Badge bg="light" text="muted" className="border fw-normal">
                                     {p.period_name || `Period ${idx + 1}`}
-                                  </span>
+                                  </Badge>
                                 </div>
 
-                                <h6 className="fw-bold text-dark mb-2 fs-14">
+                                <h6 className="fw-bold text-dark mb-2">
                                   {p.subject_name || '-'}
                                 </h6>
 
@@ -325,24 +321,28 @@ const ParentTimetable = () => {
                                     rounded={true}
                                     className="me-2 flex-shrink-0"
                                   />
-                                  <span className="fs-12 text-muted text-truncate">
+                                  <small className="text-muted text-truncate">
                                     {p.teacher_name || 'Teacher Not Assigned'}
-                                  </span>
+                                  </small>
                                 </div>
                               </div>
                             ))}
                           </div>
                         ) : (
                           <div className="py-2">
-                            <NoData message={`No periods scheduled for ${dayLabel}.`} imageHeight={60} py={1} />
+                            <NoData
+                              message={`No periods scheduled for ${dayLabel}.`}
+                              imageHeight={60}
+                              py={1}
+                            />
                           </div>
                         )}
-                      </div>
-                    </div>
-                  </div>
+                      </Card.Body>
+                    </Card>
+                  </Col>
                 );
               })}
-            </div>
+            </Row>
           ) : (
             /* Single Selected Day Detailed View */
             <div>
@@ -356,84 +356,91 @@ const ParentTimetable = () => {
                 return (
                   <div>
                     <div className="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom flex-wrap gap-2">
-                      <h6 className="fw-bold text-dark fs-16 mb-0">
+                      <h5 className="fw-bold text-dark mb-0">
                         {dayLabel} Schedule
                         {isToday && (
-                          <span className="badge bg-primary ms-2 fs-12">Today</span>
+                          <Badge bg="primary" className="ms-2">
+                            Today
+                          </Badge>
                         )}
-                      </h6>
+                      </h5>
                       <div className="d-flex align-items-center gap-2">
-                        <span className="badge bg-primary-subtle text-primary fs-13 px-2 py-1">
+                        <Badge bg="primary-subtle" text="primary-emphasis" className="px-2 py-1">
                           {dayPeriods.length} Period{dayPeriods.length !== 1 ? 's' : ''}
-                        </span>
-                        <button
+                        </Badge>
+                        <Button
                           type="button"
-                          className="btn btn-sm btn-outline-secondary"
+                          size="sm"
+                          variant="outline-secondary"
                           onClick={() => setSelectedDay('all')}
                         >
                           <i className="ti ti-grid-dots me-1"></i>View All Days
-                        </button>
+                        </Button>
                       </div>
                     </div>
 
                     {dayPeriods.length > 0 ? (
-                      <div className="row g-3">
+                      <Row className="g-3">
                         {dayPeriods.map((p, idx) => (
-                          <div key={p.id || idx} className="col-md-6 col-xl-4">
-                            <div
-                              className="card border shadow-sm p-3 h-100 bg-white"
-                              style={{
-                                borderRadius: '12px',
-                                borderLeft: '4px solid #0d6efd',
-                              }}
+                          <Col key={p.id || idx} md={6} xl={4}>
+                            <Card
+                              className="shadow-sm h-100"
+                              style={{ borderLeft: '4px solid #0d6efd' }}
                             >
-                              <div className="d-flex align-items-center justify-content-between mb-2">
-                                <span className="badge bg-primary-subtle text-primary fw-semibold fs-12 px-2 py-1">
-                                  <i className="ti ti-clock me-1"></i>
-                                  {p.start_time && p.end_time
-                                    ? `${formatTime(p.start_time)} - ${formatTime(p.end_time)}`
-                                    : p.period_name || `Period ${idx + 1}`}
-                                </span>
-                                <span className="badge bg-light text-secondary border fs-11">
-                                  {p.period_name || `Period ${idx + 1}`}
-                                </span>
-                              </div>
-
-                              <h5 className="fw-bold text-dark mb-3 fs-15">
-                                {p.subject_name || '-'}
-                              </h5>
-
-                              <div className="d-flex align-items-center mt-auto pt-2 border-top">
-                                <Avatar
-                                  src={p.teacher_picture}
-                                  name={p.teacher_name}
-                                  size={30}
-                                  rounded={true}
-                                  className="me-2 flex-shrink-0"
-                                />
-                                <div>
-                                  <small className="text-muted d-block fs-11">Teacher</small>
-                                  <span className="fw-semibold text-dark fs-12">
-                                    {p.teacher_name || 'Teacher Not Assigned'}
-                                  </span>
+                              <Card.Body className="p-3 d-flex flex-column">
+                                <div className="d-flex align-items-center justify-content-between mb-2 gap-2 flex-wrap">
+                                  <Badge bg="primary-subtle" text="primary-emphasis" className="px-2 py-1">
+                                    <i className="ti ti-clock me-1"></i>
+                                    {p.start_time && p.end_time
+                                      ? `${formatTime(p.start_time)} - ${formatTime(p.end_time)}`
+                                      : p.period_name || `Period ${idx + 1}`}
+                                  </Badge>
+                                  <Badge bg="light" text="secondary" className="border fw-normal">
+                                    {p.period_name || `Period ${idx + 1}`}
+                                  </Badge>
                                 </div>
-                              </div>
-                            </div>
-                          </div>
+
+                                <h6 className="fw-bold text-dark mb-3">
+                                  {p.subject_name || '-'}
+                                </h6>
+
+                                <div className="d-flex align-items-center mt-auto pt-2 border-top">
+                                  <Avatar
+                                    src={p.teacher_picture}
+                                    name={p.teacher_name}
+                                    size={30}
+                                    rounded={true}
+                                    className="me-2 flex-shrink-0"
+                                  />
+                                  <div>
+                                    <small className="text-muted d-block">Teacher</small>
+                                    <span className="fw-semibold text-dark small">
+                                      {p.teacher_name || 'Teacher Not Assigned'}
+                                    </span>
+                                  </div>
+                                </div>
+                              </Card.Body>
+                            </Card>
+                          </Col>
                         ))}
-                      </div>
+                      </Row>
                     ) : (
                       <div className="text-center py-5 text-muted">
-                        <i className="ti ti-coffee fs-36 d-block mb-2 opacity-50"></i>
-                        <p className="fs-14 text-muted mb-3 fw-semibold">No periods scheduled on {dayLabel}.</p>
+                        <i className="ti ti-coffee fs-1 d-block mb-2 opacity-50"></i>
+                        <p className="text-muted mb-3 fw-semibold">
+                          No periods scheduled on {dayLabel}.
+                        </p>
                         {routines.length > 0 && (
-                          <button
+                          <Button
                             type="button"
-                            className="btn btn-sm btn-primary rounded-pill px-3"
+                            size="sm"
+                            variant="primary"
+                            className="rounded-pill px-3"
                             onClick={() => setSelectedDay('all')}
                           >
-                            <i className="ti ti-calendar me-1"></i>View Weekly Routine ({routines.length} Periods)
-                          </button>
+                            <i className="ti ti-calendar me-1"></i>View Weekly Routine (
+                            {routines.length} Periods)
+                          </Button>
                         )}
                       </div>
                     )}
@@ -442,8 +449,8 @@ const ParentTimetable = () => {
               })()}
             </div>
           )}
-        </div>
-      </div>
+        </Card.Body>
+      </Card>
     </div>
   );
 };

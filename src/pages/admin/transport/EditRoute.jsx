@@ -1,7 +1,16 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import MultiSelect from '../../../components/common/MultiSelect';
+import {
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  Row,
+  Spinner,
+} from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   fetchRouteByIdApi,
   createRouteApi,
@@ -113,7 +122,9 @@ const EditRoute = () => {
     } else if (name === 'bus') {
       const selectedBus = buses.find((b) => String(b.id) === String(value));
       if (selectedBus && isAssignedToAnotherRoute(selectedBus)) {
-        const busLabel = `${selectedBus.name || 'Bus'}${selectedBus.number_plate ? ` (${selectedBus.number_plate})` : ''}`;
+        const busLabel = `${selectedBus.name || 'Bus'}${
+          selectedBus.number_plate ? ` (${selectedBus.number_plate})` : ''
+        }`;
         setErrors((prev) => ({
           ...prev,
           bus: `${busLabel} is already assigned to route "${selectedBus.assigned_route}". A bus cannot be assigned to multiple routes.`,
@@ -124,7 +135,10 @@ const EditRoute = () => {
     } else if (name === 'driver') {
       const selectedDriver = drivers.find((d) => String(d.id) === String(value));
       if (selectedDriver && isAssignedToAnotherRoute(selectedDriver)) {
-        const drvName = (selectedDriver.driver_name || `${selectedDriver.first_name || ''} ${selectedDriver.last_name || ''}`).trim();
+        const drvName = (
+          selectedDriver.driver_name ||
+          `${selectedDriver.first_name || ''} ${selectedDriver.last_name || ''}`
+        ).trim();
         setErrors((prev) => ({
           ...prev,
           driver: `Driver "${drvName}" is already assigned to route "${selectedDriver.assigned_route}". A driver cannot be assigned to multiple routes.`,
@@ -156,6 +170,20 @@ const EditRoute = () => {
     );
   }, [helpersList, isEditing, formData.helper]);
 
+  const busOptions = useMemo(() => {
+    return filteredBuses.map((b) => ({
+      value: String(b.id),
+      label: `${b.name}${b.number_plate ? ` (${b.number_plate})` : ''}`,
+    }));
+  }, [filteredBuses]);
+
+  const driverOptions = useMemo(() => {
+    return filteredDrivers.map((d) => ({
+      value: String(d.id),
+      label: (d.driver_name || `${d.first_name || ''} ${d.last_name || ''}`).trim(),
+    }));
+  }, [filteredDrivers]);
+
   const helperOptions = useMemo(() => {
     return filteredHelpers.map((h) => ({
       value: String(h.id),
@@ -173,7 +201,10 @@ const EditRoute = () => {
       .find((h) => h && isAssignedToAnotherRoute(h));
 
     if (conflictHelper) {
-      const hName = (conflictHelper.helper_name || `${conflictHelper.first_name || ''} ${conflictHelper.last_name || ''}`).trim();
+      const hName = (
+        conflictHelper.helper_name ||
+        `${conflictHelper.first_name || ''} ${conflictHelper.last_name || ''}`
+      ).trim();
       setErrors((prev) => ({
         ...prev,
         helper: `Helper "${hName}" is already assigned to route "${conflictHelper.assigned_route}". A helper cannot be assigned to multiple routes.`,
@@ -201,7 +232,9 @@ const EditRoute = () => {
     } else {
       const selectedBus = buses.find((b) => String(b.id) === String(formData.bus));
       if (selectedBus && isAssignedToAnotherRoute(selectedBus)) {
-        const busLabel = `${selectedBus.name || 'Bus'}${selectedBus.number_plate ? ` (${selectedBus.number_plate})` : ''}`;
+        const busLabel = `${selectedBus.name || 'Bus'}${
+          selectedBus.number_plate ? ` (${selectedBus.number_plate})` : ''
+        }`;
         nextErrors.bus = `${busLabel} is already assigned to route "${selectedBus.assigned_route}". A bus cannot be assigned to multiple routes.`;
       }
     }
@@ -211,12 +244,17 @@ const EditRoute = () => {
     } else {
       const selectedDriver = drivers.find((d) => String(d.id) === String(formData.driver));
       if (selectedDriver && isAssignedToAnotherRoute(selectedDriver)) {
-        const drvName = (selectedDriver.driver_name || `${selectedDriver.first_name || ''} ${selectedDriver.last_name || ''}`).trim();
+        const drvName = (
+          selectedDriver.driver_name ||
+          `${selectedDriver.first_name || ''} ${selectedDriver.last_name || ''}`
+        ).trim();
         nextErrors.driver = `Driver "${drvName}" is already assigned to route "${selectedDriver.assigned_route}". A driver cannot be assigned to multiple routes.`;
       }
     }
 
-    const selectedHelperIds = Array.isArray(formData.helper) ? formData.helper.filter(Boolean) : [];
+    const selectedHelperIds = Array.isArray(formData.helper)
+      ? formData.helper.filter(Boolean)
+      : [];
     if (selectedHelperIds.length === 0) {
       nextErrors.helper = 'Please select at least one Helper.';
     } else {
@@ -224,13 +262,17 @@ const EditRoute = () => {
         .map((val) => helpersList.find((h) => String(h.id) === String(val)))
         .find((h) => h && isAssignedToAnotherRoute(h));
       if (conflictHelper) {
-        const hName = (conflictHelper.helper_name || `${conflictHelper.first_name || ''} ${conflictHelper.last_name || ''}`).trim();
+        const hName = (
+          conflictHelper.helper_name ||
+          `${conflictHelper.first_name || ''} ${conflictHelper.last_name || ''}`
+        ).trim();
         nextErrors.helper = `Helper "${hName}" is already assigned to route "${conflictHelper.assigned_route}". A helper cannot be assigned to multiple routes.`;
       }
     }
 
     setErrors(nextErrors);
-    const firstErr = nextErrors.transport_route || nextErrors.bus || nextErrors.driver || nextErrors.helper;
+    const firstErr =
+      nextErrors.transport_route || nextErrors.bus || nextErrors.driver || nextErrors.helper;
     if (firstErr) {
       toast.warning(firstErr);
       return;
@@ -278,204 +320,201 @@ const EditRoute = () => {
   };
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1">{isEditing ? 'Edit Route' : 'Add Route'}</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/transport/route">Route List</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                {isEditing ? 'Edit Route' : 'Add Route'}
-              </li>
-            </ol>
-          </nav>
-        </div>
-      </div>
-      {/* /Page Header */}
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">{isEditing ? 'Edit Route' : 'Add Route'}</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/transport/route' }}>
+              Route List
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>{isEditing ? 'Edit Route' : 'Add Route'}</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+      </Row>
 
-      <div className="row">
-        <div className="col-md-12">
-          <form onSubmit={handleSubmit}>
-            {/* Route Information Card */}
-            <div className="card">
-              <div className="card-header bg-light">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark">{isEditing ? 'Edit Route' : 'Add Route'}</h4>
-                </div>
+      <Form onSubmit={handleSubmit}>
+        <Card className="shadow-sm">
+          <Card.Header className="bg-white py-3">
+            <Card.Title as="h5" className="mb-0 fw-bold">
+              {isEditing ? 'Edit Route' : 'Add Route'}
+            </Card.Title>
+          </Card.Header>
+
+          <Card.Body>
+            {loading ? (
+              <div className="text-center py-5 text-muted">
+                <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+                Loading route details...
               </div>
-              <div className="card-body pb-1">
-                {loading ? (
-                  <div className="text-center py-5">
-                    <div className="spinner-border text-primary me-2" role="status"></div>
-                    <span className="text-muted">Loading route details...</span>
-                  </div>
-                ) : (
-                  <div className="row row-cols-md-6">
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Transport Route <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className={`form-control ${errors.transport_route ? 'is-invalid' : ''}`}
-                          name="transport_route"
-                          id="transport_route"
-                          value={formData.transport_route}
-                          onChange={handleChange}
-                          placeholder="e.g. MADANPUR-SIMURALI (MAIN)"
-                        />
-                        {errors.transport_route && (
-                          <div className="invalid-feedback d-block">{errors.transport_route}</div>
-                        )}
-                      </div>
-                    </div>
+            ) : (
+              <Row className="g-3">
+                <Col md={4}>
+                  <Form.Group controlId="transport_route">
+                    <Form.Label className="fw-semibold">
+                      Transport Route <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      name="transport_route"
+                      value={formData.transport_route}
+                      onChange={handleChange}
+                      placeholder="e.g. MADANPUR-SIMURALI (MAIN)"
+                      isInvalid={Boolean(errors.transport_route)}
+                      disabled={submitting}
+                    />
+                    {errors.transport_route && (
+                      <Form.Control.Feedback type="invalid">
+                        {errors.transport_route}
+                      </Form.Control.Feedback>
+                    )}
+                  </Form.Group>
+                </Col>
 
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Bus <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className={`form-select ${errors.bus ? 'is-invalid' : ''}`}
-                          name="bus"
-                          id="bus"
-                          value={formData.bus}
-                          onChange={handleChange}
-                        >
-                          <option value="">-- Select Bus --</option>
-                          {filteredBuses.map((b) => (
-                            <option key={b.id} value={b.id}>
-                              {b.name}{b.number_plate ? ` (${b.number_plate})` : ''}
-                            </option>
-                          ))}
-                        </select>
-                        {errors.bus && (
-                          <div className="invalid-feedback d-block">{errors.bus}</div>
-                        )}
-                      </div>
-                    </div>
+                <Col md={4}>
+                  <Form.Group controlId="bus">
+                    <Form.Label className="fw-semibold">
+                      Bus <span className="text-danger">*</span>
+                    </Form.Label>
+                    <AppSelect
+                      id="bus"
+                      options={busOptions}
+                      value={
+                        busOptions.find((opt) => String(opt.value) === String(formData.bus)) || null
+                      }
+                      onChange={(selected) =>
+                        handleChange({
+                          target: { name: 'bus', value: selected ? String(selected.value) : '' },
+                        })
+                      }
+                      placeholder="-- Select Bus --"
+                      isDisabled={loading || submitting}
+                      isInvalid={Boolean(errors.bus)}
+                      isClearable
+                    />
+                    {errors.bus && <div className="invalid-feedback d-block">{errors.bus}</div>}
+                  </Form.Group>
+                </Col>
 
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Driver <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className={`form-select ${errors.driver ? 'is-invalid' : ''}`}
-                          name="driver"
-                          id="driver"
-                          value={formData.driver}
-                          onChange={handleChange}
-                        >
-                          <option value="">-- Select Driver --</option>
-                          {filteredDrivers.map((d) => (
-                            <option key={d.id} value={d.id}>
-                              {d.driver_name || `${d.first_name || ''} ${d.last_name || ''}`.trim()}
-                            </option>
-                          ))}
-                        </select>
-                        {errors.driver && (
-                          <div className="invalid-feedback d-block">{errors.driver}</div>
-                        )}
-                      </div>
-                    </div>
+                <Col md={4}>
+                  <Form.Group controlId="driver">
+                    <Form.Label className="fw-semibold">
+                      Driver <span className="text-danger">*</span>
+                    </Form.Label>
+                    <AppSelect
+                      id="driver"
+                      options={driverOptions}
+                      value={
+                        driverOptions.find(
+                          (opt) => String(opt.value) === String(formData.driver)
+                        ) || null
+                      }
+                      onChange={(selected) =>
+                        handleChange({
+                          target: {
+                            name: 'driver',
+                            value: selected ? String(selected.value) : '',
+                          },
+                        })
+                      }
+                      placeholder="-- Select Driver --"
+                      isDisabled={loading || submitting}
+                      isInvalid={Boolean(errors.driver)}
+                      isClearable
+                    />
+                    {errors.driver && (
+                      <div className="invalid-feedback d-block">{errors.driver}</div>
+                    )}
+                  </Form.Group>
+                </Col>
 
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label" htmlFor="route-helpers">
-                          Helpers <span className="text-danger">*</span>
-                        </label>
-                        <MultiSelect
-                          id="route-helpers"
-                          options={helperOptions}
-                          value={formData.helper}
-                          onChange={handleHelpersChange}
-                          placeholder="-- Select Helpers --"
-                          searchPlaceholder="Search helpers by name or phone..."
-                          disabled={loading || submitting}
-                          isClearable={true}
-                          showSelectAll={true}
-                          maxDisplay={2}
-                        />
-                        {errors.helper ? (
-                          <div className="invalid-feedback d-block">{errors.helper}</div>
-                        ) : (
-                          <div className="form-text text-muted small mt-1">
-                            Select one or multiple helpers assigned to this route.
-                          </div>
-                        )}
-                      </div>
-                    </div>
+                <Col md={4}>
+                  <Form.Group controlId="route-helpers">
+                    <Form.Label className="fw-semibold">
+                      Helpers <span className="text-danger">*</span>
+                    </Form.Label>
+                    <AppSelect
+                      id="route-helpers"
+                      isMulti
+                      options={helperOptions}
+                      value={helperOptions.filter((opt) =>
+                        (formData.helper || []).map(String).includes(String(opt.value))
+                      )}
+                      onChange={(selected) =>
+                        handleHelpersChange((selected || []).map((opt) => String(opt.value)))
+                      }
+                      placeholder="-- Select Helpers --"
+                      isDisabled={loading || submitting}
+                      isInvalid={Boolean(errors.helper)}
+                      isClearable
+                    />
+                    {errors.helper ? (
+                      <div className="invalid-feedback d-block">{errors.helper}</div>
+                    ) : (
+                      <Form.Text className="text-muted d-block mt-1">
+                        Select one or multiple helpers assigned to this route.
+                      </Form.Text>
+                    )}
+                  </Form.Group>
+                </Col>
 
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">Route Fee / Fare (₹)</label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          className="form-control"
-                          name="fare"
-                          id="fare"
-                          placeholder="0.00"
-                          value={formData.fare}
-                          onWheel={(e) => e.currentTarget.blur()}
-                          onChange={handleChange}
-                        />
-                      </div>
-                    </div>
+                <Col md={4}>
+                  <Form.Group controlId="fare">
+                    <Form.Label className="fw-semibold">Route Fee / Fare (₹)</Form.Label>
+                    <Form.Control
+                      type="number"
+                      step="0.01"
+                      name="fare"
+                      placeholder="0.00"
+                      value={formData.fare}
+                      onWheel={(e) => e.currentTarget.blur()}
+                      onChange={handleChange}
+                      disabled={submitting}
+                    />
+                  </Form.Group>
+                </Col>
 
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Status <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className="form-select"
-                          name="status"
-                          id="status"
-                          value={formData.status}
-                          onChange={handleChange}
-                          required
-                        >
-                          <option value="1">Active</option>
-                          <option value="2">Inactive</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+                <Col md={4}>
+                  <Form.Group controlId="status">
+                    <Form.Label className="fw-semibold">
+                      Status <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Select
+                      name="status"
+                      value={formData.status}
+                      onChange={handleChange}
+                      required
+                      disabled={submitting}
+                    >
+                      <option value="1">Active</option>
+                      <option value="2">Inactive</option>
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+              </Row>
+            )}
+          </Card.Body>
 
-              <div className="text-end mb-2 p-3">
-                <button
-                  type="button"
-                  onClick={() => navigate('/admin/transport/route')}
-                  className="btn btn-light me-3"
-                  disabled={submitting}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={submitting || loading}
-                >
-                  {submitting ? 'Submitting...' : 'Submit'}
-                </button>
-              </div>
-            </div>
-            {/* /Route Information Card */}
-          </form>
-        </div>
-      </div>
+          <Card.Footer className="bg-white d-flex justify-content-end gap-2 py-3">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => navigate('/admin/transport/route')}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={submitting || loading}>
+              {submitting && <Spinner animation="border" size="sm" className="me-2" />}
+              {submitting ? 'Submitting...' : 'Submit'}
+            </Button>
+          </Card.Footer>
+        </Card>
+      </Form>
     </div>
   );
 };

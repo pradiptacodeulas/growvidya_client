@@ -122,21 +122,21 @@ const StudentTimetable = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">Class Routine &amp; Timetable</h3>
-          <p className="text-muted fs-14 mb-0">
+          <h3 className="mb-1 fw-bold">Class Routine &amp; Timetable</h3>
+          <p className="text-muted mb-0">
             View your weekly class schedule, period timings, subjects, and assigned teachers.
           </p>
         </div>
         <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
           {classLabel && (
-            <Badge bg="primary" className="fs-13 px-3 py-2">
+            <Badge bg="primary" className="px-3 py-2">
               {classLabel}
             </Badge>
           )}
-          <Badge bg="success" className="fs-13 px-3 py-2">
+          <Badge bg="success" className="px-3 py-2">
             Today ({todayDayName}): {todayPeriodsCount}
           </Badge>
-          <Badge bg="light" text="dark" className="fs-13 px-3 py-2">
+          <Badge bg="light" text="dark" className="px-3 py-2">
             Weekly: {routines.length} Periods
           </Badge>
           <Button
@@ -178,7 +178,7 @@ const StudentTimetable = () => {
       {/* Single Tabbed Routine Card */}
       <Card className="border-0 shadow-sm">
         <Card.Header className="bg-white border-bottom pt-3 pb-0">
-          <ul className="nav nav-tabs nav-tabs-bottom border-bottom-0 mb-0 flex-wrap">
+          <ul className="nav nav-tabs border-bottom-0 mb-0 flex-wrap">
             <li className="nav-item">
               <button
                 type="button"
@@ -211,7 +211,7 @@ const StudentTimetable = () => {
 
         <Card.Body>
           {loading ? (
-            <div className="text-center py-5 text-muted fs-14">
+            <div className="text-center py-5 text-muted">
               <Spinner animation="border" size="sm" className="me-2 text-primary" />
               Loading class routine...
             </div>
@@ -241,25 +241,25 @@ const StudentTimetable = () => {
                           {day.day_name}
                         </h6>
                         {isToday && (
-                          <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                          <Badge bg="light" text="dark" className="px-2 py-1">
                             Today
                           </Badge>
                         )}
                       </div>
-                      <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                      <Badge bg="light" text="dark" className="px-2 py-1">
                         {periods.length} {periods.length === 1 ? 'Period' : 'Periods'}
                       </Badge>
                     </Card.Header>
                     <Card.Body className="p-0">
                       {periods.length === 0 ? (
-                        <div className="text-center py-4 text-muted fs-14">
+                        <div className="text-center py-4 text-muted">
                           No periods scheduled for {day.day_name}.
                         </div>
                       ) : (
                         <div className="table-responsive">
                           <Table hover className="align-middle mb-0">
                             <thead className="table-light">
-                              <tr className="fs-13 text-muted text-uppercase">
+                              <tr className="small text-muted text-uppercase">
                                 <th>Period</th>
                                 <th>Timing</th>
                                 <th>Subject</th>
@@ -273,16 +273,16 @@ const StudentTimetable = () => {
                                 return (
                                   <tr key={p.id || idx}>
                                     <td className={cellClass}>
-                                      <Badge bg="primary" className="fs-12 px-2 py-1">
+                                      <Badge bg="primary" className="px-2 py-1">
                                         {p.period_name || p.period || `Period ${idx + 1}`}
                                       </Badge>
                                     </td>
-                                    <td className={`fs-14 text-nowrap fw-medium text-dark ${cellClass}`}>
+                                    <td className={`text-nowrap fw-medium text-dark ${cellClass}`}>
                                       {p.start_time
                                         ? `${formatTime12h(p.start_time)} - ${formatTime12h(p.end_time)}`
                                         : 'Scheduled'}
                                     </td>
-                                    <td className={`fw-semibold text-dark fs-14 ${cellClass}`}>
+                                    <td className={`fw-semibold text-dark ${cellClass}`}>
                                       {p.subject_name || '-'}
                                     </td>
                                     <td className={cellClass}>
@@ -293,12 +293,12 @@ const StudentTimetable = () => {
                                           size={28}
                                           rounded
                                         />
-                                        <span className="fs-14 text-dark">
+                                        <span className="text-dark">
                                           {p.teacher_name || 'Not Assigned'}
                                         </span>
                                       </div>
                                     </td>
-                                    <td className={`fs-14 text-muted ${cellClass}`}>
+                                    <td className={`text-muted ${cellClass}`}>
                                       {p.shift_name || '-'}
                                     </td>
                                   </tr>

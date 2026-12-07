@@ -3,6 +3,7 @@ import { Badge, Button, Card, Col, Form, Row, Spinner, Table } from 'react-boots
 import { toast } from 'react-toastify';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
+import bootstrap5Plugin from '@fullcalendar/bootstrap5';
 import { fetchStudentAttendanceApi } from '../../api/studentPortal.api';
 import NoData from '../../components/common/NoData';
 import StudentPagination from '../../components/student/StudentPagination';
@@ -171,8 +172,8 @@ const StudentAttendance = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">My Attendance</h3>
-          <p className="text-muted fs-14 mb-0">
+          <h3 className="mb-1 fw-bold">My Attendance</h3>
+          <p className="text-muted mb-0">
             Track your monthly attendance percentage, daily attendance log, and calendar summary.
           </p>
         </div>
@@ -230,23 +231,23 @@ const StudentAttendance = () => {
         <div className="bg-light border-bottom p-3">
           <Row className="g-3 text-center text-md-start">
             <Col xs={6} md={3}>
-              <div className="text-muted fs-13">Present Days</div>
-              <div className="fs-22 fw-bold text-success">{summary.present}</div>
+              <div className="text-muted small">Present Days</div>
+              <div className="fs-4 fw-bold text-success">{summary.present}</div>
             </Col>
             <Col xs={6} md={3}>
-              <div className="text-muted fs-13">Absent Days</div>
-              <div className="fs-22 fw-bold text-danger">{summary.absent}</div>
+              <div className="text-muted small">Absent Days</div>
+              <div className="fs-4 fw-bold text-danger">{summary.absent}</div>
             </Col>
             <Col xs={6} md={3}>
-              <div className="text-muted fs-13">Late / Half Day</div>
-              <div className="fs-22 fw-bold text-warning">
+              <div className="text-muted small">Late / Half Day</div>
+              <div className="fs-4 fw-bold text-warning">
                 {summary.late + summary.halfday}
               </div>
             </Col>
             <Col xs={6} md={3}>
-              <div className="text-muted fs-13">Monthly Percentage</div>
+              <div className="text-muted small">Monthly Percentage</div>
               <div
-                className={`fs-22 fw-bold ${
+                className={`fs-4 fw-bold ${
                   summary.total === 0
                     ? 'text-muted'
                     : summary.percentage >= 75
@@ -262,7 +263,7 @@ const StudentAttendance = () => {
 
         <Card.Header className="bg-white border-bottom pt-3 pb-0">
           <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <ul className="nav nav-tabs nav-tabs-bottom border-bottom-0 mb-0">
+            <ul className="nav nav-tabs border-bottom-0 mb-0">
               <li className="nav-item">
                 <button
                   type="button"
@@ -289,7 +290,7 @@ const StudentAttendance = () => {
                 </button>
               </li>
             </ul>
-            <span className="text-muted fs-13 pb-2">
+            <span className="text-muted small pb-2">
               Showing {selectedMonthLabel} {selectedYear}
             </span>
           </div>
@@ -300,7 +301,7 @@ const StudentAttendance = () => {
             <div className="table-responsive">
               <Table hover className="align-middle mb-0">
                 <thead className="table-light">
-                  <tr className="fs-13 text-muted text-uppercase">
+                  <tr className="small text-muted text-uppercase">
                     <th>Date</th>
                     <th>Day</th>
                     <th>Status</th>
@@ -310,7 +311,7 @@ const StudentAttendance = () => {
                 <tbody>
                   {loading ? (
                     <tr>
-                      <td colSpan={4} className="text-center py-5 text-muted fs-14">
+                      <td colSpan={4} className="text-center py-5 text-muted">
                         <Spinner animation="border" size="sm" className="me-2 text-primary" />
                         Loading attendance records...
                       </td>
@@ -343,20 +344,20 @@ const StudentAttendance = () => {
                       const cellClass = idx === records.length - 1 ? 'border-bottom-0' : '';
                       return (
                         <tr key={rec.id || idx}>
-                          <td className={`fw-semibold text-dark fs-14 ${cellClass}`}>
+                          <td className={`fw-semibold text-dark ${cellClass}`}>
                             {formattedDate}
                           </td>
-                          <td className={`fs-14 text-muted ${cellClass}`}>{dayName}</td>
+                          <td className={`text-muted ${cellClass}`}>{dayName}</td>
                           <td className={cellClass}>
                             <Badge
                               bg={statusMeta.bg}
                               text={statusMeta.text}
-                              className="fs-12 px-3 py-2"
+                              className="px-3 py-2"
                             >
                               {statusMeta.label}
                             </Badge>
                           </td>
-                          <td className={`fs-14 text-muted ${cellClass}`}>
+                          <td className={`text-muted ${cellClass}`}>
                             {rec.notes || rec.remarks || rec.note || '-'}
                           </td>
                         </tr>
@@ -369,31 +370,34 @@ const StudentAttendance = () => {
           ) : (
             <div>
               <div className="d-flex align-items-center flex-wrap gap-2 mb-3">
-                <Badge bg="success" className="fs-12 px-3 py-2">
+                <Badge bg="success" className="px-3 py-2">
                   Present
                 </Badge>
-                <Badge bg="danger" className="fs-12 px-3 py-2">
+                <Badge bg="danger" className="px-3 py-2">
                   Absent
                 </Badge>
-                <Badge bg="warning" text="dark" className="fs-12 px-3 py-2">
+                <Badge bg="warning" text="dark" className="px-3 py-2">
                   Late
                 </Badge>
-                <Badge bg="info" className="fs-12 px-3 py-2">
+                <Badge bg="info" className="px-3 py-2">
                   Half Day
                 </Badge>
-                <Badge bg="primary" className="fs-12 px-3 py-2">
+                <Badge bg="primary" className="px-3 py-2">
                   Holiday
                 </Badge>
               </div>
               {loading ? (
-                <div className="text-center py-5 text-muted fs-14">
+                <div className="text-center py-5 text-muted">
                   <Spinner animation="border" size="sm" className="me-2 text-primary" />
                   Loading calendar...
                 </div>
               ) : (
                 <FullCalendar
                   key={calendarKey}
-                  plugins={[dayGridPlugin]}
+                  plugins={[dayGridPlugin, bootstrap5Plugin]}
+                  themeSystem="bootstrap5"
+                  buttonIcons={false}
+                  buttonText={{ today: 'Today', prev: '‹ Prev', next: 'Next ›', month: 'Month' }}
                   initialView="dayGridMonth"
                   initialDate={calendarInitialDate}
                   headerToolbar={{
@@ -402,6 +406,7 @@ const StudentAttendance = () => {
                     right: '',
                   }}
                   events={calendarEvents}
+                  eventDisplay="block"
                   height="auto"
                   dayMaxEvents={2}
                   displayEventTime={false}

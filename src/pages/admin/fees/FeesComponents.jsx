@@ -1,6 +1,17 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Col,
+  Form,
+  Modal,
+  Row,
+  Spinner,
+  Stack,
+} from 'react-bootstrap';
 import adminFeesApi from '../../../api/adminFees.api';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
@@ -30,10 +41,6 @@ const FeesComponents = () => {
     processing: false,
   });
 
-  useEffect(() => {
-    fetchComponents();
-  }, []);
-
   const fetchComponents = async () => {
     try {
       setLoading(true);
@@ -46,6 +53,13 @@ const FeesComponents = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchComponents();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleOpenAddModal = () => {
     setModalMode('add');
@@ -133,13 +147,13 @@ const FeesComponents = () => {
         header: 'Component Name',
         sortable: true,
         cell: ({ value, row }) => (
-          <span
+          <Button
+            variant="link"
             onClick={() => handleOpenEditModal(row)}
-            className="fw-semibold text-primary cursor-pointer text-decoration-none"
-            style={{ cursor: 'pointer' }}
+            className="p-0 fw-semibold text-primary text-decoration-none text-start"
           >
             {value}
-          </span>
+          </Button>
         ),
       },
       {
@@ -147,7 +161,9 @@ const FeesComponents = () => {
         header: 'Code',
         sortable: true,
         cell: ({ value }) => (
-          <span className="badge bg-light text-dark border px-2.5 py-1.5">{value || '—'}</span>
+          <Badge bg="light" text="dark" className="border px-2 py-1">
+            {value || '—'}
+          </Badge>
         ),
       },
       {
@@ -159,7 +175,7 @@ const FeesComponents = () => {
       {
         accessorKey: 'description',
         header: 'Description',
-        cell: ({ value }) => <span className="text-muted fs-13">{value || '—'}</span>,
+        cell: ({ value }) => <span className="text-muted small">{value || '—'}</span>,
       },
       {
         accessorKey: 'status',
@@ -170,10 +186,14 @@ const FeesComponents = () => {
         cell: ({ value }) => {
           const isActive = Number(value) === 1;
           return (
-            <span className={isActive ? 'badge-soft-success' : 'badge-soft-danger'}>
-              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} fs-12 me-1`}></i>
+            <Badge
+              bg={isActive ? 'success-subtle' : 'danger-subtle'}
+              text={isActive ? 'success' : 'danger'}
+              className={`border ${isActive ? 'border-success-subtle' : 'border-danger-subtle'}`}
+            >
+              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} me-1`}></i>
               {isActive ? 'Active' : 'Inactive'}
-            </span>
+            </Badge>
           );
         },
       },
@@ -214,38 +234,42 @@ const FeesComponents = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Fee Components</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/fees/dashboard">Fees</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Fee Components
-              </li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
-            onClick={fetchComponents}
-            title="Refresh"
-          >
-            <i className="ti ti-refresh"></i>
-          </button>
+      <Row className="align-items-center justify-content-between mb-4 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Fee Components</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/fees/dashboard' }}>
+              Fees
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Fee Components</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={fetchComponents}
+              disabled={loading}
+              title="Refresh"
+            >
+              {loading ? (
+                <Spinner animation="border" size="sm" className="me-1" />
+              ) : (
+                <i className="ti ti-refresh me-1"></i>
+              )}
+              Refresh
+            </Button>
 
-          <button className="btn btn-primary d-flex align-items-center" onClick={handleOpenAddModal}>
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Fee Head
-          </button>
-        </div>
-      </div>
+            <Button type="button" variant="primary" onClick={handleOpenAddModal}>
+              <i className="ti ti-square-rounded-plus me-2"></i>Add Fee Head
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
 
       {/* Main DataTable */}
       <DataTable
@@ -259,178 +283,153 @@ const FeesComponents = () => {
       />
 
       {/* Modal for Add / Edit */}
-      {showModal && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0">
-              <div className="modal-header">
-                <h5 className="modal-title fw-bold">
-                  {modalMode === 'add' ? 'Add Fee Component' : 'Edit Fee Component'}
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setShowModal(false)}
-                  disabled={saving}
-                ></button>
-              </div>
+      <Modal show={showModal} onHide={() => !saving && setShowModal(false)} centered>
+        <Modal.Header closeButton={!saving}>
+          <Modal.Title as="h5" className="fw-bold">
+            {modalMode === 'add' ? 'Add Fee Component' : 'Edit Fee Component'}
+          </Modal.Title>
+        </Modal.Header>
 
-              <form onSubmit={handleSave}>
-                <div className="modal-body">
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">
-                      Component Name <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      name="name"
-                      className="form-control"
-                      placeholder="e.g. Tuition Fee, Library Fee, Lab Fee"
-                      value={formData.name}
-                      onChange={handleFormChange}
-                      required
-                    />
-                  </div>
+        <Form onSubmit={handleSave}>
+          <Modal.Body>
+            <Form.Group className="mb-3" controlId="feeComponentName">
+              <Form.Label className="fw-semibold">
+                Component Name <span className="text-danger">*</span>
+              </Form.Label>
+              <Form.Control
+                type="text"
+                name="name"
+                placeholder="e.g. Tuition Fee, Library Fee, Lab Fee"
+                value={formData.name}
+                onChange={handleFormChange}
+                required
+              />
+            </Form.Group>
 
-                  <div className="row g-2 mb-3">
-                    <div className="col-6">
-                      <label className="form-label fw-semibold">Short Code</label>
-                      <input
-                        type="text"
-                        name="code"
-                        className="form-control text-uppercase"
-                        placeholder="e.g. TF, LF"
-                        value={formData.code}
-                        onChange={handleFormChange}
-                      />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label fw-semibold">Ledger / Account Code</label>
-                      <input
-                        type="text"
-                        name="account_code"
-                        className="form-control"
-                        placeholder="e.g. ACC-101"
-                        value={formData.account_code}
-                        onChange={handleFormChange}
-                      />
-                    </div>
-                  </div>
+            <Row className="g-2 mb-3">
+              <Col xs={6}>
+                <Form.Group controlId="feeComponentCode">
+                  <Form.Label className="fw-semibold">Short Code</Form.Label>
+                  <Form.Control
+                    type="text"
+                    name="code"
+                    className="text-uppercase"
+                    placeholder="e.g. TF, LF"
+                    value={formData.code}
+                    onChange={handleFormChange}
+                  />
+                </Form.Group>
+              </Col>
+              <Col xs={6}>
+                <Form.Group controlId="feeComponentAccountCode">
+                  <Form.Label className="fw-semibold">Ledger / Account Code</Form.Label>
+                  <Form.Control
+                    type="text"
+                    name="account_code"
+                    placeholder="e.g. ACC-101"
+                    value={formData.account_code}
+                    onChange={handleFormChange}
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
 
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">Description</label>
-                    <textarea
-                      name="description"
-                      className="form-control"
-                      rows="3"
-                      placeholder="Optional notes or details..."
-                      value={formData.description}
-                      onChange={handleFormChange}
-                    ></textarea>
-                  </div>
+            <Form.Group className="mb-3" controlId="feeComponentDesc">
+              <Form.Label className="fw-semibold">Description</Form.Label>
+              <Form.Control
+                as="textarea"
+                name="description"
+                rows={3}
+                placeholder="Optional notes or details..."
+                value={formData.description}
+                onChange={handleFormChange}
+              />
+            </Form.Group>
 
-                  <div className="form-check form-switch">
-                    <input
-                      className="form-check-input"
-                      type="checkbox"
-                      name="status"
-                      id="statusSwitch"
-                      checked={formData.status === 1}
-                      onChange={handleFormChange}
-                    />
-                    <label className="form-check-label fw-semibold" htmlFor="statusSwitch">
-                      Active Component
-                    </label>
-                  </div>
-                </div>
+            <Form.Check
+              type="switch"
+              name="status"
+              id="statusSwitch"
+              label={<span className="fw-semibold">Active Component</span>}
+              checked={Number(formData.status) === 1}
+              onChange={handleFormChange}
+            />
+          </Modal.Body>
 
-                <div className="modal-footer">
-                  <button
-                    type="button"
-                    className="btn btn-light"
-                    onClick={() => setShowModal(false)}
-                    disabled={saving}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn btn-primary" disabled={saving}>
-                    {saving ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        Saving...
-                      </>
-                    ) : modalMode === 'add' ? (
-                      'Create Component'
-                    ) : (
-                      'Save Changes'
-                    )}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+          <Modal.Footer>
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => setShowModal(false)}
+              disabled={saving}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={saving}>
+              {saving ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-1" />
+                  Saving...
+                </>
+              ) : modalMode === 'add' ? (
+                'Create Component'
+              ) : (
+                'Save Changes'
+              )}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
 
       {/* Delete Confirmation Modal */}
-      {deleteModal.show && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0">
-              <div className="modal-header border-0 pb-0">
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setDeleteModal({ show: false, id: null, name: '', processing: false })}
-                  disabled={deleteModal.processing}
-                ></button>
-              </div>
-              <div className="modal-body text-center pt-0 pb-4">
-                <div className="text-danger mb-3">
-                  <i className="ti ti-trash-x fs-48"></i>
-                </div>
-                <h4 className="mb-2">Delete Fee Component</h4>
-                <p className="text-muted mb-4">
-                  Are you sure you want to delete <strong>{deleteModal.name}</strong>? This action cannot be undone.
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light px-4"
-                    onClick={() => setDeleteModal({ show: false, id: null, name: '', processing: false })}
-                    disabled={deleteModal.processing}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger px-4"
-                    onClick={handleDeleteConfirm}
-                    disabled={deleteModal.processing}
-                  >
-                    {deleteModal.processing ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        Deleting...
-                      </>
-                    ) : (
-                      'Delete'
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
+      <Modal
+        show={deleteModal.show}
+        onHide={() =>
+          !deleteModal.processing &&
+          setDeleteModal({ show: false, id: null, name: '', processing: false })
+        }
+        centered
+      >
+        <Modal.Header closeButton={!deleteModal.processing}>
+          <Modal.Title as="h5" className="fw-bold">
+            Delete Fee Component
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="text-center py-4">
+          <div className="text-danger mb-3">
+            <i className="ti ti-trash-x" style={{ fontSize: '3rem' }}></i>
           </div>
-        </div>
-      )}
+          <p className="text-muted mb-0">
+            Are you sure you want to delete <strong className="text-dark">{deleteModal.name}</strong>?
+            This action cannot be undone.
+          </p>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="outline-secondary"
+            onClick={() => setDeleteModal({ show: false, id: null, name: '', processing: false })}
+            disabled={deleteModal.processing}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            onClick={handleDeleteConfirm}
+            disabled={deleteModal.processing}
+          >
+            {deleteModal.processing ? (
+              <>
+                <Spinner animation="border" size="sm" className="me-1" />
+                Deleting...
+              </>
+            ) : (
+              'Delete'
+            )}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

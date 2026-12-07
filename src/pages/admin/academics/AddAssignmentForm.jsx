@@ -1,6 +1,18 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Row,
+  Spinner,
+  Table,
+} from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import {
   fetchClassByIdApi,
@@ -33,6 +45,7 @@ import {
   parseTeacherAssignmentQuestionsExcelApi,
 } from '../../../api/teacherAcademic.api';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
+import AppSelect from '../../../components/common/AppSelect';
 
 const getOptionLetter = (index) => String.fromCharCode(65 + index); // 0 -> A, 1 -> B, etc.
 
@@ -898,60 +911,32 @@ const AddAssignmentForm = () => {
   const backToSubjectUrl = `${basePath}/academics/assignments/subject/${encodedClassId}/${encodedSectionId}`;
   const marksMismatch = Math.abs(calculatedQuestionMarks - Number(formData.total_marks || 0)) > 0.01;
 
+  const assignmentTypeOptions = useMemo(
+    () =>
+      assignmentTypes.map((t) => ({
+        value: String(t.id),
+        label: t.type_name || `Type ${t.id}`,
+      })),
+    [assignmentTypes]
+  );
+
   if (loading) {
     return (
-      <div className="content content-two text-center py-5">
-        <div className="spinner-border text-primary" role="status">
+      <div className="content text-center py-5">
+        <Spinner animation="border" variant="primary" role="status">
           <span className="visually-hidden">Loading...</span>
-        </div>
+        </Spinner>
         <p className="text-muted mt-2">Loading assignment form...</p>
       </div>
     );
   }
 
   return (
-    <div className="content content-two">
-      <style>{`
-        .uploaded-questions-preview-scroll {
-          max-height: 320px !important;
-          overflow-y: auto !important;
-          overflow-x: auto !important;
-          -webkit-overflow-scrolling: touch !important;
-          overscroll-behavior: contain;
-          position: relative;
-        }
-        .validation-errors-preview-scroll {
-          max-height: 200px !important;
-          overflow-y: auto !important;
-          overflow-x: auto !important;
-          -webkit-overflow-scrolling: touch !important;
-          overscroll-behavior: contain;
-          position: relative;
-        }
-        .uploaded-questions-preview-scroll thead.sticky-top,
-        .uploaded-questions-preview-scroll thead.sticky-top th,
-        .validation-errors-preview-scroll thead.sticky-top,
-        .validation-errors-preview-scroll thead.sticky-top th {
-          position: -webkit-sticky !important;
-          position: sticky !important;
-          top: 0 !important;
-          z-index: 3 !important;
-          background-color: #f8fafc !important;
-          box-shadow: inset 0 -1px 0 #e9edf4, 0 1px 2px rgba(0, 0, 0, 0.04);
-        }
-        @media (max-width: 767.98px) {
-          .uploaded-questions-preview-scroll {
-            max-height: 280px !important;
-          }
-          .validation-errors-preview-scroll {
-            max-height: 180px !important;
-          }
-        }
-      `}</style>
+    <div className="content">
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
         <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">{isEdit ? 'Edit Class Assignment' : 'Create Class Assignment'}</h3>
+          <h3 className="mb-1 fw-bold">{isEdit ? 'Edit Class Assignment' : 'Create Class Assignment'}</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -974,782 +959,858 @@ const AddAssignmentForm = () => {
       </div>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
-          {/* Summary Header Card */}
-          <div className="card shadow-sm border mb-4">
-            <div className="card-header bg-light d-flex align-items-center justify-content-between py-3 px-4 border-bottom flex-wrap gap-2">
-              <div className="d-flex align-items-center gap-3">
-                <div
-                  className="avatar avatar-md bg-primary-subtle text-primary rounded-circle d-flex align-items-center justify-content-center"
-                  style={{ width: '45px', height: '45px' }}
-                >
-                  <i className="ti ti-book-2 fs-22"></i>
-                </div>
-                <div>
-                  <h5 className="mb-0 text-dark fw-bold">
-                    {subjectInfo?.subject_name || 'Subject'}
-                  </h5>
-                  <p className="text-muted mb-0 fs-13">
-                    Class: <span className="text-dark fw-semibold">{classInfo?.class_name || classId}</span> |{' '}
-                    Section: <span className="text-dark fw-semibold">{sectionInfo?.section_name || sectionId}</span>
-                  </p>
-                </div>
-              </div>
-              <div className="d-flex align-items-center gap-2 flex-wrap">
-                <span className="badge bg-white text-primary border px-3 py-2 fs-13 fw-semibold shadow-2xs">
-                  <i className="ti ti-school me-1"></i> Class {classInfo?.class_name || classId} - {sectionInfo?.section_name || sectionId}
-                </span>
-                <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 fs-13 fw-semibold">
-                  <i className="ti ti-help-circle me-1"></i> {questions.length} Question{questions.length !== 1 ? 's' : ''} ({calculatedQuestionMarks} Marks)
-                </span>
-              </div>
+      {/* Summary Header Card */}
+      <Card className="shadow-sm mb-4">
+        <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3 px-4 flex-wrap gap-2">
+          <div className="d-flex align-items-center gap-3">
+            <div
+              className="bg-primary-subtle text-primary rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
+              style={{ width: '45px', height: '45px' }}
+            >
+              <i className="ti ti-book-2 fs-4"></i>
+            </div>
+            <div>
+              <h5 className="mb-0 text-dark fw-bold">
+                {subjectInfo?.subject_name || 'Subject'}
+              </h5>
+              <p className="text-muted mb-0 small">
+                Class: <span className="text-dark fw-semibold">{classInfo?.class_name || classId}</span> |{' '}
+                Section: <span className="text-dark fw-semibold">{sectionInfo?.section_name || sectionId}</span>
+              </p>
             </div>
           </div>
+          <div className="d-flex align-items-center gap-2 flex-wrap">
+            <Badge bg="light" text="primary" className="border px-3 py-2 fw-semibold">
+              <i className="ti ti-school me-1"></i> Class {classInfo?.class_name || classId} - {sectionInfo?.section_name || sectionId}
+            </Badge>
+            <Badge
+              bg="primary-subtle"
+              text="primary-emphasis"
+              className="border border-primary-subtle px-3 py-2 fw-semibold"
+            >
+              <i className="ti ti-help-circle me-1"></i> {questions.length} Question{questions.length !== 1 ? 's' : ''} ({calculatedQuestionMarks} Marks)
+            </Badge>
+          </div>
+        </Card.Header>
+      </Card>
 
-          <form onSubmit={handleSubmit} id="assignmentForm">
-            <input type="hidden" name="subject_id" value={subjectId || ''} />
-            <input type="hidden" name="class_id" value={classId || ''} />
-            <input type="hidden" name="section_id" value={sectionId || ''} />
+      <Form onSubmit={handleSubmit} id="assignmentForm">
+        <input type="hidden" name="subject_id" value={subjectId || ''} />
+        <input type="hidden" name="class_id" value={classId || ''} />
+        <input type="hidden" name="section_id" value={sectionId || ''} />
 
-            {/* Assignment Overview & Time Configuration Card */}
-            <div className="card shadow-sm border mb-4">
-              <div className="card-header bg-light py-3 px-4 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
-                <h5 className="mb-0 text-dark fw-bold d-flex align-items-center">
-                  <i className="ti ti-clock-cog me-2 text-primary fs-18"></i> Assignment Overview &amp; Time Configuration
-                </h5>
-                <span className="badge bg-info-subtle text-info border border-info-subtle px-3 py-1.5 fs-12 fw-semibold">
-                  <i className="ti ti-calendar-time me-1"></i> Server-Enforced Schedule &amp; Countdown Timer
-                </span>
-              </div>
-              <div className="card-body p-4">
-                <div className="row g-3">
-                  {/* Assignment Title */}
-                  <div className="col-md-6 col-lg-5">
-                    <label className="form-label fw-semibold">
-                      Assignment Title <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      name="title"
-                      placeholder="e.g. Chapter 3 Quadratic Equations Assessment"
-                      value={formData.title}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
+        {/* Assignment Overview & Time Configuration Card */}
+        <Card className="shadow-sm mb-4">
+          <Card.Header className="bg-white py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <Card.Title as="h5" className="mb-0 fw-bold d-flex align-items-center">
+              <i className="ti ti-clock-cog me-2 text-primary fs-5"></i> Assignment Overview &amp; Time Configuration
+            </Card.Title>
+            <Badge
+              bg="info-subtle"
+              text="info-emphasis"
+              className="border border-info-subtle px-3 py-1 fw-semibold"
+            >
+              <i className="ti ti-calendar-time me-1"></i> Server-Enforced Schedule &amp; Countdown Timer
+            </Badge>
+          </Card.Header>
+          <Card.Body className="p-4">
+            <Row className="g-3">
+              {/* Assignment Title */}
+              <Col md={6} lg={5}>
+                <Form.Group controlId="asg_form_title">
+                  <Form.Label className="fw-semibold">
+                    Assignment Title <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    name="title"
+                    placeholder="e.g. Chapter 3 Quadratic Equations Assessment"
+                    value={formData.title}
+                    onChange={handleInputChange}
+                    required
+                  />
+                </Form.Group>
+              </Col>
 
-                  {/* Assignment Type */}
-                  <div className="col-md-6 col-lg-3">
-                    <label className="form-label fw-semibold">
-                      Assignment Type <span className="text-danger">*</span>
-                    </label>
-                    <select
-                      className="form-select"
-                      name="assignment_type_id"
-                      value={formData.assignment_type_id}
-                      onChange={handleInputChange}
-                      required
-                    >
-                      <option value="">{assignmentTypes.length === 0 ? '-- No Types Available --' : '-- Select Type --'}</option>
-                      {assignmentTypes.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.type_name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+              {/* Assignment Type */}
+              <Col md={6} lg={3}>
+                <Form.Group controlId="asg_form_type">
+                  <Form.Label className="fw-semibold">
+                    Assignment Type <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="asg_form_type"
+                    options={assignmentTypeOptions}
+                    value={
+                      assignmentTypeOptions.find(
+                        (opt) => String(opt.value) === String(formData.assignment_type_id)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        assignment_type_id: opt?.value ?? '',
+                      }))
+                    }
+                    placeholder={
+                      assignmentTypes.length === 0 ? 'No Types Available' : 'Select Type'
+                    }
+                    isDisabled={submitting}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-                  {/* Total Duration (in minutes) */}
-                  <div className="col-md-6 col-lg-2">
-                    <label className="form-label fw-semibold">
-                      Total Duration (Mins)
-                    </label>
-                    <div className="input-group">
-                      <input
-                        type="number"
-                        min="1"
-                        step="1"
-                        className="form-control"
-                        name="duration_minutes"
-                        placeholder="e.g. 30"
-                        value={formData.duration_minutes}
-                        onChange={handleInputChange}
-                      />
-                      <span className="input-group-text bg-light text-muted fs-12">min</span>
-                    </div>
-                  </div>
-
-                  {/* Number of Attempts Allowed */}
-                  <div className="col-md-6 col-lg-2">
-                    <label className="form-label fw-semibold">
-                      Attempts Allowed <span className="text-danger">*</span>
-                    </label>
-                    <input
+              {/* Total Duration (in minutes) */}
+              <Col md={6} lg={2}>
+                <Form.Group controlId="asg_form_duration">
+                  <Form.Label className="fw-semibold">Total Duration (Mins)</Form.Label>
+                  <InputGroup>
+                    <Form.Control
                       type="number"
                       min="1"
-                      max="20"
                       step="1"
-                      className="form-control"
-                      name="max_attempts"
-                      value={formData.max_attempts}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-
-                  {/* Start Date */}
-                  <div className="col-md-3 col-lg-2">
-                    <label className="form-label fw-semibold">
-                      Start Date <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="date"
-                      className="form-control"
-                      name="assigned_date"
-                      value={formData.assigned_date}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-
-                  {/* Start Time */}
-                  <div className="col-md-3 col-lg-2">
-                    <label className="form-label fw-semibold">
-                      Start Time <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="time"
-                      className="form-control"
-                      name="start_time"
-                      value={formData.start_time}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-
-                  {/* End Date */}
-                  <div className="col-md-3 col-lg-2">
-                    <label className="form-label fw-semibold">
-                      End Date <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="date"
-                      className="form-control"
-                      name="due_date"
-                      value={formData.due_date}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-
-                  {/* End Time */}
-                  <div className="col-md-3 col-lg-2">
-                    <label className="form-label fw-semibold">
-                      End Time <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="time"
-                      className="form-control"
-                      name="end_time"
-                      value={formData.end_time}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-
-                  {/* Total Marks */}
-                  <div className="col-md-6 col-lg-2">
-                    <div className="d-flex align-items-center justify-content-between">
-                      <label className="form-label fw-semibold mb-1">
-                        Total Marks <span className="text-danger">*</span>
-                      </label>
-                      {!autoSyncTotalMarks && (
-                        <button
-                          type="button"
-                          className="btn btn-link btn-sm p-0 fs-11 text-primary text-decoration-none"
-                          onClick={handleSyncTotalMarks}
-                          title="Auto-calculate from question marks"
-                        >
-                          Sync ({calculatedQuestionMarks})
-                        </button>
-                      )}
-                    </div>
-                    <input
-                      type="number"
-                      min="0.25"
-                      step="0.01"
-                      className={`form-control ${marksMismatch ? 'border-warning' : ''}`}
-                      name="total_marks"
-                      value={formData.total_marks}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-
-                  {/* Passing Marks */}
-                  <div className="col-md-6 col-lg-2">
-                    <label className="form-label fw-semibold mb-1">
-                      Passing Marks
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      className="form-control"
-                      name="passing_marks"
-                      placeholder="e.g. 4"
-                      value={formData.passing_marks}
+                      name="duration_minutes"
+                      placeholder="e.g. 30"
+                      value={formData.duration_minutes}
                       onChange={handleInputChange}
                     />
-                  </div>
+                    <InputGroup.Text className="bg-light text-muted small">min</InputGroup.Text>
+                  </InputGroup>
+                </Form.Group>
+              </Col>
 
-                  {/* Assignment Instructions */}
-                  <div className="col-12">
-                    <label className="form-label fw-semibold">
-                      Assignment Instructions <span className="text-muted fw-normal fs-12">(Optional - displayed to students before and during the assignment)</span>
-                    </label>
-                    <textarea
-                      className="form-control"
-                      name="instructions"
-                      rows="2"
-                      placeholder="Enter general instructions, rules, or guidelines for completing this assignment..."
-                      value={formData.instructions}
-                      onChange={handleInputChange}
-                    ></textarea>
-                  </div>
-                </div>
-              </div>
-            </div>
+              {/* Number of Attempts Allowed */}
+              <Col md={6} lg={2}>
+                <Form.Group controlId="asg_form_attempts">
+                  <Form.Label className="fw-semibold">
+                    Attempts Allowed <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="number"
+                    min="1"
+                    max="20"
+                    step="1"
+                    name="max_attempts"
+                    value={formData.max_attempts}
+                    onChange={handleInputChange}
+                    required
+                  />
+                </Form.Group>
+              </Col>
 
-            {/* Bulk Question Upload Through Excel Card */}
-            <div className="card shadow-sm border mb-4">
-              <div className="card-header bg-light py-3 px-4 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
-                <div>
-                  <h5 className="mb-0 text-dark fw-bold d-flex align-items-center">
-                    <i className="ti ti-file-spreadsheet me-2 text-success fs-18"></i> Bulk Question Upload via Excel
-                  </h5>
-                  <p className="text-muted mb-0 fs-12 mt-1">
-                    Download the standard Excel template, populate multiple questions (MCQ, True/False, Short Answer, Long Answer), and upload to preview &amp; validate before importing.
-                  </p>
-                </div>
-                <div className="d-flex align-items-center gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-success d-inline-flex align-items-center fw-semibold"
-                    onClick={handleDownloadTemplate}
-                    disabled={downloadingTemplate}
-                  >
-                    <i className="ti ti-download me-1"></i>
-                    {downloadingTemplate ? 'Downloading...' : 'Download Excel Template'}
-                  </button>
-                  <label
-                    className={`btn btn-sm btn-success text-white d-inline-flex align-items-center fw-semibold mb-0 ${
-                      parsingExcel ? 'disabled' : ''
-                    }`}
-                    style={{ cursor: parsingExcel ? 'not-allowed' : 'pointer' }}
-                  >
-                    <i className="ti ti-upload me-1"></i>
-                    {parsingExcel ? 'Validating Excel...' : 'Upload Questions Excel'}
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".xlsx,.xls,.csv"
-                      className="d-none"
-                      onChange={handleExcelFileChange}
-                      disabled={parsingExcel}
-                    />
-                  </label>
-                </div>
-              </div>
+              {/* Start Date */}
+              <Col md={3} lg={2}>
+                <Form.Group controlId="asg_form_start_date">
+                  <Form.Label className="fw-semibold">
+                    Start Date <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="date"
+                    name="assigned_date"
+                    value={formData.assigned_date}
+                    onChange={handleInputChange}
+                    required
+                  />
+                </Form.Group>
+              </Col>
 
-              {excelPreview && (
-                <div className="card-body p-4 bg-white">
-                  {/* Validation Summary Banner */}
-                  <div className="d-flex align-items-center justify-content-between flex-wrap gap-3 p-3 rounded-3 border bg-light mb-3">
-                    <div className="d-flex align-items-center gap-3 flex-wrap">
-                      <div>
-                        <span className="text-muted fs-12 d-block">Uploaded File</span>
-                        <strong className="text-dark fs-13">
-                          <i className="ti ti-file-spreadsheet text-success me-1"></i>
-                          {selectedExcelFileName || 'questions.xlsx'}
-                        </strong>
-                      </div>
-                      <span className="badge bg-secondary-subtle text-secondary border px-3 py-1.5 fs-12">
-                        Total Rows: <strong>{excelPreview.totalRows || 0}</strong>
-                      </span>
-                      <span className="badge bg-success-subtle text-success border border-success-subtle px-3 py-1.5 fs-12">
-                        Valid Questions: <strong>{excelPreview.validCount || 0}</strong>
-                      </span>
-                      <span
-                        className={`badge border px-3 py-1.5 fs-12 ${
-                          excelPreview.errorCount > 0
-                            ? 'bg-danger-subtle text-danger border-danger-subtle'
-                            : 'bg-light text-muted'
-                        }`}
-                      >
-                        Errors: <strong>{excelPreview.errorCount || 0}</strong>
-                      </span>
-                      <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1.5 fs-12">
-                        Total Valid Marks: <strong>{excelPreview.totalValidMarks ?? excelPreview.totalMarks ?? 0}</strong>
-                      </span>
-                    </div>
+              {/* Start Time */}
+              <Col md={3} lg={2}>
+                <Form.Group controlId="asg_form_start_time">
+                  <Form.Label className="fw-semibold">
+                    Start Time <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="time"
+                    name="start_time"
+                    value={formData.start_time}
+                    onChange={handleInputChange}
+                    required
+                  />
+                </Form.Group>
+              </Col>
 
-                    <div className="d-flex align-items-center gap-2 flex-wrap">
-                      {excelPreview.validCount > 0 && (
-                        <>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-primary fw-semibold d-inline-flex align-items-center"
-                            onClick={() => handleConfirmImportQuestions('append')}
-                          >
-                            <i className="ti ti-check me-1"></i> Confirm &amp; Import Valid ({excelPreview.validCount})
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-primary fw-semibold d-inline-flex align-items-center"
-                            onClick={() => handleConfirmImportQuestions('replace')}
-                          >
-                            <i className="ti ti-replace me-1"></i> Replace Current Questions
-                          </button>
-                        </>
-                      )}
-                      <button
+              {/* End Date */}
+              <Col md={3} lg={2}>
+                <Form.Group controlId="asg_form_due_date">
+                  <Form.Label className="fw-semibold">
+                    End Date <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="date"
+                    name="due_date"
+                    value={formData.due_date}
+                    onChange={handleInputChange}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* End Time */}
+              <Col md={3} lg={2}>
+                <Form.Group controlId="asg_form_end_time">
+                  <Form.Label className="fw-semibold">
+                    End Time <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="time"
+                    name="end_time"
+                    value={formData.end_time}
+                    onChange={handleInputChange}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Total Marks */}
+              <Col md={6} lg={2}>
+                <Form.Group controlId="asg_form_total_marks">
+                  <div className="d-flex align-items-center justify-content-between">
+                    <Form.Label className="fw-semibold mb-1">
+                      Total Marks <span className="text-danger">*</span>
+                    </Form.Label>
+                    {!autoSyncTotalMarks && (
+                      <Button
                         type="button"
-                        className="btn btn-sm btn-outline-secondary"
-                        onClick={() => {
-                          setExcelPreview(null);
-                          setSelectedExcelFileName('');
-                        }}
+                        variant="link"
+                        size="sm"
+                        className="p-0 small text-primary text-decoration-none"
+                        onClick={handleSyncTotalMarks}
+                        title="Auto-calculate from question marks"
                       >
-                        Dismiss Preview
-                      </button>
-                    </div>
+                        Sync ({calculatedQuestionMarks})
+                      </Button>
+                    )}
                   </div>
+                  <Form.Control
+                    type="number"
+                    min="0.25"
+                    step="0.01"
+                    className={marksMismatch ? 'border-warning' : ''}
+                    name="total_marks"
+                    value={formData.total_marks}
+                    onChange={handleInputChange}
+                    required
+                  />
+                </Form.Group>
+              </Col>
 
-                  {/* Validation Errors List */}
-                  {Array.isArray(excelPreview.errors) && excelPreview.errors.length > 0 && (
-                    <div className="alert alert-danger border-danger-subtle rounded-3 mb-3 p-3">
-                      <h6 className="fw-bold text-danger mb-2 d-flex align-items-center">
-                        <i className="ti ti-alert-triangle me-2 fs-18"></i>
-                        Validation Errors Found ({excelPreview.errors.length} Issue{excelPreview.errors.length !== 1 ? 's' : ''})
-                      </h6>
-                      <div
-                        className="table-responsive table-scrollable validation-errors-preview-scroll"
-                        style={{ maxHeight: '200px', overflowY: 'auto', overflowX: 'auto' }}
+              {/* Passing Marks */}
+              <Col md={6} lg={2}>
+                <Form.Group controlId="asg_form_passing_marks">
+                  <Form.Label className="fw-semibold mb-1">Passing Marks</Form.Label>
+                  <Form.Control
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    name="passing_marks"
+                    placeholder="e.g. 4"
+                    value={formData.passing_marks}
+                    onChange={handleInputChange}
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* Assignment Instructions */}
+              <Col xs={12}>
+                <Form.Group controlId="asg_form_instructions">
+                  <Form.Label className="fw-semibold">
+                    Assignment Instructions{' '}
+                    <span className="text-muted fw-normal small">
+                      (Optional - displayed to students before and during the assignment)
+                    </span>
+                  </Form.Label>
+                  <Form.Control
+                    as="textarea"
+                    name="instructions"
+                    rows={2}
+                    placeholder="Enter general instructions, rules, or guidelines for completing this assignment..."
+                    value={formData.instructions}
+                    onChange={handleInputChange}
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+          </Card.Body>
+        </Card>
+
+        {/* Bulk Question Upload Through Excel Card */}
+        <Card className="shadow-sm mb-4">
+          <Card.Header className="bg-white py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div>
+              <Card.Title as="h5" className="mb-0 fw-bold d-flex align-items-center">
+                <i className="ti ti-file-spreadsheet me-2 text-success fs-5"></i> Bulk Question Upload via Excel
+              </Card.Title>
+              <p className="text-muted mb-0 small mt-1">
+                Download the standard Excel template, populate multiple questions (MCQ, True/False, Short Answer, Long Answer), and upload to preview &amp; validate before importing.
+              </p>
+            </div>
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              <Button
+                type="button"
+                variant="outline-success"
+                size="sm"
+                className="d-inline-flex align-items-center fw-semibold"
+                onClick={handleDownloadTemplate}
+                disabled={downloadingTemplate}
+              >
+                <i className="ti ti-download me-1"></i>
+                {downloadingTemplate ? 'Downloading...' : 'Download Excel Template'}
+              </Button>
+              <label
+                className={`btn btn-sm btn-success text-white d-inline-flex align-items-center fw-semibold mb-0 ${
+                  parsingExcel ? 'disabled' : ''
+                }`}
+                style={{ cursor: parsingExcel ? 'not-allowed' : 'pointer' }}
+              >
+                <i className="ti ti-upload me-1"></i>
+                {parsingExcel ? 'Validating Excel...' : 'Upload Questions Excel'}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  className="d-none"
+                  onChange={handleExcelFileChange}
+                  disabled={parsingExcel}
+                />
+              </label>
+            </div>
+          </Card.Header>
+
+          {excelPreview && (
+            <Card.Body className="p-4 bg-white">
+              {/* Validation Summary Banner */}
+              <div className="d-flex align-items-center justify-content-between flex-wrap gap-3 p-3 rounded-3 border bg-light mb-3">
+                <div className="d-flex align-items-center gap-3 flex-wrap">
+                  <div>
+                    <span className="text-muted small d-block">Uploaded File</span>
+                    <strong className="text-dark small">
+                      <i className="ti ti-file-spreadsheet text-success me-1"></i>
+                      {selectedExcelFileName || 'questions.xlsx'}
+                    </strong>
+                  </div>
+                  <Badge
+                    bg="secondary-subtle"
+                    text="secondary-emphasis"
+                    className="border border-secondary-subtle px-3 py-1"
+                  >
+                    Total Rows: <strong>{excelPreview.totalRows || 0}</strong>
+                  </Badge>
+                  <Badge
+                    bg="success-subtle"
+                    text="success-emphasis"
+                    className="border border-success-subtle px-3 py-1"
+                  >
+                    Valid Questions: <strong>{excelPreview.validCount || 0}</strong>
+                  </Badge>
+                  <Badge
+                    bg={excelPreview.errorCount > 0 ? 'danger-subtle' : 'light'}
+                    text={excelPreview.errorCount > 0 ? 'danger-emphasis' : 'secondary'}
+                    className={`border px-3 py-1 ${
+                      excelPreview.errorCount > 0 ? 'border-danger-subtle' : ''
+                    }`}
+                  >
+                    Errors: <strong>{excelPreview.errorCount || 0}</strong>
+                  </Badge>
+                  <Badge
+                    bg="primary-subtle"
+                    text="primary-emphasis"
+                    className="border border-primary-subtle px-3 py-1"
+                  >
+                    Total Valid Marks: <strong>{excelPreview.totalValidMarks ?? excelPreview.totalMarks ?? 0}</strong>
+                  </Badge>
+                </div>
+
+                <div className="d-flex align-items-center gap-2 flex-wrap">
+                  {excelPreview.validCount > 0 && (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        className="fw-semibold d-inline-flex align-items-center"
+                        onClick={() => handleConfirmImportQuestions('append')}
                       >
-                        <table className="table table-sm table-bordered bg-white mb-0 fs-12">
-                          <thead className="table-light sticky-top">
-                            <tr>
-                              <th style={{ width: '90px' }}>Excel Row #</th>
-                              <th style={{ width: '240px' }}>Question Snippet</th>
-                              <th>Error Description</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {excelPreview.errors.map((errItem, eIdx) => (
-                              <tr key={eIdx}>
-                                <td className="fw-bold text-danger">Row {errItem.rowNumber}</td>
-                                <td className="text-muted text-truncate" style={{ maxWidth: '240px' }}>
-                                  {errItem.question || '—'}
-                                </td>
-                                <td className="text-danger">
-                                  {Array.isArray(errItem.errors)
-                                    ? errItem.errors.join(' | ')
-                                    : errItem.error || errItem.message}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
+                        <i className="ti ti-check me-1"></i> Confirm &amp; Import Valid ({excelPreview.validCount})
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline-primary"
+                        className="fw-semibold d-inline-flex align-items-center"
+                        onClick={() => handleConfirmImportQuestions('replace')}
+                      >
+                        <i className="ti ti-replace me-1"></i> Replace Current Questions
+                      </Button>
+                    </>
                   )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline-secondary"
+                    onClick={() => {
+                      setExcelPreview(null);
+                      setSelectedExcelFileName('');
+                    }}
+                  >
+                    Dismiss Preview
+                  </Button>
+                </div>
+              </div>
 
-                  {/* Preview Table of Uploaded Rows */}
-                  {Array.isArray(excelPreview.rows || excelPreview.previewRows) &&
-                    (excelPreview.rows || excelPreview.previewRows).length > 0 && (
-                    <div>
-                      <h6 className="fw-bold text-dark mb-2 fs-14 d-flex align-items-center">
-                        <i className="ti ti-eye me-1 text-primary"></i> Uploaded Questions Preview
-                      </h6>
-                      <div
-                        className="table-responsive table-scrollable uploaded-questions-preview-scroll border rounded-3"
-                        style={{ maxHeight: '320px', overflowY: 'auto', overflowX: 'auto' }}
-                      >
-                        <table className="table table-hover align-middle mb-0 fs-12">
-                          <thead className="table-light sticky-top">
-                            <tr>
-                              <th className="ps-3" style={{ width: '70px' }}>Row #</th>
-                              <th style={{ width: '120px' }}>Type</th>
-                              <th style={{ minWidth: '220px' }}>Question</th>
-                              <th style={{ minWidth: '220px' }}>Options / Reference Answer</th>
-                              <th style={{ width: '140px' }}>Correct Answer</th>
-                              <th className="text-center" style={{ width: '80px' }}>Marks</th>
-                              <th style={{ width: '110px' }}>Status</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {(excelPreview.rows || excelPreview.previewRows).map((pRow, pIdx) => (
-                              <tr key={pIdx} className={pRow.isValid ? '' : 'table-danger bg-opacity-10'}>
-                                <td className="ps-3 fw-bold">#{pRow.rowNumber}</td>
-                                <td>
-                                  <span className="badge bg-primary-subtle text-primary border border-primary-subtle">
-                                    {pRow.question_type_label || QUESTION_TYPE_LABELS[pRow.question_type] || pRow.question_type}
-                                  </span>
-                                </td>
-                                <td className="fw-medium text-dark">
-                                  <div>{pRow.question || <span className="text-danger fst-italic">Missing question</span>}</div>
-                                  {pRow.instructions && (
-                                    <small className="text-muted d-block mt-0.5">
-                                      <i className="ti ti-info-circle me-1"></i>
-                                      {pRow.instructions}
-                                    </small>
-                                  )}
-                                </td>
-                                <td>
-                                  {pRow.question_type === 'MCQ' || pRow.question_type === 'TRUE_FALSE' ? (
-                                    <div className="d-flex flex-wrap gap-1">
-                                      {(pRow.options || []).map((o, oIdx) => (
-                                        <span
-                                          key={oIdx}
-                                          className={`badge border ${
-                                            pRow.correct_answer === oIdx
-                                              ? 'bg-success-subtle text-success border-success'
-                                              : 'bg-light text-dark'
-                                          }`}
-                                        >
-                                          {o.letter || getOptionLetter(oIdx)}: {o.text}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  ) : (
-                                    <span className="text-muted">
-                                      {pRow.correct_answer_text ? (
-                                        <>Key: <strong className="text-dark">{pRow.correct_answer_text}</strong></>
-                                      ) : (
-                                        <span className="fst-italic">Written response</span>
-                                      )}
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="fw-semibold text-success">
-                                  {pRow.correct_answer_label || pRow.correct_answer_display || '—'}
-                                </td>
-                                <td className="text-center fw-bold">{pRow.marks || pRow.marks_raw || '—'}</td>
-                                <td>
-                                  {pRow.isValid ? (
-                                    <span className="badge bg-success-subtle text-success border border-success-subtle">
-                                      <i className="ti ti-check me-1"></i> Valid
-                                    </span>
-                                  ) : (
-                                    <span
-                                      className="badge bg-danger-subtle text-danger border border-danger-subtle"
-                                      title={(pRow.errors || []).join(', ')}
+              {/* Validation Errors List */}
+              {Array.isArray(excelPreview.errors) && excelPreview.errors.length > 0 && (
+                <Alert variant="danger" className="rounded-3 mb-3 p-3">
+                  <h6 className="fw-bold text-danger mb-2 d-flex align-items-center">
+                    <i className="ti ti-alert-triangle me-2 fs-5"></i>
+                    Validation Errors Found ({excelPreview.errors.length} Issue{excelPreview.errors.length !== 1 ? 's' : ''})
+                  </h6>
+                  <div
+                    className="table-responsive"
+                    style={{ maxHeight: '220px', overflowY: 'auto' }}
+                  >
+                    <Table size="sm" bordered hover className="bg-white mb-0 small align-middle">
+                      <thead className="table-light sticky-top">
+                        <tr>
+                          <th style={{ width: '90px' }}>Excel Row #</th>
+                          <th style={{ width: '240px' }}>Question Snippet</th>
+                          <th>Error Description</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {excelPreview.errors.map((errItem, eIdx) => (
+                          <tr key={eIdx}>
+                            <td className="fw-bold text-danger">Row {errItem.rowNumber}</td>
+                            <td className="text-muted text-truncate" style={{ maxWidth: '240px' }}>
+                              {errItem.question || '—'}
+                            </td>
+                            <td className="text-danger">
+                              {Array.isArray(errItem.errors)
+                                ? errItem.errors.join(' | ')
+                                : errItem.error || errItem.message}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  </div>
+                </Alert>
+              )}
+
+              {/* Preview Table of Uploaded Rows */}
+              {Array.isArray(excelPreview.rows || excelPreview.previewRows) &&
+                (excelPreview.rows || excelPreview.previewRows).length > 0 && (
+                <div>
+                  <h6 className="fw-bold text-dark mb-2 d-flex align-items-center">
+                    <i className="ti ti-eye me-1 text-primary"></i> Uploaded Questions Preview
+                  </h6>
+                  <div
+                    className="table-responsive border rounded-3"
+                    style={{ maxHeight: '420px', overflowY: 'auto' }}
+                  >
+                    <Table striped bordered hover size="sm" className="align-middle mb-0 small">
+                      <thead className="table-light sticky-top">
+                        <tr>
+                          <th className="ps-3" style={{ width: '70px' }}>Row #</th>
+                          <th style={{ width: '120px' }}>Type</th>
+                          <th style={{ minWidth: '220px' }}>Question</th>
+                          <th style={{ minWidth: '220px' }}>Options / Reference Answer</th>
+                          <th style={{ width: '140px' }}>Correct Answer</th>
+                          <th className="text-center" style={{ width: '80px' }}>Marks</th>
+                          <th style={{ width: '110px' }}>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(excelPreview.rows || excelPreview.previewRows).map((pRow, pIdx) => (
+                          <tr key={pIdx} className={pRow.isValid ? '' : 'table-danger'}>
+                            <td className="ps-3 fw-bold">#{pRow.rowNumber}</td>
+                            <td>
+                              <Badge
+                                bg="primary-subtle"
+                                text="primary-emphasis"
+                                className="border border-primary-subtle"
+                              >
+                                {pRow.question_type_label || QUESTION_TYPE_LABELS[pRow.question_type] || pRow.question_type}
+                              </Badge>
+                            </td>
+                            <td className="fw-medium text-dark">
+                              <div>{pRow.question || <span className="text-danger fst-italic">Missing question</span>}</div>
+                              {pRow.instructions && (
+                                <small className="text-muted d-block mt-1">
+                                  <i className="ti ti-info-circle me-1"></i>
+                                  {pRow.instructions}
+                                </small>
+                              )}
+                            </td>
+                            <td>
+                              {pRow.question_type === 'MCQ' || pRow.question_type === 'TRUE_FALSE' ? (
+                                <div className="d-flex flex-wrap gap-1">
+                                  {(pRow.options || []).map((o, oIdx) => (
+                                    <Badge
+                                      key={oIdx}
+                                      bg={pRow.correct_answer === oIdx ? 'success-subtle' : 'light'}
+                                      text={pRow.correct_answer === oIdx ? 'success-emphasis' : 'dark'}
+                                      className={`border ${
+                                        pRow.correct_answer === oIdx ? 'border-success' : ''
+                                      }`}
                                     >
-                                      <i className="ti ti-x me-1"></i> Invalid
-                                    </span>
+                                      {o.letter || getOptionLetter(oIdx)}: {o.text}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-muted">
+                                  {pRow.correct_answer_text ? (
+                                    <>Key: <strong className="text-dark">{pRow.correct_answer_text}</strong></>
+                                  ) : (
+                                    <span className="fst-italic">Written response</span>
                                   )}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  )}
+                                </span>
+                              )}
+                            </td>
+                            <td className="fw-semibold text-success">
+                              {pRow.correct_answer_label || pRow.correct_answer_display || '—'}
+                            </td>
+                            <td className="text-center fw-bold">{pRow.marks || pRow.marks_raw || '—'}</td>
+                            <td>
+                              {pRow.isValid ? (
+                                <Badge
+                                  bg="success-subtle"
+                                  text="success-emphasis"
+                                  className="border border-success-subtle"
+                                >
+                                  <i className="ti ti-check me-1"></i> Valid
+                                </Badge>
+                              ) : (
+                                <Badge
+                                  bg="danger-subtle"
+                                  text="danger-emphasis"
+                                  className="border border-danger-subtle"
+                                  title={(pRow.errors || []).join(', ')}
+                                >
+                                  <i className="ti ti-x me-1"></i> Invalid
+                                </Badge>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  </div>
                 </div>
               )}
+            </Card.Body>
+          )}
+        </Card>
+
+        {/* Questions & Options Container */}
+        <Card className="shadow-sm mb-4">
+          <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3 px-4 flex-wrap gap-2">
+            <div>
+              <Card.Title as="h5" className="mb-0 fw-bold d-flex align-items-center">
+                <i className="ti ti-list-check me-2 text-primary fs-5"></i> Questions Management ({questions.length})
+              </Card.Title>
+              <p className="text-muted mb-0 small mt-1">
+                Add, edit, reorder, or remove questions and configure individual question marks &amp; question types.
+              </p>
             </div>
-
-            {/* Questions & Options Container */}
-            <div className="card shadow-sm border mb-4">
-              <div className="card-header bg-light d-flex align-items-center justify-content-between py-3 px-4 border-bottom flex-wrap gap-2">
-                <div>
-                  <h5 className="mb-0 text-dark fw-bold d-flex align-items-center">
-                    <i className="ti ti-list-check me-2 text-primary fs-18"></i> Questions Management ({questions.length})
-                  </h5>
-                  <p className="text-muted mb-0 fs-12 mt-1">
-                    Add, edit, reorder, or remove questions and configure individual question marks &amp; question types.
-                  </p>
-                </div>
-                <div className="d-flex align-items-center gap-2 flex-wrap">
-                  <span
-                    className={`badge border px-3 py-2 fs-12 fw-semibold ${
-                      marksMismatch
-                        ? 'bg-warning-subtle text-warning border-warning'
-                        : 'bg-success-subtle text-success border-success'
-                    }`}
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              <Badge
+                bg={marksMismatch ? 'warning-subtle' : 'success-subtle'}
+                text={marksMismatch ? 'warning-emphasis' : 'success-emphasis'}
+                className={`border px-3 py-2 fw-semibold ${
+                  marksMismatch ? 'border-warning' : 'border-success'
+                }`}
+              >
+                Question Marks Sum: <strong>{calculatedQuestionMarks}</strong> / Configured Total: <strong>{formData.total_marks || 0}</strong>
+              </Badge>
+              {marksMismatch && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline-warning"
+                  className="fw-semibold"
+                  onClick={handleSyncTotalMarks}
+                >
+                  <i className="ti ti-refresh me-1"></i> Sync Total Marks
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                className="rounded-pill px-3 d-inline-flex align-items-center"
+                onClick={handleAddQuestion}
+              >
+                <i className="ti ti-plus me-1"></i> Add Question
+              </Button>
+            </div>
+          </Card.Header>
+          <Card.Body className="p-4">
+            <div id="questions-wrapper">
+              {questions.map((q, qIndex) => {
+                const qType = q.question_type || 'MCQ';
+                return (
+                  <div
+                    key={qIndex}
+                    className="p-3 border rounded-3 mb-4 bg-light position-relative"
+                    data-qindex={qIndex}
                   >
-                    Question Marks Sum: <strong>{calculatedQuestionMarks}</strong> / Configured Total: <strong>{formData.total_marks || 0}</strong>
-                  </span>
-                  {marksMismatch && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-warning fw-semibold"
-                      onClick={handleSyncTotalMarks}
-                    >
-                      <i className="ti ti-refresh me-1"></i> Sync Total Marks
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary rounded-pill px-3 d-inline-flex align-items-center"
-                    onClick={handleAddQuestion}
-                  >
-                    <i className="ti ti-plus me-1"></i> Add Question
-                  </button>
-                </div>
-              </div>
-              <div className="card-body p-4">
-                <div id="questions-wrapper">
-                  {questions.map((q, qIndex) => {
-                    const qType = q.question_type || 'MCQ';
-                    return (
-                      <div
-                        key={qIndex}
-                        className="question-block p-3 border rounded-3 mb-4 bg-light position-relative"
-                        data-qindex={qIndex}
-                      >
-                        <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-2 border-bottom">
-                          <div className="d-flex align-items-center gap-2">
-                            <h6 className="fw-bold text-primary mb-0 q-title-num d-flex align-items-center">
-                              <i className="ti ti-help-circle me-1"></i> Question #{qIndex + 1}
-                            </h6>
-                            <span className="badge bg-white text-dark border px-2.5 py-1 fs-11">
-                              {QUESTION_TYPE_LABELS[qType] || qType}
-                            </span>
-                          </div>
-                          <div className="d-flex align-items-center gap-2 flex-wrap">
-                            {/* Question Type Selector */}
-                            <div className="d-flex align-items-center gap-1">
-                              <label className="small fw-semibold text-muted mb-0">Type:</label>
-                              <select
-                                className="form-select form-select-sm bg-white"
-                                style={{ width: '190px' }}
-                                value={qType}
-                                onChange={(e) => handleQuestionFieldChange(qIndex, 'question_type', e.target.value)}
-                              >
-                                {QUESTION_TYPE_OPTIONS.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-
-                            {/* Question Marks Input */}
-                            <div className="d-flex align-items-center gap-1">
-                              <label className="small fw-semibold text-muted mb-0">Marks:</label>
-                              <input
-                                type="number"
-                                min="0.25"
-                                step="0.01"
-                                className="form-control form-control-sm bg-white text-center fw-bold"
-                                style={{ width: '85px' }}
-                                value={q.marks}
-                                onChange={(e) => handleQuestionFieldChange(qIndex, 'marks', e.target.value)}
-                                required
-                              />
-                            </div>
-
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-danger d-inline-flex align-items-center"
-                              onClick={() => handleRemoveQuestion(qIndex)}
-                            >
-                              <i className="ti ti-trash me-1"></i> Remove
-                            </button>
-                          </div>
+                    <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-2 border-bottom">
+                      <div className="d-flex align-items-center gap-2">
+                        <h6 className="fw-bold text-primary mb-0 d-flex align-items-center">
+                          <i className="ti ti-help-circle me-1"></i> Question #{qIndex + 1}
+                        </h6>
+                        <Badge bg="white" text="dark" className="border px-2 py-1">
+                          {QUESTION_TYPE_LABELS[qType] || qType}
+                        </Badge>
+                      </div>
+                      <div className="d-flex align-items-center gap-2 flex-wrap">
+                        {/* Question Type Selector */}
+                        <div className="d-flex align-items-center gap-1">
+                          <Form.Label className="small fw-semibold text-muted mb-0">Type:</Form.Label>
+                          <Form.Select
+                            size="sm"
+                            className="bg-white"
+                            style={{ width: '190px' }}
+                            value={qType}
+                            onChange={(e) => handleQuestionFieldChange(qIndex, 'question_type', e.target.value)}
+                          >
+                            {QUESTION_TYPE_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </Form.Select>
                         </div>
 
-                        <div className="row g-3 mb-3">
-                          <div className="col-md-8">
-                            <label className="form-label small fw-bold text-dark">
-                              Question Statement <span className="text-danger">*</span>
-                            </label>
-                            <textarea
-                              className="form-control fw-medium bg-white"
-                              name={`questions[${qIndex}][title]`}
-                              rows="2"
-                              placeholder="Enter question statement here..."
-                              value={q.question}
-                              onChange={(e) => handleQuestionFieldChange(qIndex, 'question', e.target.value)}
-                              required
-                            ></textarea>
-                          </div>
-                          <div className="col-md-4">
-                            <label className="form-label small fw-bold text-muted">
-                              Question Instructions <span className="fw-normal">(Optional)</span>
-                            </label>
-                            <textarea
-                              className="form-control bg-white fs-13"
-                              rows="2"
-                              placeholder="e.g. Show all steps or select the best option..."
-                              value={q.instructions || ''}
-                              onChange={(e) => handleQuestionFieldChange(qIndex, 'instructions', e.target.value)}
-                            ></textarea>
-                          </div>
+                        {/* Question Marks Input */}
+                        <div className="d-flex align-items-center gap-1">
+                          <Form.Label className="small fw-semibold text-muted mb-0">Marks:</Form.Label>
+                          <Form.Control
+                            type="number"
+                            size="sm"
+                            min="0.25"
+                            step="0.01"
+                            className="bg-white text-center fw-bold"
+                            style={{ width: '85px' }}
+                            value={q.marks}
+                            onChange={(e) => handleQuestionFieldChange(qIndex, 'marks', e.target.value)}
+                            required
+                          />
                         </div>
 
-                        {/* Render Type-Specific Options / Answer Controls */}
-                        {qType === 'MCQ' && (
-                          <div className="ps-3 border-start border-3 border-primary ms-1">
-                            <div className="d-flex align-items-center justify-content-between mb-2">
-                              <label className="form-label small fw-bold text-muted mb-0">
-                                MCQ Options (Select one radio button for the correct answer)
-                              </label>
-                              <button
-                                type="button"
-                                className="btn btn-xs btn-outline-primary py-1 px-2 fs-12 d-inline-flex align-items-center"
-                                onClick={() => handleAddOption(qIndex)}
-                              >
-                                <i className="ti ti-plus me-1"></i> Add Option
-                              </button>
-                            </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline-danger"
+                          className="d-inline-flex align-items-center"
+                          onClick={() => handleRemoveQuestion(qIndex)}
+                        >
+                          <i className="ti ti-trash me-1"></i> Remove
+                        </Button>
+                      </div>
+                    </div>
 
-                            <div className="answers-wrapper row g-3">
-                              {(q.options || []).map((opt, optIndex) => {
-                                const optionLetter = getOptionLetter(optIndex);
-                                const isCorrect = q.correct_answer === optIndex;
+                    <Row className="g-3 mb-3">
+                      <Col md={8}>
+                        <Form.Label className="small fw-bold text-dark">
+                          Question Statement <span className="text-danger">*</span>
+                        </Form.Label>
+                        <Form.Control
+                          as="textarea"
+                          className="fw-medium bg-white"
+                          name={`questions[${qIndex}][title]`}
+                          rows={2}
+                          placeholder="Enter question statement here..."
+                          value={q.question}
+                          onChange={(e) => handleQuestionFieldChange(qIndex, 'question', e.target.value)}
+                          required
+                        />
+                      </Col>
+                      <Col md={4}>
+                        <Form.Label className="small fw-bold text-muted">
+                          Question Instructions <span className="fw-normal">(Optional)</span>
+                        </Form.Label>
+                        <Form.Control
+                          as="textarea"
+                          className="bg-white small"
+                          rows={2}
+                          placeholder="e.g. Show all steps or select the best option..."
+                          value={q.instructions || ''}
+                          onChange={(e) => handleQuestionFieldChange(qIndex, 'instructions', e.target.value)}
+                        />
+                      </Col>
+                    </Row>
 
-                                return (
-                                  <div key={optIndex} className="col-md-6 answer-item">
-                                    <div className="input-group">
-                                      <span className="input-group-text bg-white fw-bold text-primary opt-label">
-                                        Option {optionLetter}
-                                      </span>
-                                      <div className="input-group-text bg-white">
-                                        <label className="d-flex align-items-center mb-0" style={{ cursor: 'pointer' }}>
-                                          <input
-                                            className="form-check-input mt-0 me-1"
-                                            type="radio"
-                                            name={`questions_${qIndex}_correct_answer`}
-                                            checked={isCorrect}
-                                            onChange={() => handleCorrectAnswerChange(qIndex, optIndex)}
-                                            title={`Mark Option ${optionLetter} as correct`}
-                                          />
-                                          <span className={`small fw-semibold ${isCorrect ? 'text-success' : 'text-muted'}`}>
-                                            Correct
-                                          </span>
-                                        </label>
-                                      </div>
+                    {/* Render Type-Specific Options / Answer Controls */}
+                    {qType === 'MCQ' && (
+                      <div className="ps-3 border-start border-3 border-primary ms-1">
+                        <div className="d-flex align-items-center justify-content-between mb-2">
+                          <Form.Label className="small fw-bold text-muted mb-0">
+                            MCQ Options (Select one radio button for the correct answer)
+                          </Form.Label>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline-primary"
+                            className="d-inline-flex align-items-center"
+                            onClick={() => handleAddOption(qIndex)}
+                          >
+                            <i className="ti ti-plus me-1"></i> Add Option
+                          </Button>
+                        </div>
+
+                        <Row className="g-3">
+                          {(q.options || []).map((opt, optIndex) => {
+                            const optionLetter = getOptionLetter(optIndex);
+                            const isCorrect = q.correct_answer === optIndex;
+
+                            return (
+                              <Col key={optIndex} md={6}>
+                                <InputGroup>
+                                  <InputGroup.Text className="bg-white fw-bold text-primary">
+                                    Option {optionLetter}
+                                  </InputGroup.Text>
+                                  <InputGroup.Text className="bg-white">
+                                    <label className="d-flex align-items-center mb-0" style={{ cursor: 'pointer' }}>
                                       <input
-                                        type="text"
-                                        className="form-control bg-white"
-                                        name={`questions[${qIndex}][answers][${optIndex}][text]`}
-                                        placeholder={`Enter Option ${optionLetter} text...`}
-                                        value={opt.text}
-                                        onChange={(e) => handleOptionTextChange(qIndex, optIndex, e.target.value)}
-                                        required
+                                        className="form-check-input mt-0 me-1"
+                                        type="radio"
+                                        name={`questions_${qIndex}_correct_answer`}
+                                        checked={isCorrect}
+                                        onChange={() => handleCorrectAnswerChange(qIndex, optIndex)}
+                                        title={`Mark Option ${optionLetter} as correct`}
                                       />
-                                      <button
-                                        className="btn btn-outline-danger"
-                                        type="button"
-                                        onClick={() => handleRemoveOption(qIndex, optIndex)}
-                                        disabled={q.options.length <= 2}
-                                        title="Remove Option"
-                                      >
-                                        <i className="ti ti-x"></i>
-                                      </button>
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-
-                        {qType === 'TRUE_FALSE' && (
-                          <div className="ps-3 border-start border-3 border-info ms-1">
-                            <label className="form-label small fw-bold text-muted mb-2 d-block">
-                              Select the Correct Answer (True / False)
-                            </label>
-                            <div className="row g-3">
-                              {['True', 'False'].map((tfLabel, tfIdx) => {
-                                const isCorrect = q.correct_answer === tfIdx;
-                                return (
-                                  <div key={tfLabel} className="col-md-4 col-sm-6">
-                                    <label
-                                      className={`w-100 p-2.5 px-3 rounded-3 border d-flex align-items-center justify-content-between bg-white ${
-                                        isCorrect ? 'border-success bg-success-subtle' : ''
-                                      }`}
-                                      style={{ cursor: 'pointer' }}
-                                    >
-                                      <div className="d-flex align-items-center gap-2">
-                                        <input
-                                          type="radio"
-                                          className="form-check-input mt-0"
-                                          name={`questions_${qIndex}_tf_correct`}
-                                          checked={isCorrect}
-                                          onChange={() => handleCorrectAnswerChange(qIndex, tfIdx)}
-                                        />
-                                        <span className="fw-bold text-dark">{tfLabel}</span>
-                                      </div>
-                                      {isCorrect && (
-                                        <span className="badge bg-success text-white">Correct Answer</span>
-                                      )}
+                                      <span className={`small fw-semibold ${isCorrect ? 'text-success' : 'text-muted'}`}>
+                                        Correct
+                                      </span>
                                     </label>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
+                                  </InputGroup.Text>
+                                  <Form.Control
+                                    type="text"
+                                    className="bg-white"
+                                    name={`questions[${qIndex}][answers][${optIndex}][text]`}
+                                    placeholder={`Enter Option ${optionLetter} text...`}
+                                    value={opt.text}
+                                    onChange={(e) => handleOptionTextChange(qIndex, optIndex, e.target.value)}
+                                    required
+                                  />
+                                  <Button
+                                    variant="outline-danger"
+                                    type="button"
+                                    onClick={() => handleRemoveOption(qIndex, optIndex)}
+                                    disabled={q.options.length <= 2}
+                                    title="Remove Option"
+                                  >
+                                    <i className="ti ti-x"></i>
+                                  </Button>
+                                </InputGroup>
+                              </Col>
+                            );
+                          })}
+                        </Row>
+                      </div>
+                    )}
 
-                        {(qType === 'SHORT_ANSWER' || qType === 'LONG_ANSWER') && (
-                          <div className="ps-3 border-start border-3 border-secondary ms-1">
-                            <label className="form-label small fw-bold text-muted mb-1">
-                              Expected / Reference Answer Key <span className="fw-normal">(Optional - used for exact-match evaluation or teacher reference)</span>
-                            </label>
-                            {qType === 'SHORT_ANSWER' ? (
-                              <input
-                                type="text"
-                                className="form-control bg-white"
-                                placeholder="Enter expected short answer (optional)..."
-                                value={q.correct_answer_text || ''}
-                                onChange={(e) =>
-                                  handleQuestionFieldChange(qIndex, 'correct_answer_text', e.target.value)
-                                }
-                              />
-                            ) : (
-                              <textarea
-                                className="form-control bg-white"
-                                rows="2"
-                                placeholder="Enter reference answer or grading key points (optional)..."
-                                value={q.correct_answer_text || ''}
-                                onChange={(e) =>
-                                  handleQuestionFieldChange(qIndex, 'correct_answer_text', e.target.value)
-                                }
-                              ></textarea>
-                            )}
-                          </div>
+                    {qType === 'TRUE_FALSE' && (
+                      <div className="ps-3 border-start border-3 border-info ms-1">
+                        <Form.Label className="small fw-bold text-muted mb-2 d-block">
+                          Select the Correct Answer (True / False)
+                        </Form.Label>
+                        <Row className="g-3">
+                          {['True', 'False'].map((tfLabel, tfIdx) => {
+                            const isCorrect = q.correct_answer === tfIdx;
+                            return (
+                              <Col key={tfLabel} md={4} sm={6}>
+                                <label
+                                  className={`w-100 py-2 px-3 rounded-3 border d-flex align-items-center justify-content-between bg-white ${
+                                    isCorrect ? 'border-success bg-success-subtle' : ''
+                                  }`}
+                                  style={{ cursor: 'pointer' }}
+                                >
+                                  <div className="d-flex align-items-center gap-2">
+                                    <input
+                                      type="radio"
+                                      className="form-check-input mt-0"
+                                      name={`questions_${qIndex}_tf_correct`}
+                                      checked={isCorrect}
+                                      onChange={() => handleCorrectAnswerChange(qIndex, tfIdx)}
+                                    />
+                                    <span className="fw-bold text-dark">{tfLabel}</span>
+                                  </div>
+                                  {isCorrect && (
+                                    <Badge bg="success">Correct Answer</Badge>
+                                  )}
+                                </label>
+                              </Col>
+                            );
+                          })}
+                        </Row>
+                      </div>
+                    )}
+
+                    {(qType === 'SHORT_ANSWER' || qType === 'LONG_ANSWER') && (
+                      <div className="ps-3 border-start border-3 border-secondary ms-1">
+                        <Form.Label className="small fw-bold text-muted mb-1">
+                          Expected / Reference Answer Key{' '}
+                          <span className="fw-normal">(Optional - used for exact-match evaluation or teacher reference)</span>
+                        </Form.Label>
+                        {qType === 'SHORT_ANSWER' ? (
+                          <Form.Control
+                            type="text"
+                            className="bg-white"
+                            placeholder="Enter expected short answer (optional)..."
+                            value={q.correct_answer_text || ''}
+                            onChange={(e) =>
+                              handleQuestionFieldChange(qIndex, 'correct_answer_text', e.target.value)
+                            }
+                          />
+                        ) : (
+                          <Form.Control
+                            as="textarea"
+                            className="bg-white"
+                            rows={2}
+                            placeholder="Enter reference answer or grading key points (optional)..."
+                            value={q.correct_answer_text || ''}
+                            onChange={(e) =>
+                              handleQuestionFieldChange(qIndex, 'correct_answer_text', e.target.value)
+                            }
+                          />
                         )}
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="card-footer d-flex align-items-center justify-content-between flex-wrap gap-2 py-3 bg-light">
-                <div className="text-muted fs-13">
-                  Total Questions: <strong className="text-dark">{questions.length}</strong> |{' '}
-                  Total Question Marks: <strong className={marksMismatch ? 'text-danger' : 'text-success'}>{calculatedQuestionMarks}</strong>
-                </div>
-                <div>
-                  <Link to={backToSubjectUrl} className="btn btn-secondary px-4 me-2">
-                    Cancel
-                  </Link>
-                  <button type="submit" className="btn btn-primary px-5 fw-bold" disabled={submitting}>
-                    <i className="ti ti-check me-1"></i> {submitting ? 'Saving...' : 'Save Assignment'}
-                  </button>
-                </div>
-              </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          </form>
-        </div>
-      </div>
+          </Card.Body>
+
+          <Card.Footer className="bg-white d-flex align-items-center justify-content-between flex-wrap gap-2 py-3">
+            <div className="text-muted small">
+              Total Questions: <strong className="text-dark">{questions.length}</strong> |{' '}
+              Total Question Marks:{' '}
+              <strong className={marksMismatch ? 'text-danger' : 'text-success'}>
+                {calculatedQuestionMarks}
+              </strong>
+            </div>
+            <div className="d-flex align-items-center gap-2">
+              <Link to={backToSubjectUrl} className="btn btn-outline-secondary px-4">
+                Cancel
+              </Link>
+              <Button type="submit" variant="primary" className="px-4 fw-bold" disabled={submitting}>
+                {submitting ? (
+                  <Spinner animation="border" size="sm" className="me-1" />
+                ) : (
+                  <i className="ti ti-check me-1"></i>
+                )}
+                {submitting ? 'Saving...' : 'Save Assignment'}
+              </Button>
+            </div>
+          </Card.Footer>
+        </Card>
+      </Form>
     </div>
   );
 };

@@ -1,7 +1,23 @@
-import { getServerBaseUrl, getBorderUrl } from '../../../utils/url.util';
+import { getBorderUrl } from '../../../utils/url.util';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Alert,
+  Badge,
+  Button,
+  ButtonGroup,
+  Card,
+  Col,
+  Dropdown,
+  Form,
+  InputGroup,
+  Modal,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
 import {
   fetchCertificateBordersApi,
   uploadCertificateBorderApi,
@@ -9,6 +25,7 @@ import {
   deleteCertificateBorderApi,
 } from '../../../api/adminCertificate.api';
 import TableActionMenu from '../../../components/common/TableActionMenu';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import NoData from '../../../components/common/NoData';
 
 const CertificateBorder = () => {
@@ -20,8 +37,6 @@ const CertificateBorder = () => {
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState([]);
-  const [activeDropdownId, setActiveDropdownId] = useState(null);
-  const dropdownRef = useRef(null);
 
   // Upload Modal State
   const [uploadModal, setUploadModal] = useState({
@@ -46,19 +61,6 @@ const CertificateBorder = () => {
     show: false,
     border: null,
   });
-
-  // Click outside to close active dropdown
-  useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setActiveDropdownId(null);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => {
-      document.removeEventListener('mousedown', handleOutsideClick);
-    };
-  }, []);
 
   const loadData = useCallback(async () => {
     try {
@@ -284,7 +286,6 @@ const CertificateBorder = () => {
 
   // Status Toggle Handler
   const handleToggleStatus = async (border) => {
-    setActiveDropdownId(null);
     const newStatus = border.status === 1 || String(border.status) === '1' ? 2 : 1;
     try {
       await updateCertificateBorderApi(border.id, { status: newStatus });
@@ -298,7 +299,6 @@ const CertificateBorder = () => {
 
   // Delete Handlers
   const handleOpenDelete = (border) => {
-    setActiveDropdownId(null);
     const fileName = border.image ? border.image.split('/').pop() : `Border #${border.id}`;
     setDeleteModal({
       show: true,
@@ -347,13 +347,25 @@ const CertificateBorder = () => {
 
 
 
+  const closeUploadModal = () => {
+    if (uploadModal.uploading) return;
+    setUploadModal({
+      show: false,
+      file: null,
+      previewUrl: null,
+      dimensions: null,
+      status: '1',
+      uploading: false,
+    });
+  };
+
   return (
-    <div className="content" ref={dropdownRef}>
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Certificate Border List</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Certificate Border List</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -364,302 +376,280 @@ const CertificateBorder = () => {
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap">
-          {/* View Mode Toggle */}
-          <div className="btn-group me-2 mb-2" role="group">
-            <button
-              type="button"
-              className={`btn btn-sm ${viewMode === 'table' ? 'btn-primary' : 'btn-outline-light bg-white text-dark'}`}
-              onClick={() => setViewMode('table')}
-              title="Table View"
-            >
-              <i className="ti ti-list"></i>
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${viewMode === 'grid' ? 'btn-primary' : 'btn-outline-light bg-white text-dark'}`}
-              onClick={() => setViewMode('grid')}
-              title="Grid View"
-            >
-              <i className="ti ti-layout-grid"></i>
-            </button>
-          </div>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            {/* View Mode Toggle */}
+            <ButtonGroup size="sm" aria-label="View mode">
+              <Button
+                variant={viewMode === 'table' ? 'primary' : 'outline-secondary'}
+                onClick={() => setViewMode('table')}
+                title="Table View"
+                aria-label="Table View"
+              >
+                <i className="ti ti-list"></i>
+              </Button>
+              <Button
+                variant={viewMode === 'grid' ? 'primary' : 'outline-secondary'}
+                onClick={() => setViewMode('grid')}
+                title="Grid View"
+                aria-label="Grid View"
+              >
+                <i className="ti ti-layout-grid"></i>
+              </Button>
+            </ButtonGroup>
 
-          <div className="pe-1 mb-2">
-            <button
-              type="button"
-              className="btn btn-outline-light bg-white btn-icon me-1"
+            <Button
+              variant="outline-secondary"
               onClick={loadData}
+              disabled={loading}
               title="Refresh"
+              aria-label="Refresh"
             >
-              <i className="ti ti-refresh"></i>
-            </button>
-          </div>
-          <div className="dropdown me-2 mb-2">
-            <button
-              type="button"
-              className="dropdown-toggle btn btn-light fw-medium d-inline-flex align-items-center"
-              data-bs-toggle="dropdown"
-              aria-expanded="false"
-            >
-              <i className="ti ti-file-export me-2"></i>Export
-            </button>
-            <ul className="dropdown-menu dropdown-menu-end p-3">
-              <li>
-                <button
-                  type="button"
-                  className="dropdown-item rounded-1"
-                  onClick={handleExportExcel}
-                >
-                  <i className="ti ti-file-type-xls me-2"></i>Export as Excel
-                </button>
-              </li>
-            </ul>
-          </div>
-          <div className="mb-2">
-            <button
-              type="button"
-              className="btn btn-primary d-flex align-items-center"
+              {loading ? (
+                <Spinner animation="border" size="sm" />
+              ) : (
+                <i className="ti ti-refresh"></i>
+              )}
+            </Button>
+
+            <Dropdown align="end">
+              <Dropdown.Toggle
+                variant="outline-secondary"
+                id="export-borders-dropdown"
+                className="d-inline-flex align-items-center"
+              >
+                <i className="ti ti-file-export me-2"></i>Export
+              </Dropdown.Toggle>
+              <Dropdown.Menu>
+                <Dropdown.Item onClick={handleExportExcel}>
+                  <i className="ti ti-file-type-xls text-success me-2"></i>Export as Excel
+                </Dropdown.Item>
+              </Dropdown.Menu>
+            </Dropdown>
+
+            <Button
+              variant="primary"
+              className="d-inline-flex align-items-center"
               onClick={handleOpenUpload}
             >
               <i className="ti ti-square-rounded-plus me-2"></i>Add Border
-            </button>
-          </div>
-        </div>
-      </div>
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
       {/* Main Card */}
-      <div className="card">
-        <div className="card-header d-flex align-items-center justify-content-between flex-wrap pb-0">
-          <h4 className="mb-3">All Certificate Borders</h4>
-          <div className="d-flex align-items-center flex-wrap gap-2 mb-3">
-            {/* Status Filter */}
-            <select
-              className="form-select form-select-sm w-auto"
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setCurrentPage(1);
-              }}
-            >
-              <option value="">All Status</option>
-              <option value="1">Active</option>
-              <option value="2">Inactive</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="card-body p-0 py-3">
-          {/* Data Filter Header */}
-          <div className="d-flex align-items-center justify-content-between flex-wrap px-3 mb-3 gap-2">
-            <div className="d-flex align-items-center gap-2">
-              <span className="text-muted fs-13">Show</span>
-              <select
-                className="form-select form-select-sm w-auto"
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
-                  setCurrentPage(1);
-                }}
-              >
-                <option value={10}>10</option>
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-              </select>
-              <span className="text-muted fs-13">entries</span>
-            </div>
-
-            <div className="d-flex align-items-center">
-              <div className="position-relative">
-                <input
-                  type="text"
-                  className="form-control form-control-sm pe-4"
-                  placeholder="Search border..."
-                  value={search}
+      <Card className="shadow-sm">
+        <Card.Header className="bg-white">
+          <Row className="align-items-center justify-content-between g-2">
+            <Col xs="auto">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                All Certificate Borders
+              </Card.Title>
+            </Col>
+            <Col xs={12} md="auto">
+              <Stack direction="horizontal" gap={2} className="flex-wrap">
+                {/* Status Filter */}
+                <Form.Select
+                  size="sm"
+                  className="w-auto"
+                  aria-label="Filter by status"
+                  value={statusFilter}
                   onChange={(e) => {
-                    setSearch(e.target.value);
+                    setStatusFilter(e.target.value);
                     setCurrentPage(1);
                   }}
-                  style={{ minWidth: '200px' }}
-                />
-                <i
-                  className="ti ti-search position-absolute top-50 end-0 translate-middle-y me-2 text-muted"
-                  style={{ pointerEvents: 'none' }}
-                ></i>
-              </div>
-            </div>
-          </div>
+                >
+                  <option value="">All Status</option>
+                  <option value="1">Active</option>
+                  <option value="2">Inactive</option>
+                </Form.Select>
 
+                <InputGroup size="sm" style={{ minWidth: '210px', width: 'auto' }}>
+                  <InputGroup.Text>
+                    <i className="ti ti-search"></i>
+                  </InputGroup.Text>
+                  <Form.Control
+                    type="text"
+                    placeholder="Search border..."
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                  />
+                </InputGroup>
+              </Stack>
+            </Col>
+          </Row>
+        </Card.Header>
+
+        <Card.Body className={viewMode === 'table' ? 'p-0' : 'p-3'}>
           {/* View Mode: Table View */}
           {viewMode === 'table' && (
-            <div className="custom-datatable-filter table-responsive">
-              <table
-                className="table datatable dataTable no-footer w-100"
-                style={{ minWidth: '700px', verticalAlign: 'middle' }}
-              >
-                <thead className="thead-light">
+            <Table striped bordered hover responsive className="align-middle mb-0">
+              <thead className="table-light">
+                <tr>
+                  <th className="text-center" style={{ width: '60px' }}>
+                    <Form.Check
+                      type="checkbox"
+                      id="select-all"
+                      className="d-inline-block mb-0"
+                      checked={
+                        currentRecords.length > 0 &&
+                        currentRecords.every((r) => selectedIds.includes(r.id))
+                      }
+                      onChange={handleSelectAll}
+                      aria-label="Select all borders"
+                    />
+                  </th>
+                  <th className="text-center" style={{ width: '80px' }}>
+                    Sl No.
+                  </th>
+                  <th className="text-center" style={{ width: '180px' }}>
+                    Border Preview
+                  </th>
+                  <th className="text-center" style={{ width: '130px' }}>
+                    Status
+                  </th>
+                  <th className="text-center" style={{ width: '160px' }}>
+                    Upload Date
+                  </th>
+                  <th className="text-center" style={{ width: '100px' }}>
+                    Action
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
                   <tr>
-                    <th className="no-sort text-center align-middle" style={{ width: '60px' }}>
-                      <div className="form-check form-check-md d-inline-block">
-                        <input
-                          className="form-check-input"
-                          type="checkbox"
-                          id="select-all"
-                          checked={
-                            currentRecords.length > 0 &&
-                            currentRecords.every((r) => selectedIds.includes(r.id))
-                          }
-                          onChange={handleSelectAll}
-                        />
-                      </div>
-                    </th>
-                    <th className="text-center align-middle" style={{ width: '80px' }}>
-                      Sl No.
-                    </th>
-                    <th className="text-center align-middle" style={{ width: '180px' }}>
-                      Border Preview
-                    </th>
-                    <th className="text-center align-middle" style={{ width: '130px' }}>
-                      Status
-                    </th>
-                    <th className="text-center align-middle" style={{ width: '160px' }}>
-                      Upload Date
-                    </th>
-                    <th className="text-center align-middle" style={{ width: '100px' }}>
-                      Action
-                    </th>
+                    <td colSpan={6} className="text-center py-4 text-muted">
+                      <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                      Loading certificate borders...
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {loading ? (
-                    <tr>
-                      <td colSpan="6" className="text-center py-4 align-middle">
-                        <div className="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                        Loading certificate borders...
-                      </td>
-                    </tr>
-                  ) : currentRecords.length === 0 ? (
-                    <tr>
-                      <td colSpan="6" className="text-center py-4 align-middle">
-                        <NoData
-                          title="No Certificate Borders Found"
-                          message="Upload your custom certificate border frames to design templates."
-                          imageHeight={80}
-                          py={2}
-                          action={
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-primary mt-2"
-                              onClick={handleOpenUpload}
-                            >
-                              <i className="ti ti-upload me-1"></i> Upload Border
-                            </button>
-                          }
-                        />
-                      </td>
-                    </tr>
-                  ) : (
-                    currentRecords.map((border, idx) => {
-                      const slNo = (currentPage - 1) * pageSize + idx + 1;
-                      const isOdd = idx % 2 === 0;
-                      const isDropdownOpen = activeDropdownId === border.id;
-                      const borderUrl = getBorderUrl(border.image_url || border.image);
-                      const fileName = border.title || `Border #${border.id}`;
-                      const formattedDate = border.created_on
-                        ? new Date(border.created_on).toLocaleDateString('en-GB', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric',
-                          })
-                        : '—';
+                ) : currentRecords.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="text-center py-4">
+                      <NoData
+                        title="No Certificate Borders Found"
+                        message="Upload your custom certificate border frames to design templates."
+                        imageHeight={80}
+                        py={2}
+                        action={
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="primary"
+                            className="mt-2"
+                            onClick={handleOpenUpload}
+                          >
+                            <i className="ti ti-upload me-1"></i> Upload Border
+                          </Button>
+                        }
+                      />
+                    </td>
+                  </tr>
+                ) : (
+                  currentRecords.map((border, idx) => {
+                    const slNo = (currentPage - 1) * pageSize + idx + 1;
+                    const borderUrl = getBorderUrl(border.image_url || border.image);
+                    const isActive = border.status === 1 || String(border.status) === '1';
+                    const formattedDate = border.created_on
+                      ? new Date(border.created_on).toLocaleDateString('en-GB', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })
+                      : '—';
 
-                      return (
-                        <tr key={border.id || idx} className={isOdd ? 'odd' : 'even'}>
-                          <td className="text-center align-middle">
-                            <div className="form-check form-check-md d-inline-block">
-                              <input
-                                className="form-check-input"
-                                type="checkbox"
-                                checked={selectedIds.includes(border.id)}
-                                onChange={() => handleSelectRow(border.id)}
-                              />
-                            </div>
-                          </td>
-                          <td className="text-center align-middle">{slNo}</td>
-                          <td className="text-center align-middle">
-                            <div
-                              className="d-inline-block border rounded p-1 cursor-pointer position-relative shadow-2xs hover-scale"
-                              style={{ width: '80px', height: '55px', background: '#fafafa' }}
-                              onClick={() => setPreviewModal({ show: true, border })}
-                              title="Click to view full preview"
-                            >
-                              <img
-                                src={borderUrl}
-                                alt={`Border ${border.id}`}
-                                style={{
-                                  width: '100%',
-                                  height: '100%',
-                                  objectFit: 'contain',
-                                }}
-                                onError={(e) => {
-                                  e.target.onerror = null;
-                                  e.target.src = 'https://placehold.co/120x80?text=Border';
-                                }}
-                              />
-                            </div>
-                          </td>
-                          <td className="text-center align-middle">
-                            {border.status === 1 || String(border.status) === '1' ? (
-                              <span className="badge bg-success-transparent text-success px-2 py-1">
-                                Active
-                              </span>
-                            ) : (
-                              <span className="badge bg-danger-transparent text-danger px-2 py-1">
-                                Inactive
-                              </span>
-                            )}
-                          </td>
-                          <td className="text-center align-middle text-muted">{formattedDate}</td>
-                          <td className="text-center align-middle">
-                            <TableActionMenu
-                              items={[
-                                {
-                                  label: 'Preview',
-                                  icon: 'ti ti-eye text-primary',
-                                  onClick: () => setPreviewModal({ show: true, border }),
-                                },
-                                {
-                                  label: border.status === 1 || String(border.status) === '1' ? 'Mark Inactive' : 'Mark Active',
-                                  icon: 'ti ti-toggle-right text-warning',
-                                  onClick: () => handleToggleStatus(border),
-                                },
-                                {
-                                  label: 'Delete',
-                                  icon: 'ti ti-trash-x',
-                                  variant: 'danger',
-                                  onClick: () => handleOpenDelete(border),
-                                },
-                              ]}
+                    return (
+                      <tr key={border.id || idx}>
+                        <td className="text-center">
+                          <Form.Check
+                            type="checkbox"
+                            className="d-inline-block mb-0"
+                            checked={selectedIds.includes(border.id)}
+                            onChange={() => handleSelectRow(border.id)}
+                            aria-label={`Select border #${border.id}`}
+                          />
+                        </td>
+                        <td className="text-center">{slNo}</td>
+                        <td className="text-center">
+                          <div
+                            className="d-inline-block border rounded p-1 position-relative shadow-sm"
+                            style={{
+                              width: '80px',
+                              height: '55px',
+                              background: '#fafafa',
+                              cursor: 'pointer',
+                            }}
+                            onClick={() => setPreviewModal({ show: true, border })}
+                            title="Click to view full preview"
+                          >
+                            <img
+                              src={borderUrl}
+                              alt={`Border ${border.id}`}
+                              style={{
+                                width: '100%',
+                                height: '100%',
+                                objectFit: 'contain',
+                              }}
+                              onError={(e) => {
+                                e.target.onerror = null;
+                                e.target.src = 'https://placehold.co/120x80?text=Border';
+                              }}
                             />
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                          </div>
+                        </td>
+                        <td className="text-center">
+                          <Badge
+                            bg={isActive ? 'success-subtle' : 'danger-subtle'}
+                            text={isActive ? 'success' : 'danger'}
+                            className="px-2 py-1 fw-semibold"
+                          >
+                            {isActive ? 'Active' : 'Inactive'}
+                          </Badge>
+                        </td>
+                        <td className="text-center text-muted">{formattedDate}</td>
+                        <td className="text-center">
+                          <TableActionMenu
+                            items={[
+                              {
+                                label: 'Preview',
+                                icon: 'ti ti-eye text-primary',
+                                onClick: () => setPreviewModal({ show: true, border }),
+                              },
+                              {
+                                label: isActive ? 'Mark Inactive' : 'Mark Active',
+                                icon: 'ti ti-toggle-right text-warning',
+                                onClick: () => handleToggleStatus(border),
+                              },
+                              {
+                                label: 'Delete',
+                                icon: 'ti ti-trash-x',
+                                variant: 'danger',
+                                onClick: () => handleOpenDelete(border),
+                              },
+                            ]}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </Table>
           )}
 
           {/* View Mode: Card Grid View */}
           {viewMode === 'grid' && (
-            <div className="px-3">
+            <>
               {loading ? (
-                <div className="text-center py-5">
-                  <div className="spinner-border text-primary me-2"></div>
+                <div className="text-center py-5 text-muted">
+                  <Spinner animation="border" variant="primary" className="me-2" />
                   Loading borders...
                 </div>
               ) : currentRecords.length === 0 ? (
@@ -668,61 +658,73 @@ const CertificateBorder = () => {
                     title="No Certificate Borders Found"
                     message="Upload your custom certificate border frames to design templates."
                     action={
-                      <button
+                      <Button
                         type="button"
-                        className="btn btn-sm btn-primary mt-2"
+                        size="sm"
+                        variant="primary"
+                        className="mt-2"
                         onClick={handleOpenUpload}
                       >
                         <i className="ti ti-upload me-1"></i> Upload Border
-                      </button>
+                      </Button>
                     }
                   />
                 </div>
               ) : (
-                <div className="row g-3">
+                <Row className="g-3">
                   {currentRecords.map((border, idx) => {
                     const borderUrl = getBorderUrl(border.image_url || border.image);
                     const fileName = border.title || `Border #${border.id}`;
+                    const isActive = border.status === 1 || String(border.status) === '1';
                     return (
-                      <div key={border.id || idx} className="col-12 col-sm-6 col-md-4 col-xl-3">
-                        <div className="card border shadow-xs h-100 mb-0 position-relative overflow-hidden">
+                      <Col key={border.id || idx} xs={12} sm={6} md={4} xl={3}>
+                        <Card className="border shadow-sm h-100 mb-0 position-relative overflow-hidden">
                           {/* Status Badge */}
                           <div className="position-absolute top-0 start-0 m-2" style={{ zIndex: 5 }}>
-                            {border.status === 1 || String(border.status) === '1' ? (
-                              <span className="badge bg-success-transparent text-success shadow-xs">
-                                Active
-                              </span>
-                            ) : (
-                              <span className="badge bg-danger-transparent text-danger shadow-xs">
-                                Inactive
-                              </span>
-                            )}
+                            <Badge
+                              bg={isActive ? 'success-subtle' : 'danger-subtle'}
+                              text={isActive ? 'success' : 'danger'}
+                              className="shadow-sm"
+                            >
+                              {isActive ? 'Active' : 'Inactive'}
+                            </Badge>
                           </div>
 
                           {/* Action Buttons Top Right */}
-                          <div className="position-absolute top-0 end-0 m-2 d-flex gap-1" style={{ zIndex: 5 }}>
-                            <button
+                          <div
+                            className="position-absolute top-0 end-0 m-2 d-flex gap-1"
+                            style={{ zIndex: 5 }}
+                          >
+                            <Button
                               type="button"
-                              className="btn btn-sm btn-icon btn-light rounded-circle shadow-xs"
+                              size="sm"
+                              variant="light"
+                              className="rounded-circle shadow-sm d-inline-flex align-items-center justify-content-center p-0"
+                              style={{ width: '30px', height: '30px' }}
                               title="Full Preview"
+                              aria-label="Full Preview"
                               onClick={() => setPreviewModal({ show: true, border })}
                             >
-                              <i className="ti ti-eye fs-14"></i>
-                            </button>
-                            <button
+                              <i className="ti ti-eye"></i>
+                            </Button>
+                            <Button
                               type="button"
-                              className="btn btn-sm btn-icon btn-danger rounded-circle shadow-xs"
+                              size="sm"
+                              variant="danger"
+                              className="rounded-circle shadow-sm d-inline-flex align-items-center justify-content-center p-0"
+                              style={{ width: '30px', height: '30px' }}
                               title="Delete Border"
+                              aria-label="Delete Border"
                               onClick={() => handleOpenDelete(border)}
                             >
-                              <i className="ti ti-trash fs-14"></i>
-                            </button>
+                              <i className="ti ti-trash"></i>
+                            </Button>
                           </div>
 
                           {/* Image Thumbnail */}
                           <div
-                            className="bg-light p-3 text-center cursor-pointer d-flex align-items-center justify-content-center"
-                            style={{ height: '220px', background: '#f8f9fa' }}
+                            className="bg-light p-3 text-center d-flex align-items-center justify-content-center"
+                            style={{ height: '220px', cursor: 'pointer' }}
                             onClick={() => setPreviewModal({ show: true, border })}
                           >
                             <img
@@ -742,365 +744,315 @@ const CertificateBorder = () => {
                             />
                           </div>
 
-                          <div className="card-body p-3">
+                          <Card.Body className="p-3">
                             <div className="d-flex align-items-center justify-content-between">
-                              <span className="text-muted fs-12">
-                                ID: #{border.id}
-                              </span>
-                              <button
+                              <span className="text-muted small">ID: #{border.id}</span>
+                              <Button
                                 type="button"
-                                className="btn btn-xs btn-outline-secondary"
+                                size="sm"
+                                variant="outline-secondary"
                                 onClick={() => handleToggleStatus(border)}
                               >
-                                {border.status === 1 || String(border.status) === '1'
-                                  ? 'Deactivate'
-                                  : 'Activate'}
-                              </button>
+                                {isActive ? 'Deactivate' : 'Activate'}
+                              </Button>
                             </div>
-                          </div>
-                        </div>
-                      </div>
+                          </Card.Body>
+                        </Card>
+                      </Col>
                     );
                   })}
 
                   {/* Upload Card in Grid */}
-                  <div className="col-12 col-sm-6 col-md-4 col-xl-3">
-                    <div
-                      className="card border border-2 border-dashed h-100 mb-0 d-flex flex-column align-items-center justify-content-center p-4 text-center cursor-pointer bg-light"
-                      style={{ minHeight: '230px', borderColor: '#3D5EE1' }}
+                  <Col xs={12} sm={6} md={4} xl={3}>
+                    <Card
+                      className="border border-2 h-100 mb-0 d-flex flex-column align-items-center justify-content-center p-4 text-center bg-light"
+                      style={{
+                        minHeight: '230px',
+                        borderColor: '#3D5EE1',
+                        borderStyle: 'dashed',
+                        cursor: 'pointer',
+                      }}
                       onClick={handleOpenUpload}
                     >
-                      <div className="avatar avatar-md bg-primary-transparent rounded-circle mb-2 d-flex align-items-center justify-content-center">
-                        <i className="ti ti-plus fs-20 text-primary"></i>
+                      <div
+                        className="bg-primary-subtle text-primary rounded-circle mb-2 d-flex align-items-center justify-content-center"
+                        style={{ width: '44px', height: '44px' }}
+                      >
+                        <i className="ti ti-plus fs-5"></i>
                       </div>
                       <h6 className="fw-semibold text-primary mb-1">Add New Border</h6>
                       <p className="text-muted small mb-0">Upload JPG, PNG or WebP</p>
-                    </div>
-                  </div>
-                </div>
+                    </Card>
+                  </Col>
+                </Row>
               )}
-            </div>
+            </>
           )}
+        </Card.Body>
 
-          {/* Pagination */}
-          <div className="row px-3 mt-3 align-items-center">
-            <div className="col-sm-12 col-md-5">
-              <div className="dataTables_info text-muted fs-13">
-                Showing {filteredBorders.length > 0 ? (currentPage - 1) * pageSize + 1 : 0} to{' '}
-                {Math.min(currentPage * pageSize, filteredBorders.length)} of{' '}
-                {filteredBorders.length} entries
-              </div>
-            </div>
-            <div className="col-sm-12 col-md-7">
-              <div className="dataTables_paginate paging_simple_numbers d-flex justify-content-md-end justify-content-center">
-                <ul className="pagination pagination-sm mb-0">
-                  <li className={`paginate_button page-item previous ${currentPage === 1 ? 'disabled' : ''}`}>
-                    <button
-                      type="button"
-                      className="page-link"
-                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                      disabled={currentPage === 1}
-                    >
-                      Prev
-                    </button>
-                  </li>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                    <li
-                      key={page}
-                      className={`paginate_button page-item ${currentPage === page ? 'active' : ''}`}
-                    >
-                      <button
-                        type="button"
-                        className="page-link"
-                        onClick={() => setCurrentPage(page)}
-                      >
-                        {page}
-                      </button>
-                    </li>
-                  ))}
-                  <li className={`paginate_button page-item next ${currentPage === totalPages || totalPages === 0 ? 'disabled' : ''}`}>
-                    <button
-                      type="button"
-                      className="page-link"
-                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                      disabled={currentPage === totalPages || totalPages === 0}
-                    >
-                      Next
-                    </button>
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+        <TablePaginationFooter
+          page={currentPage}
+          limit={pageSize}
+          total={filteredBorders.length}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          onLimitChange={(newLimit) => {
+            setPageSize(newLimit);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={[10, 25, 50, 100]}
+          itemLabel="borders"
+          loading={loading}
+        />
+      </Card>
 
       {/* Upload Border Modal */}
-      {uploadModal.show && (
-        <div
-          className="modal fade show"
-          style={{ display: 'block', backgroundColor: 'rgba(0,0,0,0.5)' }}
-          tabIndex="-1"
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content shadow-lg border-0">
-              <div className="modal-header border-bottom px-4 py-3 bg-white">
-                <h5 className="modal-title text-dark fw-bold mb-0">
-                  <i className="ti ti-upload me-2 text-primary"></i>Upload Certificate Border
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close custom-btn-close"
-                  onClick={() => setUploadModal({ show: false, file: null, previewUrl: null, status: '1', uploading: false })}
-                  aria-label="Close"
+      <Modal show={uploadModal.show} onHide={closeUploadModal} centered>
+        <Modal.Header closeButton={!uploadModal.uploading}>
+          <Modal.Title as="h5" className="fw-bold">
+            <i className="ti ti-upload me-2 text-primary"></i>Upload Certificate Border
+          </Modal.Title>
+        </Modal.Header>
+
+        <Form onSubmit={handleSaveUpload}>
+          <Modal.Body className="p-4">
+            {/* File Dropzone */}
+            <Form.Group className="mb-3">
+              <Form.Label className="fw-semibold text-dark d-flex align-items-center justify-content-between">
+                <span>
+                  Border Image <strong className="text-danger">* (Any JPG)</strong>
+                </span>
+                <Badge bg="primary-subtle" text="primary" className="fw-semibold">
+                  Auto-Converts to A4 Portrait
+                </Badge>
+              </Form.Label>
+
+              {!uploadModal.previewUrl ? (
+                <div
+                  className="border border-2 rounded p-4 text-center bg-light"
+                  onClick={() => fileInputRef.current?.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={handleDrop}
+                  style={{ borderColor: '#3D5EE1', borderStyle: 'dashed', cursor: 'pointer' }}
                 >
-                  <i className="ti ti-x"></i>
-                </button>
-              </div>
-
-              <form onSubmit={handleSaveUpload}>
-                <div className="modal-body p-4">
-                  {/* File Dropzone */}
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold text-dark d-flex align-items-center justify-content-between">
-                      <span>
-                        Border Image <strong className="text-danger">* (Any JPG)</strong>
-                      </span>
-                      <span className="badge bg-primary-transparent text-primary fs-11">
-                        Auto-Converts to A4 Portrait
-                      </span>
-                    </label>
-
-                    {!uploadModal.previewUrl ? (
-                      <div
-                        className="border border-2 border-dashed rounded p-4 text-center cursor-pointer bg-light transition-all"
-                        onClick={() => fileInputRef.current?.click()}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={handleDrop}
-                        style={{ borderColor: '#3D5EE1' }}
-                      >
-                        <div className="avatar avatar-lg bg-primary-transparent rounded-circle mx-auto mb-2 d-flex align-items-center justify-content-center">
-                          <i className="ti ti-cloud-upload fs-24 text-primary"></i>
-                        </div>
-                        <h6 className="fw-semibold text-dark mb-1">Choose Any JPG Border Image</h6>
-                        <p className="text-muted small mb-2">
-                          Select any <strong>.JPG / .JPEG</strong> file • System automatically formats it to exact <strong>A4 Portrait (2480 × 3508 px)</strong>
-                        </p>
-                        <button type="button" className="btn btn-sm btn-primary">
-                          <i className="ti ti-folder-open me-1"></i> Browse JPG Image
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="border rounded p-3 text-center bg-light position-relative">
-                        <div className="d-inline-block border p-1 bg-white rounded shadow-2xs mb-2">
-                          <img
-                            src={uploadModal.previewUrl}
-                            alt="Selected preview"
-                            className="img-fluid rounded"
-                            style={{ maxHeight: '220px', objectFit: 'contain' }}
-                          />
-                        </div>
-
-                        {/* Auto-Conversion Verification Badge */}
-                        {uploadModal.dimensions && (
-                          <div className="mb-2">
-                            <span className="badge bg-success-transparent text-success fs-12 px-3 py-1 d-inline-block">
-                              <i className="ti ti-check me-1"></i>
-                              Standard A4 Portrait ({uploadModal.dimensions.width} × {uploadModal.dimensions.height} px)
-                            </span>
-                            {uploadModal.dimensions.originalWidth && (
-                              <div className="text-muted fs-11 mt-1">
-                                Original: {uploadModal.dimensions.originalWidth} × {uploadModal.dimensions.originalHeight} px ➔ Converted to A4 Portrait
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        <div className="d-flex justify-content-center gap-2">
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-secondary"
-                            onClick={() => fileInputRef.current?.click()}
-                          >
-                            <i className="ti ti-refresh me-1"></i> Change Image
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-danger"
-                            onClick={() =>
-                              setUploadModal((prev) => ({
-                                ...prev,
-                                file: null,
-                                previewUrl: null,
-                                dimensions: null,
-                              }))
-                            }
-                          >
-                            <i className="ti ti-trash me-1"></i> Remove
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    <input
-                      type="file"
-                      ref={fileInputRef}
-                      className="d-none"
-                      accept=".jpg, .jpeg, image/jpeg"
-                      onChange={handleFileChange}
+                  <div
+                    className="bg-primary-subtle text-primary rounded-circle mx-auto mb-2 d-flex align-items-center justify-content-center"
+                    style={{ width: '56px', height: '56px' }}
+                  >
+                    <i className="ti ti-cloud-upload fs-4"></i>
+                  </div>
+                  <h6 className="fw-semibold text-dark mb-1">Choose Any JPG Border Image</h6>
+                  <p className="text-muted small mb-2">
+                    Select any <strong>.JPG / .JPEG</strong> file • System automatically formats it
+                    to exact <strong>A4 Portrait (2480 × 3508 px)</strong>
+                  </p>
+                  <Button type="button" size="sm" variant="primary">
+                    <i className="ti ti-folder-open me-1"></i> Browse JPG Image
+                  </Button>
+                </div>
+              ) : (
+                <div className="border rounded p-3 text-center bg-light position-relative">
+                  <div className="d-inline-block border p-1 bg-white rounded shadow-sm mb-2">
+                    <img
+                      src={uploadModal.previewUrl}
+                      alt="Selected preview"
+                      className="img-fluid rounded"
+                      style={{ maxHeight: '220px', objectFit: 'contain' }}
                     />
                   </div>
 
-                  {/* Dimension Guidance Note */}
-                  <div className="alert alert-light border py-2 px-3 mb-3 small text-muted">
-                    <div className="d-flex align-items-start">
-                      <i className="ti ti-sparkles fs-16 text-primary me-2 mt-1"></i>
-                      <div>
-                        <strong className="text-dark">Automatic A4 Portrait Conversion:</strong>
-                        <div className="mt-1">
-                          You can upload any JPG certificate border image. The system will automatically convert and optimize it into exact <strong>A4 Portrait dimensions (2480 × 3508 px, 300 DPI)</strong> for high-resolution certificate generation and printing.
+                  {/* Auto-Conversion Verification Badge */}
+                  {uploadModal.dimensions && (
+                    <div className="mb-2">
+                      <Badge
+                        bg="success-subtle"
+                        text="success"
+                        className="px-3 py-2 d-inline-block fw-semibold"
+                      >
+                        <i className="ti ti-check me-1"></i>
+                        Standard A4 Portrait ({uploadModal.dimensions.width} ×{' '}
+                        {uploadModal.dimensions.height} px)
+                      </Badge>
+                      {uploadModal.dimensions.originalWidth && (
+                        <div className="text-muted small mt-1">
+                          Original: {uploadModal.dimensions.originalWidth} ×{' '}
+                          {uploadModal.dimensions.originalHeight} px ➔ Converted to A4 Portrait
                         </div>
-                      </div>
+                      )}
                     </div>
-                  </div>
+                  )}
 
-                  {/* Status */}
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold text-dark">Status</label>
-                    <select
-                      className="form-select"
-                      value={uploadModal.status}
-                      onChange={(e) =>
-                        setUploadModal((prev) => ({ ...prev, status: e.target.value }))
+                  <div className="d-flex justify-content-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline-secondary"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <i className="ti ti-refresh me-1"></i> Change Image
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline-danger"
+                      onClick={() =>
+                        setUploadModal((prev) => ({
+                          ...prev,
+                          file: null,
+                          previewUrl: null,
+                          dimensions: null,
+                        }))
                       }
                     >
-                      <option value="1">Active</option>
-                      <option value="2">Inactive</option>
-                    </select>
+                      <i className="ti ti-trash me-1"></i> Remove
+                    </Button>
                   </div>
                 </div>
+              )}
 
-                <div className="modal-footer px-4 py-3 bg-white border-top">
-                  <button
-                    type="button"
-                    className="btn btn-light px-4 me-2"
-                    onClick={() =>
-                      setUploadModal({ show: false, file: null, previewUrl: null, dimensions: null, status: '1', uploading: false })
-                    }
-                    disabled={uploadModal.uploading}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary px-4 d-inline-flex align-items-center"
-                    disabled={uploadModal.uploading || !uploadModal.file || !uploadModal.dimensions?.isValidA4}
-                  >
-                    {uploadModal.uploading ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-2"></span>
-                        Uploading...
-                      </>
-                    ) : (
-                      <>
-                        <i className="ti ti-upload me-2"></i>Upload Border
-                      </>
-                    )}
-                  </button>
+              <input
+                type="file"
+                ref={fileInputRef}
+                className="d-none"
+                accept=".jpg, .jpeg, image/jpeg"
+                onChange={handleFileChange}
+              />
+            </Form.Group>
+
+            {/* Dimension Guidance Note */}
+            <Alert variant="light" className="border py-2 px-3 mb-3 small text-muted">
+              <div className="d-flex align-items-start">
+                <i className="ti ti-sparkles fs-6 text-primary me-2 mt-1"></i>
+                <div>
+                  <strong className="text-dark">Automatic A4 Portrait Conversion:</strong>
+                  <div className="mt-1">
+                    You can upload any JPG certificate border image. The system will automatically
+                    convert and optimize it into exact{' '}
+                    <strong>A4 Portrait dimensions (2480 × 3508 px, 300 DPI)</strong> for
+                    high-resolution certificate generation and printing.
+                  </div>
                 </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+              </div>
+            </Alert>
+
+            {/* Status */}
+            <Form.Group controlId="borderUploadStatus" className="mb-0">
+              <Form.Label className="fw-semibold text-dark">Status</Form.Label>
+              <Form.Select
+                value={uploadModal.status}
+                onChange={(e) =>
+                  setUploadModal((prev) => ({ ...prev, status: e.target.value }))
+                }
+              >
+                <option value="1">Active</option>
+                <option value="2">Inactive</option>
+              </Form.Select>
+            </Form.Group>
+          </Modal.Body>
+
+          <Modal.Footer>
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={closeUploadModal}
+              disabled={uploadModal.uploading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              className="d-inline-flex align-items-center"
+              disabled={
+                uploadModal.uploading || !uploadModal.file || !uploadModal.dimensions?.isValidA4
+              }
+            >
+              {uploadModal.uploading ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-2" />
+                  Uploading...
+                </>
+              ) : (
+                <>
+                  <i className="ti ti-upload me-2"></i>Upload Border
+                </>
+              )}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
 
       {/* Delete Confirmation Modal */}
-      {deleteModal.show && (
-        <div
-          className="modal fade show"
-          style={{ display: 'block', backgroundColor: 'rgba(0,0,0,0.5)' }}
-          tabIndex="-1"
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content shadow-lg border-0">
-              <div className="modal-body text-center p-4">
-                <span
-                  className="delete-icon d-inline-flex align-items-center justify-content-center bg-danger-transparent text-danger rounded-circle mb-3"
-                  style={{ width: '60px', height: '60px', fontSize: '28px' }}
-                >
-                  <i className="ti ti-trash-x"></i>
-                </span>
-                <h4 className="fw-semibold mb-2">Delete Border Template</h4>
-                <p className="text-muted mb-4 fs-14">
-                  Are you sure you want to delete border <strong>"{deleteModal.name}"</strong>? This action cannot be undone.
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light px-4"
-                    onClick={() => setDeleteModal({ show: false, id: null, name: '' })}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger px-4"
-                    onClick={handleConfirmDelete}
-                  >
-                    Yes, Delete
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        show={deleteModal.show}
+        onHide={() => setDeleteModal({ show: false, id: null, name: '' })}
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h5" className="fw-bold">
+            Delete Border Template
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="text-center p-4">
+          <span
+            className="d-inline-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded-circle mb-3"
+            style={{ width: '60px', height: '60px', fontSize: '28px' }}
+          >
+            <i className="ti ti-trash-x"></i>
+          </span>
+          <p className="text-muted mb-0">
+            Are you sure you want to delete border <strong>&quot;{deleteModal.name}&quot;</strong>?
+            This action cannot be undone.
+          </p>
+        </Modal.Body>
+        <Modal.Footer className="justify-content-center">
+          <Button
+            type="button"
+            variant="outline-secondary"
+            onClick={() => setDeleteModal({ show: false, id: null, name: '' })}
+          >
+            Cancel
+          </Button>
+          <Button type="button" variant="danger" onClick={handleConfirmDelete}>
+            Yes, Delete
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       {/* Full-size Image Preview Modal */}
-      {previewModal.show && previewModal.border && (
-        <div
-          className="modal fade show"
-          style={{ display: 'block', backgroundColor: 'rgba(0,0,0,0.7)' }}
-          tabIndex="-1"
-        >
-          <div className="modal-dialog modal-dialog-centered modal-lg">
-            <div className="modal-content shadow-lg border-0">
-              <div className="modal-header border-bottom px-4 py-3 bg-white">
-                <h5 className="modal-title text-dark fw-bold mb-0">
-                  Border Frame Preview (ID: #{previewModal.border.id})
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close custom-btn-close"
-                  onClick={() => setPreviewModal({ show: false, border: null })}
-                  aria-label="Close"
-                >
-                  <i className="ti ti-x"></i>
-                </button>
-              </div>
-              <div className="modal-body p-4 text-center bg-light">
-                <div className="border rounded p-2 bg-white d-inline-block shadow-sm">
-                  <img
-                    src={getBorderUrl(previewModal.border.image_url || previewModal.border.image)}
-                    alt="Border Preview"
-                    className="img-fluid"
-                    style={{ maxHeight: '550px', objectFit: 'contain' }}
-                  />
-                </div>
-              </div>
-              <div className="modal-footer px-4 py-3 bg-white border-top">
-                <button
-                  type="button"
-                  className="btn btn-primary px-4"
-                  onClick={() => setPreviewModal({ show: false, border: null })}
-                >
-                  Close Preview
-                </button>
-              </div>
+      <Modal
+        show={Boolean(previewModal.show && previewModal.border)}
+        onHide={() => setPreviewModal({ show: false, border: null })}
+        centered
+        size="lg"
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h5" className="fw-bold">
+            Border Frame Preview (ID: #{previewModal.border?.id})
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="p-4 text-center bg-light">
+          {previewModal.border && (
+            <div className="border rounded p-2 bg-white d-inline-block shadow-sm">
+              <img
+                src={getBorderUrl(previewModal.border.image_url || previewModal.border.image)}
+                alt="Border Preview"
+                className="img-fluid"
+                style={{ maxHeight: '550px', objectFit: 'contain' }}
+              />
             </div>
-          </div>
-        </div>
-      )}
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => setPreviewModal({ show: false, border: null })}
+          >
+            Close Preview
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

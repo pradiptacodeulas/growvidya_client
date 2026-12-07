@@ -42,7 +42,7 @@ const NoData = ({
           e.target.style.display = 'none';
         }}
       />
-      <h6 className="fw-semibold text-muted mb-0 fs-14">{displayText}</h6>
+      <p className="fw-semibold text-muted mb-0 small">{displayText}</p>
       {action && <div className="mt-3">{action}</div>}
     </div>
   );

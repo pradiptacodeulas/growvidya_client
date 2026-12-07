@@ -102,7 +102,7 @@ const Avatar = ({
 
   if (resolvedUrl && !imgError) {
     return (
-      <span className={`avatar ${className}`} style={{ ...containerStyle, backgroundColor: colors.bg }}>
+      <span className={className} style={{ ...containerStyle, backgroundColor: colors.bg }}>
         <img
           src={resolvedUrl}
           alt={alt || name}
@@ -121,7 +121,7 @@ const Avatar = ({
 
   return (
     <span
-      className={`avatar fw-bold ${className}`}
+      className={`fw-bold ${className}`.trim()}
       style={{
         ...containerStyle,
         backgroundColor: colors.bg,

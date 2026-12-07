@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Alert, Badge, Button, Card, Col, Dropdown, Form, InputGroup, Row, Spinner, Table } from 'react-bootstrap';
 import adminPermissionApi from '../../../api/adminPermission.api';
 import { decodeParam } from '../../../utils/idHelper';
 import NoData from '../../../components/common/NoData';
@@ -293,8 +294,8 @@ const RolePermissionForm = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
         <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Roles &amp; Permissions</h3>
-          <nav>
+          <h3 className="mb-1 fw-bold">Roles &amp; Permissions</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -312,46 +313,44 @@ const RolePermissionForm = () => {
       {/* /Page Header */}
 
       {/* Filter Section */}
-      <div className="card shadow-sm mb-0">
-        <div className="card-header d-flex align-items-center justify-content-between flex-wrap pb-0">
-          <h4 className="mb-3">
-            {isEditing ? `Edit Role & Permissions` : 'Roles & Permissions List'}
-          </h4>
+      <Card className="shadow-sm mb-0">
+        <Card.Header className="bg-white d-flex align-items-center justify-content-between flex-wrap gap-2 py-3">
+          <Card.Title as="h5" className="mb-0 fw-bold">
+            {isEditing ? 'Edit Role & Permissions' : 'Roles & Permissions List'}
+          </Card.Title>
           <div className="d-flex align-items-center flex-wrap gap-2">
             {/* Quick Filter Search */}
-            <div className="input-icon-start mb-3 me-2 position-relative">
-              <span className="icon-addon">
+            <InputGroup style={{ width: 'auto', minWidth: '210px' }}>
+              <InputGroup.Text>
                 <i className="ti ti-search"></i>
-              </span>
-              <input
+              </InputGroup.Text>
+              <Form.Control
                 type="text"
-                className="form-control"
                 placeholder="Search Module..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ paddingLeft: '32px' }}
               />
-            </div>
+            </InputGroup>
 
             {/* Interactive Date Range Dropdown with Presets */}
-            <div className="dropdown mb-3 me-2 position-relative" ref={dateDropdownRef}>
-              <div
-                className="input-icon-start cursor-pointer position-relative"
+            <div className="position-relative" ref={dateDropdownRef}>
+              <InputGroup
                 onClick={() => setIsDateDropdownOpen(!isDateDropdownOpen)}
                 title="Click to select Date Preset or Custom Range"
+                style={{ cursor: 'pointer', minWidth: '235px' }}
               >
-                <span className="icon-addon">
+                <InputGroup.Text>
                   <i className="ti ti-calendar"></i>
-                </span>
-                <input
+                </InputGroup.Text>
+                <Form.Control
                   type="text"
-                  className="form-control date-range bookingrange cursor-pointer"
-                  style={{ minWidth: '220px', paddingLeft: '36px', background: '#fff', cursor: 'pointer' }}
+                  className="bg-white"
+                  style={{ cursor: 'pointer' }}
                   placeholder="Select Date Range"
                   value={dateRangeLabel}
                   readOnly
                 />
-              </div>
+              </InputGroup>
 
               {/* Preset Menu */}
               {isDateDropdownOpen && (
@@ -366,7 +365,7 @@ const RolePermissionForm = () => {
                     display: 'block',
                   }}
                 >
-                  <div className="fw-bold fs-12 text-muted mb-2 text-uppercase">Date Range Presets</div>
+                  <div className="fw-bold small text-muted mb-2 text-uppercase">Date Range Presets</div>
                   <ul className="list-unstyled mb-2">
                     {['Today', 'Yesterday', 'Last 7 Days', 'Last 30 Days', 'This Year', 'Next Year'].map((preset) => (
                       <li key={preset}>
@@ -377,7 +376,7 @@ const RolePermissionForm = () => {
                           }`}
                           onClick={() => handleSelectPreset(preset)}
                         >
-                          <i className="ti ti-calendar-event me-2 fs-14"></i>
+                          <i className="ti ti-calendar-event me-2"></i>
                           {preset}
                         </button>
                       </li>
@@ -390,7 +389,7 @@ const RolePermissionForm = () => {
                         }`}
                         onClick={() => handleSelectPreset('Custom Range')}
                       >
-                        <i className="ti ti-calendar-plus me-2 fs-14"></i>
+                        <i className="ti ti-calendar-plus me-2"></i>
                         Custom Range
                       </button>
                     </li>
@@ -400,30 +399,32 @@ const RolePermissionForm = () => {
                   {showCustomPicker && (
                     <div className="border-top pt-2 mt-2">
                       <div className="mb-2">
-                        <label className="form-label fs-12 mb-1 text-muted">From Date:</label>
-                        <input
+                        <Form.Label className="small mb-1 text-muted">From Date:</Form.Label>
+                        <Form.Control
                           type="date"
-                          className="form-control form-control-sm"
+                          size="sm"
                           value={customStart}
                           onChange={(e) => setCustomStart(e.target.value)}
                         />
                       </div>
                       <div className="mb-2">
-                        <label className="form-label fs-12 mb-1 text-muted">To Date:</label>
-                        <input
+                        <Form.Label className="small mb-1 text-muted">To Date:</Form.Label>
+                        <Form.Control
                           type="date"
-                          className="form-control form-control-sm"
+                          size="sm"
                           value={customEnd}
                           onChange={(e) => setCustomEnd(e.target.value)}
                         />
                       </div>
-                      <button
+                      <Button
                         type="button"
-                        className="btn btn-primary btn-sm w-100 mt-1"
+                        variant="primary"
+                        size="sm"
+                        className="w-100 mt-1"
                         onClick={handleApplyCustomDate}
                       >
                         Apply Range
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -431,89 +432,71 @@ const RolePermissionForm = () => {
             </div>
 
             {/* Sort Dropdown */}
-            <div className="dropdown mb-3 me-2">
-              <a
-                href="#"
-                onClick={(e) => e.preventDefault()}
-                className="btn btn-outline-light bg-white dropdown-toggle"
-                data-bs-toggle="dropdown"
-                aria-expanded="false"
-              >
+            <Dropdown>
+              <Dropdown.Toggle variant="outline-secondary" id="role-permission-sort-dropdown">
                 <i className="ti ti-sort-ascending-2 me-2"></i>
                 {sortOrder === 'desc' ? 'Sort by Z-A' : 'Sort by A-Z'}
-              </a>
-              <ul className="dropdown-menu p-3">
-                <li>
-                  <button
-                    type="button"
-                    className={`dropdown-item rounded-1 ${sortOrder === 'asc' ? 'active' : ''}`}
-                    onClick={() => setSortOrder('asc')}
-                  >
-                    Ascending (A-Z)
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    className={`dropdown-item rounded-1 ${sortOrder === 'desc' ? 'active' : ''}`}
-                    onClick={() => setSortOrder('desc')}
-                  >
-                    Descending (Z-A)
-                  </button>
-                </li>
-                <li>
-                  <button type="button" className="dropdown-item rounded-1">
-                    Recently Viewed
-                  </button>
-                </li>
-                <li>
-                  <button type="button" className="dropdown-item rounded-1">
-                    Recently Added
-                  </button>
-                </li>
-              </ul>
-            </div>
+              </Dropdown.Toggle>
+              <Dropdown.Menu className="p-2">
+                <Dropdown.Item
+                  className="rounded-1"
+                  active={sortOrder === 'asc'}
+                  onClick={() => setSortOrder('asc')}
+                >
+                  Ascending (A-Z)
+                </Dropdown.Item>
+                <Dropdown.Item
+                  className="rounded-1"
+                  active={sortOrder === 'desc'}
+                  onClick={() => setSortOrder('desc')}
+                >
+                  Descending (Z-A)
+                </Dropdown.Item>
+                <Dropdown.Item className="rounded-1">
+                  Recently Viewed
+                </Dropdown.Item>
+                <Dropdown.Item className="rounded-1">
+                  Recently Added
+                </Dropdown.Item>
+              </Dropdown.Menu>
+            </Dropdown>
           </div>
-        </div>
+        </Card.Header>
 
         {/* Roles & Permissions Form */}
-        <form onSubmit={handleSubmit} className="d-flex flex-column">
-          <div className="card-body p-0 pt-3">
+        <Form onSubmit={handleSubmit} className="d-flex flex-column">
+          <Card.Body className="p-0 pt-3">
             {loading ? (
               <div className="text-center py-5">
-                <div className="spinner-border text-primary" role="status">
-                  <span className="visually-hidden">Loading...</span>
-                </div>
+                <Spinner animation="border" variant="primary" />
                 <p className="mt-2 text-muted">Loading permissions matrix...</p>
               </div>
             ) : (
               <>
                 {isReadOnlyRole && (
-                  <div className="alert alert-warning d-flex align-items-center mx-3 my-2 shadow-sm rounded-3" role="alert">
-                    <i className="ti ti-shield-lock fs-24 me-2 text-warning"></i>
+                  <Alert variant="warning" className="d-flex align-items-center mx-3 my-2 shadow-sm rounded-3">
+                    <i className="ti ti-shield-lock fs-4 me-2 text-warning"></i>
                     <div>
                       <strong>Protected System Role:</strong> The Super Admin role has permanent full access to all system modules. Its role name and permission configuration are system-locked and cannot be modified.
                     </div>
-                  </div>
+                  </Alert>
                 )}
 
-                <div className="row px-3">
-                  <div className="col-lg-4 col-12">
-                    <div className="mb-3">
-                      <label className="ms-3 form-label fw-bold">
+                <Row className="px-3">
+                  <Col lg={4} xs={12}>
+                    <Form.Group className="mb-3" controlId="role_name">
+                      <Form.Label className="fw-bold">
                         User Role <span className="text-danger">*</span>
                         {isReadOnlyRole && (
-                          <span className="badge badge-soft-warning ms-2">
+                          <Badge bg="warning-subtle" text="warning-emphasis" className="border border-warning-subtle ms-2">
                             <i className="ti ti-lock me-1"></i>Protected
-                          </span>
+                          </Badge>
                         )}
-                      </label>
-                      <input
+                      </Form.Label>
+                      <Form.Control
                         type="text"
-                        className={`form-control ${isReadOnlyRole ? 'bg-light text-muted' : ''}`}
+                        className={isReadOnlyRole ? 'bg-light text-muted' : ''}
                         name="role_name"
-                        id="role_name"
-                        style={{ margin: '12px 0 12px 12px' }}
                         value={roleName}
                         onChange={(e) => setRoleName(e.target.value)}
                         placeholder="e.g. Admin, Accountant, Librarian"
@@ -521,13 +504,13 @@ const RolePermissionForm = () => {
                         readOnly={isReadOnlyRole}
                         required
                       />
-                    </div>
-                  </div>
-                </div>
+                    </Form.Group>
+                  </Col>
+                </Row>
 
                 {/* Fixed Height Scrollable Table Box */}
                 <div
-                  className="table-scroll border-top border-bottom"
+                  className="border-top border-bottom"
                   style={{
                     height: '480px',
                     maxHeight: '480px',
@@ -537,12 +520,15 @@ const RolePermissionForm = () => {
                     backgroundColor: '#ffffff',
                   }}
                 >
-                  <table
-                    className="table mb-0"
+                  <Table
+                    striped
+                    bordered
+                    hover
+                    className="align-middle mb-0"
                     style={{ width: '100%', borderCollapse: 'collapse' }}
                   >
                     <thead
-                      className="thead-light"
+                      className="table-light"
                       style={{
                         position: 'sticky',
                         top: 0,
@@ -594,9 +580,8 @@ const RolePermissionForm = () => {
 
                                 <td className="text-center">
                                   <div className="d-flex justify-content-center">
-                                    <input
+                                    <Form.Check.Input
                                       type="checkbox"
-                                      className="form-check-input"
                                       checked={Boolean(item.add_access)}
                                       disabled={isReadOnlyRole}
                                       onChange={() =>
@@ -609,9 +594,8 @@ const RolePermissionForm = () => {
 
                                 <td className="text-center">
                                   <div className="d-flex justify-content-center">
-                                    <input
+                                    <Form.Check.Input
                                       type="checkbox"
-                                      className="form-check-input"
                                       checked={Boolean(item.view_access)}
                                       disabled={isReadOnlyRole}
                                       onChange={() =>
@@ -624,9 +608,8 @@ const RolePermissionForm = () => {
 
                                 <td className="text-center">
                                   <div className="d-flex justify-content-center">
-                                    <input
+                                    <Form.Check.Input
                                       type="checkbox"
-                                      className="form-check-input"
                                       checked={Boolean(item.edit_access)}
                                       disabled={isReadOnlyRole}
                                       onChange={() =>
@@ -639,9 +622,8 @@ const RolePermissionForm = () => {
 
                                 <td className="text-center">
                                   <div className="d-flex justify-content-center">
-                                    <input
+                                    <Form.Check.Input
                                       type="checkbox"
-                                      className="form-check-input"
                                       checked={Boolean(item.delete_access)}
                                       disabled={isReadOnlyRole}
                                       onChange={() =>
@@ -654,9 +636,8 @@ const RolePermissionForm = () => {
 
                                 <td className="text-center">
                                   <div className="d-flex justify-content-center">
-                                    <input
+                                    <Form.Check.Input
                                       type="checkbox"
-                                      className="form-check-input"
                                       checked={Boolean(item.allow_all)}
                                       disabled={isReadOnlyRole}
                                       onChange={(e) =>
@@ -672,36 +653,37 @@ const RolePermissionForm = () => {
                         })
                       )}
                     </tbody>
-                  </table>
+                  </Table>
                 </div>
               </>
             )}
-          </div>
+          </Card.Body>
 
           {/* Fixed Bottom Action Bar */}
-          <div className="card-footer bg-white d-flex align-items-center justify-content-end p-3 gap-2">
-            <Link to="/admin/roles-permissions" className="btn btn-outline-secondary px-4">
+          <Card.Footer className="bg-white d-flex align-items-center justify-content-end p-3 gap-2">
+            <Button as={Link} to="/admin/roles-permissions" variant="outline-secondary" className="px-4">
               <i className="ti ti-arrow-left me-1"></i> Back to Roles
-            </Link>
+            </Button>
             {!isReadOnlyRole && (
-              <button
+              <Button
                 type="submit"
-                className="btn btn-primary d-inline-flex align-items-center px-4"
+                variant="primary"
+                className="d-inline-flex align-items-center px-4"
                 disabled={saving || loading}
               >
                 {saving ? (
                   <>
-                    <span className="spinner-border spinner-border-sm me-2" role="status"></span>
+                    <Spinner animation="border" size="sm" className="me-2" />
                     Saving...
                   </>
                 ) : (
                   'Save'
                 )}
-              </button>
+              </Button>
             )}
-          </div>
-        </form>
-      </div>
+          </Card.Footer>
+        </Form>
+      </Card>
       {/* /Filter Section */}
     </div>
   );

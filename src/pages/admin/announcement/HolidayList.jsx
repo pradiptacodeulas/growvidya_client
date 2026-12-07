@@ -1,10 +1,22 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { Modal } from 'react-bootstrap';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  ButtonGroup,
+  Card,
+  Col,
+  Form,
+  Modal,
+  Row,
+  Spinner,
+} from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
+import bootstrap5Plugin from '@fullcalendar/bootstrap5';
 import { fetchHolidaysApi, deleteHolidayApi } from '../../../api/adminAnnouncement.api';
 import { fetchTeacherHolidaysApi } from '../../../api/teacherAnnouncement.api';
 import { fetchStudentHolidaysApi } from '../../../api/studentPortal.api';
@@ -105,17 +117,23 @@ const getMonthLabel = (monthIndex) =>
 const STATUS_BADGE_MAP = {
   ongoing: {
     label: 'Ongoing',
-    className: 'badge-soft-success',
+    bg: 'success-subtle',
+    text: 'success',
+    borderClass: 'border border-success-subtle',
     dotIcon: 'ti-circle-check',
   },
   upcoming: {
     label: 'Upcoming',
-    className: 'badge-soft-info',
+    bg: 'info-subtle',
+    text: 'info-emphasis',
+    borderClass: 'border border-info-subtle',
     dotIcon: 'ti-clock-hour-4',
   },
   completed: {
     label: 'Completed',
-    className: 'badge-soft-secondary',
+    bg: 'secondary-subtle',
+    text: 'secondary',
+    borderClass: 'border border-secondary-subtle',
     dotIcon: 'ti-check',
   },
 };
@@ -400,12 +418,12 @@ const HolidayList = () => {
     return filteredHolidays
       .filter((h) => Boolean(h.fromParsed && h.toParsed) && Number(h.status ?? 1) !== 2)
       .map((h) => {
-        const eventClass =
+        const colors =
           h.timelineStatus === 'ongoing'
-            ? 'holiday-fc-ongoing'
+            ? { backgroundColor: '#d1e7dd', borderColor: '#10B981', textColor: '#0f5132' }
             : h.durationDays > 1
-            ? 'holiday-fc-multiday'
-            : 'holiday-fc-single';
+            ? { backgroundColor: '#e0e7ff', borderColor: '#4F46E5', textColor: '#312e81' }
+            : { backgroundColor: '#fee2e2', borderColor: '#EF4444', textColor: '#991b1b' };
 
         return {
           id: String(h.id),
@@ -413,7 +431,10 @@ const HolidayList = () => {
           start: h.fromYmd,
           end: addDaysYmd(h.toParsed.date, 1),
           allDay: true,
-          classNames: [eventClass],
+          backgroundColor: colors.backgroundColor,
+          borderColor: colors.borderColor,
+          textColor: colors.textColor,
+          classNames: ['rounded-1', 'px-1'],
           extendedProps: {
             holiday: h,
           },
@@ -565,7 +586,6 @@ const HolidayList = () => {
             to={getViewPath(row.id)}
             state={{ holiday: row }}
             className="fw-bold text-primary text-decoration-none d-inline-block"
-            style={{ fontSize: '14px' }}
           >
             {value || '—'}
           </Link>
@@ -577,11 +597,8 @@ const HolidayList = () => {
         sortable: true,
         width: '155px',
         cell: ({ row }) => (
-          <span
-            className="text-dark fw-medium d-inline-flex align-items-center"
-            style={{ fontSize: '13.5px' }}
-          >
-            <i className="ti ti-calendar-event me-1.5 text-primary fs-15"></i>
+          <span className="text-dark fw-medium small d-inline-flex align-items-center">
+            <i className="ti ti-calendar-event me-1 text-primary"></i>
             {row.fromDisplay}
           </span>
         ),
@@ -592,11 +609,8 @@ const HolidayList = () => {
         sortable: true,
         width: '155px',
         cell: ({ row }) => (
-          <span
-            className="text-dark fw-medium d-inline-flex align-items-center"
-            style={{ fontSize: '13.5px' }}
-          >
-            <i className="ti ti-calendar-check me-1.5 text-secondary fs-15"></i>
+          <span className="text-dark fw-medium small d-inline-flex align-items-center">
+            <i className="ti ti-calendar-check me-1 text-secondary"></i>
             {row.toDisplay}
           </span>
         ),
@@ -609,15 +623,16 @@ const HolidayList = () => {
         align: 'center',
         cell: ({ value }) =>
           value > 0 ? (
-            <span
-              className={`badge rounded-pill px-2.5 py-1 fw-semibold ${
-                value > 1
-                  ? 'bg-primary-subtle text-primary border border-primary-subtle'
-                  : 'bg-light text-dark border'
+            <Badge
+              pill
+              bg={value > 1 ? 'primary-subtle' : 'light'}
+              text={value > 1 ? 'primary' : 'dark'}
+              className={`px-2 py-1 fw-semibold ${
+                value > 1 ? 'border border-primary-subtle' : 'border'
               }`}
             >
               {value} {value === 1 ? 'Day' : 'Days'}
-            </span>
+            </Badge>
           ) : (
             <span className="text-muted">—</span>
           ),
@@ -632,12 +647,12 @@ const HolidayList = () => {
         width: '150px',
         cell: ({ value }) =>
           value ? (
-            <span className="badge bg-primary-transparent text-primary fs-11">
+            <Badge bg="primary-subtle" text="primary" className="border border-primary-subtle">
               <i className="ti ti-building me-1"></i>
               {value}
-            </span>
+            </Badge>
           ) : (
-            <span className="text-muted fs-12">—</span>
+            <span className="text-muted small">—</span>
           ),
       });
     }
@@ -654,14 +669,22 @@ const HolidayList = () => {
           const isInactive = Number(row.status) === 2;
           return (
             <div className="d-inline-flex align-items-center flex-wrap justify-content-center gap-1">
-              <span className={meta.className}>
-                <i className={`ti ${meta.dotIcon} fs-12`}></i>
+              <Badge
+                bg={meta.bg}
+                text={meta.text}
+                className={`${meta.borderClass} d-inline-flex align-items-center gap-1`}
+              >
+                <i className={`ti ${meta.dotIcon}`}></i>
                 <span>{meta.label}</span>
-              </span>
+              </Badge>
               {isInactive && (
-                <span className="badge-soft-warning">
-                  <span>Inactive</span>
-                </span>
+                <Badge
+                  bg="warning-subtle"
+                  text="warning-emphasis"
+                  className="border border-warning-subtle"
+                >
+                  Inactive
+                </Badge>
               )}
             </div>
           );
@@ -722,7 +745,7 @@ const HolidayList = () => {
             className="flex-shrink-0 rounded-pill px-1"
             style={{
               fontSize: '10px',
-              backgroundColor: 'rgba(255,255,255,0.7)',
+              backgroundColor: 'rgba(255,255,255,0.75)',
               lineHeight: 1.4,
             }}
           >
@@ -736,9 +759,10 @@ const HolidayList = () => {
   const tableFilterControls = (
     <div className="d-flex align-items-center flex-wrap gap-2">
       {viewMode === 'table' && (
-        <select
-          className="form-select form-select-sm rounded-3 border"
-          style={{ width: 'auto', minWidth: '125px' }}
+        <Form.Select
+          size="sm"
+          className="w-auto"
+          style={{ minWidth: '125px' }}
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           aria-label="Filter by status"
@@ -747,13 +771,14 @@ const HolidayList = () => {
           <option value="upcoming">Upcoming</option>
           <option value="ongoing">Ongoing</option>
           <option value="completed">Completed</option>
-        </select>
+        </Form.Select>
       )}
 
       {availableYears.length > 0 && (
-        <select
-          className="form-select form-select-sm rounded-3 border"
-          style={{ width: 'auto', minWidth: '115px' }}
+        <Form.Select
+          size="sm"
+          className="w-auto"
+          style={{ minWidth: '115px' }}
           value={yearFilter}
           onChange={(e) => handleYearFilterChange(e.target.value)}
           aria-label="Filter by year"
@@ -764,13 +789,14 @@ const HolidayList = () => {
               {yr}
             </option>
           ))}
-        </select>
+        </Form.Select>
       )}
 
       {viewMode === 'table' && availableMonths.length > 0 && (
-        <select
-          className="form-select form-select-sm rounded-3 border"
-          style={{ width: 'auto', minWidth: '130px' }}
+        <Form.Select
+          size="sm"
+          className="w-auto"
+          style={{ minWidth: '130px' }}
           value={monthFilter}
           onChange={(e) => setMonthFilter(e.target.value)}
           aria-label="Filter by month"
@@ -781,18 +807,20 @@ const HolidayList = () => {
               {getMonthLabel(mIdx)}
             </option>
           ))}
-        </select>
+        </Form.Select>
       )}
 
       {hasActiveFilters && (
-        <button
+        <Button
           type="button"
-          className="btn btn-sm btn-light border text-muted d-inline-flex align-items-center"
+          size="sm"
+          variant="outline-secondary"
+          className="d-inline-flex align-items-center"
           onClick={handleClearFilters}
           title="Reset filters"
         >
           <i className="ti ti-filter-off me-1"></i>Reset
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -800,47 +828,47 @@ const HolidayList = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Holidays</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to={`${basePath}/dashboard`}>Dashboard</Link>
-              </li>
-              {!isStudent && !isParent && <li className="breadcrumb-item">Announcement</li>}
-              <li className="breadcrumb-item active" aria-current="page">
-                Holidays
-              </li>
-            </ol>
-          </nav>
-        </div>
+      <Row className="align-items-center justify-content-between mb-4 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Holidays</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: `${basePath}/dashboard` }}>
+              Dashboard
+            </Breadcrumb.Item>
+            {!isStudent && !isParent && <Breadcrumb.Item active>Announcement</Breadcrumb.Item>}
+            <Breadcrumb.Item active>Holidays</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
 
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
           {/* Segmented Calendar / Table View Switcher */}
-          <div className="holiday-view-toggle" role="group" aria-label="Holiday display mode">
-            <button
+          <ButtonGroup size="sm" aria-label="Holiday display mode">
+            <Button
               type="button"
-              className={`toggle-btn ${viewMode === 'calendar' ? 'active' : ''}`}
+              variant={viewMode === 'calendar' ? 'primary' : 'outline-secondary'}
+              className="d-inline-flex align-items-center gap-1"
               onClick={() => setViewMode('calendar')}
             >
-              <i className="ti ti-calendar-month fs-15"></i>
+              <i className="ti ti-calendar-month"></i>
               <span>Calendar View</span>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={`toggle-btn ${viewMode === 'table' ? 'active' : ''}`}
+              variant={viewMode === 'table' ? 'primary' : 'outline-secondary'}
+              className="d-inline-flex align-items-center gap-1"
               onClick={() => setViewMode('table')}
             >
-              <i className="ti ti-table fs-15"></i>
+              <i className="ti ti-table"></i>
               <span>Table View</span>
-            </button>
-          </div>
+            </Button>
+          </ButtonGroup>
 
           {!isReadOnly && viewMode === 'table' && selectedIds.length > 0 && (
-            <button
+            <Button
               type="button"
-              className="btn btn-danger d-inline-flex align-items-center"
+              size="sm"
+              variant="danger"
+              className="d-inline-flex align-items-center"
               onClick={() =>
                 setDeleteModal({
                   show: true,
@@ -850,27 +878,34 @@ const HolidayList = () => {
                 })
               }
             >
-              <i className="ti ti-trash-x me-1.5"></i>
+              <i className="ti ti-trash-x me-1"></i>
               Delete ({selectedIds.length})
-            </button>
+            </Button>
           )}
 
-          <button
+          <Button
             type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
+            size="sm"
+            variant="outline-secondary"
             onClick={handleRefresh}
             title="Refresh"
+            aria-label="Refresh holidays"
           >
             <i className="ti ti-refresh"></i>
-          </button>
+          </Button>
 
           {!isReadOnly && (
             <>
               <TableActionMenu
                 trigger={
-                  <span className="btn btn-light fw-medium d-inline-flex align-items-center">
-                    <i className="ti ti-file-export me-2"></i>Export
-                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline-secondary"
+                    className="d-inline-flex align-items-center"
+                  >
+                    <i className="ti ti-file-export me-1"></i>Export
+                  </Button>
                 }
                 items={[
                   {
@@ -881,84 +916,87 @@ const HolidayList = () => {
                 ]}
               />
 
-              <Link
+              <Button
+                as={Link}
                 to="/admin/announcement/holidays/add"
-                className="btn btn-primary d-flex align-items-center"
+                size="sm"
+                variant="primary"
+                className="d-inline-flex align-items-center"
               >
-                <i className="ti ti-square-rounded-plus me-2"></i>Add Holiday
-              </Link>
+                <i className="ti ti-square-rounded-plus me-1"></i>Add Holiday
+              </Button>
             </>
           )}
-        </div>
-      </div>
+        </Col>
+      </Row>
 
       {/* Live Summary Metrics Strip */}
       {!loading && normalizedHolidays.length > 0 && (
-        <div className="row g-3 mb-4">
-          <div className="col-12 col-sm-6 col-xl-3 d-flex">
-            <div className="card border-0 shadow-sm w-100 mb-0">
-              <div className="card-body p-3 d-flex align-items-center gap-3">
+        <Row className="g-3 mb-4">
+          <Col xs={12} sm={6} xl={3} className="d-flex">
+            <Card className="border-0 shadow-sm w-100 mb-0">
+              <Card.Body className="p-3 d-flex align-items-center gap-3">
                 <span
                   className="rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center flex-shrink-0"
                   style={{ width: '44px', height: '44px' }}
                 >
-                  <i className="ti ti-calendar-stats fs-22"></i>
+                  <i className="ti ti-calendar-stats fs-4"></i>
                 </span>
                 <div>
-                  <div className="text-muted fs-12 fw-medium">Total Holidays</div>
+                  <div className="text-muted small fw-medium">Total Holidays</div>
                   <h4 className="fw-bold text-dark mb-0">{summaryStats.totalHolidays}</h4>
                 </div>
-              </div>
-            </div>
-          </div>
+              </Card.Body>
+            </Card>
+          </Col>
 
-          <div className="col-12 col-sm-6 col-xl-3 d-flex">
-            <div className="card border-0 shadow-sm w-100 mb-0">
-              <div className="card-body p-3 d-flex align-items-center gap-3">
+          <Col xs={12} sm={6} xl={3} className="d-flex">
+            <Card className="border-0 shadow-sm w-100 mb-0">
+              <Card.Body className="p-3 d-flex align-items-center gap-3">
                 <span
                   className="rounded-3 bg-danger-subtle text-danger d-inline-flex align-items-center justify-content-center flex-shrink-0"
                   style={{ width: '44px', height: '44px' }}
                 >
-                  <i className="ti ti-beach fs-22"></i>
+                  <i className="ti ti-beach fs-4"></i>
                 </span>
                 <div>
-                  <div className="text-muted fs-12 fw-medium">Total Vacation Days</div>
+                  <div className="text-muted small fw-medium">Total Vacation Days</div>
                   <h4 className="fw-bold text-dark mb-0">{summaryStats.totalDays}</h4>
                 </div>
-              </div>
-            </div>
-          </div>
+              </Card.Body>
+            </Card>
+          </Col>
 
-          <div className="col-12 col-sm-6 col-xl-3 d-flex">
-            <div className="card border-0 shadow-sm w-100 mb-0">
-              <div className="card-body p-3 d-flex align-items-center gap-3">
+          <Col xs={12} sm={6} xl={3} className="d-flex">
+            <Card className="border-0 shadow-sm w-100 mb-0">
+              <Card.Body className="p-3 d-flex align-items-center gap-3">
                 <span
                   className="rounded-3 bg-info-subtle text-info d-inline-flex align-items-center justify-content-center flex-shrink-0"
                   style={{ width: '44px', height: '44px' }}
                 >
-                  <i className="ti ti-calendar-up fs-22"></i>
+                  <i className="ti ti-calendar-up fs-4"></i>
                 </span>
                 <div>
-                  <div className="text-muted fs-12 fw-medium">Upcoming / Ongoing</div>
+                  <div className="text-muted small fw-medium">Upcoming / Ongoing</div>
                   <h4 className="fw-bold text-dark mb-0">
                     {summaryStats.upcomingCount + summaryStats.ongoingCount}
                   </h4>
                 </div>
-              </div>
-            </div>
-          </div>
+              </Card.Body>
+            </Card>
+          </Col>
 
-          <div className="col-12 col-sm-6 col-xl-3 d-flex">
-            <div className="card border-0 shadow-sm w-100 mb-0">
-              <div className="card-body p-3 d-flex align-items-center gap-3 overflow-hidden">
+          <Col xs={12} sm={6} xl={3} className="d-flex">
+            <Card className="border-0 shadow-sm w-100 mb-0">
+              <Card.Body className="p-3 d-flex align-items-center gap-3 overflow-hidden">
                 <span
                   className="rounded-3 bg-success-subtle text-success d-inline-flex align-items-center justify-content-center flex-shrink-0"
                   style={{ width: '44px', height: '44px' }}
                 >
-                  <i className="ti ti-calendar-event fs-22"></i>
+                  <i className="ti ti-calendar-event fs-4"></i>
                 </span>
                 <div className="overflow-hidden" style={{ minWidth: 0 }}>
-                  <div className="text-muted fs-12 fw-medium">
+                  <div className="text-muted small fw-medium">
                     {summaryStats.nextHoliday?.timelineStatus === 'ongoing'
                       ? 'Active Holiday'
                       : 'Next Holiday'}
@@ -968,31 +1006,31 @@ const HolidayList = () => {
                       <Link
                         to={getViewPath(summaryStats.nextHoliday.id)}
                         state={{ holiday: summaryStats.nextHoliday }}
-                        className="fw-bold text-dark text-decoration-none text-truncate d-block fs-14"
+                        className="fw-bold text-dark text-decoration-none text-truncate d-block small"
                         title={summaryStats.nextHoliday.title}
                       >
                         {summaryStats.nextHoliday.title}
                       </Link>
-                      <div className="text-muted fs-11">{summaryStats.nextHoliday.fromDisplay}</div>
+                      <small className="text-muted">{summaryStats.nextHoliday.fromDisplay}</small>
                     </>
                   ) : (
-                    <div className="fw-semibold text-muted fs-14">—</div>
+                    <div className="fw-semibold text-muted small">—</div>
                   )}
                 </div>
-              </div>
-            </div>
-          </div>
-        </div>
+              </Card.Body>
+            </Card>
+          </Col>
+        </Row>
       )}
 
       {/* MODE 1: INTERACTIVE FULLCALENDAR + MONTHLY SCHEDULE SIDEBAR */}
       {viewMode === 'calendar' && (
-        <div className="row g-4 mb-4">
-          <div className="col-12 col-xl-8">
-            <div className="card border-0 shadow-sm rounded-3 h-100">
-              <div className="card-header bg-white border-bottom py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <Row className="g-4 mb-4">
+          <Col xs={12} xl={8}>
+            <Card className="border-0 shadow-sm rounded-3 h-100">
+              <Card.Header className="bg-white border-bottom py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <div className="d-flex align-items-center flex-wrap gap-3">
-                  <span className="d-inline-flex align-items-center gap-1 fs-12 text-muted fw-medium">
+                  <span className="d-inline-flex align-items-center gap-1 small text-muted fw-medium">
                     <span
                       className="rounded-circle d-inline-block"
                       style={{
@@ -1003,7 +1041,7 @@ const HolidayList = () => {
                     ></span>
                     Single-Day Holiday
                   </span>
-                  <span className="d-inline-flex align-items-center gap-1 fs-12 text-muted fw-medium">
+                  <span className="d-inline-flex align-items-center gap-1 small text-muted fw-medium">
                     <span
                       className="rounded-circle d-inline-block"
                       style={{
@@ -1014,7 +1052,7 @@ const HolidayList = () => {
                     ></span>
                     Multi-Day Break
                   </span>
-                  <span className="d-inline-flex align-items-center gap-1 fs-12 text-muted fw-medium">
+                  <span className="d-inline-flex align-items-center gap-1 small text-muted fw-medium">
                     <span
                       className="rounded-circle d-inline-block"
                       style={{
@@ -1028,21 +1066,26 @@ const HolidayList = () => {
                 </div>
 
                 {tableFilterControls}
-              </div>
+              </Card.Header>
 
-              <div className="card-body p-3 p-md-4 holiday-calendar-wrap">
+              <Card.Body className="p-3 p-md-4">
                 {loading ? (
                   <div className="text-center py-5">
-                    <div
-                      className="spinner-border spinner-border-sm text-primary me-2"
-                      role="status"
-                    ></div>
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
                     <span className="text-muted">Loading holiday calendar...</span>
                   </div>
                 ) : (
                   <FullCalendar
                     ref={calendarRef}
-                    plugins={[dayGridPlugin]}
+                    plugins={[dayGridPlugin, bootstrap5Plugin]}
+                    themeSystem="bootstrap5"
+                    buttonIcons={false}
+                    buttonText={{
+                      today: 'Today',
+                      prev: '‹ Prev',
+                      next: 'Next ›',
+                      month: 'Month',
+                    }}
                     initialView="dayGridMonth"
                     initialDate={formatYmd(new Date(calendarCursor.year, calendarCursor.month, 1))}
                     headerToolbar={{
@@ -1064,33 +1107,33 @@ const HolidayList = () => {
                     height="auto"
                   />
                 )}
-              </div>
-            </div>
-          </div>
+              </Card.Body>
+            </Card>
+          </Col>
 
           {/* Monthly Holiday Breakdown Panel */}
-          <div className="col-12 col-xl-4">
-            <div className="card border-0 shadow-sm rounded-3 h-100">
-              <div className="card-header bg-white border-bottom py-3 px-4 d-flex align-items-center justify-content-between">
+          <Col xs={12} xl={4}>
+            <Card className="border-0 shadow-sm rounded-3 h-100">
+              <Card.Header className="bg-white border-bottom py-3 px-4 d-flex align-items-center justify-content-between">
                 <div>
-                  <h5 className="mb-0 fw-bold text-dark fs-15">
+                  <h5 className="mb-0 fw-bold text-dark fs-6">
                     {getMonthLabel(calendarCursor.month)} {calendarCursor.year}
                   </h5>
-                  <p className="text-muted fs-12 mb-0 mt-0.5">
-                    Holidays scheduled in this month
-                  </p>
+                  <p className="text-muted small mb-0 mt-1">Holidays scheduled in this month</p>
                 </div>
-                <span className="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2.5 py-1 fw-bold">
+                <Badge
+                  pill
+                  bg="primary-subtle"
+                  text="primary"
+                  className="border border-primary-subtle px-2 py-1 fw-bold"
+                >
                   {currentMonthHolidays.length}
-                </span>
-              </div>
+                </Badge>
+              </Card.Header>
 
-              <div
-                className="card-body p-3"
-                style={{ maxHeight: '620px', overflowY: 'auto' }}
-              >
+              <Card.Body className="p-3" style={{ maxHeight: '620px', overflowY: 'auto' }}>
                 {loading ? (
-                  <div className="text-center py-5 text-muted fs-13">
+                  <div className="text-center py-5 text-muted small">
                     Loading monthly schedule...
                   </div>
                 ) : currentMonthHolidays.length === 0 ? (
@@ -1112,7 +1155,7 @@ const HolidayList = () => {
                         <div
                           key={h.id}
                           onClick={() => navigate(getViewPath(h.id), { state: { holiday: h } })}
-                          className="p-3 rounded-3 border bg-white transition-all"
+                          className="p-3 rounded-3 border bg-white"
                           style={{
                             cursor: 'pointer',
                             borderLeft: `4px solid ${
@@ -1125,26 +1168,34 @@ const HolidayList = () => {
                           }}
                         >
                           <div className="d-flex align-items-start justify-content-between gap-2 mb-1">
-                            <h6 className="fw-bold text-dark mb-0 fs-14">{h.title}</h6>
-                            <span className={statusMeta.className} style={{ flexShrink: 0 }}>
+                            <h6 className="fw-bold text-dark mb-0 small">{h.title}</h6>
+                            <Badge
+                              bg={statusMeta.bg}
+                              text={statusMeta.text}
+                              className={`${statusMeta.borderClass} flex-shrink-0`}
+                            >
                               {statusMeta.label}
-                            </span>
+                            </Badge>
                           </div>
 
-                          <div className="d-flex align-items-center flex-wrap gap-2 fs-12 text-muted mt-1">
+                          <div className="d-flex align-items-center flex-wrap gap-2 small text-muted mt-1">
                             <span>
                               <i className="ti ti-calendar-event me-1 text-primary"></i>
                               {h.fromYmd === h.toYmd
                                 ? h.fromDisplay
                                 : `${h.fromDisplay} → ${h.toDisplay}`}
                             </span>
-                            <span className="badge bg-light text-dark border fw-semibold">
+                            <Badge bg="light" text="dark" className="border fw-semibold">
                               {h.durationDays} {h.durationDays === 1 ? 'Day' : 'Days'}
-                            </span>
+                            </Badge>
                             {h.branch_name && (
-                              <span className="badge bg-primary-transparent text-primary">
+                              <Badge
+                                bg="primary-subtle"
+                                text="primary"
+                                className="border border-primary-subtle"
+                              >
                                 {h.branch_name}
-                              </span>
+                              </Badge>
                             )}
                           </div>
                         </div>
@@ -1152,10 +1203,10 @@ const HolidayList = () => {
                     })}
                   </div>
                 )}
-              </div>
-            </div>
-          </div>
-        </div>
+              </Card.Body>
+            </Card>
+          </Col>
+        </Row>
       )}
 
       {/* MODE 2: DATA TABLE WITH PAGINATION */}
@@ -1184,37 +1235,28 @@ const HolidayList = () => {
         show={deleteModal.show}
         onHide={() => !deleting && setDeleteModal({ show: false, id: null, ids: [], name: '' })}
         centered
-        size="sm"
       >
-        <Modal.Body className="text-center p-4">
-          <div className="text-danger mb-2">
-            <i className="ti ti-trash-x fs-44"></i>
-          </div>
-          <h5 className="fw-bold text-dark mb-2">Delete Holiday</h5>
-          <p className="text-muted fs-13 mb-4">
-            Are you sure you want to delete{' '}
-            {deleteModal.name ? <strong>{deleteModal.name}</strong> : 'this record'}? This action
-            cannot be undone.
-          </p>
-          <div className="d-flex justify-content-center gap-2">
-            <button
-              type="button"
-              className="btn btn-light px-4"
-              disabled={deleting}
-              onClick={() => setDeleteModal({ show: false, id: null, ids: [], name: '' })}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger px-4"
-              disabled={deleting}
-              onClick={handleDeleteConfirm}
-            >
-              {deleting ? 'Deleting...' : 'Delete'}
-            </button>
-          </div>
+        <Modal.Header closeButton={!deleting}>
+          <Modal.Title as="h5">Delete Holiday</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          Are you sure you want to delete{' '}
+          {deleteModal.name ? <strong>{deleteModal.name}</strong> : 'this record'}? This action
+          cannot be undone.
         </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="outline-secondary"
+            disabled={deleting}
+            onClick={() => setDeleteModal({ show: false, id: null, ids: [], name: '' })}
+          >
+            Cancel
+          </Button>
+          <Button variant="danger" disabled={deleting} onClick={handleDeleteConfirm}>
+            {deleting && <Spinner animation="border" size="sm" className="me-2" />}
+            {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </Modal.Footer>
       </Modal>
     </div>
   );

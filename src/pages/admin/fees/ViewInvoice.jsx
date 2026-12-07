@@ -2,6 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
 import adminFeesApi from '../../../api/adminFees.api';
 import {
   downloadFeeInvoicePdf,
@@ -105,10 +116,10 @@ const ViewInvoice = () => {
   if (loading) {
     return (
       <div className="content">
-        <div className="card border-0 shadow-sm p-5 text-center">
-          <div className="spinner-border text-primary mx-auto mb-3" role="status"></div>
+        <Card className="border-0 shadow-sm p-5 text-center">
+          <Spinner animation="border" variant="primary" className="mx-auto mb-3" />
           <p className="text-muted mb-0">Loading invoice details...</p>
-        </div>
+        </Card>
       </div>
     );
   }
@@ -116,17 +127,17 @@ const ViewInvoice = () => {
   if (!invoice) {
     return (
       <div className="content">
-        <div className="card border-0 shadow-sm p-5 text-center">
+        <Card className="border-0 shadow-sm p-5 text-center">
           <NoData
             title="Invoice Not Found"
             message="The requested invoice could not be found or has been removed."
             action={
-              <Link to="/admin/fees/invoices" className="btn btn-primary mx-auto">
+              <Button as={Link} to="/admin/fees/invoices" variant="primary" className="mx-auto">
                 <i className="ti ti-arrow-left me-1"></i> Back to Invoices
-              </Link>
+              </Button>
             }
           />
-        </div>
+        </Card>
       </div>
     );
   }
@@ -149,66 +160,66 @@ const ViewInvoice = () => {
   const schoolCode = invoice?.school_code || user?.school_code || '';
   const schoolLogoSrc = resolveImageUrl(invoice?.school_logo || user?.schoolLogo || user?.school_logo);
 
+  const statusLower = String(invoice.status || '').toLowerCase();
+  const statusBg =
+    statusLower === 'paid'
+      ? 'success'
+      : ['partial', 'pending verification'].includes(statusLower)
+      ? 'warning'
+      : 'danger';
+  const statusText = statusBg === 'warning' ? 'dark' : undefined;
+
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3 no-print">
-        <div>
-          <h3 className="page-title mb-1">
+      <Row className="align-items-center justify-content-between mb-3 g-2 no-print d-print-none">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">
             <i className="ti ti-file-invoice me-2 text-primary"></i>Invoice Details
           </h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/fees/invoices">Invoices</Link>
-              </li>
-              <li className="breadcrumb-item active">View Invoice</li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex gap-2 flex-wrap">
-          <button
-            type="button"
-            className="btn btn-outline-primary"
-            onClick={handleOpenPdfInTab}
-          >
-            <i className="ti ti-external-link me-1"></i>View PDF (New Tab)
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline-secondary"
-            onClick={handleDownloadPDF}
-            disabled={downloading}
-          >
-            {downloading ? (
-              <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-            ) : (
-              <i className="ti ti-download me-1"></i>
-            )}
-            Download PDF
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={handlePrintInvoice}
-          >
-            <i className="ti ti-printer me-1"></i>Print Invoice
-          </button>
-          <Link to="/admin/fees/invoices" className="btn btn-outline-secondary">
-            <i className="ti ti-arrow-left me-1"></i>Back to Invoices
-          </Link>
-        </div>
-      </div>
-      {/* /Page Header */}
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/fees/invoices' }}>
+              Invoices
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>View Invoice</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button type="button" variant="outline-primary" onClick={handleOpenPdfInTab}>
+              <i className="ti ti-external-link me-1"></i>View PDF (New Tab)
+            </Button>
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={handleDownloadPDF}
+              disabled={downloading}
+            >
+              {downloading ? (
+                <Spinner animation="border" size="sm" className="me-1" />
+              ) : (
+                <i className="ti ti-download me-1"></i>
+              )}
+              Download PDF
+            </Button>
+            <Button type="button" variant="primary" onClick={handlePrintInvoice}>
+              <i className="ti ti-printer me-1"></i>Print Invoice
+            </Button>
+            <Button as={Link} to="/admin/fees/invoices" variant="outline-secondary">
+              <i className="ti ti-arrow-left me-1"></i>Back to Invoices
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
 
-      <div className="card border-0 shadow-sm" id="printable_area">
-        <div className="card-body p-5">
+      <Card className="border-0 shadow-sm" id="printable_area">
+        <Card.Body className="p-5">
           {/* School & Invoice Header */}
-          <div className="row align-items-center mb-4 border-bottom pb-4">
-            <div className="col-sm-6">
+          <Row className="align-items-center mb-4 border-bottom pb-4">
+            <Col sm={6}>
               <div className="d-flex align-items-center gap-3">
                 {schoolLogoSrc && (
                   <img
@@ -222,83 +233,94 @@ const ViewInvoice = () => {
                 )}
                 <div>
                   <h2 className="fw-bold text-primary mb-1">{schoolName}</h2>
-                  {schoolAddress && <p className="text-muted mb-0 fs-13">{schoolAddress}</p>}
+                  {schoolAddress && <p className="text-muted mb-0 small">{schoolAddress}</p>}
                   {(schoolPhone || schoolEmail || schoolCode) && (
-                    <p className="text-muted mb-0 fs-12 mt-1">
-                      {schoolCode && <span className="me-2"><strong>Code:</strong> {schoolCode}</span>}
-                      {schoolPhone && <span className="me-2"><strong>Phone:</strong> {schoolPhone}</span>}
-                      {schoolEmail && <span><strong>Email:</strong> {schoolEmail}</span>}
+                    <p className="text-muted mb-0 small mt-1">
+                      {schoolCode && (
+                        <span className="me-2">
+                          <strong>Code:</strong> {schoolCode}
+                        </span>
+                      )}
+                      {schoolPhone && (
+                        <span className="me-2">
+                          <strong>Phone:</strong> {schoolPhone}
+                        </span>
+                      )}
+                      {schoolEmail && (
+                        <span>
+                          <strong>Email:</strong> {schoolEmail}
+                        </span>
+                      )}
                     </p>
                   )}
                 </div>
               </div>
-            </div>
-            <div className="col-sm-6 text-sm-end mt-3 mt-sm-0">
+            </Col>
+            <Col sm={6} className="text-sm-end mt-3 mt-sm-0">
               <h3 className="text-dark fw-bold mb-1">INVOICE</h3>
               <h5 className="text-primary fw-bold mb-1"># {invoice.invoice_no}</h5>
-              <span
-                className={`badge px-3 py-2 fs-12 ${
-                  String(invoice.status || '').toLowerCase() === 'paid'
-                    ? 'bg-success'
-                    : ['partial', 'pending verification'].includes(String(invoice.status || '').toLowerCase())
-                    ? 'bg-warning text-dark'
-                    : 'bg-danger'
-                }`}
-              >
+              <Badge bg={statusBg} text={statusText} className="px-3 py-2">
                 {(invoice.status || 'UNPAID').toUpperCase()}
-              </span>
-            </div>
-          </div>
+              </Badge>
+            </Col>
+          </Row>
 
           {/* Student & Invoice Info */}
-          <div className="row mb-4">
-            <div className="col-sm-6">
-              <h6 className="text-uppercase text-muted fs-12 fw-bold mb-2">Billed To (Student):</h6>
+          <Row className="mb-4">
+            <Col sm={6}>
+              <h6 className="text-uppercase text-muted small fw-bold mb-2">Billed To (Student):</h6>
               <h5 className="fw-bold text-dark mb-1">
                 {invoice.first_name} {invoice.last_name || ''}
               </h5>
-              <p className="mb-1 text-muted fs-14">
+              <p className="mb-1 text-muted">
                 <strong>Class:</strong> {invoice.class_name}{' '}
                 {invoice.section_name && `- Section ${invoice.section_name}`}
               </p>
-              <p className="mb-1 text-muted fs-14">
+              <p className="mb-1 text-muted">
                 <strong>Admission No:</strong> {invoice.admission_number || '-'} |{' '}
                 <strong>Roll No:</strong> {invoice.roll_number || '-'}
               </p>
-              <p className="mb-0 text-muted fs-14">
+              <p className="mb-0 text-muted">
                 <strong>Mobile:</strong> {invoice.primary_contact_number || '-'}
               </p>
-            </div>
-            <div className="col-sm-6 text-sm-end mt-3 mt-sm-0">
-              <h6 className="text-uppercase text-muted fs-12 fw-bold mb-2">Invoice Summary:</h6>
-              <p className="mb-1 text-muted fs-14">
+            </Col>
+            <Col sm={6} className="text-sm-end mt-3 mt-sm-0">
+              <h6 className="text-uppercase text-muted small fw-bold mb-2">Invoice Summary:</h6>
+              <p className="mb-1 text-muted">
                 <strong>Title:</strong> {invoice.title}
               </p>
-              <p className="mb-1 text-muted fs-14">
+              <p className="mb-1 text-muted">
                 <strong>Issue Date:</strong> {formatDate(invoice.issue_date)}
               </p>
-              <p className="mb-0 text-muted fs-14">
+              <p className="mb-0 text-muted">
                 <strong>Due Date:</strong>{' '}
                 <span className="text-danger fw-bold">{formatDate(invoice.due_date)}</span>
               </p>
-            </div>
-          </div>
+            </Col>
+          </Row>
 
           {/* Line Items Table */}
-          <div className="table-responsive mb-4">
-            <table className="table table-bordered align-middle">
+          <div className="mb-4">
+            <Table bordered hover responsive className="align-middle mb-0">
               <thead className="table-light">
                 <tr>
                   <th style={{ width: '60px' }}>#</th>
                   <th>Fee Component / Item Description</th>
-                  <th className="text-end" style={{ width: '200px' }}>Amount (₹)</th>
+                  <th className="text-end" style={{ width: '200px' }}>
+                    Amount (₹)
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {(invoice.items || []).length === 0 ? (
                   <tr>
-                    <td colSpan="3" className="text-center py-4">
-                      <NoData title="No Items Found" message="No line items specified for this invoice." imageHeight={80} py={2} />
+                    <td colSpan={3} className="text-center py-4">
+                      <NoData
+                        title="No Items Found"
+                        message="No line items specified for this invoice."
+                        imageHeight={80}
+                        py={2}
+                      />
                     </td>
                   </tr>
                 ) : (
@@ -313,102 +335,120 @@ const ViewInvoice = () => {
                   ))
                 )}
               </tbody>
-            </table>
+            </Table>
           </div>
 
           {/* Financial Calculation Summary */}
-          <div className="row justify-content-end mb-4">
-            <div className="col-md-5">
+          <Row className="justify-content-end mb-4">
+            <Col md={5}>
               <div className="border rounded p-3 bg-light">
                 <div className="d-flex justify-content-between mb-2">
                   <span className="text-muted">Subtotal Components:</span>
                   <span className="fw-bold">
-                    ₹{Number(subtotal || invoice.subtotal || invoice.total_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    ₹
+                    {Number(subtotal || invoice.subtotal || invoice.total_amount || 0).toLocaleString(
+                      'en-IN',
+                      { minimumFractionDigits: 2 }
+                    )}
                   </span>
                 </div>
                 {Number(invoice.concession_amount || 0) > 0 && (
                   <div className="d-flex justify-content-between mb-2 text-info">
                     <span>Concession / Waiver:</span>
                     <span className="fw-bold">
-                      -₹{Number(invoice.concession_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      -₹
+                      {Number(invoice.concession_amount).toLocaleString('en-IN', {
+                        minimumFractionDigits: 2,
+                      })}
                     </span>
                   </div>
                 )}
                 <hr className="my-2" />
-                <div className="d-flex justify-content-between mb-2 fs-16">
+                <div className="d-flex justify-content-between mb-2 fs-6">
                   <span className="fw-bold text-dark">Total Amount Due:</span>
                   <span className="fw-bold text-dark">
-                    ₹{Number(invoice.total_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    ₹
+                    {Number(invoice.total_amount || 0).toLocaleString('en-IN', {
+                      minimumFractionDigits: 2,
+                    })}
                   </span>
                 </div>
                 <div className="d-flex justify-content-between mb-2 text-success">
                   <span>Paid Amount:</span>
                   <span className="fw-bold">
-                    ₹{Number(invoice.paid_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    ₹
+                    {Number(invoice.paid_amount || 0).toLocaleString('en-IN', {
+                      minimumFractionDigits: 2,
+                    })}
                   </span>
                 </div>
-                <div className="d-flex justify-content-between fs-18 border-top pt-2">
+                <div className="d-flex justify-content-between fs-5 border-top pt-2">
                   <span className="fw-bold text-danger">Remaining Balance:</span>
                   <span className="fw-bold text-danger">
-                    ₹{Number(invoice.due_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    ₹
+                    {Number(invoice.due_amount || 0).toLocaleString('en-IN', {
+                      minimumFractionDigits: 2,
+                    })}
                   </span>
                 </div>
               </div>
-            </div>
-          </div>
+            </Col>
+          </Row>
 
           {/* Payments Made History */}
           {verifiedPayments.length > 0 && (
             <div className="mb-4">
-              <h6 className="text-uppercase text-muted fs-12 fw-bold mb-2">Payment History:</h6>
-              <div className="table-responsive">
-                <table className="table table-bordered table-sm align-middle">
-                  <thead className="table-light">
-                    <tr>
-                      <th>Receipt #</th>
-                      <th>Txn #</th>
-                      <th>Date</th>
-                      <th>Method</th>
-                      <th>Ref / Cheque #</th>
-                      <th className="text-end">Amount Paid</th>
+              <h6 className="text-uppercase text-muted small fw-bold mb-2">Payment History:</h6>
+              <Table bordered hover size="sm" responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr>
+                    <th>Receipt #</th>
+                    <th>Txn #</th>
+                    <th>Date</th>
+                    <th>Method</th>
+                    <th>Ref / Cheque #</th>
+                    <th className="text-end">Amount Paid</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {verifiedPayments.map((p) => (
+                    <tr key={`p-${p.id}`}>
+                      <td className="fw-bold text-primary">{p.receipt_no}</td>
+                      <td>
+                        <small className="text-muted">{p.txn_no}</small>
+                      </td>
+                      <td>{formatDate(p.payment_date)}</td>
+                      <td>{p.payment_method}</td>
+                      <td>{p.reference_no || '-'}</td>
+                      <td className="text-end fw-bold text-success">
+                        ₹{Number(p.amount_paid).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {verifiedPayments.map((p) => (
-                      <tr key={`p-${p.id}`}>
-                        <td className="fw-bold text-primary">{p.receipt_no}</td>
-                        <td><small className="text-muted">{p.txn_no}</small></td>
-                        <td>{formatDate(p.payment_date)}</td>
-                        <td>{p.payment_method}</td>
-                        <td>{p.reference_no || '-'}</td>
-                        <td className="text-end fw-bold text-success">
-                          ₹{Number(p.amount_paid).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </Table>
             </div>
           )}
 
           {/* Footer Signatures */}
-          <div className="row pt-5 mt-5 border-top text-center">
-            <div className="col-6">
-              <br /><br />
+          <Row className="pt-5 mt-5 border-top text-center">
+            <Col xs={6}>
+              <br />
+              <br />
               <p className="border-top d-inline-block px-4 pt-1 mb-0 text-muted">
                 Accounts Officer Signature
               </p>
-            </div>
-            <div className="col-6">
-              <br /><br />
+            </Col>
+            <Col xs={6}>
+              <br />
+              <br />
               <p className="border-top d-inline-block px-4 pt-1 mb-0 text-muted">
                 Parent / Guardian Signature
               </p>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
     </div>
   );
 };

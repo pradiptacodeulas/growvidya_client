@@ -1,7 +1,22 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Modal,
+  Row,
+  Spinner,
+  Tab,
+  Table,
+  Tabs,
+} from 'react-bootstrap';
 import { fetchChildFeesApi, payChildFeeApi } from '../../api/parentChild.api';
 import { uploadFileApi } from '../../api/upload.api';
 import { resolveImageUrl } from '../../utils/url.util';
@@ -12,6 +27,7 @@ import {
 } from '../../pdf/feeReceiptPdf';
 import Avatar from '../../components/common/Avatar';
 import NoData from '../../components/common/NoData';
+import TablePaginationFooter from '../../components/common/TablePaginationFooter';
 
 const formatCurrency = (val) => {
   const num = parseFloat(val) || 0;
@@ -62,6 +78,12 @@ const ParentFees = () => {
     },
   });
 
+  // Pagination states for tables
+  const [duePage, setDuePage] = useState(1);
+  const [dueLimit, setDueLimit] = useState(10);
+  const [paidPage, setPaidPage] = useState(1);
+  const [paidLimit, setPaidLimit] = useState(10);
+
   // Modal States
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
@@ -100,6 +122,8 @@ const ParentFees = () => {
           totalAmount: 0,
         },
       });
+      setDuePage(1);
+      setPaidPage(1);
     } catch (e) {
       console.error('Failed to load child fees:', e);
       toast.error('Failed to load fee records from database.');
@@ -208,7 +232,21 @@ const ParentFees = () => {
     );
   }, [feesData.invoices]);
 
-  const paidReceipts = feesData.paidFees || [];
+  const paidReceipts = useMemo(() => feesData.paidFees || [], [feesData.paidFees]);
+
+  const dueTotalPages = Math.max(1, Math.ceil(dueInvoices.length / dueLimit));
+  const safeDuePage = Math.min(duePage, dueTotalPages);
+  const paginatedDueInvoices = useMemo(
+    () => dueInvoices.slice((safeDuePage - 1) * dueLimit, safeDuePage * dueLimit),
+    [dueInvoices, safeDuePage, dueLimit]
+  );
+
+  const paidTotalPages = Math.max(1, Math.ceil(paidReceipts.length / paidLimit));
+  const safePaidPage = Math.min(paidPage, paidTotalPages);
+  const paginatedPaidReceipts = useMemo(
+    () => paidReceipts.slice((safePaidPage - 1) * paidLimit, safePaidPage * paidLimit),
+    [paidReceipts, safePaidPage, paidLimit]
+  );
 
   const isPartialPaymentAllowed = (inv) => Boolean(inv && Number(inv.allow_partial_payment) === 1);
 
@@ -392,44 +430,52 @@ const ParentFees = () => {
     const latestPay = String(latestPaymentStatus || '').toLowerCase();
     if (s === 'paid') {
       return (
-        <span className="badge bg-success text-white px-2 py-1">
-          <i className="fa-solid fa-circle-check me-1"></i>Paid
-        </span>
+        <Badge bg="success" className="px-2 py-1">
+          <i className="ti ti-circle-check me-1"></i>Paid
+        </Badge>
       );
     }
     if (s.includes('pending') || s.includes('verification')) {
       return (
-        <span className="badge bg-warning bg-opacity-25 text-warning-emphasis border border-warning px-2 py-1">
-          <i className="fa-solid fa-hourglass-start me-1"></i>Pending Verification
-        </span>
+        <Badge
+          bg="warning-subtle"
+          text="warning-emphasis"
+          className="border border-warning-subtle px-2 py-1"
+        >
+          <i className="ti ti-hourglass me-1"></i>Pending Verification
+        </Badge>
       );
     }
     if (latestPay === 'rejected') {
       return (
-        <span className="badge bg-danger bg-opacity-10 text-danger border border-danger px-2 py-1">
-          <i className="fa-solid fa-circle-xmark me-1"></i>Payment Rejected
-        </span>
+        <Badge
+          bg="danger-subtle"
+          text="danger-emphasis"
+          className="border border-danger-subtle px-2 py-1"
+        >
+          <i className="ti ti-circle-x me-1"></i>Payment Rejected
+        </Badge>
       );
     }
     if (s === 'partial') {
       return (
-        <span className="badge bg-info text-white px-2 py-1">
-          <i className="fa-solid fa-hourglass-half me-1"></i>Partially Paid
-        </span>
+        <Badge bg="info" text="dark" className="px-2 py-1">
+          <i className="ti ti-hourglass-low me-1"></i>Partially Paid
+        </Badge>
       );
     }
     const isOverdue = dueDate && new Date(dueDate) < new Date();
     if (isOverdue) {
       return (
-        <span className="badge bg-danger px-2 py-1">
-          <i className="fa-solid fa-circle-exclamation me-1"></i>Overdue
-        </span>
+        <Badge bg="danger" className="px-2 py-1">
+          <i className="ti ti-alert-circle me-1"></i>Overdue
+        </Badge>
       );
     }
     return (
-      <span className="badge bg-warning text-dark px-2 py-1">
-        <i className="fa-solid fa-clock me-1"></i>Unpaid
-      </span>
+      <Badge bg="warning" text="dark" className="px-2 py-1">
+        <i className="ti ti-clock me-1"></i>Unpaid
+      </Badge>
     );
   };
 
@@ -438,11 +484,15 @@ const ParentFees = () => {
     if (st === 'rejected') {
       return (
         <div>
-          <span className="badge bg-danger bg-opacity-10 text-danger border border-danger px-2 py-1">
-            <i className="fa-solid fa-circle-xmark me-1"></i>Rejected
-          </span>
+          <Badge
+            bg="danger-subtle"
+            text="danger-emphasis"
+            className="border border-danger-subtle px-2 py-1"
+          >
+            <i className="ti ti-circle-x me-1"></i>Rejected
+          </Badge>
           {rec?.rejection_reason && (
-            <div className="fs-11 text-danger mt-1 fw-medium" style={{ maxWidth: '200px', margin: '0 auto' }}>
+            <div className="small text-danger mt-1 fw-medium" style={{ maxWidth: '200px', margin: '0 auto' }}>
               Reason: {rec.rejection_reason}
             </div>
           )}
@@ -451,109 +501,64 @@ const ParentFees = () => {
     }
     if (st.includes('pending') || st.includes('verification')) {
       return (
-        <span className="badge bg-warning bg-opacity-25 text-warning-emphasis border border-warning px-2 py-1">
-          <i className="fa-solid fa-hourglass-start me-1"></i>Pending Verification
-        </span>
+        <Badge
+          bg="warning-subtle"
+          text="warning-emphasis"
+          className="border border-warning-subtle px-2 py-1"
+        >
+          <i className="ti ti-hourglass me-1"></i>Pending Verification
+        </Badge>
       );
     }
     return (
-      <span className="badge bg-success bg-opacity-10 text-success border border-success px-2 py-1">
-        <i className="fa-solid fa-circle-check me-1"></i>Verified / Paid
-      </span>
+      <Badge
+        bg="success-subtle"
+        text="success-emphasis"
+        className="border border-success-subtle px-2 py-1"
+      >
+        <i className="ti ti-circle-check me-1"></i>Verified / Paid
+      </Badge>
     );
   };
 
-  return (
-    <div className="content content-two">
-      {/* Embedded CSS for Custom Modern Scrollbars & Fixed Heights */}
-      <style>{`
-        .custom-scrollbar {
-          scrollbar-width: thin;
-          scrollbar-color: #cbd5e1 #f8fafc;
-        }
-        .custom-scrollbar::-webkit-scrollbar {
-          width: 6px;
-          height: 6px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-          background: #f8fafc;
-          border-radius: 6px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: #cbd5e1;
-          border-radius: 6px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: #94a3b8;
-        }
-        .modal-dialog-fixed {
-          max-height: calc(100vh - 40px);
-          display: flex;
-          flex-direction: column;
-        }
-        .modal-content-fixed {
-          max-height: calc(100vh - 40px);
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-        }
-        .modal-body-scrollable {
-          max-height: calc(100vh - 180px);
-          overflow-y: auto;
-          min-height: 0;
-          flex: 1 1 auto;
-        }
-        .bank-details-scrollable {
-          max-height: 280px;
-          overflow-y: auto;
-        }
-        .cards-scrollable {
-          max-height: 580px;
-          overflow-y: auto;
-        }
-        .table-scrollable {
-          max-height: 520px;
-          overflow-y: auto;
-        }
-        .table-scrollable thead th {
-          position: sticky;
-          top: 0;
-          background-color: #f8fafc;
-          z-index: 2;
-          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-        }
-      `}</style>
+  const handleClosePayModal = () => {
+    if (submittingPayment) return;
+    handleRemoveReceipt();
+    setShowPayModal(false);
+  };
 
-      {/* Student Profile Card (Clean Light Theme) */}
-      <div className="card border shadow-sm rounded-3 mb-4 bg-white">
-        <div className="card-body p-3 p-md-4">
-          <div className="d-md-flex align-items-center justify-content-between">
+  return (
+    <div className="content">
+      {/* Student Profile Card */}
+      <Card className="shadow-sm mb-4">
+        <Card.Body className="p-3 p-md-4">
+          <div className="d-md-flex align-items-center justify-content-between gap-3">
             <div className="d-flex align-items-center mb-3 mb-md-0">
               <Avatar
                 src={photo}
                 name={fullName}
                 size={60}
                 rounded={true}
-                className="rounded-circle border border-2 border-primary border-opacity-25 flex-shrink-0 me-3 shadow-2xs"
+                className="rounded-circle border border-2 border-primary border-opacity-25 flex-shrink-0 me-3"
               />
               <div>
                 <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                  <h4 className="fw-bold text-dark mb-0 fs-18">{fullName}</h4>
-                  <span className="badge bg-primary-subtle text-primary border border-primary-subtle fs-12 fw-semibold px-2 py-1">
-                    <i className="fa-solid fa-id-badge me-1"></i>Adm: {admNo}
-                  </span>
+                  <h5 className="fw-bold text-dark mb-0">{fullName}</h5>
+                  <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle">
+                    <i className="ti ti-id-badge me-1"></i>Adm: {admNo}
+                  </Badge>
                 </div>
-                <div className="d-flex align-items-center flex-wrap gap-3 fs-13 text-muted">
-                  <span className="d-flex align-items-center">
-                    <i className="fa-solid fa-graduation-cap me-1 text-primary"></i>
+                <div className="d-flex align-items-center flex-wrap gap-3 small text-muted">
+                  <span className="d-inline-flex align-items-center">
+                    <i className="ti ti-school me-1 text-primary"></i>
                     Class:{' '}
                     <strong className="text-dark ms-1">
                       {className} {sectionName ? `(${sectionName})` : ''}
                     </strong>
                   </span>
-                  <span className="text-muted opacity-50">•</span>
-                  <span className="d-flex align-items-center">
-                    <i className="fa-solid fa-list-ol me-1 text-info"></i>
+                  <span className="text-muted opacity-50">&bull;</span>
+                  <span className="d-inline-flex align-items-center">
+                    <i className="ti ti-list-numbers me-1 text-info"></i>
                     Roll No: <strong className="text-dark ms-1">{rollNumber}</strong>
                   </span>
                 </div>
@@ -563,1295 +568,1388 @@ const ParentFees = () => {
             <div className="d-flex gap-2">
               <Link
                 to="/parent/dashboard"
-                className="btn btn-outline-secondary btn-sm fw-semibold shadow-2xs d-flex align-items-center px-3"
+                className="btn btn-outline-secondary btn-sm fw-semibold d-inline-flex align-items-center"
               >
-                <i className="fa-solid fa-arrow-left me-1"></i> Back to Dashboard
+                <i className="ti ti-arrow-left me-1"></i> Back to Dashboard
               </Link>
             </div>
           </div>
-        </div>
-      </div>
-      {/* /Student Profile Card */}
+        </Card.Body>
+      </Card>
 
       {/* Fee Metric Overview Cards */}
-      <div className="row g-3 mb-4">
-        <div className="col-md-4">
-          <div
-            className="card border-0 shadow-sm text-white rounded-3 h-100"
+      <Row className="g-3 mb-4">
+        <Col md={4}>
+          <Card
+            className="border-0 shadow-sm text-white h-100"
             style={{ background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)' }}
           >
-            <div className="card-body p-3 d-flex align-items-center justify-content-between">
+            <Card.Body className="p-3 d-flex align-items-center justify-content-between">
               <div>
-                <span className="fs-12 text-white-50 text-uppercase fw-bold tracking-wider">
+                <small className="text-white-50 text-uppercase fw-bold d-block">
                   Total Outstanding Due
-                </span>
+                </small>
                 <h2 className="fw-bold text-white mb-0 mt-1">
                   ₹{formatCurrency(summary.totalOutstandingDue || summary.totalDue || 0)}
                 </h2>
-                <span className="fs-12 text-white-75 mt-1 d-block">
-                  <i className="fa-solid fa-circle-info me-1"></i>Accumulated pending invoices
-                </span>
+                <small className="text-white text-opacity-75 mt-1 d-block">
+                  <i className="ti ti-info-circle me-1"></i>Accumulated pending invoices
+                </small>
               </div>
               <div
-                className="rounded-circle shadow-sm d-flex align-items-center justify-content-center"
-                style={{ width: '54px', height: '54px', backgroundColor: '#ffffff', color: '#dc2626' }}
+                className="rounded-circle shadow-sm d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                style={{
+                  width: '54px',
+                  height: '54px',
+                  backgroundColor: '#ffffff',
+                  color: '#dc2626',
+                }}
               >
-                <i className="fa-solid fa-indian-rupee-sign fs-24"></i>
+                <i className="ti ti-currency-rupee fs-3"></i>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-md-4">
-          <div
-            className="card border-0 shadow-sm text-white rounded-3 h-100"
+        <Col md={4}>
+          <Card
+            className="border-0 shadow-sm text-white h-100"
             style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' }}
           >
-            <div className="card-body p-3 d-flex align-items-center justify-content-between">
+            <Card.Body className="p-3 d-flex align-items-center justify-content-between">
               <div>
-                <span className="fs-12 text-white-50 text-uppercase fw-bold tracking-wider">
+                <small className="text-white-50 text-uppercase fw-bold d-block">
                   Due This Month ({getCurrentMonthName()})
-                </span>
+                </small>
                 <h2 className="fw-bold text-white mb-0 mt-1">
                   ₹{formatCurrency(summary.totalDueThisMonth || 0)}
                 </h2>
-                <span className="fs-12 text-white-75 mt-1 d-block">
-                  <i className="fa-solid fa-calendar-days me-1"></i>Immediate month payment
-                </span>
+                <small className="text-white text-opacity-75 mt-1 d-block">
+                  <i className="ti ti-calendar me-1"></i>Immediate month payment
+                </small>
               </div>
               <div
-                className="rounded-circle shadow-sm d-flex align-items-center justify-content-center"
-                style={{ width: '54px', height: '54px', backgroundColor: '#ffffff', color: '#d97706' }}
+                className="rounded-circle shadow-sm d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                style={{
+                  width: '54px',
+                  height: '54px',
+                  backgroundColor: '#ffffff',
+                  color: '#d97706',
+                }}
               >
-                <i className="fa-solid fa-bell fs-24"></i>
+                <i className="ti ti-bell fs-3"></i>
               </div>
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-md-4">
-          <div
-            className="card border-0 shadow-sm text-white rounded-3 h-100"
+        <Col md={4}>
+          <Card
+            className="border-0 shadow-sm text-white h-100"
             style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }}
           >
-            <div className="card-body p-3 d-flex align-items-center justify-content-between">
+            <Card.Body className="p-3 d-flex align-items-center justify-content-between">
               <div>
-                <span className="fs-12 text-white-50 text-uppercase fw-bold tracking-wider">
+                <small className="text-white-50 text-uppercase fw-bold d-block">
                   Total Fees Paid
-                </span>
+                </small>
                 <h2 className="fw-bold text-white mb-0 mt-1">
                   ₹{formatCurrency(summary.totalPaid || 0)}
                 </h2>
-                <span className="fs-12 text-white-75 mt-1 d-block">
-                  <i className="fa-solid fa-check-double me-1"></i>Cleared fee payments
-                </span>
+                <small className="text-white text-opacity-75 mt-1 d-block">
+                  <i className="ti ti-checks me-1"></i>Cleared fee payments
+                </small>
               </div>
               <div
-                className="rounded-circle shadow-sm d-flex align-items-center justify-content-center"
-                style={{ width: '54px', height: '54px', backgroundColor: '#ffffff', color: '#059669' }}
+                className="rounded-circle shadow-sm d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                style={{
+                  width: '54px',
+                  height: '54px',
+                  backgroundColor: '#ffffff',
+                  color: '#059669',
+                }}
               >
-                <i className="fa-solid fa-circle-check fs-24"></i>
+                <i className="ti ti-circle-check fs-3"></i>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      {/* /Fee Metric Overview Cards */}
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
-      {/* Navigation Tabs & Content Card */}
-      <div className="card border-0 shadow-sm mb-4" style={{ borderRadius: '12px' }}>
-        <div className="card-header bg-white border-bottom pb-0 pt-3">
-          <ul className="nav nav-tabs nav-tabs-bottom border-bottom-0 gap-3" role="tablist">
-            <li className="nav-item" role="presentation">
-              <button
-                type="button"
-                className={`nav-link fw-bold px-3 py-2 border-bottom-3 ${
-                  activeTab === 'due_month' ? 'active' : ''
-                }`}
-                onClick={() => setActiveTab('due_month')}
-              >
-                <i className="fa-solid fa-circle-exclamation me-1 text-warning fs-16"></i> Due This Month
+      {/* Official React-Bootstrap Tabs */}
+      {loading ? (
+        <Card className="shadow-sm text-center py-5">
+          <Card.Body className="text-muted">
+            <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+            <span>Loading fee records...</span>
+          </Card.Body>
+        </Card>
+      ) : (
+        <Tabs
+          id="parent-fees-tabs"
+          activeKey={activeTab}
+          onSelect={(k) => k && setActiveTab(k)}
+          className="mb-3"
+        >
+          {/* Tab 1: Due This Month */}
+          <Tab
+            eventKey="due_month"
+            title={
+              <span>
+                <i className="ti ti-alert-circle me-1 text-warning"></i> Due This Month
                 {dueInvoices.length > 0 && (
-                  <span className="badge bg-warning text-dark rounded-pill ms-1 px-2 py-1">
+                  <Badge pill bg="warning" text="dark" className="ms-1">
                     {dueInvoices.length}
-                  </span>
+                  </Badge>
                 )}
-              </button>
-            </li>
-            <li className="nav-item" role="presentation">
-              <button
-                type="button"
-                className={`nav-link fw-bold px-3 py-2 border-bottom-3 ${
-                  activeTab === 'all_due' ? 'active' : ''
-                }`}
-                onClick={() => setActiveTab('all_due')}
-              >
-                <i className="fa-solid fa-rectangle-list me-1 text-danger fs-16"></i> All Pending Invoices
-                {dueInvoices.length > 0 && (
-                  <span className="badge bg-danger rounded-pill ms-1 px-2 py-1">
-                    {dueInvoices.length}
-                  </span>
-                )}
-              </button>
-            </li>
-            <li className="nav-item" role="presentation">
-              <button
-                type="button"
-                className={`nav-link fw-bold px-3 py-2 border-bottom-3 ${
-                  activeTab === 'paid' ? 'active' : ''
-                }`}
-                onClick={() => setActiveTab('paid')}
-              >
-                <i className="fa-solid fa-clock-rotate-left me-1 text-success fs-16"></i> Payment History &amp; Receipts
-              </button>
-            </li>
-          </ul>
-        </div>
+              </span>
+            }
+          >
+            <Card className="shadow-sm mb-4">
+              <Card.Body className="p-4">
+                {dueInvoices.length === 0 ? (
+                  <NoData
+                    title="All Dues Cleared!"
+                    message="There are no outstanding invoices due for your child at this time."
+                    imageHeight={120}
+                    py={4}
+                  />
+                ) : (
+                  <Row className="g-3">
+                    {dueInvoices.map((inv) => (
+                      <Col key={inv.id} md={6} lg={4}>
+                        <Card className="border-warning border-2 shadow-sm h-100">
+                          <Card.Header className="bg-warning-subtle d-flex align-items-center justify-content-between py-2 border-bottom-0">
+                            <Badge bg="warning" text="dark" className="fw-bold px-2 py-1">
+                              <i className="ti ti-flame me-1"></i>Due This Month
+                            </Badge>
+                            <small className="text-muted fw-semibold">
+                              <i className="ti ti-calendar me-1"></i>Last Date:{' '}
+                              {formatDate(inv.due_date)}
+                            </small>
+                          </Card.Header>
+                          <Card.Body className="p-3 d-flex flex-column justify-content-between">
+                            <div>
+                              <h5 className="fw-bold text-dark mb-1">{inv.title}</h5>
+                              <p className="text-muted small mb-3">
+                                Invoice Ref:{' '}
+                                <span className="fw-medium text-dark">{inv.invoice_no}</span>
+                              </p>
 
-        <div className="card-body p-4">
-          {loading ? (
-            <div className="text-center py-5">
-              <div className="spinner-border text-primary me-2" role="status"></div>
-              <span className="text-muted">Loading fee records...</span>
-            </div>
-          ) : (
-            <div className="tab-content">
-              {/* Tab 1: Due This Month */}
-              {activeTab === 'due_month' && (
-                <div className="tab-pane fade show active">
-                  {dueInvoices.length === 0 ? (
-                    <NoData
-                      title="All Dues Cleared!"
-                      message="There are no outstanding invoices due for your child at this time."
-                      imageHeight={120}
-                      py={4}
-                    />
-                  ) : (
-                    <div className="row g-3 cards-scrollable custom-scrollbar pe-1">
-                      {dueInvoices.map((inv) => (
-                        <div key={inv.id} className="col-md-6 col-lg-4">
-                          <div className="card border border-warning border-2 shadow-sm h-100 rounded-3">
-                            <div className="card-header bg-warning bg-opacity-10 d-flex align-items-center justify-content-between py-2 border-bottom-0">
-                              <span className="badge bg-warning text-dark fw-bold px-2 py-1">
-                                <i className="fa-solid fa-fire me-1"></i>Due This Month
-                              </span>
-                              <span className="fs-12 text-muted fw-semibold">
-                                <i className="fa-solid fa-calendar-days me-1"></i>Last Date:{' '}
-                                {formatDate(inv.due_date)}
-                              </span>
-                            </div>
-                            <div className="card-body p-3 d-flex flex-column justify-content-between">
-                              <div>
-                                <h5 className="fw-bold text-dark mb-1 fs-16">{inv.title}</h5>
-                                <p className="text-muted fs-12 mb-3">
-                                  Invoice Ref:{' '}
-                                  <span className="fw-medium text-dark">{inv.invoice_no}</span>
-                                </p>
-
-                                {String(inv.latest_payment_status || '').toLowerCase() === 'rejected' && (
-                                  <div className="alert alert-danger py-2 px-2.5 mb-3 fs-12 border border-danger-subtle">
-                                    <div className="fw-bold text-danger">
-                                      <i className="fa-solid fa-circle-xmark me-1"></i>Last Payment Rejected
-                                    </div>
-                                    {inv.latest_rejection_reason && (
-                                      <div className="text-danger-emphasis mt-1">
-                                        Reason: {inv.latest_rejection_reason}
-                                      </div>
-                                    )}
+                              {String(inv.latest_payment_status || '').toLowerCase() ===
+                                'rejected' && (
+                                <Alert variant="danger" className="py-2 px-3 mb-3 small">
+                                  <div className="fw-bold">
+                                    <i className="ti ti-circle-x me-1"></i>Last Payment Rejected
                                   </div>
-                                )}
+                                  {inv.latest_rejection_reason && (
+                                    <div className="mt-1">
+                                      Reason: {inv.latest_rejection_reason}
+                                    </div>
+                                  )}
+                                </Alert>
+                              )}
 
-                                <div className="d-flex align-items-center justify-content-between bg-light p-3 rounded-2 mb-3 border">
-                                  <span className="text-muted fs-13 font-semibold">Payable Amount:</span>
-                                  <span className="fs-20 fw-bold text-danger">
-                                    ₹{formatCurrency(inv.due_amount || inv.total_amount)}
-                                  </span>
-                                </div>
-                              </div>
-                              <div className="d-flex gap-2">
-                                <button
-                                  type="button"
-                                  className="btn btn-outline-info w-50 fw-bold py-2 shadow-sm"
-                                  onClick={() => handleOpenInvoiceModal(inv)}
-                                >
-                                  <i className="fa-solid fa-eye me-1"></i> Details
-                                </button>
-                                {String(inv.status || '').toLowerCase().includes('pending') ? (
-                                  <button
-                                    type="button"
-                                    className="btn btn-outline-warning w-50 fw-bold py-2 shadow-sm text-truncate"
-                                    disabled
-                                    title="Payment proof submitted, awaiting school verification"
-                                  >
-                                    <i className="fa-solid fa-clock me-1"></i> Under Review
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    className="btn btn-primary w-50 fw-bold py-2 shadow-sm"
-                                    onClick={() => handleOpenPayModal(inv)}
-                                  >
-                                    <i className="fa-solid fa-wallet me-1"></i>{' '}
-                                    {String(inv.latest_payment_status || '').toLowerCase() === 'rejected'
-                                      ? 'Re-submit'
-                                      : 'Pay Now'}
-                                  </button>
-                                )}
+                              <div className="d-flex align-items-center justify-content-between bg-light p-3 rounded-2 mb-3 border">
+                                <span className="text-muted small fw-semibold">
+                                  Payable Amount:
+                                </span>
+                                <span className="fs-5 fw-bold text-danger">
+                                  ₹{formatCurrency(inv.due_amount || inv.total_amount)}
+                                </span>
                               </div>
                             </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
 
-              {/* Tab 2: All Pending Invoices */}
-              {activeTab === 'all_due' && (
-                <div className="tab-pane fade show active">
-                  {dueInvoices.length === 0 ? (
+                            <div className="d-flex gap-2">
+                              <Button
+                                type="button"
+                                variant="outline-info"
+                                className="w-50 fw-semibold"
+                                onClick={() => handleOpenInvoiceModal(inv)}
+                              >
+                                <i className="ti ti-eye me-1"></i> Details
+                              </Button>
+                              {String(inv.status || '').toLowerCase().includes('pending') ? (
+                                <Button
+                                  type="button"
+                                  variant="outline-warning"
+                                  className="w-50 fw-semibold text-truncate"
+                                  disabled
+                                  title="Payment proof submitted, awaiting school verification"
+                                >
+                                  <i className="ti ti-clock me-1"></i> Under Review
+                                </Button>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  className="w-50 fw-semibold"
+                                  onClick={() => handleOpenPayModal(inv)}
+                                >
+                                  <i className="ti ti-wallet me-1"></i>{' '}
+                                  {String(inv.latest_payment_status || '').toLowerCase() ===
+                                  'rejected'
+                                    ? 'Re-submit'
+                                    : 'Pay Now'}
+                                </Button>
+                              )}
+                            </div>
+                          </Card.Body>
+                        </Card>
+                      </Col>
+                    ))}
+                  </Row>
+                )}
+              </Card.Body>
+            </Card>
+          </Tab>
+
+          {/* Tab 2: All Pending Invoices */}
+          <Tab
+            eventKey="all_due"
+            title={
+              <span>
+                <i className="ti ti-list-details me-1 text-danger"></i> All Pending Invoices
+                {dueInvoices.length > 0 && (
+                  <Badge pill bg="danger" className="ms-1">
+                    {dueInvoices.length}
+                  </Badge>
+                )}
+              </span>
+            }
+          >
+            <Card className="shadow-sm mb-4">
+              <Card.Body className="p-0">
+                {dueInvoices.length === 0 ? (
+                  <div className="p-4">
                     <NoData
                       title="No Pending Invoices"
                       message="All invoices are settled."
                       imageHeight={120}
                       py={4}
                     />
-                  ) : (
-                    <div className="table-responsive table-scrollable custom-scrollbar border rounded-3">
-                      <table className="table table-hover align-middle mb-0">
-                        <thead className="bg-light sticky-top">
-                          <tr>
-                            <th className="ps-3 py-3">Invoice Details</th>
-                            <th className="text-center py-3">Due Date</th>
-                            <th className="text-center py-3">Status</th>
-                            <th className="text-end py-3">Total Amount</th>
-                            <th className="text-end py-3">Balance Due</th>
-                            <th className="text-center pe-3 py-3">Action</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {dueInvoices.map((inv) => (
-                            <tr key={inv.id}>
-                              <td className="ps-3">
-                                <span className="fw-bold text-dark d-block fs-14">{inv.title}</span>
-                                <span className="fs-12 text-muted">{inv.invoice_no}</span>
-                              </td>
-                              <td className="text-center fs-13">
-                                <span className="fw-medium text-dark">{formatDate(inv.due_date)}</span>
-                              </td>
-                              <td className="text-center">
-                                {getInvoiceStatusBadge(inv.status, inv.due_date, inv.latest_payment_status)}
-                                {String(inv.latest_payment_status || '').toLowerCase() === 'rejected' &&
-                                  inv.latest_rejection_reason && (
-                                    <div className="fs-11 text-danger mt-1 fw-medium">
-                                      Reason: {inv.latest_rejection_reason}
-                                    </div>
-                                  )}
-                              </td>
-                              <td className="text-end fw-medium text-muted fs-14">
-                                ₹{formatCurrency(inv.total_amount)}
-                              </td>
-                              <td className="text-end fw-bold text-danger fs-15">
-                                ₹{formatCurrency(inv.due_amount)}
-                              </td>
-                              <td className="text-center pe-3">
-                                <div className="d-inline-flex gap-1">
-                                  <button
-                                    type="button"
-                                    className="btn btn-sm btn-outline-info fw-bold px-2 py-1 shadow-sm"
-                                    onClick={() => handleOpenInvoiceModal(inv)}
-                                  >
-                                    <i className="fa-solid fa-eye me-1"></i> View Details
-                                  </button>
-                                  {String(inv.status || '').toLowerCase().includes('pending') ? (
-                                    <button
-                                      type="button"
-                                      className="btn btn-sm btn-outline-warning fw-bold px-2 py-1 shadow-sm"
-                                      disabled
-                                      title="Payment proof submitted, awaiting school verification"
-                                    >
-                                      <i className="fa-solid fa-clock me-1"></i> Under Review
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      className="btn btn-sm btn-primary fw-bold px-3 py-1 shadow-sm"
-                                      onClick={() => handleOpenPayModal(inv)}
-                                    >
-                                      <i className="fa-solid fa-credit-card me-1"></i>{' '}
-                                      {String(inv.latest_payment_status || '').toLowerCase() === 'rejected'
-                                        ? 'Re-submit Fee'
-                                        : 'Pay Fee'}
-                                    </button>
-                                  )}
+                  </div>
+                ) : (
+                  <Table striped bordered hover responsive className="align-middle mb-0">
+                    <thead className="table-light">
+                      <tr>
+                        <th className="ps-3 py-3">Invoice Details</th>
+                        <th className="text-center py-3">Due Date</th>
+                        <th className="text-center py-3">Status</th>
+                        <th className="text-end py-3">Total Amount</th>
+                        <th className="text-end py-3">Balance Due</th>
+                        <th className="text-center pe-3 py-3">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {paginatedDueInvoices.map((inv) => (
+                        <tr key={inv.id}>
+                          <td className="ps-3">
+                            <span className="fw-bold text-dark d-block">{inv.title}</span>
+                            <small className="text-muted">{inv.invoice_no}</small>
+                          </td>
+                          <td className="text-center small">
+                            <span className="fw-medium text-dark">
+                              {formatDate(inv.due_date)}
+                            </span>
+                          </td>
+                          <td className="text-center">
+                            {getInvoiceStatusBadge(
+                              inv.status,
+                              inv.due_date,
+                              inv.latest_payment_status
+                            )}
+                            {String(inv.latest_payment_status || '').toLowerCase() ===
+                              'rejected' &&
+                              inv.latest_rejection_reason && (
+                                <div className="small text-danger mt-1 fw-medium">
+                                  Reason: {inv.latest_rejection_reason}
                                 </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
+                              )}
+                          </td>
+                          <td className="text-end fw-medium text-muted">
+                            ₹{formatCurrency(inv.total_amount)}
+                          </td>
+                          <td className="text-end fw-bold text-danger">
+                            ₹{formatCurrency(inv.due_amount)}
+                          </td>
+                          <td className="text-center pe-3">
+                            <div className="d-inline-flex gap-1">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline-info"
+                                className="fw-semibold"
+                                onClick={() => handleOpenInvoiceModal(inv)}
+                              >
+                                <i className="ti ti-eye me-1"></i> View Details
+                              </Button>
+                              {String(inv.status || '').toLowerCase().includes('pending') ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline-warning"
+                                  className="fw-semibold"
+                                  disabled
+                                  title="Payment proof submitted, awaiting school verification"
+                                >
+                                  <i className="ti ti-clock me-1"></i> Under Review
+                                </Button>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="primary"
+                                  className="fw-semibold"
+                                  onClick={() => handleOpenPayModal(inv)}
+                                >
+                                  <i className="ti ti-credit-card me-1"></i>{' '}
+                                  {String(inv.latest_payment_status || '').toLowerCase() ===
+                                  'rejected'
+                                    ? 'Re-submit Fee'
+                                    : 'Pay Fee'}
+                                </Button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                )}
+              </Card.Body>
+              {dueInvoices.length > 0 && (
+                <TablePaginationFooter
+                  page={safeDuePage}
+                  limit={dueLimit}
+                  total={dueInvoices.length}
+                  totalPages={dueTotalPages}
+                  onPageChange={setDuePage}
+                  onLimitChange={(nextLimit) => {
+                    setDueLimit(nextLimit);
+                    setDuePage(1);
+                  }}
+                  itemLabel="invoices"
+                  loading={loading}
+                />
               )}
+            </Card>
+          </Tab>
 
-              {/* Tab 3: Payment History & Receipts */}
-              {activeTab === 'paid' && (
-                <div className="tab-pane fade show active">
-                  {paidReceipts.length === 0 ? (
+          {/* Tab 3: Payment History & Receipts */}
+          <Tab
+            eventKey="paid"
+            title={
+              <span>
+                <i className="ti ti-history me-1 text-success"></i> Payment History &amp; Receipts
+              </span>
+            }
+          >
+            <Card className="shadow-sm mb-4">
+              <Card.Body className="p-0">
+                {paidReceipts.length === 0 ? (
+                  <div className="p-4">
                     <NoData
                       title="No Payment Receipts Found"
                       message="When you make fee payments, verified receipts will appear here."
                       imageHeight={120}
                       py={4}
                     />
-                  ) : (
-                    <div className="table-responsive table-scrollable custom-scrollbar border rounded-3">
-                      <table className="table table-hover align-middle mb-0">
-                        <thead className="bg-light sticky-top">
-                          <tr>
-                            <th className="ps-3 py-3">Receipt No</th>
-                            <th className="py-3">Txn Ref No</th>
-                            <th className="py-3">Fee Description</th>
-                            <th className="text-center py-3">Payment Date</th>
-                            <th className="text-center py-3">Payment Mode</th>
-                            <th className="text-center py-3">Status</th>
-                            <th className="text-end py-3">Amount Paid</th>
-                            <th className="text-center pe-3 py-3">Receipt</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {paidReceipts.map((rec) => {
-                            const isRejected = String(rec.status || '').toLowerCase() === 'rejected';
-                            const isPending =
-                              String(rec.status || '').toLowerCase().includes('pending') ||
-                              String(rec.status || '').toLowerCase().includes('verification');
-                            return (
-                              <tr key={rec.id}>
-                                <td className="ps-3 fw-bold text-primary">
-                                  <i className="fa-solid fa-receipt me-1"></i>
-                                  {rec.receipt_no || `REC-${rec.id}`}
-                                </td>
-                                <td className="fs-12 text-muted fw-medium">
-                                  {rec.txn_no || rec.reference_no || '-'}
-                                </td>
-                                <td className="fw-medium text-dark fs-14">
-                                  {rec.fee_title || rec.invoice_title || 'Fee Payment'}
-                                </td>
-                                <td className="text-center fs-13">
-                                  {formatDate(rec.payment_date || rec.created_at)}
-                                </td>
-                                <td className="text-center">
-                                  <span className="badge bg-light text-dark border px-2 py-1">
-                                    <i className="fa-solid fa-wallet me-1"></i>
-                                    {rec.payment_mode_name || rec.payment_method || 'Online'}
-                                  </span>
-                                </td>
-                                <td className="text-center">{getPaymentStatusBadge(rec)}</td>
-                                <td
-                                  className={`text-end fw-bold fs-15 ${
-                                    isRejected
-                                      ? 'text-danger text-decoration-line-through'
-                                      : isPending
-                                      ? 'text-warning-emphasis'
-                                      : 'text-success'
-                                  }`}
-                                >
-                                  ₹{formatCurrency(rec.amount || rec.amount_paid)}
-                                </td>
-                                <td className="text-center pe-3">
-                                  <button
-                                    type="button"
-                                    className="btn btn-sm btn-outline-secondary fw-semibold px-2 py-1"
-                                    onClick={() => handleOpenReceiptModal(rec)}
-                                  >
-                                    <i className="fa-solid fa-file-lines me-1"></i> Details
-                                  </button>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* MODAL 1: Invoice Details Modal */}
-      {showInvoiceModal && selectedInvoice && (
-        <div className="modal fade show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1050 }}>
-          <div className="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-dialog-fixed">
-            <div className="modal-content modal-content-fixed border-0 shadow">
-              <div className="modal-header bg-light py-3 flex-shrink-0">
-                <div>
-                  <h5 className="modal-title fw-bold text-dark">
-                    Invoice Details - {selectedInvoice.invoice_no}
-                  </h5>
-                  <small className="text-muted">{selectedInvoice.title}</small>
-                </div>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setShowInvoiceModal(false)}
-                ></button>
-              </div>
-              <div className="modal-body modal-body-scrollable custom-scrollbar p-4">
-                <div className="row g-3 mb-4">
-                  <div className="col-sm-6 col-md-3">
-                    <span className="text-muted fs-12 d-block">Issue Date</span>
-                    <strong className="text-dark fs-14">{formatDate(selectedInvoice.issue_date)}</strong>
                   </div>
-                  <div className="col-sm-6 col-md-3">
-                    <span className="text-muted fs-12 d-block">Due Date</span>
-                    <strong className="text-danger fs-14">{formatDate(selectedInvoice.due_date)}</strong>
-                  </div>
-                  <div className="col-sm-6 col-md-3">
-                    <span className="text-muted fs-12 d-block">Total Invoice Amount</span>
-                    <strong className="text-dark fs-14">₹{formatCurrency(selectedInvoice.total_amount)}</strong>
-                  </div>
-                  <div className="col-sm-6 col-md-3">
-                    <span className="text-muted fs-12 d-block">Remaining Balance</span>
-                    <strong className="text-danger fs-15">₹{formatCurrency(selectedInvoice.due_amount)}</strong>
-                  </div>
-                </div>
-
-                <h6 className="fw-bold text-dark mb-3">Itemized Fee Components Breakdown</h6>
-                <div className="table-responsive border rounded-2 mb-3">
-                  <table className="table table-bordered mb-0">
-                    <thead className="bg-light">
+                ) : (
+                  <Table striped bordered hover responsive className="align-middle mb-0">
+                    <thead className="table-light">
                       <tr>
-                        <th className="py-2">Component Name</th>
-                        <th className="text-end py-2" style={{ width: '140px' }}>Amount</th>
+                        <th className="ps-3 py-3">Receipt No</th>
+                        <th className="py-3">Txn Ref No</th>
+                        <th className="py-3">Fee Description</th>
+                        <th className="text-center py-3">Payment Date</th>
+                        <th className="text-center py-3">Payment Mode</th>
+                        <th className="text-center py-3">Status</th>
+                        <th className="text-end py-3">Amount Paid</th>
+                        <th className="text-center pe-3 py-3">Receipt</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {selectedInvoice.items && selectedInvoice.items.length > 0 ? (
-                        selectedInvoice.items.map((it) => (
-                          <tr key={it.id}>
-                            <td>{it.component_name}</td>
-                            <td className="text-end fw-semibold">₹{formatCurrency(it.amount)}</td>
+                      {paginatedPaidReceipts.map((rec) => {
+                        const isRejected = String(rec.status || '').toLowerCase() === 'rejected';
+                        const isPending =
+                          String(rec.status || '').toLowerCase().includes('pending') ||
+                          String(rec.status || '').toLowerCase().includes('verification');
+                        return (
+                          <tr key={rec.id}>
+                            <td className="ps-3 fw-bold text-primary">
+                              <i className="ti ti-receipt me-1"></i>
+                              {rec.receipt_no || `REC-${rec.id}`}
+                            </td>
+                            <td className="small text-muted fw-medium">
+                              {rec.txn_no || rec.reference_no || '-'}
+                            </td>
+                            <td className="fw-medium text-dark">
+                              {rec.fee_title || rec.invoice_title || 'Fee Payment'}
+                            </td>
+                            <td className="text-center small">
+                              {formatDate(rec.payment_date || rec.created_at)}
+                            </td>
+                            <td className="text-center">
+                              <Badge bg="light" text="dark" className="border px-2 py-1 fw-normal">
+                                <i className="ti ti-wallet me-1"></i>
+                                {rec.payment_mode_name || rec.payment_method || 'Online'}
+                              </Badge>
+                            </td>
+                            <td className="text-center">{getPaymentStatusBadge(rec)}</td>
+                            <td
+                              className={`text-end fw-bold ${
+                                isRejected
+                                  ? 'text-danger text-decoration-line-through'
+                                  : isPending
+                                  ? 'text-warning-emphasis'
+                                  : 'text-success'
+                              }`}
+                            >
+                              ₹{formatCurrency(rec.amount || rec.amount_paid)}
+                            </td>
+                            <td className="text-center pe-3">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline-secondary"
+                                className="fw-semibold"
+                                onClick={() => handleOpenReceiptModal(rec)}
+                              >
+                                <i className="ti ti-file-text me-1"></i> Details
+                              </Button>
+                            </td>
                           </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td>{selectedInvoice.title}</td>
-                          <td className="text-end fw-semibold">₹{formatCurrency(selectedInvoice.total_amount)}</td>
-                        </tr>
-                      )}
+                        );
+                      })}
                     </tbody>
-                    <tfoot className="bg-light fw-bold">
-                      <tr>
-                        <td>Total Amount</td>
-                        <td className="text-end">₹{formatCurrency(selectedInvoice.total_amount)}</td>
-                      </tr>
-                      {parseFloat(selectedInvoice.paid_amount || 0) > 0 && (
-                        <tr>
-                          <td className="text-success">Paid Amount</td>
-                          <td className="text-end text-success">- ₹{formatCurrency(selectedInvoice.paid_amount)}</td>
-                        </tr>
-                      )}
-                      <tr>
-                        <td className="text-danger">Balance Payable</td>
-                        <td className="text-end text-danger">₹{formatCurrency(selectedInvoice.due_amount)}</td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              </div>
-              <div className="modal-footer flex-shrink-0">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setShowInvoiceModal(false)}
-                >
-                  Close
-                </button>
-                {String(selectedInvoice.status || '').toLowerCase().includes('pending') ? (
-                  <button
-                    type="button"
-                    className="btn btn-warning text-dark fw-bold px-4"
-                    disabled
-                  >
-                    <i className="fa-solid fa-clock me-1"></i> Verification Pending
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn btn-primary fw-bold"
-                    onClick={() => {
-                      setShowInvoiceModal(false);
-                      handleOpenPayModal(selectedInvoice);
-                    }}
-                  >
-                    <i className="fa-solid fa-wallet me-1"></i> Proceed to Pay
-                  </button>
+                  </Table>
                 )}
-              </div>
-            </div>
-          </div>
-        </div>
+              </Card.Body>
+              {paidReceipts.length > 0 && (
+                <TablePaginationFooter
+                  page={safePaidPage}
+                  limit={paidLimit}
+                  total={paidReceipts.length}
+                  totalPages={paidTotalPages}
+                  onPageChange={setPaidPage}
+                  onLimitChange={(nextLimit) => {
+                    setPaidLimit(nextLimit);
+                    setPaidPage(1);
+                  }}
+                  itemLabel="receipts"
+                  loading={loading}
+                />
+              )}
+            </Card>
+          </Tab>
+        </Tabs>
       )}
 
-      {/* MODAL 2: Pay Fee Modal (School Bank Details, QR Code & Receipt Upload Verification) */}
-      {showPayModal && payingInvoice && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(2px)', zIndex: 1050 }}
-        >
-          <div
-            className="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-dialog-fixed"
-            style={{ maxWidth: '840px' }}
+      {/* MODAL 1: Invoice Details Modal */}
+      <Modal
+        show={showInvoiceModal && Boolean(selectedInvoice)}
+        onHide={() => setShowInvoiceModal(false)}
+        centered
+        size="lg"
+        scrollable
+      >
+        <Modal.Header closeButton className="bg-light">
+          <div>
+            <Modal.Title as="h5" className="fw-bold text-dark">
+              Invoice Details - {selectedInvoice?.invoice_no}
+            </Modal.Title>
+            <small className="text-muted">{selectedInvoice?.title}</small>
+          </div>
+        </Modal.Header>
+
+        <Modal.Body className="p-4">
+          {selectedInvoice && (
+            <>
+              <Row className="g-3 mb-4">
+                <Col sm={6} md={3}>
+                  <small className="text-muted d-block">Issue Date</small>
+                  <strong className="text-dark">{formatDate(selectedInvoice.issue_date)}</strong>
+                </Col>
+                <Col sm={6} md={3}>
+                  <small className="text-muted d-block">Due Date</small>
+                  <strong className="text-danger">{formatDate(selectedInvoice.due_date)}</strong>
+                </Col>
+                <Col sm={6} md={3}>
+                  <small className="text-muted d-block">Total Invoice Amount</small>
+                  <strong className="text-dark">
+                    ₹{formatCurrency(selectedInvoice.total_amount)}
+                  </strong>
+                </Col>
+                <Col sm={6} md={3}>
+                  <small className="text-muted d-block">Remaining Balance</small>
+                  <strong className="text-danger">
+                    ₹{formatCurrency(selectedInvoice.due_amount)}
+                  </strong>
+                </Col>
+              </Row>
+
+              <h6 className="fw-bold text-dark mb-3">Itemized Fee Components Breakdown</h6>
+              <Table striped bordered hover responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr>
+                    <th className="py-2">Component Name</th>
+                    <th className="text-end py-2" style={{ width: '140px' }}>
+                      Amount
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedInvoice.items && selectedInvoice.items.length > 0 ? (
+                    selectedInvoice.items.map((it) => (
+                      <tr key={it.id}>
+                        <td>{it.component_name}</td>
+                        <td className="text-end fw-semibold">₹{formatCurrency(it.amount)}</td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td>{selectedInvoice.title}</td>
+                      <td className="text-end fw-semibold">
+                        ₹{formatCurrency(selectedInvoice.total_amount)}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+                <tfoot className="table-light fw-bold">
+                  <tr>
+                    <td>Total Amount</td>
+                    <td className="text-end">₹{formatCurrency(selectedInvoice.total_amount)}</td>
+                  </tr>
+                  {parseFloat(selectedInvoice.paid_amount || 0) > 0 && (
+                    <tr>
+                      <td className="text-success">Paid Amount</td>
+                      <td className="text-end text-success">
+                        - ₹{formatCurrency(selectedInvoice.paid_amount)}
+                      </td>
+                    </tr>
+                  )}
+                  <tr>
+                    <td className="text-danger">Balance Payable</td>
+                    <td className="text-end text-danger">
+                      ₹{formatCurrency(selectedInvoice.due_amount)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </Table>
+            </>
+          )}
+        </Modal.Body>
+
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setShowInvoiceModal(false)}
           >
-            <div className="modal-content modal-content-fixed border-0 shadow-lg rounded-3 overflow-hidden">
-              <form onSubmit={handleSubmitPayment} className="d-flex flex-column h-100 overflow-hidden" style={{ minHeight: 0, flex: '1 1 auto' }}>
-                {/* Modal Header */}
-                <div className="modal-header bg-primary text-white py-3 px-4 flex-shrink-0">
-                  <div>
-                    <h5 className="modal-title fw-bold text-white mb-0">
-                      <i className="fa-solid fa-wallet me-2"></i>Pay School Fee
-                    </h5>
-                    <span className="fs-12 text-white-75">
-                      {parent?.school_name || parent?.schoolName || 'Official School Fee Portal'} • Invoice #{payingInvoice.invoice_no}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn-close btn-close-white"
-                    onClick={() => {
-                      handleRemoveReceipt();
-                      setShowPayModal(false);
-                    }}
-                  ></button>
-                </div>
+            Close
+          </Button>
+          {selectedInvoice &&
+            (String(selectedInvoice.status || '').toLowerCase().includes('pending') ? (
+              <Button type="button" variant="warning" className="text-dark fw-bold px-4" disabled>
+                <i className="ti ti-clock me-1"></i> Verification Pending
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="primary"
+                className="fw-bold"
+                onClick={() => {
+                  setShowInvoiceModal(false);
+                  handleOpenPayModal(selectedInvoice);
+                }}
+              >
+                <i className="ti ti-wallet me-1"></i> Proceed to Pay
+              </Button>
+            ))}
+        </Modal.Footer>
+      </Modal>
 
-                <div className="modal-body modal-body-scrollable custom-scrollbar p-4">
-                  {/* Invoice Summary Banner */}
-                  <div
-                    className="p-3 rounded-3 mb-4 border d-flex flex-wrap align-items-center justify-content-between gap-2"
-                    style={{ backgroundColor: '#f8fafc' }}
+      {/* MODAL 2: Pay Fee Modal (School Bank Details, QR Code & Receipt Upload Verification) */}
+      <Modal
+        show={showPayModal && Boolean(payingInvoice)}
+        onHide={handleClosePayModal}
+        centered
+        size="lg"
+        scrollable
+        backdrop={submittingPayment ? 'static' : true}
+      >
+        <Modal.Header closeButton={!submittingPayment} closeVariant="white" className="bg-primary text-white">
+          <div>
+            <Modal.Title as="h5" className="fw-bold text-white mb-0">
+              <i className="ti ti-wallet me-2"></i>Pay School Fee
+            </Modal.Title>
+            <small className="text-white text-opacity-75">
+              {parent?.school_name || parent?.schoolName || 'Official School Fee Portal'} &bull;
+              Invoice #{payingInvoice?.invoice_no}
+            </small>
+          </div>
+        </Modal.Header>
+
+        <Modal.Body className="p-4">
+          {payingInvoice && (
+            <Form id="parent-fee-pay-form" onSubmit={handleSubmitPayment}>
+              {/* Invoice Summary Banner */}
+              <div className="p-3 rounded-3 mb-4 border bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                  <Badge
+                    bg="primary-subtle"
+                    text="primary-emphasis"
+                    className="border border-primary-subtle px-2 py-1 mb-1 d-inline-block"
                   >
-                    <div>
-                      <span className="badge bg-primary bg-opacity-10 text-primary fw-bold px-2 py-1 mb-1 d-inline-block">
-                        {payingInvoice.fee_structure_name || 'Academic Fee'}
-                      </span>
-                      <h6 className="fw-bold text-dark mb-1">{payingInvoice.title}</h6>
-                      <div className="text-muted fs-12">
-                        <span>Student: <strong className="text-dark">{fullName}</strong></span>
-                        <span className="mx-2">•</span>
-                        <span>Due Date: <strong className="text-dark">{formatDate(payingInvoice.due_date)}</strong></span>
-                      </div>
-                    </div>
-                    <div className="text-end bg-white px-3 py-2 rounded-2 border shadow-2xs">
-                      <span className="text-muted fs-11 text-uppercase fw-bold d-block">Amount Due</span>
-                      <span className="fs-20 fw-bold text-danger">
-                        ₹{formatCurrency(payingInvoice.due_amount || payingInvoice.total_amount)}
-                      </span>
-                    </div>
-                  </div>
+                    {payingInvoice.fee_structure_name || 'Academic Fee'}
+                  </Badge>
+                  <h6 className="fw-bold text-dark mb-1">{payingInvoice.title}</h6>
+                  <small className="text-muted">
+                    <span>
+                      Student: <strong className="text-dark">{fullName}</strong>
+                    </span>
+                    <span className="mx-2">&bull;</span>
+                    <span>
+                      Due Date:{' '}
+                      <strong className="text-dark">{formatDate(payingInvoice.due_date)}</strong>
+                    </span>
+                  </small>
+                </div>
+                <div className="text-end bg-white px-3 py-2 rounded-2 border">
+                  <small className="text-muted text-uppercase fw-bold d-block">Amount Due</small>
+                  <span className="fs-5 fw-bold text-danger">
+                    ₹{formatCurrency(payingInvoice.due_amount || payingInvoice.total_amount)}
+                  </span>
+                </div>
+              </div>
 
-                  {/* STEP 1: School Bank Details & QR Code (Live Dynamic Data from Database) */}
-                  <div className="card border rounded-3 mb-4 shadow-2xs">
-                    <div className="card-header bg-white py-2 px-3 border-bottom d-flex align-items-center justify-content-between">
-                      <h6 className="fw-bold text-dark mb-0 fs-14 d-flex align-items-center">
-                        <span
-                          className="badge bg-primary text-white rounded-circle me-2 d-inline-flex align-items-center justify-content-center"
-                          style={{ width: '22px', height: '22px', fontSize: '11px' }}
-                        >
-                          1
-                        </span>
-                        School Bank Details &amp; QR Code
-                      </h6>
-                      <span className="fs-11 text-muted">
-                        <i className="fa-solid fa-shield-halved text-success me-1"></i>Official School Account
-                      </span>
-                    </div>
+              {/* STEP 1: School Bank Details & QR Code */}
+              <Card className="shadow-sm mb-4">
+                <Card.Header className="bg-white py-2 px-3 d-flex align-items-center justify-content-between">
+                  <h6 className="fw-bold text-dark mb-0 d-flex align-items-center">
+                    <span
+                      className="badge bg-primary text-white rounded-circle me-2 d-inline-flex align-items-center justify-content-center"
+                      style={{ width: '22px', height: '22px' }}
+                    >
+                      1
+                    </span>
+                    School Bank Details &amp; QR Code
+                  </h6>
+                  <small className="text-muted">
+                    <i className="ti ti-shield-check text-success me-1"></i>Official School Account
+                  </small>
+                </Card.Header>
 
-                    <div className="card-body p-3">
-                      {feesData.bank_details ? (
-                        <div className="row g-3">
-                          {/* Left Column: QR Code & UPI */}
-                          <div className="col-md-5 d-flex flex-column align-items-center justify-content-center border-end-md pb-3 pb-md-0">
-                            {feesData.bank_details.qr_code ? (
-                              <div className="text-center w-100">
-                                <div
-                                  className="position-relative d-inline-block p-2 bg-white border rounded-3 shadow-sm mb-2"
-                                  style={{ cursor: 'pointer' }}
-                                  onClick={() => setQrZoom(true)}
-                                  title="Click to zoom QR code"
-                                >
-                                  <img
-                                    src={resolveImageUrl(feesData.bank_details.qr_code)}
-                                    alt="School Payment QR Code"
-                                    style={{ width: '160px', height: '160px', objectFit: 'contain' }}
-                                    className="rounded"
-                                  />
-                                  <div
-                                    className="position-absolute bottom-0 end-0 m-2 badge bg-dark bg-opacity-75 text-white"
-                                    style={{ fontSize: '10px' }}
-                                  >
-                                    <i className="fa-solid fa-magnifying-glass-plus me-1"></i>Zoom
-                                  </div>
-                                </div>
-                                <div className="fs-12 text-muted fw-semibold mb-1">
-                                  <i className="fa-solid fa-qrcode text-primary me-1"></i>Scan to Pay
-                                </div>
-                                <div className="fs-11 text-muted">
-                                  Supports GPay, PhonePe, Paytm &amp; BHIM
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="text-center py-4 px-2 w-100 bg-light rounded-3 border">
-                                <i className="fa-solid fa-qrcode fs-36 text-muted mb-2"></i>
-                                <div className="fs-13 fw-semibold text-dark">Scan &amp; Pay QR Code</div>
-                                <p className="fs-11 text-muted mb-0">
-                                  Use the bank details on the right to transfer directly via Net Banking or UPI.
-                                </p>
-                              </div>
-                            )}
-
-                            {/* UPI ID Row */}
-                            {feesData.bank_details.upi_id && (
-                              <div className="mt-2 w-100 bg-light p-2 rounded-2 border d-flex align-items-center justify-content-between">
-                                <div className="text-truncate me-2">
-                                  <span className="fs-10 text-muted d-block fw-semibold text-uppercase">UPI ID</span>
-                                  <span className="fs-12 font-monospace fw-bold text-dark text-truncate d-block">
-                                    {feesData.bank_details.upi_id}
-                                  </span>
-                                </div>
-                                <button
-                                  type="button"
-                                  className={`btn btn-sm py-1 px-2 fs-11 ${
-                                    copiedField === 'upi' ? 'btn-success text-white' : 'btn-outline-primary'
-                                  }`}
-                                  onClick={() => handleCopy(feesData.bank_details.upi_id, 'UPI ID')}
-                                >
-                                  {copiedField === 'upi' ? (
-                                    <>
-                                      <i className="fa-solid fa-check me-1"></i>Copied
-                                    </>
-                                  ) : (
-                                    <>
-                                      <i className="fa-solid fa-copy me-1"></i>Copy
-                                    </>
-                                  )}
-                                </button>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Right Column: Bank Details Stack */}
-                          <div className="col-md-7 ps-md-3">
-                            <div className="d-flex flex-column gap-2 bank-details-scrollable custom-scrollbar pe-1">
-                              {/* Bank Name */}
-                              {feesData.bank_details.bank_name && (
-                                <div className="p-2 px-3 rounded-2 border bg-light d-flex align-items-center justify-content-between">
-                                  <div className="d-flex align-items-center">
-                                    <i className="fa-solid fa-building-columns text-primary me-2 fs-14"></i>
-                                    <div>
-                                      <span className="fs-10 text-uppercase text-muted fw-bold d-block">Bank Name</span>
-                                      <strong className="fs-13 text-dark">{feesData.bank_details.bank_name}</strong>
-                                    </div>
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* Account Holder Name */}
-                              {feesData.bank_details.account_holder_name && (
-                                <div className="p-2 px-3 rounded-2 border bg-light d-flex align-items-center justify-content-between">
-                                  <div className="d-flex align-items-center text-truncate me-2">
-                                    <i className="fa-solid fa-user-tie text-primary me-2 fs-14"></i>
-                                    <div className="text-truncate">
-                                      <span className="fs-10 text-uppercase text-muted fw-bold d-block">Account Holder</span>
-                                      <strong className="fs-13 text-dark text-truncate d-block">
-                                        {feesData.bank_details.account_holder_name}
-                                      </strong>
-                                    </div>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    className={`btn btn-sm py-0 px-2 fs-11 flex-shrink-0 ${
-                                      copiedField === 'holder' ? 'btn-success text-white' : 'btn-outline-primary'
-                                    }`}
-                                    onClick={() => handleCopy(feesData.bank_details.account_holder_name, 'Account Holder Name')}
-                                  >
-                                    {copiedField === 'holder' ? (
-                                      <>
-                                        <i className="fa-solid fa-check me-1"></i>Copied
-                                      </>
-                                    ) : (
-                                      <>
-                                        <i className="fa-solid fa-copy me-1"></i>Copy
-                                      </>
-                                    )}
-                                  </button>
-                                </div>
-                              )}
-
-                              {/* Account Number (Highlighted) */}
-                              {feesData.bank_details.account_number && (
-                                <div
-                                  className="p-2 px-3 rounded-2 border border-primary border-opacity-50 d-flex align-items-center justify-content-between"
-                                  style={{ backgroundColor: '#f0f4ff' }}
-                                >
-                                  <div className="d-flex align-items-center">
-                                    <i className="fa-solid fa-credit-card text-primary me-2 fs-15"></i>
-                                    <div>
-                                      <span className="fs-10 text-uppercase text-primary fw-bold d-block">Account Number</span>
-                                      <span className="font-monospace fs-15 fw-bold text-dark letter-spacing-1">
-                                        {feesData.bank_details.account_number}
-                                      </span>
-                                    </div>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    className={`btn btn-sm py-1 px-2 fs-11 ${
-                                      copiedField === 'acc' ? 'btn-success text-white' : 'btn-primary'
-                                    }`}
-                                    onClick={() => handleCopy(feesData.bank_details.account_number, 'Account Number')}
-                                  >
-                                    {copiedField === 'acc' ? (
-                                      <>
-                                        <i className="fa-solid fa-check me-1"></i>Copied
-                                      </>
-                                    ) : (
-                                      <>
-                                        <i className="fa-solid fa-copy me-1"></i>Copy
-                                      </>
-                                    )}
-                                  </button>
-                                </div>
-                              )}
-
-                              {/* IFSC Code */}
-                              {feesData.bank_details.ifsc_code && (
-                                <div className="p-2 px-3 rounded-2 border bg-light d-flex align-items-center justify-content-between">
-                                  <div className="d-flex align-items-center">
-                                    <i className="fa-solid fa-id-card text-primary me-2 fs-14"></i>
-                                    <div>
-                                      <span className="fs-10 text-uppercase text-muted fw-bold d-block">IFSC Code</span>
-                                      <span className="font-monospace fs-13 fw-bold text-dark">
-                                        {feesData.bank_details.ifsc_code}
-                                      </span>
-                                    </div>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    className={`btn btn-sm py-0 px-2 fs-11 ${
-                                      copiedField === 'ifsc' ? 'btn-success text-white' : 'btn-outline-primary'
-                                    }`}
-                                    onClick={() => handleCopy(feesData.bank_details.ifsc_code, 'IFSC Code')}
-                                  >
-                                    {copiedField === 'ifsc' ? (
-                                      <>
-                                        <i className="fa-solid fa-check me-1"></i>Copied
-                                      </>
-                                    ) : (
-                                      <>
-                                        <i className="fa-solid fa-copy me-1"></i>Copy
-                                      </>
-                                    )}
-                                  </button>
-                                </div>
-                              )}
-
-                              {/* Branch Name */}
-                              {feesData.bank_details.branch_name && (
-                                <div className="p-2 px-3 rounded-2 border bg-light d-flex align-items-center">
-                                  <i className="fa-solid fa-location-dot text-primary me-2 fs-14"></i>
-                                  <div>
-                                    <span className="fs-10 text-uppercase text-muted fw-bold d-block">Branch</span>
-                                    <span className="fs-12 text-dark">{feesData.bank_details.branch_name}</span>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="alert alert-warning d-flex align-items-center mb-0 py-3">
-                          <i className="fa-solid fa-circle-exclamation fs-24 me-3 text-warning"></i>
-                          <div>
-                            <strong className="d-block fs-14">School Bank Details Not Configured</strong>
-                            <span className="fs-12 text-muted">
-                              The school administrative office has not configured official bank account or QR code details in the system yet. Please contact the school office to get payment instructions.
-                            </span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* STEP 2: Submit Proof of Payment & Receipt Upload */}
-                  <div className="card border rounded-3 mb-0 shadow-2xs">
-                    <div className="card-header bg-white py-2 px-3 border-bottom d-flex align-items-center justify-content-between">
-                      <h6 className="fw-bold text-dark mb-0 fs-14 d-flex align-items-center">
-                        <span
-                          className="badge bg-primary text-white rounded-circle me-2 d-inline-flex align-items-center justify-content-center"
-                          style={{ width: '22px', height: '22px', fontSize: '11px' }}
-                        >
-                          2
-                        </span>
-                        Submit Proof of Payment for Verification
-                      </h6>
-                      <span className="fs-11 text-danger fw-semibold">* Required for verification</span>
-                    </div>
-
-                    <div className="card-body p-3">
-                      <div className="row g-3 mb-3">
-                        {/* Payment Amount */}
-                        <div className="col-md-4">
-                          <label className="form-label fw-bold text-dark fs-12 mb-1">
-                            Amount Paid (₹) <span className="text-danger">*</span>
-                          </label>
-                          {isPartialPaymentAllowed(payingInvoice) ? (
-                            <>
-                              <div className="input-group">
-                                <button
-                                  type="button"
-                                  className="btn btn-outline-secondary px-2.5"
-                                  onClick={() => handleAdjustPayAmount(-1)}
-                                  disabled={(parseFloat(payAmount) || 0) <= 0}
-                                  title="Decrease amount by 1"
-                                >
-                                  <i className="fa-solid fa-minus fs-12"></i>
-                                </button>
-                                <input
-                                  type="text"
-                                  inputMode="decimal"
-                                  className="form-control text-center fw-semibold"
-                                  value={payAmount}
-                                  onChange={handlePayAmountInputChange}
-                                  required
-                                />
-                                <button
-                                  type="button"
-                                  className="btn btn-outline-secondary px-2.5"
-                                  onClick={() => handleAdjustPayAmount(1)}
-                                  disabled={
-                                    (parseFloat(payAmount) || 0) >=
-                                    parseFloat(payingInvoice.due_amount)
-                                  }
-                                  title="Increase amount by 1"
-                                >
-                                  <i className="fa-solid fa-plus fs-12"></i>
-                                </button>
-                              </div>
-                              <small className="text-muted fs-11">
-                                Max: ₹{formatCurrency(payingInvoice.due_amount)}
-                              </small>
-                            </>
-                          ) : (
-                            <>
-                              <input
-                                type="text"
-                                className="form-control text-center fw-bold bg-light"
-                                value={payAmount}
-                                readOnly
-                                disabled
-                                required
+                <Card.Body className="p-3">
+                  {feesData.bank_details ? (
+                    <Row className="g-3">
+                      {/* Left Column: QR Code & UPI */}
+                      <Col md={5} className="d-flex flex-column align-items-center justify-content-center">
+                        {feesData.bank_details.qr_code ? (
+                          <div className="text-center w-100">
+                            <div
+                              className="position-relative d-inline-block p-2 bg-white border rounded-3 shadow-sm mb-2"
+                              style={{ cursor: 'pointer' }}
+                              onClick={() => setQrZoom(true)}
+                              title="Click to zoom QR code"
+                            >
+                              <img
+                                src={resolveImageUrl(feesData.bank_details.qr_code)}
+                                alt="School Payment QR Code"
+                                style={{ width: '160px', height: '160px', objectFit: 'contain' }}
+                                className="rounded"
                               />
-                              <small className="text-danger fw-semibold fs-11 d-block mt-1">
-                                <i className="fa-solid fa-lock me-1"></i>Full payment only
-                              </small>
-                            </>
-                          )}
-                        </div>
-
-                        {/* Payment Mode */}
-                        <div className="col-md-4">
-                          <label className="form-label fw-bold text-dark fs-12 mb-1">
-                            Payment Mode <span className="text-danger">*</span>
-                          </label>
-                          <select
-                            className="form-select"
-                            value={payMethod}
-                            onChange={(e) => setPayMethod(e.target.value)}
-                          >
-                            <option value="UPI / QR Code">UPI / QR Code</option>
-                            <option value="Net Banking (NEFT/RTGS/IMPS)">Net Banking (NEFT/RTGS/IMPS)</option>
-                            <option value="Direct Bank Deposit">Direct Bank Deposit</option>
-                            <option value="Debit / Credit Card">Debit / Credit Card</option>
-                          </select>
-                        </div>
-
-                        {/* Transaction Reference / UTR */}
-                        <div className="col-md-4">
-                          <label className="form-label fw-bold text-dark fs-12 mb-1">
-                            Transaction / UTR No.
-                          </label>
-                          <input
-                            type="text"
-                            className="form-control"
-                            placeholder="e.g. UPI Ref / UTR / Txn ID"
-                            value={referenceNo}
-                            onChange={(e) => setReferenceNo(e.target.value)}
-                          />
-                          <small className="text-muted fs-11">Helps school verify faster</small>
-                        </div>
-                      </div>
-
-                      {/* Payment Receipt Upload Box */}
-                      <div className="mb-3">
-                        <label className="form-label fw-bold text-dark fs-12 mb-1">
-                          Payment Receipt Screenshot / Photo <span className="text-danger">*</span>
-                        </label>
-
-                        {receiptFile ? (
-                          <div className="p-3 rounded-3 border border-success border-2 bg-success bg-opacity-10 d-flex align-items-center justify-content-between">
-                            <div className="d-flex align-items-center text-truncate me-3">
-                              {receiptPreview ? (
-                                <img
-                                  src={receiptPreview}
-                                  alt="Receipt Preview"
-                                  className="rounded border me-3 shadow-2xs"
-                                  style={{ width: '60px', height: '60px', objectFit: 'cover' }}
-                                />
-                              ) : (
-                                <div
-                                  className="rounded bg-white border d-flex align-items-center justify-content-center me-3"
-                                  style={{ width: '60px', height: '60px' }}
-                                >
-                                  <i className="fa-solid fa-file-pdf fs-24 text-danger"></i>
-                                </div>
-                              )}
-                              <div className="text-truncate">
-                                <div className="d-flex align-items-center gap-1 mb-1">
-                                  <i className="fa-solid fa-circle-check text-success fs-14"></i>
-                                  <span className="fs-12 fw-bold text-success">Receipt Attached</span>
-                                </div>
-                                <span className="fw-bold text-dark fs-13 text-truncate d-block">
-                                  {receiptFile.name}
-                                </span>
-                                <span className="text-muted fs-11">
-                                  {(receiptFile.size / 1024).toFixed(1)} KB
-                                </span>
-                              </div>
-                            </div>
-
-                            <div className="d-flex gap-2 flex-shrink-0">
-                              <label className="btn btn-sm btn-outline-primary mb-0" style={{ cursor: 'pointer' }}>
-                                <i className="fa-solid fa-arrows-rotate me-1"></i>Change
-                                <input
-                                  type="file"
-                                  hidden
-                                  accept="image/jpeg,image/png,image/jpg,image/webp,application/pdf"
-                                  onChange={handleReceiptChange}
-                                />
-                              </label>
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-outline-danger"
-                                onClick={handleRemoveReceipt}
+                              <Badge
+                                bg="dark"
+                                className="position-absolute bottom-0 end-0 m-2 bg-opacity-75 text-white"
                               >
-                                <i className="fa-solid fa-trash-can me-1"></i>Remove
-                              </button>
+                                <i className="ti ti-zoom-in me-1"></i>Zoom
+                              </Badge>
                             </div>
+                            <div className="small text-muted fw-semibold mb-1">
+                              <i className="ti ti-qrcode text-primary me-1"></i>Scan to Pay
+                            </div>
+                            <small className="text-muted d-block">
+                              Supports GPay, PhonePe, Paytm &amp; BHIM
+                            </small>
                           </div>
                         ) : (
+                          <div className="text-center py-4 px-2 w-100 bg-light rounded-3 border">
+                            <i className="ti ti-qrcode fs-1 text-muted mb-2 d-block"></i>
+                            <div className="small fw-semibold text-dark">Scan &amp; Pay QR Code</div>
+                            <small className="text-muted d-block">
+                              Use the bank details on the right to transfer directly via Net Banking
+                              or UPI.
+                            </small>
+                          </div>
+                        )}
+
+                        {feesData.bank_details.upi_id && (
+                          <div className="mt-2 w-100 bg-light p-2 rounded-2 border d-flex align-items-center justify-content-between">
+                            <div className="text-truncate me-2">
+                              <small className="text-muted d-block fw-semibold text-uppercase">
+                                UPI ID
+                              </small>
+                              <span className="small font-monospace fw-bold text-dark text-truncate d-block">
+                                {feesData.bank_details.upi_id}
+                              </span>
+                            </div>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={copiedField === 'upi' ? 'success' : 'outline-primary'}
+                              onClick={() => handleCopy(feesData.bank_details.upi_id, 'UPI ID')}
+                            >
+                              {copiedField === 'upi' ? (
+                                <>
+                                  <i className="ti ti-check me-1"></i>Copied
+                                </>
+                              ) : (
+                                <>
+                                  <i className="ti ti-copy me-1"></i>Copy
+                                </>
+                              )}
+                            </Button>
+                          </div>
+                        )}
+                      </Col>
+
+                      {/* Right Column: Bank Details Stack */}
+                      <Col md={7}>
+                        <div
+                          className="d-flex flex-column gap-2 pe-1"
+                          style={{ maxHeight: '280px', overflowY: 'auto' }}
+                        >
+                          {feesData.bank_details.bank_name && (
+                            <div className="p-2 px-3 rounded-2 border bg-light d-flex align-items-center justify-content-between">
+                              <div className="d-flex align-items-center">
+                                <i className="ti ti-building-bank text-primary me-2"></i>
+                                <div>
+                                  <small className="text-uppercase text-muted fw-bold d-block">
+                                    Bank Name
+                                  </small>
+                                  <strong className="small text-dark">
+                                    {feesData.bank_details.bank_name}
+                                  </strong>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {feesData.bank_details.account_holder_name && (
+                            <div className="p-2 px-3 rounded-2 border bg-light d-flex align-items-center justify-content-between">
+                              <div className="d-flex align-items-center text-truncate me-2">
+                                <i className="ti ti-user-check text-primary me-2"></i>
+                                <div className="text-truncate">
+                                  <small className="text-uppercase text-muted fw-bold d-block">
+                                    Account Holder
+                                  </small>
+                                  <strong className="small text-dark text-truncate d-block">
+                                    {feesData.bank_details.account_holder_name}
+                                  </strong>
+                                </div>
+                              </div>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={copiedField === 'holder' ? 'success' : 'outline-primary'}
+                                className="flex-shrink-0"
+                                onClick={() =>
+                                  handleCopy(
+                                    feesData.bank_details.account_holder_name,
+                                    'Account Holder Name'
+                                  )
+                                }
+                              >
+                                {copiedField === 'holder' ? (
+                                  <>
+                                    <i className="ti ti-check me-1"></i>Copied
+                                  </>
+                                ) : (
+                                  <>
+                                    <i className="ti ti-copy me-1"></i>Copy
+                                  </>
+                                )}
+                              </Button>
+                            </div>
+                          )}
+
+                          {feesData.bank_details.account_number && (
+                            <div className="p-2 px-3 rounded-2 border border-primary border-opacity-50 bg-primary-subtle d-flex align-items-center justify-content-between">
+                              <div className="d-flex align-items-center">
+                                <i className="ti ti-credit-card text-primary me-2"></i>
+                                <div>
+                                  <small className="text-uppercase text-primary fw-bold d-block">
+                                    Account Number
+                                  </small>
+                                  <span className="font-monospace fw-bold text-dark">
+                                    {feesData.bank_details.account_number}
+                                  </span>
+                                </div>
+                              </div>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={copiedField === 'acc' ? 'success' : 'primary'}
+                                onClick={() =>
+                                  handleCopy(
+                                    feesData.bank_details.account_number,
+                                    'Account Number'
+                                  )
+                                }
+                              >
+                                {copiedField === 'acc' ? (
+                                  <>
+                                    <i className="ti ti-check me-1"></i>Copied
+                                  </>
+                                ) : (
+                                  <>
+                                    <i className="ti ti-copy me-1"></i>Copy
+                                  </>
+                                )}
+                              </Button>
+                            </div>
+                          )}
+
+                          {feesData.bank_details.ifsc_code && (
+                            <div className="p-2 px-3 rounded-2 border bg-light d-flex align-items-center justify-content-between">
+                              <div className="d-flex align-items-center">
+                                <i className="ti ti-id text-primary me-2"></i>
+                                <div>
+                                  <small className="text-uppercase text-muted fw-bold d-block">
+                                    IFSC Code
+                                  </small>
+                                  <span className="font-monospace small fw-bold text-dark">
+                                    {feesData.bank_details.ifsc_code}
+                                  </span>
+                                </div>
+                              </div>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={copiedField === 'ifsc' ? 'success' : 'outline-primary'}
+                                onClick={() =>
+                                  handleCopy(feesData.bank_details.ifsc_code, 'IFSC Code')
+                                }
+                              >
+                                {copiedField === 'ifsc' ? (
+                                  <>
+                                    <i className="ti ti-check me-1"></i>Copied
+                                  </>
+                                ) : (
+                                  <>
+                                    <i className="ti ti-copy me-1"></i>Copy
+                                  </>
+                                )}
+                              </Button>
+                            </div>
+                          )}
+
+                          {feesData.bank_details.branch_name && (
+                            <div className="p-2 px-3 rounded-2 border bg-light d-flex align-items-center">
+                              <i className="ti ti-map-pin text-primary me-2"></i>
+                              <div>
+                                <small className="text-uppercase text-muted fw-bold d-block">
+                                  Branch
+                                </small>
+                                <span className="small text-dark">
+                                  {feesData.bank_details.branch_name}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </Col>
+                    </Row>
+                  ) : (
+                    <Alert variant="warning" className="d-flex align-items-center mb-0 py-3">
+                      <i className="ti ti-alert-circle fs-3 me-3 text-warning"></i>
+                      <div>
+                        <strong className="d-block">School Bank Details Not Configured</strong>
+                        <small className="text-muted">
+                          The school administrative office has not configured official bank account
+                          or QR code details in the system yet. Please contact the school office to
+                          get payment instructions.
+                        </small>
+                      </div>
+                    </Alert>
+                  )}
+                </Card.Body>
+              </Card>
+
+              {/* STEP 2: Submit Proof of Payment & Receipt Upload */}
+              <Card className="shadow-sm mb-0">
+                <Card.Header className="bg-white py-2 px-3 d-flex align-items-center justify-content-between">
+                  <h6 className="fw-bold text-dark mb-0 d-flex align-items-center">
+                    <span
+                      className="badge bg-primary text-white rounded-circle me-2 d-inline-flex align-items-center justify-content-center"
+                      style={{ width: '22px', height: '22px' }}
+                    >
+                      2
+                    </span>
+                    Submit Proof of Payment for Verification
+                  </h6>
+                  <small className="text-danger fw-semibold">* Required for verification</small>
+                </Card.Header>
+
+                <Card.Body className="p-3">
+                  <Row className="g-3 mb-3">
+                    {/* Payment Amount */}
+                    <Col md={4}>
+                      <Form.Label className="fw-bold text-dark small mb-1">
+                        Amount Paid (₹) <span className="text-danger">*</span>
+                      </Form.Label>
+                      {isPartialPaymentAllowed(payingInvoice) ? (
+                        <>
+                          <InputGroup>
+                            <Button
+                              type="button"
+                              variant="outline-secondary"
+                              onClick={() => handleAdjustPayAmount(-1)}
+                              disabled={(parseFloat(payAmount) || 0) <= 0}
+                              title="Decrease amount by 1"
+                            >
+                              <i className="ti ti-minus"></i>
+                            </Button>
+                            <Form.Control
+                              type="text"
+                              inputMode="decimal"
+                              className="text-center fw-semibold"
+                              value={payAmount}
+                              onChange={handlePayAmountInputChange}
+                              required
+                            />
+                            <Button
+                              type="button"
+                              variant="outline-secondary"
+                              onClick={() => handleAdjustPayAmount(1)}
+                              disabled={
+                                (parseFloat(payAmount) || 0) >=
+                                parseFloat(payingInvoice.due_amount)
+                              }
+                              title="Increase amount by 1"
+                            >
+                              <i className="ti ti-plus"></i>
+                            </Button>
+                          </InputGroup>
+                          <small className="text-muted">
+                            Max: ₹{formatCurrency(payingInvoice.due_amount)}
+                          </small>
+                        </>
+                      ) : (
+                        <>
+                          <Form.Control
+                            type="text"
+                            className="text-center fw-bold bg-light"
+                            value={payAmount}
+                            readOnly
+                            disabled
+                            required
+                          />
+                          <small className="text-danger fw-semibold d-block mt-1">
+                            <i className="ti ti-lock me-1"></i>Full payment only
+                          </small>
+                        </>
+                      )}
+                    </Col>
+
+                    {/* Payment Mode (Tiny static enum -> Form.Select) */}
+                    <Col md={4}>
+                      <Form.Label className="fw-bold text-dark small mb-1">
+                        Payment Mode <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Select
+                        value={payMethod}
+                        onChange={(e) => setPayMethod(e.target.value)}
+                      >
+                        <option value="UPI / QR Code">UPI / QR Code</option>
+                        <option value="Net Banking (NEFT/RTGS/IMPS)">
+                          Net Banking (NEFT/RTGS/IMPS)
+                        </option>
+                        <option value="Direct Bank Deposit">Direct Bank Deposit</option>
+                        <option value="Debit / Credit Card">Debit / Credit Card</option>
+                      </Form.Select>
+                    </Col>
+
+                    {/* Transaction Reference / UTR */}
+                    <Col md={4}>
+                      <Form.Label className="fw-bold text-dark small mb-1">
+                        Transaction / UTR No.
+                      </Form.Label>
+                      <Form.Control
+                        type="text"
+                        placeholder="e.g. UPI Ref / UTR / Txn ID"
+                        value={referenceNo}
+                        onChange={(e) => setReferenceNo(e.target.value)}
+                      />
+                      <small className="text-muted">Helps school verify faster</small>
+                    </Col>
+                  </Row>
+
+                  {/* Payment Receipt Upload Box */}
+                  <div className="mb-3">
+                    <Form.Label className="fw-bold text-dark small mb-1">
+                      Payment Receipt Screenshot / Photo <span className="text-danger">*</span>
+                    </Form.Label>
+
+                    {receiptFile ? (
+                      <div className="p-3 rounded-3 border border-success border-2 bg-success-subtle d-flex align-items-center justify-content-between gap-2">
+                        <div className="d-flex align-items-center text-truncate me-3">
+                          {receiptPreview ? (
+                            <img
+                              src={receiptPreview}
+                              alt="Receipt Preview"
+                              className="rounded border me-3"
+                              style={{ width: '60px', height: '60px', objectFit: 'cover' }}
+                            />
+                          ) : (
+                            <div
+                              className="rounded bg-white border d-inline-flex align-items-center justify-content-center me-3 flex-shrink-0"
+                              style={{ width: '60px', height: '60px' }}
+                            >
+                              <i className="ti ti-file-type-pdf fs-3 text-danger"></i>
+                            </div>
+                          )}
+                          <div className="text-truncate">
+                            <div className="d-flex align-items-center gap-1 mb-1">
+                              <i className="ti ti-circle-check text-success"></i>
+                              <small className="fw-bold text-success">Receipt Attached</small>
+                            </div>
+                            <span className="fw-bold text-dark small text-truncate d-block">
+                              {receiptFile.name}
+                            </span>
+                            <small className="text-muted">
+                              {(receiptFile.size / 1024).toFixed(1)} KB
+                            </small>
+                          </div>
+                        </div>
+
+                        <div className="d-flex gap-2 flex-shrink-0">
                           <label
-                            className="w-100 p-4 rounded-3 border border-2 border-primary border-opacity-50 text-center d-block"
-                            style={{
-                              borderStyle: 'dashed',
-                              backgroundColor: '#f8fafc',
-                              cursor: 'pointer',
-                            }}
+                            className="btn btn-sm btn-outline-primary mb-0"
+                            style={{ cursor: 'pointer' }}
                           >
+                            <i className="ti ti-refresh me-1"></i>Change
                             <input
                               type="file"
                               hidden
                               accept="image/jpeg,image/png,image/jpg,image/webp,application/pdf"
                               onChange={handleReceiptChange}
                             />
-                            <div
-                              className="rounded-circle bg-primary bg-opacity-10 text-primary mx-auto mb-2 d-flex align-items-center justify-content-center"
-                              style={{ width: '48px', height: '48px' }}
-                            >
-                              <i className="fa-solid fa-cloud-arrow-up fs-20"></i>
-                            </div>
-                            <h6 className="fw-bold text-dark mb-1 fs-14">
-                              Click to Upload Payment Receipt
-                            </h6>
-                            <p className="text-muted fs-12 mb-2">
-                              Attach screenshot or photo of transaction confirmation from your bank or UPI app
-                            </p>
-                            <span className="badge bg-white border text-primary px-3 py-2 fs-12 fw-bold shadow-2xs">
-                              <i className="fa-solid fa-image me-1"></i> Choose from Files / Gallery
-                            </span>
-                            <div className="text-muted fs-11 mt-2">
-                              Supported formats: JPG, PNG, WEBP, PDF (Max 5MB)
-                            </div>
                           </label>
-                        )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline-danger"
+                            onClick={handleRemoveReceipt}
+                          >
+                            <i className="ti ti-trash me-1"></i>Remove
+                          </Button>
+                        </div>
                       </div>
-
-                      {/* Remarks / Notes */}
-                      <div className="mb-3">
-                        <label className="form-label fw-bold text-dark fs-12 mb-1">
-                          Remarks / Notes (Optional)
-                        </label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="e.g. Paid via GPay from father's account"
-                          value={payNotes}
-                          onChange={(e) => setPayNotes(e.target.value)}
-                        />
-                      </div>
-
-                      <div className="alert alert-info py-2 px-3 fs-12 mb-0 d-flex align-items-center">
-                        <i className="fa-solid fa-circle-info fs-16 text-info me-2"></i>
-                        <span>
-                          After submitting, the school accounts office will verify your payment receipt. The invoice status will show <strong>Pending Verification</strong> until approved.
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Modal Footer */}
-                <div className="modal-footer bg-light py-3 px-4 flex-shrink-0">
-                  <button
-                    type="button"
-                    className="btn btn-secondary px-3"
-                    onClick={() => {
-                      handleRemoveReceipt();
-                      setShowPayModal(false);
-                    }}
-                    disabled={submittingPayment}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary fw-bold px-4 shadow-sm"
-                    disabled={submittingPayment || !receiptFile}
-                  >
-                    {submittingPayment ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-2"></span>
-                        Uploading &amp; Submitting...
-                      </>
                     ) : (
-                      <>
-                        <i className="fa-solid fa-circle-check me-2"></i>Submit Payment for Verification
-                      </>
+                      <label
+                        className="w-100 p-4 rounded-3 border border-2 border-primary border-opacity-50 text-center d-block bg-light"
+                        style={{
+                          borderStyle: 'dashed',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <input
+                          type="file"
+                          hidden
+                          accept="image/jpeg,image/png,image/jpg,image/webp,application/pdf"
+                          onChange={handleReceiptChange}
+                        />
+                        <div
+                          className="rounded-circle bg-primary-subtle text-primary-emphasis mx-auto mb-2 d-inline-flex align-items-center justify-content-center"
+                          style={{ width: '48px', height: '48px' }}
+                        >
+                          <i className="ti ti-cloud-upload fs-4"></i>
+                        </div>
+                        <h6 className="fw-bold text-dark mb-1">
+                          Click to Upload Payment Receipt
+                        </h6>
+                        <p className="text-muted small mb-2">
+                          Attach screenshot or photo of transaction confirmation from your bank or
+                          UPI app
+                        </p>
+                        <Badge bg="light" text="primary" className="border px-3 py-2 fw-bold">
+                          <i className="ti ti-photo me-1"></i> Choose from Files / Gallery
+                        </Badge>
+                        <div className="text-muted small mt-2">
+                          Supported formats: JPG, PNG, WEBP, PDF (Max 5MB)
+                        </div>
+                      </label>
                     )}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+                  </div>
+
+                  {/* Remarks / Notes */}
+                  <Form.Group className="mb-3" controlId="parentPayNotes">
+                    <Form.Label className="fw-bold text-dark small mb-1">
+                      Remarks / Notes (Optional)
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      placeholder="e.g. Paid via GPay from father's account"
+                      value={payNotes}
+                      onChange={(e) => setPayNotes(e.target.value)}
+                    />
+                  </Form.Group>
+
+                  <Alert variant="info" className="py-2 px-3 small mb-0 d-flex align-items-center">
+                    <i className="ti ti-info-circle fs-5 text-info me-2"></i>
+                    <span>
+                      After submitting, the school accounts office will verify your payment receipt.
+                      The invoice status will show <strong>Pending Verification</strong> until
+                      approved.
+                    </span>
+                  </Alert>
+                </Card.Body>
+              </Card>
+            </Form>
+          )}
+        </Modal.Body>
+
+        <Modal.Footer className="bg-light">
+          <Button
+            type="button"
+            variant="secondary"
+            className="px-3"
+            onClick={handleClosePayModal}
+            disabled={submittingPayment}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="parent-fee-pay-form"
+            variant="primary"
+            className="fw-bold px-4"
+            disabled={submittingPayment || !receiptFile}
+          >
+            {submittingPayment ? (
+              <>
+                <Spinner animation="border" size="sm" className="me-2" />
+                Uploading &amp; Submitting...
+              </>
+            ) : (
+              <>
+                <i className="ti ti-circle-check me-2"></i>Submit Payment for Verification
+              </>
+            )}
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       {/* QR ZOOM MODAL */}
-      {qrZoom && feesData.bank_details?.qr_code && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.85)', zIndex: 1060 }}
-          onClick={() => setQrZoom(false)}
-        >
-          <div
-            className="modal-dialog modal-dialog-centered"
-            style={{ maxWidth: '420px' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-content border-0 shadow-lg rounded-3 overflow-hidden text-center p-4">
-              <div className="d-flex justify-content-between align-items-center mb-3">
-                <h6 className="fw-bold mb-0 text-dark">
-                  <i className="fa-solid fa-qrcode text-primary me-2"></i>School Payment QR Code
-                </h6>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setQrZoom(false)}
-                ></button>
-              </div>
-              <div className="p-2 border rounded bg-white shadow-sm mb-3">
-                <img
-                  src={resolveImageUrl(feesData.bank_details.qr_code)}
-                  alt="School Payment QR Code"
-                  className="img-fluid rounded"
-                  style={{ maxHeight: '320px', objectFit: 'contain' }}
-                />
-              </div>
-              {feesData.bank_details.upi_id && (
-                <div className="d-flex align-items-center justify-content-between p-2 bg-light rounded border mb-2">
-                  <span className="fs-12 text-muted font-monospace text-truncate me-2">
-                    UPI: <strong>{feesData.bank_details.upi_id}</strong>
-                  </span>
-                  <button
-                    type="button"
-                    className={`btn btn-sm py-0 px-2 fs-11 ${
-                      copiedField === 'zoom_upi' ? 'btn-success text-white' : 'btn-outline-primary'
-                    }`}
-                    onClick={() => handleCopy(feesData.bank_details.upi_id, 'zoom_upi')}
-                  >
-                    {copiedField === 'zoom_upi' ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
-              )}
-              <p className="fs-12 text-muted mb-0">
-                Scan with Google Pay, PhonePe, Paytm, BHIM or any banking UPI app
-              </p>
+      <Modal
+        show={qrZoom && Boolean(feesData.bank_details?.qr_code)}
+        onHide={() => setQrZoom(false)}
+        centered
+        style={{ zIndex: 1065 }}
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h6" className="fw-bold mb-0 text-dark">
+            <i className="ti ti-qrcode text-primary me-2"></i>School Payment QR Code
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="text-center p-4">
+          {feesData.bank_details?.qr_code && (
+            <div className="p-2 border rounded bg-white shadow-sm mb-3">
+              <img
+                src={resolveImageUrl(feesData.bank_details.qr_code)}
+                alt="School Payment QR Code"
+                className="img-fluid rounded"
+                style={{ maxHeight: '320px', objectFit: 'contain' }}
+              />
             </div>
-          </div>
-        </div>
-      )}
+          )}
+          {feesData.bank_details?.upi_id && (
+            <div className="d-flex align-items-center justify-content-between p-2 bg-light rounded border mb-2">
+              <span className="small text-muted font-monospace text-truncate me-2">
+                UPI: <strong>{feesData.bank_details.upi_id}</strong>
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant={copiedField === 'zoom_upi' ? 'success' : 'outline-primary'}
+                onClick={() => handleCopy(feesData.bank_details.upi_id, 'zoom_upi')}
+              >
+                {copiedField === 'zoom_upi' ? 'Copied' : 'Copy'}
+              </Button>
+            </div>
+          )}
+          <p className="small text-muted mb-0">
+            Scan with Google Pay, PhonePe, Paytm, BHIM or any banking UPI app
+          </p>
+        </Modal.Body>
+      </Modal>
 
       {/* MODAL 3: Receipt Modal */}
-      {showReceiptModal && selectedReceipt && (
-        <div className="modal fade show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1050 }}>
-          <div className="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-dialog-fixed">
-            <div className="modal-content modal-content-fixed border-0 shadow">
-              <div className="modal-header bg-light py-3 flex-shrink-0">
-                <h5 className="modal-title fw-bold text-dark">
-                  <i className="fa-solid fa-receipt me-2 text-primary"></i>Fee Payment Receipt
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setShowReceiptModal(false)}
-                ></button>
+      <Modal
+        show={showReceiptModal && Boolean(selectedReceipt)}
+        onHide={() => setShowReceiptModal(false)}
+        centered
+        size="lg"
+        scrollable
+      >
+        <Modal.Header closeButton className="bg-light">
+          <Modal.Title as="h5" className="fw-bold text-dark">
+            <i className="ti ti-receipt me-2 text-primary"></i>Fee Payment Receipt
+          </Modal.Title>
+        </Modal.Header>
+
+        <Modal.Body className="p-4">
+          {selectedReceipt && (
+            <div className="border rounded-3 p-4 bg-white shadow-sm">
+              <div className="text-center border-bottom pb-3 mb-3">
+                <h4 className="fw-bold text-dark mb-1">
+                  {parent?.school_name || parent?.schoolName || ''}
+                </h4>
+                {String(selectedReceipt.status || '').toLowerCase() === 'rejected' ? (
+                  <Badge
+                    pill
+                    bg="danger-subtle"
+                    text="danger-emphasis"
+                    className="border border-danger-subtle fw-bold px-3 py-2"
+                  >
+                    PAYMENT REJECTED
+                  </Badge>
+                ) : String(selectedReceipt.status || '').toLowerCase().includes('pending') ||
+                  String(selectedReceipt.status || '').toLowerCase().includes('verification') ? (
+                  <Badge
+                    pill
+                    bg="warning-subtle"
+                    text="warning-emphasis"
+                    className="border border-warning-subtle fw-bold px-3 py-2"
+                  >
+                    PENDING VERIFICATION
+                  </Badge>
+                ) : (
+                  <Badge
+                    pill
+                    bg="success-subtle"
+                    text="success-emphasis"
+                    className="border border-success-subtle fw-bold px-3 py-2"
+                  >
+                    PAYMENT SUCCESSFUL
+                  </Badge>
+                )}
               </div>
-              <div className="modal-body modal-body-scrollable custom-scrollbar p-4">
-                <div className="border rounded-3 p-4 bg-white shadow-sm mb-3">
-                  <div className="text-center border-bottom pb-3 mb-3">
-                    <h4 className="fw-bold text-dark mb-1">
-                      {parent?.school_name || parent?.schoolName || ''}
-                    </h4>
-                    {String(selectedReceipt.status || '').toLowerCase() === 'rejected' ? (
-                      <span className="badge bg-danger bg-opacity-10 text-danger border border-danger fw-bold px-3 py-1 rounded-pill">
-                        PAYMENT REJECTED
-                      </span>
-                    ) : String(selectedReceipt.status || '').toLowerCase().includes('pending') ||
-                      String(selectedReceipt.status || '').toLowerCase().includes('verification') ? (
-                      <span className="badge bg-warning bg-opacity-25 text-warning-emphasis border border-warning fw-bold px-3 py-1 rounded-pill">
-                        PENDING VERIFICATION
-                      </span>
-                    ) : (
-                      <span className="badge bg-success bg-opacity-10 text-success fw-bold px-3 py-1 rounded-pill">
-                        PAYMENT SUCCESSFUL
-                      </span>
-                    )}
-                  </div>
 
-                  {String(selectedReceipt.status || '').toLowerCase() === 'rejected' &&
-                    (selectedReceipt.rejection_reason || selectedReceipt.notes) && (
-                      <div className="alert alert-danger py-2 px-3 mb-3 fs-13">
-                        <strong>Rejection Reason: </strong>
-                        {selectedReceipt.rejection_reason || selectedReceipt.notes}
-                      </div>
-                    )}
+              {String(selectedReceipt.status || '').toLowerCase() === 'rejected' &&
+                (selectedReceipt.rejection_reason || selectedReceipt.notes) && (
+                  <Alert variant="danger" className="py-2 px-3 mb-3 small">
+                    <strong>Rejection Reason: </strong>
+                    {selectedReceipt.rejection_reason || selectedReceipt.notes}
+                  </Alert>
+                )}
 
-                  <div className="row g-3 mb-3">
-                    <div className="col-sm-6">
-                      <span className="text-muted fs-12 d-block">Receipt Number</span>
-                      <strong className="text-primary font-monospace fs-14">
-                        {selectedReceipt.receipt_no || `REC-${selectedReceipt.id}`}
-                      </strong>
-                    </div>
-                    <div className="col-sm-6 text-sm-end">
-                      <span className="text-muted fs-12 d-block">Payment Date</span>
-                      <strong className="text-dark fs-14">
-                        {formatDate(selectedReceipt.payment_date || selectedReceipt.created_at)}
-                      </strong>
-                    </div>
-                    <div className="col-sm-6">
-                      <span className="text-muted fs-12 d-block">Student Name</span>
-                      <strong className="text-dark fs-14">{fullName}</strong>
-                    </div>
-                    <div className="col-sm-6 text-sm-end">
-                      <span className="text-muted fs-12 d-block">Class / Section</span>
-                      <strong className="text-dark fs-14">
-                        {className} ({sectionName || 'A'})
-                      </strong>
-                    </div>
-                    <div className="col-sm-6">
-                      <span className="text-muted fs-12 d-block">Fee Description</span>
-                      <strong className="text-dark fs-14">
-                        {selectedReceipt.fee_title || selectedReceipt.invoice_title || 'Fee Payment'}
-                      </strong>
-                    </div>
-                    <div className="col-sm-6 text-sm-end">
-                      <span className="text-muted fs-12 d-block">Payment Mode</span>
-                      <strong className="text-dark fs-14">
-                        {selectedReceipt.payment_mode_name || selectedReceipt.payment_method || 'Online'}
-                      </strong>
-                    </div>
-                  </div>
+              <Row className="g-3 mb-3">
+                <Col sm={6}>
+                  <small className="text-muted d-block">Receipt Number</small>
+                  <strong className="text-primary font-monospace">
+                    {selectedReceipt.receipt_no || `REC-${selectedReceipt.id}`}
+                  </strong>
+                </Col>
+                <Col sm={6} className="text-sm-end">
+                  <small className="text-muted d-block">Payment Date</small>
+                  <strong className="text-dark">
+                    {formatDate(selectedReceipt.payment_date || selectedReceipt.created_at)}
+                  </strong>
+                </Col>
+                <Col sm={6}>
+                  <small className="text-muted d-block">Student Name</small>
+                  <strong className="text-dark">{fullName}</strong>
+                </Col>
+                <Col sm={6} className="text-sm-end">
+                  <small className="text-muted d-block">Class / Section</small>
+                  <strong className="text-dark">
+                    {className} ({sectionName || 'A'})
+                  </strong>
+                </Col>
+                <Col sm={6}>
+                  <small className="text-muted d-block">Fee Description</small>
+                  <strong className="text-dark">
+                    {selectedReceipt.fee_title || selectedReceipt.invoice_title || 'Fee Payment'}
+                  </strong>
+                </Col>
+                <Col sm={6} className="text-sm-end">
+                  <small className="text-muted d-block">Payment Mode</small>
+                  <strong className="text-dark">
+                    {selectedReceipt.payment_mode_name || selectedReceipt.payment_method || 'Online'}
+                  </strong>
+                </Col>
+              </Row>
 
-                  {selectedReceipt.items && selectedReceipt.items.length > 0 && (
-                    <div className="table-responsive border rounded-2 mb-3">
-                      <table className="table table-sm table-bordered mb-0">
-                        <thead className="bg-light">
-                          <tr>
-                            <th>Fee Component</th>
-                            <th className="text-end">Amount</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {selectedReceipt.items.map((it) => (
-                            <tr key={it.id}>
-                              <td>{it.component_name}</td>
-                              <td className="text-end">₹{formatCurrency(it.amount)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-
-                  <div className="bg-light p-3 rounded-2 d-flex justify-content-between align-items-center">
-                    <span className="fs-15 fw-bold text-dark">Amount Paid:</span>
-                    <span className="fs-22 fw-bold text-success">
-                      ₹{formatCurrency(selectedReceipt.amount || selectedReceipt.amount_paid)}
-                    </span>
-                  </div>
+              {selectedReceipt.items && selectedReceipt.items.length > 0 && (
+                <div className="mb-3">
+                  <Table striped bordered hover responsive size="sm" className="align-middle mb-0">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Fee Component</th>
+                        <th className="text-end">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedReceipt.items.map((it) => (
+                        <tr key={it.id}>
+                          <td>{it.component_name}</td>
+                          <td className="text-end">₹{formatCurrency(it.amount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
                 </div>
-              </div>
-              <div className="modal-footer flex-shrink-0">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setShowReceiptModal(false)}
-                >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary fw-semibold"
-                  onClick={() => handleOpenReceiptInTab(selectedReceipt)}
-                >
-                  <i className="fa-solid fa-up-right-from-square me-1"></i> View PDF
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline-primary fw-semibold"
-                  onClick={() => handlePrintReceipt(selectedReceipt)}
-                >
-                  <i className="fa-solid fa-print me-1"></i> Print Receipt
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary fw-bold"
-                  onClick={() => handleDownloadReceiptPdf(selectedReceipt)}
-                >
-                  <i className="fa-solid fa-download me-1"></i> Download PDF
-                </button>
+              )}
+
+              <div className="bg-light p-3 rounded-2 d-flex justify-content-between align-items-center">
+                <span className="fw-bold text-dark">Amount Paid:</span>
+                <span className="fs-4 fw-bold text-success">
+                  ₹{formatCurrency(selectedReceipt.amount || selectedReceipt.amount_paid)}
+                </span>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          )}
+        </Modal.Body>
+
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setShowReceiptModal(false)}
+          >
+            Close
+          </Button>
+          <Button
+            type="button"
+            variant="outline-secondary"
+            className="fw-semibold"
+            onClick={() => handleOpenReceiptInTab(selectedReceipt)}
+          >
+            <i className="ti ti-external-link me-1"></i> View PDF
+          </Button>
+          <Button
+            type="button"
+            variant="outline-primary"
+            className="fw-semibold"
+            onClick={() => handlePrintReceipt(selectedReceipt)}
+          >
+            <i className="ti ti-printer me-1"></i> Print Receipt
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            className="fw-bold"
+            onClick={() => handleDownloadReceiptPdf(selectedReceipt)}
+          >
+            <i className="ti ti-download me-1"></i> Download PDF
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

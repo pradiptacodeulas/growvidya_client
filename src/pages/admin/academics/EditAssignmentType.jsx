@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import {
   fetchAssignmentTypeByIdApi,
@@ -65,20 +66,20 @@ const EditAssignmentType = () => {
     return (
       <div className="content">
         <div className="d-flex justify-content-center align-items-center py-5">
-          <div className="spinner-border text-primary" role="status">
+          <Spinner animation="border" variant="primary" role="status">
             <span className="visually-hidden">Loading...</span>
-          </div>
+          </Spinner>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
         <div className="my-auto mb-2">
-          <h3 className="mb-1">Edit Assignment Types</h3>
+          <h3 className="mb-1 fw-bold">Edit Assignment Types</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -96,84 +97,72 @@ const EditAssignmentType = () => {
       </div>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
-          <form onSubmit={handleSubmit}>
-            <div className="card shadow-sm border-0">
-              <div className="card-header bg-light">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark mb-0 fw-bold">Assignment Types</h4>
-                </div>
-              </div>
-              <div className="card-body pb-1">
-                <div className="row row-cols-md-6">
-                  <div className="col-md-6">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">
-                        Type <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        name="type_name"
-                        id="type_name"
-                        value={typeName}
-                        onChange={(e) => setTypeName(e.target.value)}
-                        placeholder="e.g. Homework, Classwork"
-                        required
-                      />
-                    </div>
-                  </div>
+      <Form onSubmit={handleSubmit}>
+        <Card className="shadow-sm">
+          <Card.Header className="bg-white">
+            <Card.Title as="h5" className="mb-0 fw-bold">
+              Assignment Types
+            </Card.Title>
+          </Card.Header>
+          <Card.Body>
+            <Row className="g-3">
+              <Col md={6}>
+                <Form.Group controlId="type_name">
+                  <Form.Label className="fw-semibold">
+                    Type <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    name="type_name"
+                    value={typeName}
+                    onChange={(e) => setTypeName(e.target.value)}
+                    placeholder="e.g. Homework, Classwork"
+                    required
+                  />
+                </Form.Group>
+              </Col>
 
-                  <div className="col-md-6">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">
-                        Status <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        name="status"
-                        id="status"
-                        value={status}
-                        onChange={(e) => setStatus(e.target.value)}
-                        required
-                      >
-                        <option value="1">Active</option>
-                        <option value="2">Inactive</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <Col md={6}>
+                <Form.Group controlId="status">
+                  <Form.Label className="fw-semibold">
+                    Status <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    name="status"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                    required
+                  >
+                    <option value="1">Active</option>
+                    <option value="2">Inactive</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+            </Row>
+          </Card.Body>
 
-              <div className="text-end mb-3 pe-3">
-                <button
-                  type="button"
-                  onClick={() => navigate('/admin/academics/assignment-types')}
-                  className="btn btn-light me-3"
-                  disabled={submitting}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={submitting}
-                >
-                  {submitting ? (
-                    <>
-                      <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                      Updating...
-                    </>
-                  ) : (
-                    'Submit'
-                  )}
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+          <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => navigate('/admin/academics/assignment-types')}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={submitting}>
+              {submitting ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-1" />
+                  Updating...
+                </>
+              ) : (
+                'Submit'
+              )}
+            </Button>
+          </Card.Footer>
+        </Card>
+      </Form>
     </div>
   );
 };

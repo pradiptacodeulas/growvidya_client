@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
+import { Badge, Breadcrumb, Button, Card, Col, Modal, Row, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import { fetchEventByIdApi, deleteEventApi } from '../../../api/adminAnnouncement.api';
 import { fetchTeacherEventByIdApi } from '../../../api/teacherAnnouncement.api';
@@ -54,17 +55,23 @@ const formatDisplayDate = (dateObj) => {
 const TIMELINE_BADGE_MAP = {
   ongoing: {
     label: 'Ongoing',
-    className: 'badge-soft-success',
+    bg: 'success-subtle',
+    text: 'success',
+    borderClass: 'border border-success-subtle',
     dotIcon: 'ti-circle-check',
   },
   upcoming: {
     label: 'Upcoming',
-    className: 'badge-soft-info',
+    bg: 'info-subtle',
+    text: 'info-emphasis',
+    borderClass: 'border border-info-subtle',
     dotIcon: 'ti-clock-hour-4',
   },
   completed: {
     label: 'Completed',
-    className: 'badge-soft-secondary',
+    bg: 'secondary-subtle',
+    text: 'secondary',
+    borderClass: 'border border-secondary-subtle',
     dotIcon: 'ti-check',
   },
 };
@@ -127,12 +134,12 @@ const ViewEvent = () => {
   if (loading) {
     return (
       <div className="content">
-        <div className="card border-0 shadow-sm">
-          <div className="card-body py-5 text-center">
-            <div className="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+        <Card className="border-0 shadow-sm">
+          <Card.Body className="py-5 text-center">
+            <Spinner animation="border" size="sm" variant="primary" className="me-2" />
             <span className="text-muted">Loading event details...</span>
-          </div>
-        </div>
+          </Card.Body>
+        </Card>
       </div>
     );
   }
@@ -141,18 +148,24 @@ const ViewEvent = () => {
     return (
       <div className="content">
         <div className="mb-3">
-          <Link to={listPath} className="btn btn-light border d-inline-flex align-items-center">
-            <i className="ti ti-arrow-left me-1.5"></i>Back to Events
-          </Link>
+          <Button
+            as={Link}
+            to={listPath}
+            variant="outline-secondary"
+            size="sm"
+            className="d-inline-flex align-items-center"
+          >
+            <i className="ti ti-arrow-left me-1"></i>Back to Events
+          </Button>
         </div>
-        <div className="card border-0 shadow-sm">
-          <div className="card-body py-5">
+        <Card className="border-0 shadow-sm">
+          <Card.Body className="py-5">
             <NoData
               title="Event Not Found"
               message="The requested event could not be found or may have been removed."
             />
-          </div>
-        </div>
+          </Card.Body>
+        </Card>
       </div>
     );
   }
@@ -191,89 +204,108 @@ const ViewEvent = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
+      <Row className="align-items-center justify-content-between mb-4 g-2">
+        <Col xs="auto">
           <div className="d-flex align-items-center gap-2 mb-1">
-            <Link
+            <Button
+              as={Link}
               to={listPath}
-              className="btn btn-sm btn-white border rounded-circle d-inline-flex align-items-center justify-content-center shadow-2xs"
+              variant="outline-secondary"
+              size="sm"
+              className="rounded-circle d-inline-flex align-items-center justify-content-center p-0"
               style={{ width: '32px', height: '32px' }}
               title="Back to Events"
+              aria-label="Back to Events"
             >
-              <i className="ti ti-arrow-left fs-16 text-dark"></i>
-            </Link>
-            <h3 className="page-title mb-0">Event Details</h3>
+              <i className="ti ti-arrow-left fs-6"></i>
+            </Button>
+            <h3 className="mb-0 fw-bold">Event Details</h3>
           </div>
-          <nav>
-            <ol className="breadcrumb mb-0 ms-1">
-              <li className="breadcrumb-item">
-                <Link to={`${basePath}/dashboard`}>Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to={listPath}>Events</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                View Event
-              </li>
-            </ol>
-          </nav>
-        </div>
+          <Breadcrumb className="mb-0 ms-1">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: `${basePath}/dashboard` }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: listPath }}>
+              Events
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>View Event</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
 
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <Link to={listPath} className="btn btn-light border d-inline-flex align-items-center">
-            <i className="ti ti-arrow-left me-1.5"></i>Back to List
-          </Link>
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+          <Button
+            as={Link}
+            to={listPath}
+            variant="outline-secondary"
+            size="sm"
+            className="d-inline-flex align-items-center"
+          >
+            <i className="ti ti-arrow-left me-1"></i>Back to List
+          </Button>
 
           {!isTeacher && (
             <>
-              <Link
+              <Button
+                as={Link}
                 to={`/admin/announcement/event/edit/${encodeParam(event.id)}`}
-                className="btn btn-primary d-inline-flex align-items-center"
+                variant="primary"
+                size="sm"
+                className="d-inline-flex align-items-center"
               >
-                <i className="ti ti-edit-circle me-1.5"></i>Edit Event
-              </Link>
-              <button
+                <i className="ti ti-edit-circle me-1"></i>Edit Event
+              </Button>
+              <Button
                 type="button"
-                className="btn btn-outline-danger d-inline-flex align-items-center"
+                variant="outline-danger"
+                size="sm"
+                className="d-inline-flex align-items-center"
                 onClick={() => setDeleteModalOpen(true)}
               >
-                <i className="ti ti-trash-x me-1.5"></i>Delete
-              </button>
+                <i className="ti ti-trash-x me-1"></i>Delete
+              </Button>
             </>
           )}
-        </div>
-      </div>
+        </Col>
+      </Row>
 
       {/* Main Content Layout */}
-      <div className="row g-4">
+      <Row className="g-4">
         {/* Left Column: Event Title & Full Details */}
-        <div className="col-12 col-xl-8 col-lg-7">
-          <div className="card border-0 shadow-sm rounded-4 h-100 mb-0">
-            <div className="card-header bg-white border-bottom p-4">
+        <Col xs={12} xl={8} lg={7}>
+          <Card className="border-0 shadow-sm rounded-4 h-100 mb-0">
+            <Card.Header className="bg-white border-bottom p-4">
               <div className="d-flex align-items-start justify-content-between gap-3 flex-wrap">
                 <div className="d-flex align-items-start gap-3">
                   <span
                     className="rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center flex-shrink-0"
                     style={{ width: '48px', height: '48px' }}
                   >
-                    <i className="ti ti-calendar-event fs-24"></i>
+                    <i className="ti ti-calendar-event fs-4"></i>
                   </span>
                   <div>
                     <div className="d-flex align-items-center flex-wrap gap-2 mb-1">
-                      <span className={timelineMeta.className}>
-                        <i className={`ti ${timelineMeta.dotIcon} fs-12 me-1`}></i>
+                      <Badge
+                        bg={timelineMeta.bg}
+                        text={timelineMeta.text}
+                        className={`${timelineMeta.borderClass} d-inline-flex align-items-center gap-1`}
+                      >
+                        <i className={`ti ${timelineMeta.dotIcon}`}></i>
                         <span>{timelineMeta.label}</span>
-                      </span>
+                      </Badge>
                       {isInactive && (
-                        <span className="badge-soft-warning">
-                          <i className="ti ti-circle-filled fs-8 me-1"></i>
+                        <Badge
+                          bg="warning-subtle"
+                          text="warning-emphasis"
+                          className="border border-warning-subtle d-inline-flex align-items-center gap-1"
+                        >
+                          <i className="ti ti-circle-filled" style={{ fontSize: '0.5rem' }}></i>
                           <span>Inactive</span>
-                        </span>
+                        </Badge>
                       )}
-                      <span className="badge bg-light text-dark border fs-11 fw-semibold">
+                      <Badge bg="light" text="dark" className="border fw-semibold">
                         <i className="ti ti-clock me-1 text-primary"></i>
                         {durationDays} {durationDays === 1 ? 'Day' : 'Days'}
-                      </span>
+                      </Badge>
                     </div>
                     <h4 className="fw-bold text-dark mb-0 mt-1" style={{ lineHeight: 1.35 }}>
                       {event.title}
@@ -281,10 +313,13 @@ const ViewEvent = () => {
                   </div>
                 </div>
               </div>
-            </div>
+            </Card.Header>
 
-            <div className="card-body p-4">
-              <h6 className="text-uppercase text-muted fs-11 fw-bold tracking-wider mb-3">
+            <Card.Body className="p-4">
+              <h6
+                className="text-uppercase text-muted small fw-bold mb-3"
+                style={{ letterSpacing: '0.05em' }}
+              >
                 Event Description &amp; Details
               </h6>
               <div
@@ -296,114 +331,102 @@ const ViewEvent = () => {
                     '<p class="text-muted mb-0">No additional event details provided.</p>',
                 }}
               />
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
         {/* Right Column: Schedule & Metadata */}
-        <div className="col-12 col-xl-4 col-lg-5">
-          <div className="card border-0 shadow-sm rounded-4 mb-4">
-            <div className="card-header bg-white border-bottom py-3 px-4">
+        <Col xs={12} xl={4} lg={5}>
+          <Card className="border-0 shadow-sm rounded-4 mb-4">
+            <Card.Header className="bg-white border-bottom py-3 px-4">
               <h6 className="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
-                <i className="ti ti-calendar-stats text-primary fs-18"></i>
+                <i className="ti ti-calendar-stats text-primary fs-5"></i>
                 <span>Event Schedule</span>
               </h6>
-            </div>
-            <div className="card-body p-4">
-              <div className="row g-3 mb-3">
-                <div className="col-6">
+            </Card.Header>
+            <Card.Body className="p-4">
+              <Row className="g-3 mb-3">
+                <Col xs={6}>
                   <div className="p-3 rounded-3 bg-light border">
-                    <span className="text-muted fs-12 d-block mb-1">From Date</span>
-                    <strong className="text-dark fs-14 d-inline-flex align-items-center">
-                      <i className="ti ti-calendar-event me-1.5 text-primary"></i>
+                    <small className="text-muted d-block mb-1">From Date</small>
+                    <strong className="text-dark small d-inline-flex align-items-center">
+                      <i className="ti ti-calendar-event me-1 text-primary"></i>
                       {fromDisplay}
                     </strong>
                   </div>
-                </div>
-                <div className="col-6">
+                </Col>
+                <Col xs={6}>
                   <div className="p-3 rounded-3 bg-light border">
-                    <span className="text-muted fs-12 d-block mb-1">To Date</span>
-                    <strong className="text-dark fs-14 d-inline-flex align-items-center">
-                      <i className="ti ti-calendar-check me-1.5 text-secondary"></i>
+                    <small className="text-muted d-block mb-1">To Date</small>
+                    <strong className="text-dark small d-inline-flex align-items-center">
+                      <i className="ti ti-calendar-check me-1 text-secondary"></i>
                       {toDisplay}
                     </strong>
                   </div>
-                </div>
-              </div>
+                </Col>
+              </Row>
 
               <div className="d-flex align-items-center justify-content-between py-2 border-bottom">
-                <span className="text-muted fs-13">Duration</span>
-                <span className="fw-semibold text-dark fs-13">
+                <span className="text-muted small">Duration</span>
+                <span className="fw-semibold text-dark small">
                   {durationDays} {durationDays === 1 ? 'Day' : 'Days'}
                 </span>
               </div>
               <div className="d-flex align-items-center justify-content-between py-2 border-bottom">
-                <span className="text-muted fs-13">Timeline Status</span>
-                <span className={timelineMeta.className}>
-                  <i className={`ti ${timelineMeta.dotIcon} fs-12 me-1`}></i>
+                <span className="text-muted small">Timeline Status</span>
+                <Badge
+                  bg={timelineMeta.bg}
+                  text={timelineMeta.text}
+                  className={`${timelineMeta.borderClass} d-inline-flex align-items-center gap-1`}
+                >
+                  <i className={`ti ${timelineMeta.dotIcon}`}></i>
                   <span>{timelineMeta.label}</span>
-                </span>
+                </Badge>
               </div>
               <div className="d-flex align-items-center justify-content-between py-2 border-bottom">
-                <span className="text-muted fs-13">Visibility Status</span>
-                <span className="fw-semibold text-dark fs-13">
+                <span className="text-muted small">Visibility Status</span>
+                <span className="fw-semibold text-dark small">
                   {isInactive ? 'Inactive (Hidden)' : 'Active (Published)'}
                 </span>
               </div>
               <div className="d-flex align-items-center justify-content-between pt-2">
-                <span className="text-muted fs-13">Campus</span>
-                <span className="fw-semibold text-dark fs-13">
+                <span className="text-muted small">Campus</span>
+                <span className="fw-semibold text-dark small">
                   {event.branch_name || 'All Campuses'}
                 </span>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
       {/* Confirm Deletion Modal */}
-      {deleteModalOpen && (
-        <div
-          className="modal fade show"
-          style={{ display: 'block', backgroundColor: 'rgba(15, 23, 42, 0.55)', zIndex: 1060 }}
-          tabIndex="-1"
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content shadow-lg border-0 rounded-4">
-              <div className="modal-body text-center p-4">
-                <span
-                  className="delete-icon d-inline-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded-circle mb-3"
-                  style={{ width: '60px', height: '60px', fontSize: '28px' }}
-                >
-                  <i className="ti ti-trash-x"></i>
-                </span>
-                <h4 className="fw-bold mb-2">Confirm Deletion</h4>
-                <p className="text-muted mb-4 fs-14">
-                  Are you sure you want to delete event <strong>&ldquo;{event.title}&rdquo;</strong>? This action cannot be undone.
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light border px-4"
-                    onClick={() => setDeleteModalOpen(false)}
-                    disabled={deleting}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger px-4"
-                    onClick={handleDeleteConfirm}
-                    disabled={deleting}
-                  >
-                    {deleting ? 'Deleting...' : 'Yes, Delete'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        show={deleteModalOpen}
+        onHide={() => !deleting && setDeleteModalOpen(false)}
+        centered
+      >
+        <Modal.Header closeButton={!deleting}>
+          <Modal.Title as="h5">Confirm Deletion</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          Are you sure you want to delete event <strong>&ldquo;{event.title}&rdquo;</strong>? This
+          action cannot be undone.
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="outline-secondary"
+            onClick={() => setDeleteModalOpen(false)}
+            disabled={deleting}
+          >
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={handleDeleteConfirm} disabled={deleting}>
+            {deleting && <Spinner animation="border" size="sm" className="me-2" />}
+            {deleting ? 'Deleting...' : 'Yes, Delete'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

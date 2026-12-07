@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Badge, Button, Card, Col, Row, Spinner, Table } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import { fetchParentChildInventoryKitsApi } from '../../api/parentInventory.api';
+import TablePaginationFooter from '../../components/common/TablePaginationFooter';
 
 const ParentInventory = () => {
   const { activeChild } = useSelector((state) => state.parentAuth || {});
@@ -15,6 +16,8 @@ const ParentInventory = () => {
     noDues: null,
   });
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
 
   const loadData = useCallback(
     async ({ silent = false } = {}) => {
@@ -27,6 +30,7 @@ const ParentInventory = () => {
             applicableKits: Array.isArray(res.data.applicableKits) ? res.data.applicableKits : [],
             noDues: res.data.noDues || null,
           });
+          setPage(1);
         }
       } catch (err) {
         if (!silent) {
@@ -52,19 +56,27 @@ const ParentInventory = () => {
   const unreturnedCount = Number(data.noDues?.unreturnedAssetsCount || 0);
   const unpaidInvoicesCount = Number(data.noDues?.unpaidInventoryInvoicesCount || 0);
 
+  const totalIssues = data.issues.length;
+  const totalPages = Math.max(1, Math.ceil(totalIssues / limit));
+  const safePage = Math.min(page, totalPages);
+  const paginatedIssues = useMemo(
+    () => data.issues.slice((safePage - 1) * limit, safePage * limit),
+    [data.issues, safePage, limit]
+  );
+
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
-        <div>
-          <h3 className="page-title mb-1 fw-bold">
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col md>
+          <h3 className="mb-1 fw-bold">
             Academic Kits, Issued Items &amp; No-Dues Status
           </h3>
           <p className="text-muted small mb-0">
             View distributed textbooks, uniform kits, library/lab assets, and linked fee invoices for your child.
           </p>
-        </div>
-        <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
+        </Col>
+        <Col md="auto" className="d-flex align-items-center gap-2 flex-wrap">
           {data.noDues && (
             <Badge
               bg={data.noDues.isCleared ? 'success-subtle' : 'danger-subtle'}
@@ -91,108 +103,118 @@ const ParentInventory = () => {
             )}
             Refresh
           </Button>
-        </div>
-      </div>
+        </Col>
+      </Row>
 
       <Row className="g-3">
         <Col lg={8}>
-          <Card className="border-0 shadow-sm mb-0 h-100">
-            <Card.Header className="bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-              <h5 className="card-title mb-0 fw-bold">Issued Kits &amp; Store Items</h5>
+          <Card className="shadow-sm mb-0 h-100">
+            <Card.Header className="bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Issued Kits &amp; Store Items
+              </Card.Title>
               <Link to="/parent/fees" className="btn btn-sm btn-outline-primary">
                 Go to Fee Invoices <i className="ti ti-arrow-right ms-1"></i>
               </Link>
             </Card.Header>
             <Card.Body className="p-0">
-              <div className="table-responsive">
-                <Table hover className="align-middle mb-0">
-                  <thead className="table-light">
-                    <tr className="small text-muted text-uppercase">
-                      <th>Issue Voucher</th>
-                      <th>Store</th>
-                      <th>Items / Academic Kit</th>
-                      <th>Fee Invoice</th>
-                      <th>Status</th>
+              <Table striped bordered hover responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr className="small text-muted text-uppercase">
+                    <th>Issue Voucher</th>
+                    <th>Store</th>
+                    <th>Items / Academic Kit</th>
+                    <th>Fee Invoice</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr>
+                      <td colSpan={5} className="text-center py-5 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2 text-primary" />
+                        Loading issued items...
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {loading ? (
-                      <tr>
-                        <td colSpan={5} className="text-center py-5 text-muted">
-                          <Spinner animation="border" size="sm" className="me-2 text-primary" />
-                          Loading issued items...
+                  ) : paginatedIssues.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="text-center py-5 text-muted">
+                        No kits or store items issued yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedIssues.map((iss) => (
+                      <tr key={iss.id}>
+                        <td className="fw-semibold text-primary">{iss.issue_number || '-'}</td>
+                        <td className="small text-dark">{iss.store_name || '-'}</td>
+                        <td className="small">
+                          {iss.bundle_name && (
+                            <Badge
+                              bg="info-subtle"
+                              text="info-emphasis"
+                              className="border border-info-subtle d-inline-block mb-1"
+                            >
+                              Kit: {iss.bundle_name}
+                            </Badge>
+                          )}
+                          <div>
+                            {(iss.items || [])
+                              .map((ii) => `${ii.item_name} × ${Number(ii.issued_qty)}`)
+                              .join(', ') || '-'}
+                          </div>
+                        </td>
+                        <td>
+                          {iss.fee_invoice_no ? (
+                            <div>
+                              <span className="fw-semibold text-dark d-block small">
+                                {iss.fee_invoice_no}
+                              </span>
+                              <span className="small text-muted">
+                                ₹{Number(iss.total_billable_amount || 0).toLocaleString('en-IN')} (
+                                {iss.fee_invoice_status})
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-muted small">No Charge</span>
+                          )}
+                        </td>
+                        <td>
+                          <Badge
+                            bg="primary-subtle"
+                            text="primary-emphasis"
+                            className="border border-primary-subtle"
+                          >
+                            {iss.issue_status || 'Issued'}
+                          </Badge>
                         </td>
                       </tr>
-                    ) : data.issues.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="text-center py-5 text-muted">
-                          No kits or store items issued yet.
-                        </td>
-                      </tr>
-                    ) : (
-                      data.issues.map((iss, idx) => {
-                        const cellClass = idx === data.issues.length - 1 ? 'border-bottom-0' : '';
-                        return (
-                          <tr key={iss.id}>
-                            <td className={`fw-semibold text-primary ${cellClass}`}>
-                              {iss.issue_number || '-'}
-                            </td>
-                            <td className={`small text-dark ${cellClass}`}>{iss.store_name || '-'}</td>
-                            <td className={`small ${cellClass}`}>
-                              {iss.bundle_name && (
-                                <Badge
-                                  bg="info-subtle"
-                                  text="info-emphasis"
-                                  className="border border-info-subtle d-inline-block mb-1"
-                                >
-                                  Kit: {iss.bundle_name}
-                                </Badge>
-                              )}
-                              <div>
-                                {(iss.items || [])
-                                  .map((ii) => `${ii.item_name} × ${Number(ii.issued_qty)}`)
-                                  .join(', ') || '-'}
-                              </div>
-                            </td>
-                            <td className={cellClass}>
-                              {iss.fee_invoice_no ? (
-                                <div>
-                                  <span className="fw-semibold text-dark d-block small">
-                                    {iss.fee_invoice_no}
-                                  </span>
-                                  <span className="small text-muted">
-                                    ₹{Number(iss.total_billable_amount || 0).toLocaleString('en-IN')} (
-                                    {iss.fee_invoice_status})
-                                  </span>
-                                </div>
-                              ) : (
-                                <span className="text-muted small">No Charge</span>
-                              )}
-                            </td>
-                            <td className={cellClass}>
-                              <Badge
-                                bg="primary-subtle"
-                                text="primary-emphasis"
-                                className="border border-primary-subtle"
-                              >
-                                {iss.issue_status || 'Issued'}
-                              </Badge>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </Table>
-              </div>
+                    ))
+                  )}
+                </tbody>
+              </Table>
             </Card.Body>
+            <TablePaginationFooter
+              page={safePage}
+              limit={limit}
+              total={totalIssues}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              onLimitChange={(nextLimit) => {
+                setLimit(nextLimit);
+                setPage(1);
+              }}
+              itemLabel="issues"
+              loading={loading}
+            />
           </Card>
         </Col>
 
         <Col lg={4}>
-          <Card className="border-0 shadow-sm mb-0 h-100">
-            <Card.Header className="bg-white border-bottom py-3">
-              <h5 className="card-title mb-0 fw-bold">Applicable Class Kit Bundles</h5>
+          <Card className="shadow-sm mb-0 h-100">
+            <Card.Header className="bg-white py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Applicable Class Kit Bundles
+              </Card.Title>
             </Card.Header>
             <Card.Body>
               {data.applicableKits.length === 0 ? (

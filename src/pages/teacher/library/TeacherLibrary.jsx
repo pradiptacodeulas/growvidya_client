@@ -328,7 +328,7 @@ const TeacherLibrary = () => {
       {/* Header */}
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col md>
-          <h3 className="page-title mb-1 fw-bold">School Library — Borrowed Books &amp; Dues</h3>
+          <h3 className="mb-1 fw-bold">School Library — Borrowed Books &amp; Dues</h3>
           <p className="text-muted small mb-0">
             View your currently borrowed books, past borrowing history, fines, and library clearance
             status. Book issuing, returns, and renewals are handled by the school librarian.

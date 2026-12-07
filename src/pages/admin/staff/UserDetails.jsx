@@ -1,6 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Modal,
+  Row,
+  Spinner,
+  Tab,
+  Table,
+  Tabs,
+} from 'react-bootstrap';
 import { fetchStaffByIdApi, updateStaffApi } from '../../../api/adminStaff.api';
 import { getServerBaseUrl, resolveImageUrl } from '../../../utils/url.util';
 import Avatar from '../../../components/common/Avatar';
@@ -143,8 +158,8 @@ const UserDetails = () => {
 
   if (loading) {
     return (
-      <div className="content content-two py-5 text-center">
-        <div className="spinner-border text-primary" role="status"></div>
+      <div className="content py-5 text-center">
+        <Spinner animation="border" variant="primary" role="status" />
         <p className="mt-2 text-muted">Loading user details...</p>
       </div>
     );
@@ -152,11 +167,11 @@ const UserDetails = () => {
 
   if (!user) {
     return (
-      <div className="content content-two py-5 text-center">
+      <div className="content py-5 text-center">
         <h5>User record not found</h5>
-        <Link to="/admin/users" className="btn btn-primary mt-3">
+        <Button as={Link} to="/admin/users" variant="primary" className="mt-3">
           Back to Users List
-        </Link>
+        </Button>
       </div>
     );
   }
@@ -176,109 +191,127 @@ const UserDetails = () => {
   const hasBankData = bank && (bank.account_name || bank.account_number || bank.bank_name || bank.ifsc_code || bank.branch_name);
   const hasTransportData = transport && (transport.route_name || transport.vehicle_name || transport.pickup_point || transport.drop_point);
   const hasHostelData = hostel && (hostel.hostel_label || hostel.room_label || hostel.hostel_name);
+  const effectiveSidebarTab =
+    sidebarTab === 'hostel' && hasHostelData
+      ? 'hostel'
+      : hasTransportData
+      ? 'transport'
+      : 'hostel';
 
   return (
-    <div className="content" style={{ transform: 'none' }}>
-      <div className="row" style={{ transform: 'none' }}>
-        {/* Page Header */}
-        <div className="col-md-12">
-          <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-            <div className="my-auto mb-2">
-              <h3 className="page-title mb-1">User Details</h3>
-              <nav>
-                <ol className="breadcrumb mb-0">
-                  <li className="breadcrumb-item">
-                    <Link to="/admin/dashboard">Dashboard</Link>
-                  </li>
-                  <li className="breadcrumb-item">
-                    <Link to="/admin/users">User Management</Link>
-                  </li>
-                  <li className="breadcrumb-item active" aria-current="page">
-                    User Details
-                  </li>
-                </ol>
-              </nav>
-            </div>
-            <div className="d-flex my-xl-auto right-content align-items-center flex-wrap">
-              <Link
-                to="/admin/users"
-                className="btn btn-outline-light bg-white d-flex align-items-center mb-2 me-2 text-dark border"
-              >
-                <i className="ti ti-arrow-left me-1"></i>Back to Users
-              </Link>
-              <button
-                type="button"
-                onClick={openLoginModal}
-                className="btn btn-light d-flex align-items-center mb-2 me-2"
-              >
-                <i className="ti ti-lock me-2"></i>Login Details
-              </button>
-              <Link
-                to={`/admin/users/edit/${encodeParam(user.id)}`}
-                className="btn btn-primary d-flex align-items-center mb-2"
-              >
-                <i className="ti ti-edit-circle me-1"></i>Edit User
-              </Link>
-            </div>
-          </div>
-        </div>
-        {/* /Page Header */}
+    <div className="content">
+      {/* Page Header */}
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">User Details</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/users' }}>
+              User Management
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>User Details</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+          <Button
+            as={Link}
+            to="/admin/users"
+            variant="outline-secondary"
+            className="d-inline-flex align-items-center"
+          >
+            <i className="ti ti-arrow-left me-1"></i>Back to Users
+          </Button>
+          <Button
+            type="button"
+            variant="outline-secondary"
+            onClick={openLoginModal}
+            className="d-inline-flex align-items-center"
+          >
+            <i className="ti ti-lock me-2"></i>Login Details
+          </Button>
+          <Button
+            as={Link}
+            to={`/admin/users/edit/${encodeParam(user.id)}`}
+            variant="primary"
+            className="d-inline-flex align-items-center"
+          >
+            <i className="ti ti-edit-circle me-1"></i>Edit User
+          </Button>
+        </Col>
+      </Row>
+      {/* /Page Header */}
 
-        {/* Left Sticky Sidebar Profile Card */}
-        <div className="col-xxl-3 col-xl-4 mb-4">
+      <Row>
+        {/* Left Sidebar Profile Card */}
+        <Col xxl={3} xl={4} className="mb-4">
           {/* Card 1: Avatar & Basic Information */}
-          <div className="card border-white shadow-sm mb-3">
-            <div className="card-header bg-white pb-3 border-bottom">
-              <div className="d-flex align-items-center flex-wrap row-gap-3">
+          <Card className="shadow-sm mb-3">
+            <Card.Header className="bg-white py-3 border-bottom">
+              <div className="d-flex align-items-center flex-wrap gap-3">
                 <Avatar
                   src={user.picture}
                   name={fullName}
                   size={76}
                   rounded={false}
-                  className="me-3 flex-shrink-0 border"
+                  className="flex-shrink-0 border"
                   style={{ borderRadius: '12px' }}
                 />
                 <div className="overflow-hidden">
-                  <h5 className="mb-1 text-truncate fw-bold text-dark">
-                    {fullName}
-                  </h5>
-                  <span className="badge bg-primary-transparent text-primary fw-semibold mb-1 me-1">
+                  <h5 className="mb-1 text-truncate fw-bold text-dark">{fullName}</h5>
+                  <Badge
+                    bg="primary-subtle"
+                    className="text-primary border border-primary-subtle fw-semibold mb-1 me-1"
+                  >
                     {roleName}
-                  </span>
-                  <p className="text-muted fs-12 mb-0">
+                  </Badge>
+                  <p className="text-muted small mb-0">
                     ID: <strong className="text-dark">U-{user.id}</strong>
                   </p>
                 </div>
               </div>
-            </div>
-            <div className="card-body">
-              <h6 className="mb-3 fw-bold fs-15 text-dark">Basic Information</h6>
-              <div className="fs-13">
-                <div className="row mb-2.5 align-items-center">
-                  <div className="col-5 fw-medium text-muted">Status</div>
-                  <div className="col-7">
-                    <span
-                      className={`badge ${
-                        isActive ? 'badge-soft-success' : 'badge-soft-danger'
-                      } d-inline-flex align-items-center px-2 py-1`}
+            </Card.Header>
+            <Card.Body>
+              <h6 className="mb-3 fw-bold text-dark">Basic Information</h6>
+              <div className="small">
+                <Row className="mb-2 align-items-center">
+                  <Col xs={5} className="fw-medium text-muted">
+                    Status
+                  </Col>
+                  <Col xs={7}>
+                    <Badge
+                      bg={isActive ? 'success-subtle' : 'danger-subtle'}
+                      className={`${
+                        isActive
+                          ? 'text-success border-success-subtle'
+                          : 'text-danger border-danger-subtle'
+                      } border d-inline-flex align-items-center px-2 py-1`}
                     >
-                      <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} fs-12 me-1`}></i>
+                      <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} me-1`}></i>
                       {isActive ? 'Active' : 'Inactive'}
-                    </span>
-                  </div>
-                </div>
+                    </Badge>
+                  </Col>
+                </Row>
 
-                <div className="row mb-2.5 align-items-center">
-                  <div className="col-5 fw-medium text-muted">Role</div>
-                  <div className="col-7 text-dark fw-semibold text-break">{roleName}</div>
-                </div>
+                <Row className="mb-2 align-items-center">
+                  <Col xs={5} className="fw-medium text-muted">
+                    Role
+                  </Col>
+                  <Col xs={7} className="text-dark fw-semibold text-break">
+                    {roleName}
+                  </Col>
+                </Row>
 
-                <div className="row mb-2.5 align-items-start">
-                  <div className="col-5 fw-medium text-muted pt-0.5">Campus</div>
-                  <div className="col-7 text-dark">
+                <Row className="mb-2 align-items-start">
+                  <Col xs={5} className="fw-medium text-muted pt-1">
+                    Campus
+                  </Col>
+                  <Col xs={7} className="text-dark">
                     {user.branch_name ? (
-                      <span
-                        className="badge bg-primary-transparent text-primary fs-11 text-wrap text-break d-inline-flex align-items-start text-start py-1 px-2 border border-primary-subtle"
+                      <Badge
+                        bg="primary-subtle"
+                        className="text-primary border border-primary-subtle text-wrap text-break d-inline-flex align-items-start text-start py-1 px-2 fw-medium"
                         style={{
                           maxWidth: '100%',
                           whiteSpace: 'normal',
@@ -287,758 +320,769 @@ const UserDetails = () => {
                         }}
                         title={user.branch_name}
                       >
-                        <i className="ti ti-building me-1 flex-shrink-0 mt-0.5"></i>
+                        <i className="ti ti-building me-1 flex-shrink-0"></i>
                         <span className="text-break">{user.branch_name}</span>
-                      </span>
+                      </Badge>
                     ) : (
                       <span className="text-muted">Main Campus</span>
                     )}
                     {user.branch_code && (
-                      <span className="text-muted fs-11 d-block mt-0.5">
+                      <span className="text-muted small d-block mt-1">
                         Code: {user.branch_code}
                       </span>
                     )}
-                  </div>
-                </div>
+                  </Col>
+                </Row>
 
-                <div className="row mb-2.5 align-items-center">
-                  <div className="col-5 fw-medium text-muted">Gender</div>
-                  <div className="col-7 text-dark">{user.gender_name || 'N/A'}</div>
-                </div>
+                <Row className="mb-2 align-items-center">
+                  <Col xs={5} className="fw-medium text-muted">
+                    Gender
+                  </Col>
+                  <Col xs={7} className="text-dark">
+                    {user.gender_name || 'N/A'}
+                  </Col>
+                </Row>
 
-                <div className="row mb-2.5 align-items-center">
-                  <div className="col-5 fw-medium text-muted">Blood Group</div>
-                  <div className="col-7 text-dark">
+                <Row className="mb-2 align-items-center">
+                  <Col xs={5} className="fw-medium text-muted">
+                    Blood Group
+                  </Col>
+                  <Col xs={7} className="text-dark">
                     {user.blood_group_name ? (
-                      <span className="badge badge-soft-danger px-2 py-0.5 fw-semibold">
+                      <Badge
+                        bg="danger-subtle"
+                        className="text-danger border border-danger-subtle px-2 py-1 fw-semibold"
+                      >
                         {user.blood_group_name}
-                      </span>
+                      </Badge>
                     ) : (
                       <span className="text-muted">N/A</span>
                     )}
-                  </div>
-                </div>
+                  </Col>
+                </Row>
 
-                <div className="row mb-0 align-items-center">
-                  <div className="col-5 fw-medium text-muted">Joined Date</div>
-                  <div className="col-7 text-dark">{formatDate(user.created_on)}</div>
-                </div>
+                <Row className="mb-0 align-items-center">
+                  <Col xs={5} className="fw-medium text-muted">
+                    Joined Date
+                  </Col>
+                  <Col xs={7} className="text-dark">
+                    {formatDate(user.created_on)}
+                  </Col>
+                </Row>
               </div>
-            </div>
-          </div>
+            </Card.Body>
+          </Card>
 
           {/* Card 2: Contact Information */}
-          <div className="card border-white shadow-sm mb-3">
-            <div className="card-body">
-              <h6 className="mb-3 fw-bold fs-15 text-dark">Contact Information</h6>
+          <Card className="shadow-sm mb-3">
+            <Card.Body>
+              <h6 className="mb-3 fw-bold text-dark">Contact Information</h6>
               <div className="d-flex align-items-center mb-3">
-                <span className="avatar avatar-md bg-light-300 rounded me-2.5 flex-shrink-0 text-primary d-flex align-items-center justify-content-center">
-                  <i className="ti ti-phone fs-16"></i>
+                <span
+                  className="bg-light border rounded me-3 flex-shrink-0 text-primary d-inline-flex align-items-center justify-content-center"
+                  style={{ width: 38, height: 38 }}
+                >
+                  <i className="ti ti-phone fs-5"></i>
                 </span>
                 <div className="overflow-hidden">
-                  <span className="text-muted fs-12 mb-0 d-block">Phone Number</span>
-                  <span className="text-dark fw-semibold fs-13">{user.phone || 'N/A'}</span>
+                  <span className="text-muted small mb-0 d-block">Phone Number</span>
+                  <span className="text-dark fw-semibold small">{user.phone || 'N/A'}</span>
                 </div>
               </div>
               <div className="d-flex align-items-center mb-3">
-                <span className="avatar avatar-md bg-light-300 rounded me-2.5 flex-shrink-0 text-primary d-flex align-items-center justify-content-center">
-                  <i className="ti ti-mail fs-16"></i>
+                <span
+                  className="bg-light border rounded me-3 flex-shrink-0 text-primary d-inline-flex align-items-center justify-content-center"
+                  style={{ width: 38, height: 38 }}
+                >
+                  <i className="ti ti-mail fs-5"></i>
                 </span>
                 <div className="overflow-hidden">
-                  <span className="text-muted fs-12 mb-0 d-block">Email Address</span>
-                  <span className="text-dark fw-semibold fs-13 text-truncate d-block" title={user.email}>
+                  <span className="text-muted small mb-0 d-block">Email Address</span>
+                  <span className="text-dark fw-semibold small text-truncate d-block" title={user.email}>
                     {user.email || 'N/A'}
                   </span>
                 </div>
               </div>
               <div className="d-flex align-items-start">
-                <span className="avatar avatar-md bg-light-300 rounded me-2.5 flex-shrink-0 text-primary d-flex align-items-center justify-content-center mt-1">
-                  <i className="ti ti-map-pin fs-16"></i>
+                <span
+                  className="bg-light border rounded me-3 flex-shrink-0 text-primary d-inline-flex align-items-center justify-content-center mt-1"
+                  style={{ width: 38, height: 38 }}
+                >
+                  <i className="ti ti-map-pin fs-5"></i>
                 </span>
                 <div>
-                  <span className="text-muted fs-12 mb-0 d-block">Location</span>
-                  <span className="text-dark fw-semibold fs-13">{locationText || 'N/A'}</span>
+                  <span className="text-muted small mb-0 d-block">Location</span>
+                  <span className="text-dark fw-semibold small">{locationText || 'N/A'}</span>
                 </div>
               </div>
-            </div>
-          </div>
+            </Card.Body>
+          </Card>
 
           {/* Card 3: Quick Transport & Hostel Widget (if available) */}
           {(hasTransportData || hasHostelData) && (
-            <div className="card border-white shadow-sm mb-3">
-              <div className="card-body pb-3">
-                <ul className="nav nav-tabs nav-tabs-bottom mb-3" role="tablist">
+            <Card className="shadow-sm mb-3">
+              <Card.Body className="pb-3">
+                <Tabs
+                  id="user-sidebar-widget-tabs"
+                  activeKey={effectiveSidebarTab}
+                  onSelect={(k) => k && setSidebarTab(k)}
+                  className="mb-3"
+                >
                   {hasHostelData && (
-                    <li className="nav-item" role="presentation">
-                      <button
-                        className={`nav-link fs-13 py-1 px-2.5 ${sidebarTab === 'hostel' ? 'active' : ''}`}
-                        onClick={() => setSidebarTab('hostel')}
-                        type="button"
-                      >
-                        Hostel
-                      </button>
-                    </li>
-                  )}
-                  {hasTransportData && (
-                    <li className="nav-item" role="presentation">
-                      <button
-                        className={`nav-link fs-13 py-1 px-2.5 ${sidebarTab === 'transport' || !hasHostelData ? 'active' : ''}`}
-                        onClick={() => setSidebarTab('transport')}
-                        type="button"
-                      >
-                        Transport
-                      </button>
-                    </li>
-                  )}
-                </ul>
-
-                <div className="tab-content">
-                  {hasHostelData && (sidebarTab === 'hostel' || !hasTransportData) && (
-                    <div className="tab-pane fade show active">
+                    <Tab eventKey="hostel" title="Hostel">
                       <div className="d-flex align-items-center">
-                        <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-primary d-flex align-items-center justify-content-center">
-                          <i className="ti ti-building-community fs-16"></i>
+                        <span
+                          className="bg-light border rounded me-2 flex-shrink-0 text-primary d-inline-flex align-items-center justify-content-center"
+                          style={{ width: 38, height: 38 }}
+                        >
+                          <i className="ti ti-building-community fs-5"></i>
                         </span>
                         <div>
-                          <h6 className="mb-0.5 fw-bold fs-13">{hostel?.hostel_label || 'Hostel Assigned'}</h6>
-                          <p className="text-primary mb-0 fs-12 fw-medium">
+                          <h6 className="mb-1 fw-bold small">
+                            {hostel?.hostel_label || 'Hostel Assigned'}
+                          </h6>
+                          <p className="text-primary mb-0 small fw-medium">
                             Room No: {hostel?.room_label || 'N/A'}
                           </p>
                         </div>
                       </div>
-                    </div>
+                    </Tab>
                   )}
 
-                  {hasTransportData && (sidebarTab === 'transport' || !hasHostelData) && (
-                    <div className="tab-pane fade show active">
+                  {hasTransportData && (
+                    <Tab eventKey="transport" title="Transport">
                       <div className="d-flex align-items-center mb-2">
-                        <span className="avatar avatar-md bg-light-300 rounded me-2 flex-shrink-0 text-primary d-flex align-items-center justify-content-center">
-                          <i className="ti ti-bus fs-16"></i>
+                        <span
+                          className="bg-light border rounded me-2 flex-shrink-0 text-primary d-inline-flex align-items-center justify-content-center"
+                          style={{ width: 38, height: 38 }}
+                        >
+                          <i className="ti ti-bus fs-5"></i>
                         </span>
                         <div>
-                          <span className="fs-11 text-muted d-block">Route</span>
-                          <p className="text-dark fw-semibold mb-0 fs-13">
+                          <span className="small text-muted d-block">Route</span>
+                          <p className="text-dark fw-semibold mb-0 small">
                             {transport?.route_name || 'N/A'}
                           </p>
                         </div>
                       </div>
                       <div className="d-flex align-items-center">
-                        <span className="avatar avatar-sm bg-light-300 rounded me-2 flex-shrink-0 text-muted d-flex align-items-center justify-content-center">
-                          <i className="ti ti-steering-wheel fs-13"></i>
+                        <span
+                          className="bg-light border rounded me-2 flex-shrink-0 text-muted d-inline-flex align-items-center justify-content-center"
+                          style={{ width: 32, height: 32 }}
+                        >
+                          <i className="ti ti-steering-wheel"></i>
                         </span>
                         <div>
-                          <span className="fs-11 text-muted d-block">Vehicle</span>
-                          <p className="text-dark fs-12 fw-medium mb-0">
+                          <span className="small text-muted d-block">Vehicle</span>
+                          <p className="text-dark small fw-medium mb-0">
                             {transport?.vehicle_name || 'N/A'}
                           </p>
                         </div>
                       </div>
-                    </div>
+                    </Tab>
                   )}
-                </div>
-              </div>
-            </div>
+                </Tabs>
+              </Card.Body>
+            </Card>
           )}
-        </div>
-        {/* /Left Sticky Sidebar Profile Card */}
+        </Col>
+        {/* /Left Sidebar Profile Card */}
 
         {/* Right Content Area: Main Tabs */}
-        <div className="col-xxl-9 col-xl-8 mb-4">
-          <ul className="nav nav-tabs nav-tabs-bottom mb-3" role="tablist">
-            <li className="nav-item">
-              <button
-                className={`nav-link fw-semibold ${activeTab === 'details' ? 'active' : ''}`}
-                onClick={() => setActiveTab('details')}
-                type="button"
-              >
-                <i className="ti ti-user me-1.5"></i>Personal Details
-              </button>
-            </li>
-            <li className="nav-item">
-              <button
-                className={`nav-link fw-semibold ${activeTab === 'bank' ? 'active' : ''}`}
-                onClick={() => setActiveTab('bank')}
-                type="button"
-              >
-                <i className="ti ti-building-bank me-1.5"></i>Bank Account
-              </button>
-            </li>
-            <li className="nav-item">
-              <button
-                className={`nav-link fw-semibold ${activeTab === 'transport_hostel' ? 'active' : ''}`}
-                onClick={() => setActiveTab('transport_hostel')}
-                type="button"
-              >
-                <i className="ti ti-bus me-1.5"></i>Transport & Hostel
-              </button>
-            </li>
-            <li className="nav-item">
-              <button
-                className={`nav-link fw-semibold ${activeTab === 'documents' ? 'active' : ''}`}
-                onClick={() => setActiveTab('documents')}
-                type="button"
-              >
-                <i className="ti ti-files me-1.5"></i>Documents ({documents.length})
-              </button>
-            </li>
-          </ul>
-
-          <div className="tab-content">
+        <Col xxl={9} xl={8} className="mb-4">
+          <Tabs
+            id="user-details-tabs"
+            activeKey={activeTab}
+            onSelect={(k) => k && setActiveTab(k)}
+            className="mb-3"
+          >
             {/* Tab 1: Personal Details */}
-            {activeTab === 'details' && (
-              <div className="tab-pane fade show active">
-                <div className="card border-white shadow-sm mb-4">
-                  <div className="card-header bg-white border-bottom d-flex align-items-center justify-content-between py-3">
-                    <h5 className="card-title mb-0 fw-bold fs-16 text-dark">
-                      <i className="ti ti-id-badge-2 text-primary me-2"></i>Profile Information
-                    </h5>
-                    <Link
-                      to={`/admin/users/edit/${encodeParam(user.id)}`}
-                      className="btn btn-sm btn-outline-primary"
-                    >
-                      <i className="ti ti-edit me-1"></i>Edit Profile
-                    </Link>
-                  </div>
-                  <div className="card-body">
-                    <div className="row g-3">
-                      <div className="col-md-6 col-lg-4">
-                        <div className="p-3 bg-light-300 rounded border">
-                          <span className="text-muted fs-12 d-block mb-1">First Name</span>
-                          <span className="fw-semibold text-dark fs-14">{user.first_name || '—'}</span>
-                        </div>
+            <Tab
+              eventKey="details"
+              title={
+                <span>
+                  <i className="ti ti-user me-2"></i>Personal Details
+                </span>
+              }
+            >
+              <Card className="shadow-sm mb-4">
+                <Card.Header className="bg-white border-bottom d-flex align-items-center justify-content-between py-3">
+                  <Card.Title as="h5" className="mb-0 fw-bold text-dark">
+                    <i className="ti ti-id-badge-2 text-primary me-2"></i>Profile Information
+                  </Card.Title>
+                  <Button
+                    as={Link}
+                    to={`/admin/users/edit/${encodeParam(user.id)}`}
+                    variant="outline-primary"
+                    size="sm"
+                  >
+                    <i className="ti ti-edit me-1"></i>Edit Profile
+                  </Button>
+                </Card.Header>
+                <Card.Body>
+                  <Row className="g-3">
+                    <Col md={6} lg={4}>
+                      <div className="p-3 bg-light rounded border">
+                        <span className="text-muted small d-block mb-1">First Name</span>
+                        <span className="fw-semibold text-dark">{user.first_name || '—'}</span>
                       </div>
-                      <div className="col-md-6 col-lg-4">
-                        <div className="p-3 bg-light-300 rounded border">
-                          <span className="text-muted fs-12 d-block mb-1">Last Name</span>
-                          <span className="fw-semibold text-dark fs-14">{user.last_name || '—'}</span>
-                        </div>
+                    </Col>
+                    <Col md={6} lg={4}>
+                      <div className="p-3 bg-light rounded border">
+                        <span className="text-muted small d-block mb-1">Last Name</span>
+                        <span className="fw-semibold text-dark">{user.last_name || '—'}</span>
                       </div>
-                      <div className="col-md-6 col-lg-4">
-                        <div className="p-3 bg-light-300 rounded border">
-                          <span className="text-muted fs-12 d-block mb-1">Role</span>
-                          <span className="badge bg-primary text-white fs-12 fw-semibold px-2.5 py-1">
-                            {roleName}
-                          </span>
-                        </div>
+                    </Col>
+                    <Col md={6} lg={4}>
+                      <div className="p-3 bg-light rounded border">
+                        <span className="text-muted small d-block mb-1">Role</span>
+                        <Badge bg="primary" className="fw-semibold px-2 py-1">
+                          {roleName}
+                        </Badge>
                       </div>
-                      <div className="col-md-6 col-lg-4">
-                        <div className="p-3 bg-light-300 rounded border">
-                          <span className="text-muted fs-12 d-block mb-1">Email Address</span>
-                          <span className="fw-semibold text-dark fs-14 text-break">{user.email || '—'}</span>
-                        </div>
+                    </Col>
+                    <Col md={6} lg={4}>
+                      <div className="p-3 bg-light rounded border">
+                        <span className="text-muted small d-block mb-1">Email Address</span>
+                        <span className="fw-semibold text-dark text-break">{user.email || '—'}</span>
                       </div>
-                      <div className="col-md-6 col-lg-4">
-                        <div className="p-3 bg-light-300 rounded border">
-                          <span className="text-muted fs-12 d-block mb-1">Mobile Phone</span>
-                          <span className="fw-semibold text-dark fs-14">{user.phone || '—'}</span>
-                        </div>
+                    </Col>
+                    <Col md={6} lg={4}>
+                      <div className="p-3 bg-light rounded border">
+                        <span className="text-muted small d-block mb-1">Mobile Phone</span>
+                        <span className="fw-semibold text-dark">{user.phone || '—'}</span>
                       </div>
-                      <div className="col-md-6 col-lg-4">
-                        <div className="p-3 bg-light-300 rounded border">
-                          <span className="text-muted fs-12 d-block mb-1">Status</span>
-                          <span
-                            className={`badge ${
-                              isActive ? 'badge-soft-success' : 'badge-soft-danger'
-                            } fs-12 fw-semibold px-2.5 py-1`}
-                          >
-                            <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} fs-12 me-1`}></i>
-                            {isActive ? 'Active' : 'Inactive'}
-                          </span>
-                        </div>
+                    </Col>
+                    <Col md={6} lg={4}>
+                      <div className="p-3 bg-light rounded border">
+                        <span className="text-muted small d-block mb-1">Status</span>
+                        <Badge
+                          bg={isActive ? 'success-subtle' : 'danger-subtle'}
+                          className={`${
+                            isActive
+                              ? 'text-success border-success-subtle'
+                              : 'text-danger border-danger-subtle'
+                          } border fw-semibold px-2 py-1 d-inline-flex align-items-center`}
+                        >
+                          <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} me-1`}></i>
+                          {isActive ? 'Active' : 'Inactive'}
+                        </Badge>
                       </div>
-                      <div className="col-md-6 col-lg-4">
-                        <div className="p-3 bg-light-300 rounded border h-100">
-                          <span className="text-muted fs-12 d-block mb-1">Campus / Branch</span>
-                          <div className="d-flex align-items-start">
-                            <i className="ti ti-building text-primary me-1.5 mt-0.5 fs-15 flex-shrink-0"></i>
-                            <div className="overflow-hidden">
-                              <span className="fw-semibold text-dark fs-14 d-block text-break">
-                                {user.branch_name || 'Main Campus'}
+                    </Col>
+                    <Col md={6} lg={4}>
+                      <div className="p-3 bg-light rounded border h-100">
+                        <span className="text-muted small d-block mb-1">Campus / Branch</span>
+                        <div className="d-flex align-items-start">
+                          <i className="ti ti-building text-primary me-2 mt-1 flex-shrink-0"></i>
+                          <div className="overflow-hidden">
+                            <span className="fw-semibold text-dark d-block text-break">
+                              {user.branch_name || 'Main Campus'}
+                            </span>
+                            {user.branch_code && (
+                              <span className="text-muted small d-block">
+                                Code: {user.branch_code}
                               </span>
-                              {user.branch_code && (
-                                <span className="text-muted fs-12 d-block">
-                                  Code: {user.branch_code}
-                                </span>
-                              )}
-                            </div>
+                            )}
                           </div>
                         </div>
                       </div>
-                      <div className="col-md-6 col-lg-4">
-                        <div className="p-3 bg-light-300 rounded border">
-                          <span className="text-muted fs-12 d-block mb-1">Gender</span>
-                          <span className="fw-semibold text-dark fs-14">{user.gender_name || '—'}</span>
-                        </div>
+                    </Col>
+                    <Col md={6} lg={4}>
+                      <div className="p-3 bg-light rounded border">
+                        <span className="text-muted small d-block mb-1">Gender</span>
+                        <span className="fw-semibold text-dark">{user.gender_name || '—'}</span>
                       </div>
-                      <div className="col-md-6 col-lg-4">
-                        <div className="p-3 bg-light-300 rounded border">
-                          <span className="text-muted fs-12 d-block mb-1">Blood Group</span>
-                          <span className="fw-semibold text-dark fs-14">
-                            {user.blood_group_name ? (
-                              <span className="badge badge-soft-danger px-2 py-0.5">
-                                {user.blood_group_name}
-                              </span>
-                            ) : (
-                              '—'
-                            )}
-                          </span>
-                        </div>
+                    </Col>
+                    <Col md={6} lg={4}>
+                      <div className="p-3 bg-light rounded border">
+                        <span className="text-muted small d-block mb-1">Blood Group</span>
+                        <span className="fw-semibold text-dark">
+                          {user.blood_group_name ? (
+                            <Badge
+                              bg="danger-subtle"
+                              className="text-danger border border-danger-subtle px-2 py-1"
+                            >
+                              {user.blood_group_name}
+                            </Badge>
+                          ) : (
+                            '—'
+                          )}
+                        </span>
                       </div>
-                      <div className="col-md-6 col-lg-4">
-                        <div className="p-3 bg-light-300 rounded border">
-                          <span className="text-muted fs-12 d-block mb-1">Country</span>
-                          <span className="fw-semibold text-dark fs-14">{user.country_name || '—'}</span>
-                        </div>
+                    </Col>
+                    <Col md={6} lg={4}>
+                      <div className="p-3 bg-light rounded border">
+                        <span className="text-muted small d-block mb-1">Country</span>
+                        <span className="fw-semibold text-dark">{user.country_name || '—'}</span>
                       </div>
-                      <div className="col-md-6 col-lg-4">
-                        <div className="p-3 bg-light-300 rounded border">
-                          <span className="text-muted fs-12 d-block mb-1">State / Province</span>
-                          <span className="fw-semibold text-dark fs-14">{user.state_name || '—'}</span>
-                        </div>
+                    </Col>
+                    <Col md={6} lg={4}>
+                      <div className="p-3 bg-light rounded border">
+                        <span className="text-muted small d-block mb-1">State / Province</span>
+                        <span className="fw-semibold text-dark">{user.state_name || '—'}</span>
                       </div>
-                      <div className="col-md-6 col-lg-4">
-                        <div className="p-3 bg-light-300 rounded border">
-                          <span className="text-muted fs-12 d-block mb-1">City</span>
-                          <span className="fw-semibold text-dark fs-14">{user.city_name || user.city || '—'}</span>
-                        </div>
+                    </Col>
+                    <Col md={6} lg={4}>
+                      <div className="p-3 bg-light rounded border">
+                        <span className="text-muted small d-block mb-1">City</span>
+                        <span className="fw-semibold text-dark">{user.city_name || user.city || '—'}</span>
                       </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+                    </Col>
+                  </Row>
+                </Card.Body>
+              </Card>
+            </Tab>
 
             {/* Tab 2: Bank Account Details */}
-            {activeTab === 'bank' && (
-              <div className="tab-pane fade show active">
-                <div className="card border-white shadow-sm mb-4">
-                  <div className="card-header bg-white border-bottom d-flex align-items-center justify-content-between py-3">
-                    <h5 className="card-title mb-0 fw-bold fs-16 text-dark">
-                      <i className="ti ti-building-bank text-primary me-2"></i>Bank Account Information
-                    </h5>
-                    <Link
-                      to={`/admin/users/edit/${encodeParam(user.id)}`}
-                      className="btn btn-sm btn-outline-primary"
-                    >
-                      <i className="ti ti-edit me-1"></i>Update Bank Details
-                    </Link>
-                  </div>
-                  <div className="card-body">
-                    {hasBankData ? (
-                      <div className="row g-3">
-                        <div className="col-md-6">
-                          <div className="p-3 bg-light-300 rounded border">
-                            <span className="text-muted fs-12 d-block mb-1">Account Holder Name</span>
-                            <span className="fw-semibold text-dark fs-14">{bank.account_name || '—'}</span>
-                          </div>
+            <Tab
+              eventKey="bank"
+              title={
+                <span>
+                  <i className="ti ti-building-bank me-2"></i>Bank Account
+                </span>
+              }
+            >
+              <Card className="shadow-sm mb-4">
+                <Card.Header className="bg-white border-bottom d-flex align-items-center justify-content-between py-3">
+                  <Card.Title as="h5" className="mb-0 fw-bold text-dark">
+                    <i className="ti ti-building-bank text-primary me-2"></i>Bank Account Information
+                  </Card.Title>
+                  <Button
+                    as={Link}
+                    to={`/admin/users/edit/${encodeParam(user.id)}`}
+                    variant="outline-primary"
+                    size="sm"
+                  >
+                    <i className="ti ti-edit me-1"></i>Update Bank Details
+                  </Button>
+                </Card.Header>
+                <Card.Body>
+                  {hasBankData ? (
+                    <Row className="g-3">
+                      <Col md={6}>
+                        <div className="p-3 bg-light rounded border">
+                          <span className="text-muted small d-block mb-1">Account Holder Name</span>
+                          <span className="fw-semibold text-dark">{bank.account_name || '—'}</span>
                         </div>
-                        <div className="col-md-6">
-                          <div className="p-3 bg-light-300 rounded border">
-                            <span className="text-muted fs-12 d-block mb-1">Account Number</span>
-                            <span className="fw-semibold text-dark fs-14 font-monospace">
-                              {bank.account_number || '—'}
-                            </span>
-                          </div>
+                      </Col>
+                      <Col md={6}>
+                        <div className="p-3 bg-light rounded border">
+                          <span className="text-muted small d-block mb-1">Account Number</span>
+                          <span className="fw-semibold text-dark font-monospace">
+                            {bank.account_number || '—'}
+                          </span>
                         </div>
-                        <div className="col-md-6">
-                          <div className="p-3 bg-light-300 rounded border">
-                            <span className="text-muted fs-12 d-block mb-1">Bank Name</span>
-                            <span className="fw-semibold text-dark fs-14">{bank.bank_name || '—'}</span>
-                          </div>
+                      </Col>
+                      <Col md={6}>
+                        <div className="p-3 bg-light rounded border">
+                          <span className="text-muted small d-block mb-1">Bank Name</span>
+                          <span className="fw-semibold text-dark">{bank.bank_name || '—'}</span>
                         </div>
-                        <div className="col-md-6">
-                          <div className="p-3 bg-light-300 rounded border">
-                            <span className="text-muted fs-12 d-block mb-1">IFSC / Routing Code</span>
-                            <span className="fw-semibold text-dark fs-14 font-monospace">
-                              {bank.ifsc_code || '—'}
-                            </span>
-                          </div>
+                      </Col>
+                      <Col md={6}>
+                        <div className="p-3 bg-light rounded border">
+                          <span className="text-muted small d-block mb-1">IFSC / Routing Code</span>
+                          <span className="fw-semibold text-dark font-monospace">
+                            {bank.ifsc_code || '—'}
+                          </span>
                         </div>
-                        <div className="col-md-12">
-                          <div className="p-3 bg-light-300 rounded border">
-                            <span className="text-muted fs-12 d-block mb-1">Branch Name / Address</span>
-                            <span className="fw-semibold text-dark fs-14">{bank.branch_name || '—'}</span>
-                          </div>
+                      </Col>
+                      <Col md={12}>
+                        <div className="p-3 bg-light rounded border">
+                          <span className="text-muted small d-block mb-1">Branch Name / Address</span>
+                          <span className="fw-semibold text-dark">{bank.branch_name || '—'}</span>
                         </div>
-                      </div>
-                    ) : (
-                      <div className="py-4 text-center">
-                        <NoData
-                          title="No Bank Details Recorded"
-                          message="Bank account information has not been added for this user yet."
-                          imageHeight={60}
-                          py={2}
-                        />
-                        <Link
-                          to={`/admin/users/edit/${encodeParam(user.id)}`}
-                          className="btn btn-primary btn-sm mt-2"
-                        >
-                          <i className="ti ti-plus me-1"></i>Add Bank Information
-                        </Link>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
+                      </Col>
+                    </Row>
+                  ) : (
+                    <div className="py-4 text-center">
+                      <NoData
+                        title="No Bank Details Recorded"
+                        message="Bank account information has not been added for this user yet."
+                        imageHeight={60}
+                        py={2}
+                      />
+                      <Button
+                        as={Link}
+                        to={`/admin/users/edit/${encodeParam(user.id)}`}
+                        variant="primary"
+                        size="sm"
+                        className="mt-2"
+                      >
+                        <i className="ti ti-plus me-1"></i>Add Bank Information
+                      </Button>
+                    </div>
+                  )}
+                </Card.Body>
+              </Card>
+            </Tab>
 
             {/* Tab 3: Transport & Hostel */}
-            {activeTab === 'transport_hostel' && (
-              <div className="tab-pane fade show active">
-                <div className="row g-3">
-                  {/* Transport Card */}
-                  <div className="col-lg-6">
-                    <div className="card border-white shadow-sm h-100 mb-0">
-                      <div className="card-header bg-white border-bottom py-3">
-                        <h5 className="card-title mb-0 fw-bold fs-16 text-dark">
-                          <i className="ti ti-bus text-primary me-2"></i>Transportation Details
-                        </h5>
-                      </div>
-                      <div className="card-body">
-                        {hasTransportData ? (
-                          <div className="d-flex flex-column gap-3">
-                            <div className="p-3 bg-light-300 rounded border">
-                              <span className="text-muted fs-12 d-block mb-1">Route Name</span>
-                              <span className="fw-semibold text-dark fs-14">
-                                {transport.route_name || '—'}
-                              </span>
-                            </div>
-                            <div className="p-3 bg-light-300 rounded border">
-                              <span className="text-muted fs-12 d-block mb-1">Vehicle / Bus Number</span>
-                              <span className="fw-semibold text-dark fs-14">
-                                {transport.vehicle_name || '—'}
-                              </span>
-                            </div>
-                            <div className="p-3 bg-light-300 rounded border">
-                              <span className="text-muted fs-12 d-block mb-1">Pickup Point</span>
-                              <span className="fw-semibold text-dark fs-14">
-                                {transport.pickup_point || '—'}
-                              </span>
-                            </div>
-                            <div className="p-3 bg-light-300 rounded border">
-                              <span className="text-muted fs-12 d-block mb-1">Drop Point</span>
-                              <span className="fw-semibold text-dark fs-14">
-                                {transport.drop_point || '—'}
-                              </span>
-                            </div>
+            <Tab
+              eventKey="transport_hostel"
+              title={
+                <span>
+                  <i className="ti ti-bus me-2"></i>Transport &amp; Hostel
+                </span>
+              }
+            >
+              <Row className="g-3">
+                {/* Transport Card */}
+                <Col lg={6}>
+                  <Card className="shadow-sm h-100 mb-0">
+                    <Card.Header className="bg-white border-bottom py-3">
+                      <Card.Title as="h5" className="mb-0 fw-bold text-dark">
+                        <i className="ti ti-bus text-primary me-2"></i>Transportation Details
+                      </Card.Title>
+                    </Card.Header>
+                    <Card.Body>
+                      {hasTransportData ? (
+                        <div className="d-flex flex-column gap-3">
+                          <div className="p-3 bg-light rounded border">
+                            <span className="text-muted small d-block mb-1">Route Name</span>
+                            <span className="fw-semibold text-dark">
+                              {transport.route_name || '—'}
+                            </span>
                           </div>
-                        ) : (
-                          <div className="py-4 text-center">
-                            <NoData
-                              title="No Transportation Assigned"
-                              message="This user has not been assigned to any transport route."
-                              imageHeight={55}
-                              py={2}
-                            />
+                          <div className="p-3 bg-light rounded border">
+                            <span className="text-muted small d-block mb-1">Vehicle / Bus Number</span>
+                            <span className="fw-semibold text-dark">
+                              {transport.vehicle_name || '—'}
+                            </span>
                           </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
+                          <div className="p-3 bg-light rounded border">
+                            <span className="text-muted small d-block mb-1">Pickup Point</span>
+                            <span className="fw-semibold text-dark">
+                              {transport.pickup_point || '—'}
+                            </span>
+                          </div>
+                          <div className="p-3 bg-light rounded border">
+                            <span className="text-muted small d-block mb-1">Drop Point</span>
+                            <span className="fw-semibold text-dark">
+                              {transport.drop_point || '—'}
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="py-4 text-center">
+                          <NoData
+                            title="No Transportation Assigned"
+                            message="This user has not been assigned to any transport route."
+                            imageHeight={55}
+                            py={2}
+                          />
+                        </div>
+                      )}
+                    </Card.Body>
+                  </Card>
+                </Col>
 
-                  {/* Hostel Card */}
-                  <div className="col-lg-6">
-                    <div className="card border-white shadow-sm h-100 mb-0">
-                      <div className="card-header bg-white border-bottom py-3">
-                        <h5 className="card-title mb-0 fw-bold fs-16 text-dark">
-                          <i className="ti ti-building-community text-primary me-2"></i>Hostel Details
-                        </h5>
-                      </div>
-                      <div className="card-body">
-                        {hasHostelData ? (
-                          <div className="d-flex flex-column gap-3">
-                            <div className="p-3 bg-light-300 rounded border">
-                              <span className="text-muted fs-12 d-block mb-1">Hostel Name</span>
-                              <span className="fw-semibold text-dark fs-14">
-                                {hostel.hostel_label || hostel.hostel_name || '—'}
-                              </span>
-                            </div>
-                            <div className="p-3 bg-light-300 rounded border">
-                              <span className="text-muted fs-12 d-block mb-1">Room Number</span>
-                              <span className="fw-semibold text-dark fs-14">
-                                {hostel.room_label || hostel.room_number || '—'}
-                              </span>
-                            </div>
+                {/* Hostel Card */}
+                <Col lg={6}>
+                  <Card className="shadow-sm h-100 mb-0">
+                    <Card.Header className="bg-white border-bottom py-3">
+                      <Card.Title as="h5" className="mb-0 fw-bold text-dark">
+                        <i className="ti ti-building-community text-primary me-2"></i>Hostel Details
+                      </Card.Title>
+                    </Card.Header>
+                    <Card.Body>
+                      {hasHostelData ? (
+                        <div className="d-flex flex-column gap-3">
+                          <div className="p-3 bg-light rounded border">
+                            <span className="text-muted small d-block mb-1">Hostel Name</span>
+                            <span className="fw-semibold text-dark">
+                              {hostel.hostel_label || hostel.hostel_name || '—'}
+                            </span>
                           </div>
-                        ) : (
-                          <div className="py-4 text-center">
-                            <NoData
-                              title="No Hostel Assigned"
-                              message="This user has not been assigned to any hostel or room."
-                              imageHeight={55}
-                              py={2}
-                            />
+                          <div className="p-3 bg-light rounded border">
+                            <span className="text-muted small d-block mb-1">Room Number</span>
+                            <span className="fw-semibold text-dark">
+                              {hostel.room_label || hostel.room_number || '—'}
+                            </span>
                           </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+                        </div>
+                      ) : (
+                        <div className="py-4 text-center">
+                          <NoData
+                            title="No Hostel Assigned"
+                            message="This user has not been assigned to any hostel or room."
+                            imageHeight={55}
+                            py={2}
+                          />
+                        </div>
+                      )}
+                    </Card.Body>
+                  </Card>
+                </Col>
+              </Row>
+            </Tab>
 
             {/* Tab 4: Documents */}
-            {activeTab === 'documents' && (
-              <div className="tab-pane fade show active">
-                <div className="card border-white shadow-sm mb-4">
-                  <div className="card-header bg-white border-bottom d-flex align-items-center justify-content-between py-3">
-                    <h5 className="card-title mb-0 fw-bold fs-16 text-dark">
-                      <i className="ti ti-files text-primary me-2"></i>Uploaded Documents
-                    </h5>
-                    <Link
-                      to={`/admin/users/edit/${encodeParam(user.id)}`}
-                      className="btn btn-sm btn-outline-primary"
-                    >
-                      <i className="ti ti-upload me-1"></i>Upload More
-                    </Link>
-                  </div>
-                  <div className="card-body">
-                    {documents.length > 0 ? (
-                      <div className="table-responsive">
-                        <table className="table table-hover align-middle mb-0">
-                          <thead className="table-light">
-                            <tr>
-                              <th style={{ width: '60px' }}>#</th>
-                              <th>Document Type</th>
-                              <th>File Name</th>
-                              <th style={{ width: '150px' }} className="text-end">Actions</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {documents.map((doc, idx) => {
-                              const fileUrl = getDocumentFileUrl(doc);
-                              const fileName = doc.attachments || doc.file_name || `Document_${idx + 1}.pdf`;
-                              return (
-                                <tr key={doc.id || idx}>
-                                  <td className="text-muted fw-medium">{idx + 1}</td>
-                                  <td>
-                                    <span className="fw-semibold text-dark">
-                                      {doc.document_type_name || 'Document'}
-                                    </span>
-                                  </td>
-                                  <td>
-                                    <span className="d-inline-flex align-items-center text-dark">
-                                      <i className="ti ti-file-type-pdf text-danger fs-18 me-1.5"></i>
-                                      <span className="text-truncate" style={{ maxWidth: '300px' }}>
-                                        {fileName}
-                                      </span>
-                                    </span>
-                                  </td>
-                                  <td className="text-end">
-                                    <div className="d-inline-flex gap-1">
-                                      {fileUrl !== '#' && (
-                                        <a
-                                          href={fileUrl}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="btn btn-sm btn-light border text-primary"
-                                          title="View Document"
-                                        >
-                                          <i className="ti ti-eye"></i>
-                                        </a>
-                                      )}
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDownloadFile(fileUrl, fileName)}
-                                        className="btn btn-sm btn-light border text-dark"
-                                        title="Download Document"
-                                      >
-                                        <i className="ti ti-download"></i>
-                                      </button>
-                                    </div>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : (
-                      <div className="py-4 text-center">
-                        <NoData
-                          title="No Documents Uploaded"
-                          message="No documents have been uploaded for this user yet."
-                          imageHeight={60}
-                          py={2}
-                        />
-                        <Link
-                          to={`/admin/users/edit/${encodeParam(user.id)}`}
-                          className="btn btn-primary btn-sm mt-2"
-                        >
-                          <i className="ti ti-upload me-1"></i>Upload Document
-                        </Link>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-        {/* /Right Content Area */}
-      </div>
-
-      {/* Login Details & Change Password Modal */}
-      {showLoginModal && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h4 className="modal-title d-flex align-items-center">
-                  <i className="ti ti-lock text-primary me-2"></i>Login Details
-                </h4>
-                <button
-                  type="button"
-                  className="btn-close custom-btn-close"
-                  onClick={closeLoginModal}
-                  disabled={updatingPassword}
-                  aria-label="Close"
-                >
-                  <i className="ti ti-x"></i>
-                </button>
-              </div>
-              <form onSubmit={handleUpdatePassword}>
-                <div className="modal-body">
-                  {/* User Summary Header */}
-                  <div className="d-flex align-items-center p-3 bg-light-300 rounded border mb-3">
-                    <Avatar
-                      src={user.picture}
-                      name={fullName}
-                      size={48}
-                      rounded={false}
-                      className="me-3 flex-shrink-0 border"
-                      style={{ borderRadius: '10px' }}
-                    />
-                    <div className="overflow-hidden">
-                      <h6 className="mb-0.5 fw-bold text-dark text-truncate">{fullName}</h6>
-                      <div className="d-flex align-items-center flex-wrap gap-2">
-                        <span className="badge bg-primary-transparent text-primary fs-11 fw-semibold">
-                          {roleName}
-                        </span>
-                        <span className="text-muted fs-12">ID: U-{user.id}</span>
-                        <span
-                          className={`badge ${
-                            isActive ? 'badge-soft-success' : 'badge-soft-danger'
-                          } fs-11`}
-                        >
-                          {isActive ? 'Active' : 'Inactive'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Login Credentials Info */}
-                  <div className="table-responsive border rounded mb-4">
-                    <table className="table table-sm mb-0 align-middle">
-                      <thead className="thead-light">
+            <Tab
+              eventKey="documents"
+              title={
+                <span>
+                  <i className="ti ti-files me-2"></i>Documents ({documents.length})
+                </span>
+              }
+            >
+              <Card className="shadow-sm mb-4">
+                <Card.Header className="bg-white border-bottom d-flex align-items-center justify-content-between py-3">
+                  <Card.Title as="h5" className="mb-0 fw-bold text-dark">
+                    <i className="ti ti-files text-primary me-2"></i>Uploaded Documents
+                  </Card.Title>
+                  <Button
+                    as={Link}
+                    to={`/admin/users/edit/${encodeParam(user.id)}`}
+                    variant="outline-primary"
+                    size="sm"
+                  >
+                    <i className="ti ti-upload me-1"></i>Upload More
+                  </Button>
+                </Card.Header>
+                <Card.Body>
+                  {documents.length > 0 ? (
+                    <Table striped bordered hover responsive className="align-middle mb-0">
+                      <thead className="table-light">
                         <tr>
-                          <th className="py-2 px-3">Login Email</th>
-                          <th className="py-2 px-3">Registered Phone</th>
+                          <th style={{ width: '60px' }}>#</th>
+                          <th>Document Type</th>
+                          <th>File Name</th>
+                          <th style={{ width: '150px' }} className="text-end">
+                            Actions
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
-                        <tr>
-                          <td className="py-2.5 px-3 fw-semibold text-dark text-break">
-                            {user.email || '—'}
-                          </td>
-                          <td className="py-2.5 px-3 fw-semibold text-dark">
-                            {user.phone || '—'}
-                          </td>
-                        </tr>
+                        {documents.map((doc, idx) => {
+                          const fileUrl = getDocumentFileUrl(doc);
+                          const fileName =
+                            doc.attachments || doc.file_name || `Document_${idx + 1}.pdf`;
+                          return (
+                            <tr key={doc.id || idx}>
+                              <td className="text-muted fw-medium">{idx + 1}</td>
+                              <td>
+                                <span className="fw-semibold text-dark">
+                                  {doc.document_type_name || 'Document'}
+                                </span>
+                              </td>
+                              <td>
+                                <span className="d-inline-flex align-items-center text-dark">
+                                  <i className="ti ti-file-type-pdf text-danger fs-5 me-2"></i>
+                                  <span className="text-truncate" style={{ maxWidth: '300px' }}>
+                                    {fileName}
+                                  </span>
+                                </span>
+                              </td>
+                              <td className="text-end">
+                                <div className="d-inline-flex gap-1">
+                                  {fileUrl !== '#' && (
+                                    <Button
+                                      as="a"
+                                      href={fileUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      variant="outline-primary"
+                                      size="sm"
+                                      title="View Document"
+                                    >
+                                      <i className="ti ti-eye"></i>
+                                    </Button>
+                                  )}
+                                  <Button
+                                    type="button"
+                                    onClick={() => handleDownloadFile(fileUrl, fileName)}
+                                    variant="outline-secondary"
+                                    size="sm"
+                                    title="Download Document"
+                                  >
+                                    <i className="ti ti-download"></i>
+                                  </Button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
-                    </table>
-                  </div>
+                    </Table>
+                  ) : (
+                    <div className="py-4 text-center">
+                      <NoData
+                        title="No Documents Uploaded"
+                        message="No documents have been uploaded for this user yet."
+                        imageHeight={60}
+                        py={2}
+                      />
+                      <Button
+                        as={Link}
+                        to={`/admin/users/edit/${encodeParam(user.id)}`}
+                        variant="primary"
+                        size="sm"
+                        className="mt-2"
+                      >
+                        <i className="ti ti-upload me-1"></i>Upload Document
+                      </Button>
+                    </div>
+                  )}
+                </Card.Body>
+              </Card>
+            </Tab>
+          </Tabs>
+        </Col>
+        {/* /Right Content Area */}
+      </Row>
 
-                  {/* Change Password Section */}
-                  <h6 className="fw-bold fs-14 text-dark mb-3">
-                    <i className="ti ti-key text-primary me-1.5"></i>Change Password
-                  </h6>
-                  <div className="row g-3">
-                    <div className="col-12">
-                      <label className="form-label">
-                        New Password <span className="text-danger">*</span>
-                      </label>
-                      <div className="position-relative">
-                        <input
-                          type={showNewPassword ? 'text' : 'password'}
-                          className="form-control pe-5"
-                          placeholder="Enter new password"
-                          value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
-                          autoComplete="new-password"
-                          disabled={updatingPassword}
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-link position-absolute top-50 end-0 translate-middle-y text-muted text-decoration-none px-3"
-                          onClick={() => setShowNewPassword((prev) => !prev)}
-                          tabIndex={-1}
-                        >
-                          <i className={`ti ${showNewPassword ? 'ti-eye' : 'ti-eye-off'} fs-16`}></i>
-                        </button>
-                      </div>
-                    </div>
-                    <div className="col-12">
-                      <label className="form-label">
-                        Confirm Password <span className="text-danger">*</span>
-                      </label>
-                      <div className="position-relative">
-                        <input
-                          type={showConfirmPassword ? 'text' : 'password'}
-                          className="form-control pe-5"
-                          placeholder="Re-enter new password"
-                          value={confirmPassword}
-                          onChange={(e) => setConfirmPassword(e.target.value)}
-                          autoComplete="new-password"
-                          disabled={updatingPassword}
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-link position-absolute top-50 end-0 translate-middle-y text-muted text-decoration-none px-3"
-                          onClick={() => setShowConfirmPassword((prev) => !prev)}
-                          tabIndex={-1}
-                        >
-                          <i className={`ti ${showConfirmPassword ? 'ti-eye' : 'ti-eye-off'} fs-16`}></i>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div className="modal-footer">
-                  <button
-                    type="button"
-                    className="btn btn-light me-2"
-                    onClick={closeLoginModal}
-                    disabled={updatingPassword}
+      {/* Login Details & Change Password Modal */}
+      <Modal show={showLoginModal} onHide={closeLoginModal} centered>
+        <Modal.Header closeButton={!updatingPassword}>
+          <Modal.Title as="h5" className="d-flex align-items-center">
+            <i className="ti ti-lock text-primary me-2"></i>Login Details
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleUpdatePassword}>
+          <Modal.Body>
+            {/* User Summary Header */}
+            <div className="d-flex align-items-center p-3 bg-light rounded border mb-3">
+              <Avatar
+                src={user.picture}
+                name={fullName}
+                size={48}
+                rounded={false}
+                className="me-3 flex-shrink-0 border"
+                style={{ borderRadius: '10px' }}
+              />
+              <div className="overflow-hidden">
+                <h6 className="mb-1 fw-bold text-dark text-truncate">{fullName}</h6>
+                <div className="d-flex align-items-center flex-wrap gap-2">
+                  <Badge
+                    bg="primary-subtle"
+                    className="text-primary border border-primary-subtle fw-semibold"
                   >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary d-flex align-items-center"
-                    disabled={updatingPassword}
+                    {roleName}
+                  </Badge>
+                  <span className="text-muted small">ID: U-{user.id}</span>
+                  <Badge
+                    bg={isActive ? 'success-subtle' : 'danger-subtle'}
+                    className={`${
+                      isActive
+                        ? 'text-success border-success-subtle'
+                        : 'text-danger border-danger-subtle'
+                    } border`}
                   >
-                    {updatingPassword ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-2"></span>
-                        Updating...
-                      </>
-                    ) : (
-                      <>
-                        <i className="ti ti-device-floppy me-1.5"></i>Update Password
-                      </>
-                    )}
-                  </button>
+                    {isActive ? 'Active' : 'Inactive'}
+                  </Badge>
                 </div>
-              </form>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+
+            {/* Login Credentials Info */}
+            <div className="border rounded mb-4 overflow-hidden">
+              <Table size="sm" responsive className="mb-0 align-middle">
+                <thead className="table-light">
+                  <tr>
+                    <th className="py-2 px-3">Login Email</th>
+                    <th className="py-2 px-3">Registered Phone</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="py-2 px-3 fw-semibold text-dark text-break">
+                      {user.email || '—'}
+                    </td>
+                    <td className="py-2 px-3 fw-semibold text-dark">
+                      {user.phone || '—'}
+                    </td>
+                  </tr>
+                </tbody>
+              </Table>
+            </div>
+
+            {/* Change Password Section */}
+            <h6 className="fw-bold text-dark mb-3">
+              <i className="ti ti-key text-primary me-2"></i>Change Password
+            </h6>
+            <Row className="g-3">
+              <Col xs={12}>
+                <Form.Group controlId="modalNewPassword">
+                  <Form.Label className="fw-semibold">
+                    New Password <span className="text-danger">*</span>
+                  </Form.Label>
+                  <InputGroup>
+                    <Form.Control
+                      type={showNewPassword ? 'text' : 'password'}
+                      placeholder="Enter new password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      autoComplete="new-password"
+                      disabled={updatingPassword}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline-secondary"
+                      onClick={() => setShowNewPassword((prev) => !prev)}
+                      tabIndex={-1}
+                    >
+                      <i className={`ti ${showNewPassword ? 'ti-eye' : 'ti-eye-off'}`}></i>
+                    </Button>
+                  </InputGroup>
+                </Form.Group>
+              </Col>
+              <Col xs={12}>
+                <Form.Group controlId="modalConfirmPassword">
+                  <Form.Label className="fw-semibold">
+                    Confirm Password <span className="text-danger">*</span>
+                  </Form.Label>
+                  <InputGroup>
+                    <Form.Control
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      placeholder="Re-enter new password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      autoComplete="new-password"
+                      disabled={updatingPassword}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline-secondary"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      tabIndex={-1}
+                    >
+                      <i className={`ti ${showConfirmPassword ? 'ti-eye' : 'ti-eye-off'}`}></i>
+                    </Button>
+                  </InputGroup>
+                </Form.Group>
+              </Col>
+            </Row>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={closeLoginModal}
+              disabled={updatingPassword}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              className="d-inline-flex align-items-center"
+              disabled={updatingPassword}
+            >
+              {updatingPassword ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-2" />
+                  Updating...
+                </>
+              ) : (
+                <>
+                  <i className="ti ti-device-floppy me-2"></i>Update Password
+                </>
+              )}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </div>
   );
 };

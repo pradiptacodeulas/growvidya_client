@@ -175,7 +175,7 @@ const StudentDashboard = () => {
     return { index: -1, status: null };
   })();
 
-  // 6 Practical Frequent Quick Links with Large Clear Icons (fs-30 = 30px)
+  // 6 Practical Frequent Quick Links with Large Clear Icons (fs-2)
   const quickLinks = useMemo(
     () => [
       {
@@ -305,7 +305,7 @@ const StudentDashboard = () => {
       >
         <Card.Body className="p-3 p-md-4">
           <div className="d-flex align-items-start justify-content-between gap-3">
-            <div className="d-flex align-items-center gap-3 min-w-0">
+            <div className="d-flex align-items-center gap-3" style={{ minWidth: 0 }}>
               <div className="rounded-circle p-1 bg-white bg-opacity-10 flex-shrink-0">
                 <Avatar
                   src={resolveImageUrl(student.picture)}
@@ -314,18 +314,18 @@ const StudentDashboard = () => {
                   rounded
                 />
               </div>
-              <div className="min-w-0">
+              <div style={{ minWidth: 0 }}>
                 {student.admission_number && (
                   <div className="mb-2">
-                    <Badge bg="primary" className="fs-13 px-3 py-2 fw-semibold">
+                    <Badge bg="primary" className="px-3 py-2 fw-semibold">
                       Adm: {student.admission_number}
                     </Badge>
                   </div>
                 )}
                 <h3 className="fw-bold text-white mb-2 text-truncate">{studentName}</h3>
-                <div className="d-flex align-items-center flex-wrap gap-3 text-white-50 fs-14 mb-2">
+                <div className="d-flex align-items-center flex-wrap gap-3 text-white-50 mb-2">
                   <span className="d-inline-flex align-items-center gap-1">
-                    <i className="ti ti-chalkboard fs-16 text-white"></i>
+                    <i className="ti ti-chalkboard fs-6 text-white"></i>
                     <span>
                       Class {className}
                       {sectionName ? ` - ${sectionName}` : ''}
@@ -333,14 +333,14 @@ const StudentDashboard = () => {
                   </span>
                   {student.roll_number && (
                     <span className="d-inline-flex align-items-center gap-1">
-                      <i className="ti ti-id-badge-2 fs-16 text-white"></i>
+                      <i className="ti ti-id-badge-2 fs-6 text-white"></i>
                       <span>Roll No: {student.roll_number}</span>
                     </span>
                   )}
                 </div>
                 {student.school_name && (
-                  <p className="text-white fs-15 fw-semibold mb-0 d-inline-flex align-items-center gap-2">
-                    <i className="ti ti-school fs-18 text-white"></i>
+                  <p className="text-white fs-6 fw-semibold mb-0 d-inline-flex align-items-center gap-2">
+                    <i className="ti ti-school fs-5 text-white"></i>
                     <span>{student.school_name}</span>
                   </p>
                 )}
@@ -355,7 +355,7 @@ const StudentDashboard = () => {
               title="Edit Profile"
               aria-label="Edit Profile"
             >
-              <i className="ti ti-edit fs-16"></i>
+              <i className="ti ti-edit fs-6"></i>
             </Link>
           </div>
         </Card.Body>
@@ -365,7 +365,7 @@ const StudentDashboard = () => {
       <div className="mb-4">
         <div className="d-flex align-items-center justify-content-between mb-2">
           <h5 className="fw-bold text-dark mb-0">Quick Links</h5>
-          <span className="text-muted fs-13">Frequently used shortcuts</span>
+          <span className="text-muted small">Frequently used shortcuts</span>
         </div>
         <Row className="g-3">
           {quickLinks.map((item) => (
@@ -377,14 +377,14 @@ const StudentDashboard = () => {
                       className={`d-inline-flex align-items-center justify-content-center rounded-circle mb-2 ${item.circleClass}`}
                       style={{ width: 64, height: 64 }}
                     >
-                      <i className={`ti ${item.icon} fs-30`}></i>
+                      <i className={`ti ${item.icon} fs-2`}></i>
                     </div>
-                    <div className="fw-semibold text-dark fs-14">{item.label}</div>
+                    <div className="fw-semibold text-dark">{item.label}</div>
                     {item.badge && (
                       <Badge
                         bg={item.badgeBg}
                         text={item.badgeText}
-                        className="fs-12 px-2 py-1 mt-2"
+                        className="px-2 py-1 mt-2"
                       >
                         {item.badge}
                       </Badge>
@@ -405,11 +405,11 @@ const StudentDashboard = () => {
               <div>
                 <div className="d-flex align-items-center gap-2 mb-1">
                   <h5 className="card-title mb-0 fw-bold text-white">Today&apos;s Classes</h5>
-                  <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                  <Badge bg="light" text="dark" className="px-2 py-1">
                     {todayWeekday}
                   </Badge>
                 </div>
-                <span className="text-white text-opacity-75 fs-13">
+                <span className="text-white text-opacity-75 small">
                   {todayClasses.length} scheduled period{todayClasses.length === 1 ? '' : 's'}
                 </span>
               </div>
@@ -419,7 +419,7 @@ const StudentDashboard = () => {
             </Card.Header>
             <Card.Body className="p-0">
               {loading ? (
-                <div className="text-center py-5 text-muted fs-14">
+                <div className="text-center py-5 text-muted">
                   <Spinner animation="border" size="sm" className="me-2 text-primary" />
                   Loading today&apos;s schedule...
                 </div>
@@ -434,7 +434,7 @@ const StudentDashboard = () => {
                 <div className="table-responsive">
                   <Table hover className="align-middle mb-0">
                     <thead className="table-light">
-                      <tr className="fs-13 text-muted text-uppercase">
+                      <tr className="small text-muted text-uppercase">
                         <th>Time</th>
                         <th>Subject</th>
                         <th>Teacher</th>
@@ -449,26 +449,26 @@ const StudentDashboard = () => {
                           <tr key={cls.id || idx} className={isHighlighted ? 'table-light' : ''}>
                             <td className={`text-nowrap ${cellClass}`}>
                               <div className="d-flex align-items-center gap-2">
-                                <span className="fw-semibold text-dark fs-14">
+                                <span className="fw-semibold text-dark">
                                   {formatTime(cls.start_time)} - {formatTime(cls.end_time)}
                                 </span>
                                 {isHighlighted && highlightedPeriod.status && (
                                   <Badge
                                     bg={highlightedPeriod.status === 'Now' ? 'success' : 'info'}
-                                    className="fs-12 px-2 py-1"
+                                    className="px-2 py-1"
                                   >
                                     {highlightedPeriod.status}
                                   </Badge>
                                 )}
                               </div>
                             </td>
-                            <td className={`fw-semibold text-dark fs-14 ${cellClass}`}>
+                            <td className={`fw-semibold text-dark ${cellClass}`}>
                               {cls.subject_name || 'Subject'}
                             </td>
-                            <td className={`text-muted fs-14 ${cellClass}`}>
+                            <td className={`text-muted ${cellClass}`}>
                               {cls.teacher_name || 'Assigned Teacher'}
                             </td>
-                            <td className={`text-muted fs-14 ${cellClass}`}>
+                            <td className={`text-muted ${cellClass}`}>
                               {cls.room_no || cls.room_number || '-'}
                             </td>
                           </tr>
@@ -492,19 +492,19 @@ const StudentDashboard = () => {
                   <h5 className="card-title mb-0 fw-bold text-dark">My Attendance</h5>
                   <Link
                     to="/student/attendance"
-                    className="btn btn-sm btn-link text-decoration-none p-0 fs-14"
+                    className="btn btn-sm btn-link text-decoration-none p-0"
                   >
                     Details
                   </Link>
                 </Card.Header>
                 <Card.Body className="py-3">
                   {loading ? (
-                    <div className="text-center py-4 text-muted fs-14">
+                    <div className="text-center py-4 text-muted">
                       <Spinner animation="border" size="sm" className="me-2 text-primary" />
                       Loading...
                     </div>
                   ) : totalDays === 0 ? (
-                    <div className="text-center py-4 text-muted fs-14">
+                    <div className="text-center py-4 text-muted">
                       No attendance marked yet this month.
                     </div>
                   ) : (
@@ -521,16 +521,16 @@ const StudentDashboard = () => {
                       <Col xs={6}>
                         <div className="d-flex flex-column gap-3">
                           <div className="d-flex align-items-center justify-content-between">
-                            <span className="text-dark fs-15 fw-medium">Present</span>
-                            <span className="fs-18 fw-bold text-success">{presentDays}</span>
+                            <span className="text-dark fs-6 fw-medium">Present</span>
+                            <span className="fs-5 fw-bold text-success">{presentDays}</span>
                           </div>
                           <div className="d-flex align-items-center justify-content-between">
-                            <span className="text-dark fs-15 fw-medium">Absent</span>
-                            <span className="fs-18 fw-bold text-danger">{absentDays}</span>
+                            <span className="text-dark fs-6 fw-medium">Absent</span>
+                            <span className="fs-5 fw-bold text-danger">{absentDays}</span>
                           </div>
                           <div className="d-flex align-items-center justify-content-between">
-                            <span className="text-dark fs-15 fw-medium">Late / Half</span>
-                            <span className="fs-18 fw-bold text-warning">{lateHalfDays}</span>
+                            <span className="text-dark fs-6 fw-medium">Late / Half</span>
+                            <span className="fs-5 fw-bold text-warning">{lateHalfDays}</span>
                           </div>
                         </div>
                       </Col>
@@ -547,19 +547,19 @@ const StudentDashboard = () => {
                   <h5 className="card-title mb-0 fw-bold text-dark">Assignments Progress</h5>
                   <Link
                     to="/student/assignments"
-                    className="btn btn-sm btn-link text-decoration-none p-0 fs-14"
+                    className="btn btn-sm btn-link text-decoration-none p-0"
                   >
                     Open
                   </Link>
                 </Card.Header>
                 <Card.Body className="py-3">
                   {loading ? (
-                    <div className="text-center py-4 text-muted fs-14">
+                    <div className="text-center py-4 text-muted">
                       <Spinner animation="border" size="sm" className="me-2 text-primary" />
                       Loading...
                     </div>
                   ) : totalAssignments === 0 ? (
-                    <div className="text-center py-4 text-muted fs-14">
+                    <div className="text-center py-4 text-muted">
                       No assignments assigned yet.
                     </div>
                   ) : (
@@ -576,18 +576,18 @@ const StudentDashboard = () => {
                       <Col xs={6}>
                         <div className="d-flex flex-column gap-3">
                           <div className="d-flex align-items-center justify-content-between">
-                            <span className="text-dark fs-15 fw-medium">Total</span>
-                            <span className="fs-18 fw-bold text-dark">{totalAssignments}</span>
+                            <span className="text-dark fs-6 fw-medium">Total</span>
+                            <span className="fs-5 fw-bold text-dark">{totalAssignments}</span>
                           </div>
                           <div className="d-flex align-items-center justify-content-between">
-                            <span className="text-dark fs-15 fw-medium">Attempted</span>
-                            <span className="fs-18 fw-bold text-primary">
+                            <span className="text-dark fs-6 fw-medium">Attempted</span>
+                            <span className="fs-5 fw-bold text-primary">
                               {attemptedAssignments}
                             </span>
                           </div>
                           <div className="d-flex align-items-center justify-content-between">
-                            <span className="text-dark fs-15 fw-medium">Pending</span>
-                            <span className="fs-18 fw-bold text-warning">
+                            <span className="text-dark fs-6 fw-medium">Pending</span>
+                            <span className="fs-5 fw-bold text-warning">
                               {pendingAssignments}
                             </span>
                           </div>
@@ -612,7 +612,7 @@ const StudentDashboard = () => {
         </Card.Header>
         <Card.Body className="p-0">
           {loading ? (
-            <div className="text-center py-4 text-muted fs-14">
+            <div className="text-center py-4 text-muted">
               <Spinner animation="border" size="sm" className="me-2 text-primary" />
               Loading notices...
             </div>
@@ -634,15 +634,15 @@ const StudentDashboard = () => {
                     onClick={() => setSelectedNotice(notice)}
                     className="py-3 px-3 px-md-4 d-flex align-items-center justify-content-between gap-3"
                   >
-                    <div className="min-w-0 flex-grow-1">
-                      <div className="fw-semibold text-dark fs-15 text-truncate">
+                    <div className="flex-grow-1" style={{ minWidth: 0 }}>
+                      <div className="fw-semibold text-dark fs-6 text-truncate">
                         {notice.title || 'Announcement'}
                       </div>
                       {excerpt && (
-                        <div className="text-muted fs-13 text-truncate mt-1">{excerpt}</div>
+                        <div className="text-muted small text-truncate mt-1">{excerpt}</div>
                       )}
                     </div>
-                    <Badge bg="light" text="dark" className="fs-12 px-3 py-2 flex-shrink-0">
+                    <Badge bg="light" text="dark" className="px-3 py-2 flex-shrink-0">
                       {formatDate(notice.publish_on || notice.notice_date || notice.created_at)}
                     </Badge>
                   </ListGroup.Item>
@@ -663,7 +663,7 @@ const StudentDashboard = () => {
         <Modal.Header closeButton>
           <div>
             <Modal.Title className="fw-bold h5 mb-1">{selectedNotice?.title}</Modal.Title>
-            <div className="text-muted fs-13">
+            <div className="text-muted small">
               {formatDate(
                 selectedNotice?.publish_on ||
                   selectedNotice?.notice_date ||
@@ -674,7 +674,7 @@ const StudentDashboard = () => {
         </Modal.Header>
         <Modal.Body>
           <div
-            className="p-3 bg-light rounded border fs-14 text-dark"
+            className="p-3 bg-light rounded border text-dark"
             dangerouslySetInnerHTML={{
               __html:
                 selectedNotice?.message || '<p class="text-muted mb-0">No details provided.</p>',

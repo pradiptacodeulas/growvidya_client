@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Badge, Button, Col, Dropdown, Modal, Row, Spinner, Stack } from 'react-bootstrap';
 import {
   fetchCertificateCategoriesApi,
   deleteCertificateCategoryApi,
@@ -91,6 +92,13 @@ const CertificateCategory = () => {
     URL.revokeObjectURL(url);
   };
 
+  const handleOpenEdit = useCallback(
+    (row) => {
+      navigate(`/admin/certificates/category/edit/${encodeParam(row.id)}`);
+    },
+    [navigate]
+  );
+
   const columns = useMemo(
     () => [
       {
@@ -107,7 +115,7 @@ const CertificateCategory = () => {
         cell: ({ value, row }) => (
           <span
             onClick={() => handleOpenEdit(row)}
-            className="fw-semibold text-primary cursor-pointer text-decoration-none"
+            className="fw-semibold text-primary text-decoration-none"
             style={{ cursor: 'pointer' }}
           >
             {value || '—'}
@@ -131,10 +139,14 @@ const CertificateCategory = () => {
         cell: ({ value }) => {
           const isActive = Number(value) === 1;
           return (
-            <span className={isActive ? 'badge-soft-success' : 'badge-soft-danger'}>
-              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} fs-12 me-1`}></i>
+            <Badge
+              bg={isActive ? 'success-subtle' : 'danger-subtle'}
+              text={isActive ? 'success' : 'danger'}
+              className="d-inline-flex align-items-center fw-semibold px-2 py-1"
+            >
+              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} me-1`}></i>
               {isActive ? 'Active' : 'Inactive'}
-            </span>
+            </Badge>
           );
         },
       },
@@ -143,7 +155,7 @@ const CertificateCategory = () => {
         header: 'Created On',
         sortable: true,
         cell: ({ value }) => (
-          <span className="text-muted fs-13">
+          <span className="text-muted small">
             {value ? new Date(value).toLocaleDateString('en-GB') : '—'}
           </span>
         ),
@@ -173,16 +185,16 @@ const CertificateCategory = () => {
         ),
       },
     ],
-    [navigate]
+    [navigate, handleOpenEdit]
   );
 
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Certificate Categories</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Certificate Categories</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -193,40 +205,49 @@ const CertificateCategory = () => {
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
-            onClick={loadData}
-            title="Refresh"
-          >
-            <i className="ti ti-refresh"></i>
-          </button>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              variant="outline-secondary"
+              onClick={loadData}
+              disabled={loading}
+              title="Refresh"
+              aria-label="Refresh"
+            >
+              {loading ? (
+                <Spinner animation="border" size="sm" />
+              ) : (
+                <i className="ti ti-refresh"></i>
+              )}
+            </Button>
 
-          <TableActionMenu
-            trigger={
-              <span className="btn btn-light fw-medium d-inline-flex align-items-center">
+            <Dropdown align="end">
+              <Dropdown.Toggle
+                variant="outline-secondary"
+                id="export-categories-dropdown"
+                className="d-inline-flex align-items-center"
+              >
                 <i className="ti ti-file-export me-2"></i>Export
-              </span>
-            }
-            items={[
-              {
-                label: 'Export as Excel',
-                icon: 'ti ti-file-type-xls text-success',
-                onClick: handleExportCSV,
-              },
-            ]}
-          />
+              </Dropdown.Toggle>
+              <Dropdown.Menu>
+                <Dropdown.Item onClick={handleExportCSV}>
+                  <i className="ti ti-file-type-xls text-success me-2"></i>Export as Excel
+                </Dropdown.Item>
+              </Dropdown.Menu>
+            </Dropdown>
 
-          <Link
-            to="/admin/certificates/category/add"
-            className="btn btn-primary d-flex align-items-center"
-          >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Category
-          </Link>
-        </div>
-      </div>
+            <Button
+              as={Link}
+              to="/admin/certificates/category/add"
+              variant="primary"
+              className="d-inline-flex align-items-center"
+            >
+              <i className="ti ti-square-rounded-plus me-2"></i>Add Category
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
 
       {/* Main DataTable */}
       <DataTable
@@ -244,44 +265,39 @@ const CertificateCategory = () => {
       />
 
       {/* Delete Confirmation Modal */}
-      {deleteModal.show && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered modal-sm">
-            <div className="modal-content border-0 text-center p-3">
-              <div className="modal-body">
-                <div className="text-danger mb-3">
-                  <i className="ti ti-trash-x fs-48"></i>
-                </div>
-                <h5 className="fw-bold">Delete Category</h5>
-                <p className="text-muted mb-4">
-                  Are you sure you want to delete <strong>"{deleteModal.name}"</strong>?
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light"
-                    onClick={() => setDeleteModal({ show: false, id: null, name: '' })}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger"
-                    onClick={handleConfirmDelete}
-                    disabled={deleting}
-                  >
-                    {deleting ? 'Deleting...' : 'Delete'}
-                  </button>
-                </div>
-              </div>
-            </div>
+      <Modal
+        show={deleteModal.show}
+        onHide={() => !deleting && setDeleteModal({ show: false, id: null, name: '' })}
+        centered
+        size="sm"
+      >
+        <Modal.Header closeButton={!deleting}>
+          <Modal.Title as="h5" className="fw-bold">
+            Delete Category
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="text-center py-4">
+          <div className="text-danger mb-3">
+            <i className="ti ti-trash-x display-5"></i>
           </div>
-        </div>
-      )}
+          <p className="text-muted mb-0">
+            Are you sure you want to delete <strong>&quot;{deleteModal.name}&quot;</strong>?
+          </p>
+        </Modal.Body>
+        <Modal.Footer className="justify-content-center">
+          <Button
+            variant="outline-secondary"
+            onClick={() => setDeleteModal({ show: false, id: null, name: '' })}
+            disabled={deleting}
+          >
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={handleConfirmDelete} disabled={deleting}>
+            {deleting && <Spinner animation="border" size="sm" className="me-2" />}
+            {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

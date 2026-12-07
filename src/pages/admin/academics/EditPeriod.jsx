@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Badge, Button, Card, Col, Form, InputGroup, Row, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import {
   fetchPeriodByIdApi,
@@ -8,6 +9,7 @@ import {
   updatePeriodApi,
 } from '../../../api/adminAcademic.api';
 import { decodeParam } from '../../../utils/idHelper';
+import AppSelect from '../../../components/common/AppSelect';
 
 const formatTime12h = (timeVal) => {
   if (!timeVal) return '';
@@ -103,6 +105,15 @@ const EditPeriod = () => {
     [shifts, formData.shift_id]
   );
 
+  const shiftOptions = useMemo(
+    () =>
+      shifts.map((s) => ({
+        value: String(s.id),
+        label: s.shift_name || `Shift ${s.id}`,
+      })),
+    [shifts]
+  );
+
   const selectedShiftSummary = useMemo(() => {
     if (!selectedShift?.start_time || !selectedShift?.end_time) return null;
     return {
@@ -181,11 +192,11 @@ const EditPeriod = () => {
   };
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
         <div className="my-auto mb-2">
-          <h3 className="mb-1">{isEdit ? 'Edit Period' : 'Add Period'}</h3>
+          <h3 className="mb-1 fw-bold">{isEdit ? 'Edit Period' : 'Add Period'}</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -203,164 +214,156 @@ const EditPeriod = () => {
       </div>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
-          {loading ? (
-            <div className="card p-5 text-center shadow-sm">
-              <div className="spinner-border text-primary mx-auto" role="status"></div>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} noValidate>
-              {/* Period Form */}
-              <div className="card">
-                <div className="card-header bg-light">
-                  <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                    <h4 className="text-dark mb-0">Period</h4>
-                    {selectedShiftSummary && (
-                      <span className="badge bg-white text-dark border px-3 py-2 fw-medium">
-                        <i className="ti ti-clock me-1 text-primary"></i>
-                        {selectedShiftSummary.label}: {selectedShiftSummary.formattedStart} - {selectedShiftSummary.formattedEnd}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="card-body pb-1">
-                  <div className="row">
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label" htmlFor="shift_id">
-                          Shift <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className="form-select"
-                          name="shift_id"
-                          id="shift_id"
-                          value={formData.shift_id}
-                          onChange={handleChange}
-                          required
-                        >
-                          <option value="">Select Shift</option>
-                          {shifts.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.shift_name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
+      {loading ? (
+        <Card className="p-5 text-center shadow-sm">
+          <Spinner animation="border" variant="primary" className="mx-auto" role="status" />
+        </Card>
+      ) : (
+        <Form onSubmit={handleSubmit} noValidate>
+          <Card className="shadow-sm">
+            <Card.Header className="bg-white d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Period
+              </Card.Title>
+              {selectedShiftSummary && (
+                <Badge bg="light" text="dark" className="border px-3 py-2 fw-medium">
+                  <i className="ti ti-clock me-1 text-primary"></i>
+                  {selectedShiftSummary.label}: {selectedShiftSummary.formattedStart} -{' '}
+                  {selectedShiftSummary.formattedEnd}
+                </Badge>
+              )}
+            </Card.Header>
+            <Card.Body>
+              <Row className="g-3">
+                <Col md={3}>
+                  <Form.Group controlId="shift_id">
+                    <Form.Label className="fw-semibold">
+                      Shift <span className="text-danger">*</span>
+                    </Form.Label>
+                    <AppSelect
+                      id="shift_id"
+                      options={shiftOptions}
+                      value={
+                        shiftOptions.find(
+                          (opt) => String(opt.value) === String(formData.shift_id)
+                        ) || null
+                      }
+                      onChange={(opt) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          shift_id: opt?.value ?? '',
+                          start_time: '',
+                          end_time: '',
+                        }))
+                      }
+                      placeholder="Select Shift"
+                      isDisabled={saving}
+                      isClearable
+                    />
+                  </Form.Group>
+                </Col>
 
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label" htmlFor="period_name">
-                          Period Name <span className="text-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          name="period_name"
-                          id="period_name"
-                          value={formData.period_name}
-                          onChange={handleChange}
-                          placeholder="Enter period name"
-                          required
-                        />
-                      </div>
-                    </div>
+                <Col md={3}>
+                  <Form.Group controlId="period_name">
+                    <Form.Label className="fw-semibold">
+                      Period Name <span className="text-danger">*</span>
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      name="period_name"
+                      value={formData.period_name}
+                      onChange={handleChange}
+                      placeholder="Enter period name"
+                      required
+                    />
+                  </Form.Group>
+                </Col>
 
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label" htmlFor="start_time">
-                          Start Time <span className="text-danger">*</span>
-                        </label>
-                        <div className="input-group">
-                          <input
-                            type="time"
-                            className={`form-control${!formData.shift_id ? ' bg-light' : ''}`}
-                            value={String(formData.start_time || '').slice(0, 5)}
-                            name="start_time"
-                            id="start_time"
-                            placeholder="Select start time"
-                            onChange={handleChange}
-                            disabled={!formData.shift_id}
-                            required
-                          />
-                          <span className="input-group-text bg-light">
-                            <i className="ti ti-clock"></i>
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+                <Col md={3}>
+                  <Form.Group controlId="start_time">
+                    <Form.Label className="fw-semibold">
+                      Start Time <span className="text-danger">*</span>
+                    </Form.Label>
+                    <InputGroup>
+                      <Form.Control
+                        type="time"
+                        className={!formData.shift_id ? 'bg-light' : ''}
+                        value={String(formData.start_time || '').slice(0, 5)}
+                        name="start_time"
+                        placeholder="Select start time"
+                        onChange={handleChange}
+                        disabled={!formData.shift_id}
+                        required
+                      />
+                      <InputGroup.Text className="bg-light">
+                        <i className="ti ti-clock"></i>
+                      </InputGroup.Text>
+                    </InputGroup>
+                  </Form.Group>
+                </Col>
 
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label" htmlFor="end_time">
-                          End Time <span className="text-danger">*</span>
-                        </label>
-                        <div className="input-group">
-                          <input
-                            type="time"
-                            className={`form-control${!formData.shift_id ? ' bg-light' : ''}`}
-                            value={String(formData.end_time || '').slice(0, 5)}
-                            name="end_time"
-                            id="end_time"
-                            placeholder="Select end time"
-                            onChange={handleChange}
-                            disabled={!formData.shift_id}
-                            required
-                          />
-                          <span className="input-group-text bg-light">
-                            <i className="ti ti-clock"></i>
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+                <Col md={3}>
+                  <Form.Group controlId="end_time">
+                    <Form.Label className="fw-semibold">
+                      End Time <span className="text-danger">*</span>
+                    </Form.Label>
+                    <InputGroup>
+                      <Form.Control
+                        type="time"
+                        className={!formData.shift_id ? 'bg-light' : ''}
+                        value={String(formData.end_time || '').slice(0, 5)}
+                        name="end_time"
+                        placeholder="Select end time"
+                        onChange={handleChange}
+                        disabled={!formData.shift_id}
+                        required
+                      />
+                      <InputGroup.Text className="bg-light">
+                        <i className="ti ti-clock"></i>
+                      </InputGroup.Text>
+                    </InputGroup>
+                  </Form.Group>
+                </Col>
 
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label" htmlFor="status">
-                          Status
-                        </label>
-                        <select
-                          className="form-select"
-                          name="status"
-                          id="status"
-                          value={formData.status}
-                          onChange={handleChange}
-                        >
-                          <option value="1">Active</option>
-                          <option value="2">Inactive</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <Col md={3}>
+                  <Form.Group controlId="status">
+                    <Form.Label className="fw-semibold">Status</Form.Label>
+                    <Form.Select
+                      name="status"
+                      value={formData.status}
+                      onChange={handleChange}
+                    >
+                      <option value="1">Active</option>
+                      <option value="2">Inactive</option>
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+              </Row>
+            </Card.Body>
 
-                <div className="text-end mb-2 p-3 border-top">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/admin/academics/periods')}
-                    className="btn btn-light me-3"
-                    disabled={saving}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn btn-primary" disabled={saving}>
-                    {saving ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1"></span>
-                        Saving...
-                      </>
-                    ) : (
-                      'Submit'
-                    )}
-                  </button>
-                </div>
-              </div>
-              {/* /Period Form */}
-            </form>
-          )}
-        </div>
-      </div>
+            <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+              <Button
+                type="button"
+                variant="outline-secondary"
+                onClick={() => navigate('/admin/academics/periods')}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" disabled={saving}>
+                {saving ? (
+                  <>
+                    <Spinner animation="border" size="sm" className="me-1" />
+                    Saving...
+                  </>
+                ) : (
+                  'Submit'
+                )}
+              </Button>
+            </Card.Footer>
+          </Card>
+        </Form>
+      )}
     </div>
   );
 };

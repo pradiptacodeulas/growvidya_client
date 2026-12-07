@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { Badge, Button, Modal, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import adminAcademicApi, { deleteAcademicYearApi, updateAcademicYearApi } from '../../../api/adminAcademic.api';
 import DataTable from '../../../components/common/DataTable';
@@ -179,10 +180,14 @@ const AcademicYearsList = () => {
                 }
                 onChange={() => handleToggleCurrent(row)}
               />
-              <span className={isCurr ? 'badge-soft-info' : 'badge-soft-secondary'}>
-                <i className={`ti ${isCurr ? 'ti-check' : 'ti-minus'} fs-12 me-1`}></i>
+              <Badge
+                bg={isCurr ? 'info-subtle' : 'secondary-subtle'}
+                text={isCurr ? 'info-emphasis' : 'secondary-emphasis'}
+                className={`border ${isCurr ? 'border-info-subtle' : 'border-secondary-subtle'}`}
+              >
+                <i className={`ti ${isCurr ? 'ti-check' : 'ti-minus'} me-1`}></i>
                 {isCurr ? 'Yes' : 'No'}
-              </span>
+              </Badge>
             </div>
           );
         },
@@ -196,10 +201,14 @@ const AcademicYearsList = () => {
         cell: ({ value }) => {
           const isActive = value === 1 || value === '1' || value === true;
           return (
-            <span className={isActive ? 'badge-soft-success' : 'badge-soft-danger'}>
-              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} fs-12 me-1`}></i>
+            <Badge
+              bg={isActive ? 'success-subtle' : 'danger-subtle'}
+              text={isActive ? 'success-emphasis' : 'danger-emphasis'}
+              className={`border ${isActive ? 'border-success-subtle' : 'border-danger-subtle'}`}
+            >
+              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} me-1`}></i>
               {isActive ? 'Active' : 'Inactive'}
-            </span>
+            </Badge>
           );
         },
       },
@@ -247,7 +256,7 @@ const AcademicYearsList = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
         <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Academic Year List</h3>
+          <h3 className="mb-1 fw-bold">Academic Year List</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -260,15 +269,15 @@ const AcademicYearsList = () => {
             </ol>
           </nav>
         </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
-            onClick={fetchYears}
-            title="Refresh"
-          >
-            <i className="ti ti-refresh"></i>
-          </button>
+        <div className="d-flex my-xl-auto align-items-center flex-wrap gap-2">
+          <Button variant="outline-primary" onClick={fetchYears} disabled={loading} title="Refresh">
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-1" />
+            ) : (
+              <i className="ti ti-refresh me-1"></i>
+            )}
+            Refresh
+          </Button>
 
           <Link
             to="/admin/academics/academic-years/add"
@@ -295,62 +304,32 @@ const AcademicYearsList = () => {
       />
 
       {/* Delete Confirmation Modal */}
-      {deleteModalOpen && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
-              <div className="modal-header border-0 pb-0">
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setDeleteModalOpen(false)}
-                  aria-label="Close"
-                  disabled={deleting}
-                ></button>
-              </div>
-              <div className="modal-body text-center pt-0 pb-4">
-                <div className="text-danger mb-3">
-                  <i className="ti ti-trash-x fs-48"></i>
-                </div>
-                <h4 className="mb-2">Delete Academic Year</h4>
-                <p className="text-muted mb-4">
-                  Are you sure you want to delete{' '}
-                  <strong>{yearToDelete?.academic_year}</strong>? This action cannot be undone.
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light px-4"
-                    onClick={() => setDeleteModalOpen(false)}
-                    disabled={deleting}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger px-4"
-                    onClick={handleDelete}
-                    disabled={deleting}
-                  >
-                    {deleting ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        Deleting...
-                      </>
-                    ) : (
-                      'Delete'
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        show={deleteModalOpen}
+        onHide={() => !deleting && setDeleteModalOpen(false)}
+        centered
+      >
+        <Modal.Header closeButton={!deleting}>
+          <Modal.Title as="h5">Delete Academic Year</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          Are you sure you want to delete <strong>{yearToDelete?.academic_year}</strong>? This
+          action cannot be undone.
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="outline-secondary"
+            onClick={() => setDeleteModalOpen(false)}
+            disabled={deleting}
+          >
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={handleDelete} disabled={deleting}>
+            {deleting && <Spinner animation="border" size="sm" className="me-2" />}
+            {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

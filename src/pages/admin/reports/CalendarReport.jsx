@@ -1,9 +1,23 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Modal } from 'react-bootstrap';
+import {
+  Badge,
+  Button,
+  ButtonGroup,
+  Card,
+  Col,
+  Modal,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import { getCalendarEventsApi } from '../../../api/adminReport.api';
 import NoData from '../../../components/common/NoData';
+
+const normalizeEventClasses = (cls) =>
+  cls ? String(cls).replace(/-transparent\b/g, '-subtle') : '';
 
 const CalendarReport = () => {
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -231,12 +245,12 @@ const CalendarReport = () => {
   }, [currentView, month, year, currentDate, weekDays]);
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1 text-dark fw-semibold">Calendar Report</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Calendar Report</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -247,96 +261,101 @@ const CalendarReport = () => {
               </li>
             </ol>
           </nav>
-        </div>
-      </div>
-      {/* /Page Header */}
+        </Col>
+      </Row>
 
       {/* Calendar Card */}
-      <div className="card shadow-sm border-0 mb-4">
-        <div className="card-body p-4">
-          <div id="calendar" style={{ width: '100%' }} className="fc fc-media-screen fc-direction-ltr fc-theme-standard">
+      <Card className="shadow-sm mb-4">
+        <Card.Body className="p-4">
+          <div id="calendar" className="w-100">
             {/* Header Toolbar */}
-            <div className="fc-header-toolbar fc-toolbar fc-toolbar-ltr d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
+            <div className="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
               {/* Left Button Group: Prev, Next, Today */}
-              <div className="fc-toolbar-chunk d-flex align-items-center gap-2">
-                <div className="fc-button-group btn-group" role="group">
-                  <button
+              <Stack direction="horizontal" gap={2}>
+                <ButtonGroup size="sm" aria-label="Calendar navigation">
+                  <Button
                     type="button"
-                    title="Previous month"
-                    className="fc-prev-button fc-button fc-button-primary btn btn-outline-primary btn-sm"
+                    variant="outline-primary"
+                    title="Previous"
                     onClick={handlePrev}
                   >
                     <i className="ti ti-chevron-left"></i>
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    title="Next month"
-                    className="fc-next-button fc-button fc-button-primary btn btn-outline-primary btn-sm"
+                    variant="outline-primary"
+                    title="Next"
                     onClick={handleNext}
                   >
                     <i className="ti ti-chevron-right"></i>
-                  </button>
-                </div>
-                <button
+                  </Button>
+                </ButtonGroup>
+                <Button
                   type="button"
-                  title="This month"
-                  className="fc-today-button fc-button fc-button-primary btn btn-light btn-sm fw-medium border"
+                  size="sm"
+                  variant="outline-secondary"
+                  title="Today"
                   onClick={handleToday}
                 >
-                  today
-                </button>
-              </div>
+                  Today
+                </Button>
+              </Stack>
 
               {/* Center Title */}
-              <div className="fc-toolbar-chunk">
-                <h2 className="fc-toolbar-title fs-20 text-dark fw-bold mb-0" id="fc-dom-1">
-                  {headerTitle}
-                </h2>
-              </div>
+              <h4 className="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                {headerTitle}
+                {loading && <Spinner animation="border" size="sm" variant="primary" />}
+              </h4>
 
-              {/* Right Button Group: month, week, day */}
-              <div className="fc-toolbar-chunk">
-                <div className="fc-button-group btn-group" role="group">
-                  <button
-                    type="button"
-                    title="month view"
-                    className={`fc-dayGridMonth-button fc-button btn btn-sm ${currentView === 'month' ? 'btn-primary active text-white' : 'btn-outline-light bg-white text-dark border'}`}
-                    onClick={() => setCurrentView('month')}
-                  >
-                    month
-                  </button>
-                  <button
-                    type="button"
-                    title="week view"
-                    className={`fc-timeGridWeek-button fc-button btn btn-sm ${currentView === 'week' ? 'btn-primary active text-white' : 'btn-outline-light bg-white text-dark border'}`}
-                    onClick={() => setCurrentView('week')}
-                  >
-                    week
-                  </button>
-                  <button
-                    type="button"
-                    title="day view"
-                    className={`fc-timeGridDay-button fc-button btn btn-sm ${currentView === 'day' ? 'btn-primary active text-white' : 'btn-outline-light bg-white text-dark border'}`}
-                    onClick={() => setCurrentView('day')}
-                  >
-                    day
-                  </button>
-                </div>
-              </div>
+              {/* Right Button Group: Month, Week, Day */}
+              <ButtonGroup size="sm" aria-label="Calendar views">
+                <Button
+                  type="button"
+                  variant={currentView === 'month' ? 'primary' : 'outline-secondary'}
+                  active={currentView === 'month'}
+                  title="Month view"
+                  onClick={() => setCurrentView('month')}
+                >
+                  Month
+                </Button>
+                <Button
+                  type="button"
+                  variant={currentView === 'week' ? 'primary' : 'outline-secondary'}
+                  active={currentView === 'week'}
+                  title="Week view"
+                  onClick={() => setCurrentView('week')}
+                >
+                  Week
+                </Button>
+                <Button
+                  type="button"
+                  variant={currentView === 'day' ? 'primary' : 'outline-secondary'}
+                  active={currentView === 'day'}
+                  title="Day view"
+                  onClick={() => setCurrentView('day')}
+                >
+                  Day
+                </Button>
+              </ButtonGroup>
             </div>
 
             {/* MONTH VIEW */}
             {currentView === 'month' && (
-              <div className="fc-view-harness fc-view-harness-active" style={{ minHeight: '650px' }}>
-                <div className="fc-dayGridMonth-view fc-view fc-daygrid table-responsive border rounded">
-                  <table className="table table-bordered mb-0" style={{ width: '100%', minWidth: '850px', tableLayout: 'fixed' }}>
-                    <thead className="thead-light">
-                      <tr className="bg-light">
+              <div style={{ minHeight: '650px' }}>
+                <div className="border rounded overflow-hidden">
+                  <Table
+                    bordered
+                    responsive
+                    className="mb-0"
+                    style={{ width: '100%', minWidth: '850px', tableLayout: 'fixed' }}
+                  >
+                    <thead className="table-light">
+                      <tr>
                         {dayNames.map((dName, idx) => (
                           <th
                             key={idx}
-                            className="text-center py-2 fw-semibold text-dark"
-                            style={{ width: '14.28%', fontSize: '13px' }}
+                            className="text-center py-2 fw-semibold text-dark small"
+                            style={{ width: '14.28%' }}
                           >
                             {dName}
                           </th>
@@ -354,7 +373,9 @@ const CalendarReport = () => {
                             return (
                               <td
                                 key={cIdx}
-                                className={`p-2 align-top position-relative ${isOther ? 'bg-light text-muted' : ''} ${isToday ? 'bg-primary-transparent border-primary' : ''}`}
+                                className={`p-2 align-top position-relative ${
+                                  isOther ? 'bg-light text-muted' : ''
+                                } ${isToday ? 'bg-primary-subtle border-primary' : ''}`}
                                 style={{
                                   height: '110px',
                                   overflow: 'hidden',
@@ -363,24 +384,41 @@ const CalendarReport = () => {
                               >
                                 <div className="d-flex justify-content-between align-items-center mb-1">
                                   <span
-                                    className={`badge rounded-circle d-inline-flex align-items-center justify-content-center ${isToday ? 'bg-primary text-white fw-bold' : isOther ? 'text-muted' : 'text-dark fw-medium'}`}
-                                    style={{ width: '24px', height: '24px', fontSize: '12px' }}
+                                    className={`rounded-circle d-inline-flex align-items-center justify-content-center ${
+                                      isToday
+                                        ? 'bg-primary text-white fw-bold'
+                                        : isOther
+                                        ? 'text-muted'
+                                        : 'text-dark fw-medium'
+                                    }`}
+                                    style={{ width: '24px', height: '24px', fontSize: '0.75rem' }}
                                   >
                                     {cell.dayNum}
                                   </span>
                                   {dayEvents.length > 0 && (
-                                    <span className="badge bg-secondary-light text-secondary fs-10 px-1 py-0 rounded">
-                                      {dayEvents.length} {dayEvents.length === 1 ? 'event' : 'events'}
-                                    </span>
+                                    <Badge
+                                      bg="secondary-subtle"
+                                      text="secondary"
+                                      style={{ fontSize: '0.65rem' }}
+                                    >
+                                      {dayEvents.length}{' '}
+                                      {dayEvents.length === 1 ? 'event' : 'events'}
+                                    </Badge>
                                   )}
                                 </div>
 
-                                <div className="fc-daygrid-day-events d-flex flex-column gap-1" style={{ maxHeight: '72px', overflowY: 'auto' }}>
+                                <div
+                                  className="d-flex flex-column gap-1"
+                                  style={{ maxHeight: '72px', overflowY: 'auto' }}
+                                >
                                   {dayEvents.map((ev) => (
                                     <div
                                       key={ev.id}
-                                      className={`fc-event px-2 py-1 rounded border small text-truncate fw-medium cursor-pointer ${ev.className || 'bg-primary-transparent border-primary text-primary'}`}
-                                      style={{ fontSize: '11px', cursor: 'pointer' }}
+                                      className={`px-2 py-1 rounded border text-truncate fw-medium ${
+                                        normalizeEventClasses(ev.className) ||
+                                        'bg-primary-subtle border-primary text-primary'
+                                      }`}
+                                      style={{ fontSize: '0.7rem', cursor: 'pointer' }}
                                       onClick={() => handleEventClick(ev)}
                                       title={ev.title}
                                     >
@@ -394,22 +432,32 @@ const CalendarReport = () => {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </Table>
                 </div>
               </div>
             )}
 
             {/* WEEK VIEW */}
             {currentView === 'week' && (
-              <div className="fc-view-harness fc-view-harness-active" style={{ minHeight: '600px' }}>
-                <div className="table-responsive border rounded">
-                  <table className="table table-bordered mb-0" style={{ width: '100%', minWidth: '850px' }}>
-                    <thead className="thead-light">
-                      <tr className="bg-light">
+              <div style={{ minHeight: '600px' }}>
+                <div className="border rounded overflow-hidden">
+                  <Table
+                    bordered
+                    responsive
+                    className="mb-0"
+                    style={{ width: '100%', minWidth: '850px' }}
+                  >
+                    <thead className="table-light">
+                      <tr>
                         {weekDays.map((wd, idx) => (
-                          <th key={idx} className={`text-center py-2 ${wd.isToday ? 'bg-primary text-white' : ''}`}>
-                            <div className="fw-bold fs-14">{wd.dayName}</div>
-                            <div className="fs-12">{wd.dayNum}</div>
+                          <th
+                            key={idx}
+                            className={`text-center py-2 ${
+                              wd.isToday ? 'bg-primary text-white' : ''
+                            }`}
+                          >
+                            <div className="fw-bold">{wd.dayName}</div>
+                            <div className="small">{wd.dayNum}</div>
                           </th>
                         ))}
                       </tr>
@@ -419,20 +467,36 @@ const CalendarReport = () => {
                         {weekDays.map((wd, idx) => {
                           const dayEvents = getEventsForDate(wd.dateStr);
                           return (
-                            <td key={idx} className="p-3 align-top" style={{ width: '14.28%', minHeight: '400px' }}>
+                            <td
+                              key={idx}
+                              className="p-3 align-top"
+                              style={{ width: '14.28%', minHeight: '400px' }}
+                            >
                               <div className="d-flex flex-column gap-2">
                                 {dayEvents.length === 0 ? (
-                                  <span className="text-muted fs-12 text-center d-block py-4">No events</span>
+                                  <span className="text-muted small text-center d-block py-4">
+                                    No events
+                                  </span>
                                 ) : (
                                   dayEvents.map((ev) => (
                                     <div
                                       key={ev.id}
-                                      className={`p-2 rounded border shadow-sm cursor-pointer ${ev.className || 'bg-primary-transparent border-primary text-primary'}`}
+                                      className={`p-2 rounded border shadow-sm ${
+                                        normalizeEventClasses(ev.className) ||
+                                        'bg-primary-subtle border-primary text-primary'
+                                      }`}
                                       onClick={() => handleEventClick(ev)}
                                       style={{ cursor: 'pointer' }}
                                     >
-                                      <p className="fw-bold mb-1 fs-12 text-truncate">{ev.title}</p>
-                                      <span className="badge bg-white text-dark border fs-10">{ev.type}</span>
+                                      <p className="fw-bold mb-1 small text-truncate">{ev.title}</p>
+                                      <Badge
+                                        bg="light"
+                                        text="dark"
+                                        className="border"
+                                        style={{ fontSize: '0.65rem' }}
+                                      >
+                                        {ev.type}
+                                      </Badge>
                                     </div>
                                   ))
                                 )}
@@ -442,69 +506,75 @@ const CalendarReport = () => {
                         })}
                       </tr>
                     </tbody>
-                  </table>
+                  </Table>
                 </div>
               </div>
             )}
 
             {/* DAY VIEW */}
             {currentView === 'day' && (
-              <div className="card border p-3">
-                <div className="d-flex align-items-center justify-content-between border-bottom pb-3 mb-3">
-                  <h5 className="mb-0 text-dark fw-bold">
+              <Card className="border">
+                <Card.Header className="bg-white d-flex align-items-center justify-content-between">
+                  <Card.Title as="h5" className="mb-0 fw-bold text-dark">
                     Events for {monthNames[month]} {currentDate.getDate()}, {year}
-                  </h5>
-                  <span className="badge bg-primary fs-12">
+                  </Card.Title>
+                  <Badge bg="primary">
                     {getEventsForDate(toDateString(currentDate)).length} scheduled
-                  </span>
-                </div>
-                <div className="d-flex flex-column gap-3">
-                  {getEventsForDate(toDateString(currentDate)).length === 0 ? (
-                    <NoData
-                      title="No Events Scheduled"
-                      message="No events scheduled for this day."
-                      imageHeight={100}
-                      py={3}
-                    />
-                  ) : (
-                    getEventsForDate(toDateString(currentDate)).map((ev) => (
-                      <div
-                        key={ev.id}
-                        className={`p-3 rounded border shadow-sm ${ev.className || 'bg-light'}`}
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => handleEventClick(ev)}
-                      >
-                        <div className="d-flex align-items-center justify-content-between mb-2">
-                          <h6 className="fw-bold mb-0 text-dark">{ev.title}</h6>
-                          <span className={`badge ${ev.badgeColor || 'bg-primary'} text-white`}>
-                            {ev.type?.toUpperCase()}
-                          </span>
+                  </Badge>
+                </Card.Header>
+                <Card.Body>
+                  <div className="d-flex flex-column gap-3">
+                    {getEventsForDate(toDateString(currentDate)).length === 0 ? (
+                      <NoData
+                        title="No Events Scheduled"
+                        message="No events scheduled for this day."
+                        imageHeight={100}
+                        py={3}
+                      />
+                    ) : (
+                      getEventsForDate(toDateString(currentDate)).map((ev) => (
+                        <div
+                          key={ev.id}
+                          className={`p-3 rounded border shadow-sm ${
+                            normalizeEventClasses(ev.className) || 'bg-light'
+                          }`}
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => handleEventClick(ev)}
+                        >
+                          <div className="d-flex align-items-center justify-content-between mb-2">
+                            <h6 className="fw-bold mb-0 text-dark">{ev.title}</h6>
+                            <span
+                              className={`badge ${ev.badgeColor || 'bg-primary'} text-white`}
+                            >
+                              {ev.type?.toUpperCase()}
+                            </span>
+                          </div>
+                          <div className="small text-muted mb-2">
+                            <i className="ti ti-clock me-1"></i>
+                            {ev.start ? new Date(ev.start).toLocaleDateString('en-GB') : 'All Day'}
+                            {ev.end && ` - ${new Date(ev.end).toLocaleDateString('en-GB')}`}
+                          </div>
+                          {ev.details && (
+                            <div
+                              className="small text-dark mt-2"
+                              dangerouslySetInnerHTML={{ __html: ev.details }}
+                            />
+                          )}
                         </div>
-                        <div className="small text-muted mb-2">
-                          <i className="ti ti-clock me-1"></i>
-                          {ev.start ? new Date(ev.start).toLocaleDateString('en-GB') : 'All Day'}
-                          {ev.end && ` - ${new Date(ev.end).toLocaleDateString('en-GB')}`}
-                        </div>
-                        {ev.details && (
-                          <div
-                            className="fs-13 text-dark mt-2"
-                            dangerouslySetInnerHTML={{ __html: ev.details }}
-                          />
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
+                      ))
+                    )}
+                  </div>
+                </Card.Body>
+              </Card>
             )}
           </div>
-        </div>
-      </div>
+        </Card.Body>
+      </Card>
 
       {/* Event Details Modal */}
       <Modal show={showModal} onHide={() => setShowModal(false)} centered>
         <Modal.Header closeButton>
-          <Modal.Title className="fs-16 fw-bold text-dark">
+          <Modal.Title as="h5" className="fw-bold text-dark">
             <i className="ti ti-calendar-event me-2 text-primary"></i>
             Event Details
           </Modal.Title>
@@ -519,21 +589,25 @@ const CalendarReport = () => {
                 </span>
               </div>
               <div className="bg-light p-3 rounded mb-3">
-                <div className="row g-2">
-                  <div className="col-12">
+                <Row className="g-2">
+                  <Col xs={12}>
                     <span className="text-muted small d-block">Schedule / Date:</span>
-                    <span className="text-dark fw-medium fs-13">
-                      {selectedEvent.start ? new Date(selectedEvent.start).toLocaleString('en-GB') : '—'}
-                      {selectedEvent.end ? ` to ${new Date(selectedEvent.end).toLocaleString('en-GB')}` : ''}
+                    <span className="text-dark fw-medium small">
+                      {selectedEvent.start
+                        ? new Date(selectedEvent.start).toLocaleString('en-GB')
+                        : '—'}
+                      {selectedEvent.end
+                        ? ` to ${new Date(selectedEvent.end).toLocaleString('en-GB')}`
+                        : ''}
                     </span>
-                  </div>
-                </div>
+                  </Col>
+                </Row>
               </div>
               {selectedEvent.details && (
                 <div>
-                  <span className="text-muted small d-block mb-1">Details & Description:</span>
+                  <span className="text-muted small d-block mb-1">Details &amp; Description:</span>
                   <div
-                    className="p-3 border rounded text-dark fs-13"
+                    className="p-3 border rounded text-dark small"
                     style={{ maxHeight: '200px', overflowY: 'auto' }}
                     dangerouslySetInnerHTML={{ __html: selectedEvent.details }}
                   />
@@ -543,9 +617,9 @@ const CalendarReport = () => {
           )}
         </Modal.Body>
         <Modal.Footer>
-          <button className="btn btn-light btn-sm" onClick={() => setShowModal(false)}>
+          <Button variant="outline-secondary" size="sm" onClick={() => setShowModal(false)}>
             Close
-          </button>
+          </Button>
         </Modal.Footer>
       </Modal>
     </div>

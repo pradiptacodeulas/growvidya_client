@@ -54,8 +54,8 @@ const StudentTransport = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">School Transport</h3>
-          <p className="text-muted fs-14 mb-0">
+          <h3 className="mb-1 fw-bold">School Transport</h3>
+          <p className="text-muted mb-0">
             View your assigned bus route, vehicle details, pickup/drop points, and transport staff contacts.
           </p>
         </div>
@@ -64,7 +64,7 @@ const StudentTransport = () => {
             <Badge
               bg={transport ? 'success' : 'light'}
               text={transport ? undefined : 'dark'}
-              className="fs-13 px-3 py-2"
+              className="px-3 py-2"
             >
               {transport ? 'Transport Enrolled' : 'Self Commute'}
             </Badge>
@@ -87,7 +87,7 @@ const StudentTransport = () => {
 
       {loading ? (
         <Card className="border-0 shadow-sm">
-          <Card.Body className="text-center py-5 text-muted fs-14">
+          <Card.Body className="text-center py-5 text-muted">
             <Spinner animation="border" size="sm" className="me-2 text-primary" />
             Loading transport details...
           </Card.Body>
@@ -109,24 +109,24 @@ const StudentTransport = () => {
           <div className="bg-light border-bottom p-3 p-md-4">
             <Row className="g-3 align-items-center">
               <Col md={4}>
-                <div className="text-muted fs-13 fw-semibold mb-1">Assigned Route</div>
+                <div className="text-muted small fw-semibold mb-1">Assigned Route</div>
                 <h4 className="fw-bold text-dark mb-2">{routeName}</h4>
-                <Badge bg="primary" className="fs-13 px-3 py-2">
+                <Badge bg="primary" className="px-3 py-2">
                   {plateNumber}
                 </Badge>
               </Col>
 
               <Col sm={6} md={4}>
                 <div className="p-3 bg-white rounded border">
-                  <div className="text-muted fs-13 mb-1">Pickup Point</div>
-                  <div className="fw-bold text-dark fs-15">{pickupPoint}</div>
+                  <div className="text-muted small mb-1">Pickup Point</div>
+                  <div className="fw-bold text-dark fs-6">{pickupPoint}</div>
                 </div>
               </Col>
 
               <Col sm={6} md={4}>
                 <div className="p-3 bg-white rounded border">
-                  <div className="text-muted fs-13 mb-1">Drop Point</div>
-                  <div className="fw-bold text-dark fs-15">{dropPoint}</div>
+                  <div className="text-muted small mb-1">Drop Point</div>
+                  <div className="fw-bold text-dark fs-6">{dropPoint}</div>
                 </div>
               </Col>
             </Row>
@@ -143,14 +143,14 @@ const StudentTransport = () => {
                         key={row.label}
                         className="py-3 px-3 d-flex align-items-center justify-content-between gap-2"
                       >
-                        <span className="text-muted fs-14 fw-semibold">{row.label}</span>
+                        <span className="text-muted fw-semibold">{row.label}</span>
                         {row.badge ? (
-                          <Badge bg="light" text="dark" className="fs-13 px-2 py-1">
+                          <Badge bg="light" text="dark" className="px-2 py-1">
                             {row.badge}
                           </Badge>
                         ) : (
                           <span
-                            className={`fs-14 ${row.bold ? 'fw-semibold text-dark' : 'text-dark'}`}
+                            className={row.bold ? 'fw-semibold text-dark' : 'text-dark'}
                           >
                             {row.value}
                           </span>
@@ -164,7 +164,7 @@ const StudentTransport = () => {
               <Col lg={6}>
                 <h6 className="fw-bold text-dark mb-3">Driver &amp; Helper Contacts</h6>
                 {!transport.driver_name && helpers.length === 0 ? (
-                  <div className="p-3 bg-light rounded border text-muted fs-14">
+                  <div className="p-3 bg-light rounded border text-muted">
                     Driver and helper contact details are managed by the school transport office.
                   </div>
                 ) : (
@@ -174,14 +174,14 @@ const StudentTransport = () => {
                         <ListGroup.Item className="py-3 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
                           <div>
                             <div className="d-flex align-items-center gap-2 mb-1">
-                              <span className="fw-semibold text-dark fs-15">
+                              <span className="fw-semibold text-dark fs-6">
                                 {transport.driver_name}
                               </span>
-                              <Badge bg="primary" className="fs-12 px-2 py-1">
+                              <Badge bg="primary" className="px-2 py-1">
                                 Driver
                               </Badge>
                             </div>
-                            <span className="text-muted fs-13">Assigned Bus Driver</span>
+                            <span className="text-muted small">Assigned Bus Driver</span>
                           </div>
                           {transport.driver_phone ? (
                             <a
@@ -191,7 +191,7 @@ const StudentTransport = () => {
                               {transport.driver_phone}
                             </a>
                           ) : (
-                            <span className="text-muted fs-14">-</span>
+                            <span className="text-muted">-</span>
                           )}
                         </ListGroup.Item>
                       )}
@@ -202,14 +202,14 @@ const StudentTransport = () => {
                         >
                           <div>
                             <div className="d-flex align-items-center gap-2 mb-1">
-                              <span className="fw-semibold text-dark fs-15">
+                              <span className="fw-semibold text-dark fs-6">
                                 {helper.name || '-'}
                               </span>
-                              <Badge bg="light" text="dark" className="fs-12 px-2 py-1">
+                              <Badge bg="light" text="dark" className="px-2 py-1">
                                 Helper
                               </Badge>
                             </div>
-                            <span className="text-muted fs-13">Bus Attendant / Helper</span>
+                            <span className="text-muted small">Bus Attendant / Helper</span>
                           </div>
                           {helper.phone ? (
                             <a
@@ -219,7 +219,7 @@ const StudentTransport = () => {
                               {helper.phone}
                             </a>
                           ) : (
-                            <span className="text-muted fs-14">-</span>
+                            <span className="text-muted">-</span>
                           )}
                         </ListGroup.Item>
                       ))}

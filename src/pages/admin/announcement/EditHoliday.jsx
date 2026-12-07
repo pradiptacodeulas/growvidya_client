@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Breadcrumb, Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import {
   fetchHolidayByIdApi,
@@ -169,73 +170,69 @@ const EditHoliday = () => {
 
   if (loading) {
     return (
-      <div className="content content-two">
-        <div className="text-center py-5">
-          <div className="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-          <span className="text-muted">Loading holiday details...</span>
-        </div>
+      <div className="content">
+        <Card className="shadow-sm border-0">
+          <Card.Body className="text-center py-5">
+            <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+            <span className="text-muted">Loading holiday details...</span>
+          </Card.Body>
+        </Card>
       </div>
     );
   }
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1 text-dark fw-semibold">{isEdit ? 'Edit Holiday' : 'Add Holiday'}</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/announcement/holiday">Holidays</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                {isEdit ? 'Edit Holiday' : 'Add Holiday'}
-              </li>
-            </ol>
-          </nav>
-        </div>
-      </div>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col>
+          <h3 className="mb-1 fw-bold">{isEdit ? 'Edit Holiday' : 'Add Holiday'}</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/announcement/holiday' }}>
+              Holidays
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>{isEdit ? 'Edit Holiday' : 'Add Holiday'}</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+      </Row>
 
-      <div className="row">
-        <div className="col-md-12">
-          <form onSubmit={handleSubmit}>
-            <div className="card shadow-sm border-0">
-              <div className="card-header bg-light border-bottom">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark mb-0 fs-16 fw-semibold">Holiday Information</h4>
-                </div>
-              </div>
-              <div className="card-body pb-3 p-4">
-                <div className="row">
+      <Row>
+        <Col xs={12}>
+          <Form onSubmit={handleSubmit}>
+            <Card className="shadow-sm">
+              <Card.Header className="bg-white border-bottom">
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  Holiday Information
+                </Card.Title>
+              </Card.Header>
+              <Card.Body className="p-4">
+                <Row className="g-3">
                   {/* Title */}
-                  <div className="col-md-5">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold text-dark mb-1">
+                  <Col md={5}>
+                    <Form.Group controlId="title">
+                      <Form.Label className="fw-semibold">
                         Holiday Title <span className="text-danger">*</span>
-                      </label>
-                      <input
+                      </Form.Label>
+                      <Form.Control
                         type="text"
-                        className="form-control text-dark"
                         name="title"
-                        id="title"
                         required
                         placeholder="e.g. Diwali Vacation / Winter Break"
                         value={formData.title}
                         onChange={handleChange}
                       />
-                    </div>
-                  </div>
+                    </Form.Group>
+                  </Col>
 
                   {/* Dual Date Range Selection */}
-                  <div className="col-md-4">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold text-dark mb-1">
+                  <Col md={4}>
+                    <Form.Group>
+                      <Form.Label className="fw-semibold">
                         Holiday Date / Range <span className="text-danger">*</span>
-                      </label>
+                      </Form.Label>
                       <DateRangePicker
                         value={formData.daterange}
                         startDate={formData.from_date}
@@ -244,67 +241,69 @@ const EditHoliday = () => {
                         required
                         placeholder="DD/MM/YYYY - DD/MM/YYYY"
                       />
-                    </div>
-                  </div>
+                    </Form.Group>
+                  </Col>
 
                   {/* Status */}
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold text-dark mb-1">Status</label>
-                      <select
+                  <Col md={3}>
+                    <Form.Group controlId="holidayStatus">
+                      <Form.Label className="fw-semibold">Status</Form.Label>
+                      <Form.Select
                         name="status"
-                        className="form-select text-dark"
                         value={formData.status}
                         onChange={handleChange}
                       >
                         <option value={1}>Active</option>
                         <option value={2}>Inactive</option>
-                      </select>
-                    </div>
-                  </div>
+                      </Form.Select>
+                    </Form.Group>
+                  </Col>
 
                   {/* Details with Rich Text Editor */}
-                  <div className="col-md-12">
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold text-dark mb-1">Details</label>
+                  <Col xs={12}>
+                    <Form.Group>
+                      <Form.Label className="fw-semibold">Details</Form.Label>
                       <RichTextEditor
                         value={formData.details}
                         onChange={handleDetailsChange}
                         placeholder="Write detailed holiday notes, campus closure notices, re-opening dates, etc..."
                       />
-                    </div>
-                  </div>
-                </div>
-              </div>
+                    </Form.Group>
+                  </Col>
+                </Row>
+              </Card.Body>
 
               {/* Form Footer Action Buttons */}
-              <div className="text-end mb-2 p-3 bg-white border-top">
-                <button
+              <Card.Footer className="bg-white border-top d-flex justify-content-end gap-2 py-3 px-4">
+                <Button
                   type="button"
+                  variant="outline-secondary"
+                  className="px-4"
                   onClick={() => navigate('/admin/announcement/holiday')}
-                  className="btn btn-light me-3 px-4"
+                  disabled={submitting}
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  className="btn btn-primary px-4 d-inline-flex align-items-center"
+                  variant="primary"
+                  className="px-4 d-inline-flex align-items-center"
                   disabled={submitting}
                 >
                   {submitting ? (
                     <>
-                      <span className="spinner-border spinner-border-sm me-2"></span>
+                      <Spinner animation="border" size="sm" className="me-2" />
                       Saving...
                     </>
                   ) : (
                     'Submit'
                   )}
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+                </Button>
+              </Card.Footer>
+            </Card>
+          </Form>
+        </Col>
+      </Row>
     </div>
   );
 };

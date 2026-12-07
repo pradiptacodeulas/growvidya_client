@@ -1,24 +1,25 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { Button, Form, Modal } from 'react-bootstrap';
 import { subscribeConfirmModal } from '../../utils/confirmModal';
 
 const VARIANT_CONFIG = {
   danger: {
-    btnClass: 'btn-danger',
+    btnVariant: 'danger',
     icon: 'ti-alert-triangle text-danger',
     badgeBg: 'bg-danger-subtle',
   },
   warning: {
-    btnClass: 'btn-warning text-white',
-    icon: 'ti-alert-circle text-warning',
+    btnVariant: 'warning',
+    icon: 'ti-alert-circle text-warning-emphasis',
     badgeBg: 'bg-warning-subtle',
   },
   primary: {
-    btnClass: 'btn-primary',
+    btnVariant: 'primary',
     icon: 'ti-info-circle text-primary',
     badgeBg: 'bg-primary-subtle',
   },
   success: {
-    btnClass: 'btn-success',
+    btnVariant: 'success',
     icon: 'ti-circle-check text-success',
     badgeBg: 'bg-success-subtle',
   },
@@ -38,33 +39,23 @@ const GlobalConfirmModal = () => {
 
   useEffect(() => {
     if (modalState?.mode === 'prompt') {
-      setTimeout(() => inputRef.current?.focus(), 50);
+      const timer = setTimeout(() => inputRef.current?.focus(), 60);
+      return () => clearTimeout(timer);
     }
+    return undefined;
   }, [modalState]);
 
-  useEffect(() => {
-    if (!modalState) return undefined;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        modalState.resolve(modalState.mode === 'prompt' ? null : false);
-        setModalState(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [modalState]);
-
-  if (!modalState) return null;
-
-  const vConfig = VARIANT_CONFIG[modalState.variant] || VARIANT_CONFIG.danger;
+  const vConfig = VARIANT_CONFIG[modalState?.variant] || VARIANT_CONFIG.danger;
 
   const handleCancel = () => {
+    if (!modalState) return;
     modalState.resolve(modalState.mode === 'prompt' ? null : false);
     setModalState(null);
   };
 
   const handleConfirm = (e) => {
     if (e) e.preventDefault();
+    if (!modalState) return;
     if (modalState.mode === 'prompt') {
       modalState.resolve(inputValue.trim() || null);
     } else {
@@ -74,77 +65,51 @@ const GlobalConfirmModal = () => {
   };
 
   return (
-    <div
-      className="modal fade show d-block"
-      tabIndex="-1"
-      style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)', zIndex: 2060 }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleCancel();
-      }}
-    >
-      <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: '440px' }}>
-        <div className="modal-content border-0 shadow-lg rounded-3">
-          <div className="modal-header border-bottom py-3 px-4">
-            <div className="d-flex align-items-center gap-2">
+    <Modal show={Boolean(modalState)} onHide={handleCancel} centered>
+      {modalState && (
+        <Form onSubmit={handleConfirm}>
+          <Modal.Header closeButton>
+            <Modal.Title as="h5" className="d-flex align-items-center gap-2 fw-bold">
               <span
                 className={`d-inline-flex align-items-center justify-content-center rounded-circle ${vConfig.badgeBg}`}
                 style={{ width: '32px', height: '32px' }}
               >
-                <i className={`ti ${vConfig.icon} fs-18`}></i>
+                <i className={`ti ${vConfig.icon}`}></i>
               </span>
-              <h5 className="modal-title fw-bold text-dark mb-0 fs-16">
-                {modalState.title}
-              </h5>
-            </div>
-            <button
-              type="button"
-              className="btn-close"
-              onClick={handleCancel}
-              aria-label="Close"
-            ></button>
-          </div>
+              <span>{modalState.title}</span>
+            </Modal.Title>
+          </Modal.Header>
 
-          <form onSubmit={handleConfirm}>
-            <div className="modal-body px-4 py-3">
-              {modalState.message && (
-                <p
-                  className="text-dark mb-0 fs-14"
-                  style={{ whiteSpace: 'pre-line', lineHeight: '1.55' }}
-                >
-                  {modalState.message}
-                </p>
-              )}
+          <Modal.Body>
+            {modalState.message && (
+              <p className="mb-0" style={{ whiteSpace: 'pre-line' }}>
+                {modalState.message}
+              </p>
+            )}
 
-              {modalState.mode === 'prompt' && (
-                <div className="mt-3">
-                  <input
-                    ref={inputRef}
-                    type="text"
-                    className="form-control"
-                    placeholder={modalState.placeholder || ''}
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                  />
-                </div>
-              )}
-            </div>
+            {modalState.mode === 'prompt' && (
+              <Form.Control
+                ref={inputRef}
+                type="text"
+                className="mt-3"
+                placeholder={modalState.placeholder || ''}
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+              />
+            )}
+          </Modal.Body>
 
-            <div className="modal-footer border-top px-4 py-2.5 gap-2">
-              <button
-                type="button"
-                className="btn btn-light border me-2"
-                onClick={handleCancel}
-              >
-                {modalState.cancelText || 'Cancel'}
-              </button>
-              <button type="submit" className={`btn ${vConfig.btnClass}`}>
-                {modalState.confirmText || 'Confirm'}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+          <Modal.Footer>
+            <Button variant="outline-secondary" type="button" onClick={handleCancel}>
+              {modalState.cancelText || 'Cancel'}
+            </Button>
+            <Button variant={vConfig.btnVariant} type="submit">
+              {modalState.confirmText || 'Confirm'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      )}
+    </Modal>
   );
 };
 

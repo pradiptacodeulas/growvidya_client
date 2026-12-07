@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { Badge, Button, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import DataTable from '../../../components/common/DataTable';
@@ -90,10 +91,10 @@ const ShiftsList = () => {
         header: 'Start Time',
         sortable: true,
         cell: ({ value }) => (
-          <span className="badge bg-light text-dark border px-2.5 py-1.5">
+          <Badge bg="light" text="dark" className="border px-2 py-1">
             <i className="ti ti-clock me-1 text-muted"></i>
             {formatTime(value)}
-          </span>
+          </Badge>
         ),
       },
       {
@@ -101,10 +102,10 @@ const ShiftsList = () => {
         header: 'End Time',
         sortable: true,
         cell: ({ value }) => (
-          <span className="badge bg-light text-dark border px-2.5 py-1.5">
+          <Badge bg="light" text="dark" className="border px-2 py-1">
             <i className="ti ti-clock me-1 text-muted"></i>
             {formatTime(value)}
-          </span>
+          </Badge>
         ),
       },
       {
@@ -116,10 +117,14 @@ const ShiftsList = () => {
         cell: ({ value }) => {
           const isActive = value === 1 || value === '1' || value === true;
           return (
-            <span className={isActive ? 'badge-soft-success' : 'badge-soft-danger'}>
-              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} fs-12 me-1`}></i>
+            <Badge
+              bg={isActive ? 'success-subtle' : 'danger-subtle'}
+              text={isActive ? 'success-emphasis' : 'danger-emphasis'}
+              className={`border ${isActive ? 'border-success-subtle' : 'border-danger-subtle'}`}
+            >
+              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} me-1`}></i>
               {isActive ? 'Active' : 'Inactive'}
-            </span>
+            </Badge>
           );
         },
       },
@@ -150,7 +155,7 @@ const ShiftsList = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
         <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Shift List</h3>
+          <h3 className="mb-1 fw-bold">Shift List</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -163,15 +168,15 @@ const ShiftsList = () => {
             </ol>
           </nav>
         </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
-            onClick={fetchShifts}
-            title="Refresh"
-          >
-            <i className="ti ti-refresh"></i>
-          </button>
+        <div className="d-flex my-xl-auto align-items-center flex-wrap gap-2">
+          <Button variant="outline-primary" onClick={fetchShifts} disabled={loading} title="Refresh">
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-1" />
+            ) : (
+              <i className="ti ti-refresh me-1"></i>
+            )}
+            Refresh
+          </Button>
 
           {can('academic/shift', 'add') && (
             <Link

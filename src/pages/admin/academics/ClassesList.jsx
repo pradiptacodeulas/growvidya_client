@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { confirmAction } from '../../../utils/confirmModal';
 import { Link } from 'react-router-dom';
+import { Badge, Button, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import DataTable from '../../../components/common/DataTable';
@@ -99,7 +100,11 @@ const ClassesList = () => {
         width: '120px',
         align: 'center',
         sortable: true,
-        cell: ({ value }) => <span className="badge bg-light text-secondary border">{value ?? 0}</span>,
+        cell: ({ value }) => (
+          <Badge bg="light" text="dark" className="border">
+            {value ?? 0}
+          </Badge>
+        ),
       },
       {
         accessorKey: 'status',
@@ -110,10 +115,14 @@ const ClassesList = () => {
         cell: ({ value }) => {
           const isActive = value === 1 || value === '1' || value === true;
           return (
-            <span className={isActive ? 'badge-soft-success' : 'badge-soft-danger'}>
-              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} fs-12 me-1`}></i>
+            <Badge
+              bg={isActive ? 'success-subtle' : 'danger-subtle'}
+              text={isActive ? 'success-emphasis' : 'danger-emphasis'}
+              className={`border ${isActive ? 'border-success-subtle' : 'border-danger-subtle'}`}
+            >
+              <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} me-1`}></i>
               {isActive ? 'Active' : 'Inactive'}
-            </span>
+            </Badge>
           );
         },
       },
@@ -150,7 +159,7 @@ const ClassesList = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
         <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Class List</h3>
+          <h3 className="mb-1 fw-bold">Class List</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -163,15 +172,15 @@ const ClassesList = () => {
             </ol>
           </nav>
         </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
-            onClick={fetchClasses}
-            title="Refresh"
-          >
-            <i className="ti ti-refresh"></i>
-          </button>
+        <div className="d-flex my-xl-auto align-items-center flex-wrap gap-2">
+          <Button variant="outline-primary" onClick={fetchClasses} disabled={loading} title="Refresh">
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-1" />
+            ) : (
+              <i className="ti ti-refresh me-1"></i>
+            )}
+            Refresh
+          </Button>
 
           {can('academic/classes', 'add') && (
             <Link

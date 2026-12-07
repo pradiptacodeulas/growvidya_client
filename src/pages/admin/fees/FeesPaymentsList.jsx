@@ -1,7 +1,23 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Alert,
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  Modal,
+  Row,
+  Spinner,
+  Stack,
+  Tab,
+  Tabs,
+} from 'react-bootstrap';
 import adminFeesApi from '../../../api/adminFees.api';
+import AppSelect from '../../../components/common/AppSelect';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import { resolveImageUrl } from '../../../utils/url.util';
@@ -161,6 +177,11 @@ const FeesPaymentsList = () => {
     return list;
   }, [payments]);
 
+  const paymentMethodOptions = useMemo(
+    () => availablePaymentMethods.map((method) => ({ value: method, label: method })),
+    [availablePaymentMethods]
+  );
+
   const filteredPayments = useMemo(() => {
     return payments.filter((p) => {
       const matchMethod = !selectedMethod || (p.payment_method || '').toLowerCase() === selectedMethod.toLowerCase();
@@ -176,10 +197,6 @@ const FeesPaymentsList = () => {
       return matchMethod && matchStatus;
     });
   }, [payments, selectedMethod, selectedStatus]);
-
-  const handlePrint = () => {
-    window.print();
-  };
 
   const handleOpenReceiptInNewTab = async (row) => {
     try {
@@ -223,14 +240,15 @@ const FeesPaymentsList = () => {
         header: 'Receipt #',
         sortable: true,
         cell: ({ value, row }) => (
-          <button
+          <Button
             type="button"
+            variant="link"
             onClick={() => handleOpenReceiptInNewTab(row)}
-            className="btn btn-link p-0 fw-bold text-primary text-decoration-none"
+            className="p-0 fw-bold text-primary text-decoration-none"
             title="Open Fee Receipt PDF in new tab"
           >
             {value}
-          </button>
+          </Button>
         ),
       },
       {
@@ -239,18 +257,20 @@ const FeesPaymentsList = () => {
         sortable: true,
         cell: ({ row }) => (
           <div className="d-flex align-items-center gap-1">
-            <span className="font-monospace text-muted fs-12">
+            <span className="font-monospace text-muted small">
               {row.transaction_id || row.reference_no || '-'}
             </span>
             {(row.reference_no || row.transaction_id) && (
-              <button
+              <Button
                 type="button"
-                className="btn btn-sm btn-link p-0 text-muted"
+                size="sm"
+                variant="link"
+                className="p-0 text-muted"
                 title="Copy Reference / UTR"
                 onClick={() => handleCopy(row.reference_no || row.transaction_id, 'UTR')}
               >
-                <i className="ti ti-copy fs-12"></i>
-              </button>
+                <i className="ti ti-copy small"></i>
+              </Button>
             )}
           </div>
         ),
@@ -264,7 +284,7 @@ const FeesPaymentsList = () => {
             <span className="fw-semibold text-dark d-block">
               {row.first_name} {row.last_name || ''}
             </span>
-            <small className="text-muted d-block fs-12">
+            <small className="text-muted d-block">
               Adm: {row.admission_number || 'N/A'}
             </small>
           </div>
@@ -275,9 +295,10 @@ const FeesPaymentsList = () => {
         header: 'Class & Sec',
         sortable: true,
         cell: ({ row }) => (
-          <span className="badge bg-light text-dark border">
-            {row.class_name || '-'}{row.section_name ? ` (${row.section_name})` : ''}
-          </span>
+          <Badge bg="light" text="dark" className="border">
+            {row.class_name || '-'}
+            {row.section_name ? ` (${row.section_name})` : ''}
+          </Badge>
         ),
       },
       {
@@ -285,9 +306,9 @@ const FeesPaymentsList = () => {
         header: 'Method',
         sortable: true,
         cell: ({ value }) => (
-          <span className="badge bg-light text-dark border">
+          <Badge bg="light" text="dark" className="border">
             {value === 'UPI' ? 'UPI / Online' : value || '-'}
-          </span>
+          </Badge>
         ),
       },
       {
@@ -295,7 +316,7 @@ const FeesPaymentsList = () => {
         header: 'Date',
         sortable: true,
         cell: ({ row }) => (
-          <span className="text-muted fs-13">
+          <span className="text-muted small">
             {formatDate(row.payment_date || row.created_at)}
           </span>
         ),
@@ -306,7 +327,7 @@ const FeesPaymentsList = () => {
         sortable: true,
         align: 'right',
         cell: ({ value }) => (
-          <span className="fw-bold text-success fs-14">{formatCurrency(value)}</span>
+          <span className="fw-bold text-success">{formatCurrency(value)}</span>
         ),
       },
       {
@@ -319,22 +340,31 @@ const FeesPaymentsList = () => {
           const s = (row.status || '').toLowerCase();
           if (s.includes('pending')) {
             return (
-              <span className="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1 fw-bold fs-12">
+              <Badge
+                bg=""
+                className="bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1"
+              >
                 <i className="ti ti-clock me-1"></i>Pending Verification
-              </span>
+              </Badge>
             );
           }
           if (s === 'rejected') {
             return (
-              <span className="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1 fw-bold fs-12">
+              <Badge
+                bg=""
+                className="bg-danger-subtle text-danger-emphasis border border-danger-subtle px-2 py-1"
+              >
                 <i className="ti ti-circle-x me-1"></i>Rejected
-              </span>
+              </Badge>
             );
           }
           return (
-            <span className="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1 fw-bold fs-12">
+            <Badge
+              bg=""
+              className="bg-success-subtle text-success-emphasis border border-success-subtle px-2 py-1"
+            >
               <i className="ti ti-circle-check me-1"></i>Verified
-            </span>
+            </Badge>
           );
         },
       },
@@ -347,16 +377,18 @@ const FeesPaymentsList = () => {
         cell: ({ row }) => {
           const isPending = (row.status || '').toLowerCase().includes('pending');
           return (
-            <div className="d-flex align-items-center justify-content-center gap-1">
+            <Stack direction="horizontal" gap={1} className="justify-content-center">
               {isPending && (
-                <button
+                <Button
                   type="button"
-                  className="btn btn-sm btn-primary fw-bold py-1 px-2 d-inline-flex align-items-center gap-1 shadow-2xs"
+                  size="sm"
+                  variant="primary"
+                  className="fw-semibold d-inline-flex align-items-center gap-1"
                   onClick={() => handleOpenVerifyModal(row)}
                   title="Audit and verify receipt proof"
                 >
-                  <i className="ti ti-checklist fs-13"></i> Verify
-                </button>
+                  <i className="ti ti-checklist"></i> Verify
+                </Button>
               )}
               <TableActionMenu
                 items={[
@@ -364,29 +396,33 @@ const FeesPaymentsList = () => {
                     ? [
                         {
                           label: 'Review & Verify',
-                          icon: 'ti ti-checklist text-primary',
-                          action: () => handleOpenVerifyModal(row),
+                          icon: 'ti ti-checklist',
+                          variant: 'primary',
+                          onClick: () => handleOpenVerifyModal(row),
                         },
                       ]
                     : []),
                   {
                     label: 'View Receipt (New Tab)',
-                    icon: 'ti ti-external-link text-primary',
-                    action: () => handleOpenReceiptInNewTab(row),
+                    icon: 'ti ti-external-link',
+                    variant: 'primary',
+                    onClick: () => handleOpenReceiptInNewTab(row),
                   },
                   {
                     label: 'Download PDF',
-                    icon: 'ti ti-download text-success',
-                    action: () => handleDownloadReceiptPdf(row),
+                    icon: 'ti ti-download',
+                    variant: 'success',
+                    onClick: () => handleDownloadReceiptPdf(row),
                   },
                   {
                     label: 'Print Receipt',
-                    icon: 'ti ti-printer text-secondary',
-                    action: () => handlePrintReceiptPdf(row),
+                    icon: 'ti ti-printer',
+                    variant: 'secondary',
+                    onClick: () => handlePrintReceiptPdf(row),
                   },
                 ]}
               />
-            </div>
+            </Stack>
           );
         },
       },
@@ -397,110 +433,137 @@ const FeesPaymentsList = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Fee Payments &amp; Verification</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/fees/dashboard">Fees</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Payments
-              </li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
-            onClick={fetchPayments}
-            title="Refresh"
-          >
-            <i className="ti ti-refresh"></i>
-          </button>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Fee Payments &amp; Verification</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/fees/dashboard' }}>
+              Fees
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Payments</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              type="button"
+              variant="outline-primary"
+              onClick={fetchPayments}
+              disabled={loading}
+              title="Refresh"
+            >
+              {loading ? (
+                <Spinner animation="border" size="sm" className="me-2" />
+              ) : (
+                <i className="ti ti-refresh me-2"></i>
+              )}
+              Refresh
+            </Button>
 
-          <Link
-            to="/admin/fees/invoices"
-            className="btn btn-primary d-flex align-items-center"
-          >
-            <i className="ti ti-file-invoice me-2"></i>Collect / Invoices
-          </Link>
-        </div>
-      </div>
+            <Button as={Link} to="/admin/fees/invoices" variant="primary">
+              <i className="ti ti-file-invoice me-2"></i>Collect / Invoices
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
 
       {/* Quick Status Filter Tabs */}
-      <div className="d-flex align-items-center gap-2 mb-3 flex-wrap">
-        <button
-          type="button"
-          className={`btn btn-sm ${selectedStatus === '' ? 'btn-primary' : 'btn-outline-secondary bg-white'} fw-semibold`}
-          onClick={() => setSelectedStatus('')}
-        >
-          All Transactions ({payments.length})
-        </button>
-        <button
-          type="button"
-          className={`btn btn-sm ${selectedStatus === 'Pending Verification' ? 'btn-warning text-dark' : 'btn-outline-warning bg-white text-dark'} fw-bold position-relative`}
-          onClick={() => setSelectedStatus('Pending Verification')}
-        >
-          <i className="ti ti-clock me-1"></i>Verification Pending
-          {pendingCount > 0 && (
-            <span className="badge bg-danger rounded-pill ms-2">{pendingCount}</span>
-          )}
-        </button>
-        <button
-          type="button"
-          className={`btn btn-sm ${selectedStatus === 'Success' ? 'btn-success' : 'btn-outline-success bg-white'} fw-semibold`}
-          onClick={() => setSelectedStatus('Success')}
-        >
-          <i className="ti ti-circle-check me-1"></i>Verified ({verifiedCount})
-        </button>
-        <button
-          type="button"
-          className={`btn btn-sm ${selectedStatus === 'Rejected' ? 'btn-danger' : 'btn-outline-danger bg-white'} fw-semibold`}
-          onClick={() => setSelectedStatus('Rejected')}
-        >
-          <i className="ti ti-circle-x me-1"></i>Rejected ({rejectedCount})
-        </button>
-      </div>
+      <Tabs
+        id="fee-payments-status-tabs"
+        activeKey={selectedStatus || 'all'}
+        onSelect={(key) => setSelectedStatus(key === 'all' ? '' : key)}
+        className="mb-3"
+      >
+        <Tab
+          eventKey="all"
+          title={
+            <span>
+              All Transactions{' '}
+              <Badge bg="secondary" pill className="ms-1">
+                {payments.length}
+              </Badge>
+            </span>
+          }
+        />
+        <Tab
+          eventKey="Pending Verification"
+          title={
+            <span>
+              <i className="ti ti-clock me-1"></i>Verification Pending
+              {pendingCount > 0 && (
+                <Badge bg="danger" pill className="ms-1">
+                  {pendingCount}
+                </Badge>
+              )}
+            </span>
+          }
+        />
+        <Tab
+          eventKey="Success"
+          title={
+            <span>
+              <i className="ti ti-circle-check me-1"></i>Verified{' '}
+              <Badge bg="success" pill className="ms-1">
+                {verifiedCount}
+              </Badge>
+            </span>
+          }
+        />
+        <Tab
+          eventKey="Rejected"
+          title={
+            <span>
+              <i className="ti ti-circle-x me-1"></i>Rejected{' '}
+              <Badge bg="danger" pill className="ms-1">
+                {rejectedCount}
+              </Badge>
+            </span>
+          }
+        />
+      </Tabs>
 
       {/* Filter Card */}
-      <div className="bg-white p-3 border rounded-3 d-flex align-items-center justify-content-between flex-wrap mb-4 shadow-2xs">
-        <div className="row g-3 w-100 align-items-center">
-          <div className="col-md-3">
-            <label className="form-label fw-semibold fs-13 mb-1">Payment Method</label>
-            <select
-              className="form-select form-select-sm"
-              value={selectedMethod}
-              onChange={(e) => setSelectedMethod(e.target.value)}
-            >
-              <option value="">All Payment Methods</option>
-              {availablePaymentMethods.map((method) => (
-                <option key={method} value={method}>
-                  {method}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-3">
-            <label className="form-label fw-semibold fs-13 mb-1">Verification Status</label>
-            <select
-              className="form-select form-select-sm"
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-            >
-              <option value="">All Statuses</option>
-              <option value="Pending Verification">Pending Verification</option>
-              <option value="Success">Verified / Success</option>
-              <option value="Rejected">Rejected</option>
-            </select>
-          </div>
-        </div>
-      </div>
+      <Card className="shadow-sm mb-4">
+        <Card.Body className="py-3">
+          <Row className="g-3 align-items-end">
+            <Col md={3}>
+              <Form.Group controlId="filter_payment_method">
+                <Form.Label className="fw-semibold small mb-1">Payment Method</Form.Label>
+                <AppSelect
+                  id="filter_payment_method"
+                  size="sm"
+                  options={paymentMethodOptions}
+                  value={
+                    paymentMethodOptions.find((o) => String(o.value) === String(selectedMethod)) ||
+                    null
+                  }
+                  onChange={(opt) => setSelectedMethod(opt ? opt.value : '')}
+                  placeholder="All Payment Methods"
+                  isClearable
+                />
+              </Form.Group>
+            </Col>
+            <Col md={3}>
+              <Form.Group controlId="filter_verification_status">
+                <Form.Label className="fw-semibold small mb-1">Verification Status</Form.Label>
+                <Form.Select
+                  size="sm"
+                  value={selectedStatus}
+                  onChange={(e) => setSelectedStatus(e.target.value)}
+                >
+                  <option value="">All Statuses</option>
+                  <option value="Pending Verification">Pending Verification</option>
+                  <option value="Success">Verified / Success</option>
+                  <option value="Rejected">Rejected</option>
+                </Form.Select>
+              </Form.Group>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
 
       {/* Main DataTable */}
       <DataTable
@@ -514,277 +577,304 @@ const FeesPaymentsList = () => {
       />
 
       {/* MODAL: Payment Verification & Approval Audit Modal */}
-      {verifyModalOpen && selectedPayment && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(2px)', zIndex: 1060 }}
-          onClick={handleCloseVerifyModal}
-        >
-          <div
-            className="modal-dialog modal-dialog-centered modal-lg"
-            style={{ maxWidth: '780px', maxHeight: '90vh', margin: '1.75rem auto' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              className="modal-content border-0 shadow-lg rounded-3 overflow-hidden"
-              style={{ maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}
-            >
-              {/* Modal Header */}
-              <div className="modal-header bg-primary text-white py-3 px-4 flex-shrink-0">
+      <Modal
+        show={verifyModalOpen && Boolean(selectedPayment)}
+        onHide={() => !verifying && handleCloseVerifyModal()}
+        centered
+        size="lg"
+        scrollable
+      >
+        {selectedPayment && (
+          <>
+            <Modal.Header closeButton={!verifying} closeVariant="white" className="bg-primary text-white">
+              <div>
+                <Modal.Title as="h5" className="fw-bold text-white mb-0">
+                  <i className="ti ti-checklist me-2"></i>Verify Fee Payment Receipt
+                </Modal.Title>
+                <div className="small text-white opacity-75">
+                  Receipt #{selectedPayment.receipt_no} &bull; Student: {selectedPayment.first_name}{' '}
+                  {selectedPayment.last_name || ''}
+                </div>
+              </div>
+            </Modal.Header>
+
+            <Modal.Body className="p-4">
+              {/* 1. Student Summary Banner */}
+              <div className="p-3 bg-light rounded-3 border mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div>
-                  <h5 className="modal-title fw-bold text-white mb-0">
-                    <i className="ti ti-checklist me-2"></i>Verify Fee Payment Receipt
+                  <Badge
+                    bg=""
+                    className="bg-primary-subtle text-primary border border-primary-subtle fw-semibold mb-1"
+                  >
+                    Adm No: {selectedPayment.admission_number || 'N/A'}
+                  </Badge>
+                  <h5 className="fw-bold text-dark mb-0">
+                    {selectedPayment.first_name} {selectedPayment.last_name || ''}
                   </h5>
-                  <span className="fs-12 text-white-75">
-                    Receipt #{selectedPayment.receipt_no} • Student: {selectedPayment.first_name} {selectedPayment.last_name || ''}
+                  <span className="small text-muted">
+                    Class: {selectedPayment.class_name || '-'}
+                    {selectedPayment.section_name ? ` (${selectedPayment.section_name})` : ''}
+                    {selectedPayment.branch_name && ` • Campus: ${selectedPayment.branch_name}`}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className="btn-close btn-close-white"
-                  onClick={handleCloseVerifyModal}
-                  disabled={verifying}
-                ></button>
+
+                <div className="text-end bg-white p-2 px-3 rounded-2 border shadow-sm">
+                  <span
+                    className="text-muted text-uppercase fw-bold d-block"
+                    style={{ fontSize: '0.7rem' }}
+                  >
+                    Submitted Payment
+                  </span>
+                  <span className="fs-4 fw-bold text-success">
+                    {formatCurrency(selectedPayment.amount_paid)}
+                  </span>
+                </div>
               </div>
 
-              {/* Modal Body */}
-              <div
-                className="modal-body p-4"
-                style={{ overflowY: 'auto', flex: '1 1 auto', scrollbarWidth: 'thin' }}
-              >
-                {/* 1. Student Summary Banner */}
-                <div className="p-3 bg-light rounded-3 border mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-                  <div>
-                    <span className="badge bg-primary-subtle text-primary border border-primary-subtle fs-11 fw-semibold mb-1">
-                      Adm No: {selectedPayment.admission_number || 'N/A'}
-                    </span>
-                    <h5 className="fw-bold text-dark mb-0">
-                      {selectedPayment.first_name} {selectedPayment.last_name || ''}
-                    </h5>
-                    <span className="fs-12 text-muted">
-                      Class: {selectedPayment.class_name || '-'}{selectedPayment.section_name ? ` (${selectedPayment.section_name})` : ''}
-                      {selectedPayment.branch_name && ` • Campus: ${selectedPayment.branch_name}`}
-                    </span>
-                  </div>
+              {/* 2. Fee Invoice & Partial Payment Calculation Card */}
+              <Card className="mb-3 shadow-sm">
+                <Card.Header className="bg-white py-2 px-3 d-flex justify-content-between align-items-center">
+                  <span className="fw-bold text-dark small">
+                    <i className="ti ti-file-invoice text-primary me-1"></i>Fee Invoice Breakdown
+                  </span>
+                  <span className="small text-muted">
+                    Invoice #{selectedPayment.invoice_no || selectedPayment.invoice_id || 'N/A'}
+                  </span>
+                </Card.Header>
+                <Card.Body className="p-3">
+                  <Row className="g-2 mb-2">
+                    <Col sm={4}>
+                      <span className="text-muted small d-block">Fee Title</span>
+                      <strong className="text-dark small">
+                        {selectedPayment.invoice_title || selectedPayment.title || '-'}
+                      </strong>
+                    </Col>
+                    <Col sm={4}>
+                      <span className="text-muted small d-block">Total Invoice Amount</span>
+                      <strong className="text-dark small">
+                        {formatCurrency(selectedPayment.invoice_total || selectedPayment.amount_paid)}
+                      </strong>
+                    </Col>
+                    <Col sm={4}>
+                      <span className="text-muted small d-block">This Payment</span>
+                      <strong className="text-success">
+                        {formatCurrency(selectedPayment.amount_paid)}
+                      </strong>
+                    </Col>
+                  </Row>
 
-                  <div className="text-end bg-white p-2 px-3 rounded-2 border shadow-2xs">
-                    <span className="fs-11 text-muted text-uppercase fw-bold d-block">Submitted Payment</span>
-                    <span className="fs-22 fw-bold text-success">
-                      {formatCurrency(selectedPayment.amount_paid)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* 2. Fee Invoice & Partial Payment Calculation Card */}
-                <div className="card border rounded-3 mb-3 shadow-2xs">
-                  <div className="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
-                    <span className="fw-bold text-dark fs-13">
-                      <i className="ti ti-file-invoice text-primary me-1"></i>Fee Invoice Breakdown
-                    </span>
-                    <span className="fs-12 text-muted">
-                      Invoice #{selectedPayment.invoice_no || selectedPayment.invoice_id || 'N/A'}
-                    </span>
-                  </div>
-                  <div className="card-body p-3">
-                    <div className="row g-2 mb-2">
-                      <div className="col-sm-4">
-                        <span className="text-muted fs-11 d-block">Fee Title</span>
-                        <strong className="text-dark fs-13">{selectedPayment.invoice_title || selectedPayment.title || '-'}</strong>
-                      </div>
-                      <div className="col-sm-4">
-                        <span className="text-muted fs-11 d-block">Total Invoice Amount</span>
-                        <strong className="text-dark fs-13">{formatCurrency(selectedPayment.invoice_total || selectedPayment.amount_paid)}</strong>
-                      </div>
-                      <div className="col-sm-4">
-                        <span className="text-muted fs-11 d-block">This Payment</span>
-                        <strong className="text-success fs-14">{formatCurrency(selectedPayment.amount_paid)}</strong>
-                      </div>
-                    </div>
-
-                    {/* Partial Payment Calculation Notice */}
-                    {parseFloat(selectedPayment.invoice_total || 0) > parseFloat(selectedPayment.amount_paid || 0) ? (
-                      <div className="alert alert-info py-2 px-3 fs-12 mb-0 d-flex align-items-center">
-                        <i className="ti ti-info-circle fs-16 text-info me-2"></i>
-                        <span>
-                          <strong>Partial Payment Detected:</strong> Upon approval, ₹{formatCurrency(selectedPayment.amount_paid)} will be credited.
-                          The remaining balance of <strong>₹{formatCurrency(parseFloat(selectedPayment.invoice_total || 0) - parseFloat(selectedPayment.amount_paid || 0))}</strong> will remain due under <strong>Partially Paid</strong> status.
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="alert alert-success py-2 px-3 fs-12 mb-0 d-flex align-items-center">
-                        <i className="ti ti-circle-check fs-16 text-success me-2"></i>
-                        <span>
-                          <strong>Full Clearance Payment:</strong> Approving this payment will settle the invoice completely (₹0.00 balance).
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* 3. Transaction Details & UTR Matching */}
-                <div className="card border rounded-3 mb-3 shadow-2xs">
-                  <div className="card-header bg-white py-2 px-3 border-bottom">
-                    <span className="fw-bold text-dark fs-13">
-                      <i className="ti ti-credit-card text-primary me-1"></i>Bank &amp; Transaction Details (For Bank Reconciliation)
-                    </span>
-                  </div>
-                  <div className="card-body p-3">
-                    <div className="row g-3">
-                      <div className="col-md-6">
-                        <span className="text-muted fs-11 d-block">Payment Method</span>
-                        <span className="badge bg-light text-dark border px-2 py-1 fs-12 fw-medium">
-                          {selectedPayment.payment_method || '-'}
-                        </span>
-                      </div>
-                      <div className="col-md-6">
-                        <span className="text-muted fs-11 d-block">Transaction Date</span>
-                        <strong className="text-dark fs-13">{formatDate(selectedPayment.payment_date || selectedPayment.created_at)}</strong>
-                      </div>
-                      <div className="col-12">
-                        <div className="p-2 px-3 bg-light rounded-2 border d-flex align-items-center justify-content-between">
-                          <div>
-                            <span className="text-muted fs-10 text-uppercase fw-bold d-block">Transaction Ref / UTR No.</span>
-                            <span className="font-monospace fs-14 fw-bold text-dark">
-                              {selectedPayment.reference_no || selectedPayment.transaction_id || '-'}
-                            </span>
-                          </div>
-                          {(selectedPayment.reference_no || selectedPayment.transaction_id) && (
-                            <button
-                              type="button"
-                              className={`btn btn-sm py-1 px-2 fs-11 ${
-                                copiedField === 'modal_utr' ? 'btn-success text-white' : 'btn-outline-primary'
-                              }`}
-                              onClick={() => handleCopy(selectedPayment.reference_no || selectedPayment.transaction_id, 'modal_utr')}
-                            >
-                              {copiedField === 'modal_utr' ? 'Copied!' : 'Copy UTR'}
-                            </button>
+                  {/* Partial Payment Calculation Notice */}
+                  {parseFloat(selectedPayment.invoice_total || 0) >
+                  parseFloat(selectedPayment.amount_paid || 0) ? (
+                    <Alert variant="info" className="py-2 px-3 small mb-0 d-flex align-items-center">
+                      <i className="ti ti-info-circle fs-5 text-info me-2 flex-shrink-0"></i>
+                      <span>
+                        <strong>Partial Payment Detected:</strong> Upon approval,{' '}
+                        {formatCurrency(selectedPayment.amount_paid)} will be credited. The remaining
+                        balance of{' '}
+                        <strong>
+                          {formatCurrency(
+                            parseFloat(selectedPayment.invoice_total || 0) -
+                              parseFloat(selectedPayment.amount_paid || 0)
                           )}
-                        </div>
-                      </div>
-                      {selectedPayment.notes && (
-                        <div className="col-12">
-                          <span className="text-muted fs-11 d-block">Parent Notes</span>
-                          <span className="fs-12 text-dark fst-italic">"{selectedPayment.notes}"</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                        </strong>{' '}
+                        will remain due under <strong>Partially Paid</strong> status.
+                      </span>
+                    </Alert>
+                  ) : (
+                    <Alert variant="success" className="py-2 px-3 small mb-0 d-flex align-items-center">
+                      <i className="ti ti-circle-check fs-5 text-success me-2 flex-shrink-0"></i>
+                      <span>
+                        <strong>Full Clearance Payment:</strong> Approving this payment will settle the
+                        invoice completely (₹0.00 balance).
+                      </span>
+                    </Alert>
+                  )}
+                </Card.Body>
+              </Card>
 
-                {/* 4. Uploaded Receipt Proof Inspection */}
-                <div className="card border rounded-3 mb-3 shadow-2xs">
-                  <div className="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
-                    <span className="fw-bold text-dark fs-13">
-                      <i className="ti ti-photo text-primary me-1"></i>Uploaded Payment Receipt Proof
-                    </span>
-                    {selectedPayment.receipt_file && (
-                      <a
-                        href={resolveImageUrl(selectedPayment.receipt_file)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn btn-xs btn-outline-primary py-0 px-2 fs-11"
-                      >
-                        <i className="ti ti-external-link me-1"></i>Open Full Size
-                      </a>
-                    )}
-                  </div>
-                  <div className="card-body p-3 text-center">
-                    {selectedPayment.receipt_file ? (
-                      selectedPayment.receipt_file.toLowerCase().endsWith('.pdf') ? (
-                        <div className="p-4 bg-light rounded-3 border text-center">
-                          <i className="ti ti-file-type-pdf fs-40 text-danger mb-2 d-block"></i>
-                          <h6 className="fw-bold text-dark mb-2">PDF Document Attached</h6>
-                          <a
-                            href={resolveImageUrl(selectedPayment.receipt_file)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="btn btn-sm btn-outline-danger px-3 shadow-2xs"
+              {/* 3. Transaction Details & UTR Matching */}
+              <Card className="mb-3 shadow-sm">
+                <Card.Header className="bg-white py-2 px-3">
+                  <span className="fw-bold text-dark small">
+                    <i className="ti ti-credit-card text-primary me-1"></i>Bank &amp; Transaction
+                    Details (For Bank Reconciliation)
+                  </span>
+                </Card.Header>
+                <Card.Body className="p-3">
+                  <Row className="g-3">
+                    <Col md={6}>
+                      <span className="text-muted small d-block">Payment Method</span>
+                      <Badge bg="light" text="dark" className="border px-2 py-1 fw-medium">
+                        {selectedPayment.payment_method || '-'}
+                      </Badge>
+                    </Col>
+                    <Col md={6}>
+                      <span className="text-muted small d-block">Transaction Date</span>
+                      <strong className="text-dark small">
+                        {formatDate(selectedPayment.payment_date || selectedPayment.created_at)}
+                      </strong>
+                    </Col>
+                    <Col xs={12}>
+                      <div className="p-2 px-3 bg-light rounded-2 border d-flex align-items-center justify-content-between">
+                        <div>
+                          <span
+                            className="text-muted text-uppercase fw-bold d-block"
+                            style={{ fontSize: '0.7rem' }}
                           >
-                            <i className="ti ti-file-text me-1"></i>View / Download PDF Receipt
-                          </a>
+                            Transaction Ref / UTR No.
+                          </span>
+                          <span className="font-monospace fw-bold text-dark">
+                            {selectedPayment.reference_no || selectedPayment.transaction_id || '-'}
+                          </span>
                         </div>
-                      ) : (
-                        <div className="border rounded-2 p-2 bg-light d-inline-block">
-                          <img
-                            src={resolveImageUrl(selectedPayment.receipt_file)}
-                            alt="Payment Receipt Proof"
-                            className="rounded img-fluid"
-                            style={{ maxHeight: '280px', objectFit: 'contain' }}
-                          />
-                        </div>
-                      )
-                    ) : (
-                      <div className="p-4 bg-light rounded-3 border text-muted">
-                        <i className="ti ti-photo-off fs-30 mb-2 d-block opacity-50"></i>
-                        <span className="fs-12">No receipt document attached with this transaction.</span>
+                        {(selectedPayment.reference_no || selectedPayment.transaction_id) && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={copiedField === 'modal_utr' ? 'success' : 'outline-primary'}
+                            onClick={() =>
+                              handleCopy(
+                                selectedPayment.reference_no || selectedPayment.transaction_id,
+                                'modal_utr'
+                              )
+                            }
+                          >
+                            {copiedField === 'modal_utr' ? 'Copied!' : 'Copy UTR'}
+                          </Button>
+                        )}
                       </div>
+                    </Col>
+                    {selectedPayment.notes && (
+                      <Col xs={12}>
+                        <span className="text-muted small d-block">Parent Notes</span>
+                        <span className="small text-dark fst-italic">"{selectedPayment.notes}"</span>
+                      </Col>
                     )}
-                  </div>
-                </div>
+                  </Row>
+                </Card.Body>
+              </Card>
 
-                {/* 5. Rejection Reason Box (Optional unless rejecting) */}
-                <div className="mb-1">
-                  <label className="form-label fw-bold text-dark fs-12 mb-1">
-                    Rejection Reason / Auditor Remarks <span className="text-muted fw-normal">(Required only if rejecting)</span>
-                  </label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    placeholder="e.g. UTR not found in bank statement, amount mismatch, illegible screenshot"
-                    value={rejectionReason}
-                    onChange={(e) => setRejectionReason(e.target.value)}
-                  />
-                </div>
-              </div>
+              {/* 4. Uploaded Receipt Proof Inspection */}
+              <Card className="mb-3 shadow-sm">
+                <Card.Header className="bg-white py-2 px-3 d-flex justify-content-between align-items-center">
+                  <span className="fw-bold text-dark small">
+                    <i className="ti ti-photo text-primary me-1"></i>Uploaded Payment Receipt Proof
+                  </span>
+                  {selectedPayment.receipt_file && (
+                    <Button
+                      as="a"
+                      href={resolveImageUrl(selectedPayment.receipt_file)}
+                      target="_blank"
+                      rel="noreferrer"
+                      size="sm"
+                      variant="outline-primary"
+                    >
+                      <i className="ti ti-external-link me-1"></i>Open Full Size
+                    </Button>
+                  )}
+                </Card.Header>
+                <Card.Body className="p-3 text-center">
+                  {selectedPayment.receipt_file ? (
+                    selectedPayment.receipt_file.toLowerCase().endsWith('.pdf') ? (
+                      <div className="p-4 bg-light rounded-3 border text-center">
+                        <i className="ti ti-file-type-pdf fs-1 text-danger mb-2 d-block"></i>
+                        <h6 className="fw-bold text-dark mb-2">PDF Document Attached</h6>
+                        <Button
+                          as="a"
+                          href={resolveImageUrl(selectedPayment.receipt_file)}
+                          target="_blank"
+                          rel="noreferrer"
+                          size="sm"
+                          variant="outline-danger"
+                          className="px-3"
+                        >
+                          <i className="ti ti-file-text me-1"></i>View / Download PDF Receipt
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="border rounded-2 p-2 bg-light d-inline-block">
+                        <img
+                          src={resolveImageUrl(selectedPayment.receipt_file)}
+                          alt="Payment Receipt Proof"
+                          className="rounded img-fluid"
+                          style={{ maxHeight: '280px', objectFit: 'contain' }}
+                        />
+                      </div>
+                    )
+                  ) : (
+                    <div className="p-4 bg-light rounded-3 border text-muted">
+                      <i className="ti ti-photo-off fs-2 mb-2 d-block opacity-50"></i>
+                      <span className="small">No receipt document attached with this transaction.</span>
+                    </div>
+                  )}
+                </Card.Body>
+              </Card>
 
-              {/* Modal Footer */}
-              <div className="modal-footer bg-light py-3 px-4 flex-shrink-0 d-flex justify-content-between">
-                <button
+              {/* 5. Rejection Reason Box (Optional unless rejecting) */}
+              <Form.Group className="mb-1" controlId="verify_rejection_reason">
+                <Form.Label className="fw-bold text-dark small mb-1">
+                  Rejection Reason / Auditor Remarks{' '}
+                  <span className="text-muted fw-normal">(Required only if rejecting)</span>
+                </Form.Label>
+                <Form.Control
+                  type="text"
+                  placeholder="e.g. UTR not found in bank statement, amount mismatch, illegible screenshot"
+                  value={rejectionReason}
+                  disabled={verifying}
+                  onChange={(e) => setRejectionReason(e.target.value)}
+                />
+              </Form.Group>
+            </Modal.Body>
+
+            <Modal.Footer className="bg-light d-flex justify-content-between flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline-secondary"
+                className="px-3"
+                onClick={handleCloseVerifyModal}
+                disabled={verifying}
+              >
+                Cancel
+              </Button>
+              <Stack direction="horizontal" gap={2}>
+                <Button
                   type="button"
-                  className="btn btn-secondary px-3"
-                  onClick={handleCloseVerifyModal}
+                  variant="outline-danger"
+                  className="fw-semibold px-3"
+                  onClick={() => handleVerifySubmit('reject')}
                   disabled={verifying}
                 >
-                  Cancel
-                </button>
-                <div className="d-flex gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-outline-danger fw-semibold px-3"
-                    onClick={() => handleVerifySubmit('reject')}
-                    disabled={verifying}
-                  >
-                    {verifying ? (
-                      <span className="spinner-border spinner-border-sm me-1"></span>
-                    ) : (
-                      <i className="ti ti-circle-x me-1"></i>
-                    )}
-                    Reject Payment
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-success fw-bold px-4 shadow-sm"
-                    onClick={() => handleVerifySubmit('approve')}
-                    disabled={verifying}
-                  >
-                    {verifying ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1"></span>
-                        Processing...
-                      </>
-                    ) : (
-                      <>
-                        <i className="ti ti-circle-check me-1"></i>Approve &amp; Mark Verified
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+                  {verifying ? (
+                    <Spinner animation="border" size="sm" className="me-1" />
+                  ) : (
+                    <i className="ti ti-circle-x me-1"></i>
+                  )}
+                  Reject Payment
+                </Button>
+                <Button
+                  type="button"
+                  variant="success"
+                  className="fw-bold px-4 shadow-sm"
+                  onClick={() => handleVerifySubmit('approve')}
+                  disabled={verifying}
+                >
+                  {verifying ? (
+                    <>
+                      <Spinner animation="border" size="sm" className="me-1" />
+                      Processing...
+                    </>
+                  ) : (
+                    <>
+                      <i className="ti ti-circle-check me-1"></i>Approve &amp; Mark Verified
+                    </>
+                  )}
+                </Button>
+              </Stack>
+            </Modal.Footer>
+          </>
+        )}
+      </Modal>
     </div>
   );
 };

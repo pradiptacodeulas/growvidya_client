@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import { fetchBranchesApi } from '../../../api/branch.api';
 import { decodeParam } from '../../../utils/idHelper';
@@ -12,6 +14,7 @@ const AddGradeSetting = () => {
   const isEdit = Boolean(id);
 
   const [branches, setBranches] = useState([]);
+  const [branchesLoading, setBranchesLoading] = useState(false);
   const [formData, setFormData] = useState({
     grade_name: '',
     min_percentage: '',
@@ -31,6 +34,7 @@ const AddGradeSetting = () => {
 
   const loadBranches = async () => {
     try {
+      setBranchesLoading(true);
       const res = await fetchBranchesApi({ status: 1 });
       const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
       setBranches(list);
@@ -46,6 +50,8 @@ const AddGradeSetting = () => {
       }
     } catch (e) {
       console.error('Failed to load branches:', e);
+    } finally {
+      setBranchesLoading(false);
     }
   };
 
@@ -128,13 +134,27 @@ const AddGradeSetting = () => {
     }
   };
 
+  const branchOptions = useMemo(
+    () =>
+      branches.map((b) => ({
+        value: String(b.id),
+        label: `${b.branch_name}${b.is_main_branch === 1 ? ' (Main Campus)' : ''}`,
+      })),
+    [branches]
+  );
+
+  const selectedBranchOption = useMemo(
+    () => branchOptions.find((o) => String(o.value) === String(formData.branch_id)) || null,
+    [branchOptions, formData.branch_id]
+  );
+
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1">{isEdit ? 'Edit Grade' : 'Add Grade'}</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">{isEdit ? 'Edit Grade' : 'Add Grade'}</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -147,159 +167,151 @@ const AddGradeSetting = () => {
               </li>
             </ol>
           </nav>
-        </div>
-      </div>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
+      <Row>
+        <Col md={12}>
           {loading ? (
-            <div className="card p-5 text-center">
-              <div className="spinner-border text-primary mx-auto" role="status">
-                <span className="visually-hidden">Loading...</span>
-              </div>
-              <p className="mt-2 text-muted">Loading grade details...</p>
-            </div>
+            <Card className="shadow-sm">
+              <Card.Body className="p-5 text-center">
+                <Spinner animation="border" variant="primary" role="status">
+                  <span className="visually-hidden">Loading...</span>
+                </Spinner>
+                <p className="mt-2 mb-0 text-muted">Loading grade details...</p>
+              </Card.Body>
+            </Card>
           ) : (
-            <form onSubmit={handleSubmit}>
-              {/* Personal Information / Grade Card */}
-              <div className="card shadow-sm">
-                <div className="card-header bg-light">
-                  <div className="d-flex align-items-center">
-                    <h4 className="text-dark mb-0">Grade</h4>
-                  </div>
-                </div>
-                <div className="card-body pb-1">
-                  <div className="row">
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label fw-semibold">
+            <Form onSubmit={handleSubmit}>
+              {/* Grade Card */}
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Grade
+                  </Card.Title>
+                </Card.Header>
+                <Card.Body>
+                  <Row className="g-3">
+                    <Col md={4}>
+                      <Form.Group controlId="grade_name">
+                        <Form.Label className="fw-semibold">
                           Grade <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control"
                           name="grade_name"
-                          id="grade_name"
                           value={formData.grade_name}
                           onChange={handleChange}
                           placeholder="e.g. A+, A, B"
                           required
                         />
-                      </div>
-                    </div>
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label fw-semibold">
+                      </Form.Group>
+                    </Col>
+                    <Col md={4}>
+                      <Form.Group controlId="branch_id">
+                        <Form.Label className="fw-semibold">
                           Campus / Branch
-                        </label>
-                        <select
-                          className="form-select"
-                          name="branch_id"
-                          id="branch_id"
-                          value={formData.branch_id}
-                          onChange={handleChange}
-                        >
-                          <option value="">All Campuses (School-wide)</option>
-                          {branches.map((b) => (
-                            <option key={b.id} value={b.id}>
-                              {b.branch_name} {b.is_main_branch === 1 ? '(Main Campus)' : ''}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label fw-semibold">
+                        </Form.Label>
+                        <AppSelect
+                          inputId="branch_id"
+                          options={branchOptions}
+                          value={selectedBranchOption}
+                          onChange={(opt) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              branch_id: opt ? opt.value : '',
+                            }))
+                          }
+                          isLoading={branchesLoading}
+                          isDisabled={saving}
+                          placeholder="All Campuses (School-wide)"
+                          isClearable
+                        />
+                      </Form.Group>
+                    </Col>
+                    <Col md={4}>
+                      <Form.Group controlId="status">
+                        <Form.Label className="fw-semibold">
                           Status <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className="form-select"
+                        </Form.Label>
+                        <Form.Select
                           name="status"
-                          id="status"
                           value={formData.status}
                           onChange={handleChange}
                         >
                           <option value="1">Active</option>
                           <option value="2">Inactive</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label fw-semibold">
+                        </Form.Select>
+                      </Form.Group>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Group controlId="min_percentage">
+                        <Form.Label className="fw-semibold">
                           Minimum Percentage <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="number"
                           min="0"
                           max="100"
-                          className="form-control"
                           name="min_percentage"
-                          id="min_percentage"
                           value={formData.min_percentage}
                           onChange={handleChange}
                           placeholder="Minimum Percentage"
                           required
                         />
-                      </div>
-                    </div>
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label fw-semibold">
+                      </Form.Group>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Group controlId="max_percentage">
+                        <Form.Label className="fw-semibold">
                           Maximum Percentage <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="number"
                           min="0"
                           max="100"
-                          className="form-control"
                           name="max_percentage"
-                          id="max_percentage"
                           value={formData.max_percentage}
                           onChange={handleChange}
                           placeholder="Maximum Percentage"
                           required
                         />
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                      </Form.Group>
+                    </Col>
+                  </Row>
+                </Card.Body>
 
-                <div className="text-end mb-2 pe-3 pb-3">
-                  <button
+                <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+                  <Button
                     type="button"
+                    variant="outline-secondary"
                     onClick={() => navigate('/admin/examinations/grades')}
-                    className="btn btn-light me-3"
                     disabled={saving}
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
-                    className="btn btn-primary d-inline-flex align-items-center"
+                    variant="primary"
                     disabled={saving}
                   >
                     {saving ? (
                       <>
-                        <span
-                          className="spinner-border spinner-border-sm me-2"
-                          role="status"
-                        ></span>
+                        <Spinner animation="border" size="sm" className="me-2" />
                         Submitting...
                       </>
                     ) : (
                       'Submit'
                     )}
-                  </button>
-                </div>
-              </div>
+                  </Button>
+                </Card.Footer>
+              </Card>
               {/* /Grade Card */}
-            </form>
+            </Form>
           )}
-        </div>
-      </div>
+        </Col>
+      </Row>
     </div>
   );
 };

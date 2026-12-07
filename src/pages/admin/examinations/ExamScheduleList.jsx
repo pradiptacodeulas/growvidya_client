@@ -2,9 +2,11 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import { Badge, Button, Card, Col, Form, Modal, Row, Spinner, Stack } from 'react-bootstrap';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import { openExamSchedulePdfInTab } from '../../../pdf/academicAndNoticePdf';
+import AppSelect from '../../../components/common/AppSelect';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import {
@@ -47,6 +49,7 @@ const ExamScheduleList = () => {
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [examsLoading, setExamsLoading] = useState(false);
 
   // Deletion Modal state
   const [deleteId, setDeleteId] = useState(null);
@@ -111,6 +114,7 @@ const ExamScheduleList = () => {
 
   const fetchExamsForYear = async (academicYearId) => {
     try {
+      setExamsLoading(true);
       const activeBranchId = localStorage.getItem('active_branch_id');
       const params = { status: 1 };
       if (academicYearId) params.academic_year_id = academicYearId;
@@ -126,6 +130,8 @@ const ExamScheduleList = () => {
       setExams(sortExamsDesc(examsList));
     } catch (err) {
       toast.error('Failed to load exams');
+    } finally {
+      setExamsLoading(false);
     }
   };
 
@@ -156,22 +162,19 @@ const ExamScheduleList = () => {
     }
   };
 
-  const handleAcademicYearChange = (e) => {
-    const val = e.target.value;
+  const handleAcademicYearChange = (val) => {
     setSelectedAcademicYearId(val);
     setSelectedExamId('');
     fetchExamsForYear(val);
-    fetchSchedule(selectedExamId, selectedClassId, val);
+    fetchSchedule('', selectedClassId, val);
   };
 
-  const handleExamChange = (e) => {
-    const val = e.target.value;
+  const handleExamChange = (val) => {
     setSelectedExamId(val);
     fetchSchedule(val, selectedClassId, selectedAcademicYearId);
   };
 
-  const handleClassChange = (e) => {
-    const val = e.target.value;
+  const handleClassChange = (val) => {
     setSelectedClassId(val);
     fetchSchedule(selectedExamId, val, selectedAcademicYearId);
   };
@@ -205,9 +208,9 @@ const ExamScheduleList = () => {
         header: 'Exam',
         sortable: true,
         cell: ({ value }) => (
-          <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1">
+          <Badge bg="primary-subtle" text="primary" className="border border-primary-subtle">
             {value || '—'}
-          </span>
+          </Badge>
         ),
       },
       {
@@ -215,9 +218,9 @@ const ExamScheduleList = () => {
         header: 'Class',
         sortable: true,
         cell: ({ value }) => (
-          <span className="badge bg-light text-dark border px-2.5 py-1">
+          <Badge bg="light" text="dark" className="border">
             {value ? `Class ${value}` : '—'}
-          </span>
+          </Badge>
         ),
       },
       {
@@ -231,10 +234,10 @@ const ExamScheduleList = () => {
         header: 'Date',
         sortable: true,
         cell: ({ value }) => (
-          <span className="badge bg-light text-dark border px-2.5 py-1.5">
+          <Badge bg="light" text="dark" className="border">
             <i className="ti ti-calendar me-1 text-primary"></i>
             {value ? String(value).split('T')[0] : '-'}
-          </span>
+          </Badge>
         ),
       },
       {
@@ -291,13 +294,40 @@ const ExamScheduleList = () => {
     [isTeacher, basePath, selectedExamId, selectedClassId]
   );
 
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((ay) => ({
+        value: String(ay.id),
+        label: ay.academic_year || ay.academic_year_name || ay.name || ay.year || `Year ${ay.id}`,
+      })),
+    [academicYears]
+  );
+
+  const examOptions = useMemo(
+    () =>
+      exams.map((ex) => ({
+        value: String(ex.id),
+        label: ex.exam_name,
+      })),
+    [exams]
+  );
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((cls) => ({
+        value: String(cls.id),
+        label: cls.class_name,
+      })),
+    [classes]
+  );
+
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Exam Schedule</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Exam Schedule</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to={`${basePath}/dashboard`}>Dashboard</Link>
@@ -308,98 +338,116 @@ const ExamScheduleList = () => {
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-primary d-flex align-items-center"
-            disabled={loading || schedules.length === 0}
-            onClick={async () => {
-              try {
-                const examObj = exams.find((e) => String(e.id) === String(selectedExamId));
-                const classObj = classes.find((c) => String(c.id) === String(selectedClassId));
-                const yearObj = academicYears.find((y) => String(y.id) === String(selectedAcademicYearId));
-                await openExamSchedulePdfInTab({
-                  examName: examObj?.exam_name || examObj?.name || 'Examination Date Sheet',
-                  className: classObj?.class_name || '',
-                  academicYear: yearObj?.academic_year || yearObj?.name || '',
-                  schedules,
-                });
-              } catch (err) {
-                console.error('Exam schedule PDF error:', err);
-                toast.error('Failed to open exam schedule PDF.');
-              }
-            }}
-          >
-            <i className="ti ti-file-type-pdf me-1"></i>Date Sheet PDF
-          </button>
-          {!isTeacher && (
-            <Link
-              to={`${basePath}/examinations/schedules/add${
-                selectedExamId && selectedClassId
-                  ? `?exam_id=${btoa(String(selectedExamId))}&class_id=${btoa(String(selectedClassId))}`
-                  : ''
-              }`}
-              className="btn btn-primary d-flex align-items-center"
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              variant="outline-primary"
+              className="d-inline-flex align-items-center"
+              disabled={loading || schedules.length === 0}
+              onClick={async () => {
+                try {
+                  const examObj = exams.find((e) => String(e.id) === String(selectedExamId));
+                  const classObj = classes.find((c) => String(c.id) === String(selectedClassId));
+                  const yearObj = academicYears.find(
+                    (y) => String(y.id) === String(selectedAcademicYearId)
+                  );
+                  await openExamSchedulePdfInTab({
+                    examName: examObj?.exam_name || examObj?.name || 'Examination Date Sheet',
+                    className: classObj?.class_name || '',
+                    academicYear: yearObj?.academic_year || yearObj?.name || '',
+                    schedules,
+                  });
+                } catch (err) {
+                  console.error('Exam schedule PDF error:', err);
+                  toast.error('Failed to open exam schedule PDF.');
+                }
+              }}
             >
-              <i className="ti ti-square-rounded-plus me-2"></i>Add Schedule
-            </Link>
-          )}
-        </div>
-      </div>
+              <i className="ti ti-file-type-pdf me-1"></i>Date Sheet PDF
+            </Button>
+            {!isTeacher && (
+              <Button
+                as={Link}
+                to={`${basePath}/examinations/schedules/add${
+                  selectedExamId && selectedClassId
+                    ? `?exam_id=${btoa(String(selectedExamId))}&class_id=${btoa(
+                        String(selectedClassId)
+                      )}`
+                    : ''
+                }`}
+                variant="primary"
+                className="d-inline-flex align-items-center"
+              >
+                <i className="ti ti-square-rounded-plus me-2"></i>Add Schedule
+              </Button>
+            )}
+          </Stack>
+        </Col>
+      </Row>
 
       {/* Filter Bar */}
-      <div className="bg-white p-3 border rounded-3 d-flex align-items-center justify-content-between flex-wrap mb-4 shadow-2xs">
-        <div className="row g-3 w-100">
-          <div className="col-md-3">
-            <label className="form-label fw-semibold fs-13">Academic Year</label>
-            <select
-              className="form-select form-select-sm"
-              value={selectedAcademicYearId}
-              onChange={handleAcademicYearChange}
-            >
-              <option value="">All Academic Years</option>
-              {academicYears.map((ay) => (
-                <option key={ay.id} value={ay.id}>
-                  {ay.academic_year || ay.academic_year_name || ay.name || ay.year}
-                </option>
-              ))}
-            </select>
-          </div>
+      <Card className="shadow-sm mb-4">
+        <Card.Body>
+          <Row className="g-3">
+            <Col md={3}>
+              <Form.Group controlId="examScheduleYearFilter">
+                <Form.Label className="fw-semibold small mb-1">Academic Year</Form.Label>
+                <AppSelect
+                  id="exam-schedule-year"
+                  size="sm"
+                  isClearable
+                  isLoading={initialLoading}
+                  options={academicYearOptions}
+                  value={
+                    academicYearOptions.find(
+                      (o) => String(o.value) === String(selectedAcademicYearId)
+                    ) || null
+                  }
+                  placeholder="All Academic Years"
+                  onChange={(opt) => handleAcademicYearChange(opt ? opt.value : '')}
+                />
+              </Form.Group>
+            </Col>
 
-          <div className="col-md-3">
-            <label className="form-label fw-semibold fs-13">Exam</label>
-            <select
-              className="form-select form-select-sm"
-              value={selectedExamId}
-              onChange={handleExamChange}
-            >
-              <option value="">All Exams</option>
-              {exams.map((ex) => (
-                <option key={ex.id} value={ex.id}>
-                  {ex.exam_name}
-                </option>
-              ))}
-            </select>
-          </div>
+            <Col md={3}>
+              <Form.Group controlId="examScheduleExamFilter">
+                <Form.Label className="fw-semibold small mb-1">Exam</Form.Label>
+                <AppSelect
+                  id="exam-schedule-exam"
+                  size="sm"
+                  isClearable
+                  isLoading={initialLoading || examsLoading}
+                  options={examOptions}
+                  value={
+                    examOptions.find((o) => String(o.value) === String(selectedExamId)) || null
+                  }
+                  placeholder="All Exams"
+                  onChange={(opt) => handleExamChange(opt ? opt.value : '')}
+                />
+              </Form.Group>
+            </Col>
 
-          <div className="col-md-3">
-            <label className="form-label fw-semibold fs-13">Class</label>
-            <select
-              className="form-select form-select-sm"
-              value={selectedClassId}
-              onChange={handleClassChange}
-            >
-              <option value="">All Classes</option>
-              {classes.map((cls) => (
-                <option key={cls.id} value={cls.id}>
-                  {cls.class_name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </div>
+            <Col md={3}>
+              <Form.Group controlId="examScheduleClassFilter">
+                <Form.Label className="fw-semibold small mb-1">Class</Form.Label>
+                <AppSelect
+                  id="exam-schedule-class"
+                  size="sm"
+                  isClearable
+                  isLoading={initialLoading}
+                  options={classOptions}
+                  value={
+                    classOptions.find((o) => String(o.value) === String(selectedClassId)) || null
+                  }
+                  placeholder="All Classes"
+                  onChange={(opt) => handleClassChange(opt ? opt.value : '')}
+                />
+              </Form.Group>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
 
       {/* Main DataTable */}
       <DataTable
@@ -413,60 +461,27 @@ const ExamScheduleList = () => {
       />
 
       {/* Delete Confirmation Modal */}
-      {deleteId && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0">
-              <div className="modal-header border-0 pb-0">
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setDeleteId(null)}
-                  disabled={deleting}
-                ></button>
-              </div>
-              <div className="modal-body text-center pt-0 pb-4">
-                <div className="text-danger mb-3">
-                  <i className="ti ti-trash-x fs-48"></i>
-                </div>
-                <h4 className="mb-2">Delete Schedule Item</h4>
-                <p className="text-muted mb-4">
-                  Are you sure you want to delete this schedule entry? This action cannot be undone.
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light px-4"
-                    onClick={() => setDeleteId(null)}
-                    disabled={deleting}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger px-4"
-                    onClick={handleDeleteConfirm}
-                    disabled={deleting}
-                  >
-                    {deleting ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        Deleting...
-                      </>
-                    ) : (
-                      'Delete'
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal show={Boolean(deleteId)} onHide={() => !deleting && setDeleteId(null)} centered>
+        <Modal.Header closeButton={!deleting}>
+          <Modal.Title as="h5">Delete Schedule Item</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          Are you sure you want to delete this schedule entry? This action cannot be undone.
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="outline-secondary"
+            onClick={() => setDeleteId(null)}
+            disabled={deleting}
+          >
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={handleDeleteConfirm} disabled={deleting}>
+            {deleting && <Spinner animation="border" size="sm" className="me-2" />}
+            {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

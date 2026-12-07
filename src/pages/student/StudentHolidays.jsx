@@ -4,6 +4,7 @@ import { Badge, Button, Card, Col, Form, Row, Spinner, Table } from 'react-boots
 import { toast } from 'react-toastify';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
+import bootstrap5Plugin from '@fullcalendar/bootstrap5';
 import { fetchStudentHolidaysApi } from '../../api/studentPortal.api';
 import NoData from '../../components/common/NoData';
 import StudentPagination from '../../components/student/StudentPagination';
@@ -107,20 +108,20 @@ const computeHolidayMeta = (holiday, todayYmd) => {
 const getStatusBadge = (status) => {
   if (status === 'ongoing') {
     return (
-      <Badge bg="success" className="fs-12 px-3 py-2">
+      <Badge bg="success" className="px-3 py-2">
         Ongoing
       </Badge>
     );
   }
   if (status === 'upcoming') {
     return (
-      <Badge bg="primary" className="fs-12 px-3 py-2">
+      <Badge bg="primary" className="px-3 py-2">
         Upcoming
       </Badge>
     );
   }
   return (
-    <Badge bg="secondary" className="fs-12 px-3 py-2">
+    <Badge bg="secondary" className="px-3 py-2">
       Completed
     </Badge>
   );
@@ -277,13 +278,13 @@ const StudentHolidays = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">School Holidays</h3>
-          <p className="text-muted fs-14 mb-0">
+          <h3 className="mb-1 fw-bold">School Holidays</h3>
+          <p className="text-muted mb-0">
             View upcoming, ongoing, and scheduled school holidays for your campus.
           </p>
         </div>
         <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
-          <Badge bg="primary" className="fs-13 px-3 py-2">
+          <Badge bg="primary" className="px-3 py-2">
             {pagination.total} Holiday{pagination.total === 1 ? '' : 's'}
           </Badge>
           <Button
@@ -305,7 +306,7 @@ const StudentHolidays = () => {
       {/* Single Clean Holidays Card */}
       <Card className="border-0 shadow-sm">
         <Card.Header className="bg-white border-bottom pt-3 pb-0">
-          <ul className="nav nav-tabs nav-tabs-bottom border-bottom-0 mb-0 flex-wrap">
+          <ul className="nav nav-tabs border-bottom-0 mb-0 flex-wrap">
             <li className="nav-item">
               <button
                 type="button"
@@ -403,7 +404,7 @@ const StudentHolidays = () => {
               <div className="table-responsive">
                 <Table hover className="align-middle mb-0">
                   <thead className="table-light">
-                    <tr className="fs-13 text-muted text-uppercase">
+                    <tr className="small text-muted text-uppercase">
                       <th>#</th>
                       <th>Holiday</th>
                       <th>Date</th>
@@ -415,7 +416,7 @@ const StudentHolidays = () => {
                   <tbody>
                     {loading ? (
                       <tr>
-                        <td colSpan={6} className="text-center py-5 text-muted fs-14">
+                        <td colSpan={6} className="text-center py-5 text-muted">
                           <Spinner animation="border" size="sm" className="me-2 text-primary" />
                           Loading holidays...
                         </td>
@@ -441,22 +442,22 @@ const StudentHolidays = () => {
 
                         return (
                           <tr key={item.id || idx}>
-                            <td className={`text-muted fs-14 ${cellClass}`}>{rowNumber}</td>
+                            <td className={`text-muted ${cellClass}`}>{rowNumber}</td>
                             <td className={cellClass} style={{ maxWidth: 340 }}>
-                              <div className="fw-semibold text-dark fs-14">
+                              <div className="fw-semibold text-dark">
                                 {item.title || 'Untitled Holiday'}
                               </div>
                               {excerpt && (
-                                <div className="text-muted fs-13 text-truncate">{excerpt}</div>
+                                <div className="text-muted small text-truncate">{excerpt}</div>
                               )}
                             </td>
-                            <td className={`fs-14 text-dark text-nowrap ${cellClass}`}>
+                            <td className={`text-dark text-nowrap ${cellClass}`}>
                               {sameDay
                                 ? meta.fromDisplay
                                 : `${meta.fromDisplay} – ${meta.toDisplay}`}
                             </td>
                             <td className={`text-center ${cellClass}`}>
-                              <Badge bg="light" text="dark" className="fs-12 px-2 py-1 border">
+                              <Badge bg="light" text="dark" className="px-2 py-1 border">
                                 {meta.durationDays} {meta.durationDays === 1 ? 'Day' : 'Days'}
                               </Badge>
                             </td>
@@ -503,27 +504,30 @@ const StudentHolidays = () => {
           <Card.Body>
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
               <div className="d-flex align-items-center flex-wrap gap-2">
-                <Badge bg="success" className="fs-12 px-3 py-2">
+                <Badge bg="success" className="px-3 py-2">
                   Ongoing
                 </Badge>
-                <Badge bg="primary" className="fs-12 px-3 py-2">
+                <Badge bg="primary" className="px-3 py-2">
                   Upcoming
                 </Badge>
-                <Badge bg="secondary" className="fs-12 px-3 py-2">
+                <Badge bg="secondary" className="px-3 py-2">
                   Completed
                 </Badge>
               </div>
-              <span className="text-muted fs-13">Click any holiday on the calendar to view details.</span>
+              <span className="text-muted small">Click any holiday on the calendar to view details.</span>
             </div>
 
             {calendarLoading ? (
-              <div className="text-center py-5 text-muted fs-14">
+              <div className="text-center py-5 text-muted">
                 <Spinner animation="border" size="sm" className="me-2 text-primary" />
                 Loading holiday calendar...
               </div>
             ) : (
               <FullCalendar
-                plugins={[dayGridPlugin]}
+                plugins={[dayGridPlugin, bootstrap5Plugin]}
+                themeSystem="bootstrap5"
+                buttonIcons={false}
+                buttonText={{ today: 'Today', prev: '‹ Prev', next: 'Next ›', month: 'Month' }}
                 initialView="dayGridMonth"
                 height="auto"
                 events={calendarEvents}

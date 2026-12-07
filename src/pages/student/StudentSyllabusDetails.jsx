@@ -11,20 +11,20 @@ const getStatusBadge = (status) => {
   const s = Number(status);
   if (s === 3) {
     return (
-      <Badge bg="success" className="fs-13 px-3 py-2">
+      <Badge bg="success" className="px-3 py-2">
         Complete
       </Badge>
     );
   }
   if (s === 2) {
     return (
-      <Badge bg="info" className="fs-13 px-3 py-2">
+      <Badge bg="info" className="px-3 py-2">
         In Progress
       </Badge>
     );
   }
   return (
-    <Badge bg="warning" text="dark" className="fs-13 px-3 py-2">
+    <Badge bg="warning" text="dark" className="px-3 py-2">
       Pending
     </Badge>
   );
@@ -89,10 +89,10 @@ const StudentSyllabusDetails = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">
+          <h3 className="mb-1 fw-bold">
             {syllabus?.subject_name ? `${syllabus.subject_name} — Syllabus` : 'Syllabus Details'}
           </h3>
-          <p className="text-muted fs-14 mb-0">
+          <p className="text-muted mb-0">
             Detailed subject syllabus topics and completion status.
           </p>
         </div>
@@ -118,7 +118,7 @@ const StudentSyllabusDetails = () => {
 
       {loading ? (
         <Card className="border-0 shadow-sm">
-          <Card.Body className="text-center py-5 text-muted fs-14">
+          <Card.Body className="text-center py-5 text-muted">
             <Spinner animation="border" size="sm" className="me-2 text-primary" />
             Loading syllabus details...
           </Card.Body>
@@ -142,11 +142,11 @@ const StudentSyllabusDetails = () => {
                 {syllabus.subject_name || 'Subject Syllabus'}
               </h4>
               <div className="d-flex align-items-center flex-wrap gap-2">
-                <Badge bg="light" text="dark" className="fs-13 px-3 py-2">
+                <Badge bg="light" text="dark" className="px-3 py-2">
                   Class: {className}
                 </Badge>
                 {(syllabus.academic_year_name || syllabus.academic_year_code) && (
-                  <Badge bg="primary" className="fs-13 px-3 py-2">
+                  <Badge bg="primary" className="px-3 py-2">
                     Session: {syllabus.academic_year_name || syllabus.academic_year_code}
                   </Badge>
                 )}
@@ -159,7 +159,7 @@ const StudentSyllabusDetails = () => {
             <ListGroup.Item className="p-3 p-md-4">
               <h6 className="fw-bold text-dark mb-2">Lesson / Syllabus Topics</h6>
               <div
-                className="p-3 bg-light rounded border text-dark fs-14"
+                className="p-3 bg-light rounded border text-dark"
                 style={{ whiteSpace: 'pre-wrap', lineHeight: 1.7 }}
               >
                 {syllabus.lession || syllabus.lesson || 'No lesson details provided.'}

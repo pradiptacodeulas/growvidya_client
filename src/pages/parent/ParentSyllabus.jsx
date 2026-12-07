@@ -1,31 +1,49 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { Badge, Button, Card, Form, InputGroup, Modal, Spinner, Table } from 'react-bootstrap';
 import { fetchChildSyllabusApi } from '../../api/parentChild.api';
 import { resolveImageUrl } from '../../utils/url.util';
 import Avatar from '../../components/common/Avatar';
 import NoData from '../../components/common/NoData';
+import AppSelect from '../../components/common/AppSelect';
+import TablePaginationFooter from '../../components/common/TablePaginationFooter';
 
 const getStatusBadge = (status) => {
   const s = Number(status);
   if (s === 3) {
     return (
-      <span className="badge badge-soft-success d-inline-flex align-items-center">
-        <i className="ti ti-circle-filled fs-5 me-1"></i>Complete
-      </span>
+      <Badge
+        bg="success-subtle"
+        text="success-emphasis"
+        className="border border-success-subtle d-inline-flex align-items-center"
+      >
+        <span className="rounded-circle bg-success me-1" style={{ width: '6px', height: '6px' }}></span>
+        Complete
+      </Badge>
     );
   }
   if (s === 2) {
     return (
-      <span className="badge badge-soft-info d-inline-flex align-items-center">
-        <i className="ti ti-circle-filled fs-5 me-1"></i>Progress
-      </span>
+      <Badge
+        bg="info-subtle"
+        text="info-emphasis"
+        className="border border-info-subtle d-inline-flex align-items-center"
+      >
+        <span className="rounded-circle bg-info me-1" style={{ width: '6px', height: '6px' }}></span>
+        Progress
+      </Badge>
     );
   }
   return (
-    <span className="badge badge-soft-danger d-inline-flex align-items-center">
-      <i className="ti ti-circle-filled fs-5 me-1"></i>Pending
-    </span>
+    <Badge
+      bg="danger-subtle"
+      text="danger-emphasis"
+      className="border border-danger-subtle d-inline-flex align-items-center"
+    >
+      <span className="rounded-circle bg-danger me-1" style={{ width: '6px', height: '6px' }}></span>
+      Pending
+    </Badge>
   );
 };
 
@@ -38,6 +56,8 @@ const ParentSyllabus = () => {
   const [selectedStatus, setSelectedStatus] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewLessonModal, setViewLessonModal] = useState(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
 
   useEffect(() => {
     const loadSyllabus = async () => {
@@ -51,6 +71,7 @@ const ParentSyllabus = () => {
           ? res.data
           : [];
         setSyllabusList(data);
+        setPage(1);
       } catch (err) {
         console.error('Failed to load child syllabus:', err);
       } finally {
@@ -80,6 +101,11 @@ const ParentSyllabus = () => {
     });
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
   }, [syllabusList]);
+
+  const subjectSelectOptions = useMemo(
+    () => subjectList.map((s) => ({ value: String(s.id), label: s.name })),
+    [subjectList]
+  );
 
   const filteredSyllabus = useMemo(() => {
     return syllabusList.filter((item) => {
@@ -112,38 +138,46 @@ const ParentSyllabus = () => {
     });
   }, [syllabusList, searchQuery, selectedSubject, selectedStatus]);
 
+  const totalItems = filteredSyllabus.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+  const safePage = Math.min(page, totalPages);
+  const paginatedSyllabus = useMemo(
+    () => filteredSyllabus.slice((safePage - 1) * limit, safePage * limit),
+    [filteredSyllabus, safePage, limit]
+  );
+
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Student Profile Card */}
-      <div className="card border shadow-sm rounded-3 mb-4 bg-white">
-        <div className="card-body p-3 p-md-4">
-          <div className="d-md-flex align-items-center justify-content-between">
+      <Card className="shadow-sm mb-4">
+        <Card.Body className="p-3 p-md-4">
+          <div className="d-md-flex align-items-center justify-content-between gap-3">
             <div className="d-flex align-items-center mb-3 mb-md-0">
               <Avatar
                 src={photo}
                 name={fullName}
                 size={60}
                 rounded={true}
-                className="rounded-circle border border-2 border-primary border-opacity-25 flex-shrink-0 me-3 shadow-2xs"
+                className="rounded-circle border border-2 border-primary border-opacity-25 flex-shrink-0 me-3"
               />
               <div>
                 <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                  <h4 className="fw-bold text-dark mb-0 fs-18">{fullName}</h4>
-                  <span className="badge bg-primary-subtle text-primary border border-primary-subtle fs-12 fw-semibold px-2 py-1">
-                    <i className="fa-solid fa-id-badge me-1"></i>Adm: {admNo}
-                  </span>
+                  <h5 className="fw-bold text-dark mb-0">{fullName}</h5>
+                  <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle">
+                    <i className="ti ti-id-badge me-1"></i>Adm: {admNo}
+                  </Badge>
                 </div>
-                <div className="d-flex align-items-center flex-wrap gap-3 fs-13 text-muted">
-                  <span className="d-flex align-items-center">
-                    <i className="fa-solid fa-graduation-cap me-1 text-primary"></i>
+                <div className="d-flex align-items-center flex-wrap gap-3 small text-muted">
+                  <span className="d-inline-flex align-items-center">
+                    <i className="ti ti-school me-1 text-primary"></i>
                     Class:{' '}
                     <strong className="text-dark ms-1">
                       {className} {sectionName !== '-' && sectionName ? `(${sectionName})` : ''}
                     </strong>
                   </span>
-                  <span className="text-muted opacity-50">•</span>
-                  <span className="d-flex align-items-center">
-                    <i className="fa-solid fa-list-ol me-1 text-info"></i>
+                  <span className="text-muted opacity-50">&bull;</span>
+                  <span className="d-inline-flex align-items-center">
+                    <i className="ti ti-list-numbers me-1 text-info"></i>
                     Roll No: <strong className="text-dark ms-1">{rollNumber}</strong>
                   </span>
                 </div>
@@ -153,87 +187,105 @@ const ParentSyllabus = () => {
             <div className="d-flex gap-2">
               <Link
                 to="/parent/dashboard"
-                className="btn btn-outline-secondary btn-sm fw-semibold shadow-2xs d-flex align-items-center px-3"
+                className="btn btn-outline-secondary btn-sm fw-semibold d-inline-flex align-items-center"
               >
-                <i className="fa-solid fa-arrow-left me-1"></i> Back to Dashboard
+                <i className="ti ti-arrow-left me-1"></i> Back to Dashboard
               </Link>
             </div>
           </div>
-        </div>
-      </div>
+        </Card.Body>
+      </Card>
 
-      {/* Filters & Header Card */}
-      <div className="card border-0 shadow-sm rounded-3 mb-4">
-        <div className="card-header bg-white py-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-3">
+      {/* Filters & Syllabus Table Card */}
+      <Card className="shadow-sm mb-4">
+        <Card.Header className="bg-white py-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
           <div className="d-flex align-items-center">
-            <i className="ti ti-book-2 fs-22 text-primary me-3"></i>
+            <i className="ti ti-book-2 fs-4 text-primary me-3"></i>
             <div>
-              <h5 className="fw-bold text-dark mb-0 fs-16">Class Syllabus</h5>
-              <small className="text-muted fs-12">
+              <Card.Title as="h5" className="fw-bold text-dark mb-0">
+                Class Syllabus
+              </Card.Title>
+              <small className="text-muted">
                 View subject-wise syllabus topics and progress for your child&apos;s class
               </small>
             </div>
           </div>
 
           <div className="d-flex align-items-center flex-wrap gap-2">
-            <div style={{ minWidth: '160px' }}>
-              <select
-                className="form-select form-select-sm"
-                value={selectedSubject}
-                onChange={(e) => setSelectedSubject(e.target.value)}
-              >
-                <option value="">All Subjects</option>
-                {subjectList.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+            <div style={{ minWidth: '180px' }}>
+              <AppSelect
+                id="parent-syllabus-subject-filter"
+                size="sm"
+                options={subjectSelectOptions}
+                value={
+                  subjectSelectOptions.find((opt) => opt.value === String(selectedSubject)) || null
+                }
+                onChange={(opt) => {
+                  setSelectedSubject(opt ? opt.value : '');
+                  setPage(1);
+                }}
+                placeholder="All Subjects"
+                isClearable
+              />
             </div>
 
             <div style={{ minWidth: '140px' }}>
-              <select
-                className="form-select form-select-sm"
+              <Form.Select
+                size="sm"
+                aria-label="Filter by status"
                 value={selectedStatus}
-                onChange={(e) => setSelectedStatus(e.target.value)}
+                onChange={(e) => {
+                  setSelectedStatus(e.target.value);
+                  setPage(1);
+                }}
               >
                 <option value="">All Status</option>
                 <option value="1">Pending</option>
                 <option value="2">Progress</option>
                 <option value="3">Complete</option>
-              </select>
+              </Form.Select>
             </div>
 
-            <div style={{ minWidth: '180px' }}>
-              <input
-                type="text"
-                className="form-control form-control-sm"
-                placeholder="Search subject, lesson..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
+            <div style={{ minWidth: '190px' }}>
+              <InputGroup size="sm">
+                <InputGroup.Text className="bg-white">
+                  <i className="ti ti-search text-muted"></i>
+                </InputGroup.Text>
+                <Form.Control
+                  type="text"
+                  placeholder="Search subject, lesson..."
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </InputGroup>
             </div>
 
             {(selectedSubject || selectedStatus || searchQuery) && (
-              <button
+              <Button
                 type="button"
-                className="btn btn-outline-secondary btn-sm d-flex align-items-center"
+                variant="outline-secondary"
+                size="sm"
+                className="d-inline-flex align-items-center"
                 onClick={() => {
                   setSelectedSubject('');
                   setSelectedStatus('');
                   setSearchQuery('');
+                  setPage(1);
                 }}
               >
-                <i className="fa-solid fa-xmark me-1"></i> Clear
-              </button>
+                <i className="ti ti-x me-1"></i> Clear
+              </Button>
             )}
           </div>
-        </div>
+        </Card.Header>
 
-        <div className="card-body p-0">
+        <Card.Body className="p-0">
           {loading ? (
             <div className="text-center py-5 text-muted">
-              <div className="spinner-border spinner-border-sm text-primary me-2" role="status" />
+              <Spinner animation="border" variant="primary" size="sm" className="me-2" />
               Loading syllabus...
             </div>
           ) : filteredSyllabus.length === 0 ? (
@@ -244,119 +296,130 @@ const ParentSyllabus = () => {
               py={5}
             />
           ) : (
-            <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0">
-                <thead className="table-light">
-                  <tr>
-                    <th className="ps-4" style={{ width: '70px' }}>Sl No.</th>
-                    <th>Academic Year</th>
-                    <th>Class</th>
-                    <th>Subject</th>
-                    <th>Lesson / Syllabus Topics</th>
-                    <th className="text-center">Status</th>
-                    <th className="text-end pe-4">Action</th>
+            <Table striped bordered hover responsive className="align-middle mb-0">
+              <thead className="table-light">
+                <tr>
+                  <th className="ps-4" style={{ width: '70px' }}>
+                    Sl No.
+                  </th>
+                  <th>Academic Year</th>
+                  <th>Class</th>
+                  <th>Subject</th>
+                  <th>Lesson / Syllabus Topics</th>
+                  <th className="text-center">Status</th>
+                  <th className="text-end pe-4">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paginatedSyllabus.map((item, idx) => (
+                  <tr key={item.id || idx}>
+                    <td className="ps-4 text-muted fw-medium">
+                      {(safePage - 1) * limit + idx + 1}
+                    </td>
+                    <td>
+                      <span className="text-dark fw-medium">
+                        {item.academic_year_name || item.academic_year_code || '-'}
+                      </span>
+                    </td>
+                    <td>
+                      <Badge bg="light" text="dark" className="border fw-normal">
+                        {item.class_name || className}
+                      </Badge>
+                    </td>
+                    <td>
+                      <span className="fw-semibold text-dark">{item.subject_name || '-'}</span>
+                    </td>
+                    <td style={{ maxWidth: '380px' }}>
+                      <div
+                        className="text-muted text-truncate"
+                        style={{ maxWidth: '360px' }}
+                        title={item.lession || ''}
+                      >
+                        {item.lession || '-'}
+                      </div>
+                    </td>
+                    <td className="text-center">{getStatusBadge(item.status)}</td>
+                    <td className="text-end pe-4">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline-primary"
+                        onClick={() => setViewLessonModal(item)}
+                      >
+                        <i className="ti ti-eye me-1"></i>View
+                      </Button>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {filteredSyllabus.map((item, idx) => (
-                    <tr key={item.id || idx}>
-                      <td className="ps-4 text-muted fw-medium">{idx + 1}</td>
-                      <td>
-                        <span className="text-dark fw-medium">
-                          {item.academic_year_name || item.academic_year_code || '-'}
-                        </span>
-                      </td>
-                      <td>
-                        <span className="badge bg-light text-dark border">
-                          {item.class_name || className}
-                        </span>
-                      </td>
-                      <td>
-                        <span className="fw-semibold text-dark">{item.subject_name || '-'}</span>
-                      </td>
-                      <td style={{ maxWidth: '380px' }}>
-                        <div
-                          className="text-muted text-truncate"
-                          style={{ maxWidth: '360px' }}
-                          title={item.lession || ''}
-                        >
-                          {item.lession || '-'}
-                        </div>
-                      </td>
-                      <td className="text-center">{getStatusBadge(item.status)}</td>
-                      <td className="text-end pe-4">
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-light border"
-                          onClick={() => setViewLessonModal(item)}
-                        >
-                          <i className="ti ti-eye me-1 text-primary"></i>View
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </Table>
           )}
-        </div>
-      </div>
+        </Card.Body>
+
+        {filteredSyllabus.length > 0 && (
+          <TablePaginationFooter
+            page={safePage}
+            limit={limit}
+            total={totalItems}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            onLimitChange={(nextLimit) => {
+              setLimit(nextLimit);
+              setPage(1);
+            }}
+            itemLabel="topics"
+            loading={loading}
+          />
+        )}
+      </Card>
 
       {/* View Lesson Modal */}
-      {viewLessonModal && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-          onClick={() => setViewLessonModal(null)}
-        >
-          <div
-            className="modal-dialog modal-dialog-centered modal-lg"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-content border-0 shadow">
-              <div className="modal-header border-bottom">
-                <div>
-                  <h5 className="modal-title fw-bold mb-1">
-                    {viewLessonModal.subject_name || 'Syllabus Details'}
-                  </h5>
-                  <div className="d-flex align-items-center gap-2 fs-12 text-muted">
-                    <span>Class: <strong>{viewLessonModal.class_name || className}</strong></span>
-                    <span>•</span>
-                    <span>{viewLessonModal.academic_year_name || viewLessonModal.academic_year_code || ''}</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setViewLessonModal(null)}
-                />
-              </div>
-              <div className="modal-body p-4">
-                <div className="d-flex align-items-center justify-content-between mb-3">
-                  <span className="text-muted fw-semibold fs-13">Lesson / Topics</span>
-                  {getStatusBadge(viewLessonModal.status)}
-                </div>
-                <div
-                  className="p-3 bg-light rounded-3 border text-dark fs-14"
-                  style={{ whiteSpace: 'pre-wrap', maxHeight: '400px', overflowY: 'auto' }}
-                >
-                  {viewLessonModal.lession || 'No lesson details provided.'}
-                </div>
-              </div>
-              <div className="modal-footer border-top">
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm px-4"
-                  onClick={() => setViewLessonModal(null)}
-                >
-                  Close
-                </button>
-              </div>
+      <Modal
+        show={Boolean(viewLessonModal)}
+        onHide={() => setViewLessonModal(null)}
+        centered
+        size="lg"
+      >
+        <Modal.Header closeButton>
+          <div>
+            <Modal.Title as="h5" className="fw-bold mb-1">
+              {viewLessonModal?.subject_name || 'Syllabus Details'}
+            </Modal.Title>
+            <div className="d-flex align-items-center gap-2 small text-muted">
+              <span>
+                Class: <strong>{viewLessonModal?.class_name || className}</strong>
+              </span>
+              <span>&bull;</span>
+              <span>
+                {viewLessonModal?.academic_year_name || viewLessonModal?.academic_year_code || ''}
+              </span>
             </div>
           </div>
-        </div>
-      )}
+        </Modal.Header>
+        <Modal.Body className="p-4">
+          <div className="d-flex align-items-center justify-content-between mb-3">
+            <span className="text-muted fw-semibold small">Lesson / Topics</span>
+            {viewLessonModal && getStatusBadge(viewLessonModal.status)}
+          </div>
+          <div
+            className="p-3 bg-light rounded-3 border text-dark"
+            style={{ whiteSpace: 'pre-wrap', maxHeight: '400px', overflowY: 'auto' }}
+          >
+            {viewLessonModal?.lession || 'No lesson details provided.'}
+          </div>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="px-4"
+            onClick={() => setViewLessonModal(null)}
+          >
+            Close
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

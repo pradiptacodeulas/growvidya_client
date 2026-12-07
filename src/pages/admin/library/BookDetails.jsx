@@ -1995,7 +1995,7 @@ const BookDetails = () => {
                 <Form.Check
                   type="switch"
                   id="detAddRefOnly"
-                  className="form-check-md mt-3"
+                  className="mt-3"
                   label="Reference Only (Cannot be issued)"
                   checked={addCopiesForm.is_reference_only}
                   disabled={savingCopies}
@@ -2191,7 +2191,6 @@ const BookDetails = () => {
                 <Form.Check
                   type="switch"
                   id="detEditCopyRefOnly"
-                  className="form-check-md"
                   label="Reference Only (Cannot be issued)"
                   checked={editCopyForm.is_reference_only}
                   disabled={savingCopyEdit || isEditCopyLocked}

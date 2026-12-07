@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
+import { Button, Card, Spinner } from 'react-bootstrap';
 import Navbar from '../components/common/Navbar';
 import Sidebar from '../components/common/Sidebar';
 import Footer from '../components/common/Footer';
 import PageLoader from '../components/common/PageLoader';
+import RouteErrorBoundary from '../components/common/RouteErrorBoundary';
 import NotificationPermissionBanner from '../components/common/NotificationPermissionBanner';
 import { useSubscription } from '../context/SubscriptionContext';
 import usePermission from '../hooks/usePermission';
@@ -118,30 +120,30 @@ const AdminLayout = () => {
         <div className="flex-grow-1">
           {isLockedOut && !loading && !isBillingAdmin && !location.pathname.startsWith('/admin/help-support') ? (
             <div className="content d-flex align-items-center justify-content-center" style={{ minHeight: '65vh' }}>
-              <div className="card border-0 shadow-sm rounded-4 p-4 p-md-5 text-center" style={{ maxWidth: '540px' }}>
+              <Card className="border-0 shadow-sm rounded-4 p-4 p-md-5 text-center" style={{ maxWidth: '540px' }}>
                 <div
                   className="rounded-circle bg-warning-subtle text-warning-emphasis d-inline-flex align-items-center justify-content-center mx-auto mb-3"
                   style={{ width: '68px', height: '68px' }}
                 >
-                  <i className="ti ti-shield-lock fs-32"></i>
+                  <i className="ti ti-shield-lock fs-2"></i>
                 </div>
-                <h4 className="fw-bold text-dark mb-2">School Portal Services Temporarily Paused</h4>
-                <p className="text-muted fs-14 mb-4">
+                <h4 className="fw-bold mb-2">School Portal Services Temporarily Paused</h4>
+                <p className="text-muted small mb-4">
                   Operational modules for your institution are currently paused. All school records and data remain 100% safe.
                   Please contact your <strong>School Principal or Super Administrator</strong> to restore portal access.
                 </p>
                 <div className="d-flex justify-content-center gap-2">
-                  <Link to="/admin/help-support" className="btn btn-outline-primary px-4">
-                    <i className="ti ti-headset me-1.5"></i> Help &amp; Support
-                  </Link>
+                  <Button as={Link} to="/admin/help-support" variant="outline-primary" className="px-4">
+                    <i className="ti ti-headset me-2"></i>Help &amp; Support
+                  </Button>
                 </div>
-              </div>
+              </Card>
             </div>
           ) : isLockedOut && !loading && isBillingAdmin && !isAllowedLockedPath ? (
             <div className="content d-flex align-items-center justify-content-center" style={{ minHeight: '60vh' }}>
               <div className="text-center">
-                <div className="spinner-border text-primary mb-2" role="status"></div>
-                <div className="text-muted fs-13">
+                <Spinner animation="border" variant="primary" className="mb-2" />
+                <div className="text-muted small">
                   {isPending
                     ? 'Subscription pending verification. Directing to Subscription & Billing...'
                     : isSuspended
@@ -151,9 +153,11 @@ const AdminLayout = () => {
               </div>
             </div>
           ) : (
-            <React.Suspense fallback={<PageLoader />}>
-              <Outlet />
-            </React.Suspense>
+            <RouteErrorBoundary resetKey={location.pathname}>
+              <React.Suspense fallback={<PageLoader />}>
+                <Outlet />
+              </React.Suspense>
+            </RouteErrorBoundary>
           )}
         </div>
         <Footer />

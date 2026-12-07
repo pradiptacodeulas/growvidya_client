@@ -1,6 +1,6 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { Col, Row } from 'react-bootstrap';
 import ChatBox from '../../components/chat/ChatBox';
 
 const ParentMessages = () => {
@@ -9,10 +9,10 @@ const ParentMessages = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1 text-dark fw-bold">Teacher Chat</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col>
+          <h3 className="mb-1 text-dark fw-bold">Teacher Chat</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/parent/dashboard">Dashboard</Link>
@@ -22,9 +22,8 @@ const ParentMessages = () => {
               </li>
             </ol>
           </nav>
-        </div>
-      </div>
-      {/* /Page Header */}
+        </Col>
+      </Row>
 
       <ChatBox
         currentUserRole="parent"

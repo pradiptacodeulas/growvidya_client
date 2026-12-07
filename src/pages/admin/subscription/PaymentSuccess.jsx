@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import { Alert, Badge, Button, Card, Col, Row, Spinner, Table } from 'react-bootstrap';
 import {
   getSubscriptionOrderInvoice,
   openSubscriptionInvoicePdfInNewTab,
@@ -117,9 +118,9 @@ const PaymentSuccess = () => {
     return (
       <div className="content d-flex align-items-center justify-content-center" style={{ minHeight: '65vh' }}>
         <div className="text-center">
-          <div className="spinner-border text-success mb-3" role="status"></div>
-          <div className="fw-semibold text-dark fs-15">Finalizing your subscription receipt...</div>
-          <div className="text-muted fs-13 mt-1">Verifying license dates and generating official invoice</div>
+          <Spinner animation="border" variant="success" className="mb-3" />
+          <div className="fw-semibold text-dark">Finalizing your subscription receipt...</div>
+          <div className="text-muted small mt-1">Verifying license dates and generating official invoice</div>
         </div>
       </div>
     );
@@ -189,7 +190,7 @@ const PaymentSuccess = () => {
       `}</style>
 
       {/* Top Celebration & Action Bar (Hidden on Print) */}
-      <div className="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden no-print">
+      <Card className="border-0 shadow-sm rounded-4 mb-4 overflow-hidden no-print">
         <div
           className="p-4 p-md-5 text-white"
           style={{
@@ -198,8 +199,8 @@ const PaymentSuccess = () => {
               : 'linear-gradient(135deg, #059669 0%, #047857 100%)',
           }}
         >
-          <div className="row align-items-center g-4">
-            <div className="col-12 col-lg-8">
+          <Row className="align-items-center g-4">
+            <Col xs={12} lg={8}>
               <div className="d-flex align-items-center gap-3 mb-3">
                 <div
                   className="rounded-circle bg-white d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm"
@@ -212,17 +213,17 @@ const PaymentSuccess = () => {
                   <i
                     className={`ti ${
                       isPendingOffline ? 'ti-clock-check' : 'ti-circle-check-filled'
-                    } fs-36`}
+                    } fs-1`}
                   ></i>
                 </div>
                 <div>
-                  <span className="badge bg-white text-dark fw-bold px-3 py-1 fs-11 rounded-pill text-uppercase mb-1">
+                  <Badge pill bg="light" text="dark" className="fw-bold px-3 py-1 text-uppercase mb-1">
                     {isPendingOffline
                       ? 'Offline UTR Recorded — Pending Verification'
                       : isAddonOnly
                       ? 'Payment Verified — Add-ons Activated'
                       : 'Payment Verified — Instant Activation'}
-                  </span>
+                  </Badge>
                   <h3 className="fw-bold text-white mb-0">
                     {isPendingOffline
                       ? 'Bank Transfer Request Submitted!'
@@ -233,76 +234,79 @@ const PaymentSuccess = () => {
                 </div>
               </div>
 
-              <p className="text-white-50 fs-14 mb-0">
+              <p className="text-white-50 mb-0">
                 {isPendingOffline
                   ? 'Your offline bank transfer reference has been queued for Super Admin verification. Your receipt details are shown below.'
                   : isAddonOnly
                   ? 'Your cloud storage capacity, notification credits, and hardware dispatch orders have been provisioned immediately.'
                   : 'Your school portal, modules, student quotas, and cloud storage allocations are live immediately with zero downtime.'}
               </p>
-            </div>
+            </Col>
 
-            <div className="col-12 col-lg-4 text-lg-end">
+            <Col xs={12} lg={4} className="text-lg-end">
               <div className="d-flex flex-wrap justify-content-lg-end gap-2">
                 {order && (
-                  <button
+                  <Button
                     type="button"
+                    variant="light"
                     onClick={handlePrintInvoice}
                     disabled={printingPdf}
-                    className="btn btn-light fw-bold px-3 py-2 shadow-sm d-inline-flex align-items-center"
+                    className="fw-bold px-3 py-2 d-inline-flex align-items-center"
                   >
-                    <i className="ti ti-printer me-2 fs-16 text-dark"></i>
+                    <i className="ti ti-printer me-2 text-dark"></i>
                     <span>{printingPdf ? 'Opening Invoice...' : 'Print Invoice'}</span>
-                  </button>
+                  </Button>
                 )}
                 {!isPendingOffline && (
-                  <Link
+                  <Button
+                    as={Link}
                     to="/admin/dashboard"
-                    className="btn btn-dark fw-bold px-3 py-2 shadow-sm d-inline-flex align-items-center"
+                    variant="dark"
+                    className="fw-bold px-3 py-2 d-inline-flex align-items-center"
                   >
-                    <i className="ti ti-layout-dashboard me-2 fs-16"></i>
+                    <i className="ti ti-layout-dashboard me-2"></i>
                     <span>Go to Dashboard</span>
-                  </Link>
+                  </Button>
                 )}
               </div>
               <div className="mt-2">
                 <Link
                   to="/admin/subscription?tab=history"
-                  className="text-white text-decoration-underline fs-12 fw-semibold"
+                  className="text-white text-decoration-underline small fw-semibold"
                 >
                   View Billing History &amp; Subscriptions →
                 </Link>
               </div>
-            </div>
-          </div>
+            </Col>
+          </Row>
         </div>
 
         {/* Quick Highlights Bar */}
         {order && (
-          <div className="card-body bg-white p-3 p-md-4 border-top">
-            <div className="row g-3">
-              <div className="col-6 col-md-3">
+          <Card.Body className="bg-white p-3 p-md-4 border-top">
+            <Row className="g-3">
+              <Col xs={6} md={3}>
                 <div className="p-3 rounded-3 bg-light border h-100">
-                  <div className="text-muted fs-11 text-uppercase fw-semibold">Order Reference</div>
-                  <div className="fw-bold text-dark font-monospace fs-13 mt-1">
+                  <div className="text-muted small text-uppercase fw-semibold">Order Reference</div>
+                  <div className="fw-bold text-dark font-monospace small mt-1">
                     {order.order_no || orderNoParam || '—'}
                   </div>
                 </div>
-              </div>
-              <div className="col-6 col-md-3">
+              </Col>
+              <Col xs={6} md={3}>
                 <div className="p-3 rounded-3 bg-light border h-100">
-                  <div className="text-muted fs-11 text-uppercase fw-semibold">Invoice Number</div>
-                  <div className="fw-bold text-primary font-monospace fs-13 mt-1">
+                  <div className="text-muted small text-uppercase fw-semibold">Invoice Number</div>
+                  <div className="fw-bold text-primary font-monospace small mt-1">
                     {order.invoice_no || (isPendingOffline ? 'Issued on Approval' : '—')}
                   </div>
                 </div>
-              </div>
-              <div className="col-6 col-md-3">
+              </Col>
+              <Col xs={6} md={3}>
                 <div className="p-3 rounded-3 bg-light border h-100">
-                  <div className="text-muted fs-11 text-uppercase fw-semibold">
+                  <div className="text-muted small text-uppercase fw-semibold">
                     {isAddonOnly ? 'Order Type' : 'License Validity'}
                   </div>
-                  <div className="fw-bold text-dark fs-13 mt-1">
+                  <div className="fw-bold text-dark small mt-1">
                     {isAddonOnly
                       ? 'Add-on Expansion'
                       : order.start_date && order.end_date
@@ -310,39 +314,39 @@ const PaymentSuccess = () => {
                       : order.cycle_meta?.label || order.billing_cycle || '—'}
                   </div>
                 </div>
-              </div>
-              <div className="col-6 col-md-3">
+              </Col>
+              <Col xs={6} md={3}>
                 <div className="p-3 rounded-3 bg-light border h-100">
-                  <div className="text-muted fs-11 text-uppercase fw-semibold">Net Amount Paid</div>
-                  <div className="fw-bold text-success fs-15 mt-1">
+                  <div className="text-muted small text-uppercase fw-semibold">Net Amount Paid</div>
+                  <div className="fw-bold text-success mt-1">
                     ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </div>
                 </div>
-              </div>
-            </div>
-          </div>
+              </Col>
+            </Row>
+          </Card.Body>
         )}
-      </div>
+      </Card>
 
       {error && !order && (
-        <div className="alert alert-warning border-warning d-flex align-items-center justify-content-between p-4 rounded-3 shadow-sm">
+        <Alert variant="warning" className="border-warning d-flex align-items-center justify-content-between p-4 rounded-3 shadow-sm">
           <div>
             <h6 className="fw-bold text-dark mb-1">Receipt Lookup Notice</h6>
-            <p className="mb-0 fs-13 text-dark">{error}</p>
+            <p className="mb-0 small text-dark">{error}</p>
           </div>
-          <Link to="/admin/subscription?tab=history" className="btn btn-primary btn-sm px-3">
+          <Button as={Link} to="/admin/subscription?tab=history" variant="primary" size="sm" className="px-3">
             Open Billing History
-          </Link>
-        </div>
+          </Button>
+        </Alert>
       )}
 
       {/* Printable Official Receipt / Zero-GST Invoice */}
       {order && (
-        <div
+        <Card
           id="printable-zero-gst-invoice"
-          className="card border shadow-sm rounded-4 bg-white mb-4 overflow-hidden"
+          className="border shadow-sm rounded-4 bg-white mb-4 overflow-hidden"
         >
-          <div className="card-body p-4 p-md-5">
+          <Card.Body className="p-4 p-md-5">
             {/* Invoice Header */}
             <div className="d-flex flex-wrap align-items-start justify-content-between border-bottom pb-4 mb-4 gap-3">
               <div>
@@ -352,11 +356,11 @@ const PaymentSuccess = () => {
                     alt="GrowVidya"
                     style={{ height: '42px', width: 'auto', objectFit: 'contain' }}
                   />
-                  <span className="badge bg-light text-muted border fs-11 px-2 py-1">
+                  <Badge bg="light" text="dark" className="border px-2 py-1">
                     Cloud School ERP
-                  </span>
+                  </Badge>
                 </div>
-                <p className="text-muted fs-12 mb-0">
+                <p className="text-muted small mb-0">
                   Official Subscription &amp; Add-on Payment Receipt
                 </p>
               </div>
@@ -365,17 +369,17 @@ const PaymentSuccess = () => {
                 <h4 className="fw-bold text-dark mb-1 text-uppercase">
                   {isPendingOffline ? 'Payment Acknowledgement' : 'Payment Invoice / Receipt'}
                 </h4>
-                <div className="fs-12 text-muted">
+                <div className="small text-muted">
                   <strong className="text-dark">Invoice No:</strong>{' '}
                   <span className="font-monospace text-dark">
                     {order.invoice_no || 'Pending Verification'}
                   </span>
                 </div>
-                <div className="fs-12 text-muted">
+                <div className="small text-muted">
                   <strong className="text-dark">Order Ref:</strong>{' '}
                   <span className="font-monospace text-dark">{order.order_no}</span>
                 </div>
-                <div className="fs-12 text-muted">
+                <div className="small text-muted">
                   <strong className="text-dark">Date:</strong>{' '}
                   <span className="text-dark">
                     {formatDateDisplay(order.paid_at || order.created_at)}
@@ -385,53 +389,51 @@ const PaymentSuccess = () => {
             </div>
 
             {/* Billed To & Payment Metadata */}
-            <div className="row g-4 mb-4">
-              <div className="col-12 col-md-6">
+            <Row className="g-4 mb-4">
+              <Col xs={12} md={6}>
                 <div className="p-3 rounded-3 bg-light border h-100">
-                  <div className="text-muted fs-11 fw-bold text-uppercase mb-2">
+                  <div className="text-muted small fw-bold text-uppercase mb-2">
                     Billed To Institution
                   </div>
                   <h6 className="fw-bold text-dark mb-1">
                     {schoolName}
                     {schoolCode ? (
-                      <span className="text-muted fw-normal fs-12 ms-1">({schoolCode})</span>
+                      <span className="text-muted fw-normal small ms-1">({schoolCode})</span>
                     ) : null}
                   </h6>
-                  {schoolEmail && <div className="fs-12 text-muted">{schoolEmail}</div>}
-                  {schoolPhone && <div className="fs-12 text-muted">Phone: {schoolPhone}</div>}
+                  {schoolEmail && <div className="small text-muted">{schoolEmail}</div>}
+                  {schoolPhone && <div className="small text-muted">Phone: {schoolPhone}</div>}
                   {schoolAddress && (
-                    <div className="fs-12 text-muted mt-1">Address: {schoolAddress}</div>
+                    <div className="small text-muted mt-1">Address: {schoolAddress}</div>
                   )}
                 </div>
-              </div>
+              </Col>
 
-              <div className="col-12 col-md-6">
+              <Col xs={12} md={6}>
                 <div className="p-3 rounded-3 bg-light border h-100">
-                  <div className="text-muted fs-11 fw-bold text-uppercase mb-2">
+                  <div className="text-muted small fw-bold text-uppercase mb-2">
                     Payment &amp; Fulfillment Summary
                   </div>
-                  <div className="d-flex justify-content-between fs-12 mb-1">
+                  <div className="d-flex justify-content-between small mb-1">
                     <span className="text-muted">Status:</span>
-                    <span
-                      className={`badge ${
-                        isPendingOffline
-                          ? 'bg-warning text-dark'
-                          : 'bg-success-subtle text-success border border-success-subtle'
-                      } fw-bold`}
+                    <Badge
+                      bg={isPendingOffline ? 'warning' : 'success-subtle'}
+                      text={isPendingOffline ? 'dark' : 'success-emphasis'}
+                      className={`fw-bold ${isPendingOffline ? '' : 'border border-success-subtle'}`}
                     >
                       {isPendingOffline ? 'PENDING UTR VERIFICATION' : 'PAID & VERIFIED'}
-                    </span>
+                    </Badge>
                   </div>
-                  <div className="d-flex justify-content-between fs-12 mb-1">
+                  <div className="d-flex justify-content-between small mb-1">
                     <span className="text-muted">Payment Method:</span>
                     <strong className="text-dark">{formatPaymentMethod(order.payment_method)}</strong>
                   </div>
-                  <div className="d-flex justify-content-between fs-12 mb-1">
+                  <div className="d-flex justify-content-between small mb-1">
                     <span className="text-muted">Transaction Ref:</span>
                     <span className="font-monospace text-dark fw-semibold">{txnRef}</span>
                   </div>
                   {!isAddonOnly && order.plan_name && (
-                    <div className="d-flex justify-content-between fs-12 mb-1">
+                    <div className="d-flex justify-content-between small mb-1">
                       <span className="text-muted">Plan &amp; Cycle:</span>
                       <strong className="text-dark">
                         {order.plan_name}
@@ -442,7 +444,7 @@ const PaymentSuccess = () => {
                     </div>
                   )}
                   {!isAddonOnly && order.start_date && order.end_date && (
-                    <div className="d-flex justify-content-between fs-12">
+                    <div className="d-flex justify-content-between small">
                       <span className="text-muted">Validity Period:</span>
                       <strong className="text-dark">
                         {formatDateDisplay(order.start_date)} to {formatDateDisplay(order.end_date)}
@@ -450,11 +452,11 @@ const PaymentSuccess = () => {
                     </div>
                   )}
                 </div>
-              </div>
-            </div>
+              </Col>
+            </Row>
 
             {order.shipping_address && (Number(order.machines_amount) > 0 || Number(order.rfid_amount) > 0) && (
-              <div className="p-3 rounded-3 bg-info-subtle border border-info-subtle mb-4 fs-12">
+              <div className="p-3 rounded-3 bg-info-subtle border border-info-subtle mb-4 small">
                 <strong className="text-dark d-block mb-1">
                   <i className="ti ti-truck-delivery me-2 text-primary"></i>
                   Hardware Dispatch &amp; Delivery Address:
@@ -464,10 +466,10 @@ const PaymentSuccess = () => {
             )}
 
             {/* Itemized Table */}
-            <div className="table-responsive mb-4">
-              <table className="table table-bordered align-middle mb-0">
+            <div className="mb-4">
+              <Table striped bordered hover responsive className="align-middle mb-0">
                 <thead className="table-light">
-                  <tr className="fs-12 text-uppercase text-muted">
+                  <tr className="small text-uppercase text-muted">
                     <th style={{ width: '50px' }}>#</th>
                     <th>Item / Description</th>
                     <th>Category</th>
@@ -476,15 +478,15 @@ const PaymentSuccess = () => {
                     <th className="text-end">Amount</th>
                   </tr>
                 </thead>
-                <tbody className="fs-13">
+                <tbody className="small">
                   {lineItems.map((item, idx) => (
                     <tr key={`${item.category}-${idx}`}>
                       <td className="text-muted">{idx + 1}</td>
                       <td className="fw-semibold text-dark">{item.title}</td>
                       <td>
-                        <span className="badge bg-light text-muted border fs-11">
+                        <Badge bg="light" text="dark" className="border">
                           {item.category}
-                        </span>
+                        </Badge>
                       </td>
                       <td className="text-center">{Number(item.quantity || 1).toLocaleString('en-IN')}</td>
                       <td className="text-end">
@@ -496,21 +498,21 @@ const PaymentSuccess = () => {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
 
             {/* Totals Breakdown — Flat Net Pricing (Zero GST) */}
-            <div className="row justify-content-end">
-              <div className="col-12 col-md-6 col-lg-5">
+            <Row className="justify-content-end">
+              <Col xs={12} md={6} lg={5}>
                 <div className="p-3 rounded-3 bg-light border">
-                  <div className="d-flex justify-content-between fs-13 mb-2">
+                  <div className="d-flex justify-content-between small mb-2">
                     <span className="text-muted">Subtotal</span>
                     <span className="fw-semibold text-dark">
                       ₹{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
                   {discount > 0 && (
-                    <div className="d-flex justify-content-between fs-13 mb-2 text-success">
+                    <div className="d-flex justify-content-between small mb-2 text-success">
                       <span>
                         Promo Discount {order.coupon_code ? `(${order.coupon_code})` : ''}
                       </span>
@@ -521,7 +523,7 @@ const PaymentSuccess = () => {
                   )}
                   {order.tax_type === 'intra_state' && Number(order.tax_amount) > 0 ? (
                     <>
-                      <div className="d-flex justify-content-between fs-13 mb-2">
+                      <div className="d-flex justify-content-between small mb-2">
                         <span className="text-muted">
                           CGST ({Number(order.cgst_percentage || 0)}%)
                         </span>
@@ -529,7 +531,7 @@ const PaymentSuccess = () => {
                           +₹{Number(order.cgst_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </span>
                       </div>
-                      <div className="d-flex justify-content-between fs-13 mb-2">
+                      <div className="d-flex justify-content-between small mb-2">
                         <span className="text-muted">
                           SGST ({Number(order.sgst_percentage || 0)}%)
                         </span>
@@ -539,7 +541,7 @@ const PaymentSuccess = () => {
                       </div>
                     </>
                   ) : order.tax_type === 'inter_state' && Number(order.tax_amount) > 0 ? (
-                    <div className="d-flex justify-content-between fs-13 mb-2">
+                    <div className="d-flex justify-content-between small mb-2">
                       <span className="text-muted">
                         IGST ({Number(order.igst_percentage || order.tax_percentage || 0)}%)
                       </span>
@@ -548,7 +550,7 @@ const PaymentSuccess = () => {
                       </span>
                     </div>
                   ) : Number(order.tax_amount) > 0 ? (
-                    <div className="d-flex justify-content-between fs-13 mb-2">
+                    <div className="d-flex justify-content-between small mb-2">
                       <span className="text-muted">
                         GST ({Number(order.tax_percentage || 0)}%)
                       </span>
@@ -558,25 +560,25 @@ const PaymentSuccess = () => {
                     </div>
                   ) : null}
                   <div className="border-top pt-2 mt-2 d-flex justify-content-between align-items-center">
-                    <span className="fw-bold text-dark fs-15">
+                    <span className="fw-bold text-dark">
                       {isPendingOffline ? 'Total Amount Declared' : 'Total Paid'}
                     </span>
-                    <span className="fw-bold text-primary fs-20">
+                    <span className="fw-bold text-primary fs-5">
                       ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
                 </div>
-              </div>
-            </div>
+              </Col>
+            </Row>
 
-            <div className="border-top mt-4 pt-3 d-flex flex-wrap align-items-center justify-content-between text-muted fs-11 gap-2">
+            <div className="border-top mt-4 pt-3 d-flex flex-wrap align-items-center justify-content-between text-muted small gap-2">
               <span>
                 This is a computer-generated receipt for GrowVidya School ERP services and requires no physical signature.
               </span>
               <span className="font-monospace">{order.invoice_no || order.order_no}</span>
             </div>
-          </div>
-        </div>
+          </Card.Body>
+        </Card>
       )}
     </div>
   );

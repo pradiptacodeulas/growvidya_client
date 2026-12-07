@@ -1,6 +1,22 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Modal,
+  Row,
+  Spinner,
+  Stack,
+  Tab,
+  Table,
+  Tabs,
+} from 'react-bootstrap';
 import apiClient from '../../../api/axios.config';
 import {
   fetchStudentsApi,
@@ -13,6 +29,7 @@ import {
   fetchTeacherClassesApi,
   fetchTeacherSectionsApi,
 } from '../../../api/teacherAcademic.api';
+import AppSelect from '../../../components/common/AppSelect';
 import Avatar from '../../../components/common/Avatar';
 import NoData from '../../../components/common/NoData';
 import { confirmAction } from '../../../utils/confirmModal';
@@ -61,6 +78,8 @@ const StudentActivitiesManage = () => {
   const [classes, setClasses] = useState([]);
   const [assignSections, setAssignSections] = useState([]);
   const [historySections, setHistorySections] = useState([]);
+  const [loadingAssignSections, setLoadingAssignSections] = useState(false);
+  const [loadingHistorySections, setLoadingHistorySections] = useState(false);
 
   // ================= TAB 1: ADD ACTIVITY STATE =================
   const [assignClassId, setAssignClassId] = useState('');
@@ -146,10 +165,12 @@ const StudentActivitiesManage = () => {
     if (!assignClassId) {
       setAssignSections([]);
       setAssignSectionId('');
+      setLoadingAssignSections(false);
       return;
     }
     const loadSections = async () => {
       try {
+        setLoadingAssignSections(true);
         if (isTeacherPortal) {
           const res = await fetchTeacherSectionsApi(assignClassId);
           const list = Array.isArray(res?.data)
@@ -167,6 +188,8 @@ const StudentActivitiesManage = () => {
         }
       } catch (err) {
         setAssignSections([]);
+      } finally {
+        setLoadingAssignSections(false);
       }
     };
     loadSections();
@@ -177,10 +200,12 @@ const StudentActivitiesManage = () => {
     if (!historyClassId) {
       setHistorySections([]);
       setHistorySectionId('');
+      setLoadingHistorySections(false);
       return;
     }
     const loadSections = async () => {
       try {
+        setLoadingHistorySections(true);
         if (isTeacherPortal) {
           const res = await fetchTeacherSectionsApi(historyClassId);
           const list = Array.isArray(res?.data)
@@ -198,6 +223,8 @@ const StudentActivitiesManage = () => {
         }
       } catch (err) {
         setHistorySections([]);
+      } finally {
+        setLoadingHistorySections(false);
       }
     };
     loadSections();
@@ -298,16 +325,14 @@ const StudentActivitiesManage = () => {
   }, [activeTab, hasMoreRoster, loadingRoster, loadingMoreRoster, rosterPage, fetchRosterBatch]);
 
   // Filter Handlers for Add Activity Tab
-  const handleAssignClassChange = (e) => {
-    const val = e.target.value;
+  const handleAssignClassChange = (val) => {
     setAssignClassId(val);
     setAssignSectionId('');
     setSelectedStudentIds([]);
     fetchRosterBatch(1, false, { classId: val, sectionId: '' });
   };
 
-  const handleAssignSectionChange = (e) => {
-    const val = e.target.value;
+  const handleAssignSectionChange = (val) => {
     setAssignSectionId(val);
     setSelectedStudentIds([]);
     fetchRosterBatch(1, false, { sectionId: val });
@@ -479,15 +504,13 @@ const StudentActivitiesManage = () => {
     return () => observer.unobserve(target);
   }, [activeTab, hasMoreHistory, loadingHistory, loadingMoreHistory, historyPage, fetchHistoryBatch]);
 
-  const handleHistoryClassChange = (e) => {
-    const val = e.target.value;
+  const handleHistoryClassChange = (val) => {
     setHistoryClassId(val);
     setHistorySectionId('');
     fetchHistoryBatch(1, false, { classId: val, sectionId: '' });
   };
 
-  const handleHistorySectionChange = (e) => {
-    const val = e.target.value;
+  const handleHistorySectionChange = (val) => {
     setHistorySectionId(val);
     fetchHistoryBatch(1, false, { sectionId: val });
   };
@@ -578,229 +601,261 @@ const StudentActivitiesManage = () => {
     }
   };
 
+  const classOptions = useMemo(
+    () =>
+      classes.map((cls) => ({
+        value: String(cls.id),
+        label: cls.class_name || cls.name,
+      })),
+    [classes]
+  );
+
+  const assignSectionOptions = useMemo(
+    () =>
+      assignSections.map((sec) => ({
+        value: String(sec.id),
+        label: sec.section_name || sec.name,
+      })),
+    [assignSections]
+  );
+
+  const historySectionOptions = useMemo(
+    () =>
+      historySections.map((sec) => ({
+        value: String(sec.id),
+        label: sec.section_name || sec.name,
+      })),
+    [historySections]
+  );
+
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Student Activities</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to={`${basePath}/dashboard`}>Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to={`${basePath}/students`}>Students</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Student Activities
-              </li>
-            </ol>
-          </nav>
-        </div>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Student Activities</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: `${basePath}/dashboard` }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: `${basePath}/students` }}>
+              Students
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Student Activities</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+      </Row>
 
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <div className="bg-white border rounded p-1 d-inline-flex">
-            <button
-              type="button"
-              onClick={() => setActiveTab('assign')}
-              className={`btn btn-sm fw-semibold px-3 border-0 ${
-                activeTab === 'assign' ? 'btn-primary text-white' : 'text-dark bg-transparent'
-              }`}
-            >
+      <Tabs
+        id="student-activities-tabs"
+        activeKey={activeTab}
+        onSelect={(key) => key && setActiveTab(key)}
+        className="mb-3"
+        mountOnEnter
+        unmountOnExit
+      >
+        {/* =====================================================================
+            TAB 1: SIMPLE & CLEAN ADD ACTIVITY VIEW
+            ===================================================================== */}
+        <Tab
+          eventKey="assign"
+          title={
+            <>
               <i className="ti ti-plus me-1"></i>Add Activity
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('history')}
-              className={`btn btn-sm fw-semibold px-3 border-0 ${
-                activeTab === 'history' ? 'btn-primary text-white' : 'text-dark bg-transparent'
-              }`}
-            >
-              <i className="ti ti-list me-1"></i>Activity History
-            </button>
-          </div>
-        </div>
-      </div>
+            </>
+          }
+        >
+          <Card className="shadow-sm">
+            {/* Step 1: Filter Students & Enter Activity */}
+            <Card.Header className="bg-white p-3">
+              {/* Filter Row */}
+              <Row className="g-3 align-items-end">
+                <Col xs={12} sm={6} md={3}>
+                  <Form.Group controlId="assign-class-select">
+                    <Form.Label className="fw-semibold mb-1">Class</Form.Label>
+                    <AppSelect
+                      inputId="assign-class-select"
+                      options={classOptions}
+                      value={
+                        classOptions.find((opt) => String(opt.value) === String(assignClassId)) ||
+                        null
+                      }
+                      onChange={(opt) => handleAssignClassChange(opt ? opt.value : '')}
+                      placeholder="All Classes"
+                      isClearable
+                    />
+                  </Form.Group>
+                </Col>
 
-      {activeTab === 'assign' ? (
-        /* =====================================================================
-           TAB 1: SIMPLE & CLEAN ADD ACTIVITY VIEW
-           ===================================================================== */
-        <div className="card border-0 shadow-sm rounded-3">
-          {/* Step 1: Filter Students & Enter Activity */}
-          <div className="card-header bg-white border-bottom p-3">
-            {/* Filter Row */}
-            <div className="row g-3 align-items-end">
-              <div className="col-12 col-sm-6 col-md-3">
-                <label className="form-label mb-1">Class</label>
-                <select
-                  className="form-select"
-                  value={assignClassId}
-                  onChange={handleAssignClassChange}
-                >
-                  <option value="">All Classes</option>
-                  {classes.map((cls) => (
-                    <option key={cls.id} value={cls.id}>
-                      {cls.class_name || cls.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                <Col xs={12} sm={6} md={3}>
+                  <Form.Group controlId="assign-section-select">
+                    <Form.Label className="fw-semibold mb-1">Section</Form.Label>
+                    <AppSelect
+                      inputId="assign-section-select"
+                      options={assignSectionOptions}
+                      value={
+                        assignSectionOptions.find(
+                          (opt) => String(opt.value) === String(assignSectionId)
+                        ) || null
+                      }
+                      onChange={(opt) => handleAssignSectionChange(opt ? opt.value : '')}
+                      placeholder="All Sections"
+                      isDisabled={!assignClassId}
+                      isLoading={loadingAssignSections}
+                      isClearable
+                    />
+                  </Form.Group>
+                </Col>
 
-              <div className="col-12 col-sm-6 col-md-3">
-                <label className="form-label mb-1">Section</label>
-                <select
-                  className="form-select"
-                  value={assignSectionId}
-                  onChange={handleAssignSectionChange}
-                  disabled={!assignClassId}
-                >
-                  <option value="">All Sections</option>
-                  {assignSections.map((sec) => (
-                    <option key={sec.id} value={sec.id}>
-                      {sec.section_name || sec.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                <Col xs={12} md={6}>
+                  <Form.Group controlId="assign-search-input">
+                    <Form.Label className="fw-semibold mb-1">Search Student</Form.Label>
+                    <InputGroup>
+                      <InputGroup.Text>
+                        <i className="ti ti-search"></i>
+                      </InputGroup.Text>
+                      <Form.Control
+                        type="text"
+                        placeholder="Search by student name, roll no, or admission no..."
+                        value={assignSearch}
+                        onChange={handleAssignSearchChange}
+                      />
+                    </InputGroup>
+                  </Form.Group>
+                </Col>
+              </Row>
 
-              <div className="col-12 col-md-6">
-                <label className="form-label mb-1">Search Student</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Search by student name, roll no, or admission no..."
-                  value={assignSearch}
-                  onChange={handleAssignSearchChange}
-                />
-              </div>
-            </div>
+              {/* Simple Add Activity Form Row */}
+              <Form onSubmit={handleSaveActivity} className="mt-3 pt-3 border-top">
+                <Row className="g-3 align-items-end">
+                  <Col xs={12} sm={4} md={3}>
+                    <Form.Group controlId="activity-date-input">
+                      <Form.Label className="fw-semibold mb-1">
+                        Activity Date <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Control
+                        type="date"
+                        value={activityDate}
+                        onChange={(e) => setActivityDate(e.target.value)}
+                        required
+                      />
+                    </Form.Group>
+                  </Col>
 
-            {/* Simple Add Activity Form Row */}
-            <form onSubmit={handleSaveActivity} className="row g-3 align-items-end mt-1 pt-3 border-top">
-              <div className="col-12 col-sm-4 col-md-3">
-                <label className="form-label mb-1">
-                  Activity Date <span className="text-danger">*</span>
-                </label>
-                <input
-                  type="date"
-                  className="form-control"
-                  value={activityDate}
-                  onChange={(e) => setActivityDate(e.target.value)}
-                  required
-                />
-              </div>
+                  <Col xs={12} sm={8} md={6}>
+                    <Form.Group controlId="activity-description-input">
+                      <Form.Label className="fw-semibold mb-1">
+                        Activity Description <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Control
+                        type="text"
+                        placeholder="Enter activity description for selected students..."
+                        value={activityDescription}
+                        onChange={(e) => setActivityDescription(e.target.value)}
+                        required
+                      />
+                    </Form.Group>
+                  </Col>
 
-              <div className="col-12 col-sm-8 col-md-6">
-                <label className="form-label mb-1">
-                  Activity Description <span className="text-danger">*</span>
-                </label>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Enter activity description for selected students..."
-                  value={activityDescription}
-                  onChange={(e) => setActivityDescription(e.target.value)}
-                  required
-                />
-              </div>
+                  <Col xs={12} md={3}>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      disabled={
+                        submitting ||
+                        selectedStudentIds.length === 0 ||
+                        !activityDescription.trim()
+                      }
+                      className="w-100 d-flex align-items-center justify-content-center gap-1"
+                    >
+                      {submitting ? (
+                        <>
+                          <Spinner animation="border" size="sm" />
+                          <span>Saving...</span>
+                        </>
+                      ) : (
+                        <>
+                          <i className="ti ti-check"></i>
+                          <span>
+                            Save Activity{' '}
+                            {selectedStudentIds.length > 0 ? `(${selectedStudentIds.length})` : ''}
+                          </span>
+                        </>
+                      )}
+                    </Button>
+                  </Col>
+                </Row>
+              </Form>
+            </Card.Header>
 
-              <div className="col-12 col-md-3">
-                <button
-                  type="submit"
-                  disabled={
-                    submitting ||
-                    selectedStudentIds.length === 0 ||
-                    !activityDescription.trim()
-                  }
-                  className="btn btn-primary w-100 d-flex align-items-center justify-content-center gap-1"
-                >
-                  {submitting ? (
+            {/* Selection Summary Sub-bar */}
+            <div className="px-3 py-2 bg-light border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <span className="small text-muted">
+                Showing <strong>{rosterStudents.length}</strong> of{' '}
+                <strong>{totalRosterStudents}</strong> active students
+                {selectedStudentIds.length > 0 && (
+                  <Badge bg="primary" className="ms-2">
+                    {selectedStudentIds.length} Selected
+                  </Badge>
+                )}
+              </span>
+
+              {rosterStudents.length > 0 && (
+                <Stack direction="horizontal" gap={2}>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    onClick={handleToggleSelectAllLoaded}
+                    className="p-0 text-decoration-none fw-semibold"
+                  >
+                    {isAllLoadedSelected ? 'Unselect All' : 'Select All'}
+                  </Button>
+                  {selectedStudentIds.length > 0 && (
                     <>
-                      <span className="spinner-border spinner-border-sm"></span>
-                      <span>Saving...</span>
-                    </>
-                  ) : (
-                    <>
-                      <i className="ti ti-check fs-16"></i>
-                      <span>
-                        Save Activity{' '}
-                        {selectedStudentIds.length > 0 ? `(${selectedStudentIds.length})` : ''}
-                      </span>
+                      <span className="text-muted">•</span>
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        onClick={() => setSelectedStudentIds([])}
+                        className="p-0 text-danger text-decoration-none"
+                      >
+                        Clear
+                      </Button>
                     </>
                   )}
-                </button>
-              </div>
-            </form>
-          </div>
-
-          {/* Selection Summary Sub-bar */}
-          <div className="px-3 py-2 bg-light border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <span className="fs-13 text-muted">
-              Showing <strong>{rosterStudents.length}</strong> of{' '}
-              <strong>{totalRosterStudents}</strong> active students
-              {selectedStudentIds.length > 0 && (
-                <span className="ms-2 badge bg-primary text-white">
-                  {selectedStudentIds.length} Selected
-                </span>
+                </Stack>
               )}
-            </span>
+            </div>
 
-            {rosterStudents.length > 0 && (
-              <div className="d-flex align-items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleToggleSelectAllLoaded}
-                  className="btn btn-link btn-sm p-0 text-decoration-none fw-semibold"
-                >
-                  {isAllLoadedSelected ? 'Unselect All' : 'Select All'}
-                </button>
-                {selectedStudentIds.length > 0 && (
-                  <>
-                    <span className="text-muted">•</span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedStudentIds([])}
-                      className="btn btn-link btn-sm p-0 text-danger text-decoration-none"
-                    >
-                      Clear
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Student Table with Automatic Infinite Scroll */}
-          <div className="card-body p-0">
-            {loadingRoster ? (
-              <div className="text-center py-5">
-                <div className="spinner-border text-primary me-2" role="status"></div>
-                <span className="text-muted">Loading students...</span>
-              </div>
-            ) : rosterStudents.length === 0 ? (
-              <NoData
-                title="No Students Found"
-                message="No active students match the selected class, section, or search filter."
-                imageHeight={110}
-                py={4}
-              />
-            ) : (
-              <>
-                <div className="table-responsive">
-                  <table className="table table-hover align-middle mb-0">
+            {/* Student Table with Automatic Infinite Scroll */}
+            <Card.Body className="p-0">
+              {loadingRoster ? (
+                <div className="text-center py-5">
+                  <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+                  <span className="text-muted">Loading students...</span>
+                </div>
+              ) : rosterStudents.length === 0 ? (
+                <NoData
+                  title="No Students Found"
+                  message="No active students match the selected class, section, or search filter."
+                  imageHeight={110}
+                  py={4}
+                />
+              ) : (
+                <>
+                  <Table striped bordered hover responsive className="align-middle mb-0">
                     <thead className="table-light">
                       <tr>
                         <th style={{ width: '48px' }} className="ps-3">
-                          <div className="form-check mb-0">
-                            <input
-                              type="checkbox"
-                              className="form-check-input"
-                              checked={isAllLoadedSelected}
-                              onChange={handleToggleSelectAllLoaded}
-                            />
-                          </div>
+                          <Form.Check
+                            type="checkbox"
+                            className="mb-0"
+                            checked={isAllLoadedSelected}
+                            onChange={handleToggleSelectAllLoaded}
+                            aria-label="Select all students"
+                          />
                         </th>
                         <th>Admission No</th>
                         <th>Roll No</th>
@@ -821,19 +876,18 @@ const StudentActivitiesManage = () => {
                         return (
                           <tr
                             key={sid}
-                            className={isChecked ? 'table-primary bg-opacity-10' : ''}
+                            className={isChecked ? 'table-primary' : ''}
                             onClick={() => handleToggleStudent(sid)}
                             style={{ cursor: 'pointer' }}
                           >
                             <td className="ps-3" onClick={(e) => e.stopPropagation()}>
-                              <div className="form-check mb-0">
-                                <input
-                                  type="checkbox"
-                                  className="form-check-input"
-                                  checked={isChecked}
-                                  onChange={() => handleToggleStudent(sid)}
-                                />
-                              </div>
+                              <Form.Check
+                                type="checkbox"
+                                className="mb-0"
+                                checked={isChecked}
+                                onChange={() => handleToggleStudent(sid)}
+                                aria-label={`Select ${fullName}`}
+                              />
                             </td>
                             <td>
                               <span className="text-primary fw-semibold">
@@ -861,130 +915,157 @@ const StudentActivitiesManage = () => {
                               className="text-end pe-3"
                               onClick={(e) => e.stopPropagation()}
                             >
-                              <Link
+                              <Button
+                                as={Link}
                                 to={`${basePath}/students/${encodeParam(sid)}`}
-                                className="btn btn-light btn-sm border"
+                                variant="outline-primary"
+                                size="sm"
                               >
                                 View
-                              </Link>
+                              </Button>
                             </td>
                           </tr>
                         );
                       })}
                     </tbody>
-                  </table>
-                </div>
+                  </Table>
 
-                {/* Infinite Scroll Sentinel */}
-                <div ref={rosterSentinelRef} className="py-3 text-center">
-                  {loadingMoreRoster && (
-                    <div className="d-inline-flex align-items-center text-muted fs-13">
-                      <span className="spinner-border spinner-border-sm text-primary me-2"></span>
-                      Loading more students...
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      ) : (
-        /* =====================================================================
-           TAB 2: ACTIVITY HISTORY VIEW WITH INFINITE SCROLL
-           ===================================================================== */
-        <div className="card border-0 shadow-sm rounded-3">
-          <div className="card-header bg-white border-bottom p-3">
-            <div className="row g-3 align-items-end">
-              <div className="col-12 col-sm-6 col-md-2">
-                <label className="form-label mb-1">Class</label>
-                <select
-                  className="form-select"
-                  value={historyClassId}
-                  onChange={handleHistoryClassChange}
-                >
-                  <option value="">All Classes</option>
-                  {classes.map((cls) => (
-                    <option key={cls.id} value={cls.id}>
-                      {cls.class_name || cls.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  {/* Infinite Scroll Sentinel */}
+                  <div ref={rosterSentinelRef} className="py-3 text-center">
+                    {loadingMoreRoster && (
+                      <div className="d-inline-flex align-items-center text-muted small">
+                        <Spinner
+                          animation="border"
+                          size="sm"
+                          variant="primary"
+                          className="me-2"
+                        />
+                        Loading more students...
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </Card.Body>
+          </Card>
+        </Tab>
 
-              <div className="col-12 col-sm-6 col-md-2">
-                <label className="form-label mb-1">Section</label>
-                <select
-                  className="form-select"
-                  value={historySectionId}
-                  onChange={handleHistorySectionChange}
-                  disabled={!historyClassId}
-                >
-                  <option value="">All Sections</option>
-                  {historySections.map((sec) => (
-                    <option key={sec.id} value={sec.id}>
-                      {sec.section_name || sec.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+        {/* =====================================================================
+            TAB 2: ACTIVITY HISTORY VIEW WITH INFINITE SCROLL
+            ===================================================================== */}
+        <Tab
+          eventKey="history"
+          title={
+            <>
+              <i className="ti ti-list me-1"></i>Activity History
+            </>
+          }
+        >
+          <Card className="shadow-sm">
+            <Card.Header className="bg-white p-3">
+              <Row className="g-3 align-items-end">
+                <Col xs={12} sm={6} md={2}>
+                  <Form.Group controlId="history-class-select">
+                    <Form.Label className="fw-semibold mb-1">Class</Form.Label>
+                    <AppSelect
+                      inputId="history-class-select"
+                      options={classOptions}
+                      value={
+                        classOptions.find(
+                          (opt) => String(opt.value) === String(historyClassId)
+                        ) || null
+                      }
+                      onChange={(opt) => handleHistoryClassChange(opt ? opt.value : '')}
+                      placeholder="All Classes"
+                      isClearable
+                    />
+                  </Form.Group>
+                </Col>
 
-              <div className="col-12 col-sm-6 col-md-2">
-                <label className="form-label mb-1">Date</label>
-                <input
-                  type="date"
-                  className="form-control"
-                  value={historyDate}
-                  onChange={handleHistoryDateChange}
-                />
-              </div>
+                <Col xs={12} sm={6} md={2}>
+                  <Form.Group controlId="history-section-select">
+                    <Form.Label className="fw-semibold mb-1">Section</Form.Label>
+                    <AppSelect
+                      inputId="history-section-select"
+                      options={historySectionOptions}
+                      value={
+                        historySectionOptions.find(
+                          (opt) => String(opt.value) === String(historySectionId)
+                        ) || null
+                      }
+                      onChange={(opt) => handleHistorySectionChange(opt ? opt.value : '')}
+                      placeholder="All Sections"
+                      isDisabled={!historyClassId}
+                      isLoading={loadingHistorySections}
+                      isClearable
+                    />
+                  </Form.Group>
+                </Col>
 
-              <div className="col-12 col-sm-6 col-md-4">
-                <label className="form-label mb-1">Search</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Search student or activity..."
-                  value={historySearch}
-                  onChange={handleHistorySearchChange}
-                />
-              </div>
+                <Col xs={12} sm={6} md={2}>
+                  <Form.Group controlId="history-date-input">
+                    <Form.Label className="fw-semibold mb-1">Date</Form.Label>
+                    <Form.Control
+                      type="date"
+                      value={historyDate}
+                      onChange={handleHistoryDateChange}
+                    />
+                  </Form.Group>
+                </Col>
 
-              <div className="col-12 col-md-2">
-                <button
-                  type="button"
-                  onClick={handleResetHistoryFilters}
-                  className="btn btn-outline-secondary w-100"
-                >
-                  Reset
-                </button>
-              </div>
+                <Col xs={12} sm={6} md={4}>
+                  <Form.Group controlId="history-search-input">
+                    <Form.Label className="fw-semibold mb-1">Search</Form.Label>
+                    <InputGroup>
+                      <InputGroup.Text>
+                        <i className="ti ti-search"></i>
+                      </InputGroup.Text>
+                      <Form.Control
+                        type="text"
+                        placeholder="Search student or activity..."
+                        value={historySearch}
+                        onChange={handleHistorySearchChange}
+                      />
+                    </InputGroup>
+                  </Form.Group>
+                </Col>
+
+                <Col xs={12} md={2}>
+                  <Button
+                    type="button"
+                    variant="outline-secondary"
+                    onClick={handleResetHistoryFilters}
+                    className="w-100"
+                  >
+                    Reset
+                  </Button>
+                </Col>
+              </Row>
+            </Card.Header>
+
+            <div className="px-3 py-2 bg-light border-bottom">
+              <span className="small text-muted">
+                Showing <strong>{activitiesList.length}</strong> of{' '}
+                <strong>{totalHistoryRecords}</strong> recorded activities
+              </span>
             </div>
-          </div>
 
-          <div className="px-3 py-2 bg-light border-bottom">
-            <span className="fs-13 text-muted">
-              Showing <strong>{activitiesList.length}</strong> of{' '}
-              <strong>{totalHistoryRecords}</strong> recorded activities
-            </span>
-          </div>
-
-          <div className="card-body p-0">
-            {loadingHistory ? (
-              <div className="text-center py-5">
-                <div className="spinner-border text-primary me-2" role="status"></div>
-                <span className="text-muted">Loading activities...</span>
-              </div>
-            ) : activitiesList.length === 0 ? (
-              <NoData
-                title="No Activities Found"
-                message="No student activities match your filters."
-                imageHeight={110}
-                py={4}
-              />
-            ) : (
-              <>
-                <div className="table-responsive">
-                  <table className="table table-hover align-middle mb-0">
+            <Card.Body className="p-0">
+              {loadingHistory ? (
+                <div className="text-center py-5">
+                  <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+                  <span className="text-muted">Loading activities...</span>
+                </div>
+              ) : activitiesList.length === 0 ? (
+                <NoData
+                  title="No Activities Found"
+                  message="No student activities match your filters."
+                  imageHeight={110}
+                  py={4}
+                />
+              ) : (
+                <>
+                  <Table striped bordered hover responsive className="align-middle mb-0">
                     <thead className="table-light">
                       <tr>
                         <th className="ps-3">Date</th>
@@ -1034,120 +1115,125 @@ const StudentActivitiesManage = () => {
                             </td>
                             <td>{act.activity_description}</td>
                             <td className="text-end pe-3">
-                              <div className="d-inline-flex align-items-center gap-1">
-                                <button
+                              <Stack
+                                direction="horizontal"
+                                gap={2}
+                                className="justify-content-end"
+                              >
+                                <Button
                                   type="button"
+                                  size="sm"
+                                  variant="outline-secondary"
                                   onClick={() => handleOpenEditModal(act)}
-                                  className="btn btn-sm btn-light border text-primary"
                                   title="Edit"
                                 >
                                   <i className="ti ti-edit"></i>
-                                </button>
-                                <button
+                                </Button>
+                                <Button
                                   type="button"
+                                  size="sm"
+                                  variant="outline-danger"
                                   onClick={() => handleDeleteActivity(act.id)}
-                                  className="btn btn-sm btn-light border text-danger"
                                   title="Delete"
                                 >
                                   <i className="ti ti-trash"></i>
-                                </button>
-                              </div>
+                                </Button>
+                              </Stack>
                             </td>
                           </tr>
                         );
                       })}
                     </tbody>
-                  </table>
-                </div>
+                  </Table>
 
-                {/* Infinite Scroll Sentinel */}
-                <div ref={historySentinelRef} className="py-3 text-center">
-                  {loadingMoreHistory && (
-                    <div className="d-inline-flex align-items-center text-muted fs-13">
-                      <span className="spinner-border spinner-border-sm text-primary me-2"></span>
-                      Loading more activities...
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+                  {/* Infinite Scroll Sentinel */}
+                  <div ref={historySentinelRef} className="py-3 text-center">
+                    {loadingMoreHistory && (
+                      <div className="d-inline-flex align-items-center text-muted small">
+                        <Spinner
+                          animation="border"
+                          size="sm"
+                          variant="primary"
+                          className="me-2"
+                        />
+                        Loading more activities...
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </Card.Body>
+          </Card>
+        </Tab>
+      </Tabs>
 
       {/* Edit Activity Modal */}
-      {editingActivity && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(15, 23, 42, 0.5)' }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0 shadow-lg rounded-3">
-              <form onSubmit={handleSaveEditActivity}>
-                <div className="modal-header border-bottom">
-                  <h5 className="modal-title fw-bold">Edit Activity</h5>
-                  <button
-                    type="button"
-                    className="btn-close"
-                    onClick={() => setEditingActivity(null)}
-                  ></button>
-                </div>
-                <div className="modal-body p-4">
-                  <div className="mb-3">
-                    <label className="form-label">Student</label>
-                    <input
-                      type="text"
-                      className="form-control bg-light"
-                      value={
-                        editingActivity.full_name ||
-                        `${editingActivity.first_name || ''} ${editingActivity.last_name || ''}`.trim()
-                      }
-                      disabled
-                    />
-                  </div>
-                  <div className="mb-3">
-                    <label className="form-label">
-                      Activity Date <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="date"
-                      className="form-control"
-                      value={editDate}
-                      onChange={(e) => setEditDate(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="mb-0">
-                    <label className="form-label">
-                      Activity Description <span className="text-danger">*</span>
-                    </label>
-                    <textarea
-                      rows={3}
-                      className="form-control"
-                      value={editDescription}
-                      onChange={(e) => setEditDescription(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="modal-footer border-top">
-                  <button
-                    type="button"
-                    className="btn btn-light border"
-                    onClick={() => setEditingActivity(null)}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn btn-primary" disabled={savingEdit}>
-                    {savingEdit ? 'Saving...' : 'Save Changes'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        show={Boolean(editingActivity)}
+        onHide={() => !savingEdit && setEditingActivity(null)}
+        centered
+      >
+        <Form onSubmit={handleSaveEditActivity}>
+          <Modal.Header closeButton={!savingEdit}>
+            <Modal.Title as="h5" className="fw-bold">
+              Edit Activity
+            </Modal.Title>
+          </Modal.Header>
+          <Modal.Body className="p-4">
+            <Form.Group controlId="edit-activity-student" className="mb-3">
+              <Form.Label className="fw-semibold">Student</Form.Label>
+              <Form.Control
+                type="text"
+                className="bg-light"
+                value={
+                  editingActivity
+                    ? editingActivity.full_name ||
+                      `${editingActivity.first_name || ''} ${editingActivity.last_name || ''}`.trim()
+                    : ''
+                }
+                disabled
+              />
+            </Form.Group>
+            <Form.Group controlId="edit-activity-date" className="mb-3">
+              <Form.Label className="fw-semibold">
+                Activity Date <span className="text-danger">*</span>
+              </Form.Label>
+              <Form.Control
+                type="date"
+                value={editDate}
+                onChange={(e) => setEditDate(e.target.value)}
+                required
+              />
+            </Form.Group>
+            <Form.Group controlId="edit-activity-description" className="mb-0">
+              <Form.Label className="fw-semibold">
+                Activity Description <span className="text-danger">*</span>
+              </Form.Label>
+              <Form.Control
+                as="textarea"
+                rows={3}
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                required
+              />
+            </Form.Group>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => setEditingActivity(null)}
+              disabled={savingEdit}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={savingEdit}>
+              {savingEdit && <Spinner animation="border" size="sm" className="me-2" />}
+              {savingEdit ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </div>
   );
 };

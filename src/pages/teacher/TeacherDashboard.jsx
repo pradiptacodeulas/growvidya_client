@@ -2,16 +2,23 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import Chart from 'chart.js/auto';
+import {
+  Badge,
+  Button,
+  ButtonGroup,
+  Card,
+  Col,
+  ProgressBar,
+  Row,
+  Tab,
+  Tabs,
+} from 'react-bootstrap';
 import { fetchTeacherDashboardApi } from '../../api/teacherDashboard.api';
 import { fetchTeacherMyLeavesApi } from '../../api/teacherLeave.api';
 import { fetchTeacherSyllabusApi } from '../../api/teacherAcademic.api';
 import Avatar from '../../components/common/Avatar';
 import LoadingScreen from '../../components/common/LoadingScreen';
 import NoData from '../../components/common/NoData';
-import { resolveImageUrl } from '../../utils/url.util';
-import shape01 from '../../assets/shape-01.png';
-import shape02 from '../../assets/shape-02.png';
-import shape04 from '../../assets/shape-04.png';
 
 /**
  * Reusable Chart.js Canvas Component with optional Doughnut Center Text plugin
@@ -140,7 +147,6 @@ const TeacherDashboard = () => {
     teacherInfo?.name ||
     `${teacherInfo?.firstName || ''} ${teacherInfo?.lastName || ''}`.trim() ||
     'Teacher';
-  const profileImgUrl = resolveImageUrl(teacherInfo?.picture);
   const todayClasses = dashboardData?.todayClasses || [];
   const academicYear = dashboardData?.academicYear || {};
   const todayDayName = dashboardData?.todayDayName || '';
@@ -369,22 +375,22 @@ const TeacherDashboard = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
+      <Row className="align-items-center justify-content-between mb-4 g-2">
+        <Col xs="auto">
           <div className="d-flex align-items-center gap-2 flex-wrap">
-            <h3 className="page-title mb-0 fw-bold">Teacher Dashboard</h3>
+            <h3 className="mb-0 fw-bold">Teacher Dashboard</h3>
             {academicYear?.range && (
-              <span className="badge bg-primary-transparent text-primary border border-primary">
+              <Badge bg="primary-subtle" text="primary" className="border border-primary-subtle">
                 <i className="ti ti-calendar-stats me-1"></i>
                 Session: {academicYear.range}
-              </span>
+              </Badge>
             )}
             {todayDayName && (
-              <span className="badge bg-light text-secondary border">
+              <Badge bg="light" text="secondary" className="border">
                 <i className="ti ti-clock me-1"></i>
                 {todayDayName}
                 {todayDate ? `, ${todayDate}` : ''}
-              </span>
+              </Badge>
             )}
           </div>
           <nav className="mt-1">
@@ -397,10 +403,10 @@ const TeacherDashboard = () => {
               </li>
             </ol>
           </nav>
-        </div>
+        </Col>
 
         {/* Header Quick Actions */}
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
           <Link
             to="/teacher/attendance/student"
             className="btn btn-outline-primary btn-sm d-flex align-items-center"
@@ -413,45 +419,38 @@ const TeacherDashboard = () => {
           >
             <i className="ti ti-calendar-plus me-1"></i> Apply Leave
           </Link>
-        </div>
-      </div>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
       {/* Row 1: Teacher Profile + Schedule & Analytics + Announcements */}
-      <div className="row g-3 mb-4">
-        <div className="col-xxl-8 col-xl-12">
+      <Row className="g-3 mb-4">
+        <Col xxl={8} xl={12}>
           {/* Teacher Profile Banner + Syllabus 3-State Doughnut Chart */}
-          <div className="row g-3 mb-4">
-            <div className="col-xxl-7 col-xl-7 d-flex">
-              <div className="card bg-dark position-relative flex-fill border-0 shadow-sm mb-0">
-                <div className="card-body d-flex flex-column justify-content-between">
+          <Row className="g-3 mb-4">
+            <Col xxl={7} xl={7} className="d-flex">
+              <Card bg="dark" text="white" className="position-relative flex-fill border-0 shadow-sm mb-0">
+                <Card.Body className="d-flex flex-column justify-content-between">
                   <div className="d-sm-flex align-items-center justify-content-between row-gap-3">
                     <div className="d-flex align-items-center overflow-hidden mb-2 mb-sm-0">
-                      <div className="avatar avatar-xxl rounded flex-shrink-0 border border-2 border-white me-3 overflow-hidden d-flex align-items-center justify-content-center bg-secondary">
-                        {profileImgUrl ? (
-                          <img
-                            src={profileImgUrl}
-                            alt="Teacher"
-                            className="img-fluid rounded"
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                          />
-                        ) : (
-                          <Avatar
-                            name={teacherName}
-                            className="avatar avatar-xxl rounded flex-shrink-0"
-                          />
-                        )}
-                      </div>
+                      <Avatar
+                        src={teacherInfo?.picture}
+                        name={teacherName}
+                        size={72}
+                        rounded={false}
+                        className="border border-2 border-white me-3 flex-shrink-0"
+                        alt={teacherName}
+                      />
                       <div className="overflow-hidden">
                         <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
-                          <span className="badge bg-primary text-white">
+                          <Badge bg="primary">
                             {teacherInfo?.teacherId ||
                               (teacherInfo?.id ? `T-${teacherInfo.id}` : 'Faculty')}
-                          </span>
+                          </Badge>
                           {teacherInfo?.qualification && (
-                            <span className="badge bg-light text-dark">
+                            <Badge bg="light" text="dark">
                               {teacherInfo.qualification}
-                            </span>
+                            </Badge>
                           )}
                         </div>
                         <h3 className="text-white mb-1 text-truncate fw-bold">
@@ -492,32 +491,27 @@ const TeacherDashboard = () => {
                       </span>
                     )}
                   </div>
-
-                  <div className="student-card-bg d-none">
-                    <img src={shape02} alt="Bg" />
-                    <img src={shape02} alt="Bg" />
-                    <img src={shape04} alt="Bg" />
-                    <img src={shape01} alt="Bg" />
-                  </div>
-                </div>
-              </div>
-            </div>
+                </Card.Body>
+              </Card>
+            </Col>
 
             {/* Syllabus Breakdown Doughnut Chart */}
-            <div className="col-xxl-5 col-xl-5 d-flex">
-              <div className="card flex-fill border-0 shadow-sm mb-0">
-                <div className="card-header bg-white border-bottom py-2.5 d-flex align-items-center justify-content-between">
-                  <h5 className="card-title mb-0 fw-bold">Syllabus Analytics</h5>
+            <Col xxl={5} xl={5} className="d-flex">
+              <Card className="flex-fill border-0 shadow-sm mb-0">
+                <Card.Header className="bg-white border-bottom py-2 d-flex align-items-center justify-content-between">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Syllabus Analytics
+                  </Card.Title>
                   <Link
                     to="/teacher/academics/syllabus"
-                    className="link-primary small fw-medium"
+                    className="link-primary small fw-medium text-decoration-none"
                   >
                     View All &rarr;
                   </Link>
-                </div>
-                <div className="card-body py-3 d-flex align-items-center">
-                  <div className="row align-items-center w-100 g-2">
-                    <div className="col-sm-6">
+                </Card.Header>
+                <Card.Body className="py-3 d-flex align-items-center">
+                  <Row className="align-items-center w-100 g-2">
+                    <Col sm={6}>
                       <ChartCanvas
                         type="doughnut"
                         data={syllabusDoughnutData}
@@ -526,30 +520,39 @@ const TeacherDashboard = () => {
                         centerSubtext="Completed"
                         height={145}
                       />
-                    </div>
-                    <div className="col-sm-6">
+                    </Col>
+                    <Col sm={6}>
                       <div className="d-flex flex-column gap-2 small">
-                        <div className="d-flex align-items-center justify-content-between p-1.5 rounded bg-light">
+                        <div className="d-flex align-items-center justify-content-between p-2 rounded bg-light">
                           <span>
-                            <i className="ti ti-circle-filled text-success me-1"></i>
+                            <i
+                              className="ti ti-circle-filled text-success me-1"
+                              style={{ fontSize: '0.5rem' }}
+                            ></i>
                             Completed
                           </span>
                           <span className="fw-bold text-dark">
                             {syllabusStats.completed} ({syllabusStats.completedPct}%)
                           </span>
                         </div>
-                        <div className="d-flex align-items-center justify-content-between p-1.5 rounded bg-light">
+                        <div className="d-flex align-items-center justify-content-between p-2 rounded bg-light">
                           <span>
-                            <i className="ti ti-circle-filled text-primary me-1"></i>
+                            <i
+                              className="ti ti-circle-filled text-primary me-1"
+                              style={{ fontSize: '0.5rem' }}
+                            ></i>
                             In Progress
                           </span>
                           <span className="fw-bold text-dark">
                             {syllabusStats.inProgress} ({syllabusStats.inProgressPct}%)
                           </span>
                         </div>
-                        <div className="d-flex align-items-center justify-content-between p-1.5 rounded bg-light">
+                        <div className="d-flex align-items-center justify-content-between p-2 rounded bg-light">
                           <span>
-                            <i className="ti ti-circle-filled text-danger me-1"></i>
+                            <i
+                              className="ti ti-circle-filled text-danger me-1"
+                              style={{ fontSize: '0.5rem' }}
+                            ></i>
                             Pending
                           </span>
                           <span className="fw-bold text-dark">
@@ -557,20 +560,22 @@ const TeacherDashboard = () => {
                           </span>
                         </div>
                       </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+                    </Col>
+                  </Row>
+                </Card.Body>
+              </Card>
+            </Col>
+          </Row>
 
           {/* Today's Class Schedule */}
-          <div className="card border-0 shadow-sm mb-4">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+          <Card className="border-0 shadow-sm mb-4">
+            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
               <div className="d-flex align-items-center">
                 <i className="ti ti-clock-hour-4 text-primary fs-4 me-2"></i>
                 <div>
-                  <h5 className="card-title mb-0 fw-bold">Today&apos;s Class Schedule</h5>
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Today&apos;s Class Schedule
+                  </Card.Title>
                   <span className="text-muted small">
                     {todayDayName ? `${todayDayName}'s Timetable` : 'Daily Routine'}
                   </span>
@@ -579,8 +584,8 @@ const TeacherDashboard = () => {
               <Link to="/teacher/routine" className="btn btn-outline-primary btn-sm">
                 Full Routine &rarr;
               </Link>
-            </div>
-            <div className="card-body">
+            </Card.Header>
+            <Card.Body>
               {todayClasses.length === 0 ? (
                 <NoData
                   title="No Classes Scheduled Today"
@@ -589,21 +594,21 @@ const TeacherDashboard = () => {
                   py={2}
                 />
               ) : (
-                <div className="row g-3">
+                <Row className="g-3">
                   {todayClasses.map((cls, idx) => (
-                    <div key={cls.id || idx} className="col-md-3 col-sm-6 col-12">
-                      <div className="bg-light-300 rounded p-3 border h-100 d-flex flex-column justify-content-between">
+                    <Col key={cls.id || idx} md={3} sm={6} xs={12}>
+                      <div className="bg-light rounded p-3 border h-100 d-flex flex-column justify-content-between">
                         <div>
-                          <div className="d-flex align-items-center justify-content-between mb-2">
-                            <span className="badge bg-primary text-white d-inline-flex align-items-center">
+                          <div className="d-flex align-items-center justify-content-between mb-2 gap-1 flex-wrap">
+                            <Badge bg="primary" className="d-inline-flex align-items-center">
                               <i className="ti ti-clock me-1"></i>
                               {cls.start_time ? String(cls.start_time).substring(0, 5) : '-'} -{' '}
                               {cls.end_time ? String(cls.end_time).substring(0, 5) : '-'}
-                            </span>
+                            </Badge>
                             {cls.period_name && (
-                              <span className="badge bg-white text-muted border">
+                              <Badge bg="white" text="secondary" className="border">
                                 {cls.period_name}
-                              </span>
+                              </Badge>
                             )}
                           </div>
                           <h6 className="text-dark fw-bold mb-1">
@@ -621,48 +626,46 @@ const TeacherDashboard = () => {
                           </div>
                         )}
                       </div>
-                    </div>
+                    </Col>
                   ))}
-                </div>
+                </Row>
               )}
-            </div>
-          </div>
+            </Card.Body>
+          </Card>
           {/* /Today's Class Schedule */}
 
           {/* Attendance Analytics Doughnut + Leave Status */}
-          <div className="row g-3">
+          <Row className="g-3">
             {/* Attendance Analytics Card */}
-            <div className="col-xxl-6 col-xl-6 col-md-6 d-flex">
-              <div className="card flex-fill border-0 shadow-sm mb-0">
-                <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <Col xxl={6} xl={6} md={6} className="d-flex">
+              <Card className="flex-fill border-0 shadow-sm mb-0">
+                <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
                   <div className="d-flex align-items-center">
                     <i className="ti ti-chart-donut-3 text-primary fs-4 me-2"></i>
-                    <h5 className="card-title mb-0 fw-bold">Attendance</h5>
+                    <Card.Title as="h5" className="mb-0 fw-bold">
+                      Attendance
+                    </Card.Title>
                   </div>
 
-                  <div className="btn-group btn-group-sm" role="group">
-                    <button
+                  <ButtonGroup size="sm" role="group">
+                    <Button
                       type="button"
-                      className={`btn ${
-                        attendanceMode === 'teacher' ? 'btn-primary' : 'btn-outline-primary'
-                      }`}
+                      variant={attendanceMode === 'teacher' ? 'primary' : 'outline-primary'}
                       onClick={() => setAttendanceMode('teacher')}
                     >
                       My Attendance
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
-                      className={`btn ${
-                        attendanceMode === 'students' ? 'btn-primary' : 'btn-outline-primary'
-                      }`}
+                      variant={attendanceMode === 'students' ? 'primary' : 'outline-primary'}
                       onClick={() => setAttendanceMode('students')}
                     >
                       Class Students
-                    </button>
-                  </div>
-                </div>
+                    </Button>
+                  </ButtonGroup>
+                </Card.Header>
 
-                <div className="card-body d-flex flex-column justify-content-between">
+                <Card.Body className="d-flex flex-column justify-content-between">
                   {attendanceMode === 'teacher' ? (
                     <>
                       {/* Period Filter Pills for Teacher Personal Attendance */}
@@ -673,17 +676,17 @@ const TeacherDashboard = () => {
                           { key: 'last_month', label: 'Last Month' },
                           { key: 'overall', label: 'Overall' },
                         ].map((p) => (
-                          <button
+                          <Button
                             key={p.key}
                             type="button"
-                            className={`btn btn-xs ${
-                              teacherAttPeriod === p.key ? 'btn-dark' : 'btn-light border'
-                            } py-1 px-2`}
-                            style={{ fontSize: '11px' }}
+                            size="sm"
+                            variant={teacherAttPeriod === p.key ? 'dark' : 'outline-secondary'}
+                            className="py-1 px-2"
+                            style={{ fontSize: '0.75rem' }}
                             onClick={() => setTeacherAttPeriod(p.key)}
                           >
                             {p.label}
-                          </button>
+                          </Button>
                         ))}
                       </div>
 
@@ -719,13 +722,13 @@ const TeacherDashboard = () => {
                               >
                                 <span
                                   className="text-muted d-block mb-1"
-                                  style={{ fontSize: '10px' }}
+                                  style={{ fontSize: '0.65rem' }}
                                 >
                                   {d.day_name}
                                 </span>
                                 <span
                                   className={`badge rounded-circle d-inline-flex align-items-center justify-content-center p-0 ${badgeColor}`}
-                                  style={{ width: '24px', height: '24px', fontSize: '11px' }}
+                                  style={{ width: '24px', height: '24px', fontSize: '0.7rem' }}
                                 >
                                   {d.day}
                                 </span>
@@ -767,76 +770,82 @@ const TeacherDashboard = () => {
                   </div>
 
                   {/* 4 Summary Metric Boxes */}
-                  <div className="row g-2 mt-2 pt-2 border-top text-center">
-                    <div className="col-3">
-                      <div className="p-1.5 rounded bg-success-transparent border border-success">
+                  <Row className="g-2 mt-2 pt-2 border-top text-center">
+                    <Col xs={3}>
+                      <div className="p-2 rounded bg-success-subtle border border-success-subtle">
                         <h6 className="mb-0 fw-bold text-success">
                           {activeAttendance.present}
                         </h6>
-                        <span className="text-muted d-block" style={{ fontSize: '10px' }}>
+                        <span className="text-muted d-block" style={{ fontSize: '0.68rem' }}>
                           Present
                         </span>
                       </div>
-                    </div>
-                    <div className="col-3">
-                      <div className="p-1.5 rounded bg-warning-transparent border border-warning">
-                        <h6 className="mb-0 fw-bold text-warning">
+                    </Col>
+                    <Col xs={3}>
+                      <div className="p-2 rounded bg-warning-subtle border border-warning-subtle">
+                        <h6 className="mb-0 fw-bold text-warning-emphasis">
                           {activeAttendance.late}
                         </h6>
-                        <span className="text-muted d-block" style={{ fontSize: '10px' }}>
+                        <span className="text-muted d-block" style={{ fontSize: '0.68rem' }}>
                           Late
                         </span>
                       </div>
-                    </div>
-                    <div className="col-3">
-                      <div className="p-1.5 rounded bg-info-transparent border border-info">
-                        <h6 className="mb-0 fw-bold text-info">
+                    </Col>
+                    <Col xs={3}>
+                      <div className="p-2 rounded bg-info-subtle border border-info-subtle">
+                        <h6 className="mb-0 fw-bold text-info-emphasis">
                           {activeAttendance.halfday}
                         </h6>
-                        <span className="text-muted d-block" style={{ fontSize: '10px' }}>
+                        <span className="text-muted d-block" style={{ fontSize: '0.68rem' }}>
                           Half Day
                         </span>
                       </div>
-                    </div>
-                    <div className="col-3">
-                      <div className="p-1.5 rounded bg-danger-transparent border border-danger">
+                    </Col>
+                    <Col xs={3}>
+                      <div className="p-2 rounded bg-danger-subtle border border-danger-subtle">
                         <h6 className="mb-0 fw-bold text-danger">
                           {activeAttendance.absent}
                         </h6>
-                        <span className="text-muted d-block" style={{ fontSize: '10px' }}>
+                        <span className="text-muted d-block" style={{ fontSize: '0.68rem' }}>
                           Absent
                         </span>
                       </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+                    </Col>
+                  </Row>
+                </Card.Body>
+              </Card>
+            </Col>
             {/* /Attendance Analytics Card */}
 
             {/* Leave Status */}
-            <div className="col-xxl-6 col-xl-6 col-md-6 d-flex">
-              <div className="card flex-fill border-0 shadow-sm mb-0">
-                <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <Col xxl={6} xl={6} md={6} className="d-flex">
+              <Card className="flex-fill border-0 shadow-sm mb-0">
+                <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
                   <div className="d-flex align-items-center">
                     <i className="ti ti-calendar-off text-danger fs-4 me-2"></i>
-                    <h5 className="card-title mb-0 fw-bold">My Leave Status</h5>
+                    <Card.Title as="h5" className="mb-0 fw-bold">
+                      My Leave Status
+                    </Card.Title>
                   </div>
                   <div className="d-flex align-items-center gap-2">
                     {leaveStats.pending > 0 && (
-                      <span className="badge bg-warning-transparent text-warning border border-warning">
+                      <Badge
+                        bg="warning-subtle"
+                        text="dark"
+                        className="border border-warning-subtle"
+                      >
                         {leaveStats.pending} Pending
-                      </span>
+                      </Badge>
                     )}
                     <Link
                       to="/teacher/leaves/my-leaves"
-                      className="link-primary small fw-medium"
+                      className="link-primary small fw-medium text-decoration-none"
                     >
                       View All &rarr;
                     </Link>
                   </div>
-                </div>
-                <div className="card-body d-flex flex-column justify-content-between">
+                </Card.Header>
+                <Card.Body className="d-flex flex-column justify-content-between">
                   {leavesList.length === 0 ? (
                     <div className="my-auto">
                       <NoData
@@ -858,11 +867,14 @@ const TeacherDashboard = () => {
                         return (
                           <div
                             key={lv.id || lIdx}
-                            className="bg-light-300 d-sm-flex align-items-center justify-content-between p-3 mb-2 rounded border"
+                            className="bg-light d-sm-flex align-items-center justify-content-between p-3 mb-2 rounded border"
                           >
                             <div className="d-flex align-items-center mb-2 mb-sm-0 overflow-hidden me-2">
-                              <div className="avatar avatar-md bg-danger-transparent text-danger flex-shrink-0 me-2 rounded-circle d-flex align-items-center justify-content-center">
-                                <i className="ti ti-calendar-event fs-18"></i>
+                              <div
+                                className="bg-danger-subtle text-danger flex-shrink-0 me-2 rounded-circle d-inline-flex align-items-center justify-content-center"
+                                style={{ width: '40px', height: '40px' }}
+                              >
+                                <i className="ti ti-calendar-event fs-5"></i>
                               </div>
                               <div className="overflow-hidden">
                                 <h6 className="mb-1 text-dark fw-semibold text-truncate">
@@ -876,17 +888,33 @@ const TeacherDashboard = () => {
                             </div>
                             <div className="d-flex gap-1 flex-shrink-0">
                               {statusVal === 2 ? (
-                                <span className="badge bg-success d-inline-flex align-items-center">
-                                  <i className="ti ti-circle-filled fs-5 me-1"></i>Approved
-                                </span>
+                                <Badge bg="success" className="d-inline-flex align-items-center">
+                                  <i
+                                    className="ti ti-circle-filled me-1"
+                                    style={{ fontSize: '0.45rem' }}
+                                  ></i>
+                                  Approved
+                                </Badge>
                               ) : statusVal === 3 ? (
-                                <span className="badge bg-danger d-inline-flex align-items-center">
-                                  <i className="ti ti-circle-filled fs-5 me-1"></i>Rejected
-                                </span>
+                                <Badge bg="danger" className="d-inline-flex align-items-center">
+                                  <i
+                                    className="ti ti-circle-filled me-1"
+                                    style={{ fontSize: '0.45rem' }}
+                                  ></i>
+                                  Rejected
+                                </Badge>
                               ) : (
-                                <span className="badge bg-warning text-dark d-inline-flex align-items-center">
-                                  <i className="ti ti-circle-filled fs-5 me-1"></i>Pending
-                                </span>
+                                <Badge
+                                  bg="warning"
+                                  text="dark"
+                                  className="d-inline-flex align-items-center"
+                                >
+                                  <i
+                                    className="ti ti-circle-filled me-1"
+                                    style={{ fontSize: '0.45rem' }}
+                                  ></i>
+                                  Pending
+                                </Badge>
                               )}
                             </div>
                           </div>
@@ -895,46 +923,48 @@ const TeacherDashboard = () => {
                     </div>
                   )}
 
-                  <div className="row g-2 mt-2 pt-2 border-top text-center small">
-                    <div className="col-4">
-                      <div className="p-1.5 rounded bg-light">
-                        <span className="text-muted d-block" style={{ fontSize: '11px' }}>
+                  <Row className="g-2 mt-2 pt-2 border-top text-center small">
+                    <Col xs={4}>
+                      <div className="p-2 rounded bg-light">
+                        <span className="text-muted d-block" style={{ fontSize: '0.72rem' }}>
                           Approved
                         </span>
                         <span className="fw-bold text-success">{leaveStats.approved}</span>
                       </div>
-                    </div>
-                    <div className="col-4">
-                      <div className="p-1.5 rounded bg-light">
-                        <span className="text-muted d-block" style={{ fontSize: '11px' }}>
+                    </Col>
+                    <Col xs={4}>
+                      <div className="p-2 rounded bg-light">
+                        <span className="text-muted d-block" style={{ fontSize: '0.72rem' }}>
                           Pending
                         </span>
-                        <span className="fw-bold text-warning">{leaveStats.pending}</span>
+                        <span className="fw-bold text-warning-emphasis">{leaveStats.pending}</span>
                       </div>
-                    </div>
-                    <div className="col-4">
-                      <div className="p-1.5 rounded bg-light">
-                        <span className="text-muted d-block" style={{ fontSize: '11px' }}>
+                    </Col>
+                    <Col xs={4}>
+                      <div className="p-2 rounded bg-light">
+                        <span className="text-muted d-block" style={{ fontSize: '0.72rem' }}>
                           Rejected
                         </span>
                         <span className="fw-bold text-danger">{leaveStats.rejected}</span>
                       </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+                    </Col>
+                  </Row>
+                </Card.Body>
+              </Card>
+            </Col>
             {/* /Leave Status */}
-          </div>
-        </div>
+          </Row>
+        </Col>
 
         {/* Right Column: Tabbed Announcements & School Calendar (Events | Notices | Holidays) */}
-        <div className="col-xxl-4 col-xl-12 d-flex">
-          <div className="card flex-fill border-0 shadow-sm mb-0">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <Col xxl={4} xl={12} className="d-flex">
+          <Card className="flex-fill border-0 shadow-sm mb-0">
+            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
               <div className="d-flex align-items-center">
                 <i className="ti ti-speakerphone text-primary fs-4 me-2"></i>
-                <h5 className="card-title mb-0 fw-bold">School Updates</h5>
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  School Updates
+                </Card.Title>
               </div>
               <Link
                 to={
@@ -944,164 +974,156 @@ const TeacherDashboard = () => {
                     ? '/teacher/announcements/holidays'
                     : '/teacher/announcements/events'
                 }
-                className="link-primary small fw-medium"
+                className="link-primary small fw-medium text-decoration-none"
               >
                 View All &rarr;
               </Link>
-            </div>
+            </Card.Header>
 
-            <div className="card-body d-flex flex-column">
-              {/* Tabs: Events | Notices | Holidays */}
-              <div className="nav nav-pills nav-fill bg-light p-1 rounded mb-3" role="tablist">
-                <button
-                  type="button"
-                  className={`nav-link py-1.5 small fw-semibold ${
-                    announcementTab === 'events' ? 'active' : 'text-muted'
-                  }`}
-                  onClick={() => setAnnouncementTab('events')}
-                >
-                  Events ({events.length})
-                </button>
-                <button
-                  type="button"
-                  className={`nav-link py-1.5 small fw-semibold ${
-                    announcementTab === 'notices' ? 'active' : 'text-muted'
-                  }`}
-                  onClick={() => setAnnouncementTab('notices')}
-                >
-                  Notices ({notices.length})
-                </button>
-                <button
-                  type="button"
-                  className={`nav-link py-1.5 small fw-semibold ${
-                    announcementTab === 'holidays' ? 'active' : 'text-muted'
-                  }`}
-                  onClick={() => setAnnouncementTab('holidays')}
-                >
-                  Holidays ({holidays.length})
-                </button>
-              </div>
-
-              <div
-                className="event-scroll flex-fill"
-                style={{ maxHeight: '560px', overflowY: 'auto' }}
+            <Card.Body className="d-flex flex-column">
+              <Tabs
+                id="teacher-dashboard-updates-tabs"
+                activeKey={announcementTab}
+                onSelect={(k) => k && setAnnouncementTab(k)}
+                fill
+                className="mb-3"
               >
-                {announcementTab === 'events' &&
-                  (events.length === 0 ? (
-                    <NoData
-                      title="No Upcoming Events"
-                      message="No upcoming school events scheduled."
-                      imageHeight={85}
-                      py={3}
-                    />
-                  ) : (
-                    events.map((evt, eIdx) => (
-                      <div
-                        key={evt.id || eIdx}
-                        className="d-flex align-items-start border rounded p-3 mb-2 bg-light-300"
-                      >
-                        <div className="avatar avatar-md bg-primary-transparent text-primary rounded-circle me-3 flex-shrink-0 d-flex align-items-center justify-content-center">
-                          <i className="ti ti-calendar-event fs-18"></i>
+                <Tab eventKey="events" title={`Events (${events.length})`}>
+                  <div style={{ maxHeight: '560px', overflowY: 'auto' }}>
+                    {events.length === 0 ? (
+                      <NoData
+                        title="No Upcoming Events"
+                        message="No upcoming school events scheduled."
+                        imageHeight={85}
+                        py={3}
+                      />
+                    ) : (
+                      events.map((evt, eIdx) => (
+                        <div
+                          key={evt.id || eIdx}
+                          className="d-flex align-items-start border rounded p-3 mb-2 bg-light"
+                        >
+                          <div
+                            className="bg-primary-subtle text-primary rounded-circle me-3 flex-shrink-0 d-inline-flex align-items-center justify-content-center"
+                            style={{ width: '40px', height: '40px' }}
+                          >
+                            <i className="ti ti-calendar-event fs-5"></i>
+                          </div>
+                          <div className="flex-fill overflow-hidden">
+                            <h6 className="mb-1 text-dark fw-semibold text-truncate">
+                              {evt.title || evt.name}
+                            </h6>
+                            <p className="text-muted small mb-0">
+                              <i className="ti ti-calendar me-1"></i>
+                              {evt.event_date
+                                ? String(evt.event_date).split('T')[0]
+                                : evt.date || 'Scheduled'}
+                            </p>
+                          </div>
                         </div>
-                        <div className="flex-fill overflow-hidden">
-                          <h6 className="mb-1 text-dark fw-semibold text-truncate">
-                            {evt.title || evt.name}
-                          </h6>
-                          <p className="text-muted small mb-0">
-                            <i className="ti ti-calendar me-1"></i>
-                            {evt.event_date
-                              ? String(evt.event_date).split('T')[0]
-                              : evt.date || 'Scheduled'}
-                          </p>
-                        </div>
-                      </div>
-                    ))
-                  ))}
+                      ))
+                    )}
+                  </div>
+                </Tab>
 
-                {announcementTab === 'notices' &&
-                  (notices.length === 0 ? (
-                    <NoData
-                      title="No Notices"
-                      message="No recent notices published."
-                      imageHeight={85}
-                      py={3}
-                    />
-                  ) : (
-                    notices.map((ntc, nIdx) => (
-                      <div
-                        key={ntc.id || nIdx}
-                        className="d-flex align-items-start border rounded p-3 mb-2 bg-light-300"
-                      >
-                        <div className="avatar avatar-md bg-info-transparent text-info rounded-circle me-3 flex-shrink-0 d-flex align-items-center justify-content-center">
-                          <i className="ti ti-note fs-18"></i>
+                <Tab eventKey="notices" title={`Notices (${notices.length})`}>
+                  <div style={{ maxHeight: '560px', overflowY: 'auto' }}>
+                    {notices.length === 0 ? (
+                      <NoData
+                        title="No Notices"
+                        message="No recent notices published."
+                        imageHeight={85}
+                        py={3}
+                      />
+                    ) : (
+                      notices.map((ntc, nIdx) => (
+                        <div
+                          key={ntc.id || nIdx}
+                          className="d-flex align-items-start border rounded p-3 mb-2 bg-light"
+                        >
+                          <div
+                            className="bg-info-subtle text-info rounded-circle me-3 flex-shrink-0 d-inline-flex align-items-center justify-content-center"
+                            style={{ width: '40px', height: '40px' }}
+                          >
+                            <i className="ti ti-note fs-5"></i>
+                          </div>
+                          <div className="flex-fill overflow-hidden">
+                            <h6 className="mb-1 text-dark fw-semibold text-truncate">
+                              {ntc.title || 'Notice'}
+                            </h6>
+                            <p className="text-muted small mb-0">
+                              <i className="ti ti-calendar me-1"></i>
+                              {ntc.publish_on
+                                ? String(ntc.publish_on).split('T')[0]
+                                : ntc.notice_date
+                                ? String(ntc.notice_date).split('T')[0]
+                                : 'Published'}
+                            </p>
+                          </div>
                         </div>
-                        <div className="flex-fill overflow-hidden">
-                          <h6 className="mb-1 text-dark fw-semibold text-truncate">
-                            {ntc.title || 'Notice'}
-                          </h6>
-                          <p className="text-muted small mb-0">
-                            <i className="ti ti-calendar me-1"></i>
-                            {ntc.publish_on
-                              ? String(ntc.publish_on).split('T')[0]
-                              : ntc.notice_date
-                              ? String(ntc.notice_date).split('T')[0]
-                              : 'Published'}
-                          </p>
-                        </div>
-                      </div>
-                    ))
-                  ))}
+                      ))
+                    )}
+                  </div>
+                </Tab>
 
-                {announcementTab === 'holidays' &&
-                  (holidays.length === 0 ? (
-                    <NoData
-                      title="No Upcoming Holidays"
-                      message="No upcoming holidays listed."
-                      imageHeight={85}
-                      py={3}
-                    />
-                  ) : (
-                    holidays.map((hld, hIdx) => (
-                      <div
-                        key={hld.id || hIdx}
-                        className="d-flex align-items-start border rounded p-3 mb-2 bg-light-300"
-                      >
-                        <div className="avatar avatar-md bg-danger-transparent text-danger rounded-circle me-3 flex-shrink-0 d-flex align-items-center justify-content-center">
-                          <i className="ti ti-beach fs-18"></i>
+                <Tab eventKey="holidays" title={`Holidays (${holidays.length})`}>
+                  <div style={{ maxHeight: '560px', overflowY: 'auto' }}>
+                    {holidays.length === 0 ? (
+                      <NoData
+                        title="No Upcoming Holidays"
+                        message="No upcoming holidays listed."
+                        imageHeight={85}
+                        py={3}
+                      />
+                    ) : (
+                      holidays.map((hld, hIdx) => (
+                        <div
+                          key={hld.id || hIdx}
+                          className="d-flex align-items-start border rounded p-3 mb-2 bg-light"
+                        >
+                          <div
+                            className="bg-danger-subtle text-danger rounded-circle me-3 flex-shrink-0 d-inline-flex align-items-center justify-content-center"
+                            style={{ width: '40px', height: '40px' }}
+                          >
+                            <i className="ti ti-beach fs-5"></i>
+                          </div>
+                          <div className="flex-fill overflow-hidden">
+                            <h6 className="mb-1 text-dark fw-semibold text-truncate">
+                              {hld.title || hld.holiday_name || 'Holiday'}
+                            </h6>
+                            <p className="text-muted small mb-0">
+                              <i className="ti ti-calendar me-1"></i>
+                              {hld.date
+                                ? String(hld.date).split('T')[0]
+                                : hld.from_date
+                                ? String(hld.from_date).split('T')[0]
+                                : 'Holiday'}
+                            </p>
+                          </div>
                         </div>
-                        <div className="flex-fill overflow-hidden">
-                          <h6 className="mb-1 text-dark fw-semibold text-truncate">
-                            {hld.title || hld.holiday_name || 'Holiday'}
-                          </h6>
-                          <p className="text-muted small mb-0">
-                            <i className="ti ti-calendar me-1"></i>
-                            {hld.date
-                              ? String(hld.date).split('T')[0]
-                              : hld.from_date
-                              ? String(hld.from_date).split('T')[0]
-                              : 'Holiday'}
-                          </p>
-                        </div>
-                      </div>
-                    ))
-                  ))}
-              </div>
-            </div>
-          </div>
-        </div>
+                      ))
+                    )}
+                  </div>
+                </Tab>
+              </Tabs>
+            </Card.Body>
+          </Card>
+        </Col>
         {/* /Right Column */}
-      </div>
-      {/* /Row 2 */}
+      </Row>
+      {/* /Row 1 */}
 
       {/* Row 3: Syllabus / Lesson Plan Cards */}
-      <div className="row">
-        <div className="col-md-12">
-          <div className="card border-0 shadow-sm mb-0">
-            <div className="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+      <Row>
+        <Col md={12}>
+          <Card className="border-0 shadow-sm mb-0">
+            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
               <div className="d-flex align-items-center">
                 <i className="ti ti-book text-success fs-4 me-2"></i>
                 <div>
-                  <h5 className="card-title mb-0 fw-bold">Syllabus / Lesson Plans</h5>
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Syllabus / Lesson Plans
+                  </Card.Title>
                   <span className="text-muted small">
                     Topic-wise progress across your assigned classes
                   </span>
@@ -1113,8 +1135,8 @@ const TeacherDashboard = () => {
               >
                 Manage Syllabus &rarr;
               </Link>
-            </div>
-            <div className="card-body">
+            </Card.Header>
+            <Card.Body>
               {syllabusList.length === 0 ? (
                 <NoData
                   title="No Syllabus / Lesson Plans"
@@ -1129,10 +1151,26 @@ const TeacherDashboard = () => {
                 >
                   {syllabusList.map((syl, sIdx) => {
                     const colorClasses = [
-                      { bg: 'bg-warning-transparent text-warning', bar: 'bg-warning' },
-                      { bg: 'bg-info-transparent text-info', bar: 'bg-info' },
-                      { bg: 'bg-danger-transparent text-danger', bar: 'bg-danger' },
-                      { bg: 'bg-success-transparent text-success', bar: 'bg-success' },
+                      {
+                        badgeBg: 'warning-subtle',
+                        badgeText: 'dark',
+                        variant: 'warning',
+                      },
+                      {
+                        badgeBg: 'info-subtle',
+                        badgeText: 'dark',
+                        variant: 'info',
+                      },
+                      {
+                        badgeBg: 'danger-subtle',
+                        badgeText: 'danger',
+                        variant: 'danger',
+                      },
+                      {
+                        badgeBg: 'success-subtle',
+                        badgeText: 'success',
+                        variant: 'success',
+                      },
                     ];
                     const color = colorClasses[sIdx % colorClasses.length];
                     const pct =
@@ -1142,24 +1180,29 @@ const TeacherDashboard = () => {
                     const inProgress = Number(syl.status) === 2;
 
                     return (
-                      <div
+                      <Card
                         key={syl.id || sIdx}
-                        className="card mb-0 flex-shrink-0 border shadow-none"
+                        className="mb-0 flex-shrink-0 border shadow-none"
                         style={{ width: '250px' }}
                       >
-                        <div className="card-body p-3">
+                        <Card.Body className="p-3">
                           <div className="d-flex align-items-center justify-content-between mb-2">
-                            <span className={`badge ${color.bg} fw-semibold`}>
+                            <Badge bg={color.badgeBg} text={color.badgeText} className="fw-semibold">
                               {syl.class_name
                                 ? String(syl.class_name).startsWith('Class')
                                   ? syl.class_name
                                   : `Class ${syl.class_name}`
                                 : 'Class -'}
-                            </span>
+                            </Badge>
                             {syl.subject_name && (
-                              <span className="badge bg-light text-muted border text-truncate" style={{ maxWidth: '115px' }}>
+                              <Badge
+                                bg="light"
+                                text="secondary"
+                                className="border text-truncate"
+                                style={{ maxWidth: '115px' }}
+                              >
                                 {syl.subject_name}
-                              </span>
+                              </Badge>
                             )}
                           </div>
                           <div className="border-bottom mb-3 pb-2" style={{ minHeight: '62px' }}>
@@ -1179,43 +1222,51 @@ const TeacherDashboard = () => {
                                 syl.title ||
                                 'Lesson Plan'}
                             </h6>
-                            <div className="progress progress-xs mb-1" style={{ height: '6px' }}>
-                              <div
-                                className={`progress-bar ${color.bar}`}
-                                role="progressbar"
-                                style={{ width: `${pct}%` }}
-                                aria-valuenow={pct}
-                                aria-valuemin="0"
-                                aria-valuemax="100"
-                              ></div>
-                            </div>
+                            <ProgressBar
+                              now={pct}
+                              variant={color.variant}
+                              className="mb-1"
+                              style={{ height: '6px' }}
+                            />
                           </div>
                           <div className="d-flex align-items-center justify-content-between">
                             <span className="text-muted small">{pct}%</span>
                             {isCompleted ? (
-                              <span className="badge bg-success d-inline-flex align-items-center">
-                                <i className="ti ti-circle-filled fs-5 me-1"></i>Completed
-                              </span>
+                              <Badge bg="success" className="d-inline-flex align-items-center">
+                                <i
+                                  className="ti ti-circle-filled me-1"
+                                  style={{ fontSize: '0.45rem' }}
+                                ></i>
+                                Completed
+                              </Badge>
                             ) : inProgress ? (
-                              <span className="badge bg-primary d-inline-flex align-items-center">
-                                <i className="ti ti-circle-filled fs-5 me-1"></i>In Progress
-                              </span>
+                              <Badge bg="primary" className="d-inline-flex align-items-center">
+                                <i
+                                  className="ti ti-circle-filled me-1"
+                                  style={{ fontSize: '0.45rem' }}
+                                ></i>
+                                In Progress
+                              </Badge>
                             ) : (
-                              <span className="badge bg-danger d-inline-flex align-items-center">
-                                <i className="ti ti-circle-filled fs-5 me-1"></i>Pending
-                              </span>
+                              <Badge bg="danger" className="d-inline-flex align-items-center">
+                                <i
+                                  className="ti ti-circle-filled me-1"
+                                  style={{ fontSize: '0.45rem' }}
+                                ></i>
+                                Pending
+                              </Badge>
                             )}
                           </div>
-                        </div>
-                      </div>
+                        </Card.Body>
+                      </Card>
                     );
                   })}
                 </div>
               )}
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
       {/* /Row 3 */}
     </div>
   );

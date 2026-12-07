@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Breadcrumb, Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import {
   fetchHostelByIdApi,
   createHostelApi,
@@ -80,144 +81,129 @@ const EditHostel = () => {
   };
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1">{isEdit ? 'Edit Hostel List' : 'Add Hostel List'}</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/hostel/list">Hostel List</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                {isEdit ? 'Edit Hostel List' : 'Add Hostel List'}
-              </li>
-            </ol>
-          </nav>
-        </div>
-      </div>
-      {/* /Page Header */}
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">{isEdit ? 'Edit Hostel List' : 'Add Hostel List'}</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/hostel/list' }}>
+              Hostel List
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>
+              {isEdit ? 'Edit Hostel List' : 'Add Hostel List'}
+            </Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+      </Row>
 
-      <div className="row">
-        <div className="col-md-12">
-          <form onSubmit={handleSubmit}>
-            {/* Personal Information */}
-            <div className="card">
-              <div className="card-header bg-light">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark">Hostel List</h4>
-                </div>
-              </div>
-              <div className="card-body pb-1">
+      <Row>
+        <Col md={12}>
+          <Form onSubmit={handleSubmit}>
+            <Card className="shadow-sm">
+              <Card.Header className="bg-white">
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  Hostel Details
+                </Card.Title>
+              </Card.Header>
+              <Card.Body>
                 {loading ? (
-                  <div className="text-center py-5">
-                    <div
-                      className="spinner-border spinner-border-sm text-primary me-2"
-                      role="status"
-                    ></div>
-                    <span className="text-muted">Loading hostel details...</span>
+                  <div className="text-center py-5 text-muted">
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                    Loading hostel details...
                   </div>
                 ) : (
-                  <div className="row row-cols-md-6">
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">
+                  <Row className="g-3">
+                    <Col md={4}>
+                      <Form.Group controlId="hostel_name">
+                        <Form.Label className="fw-semibold">
                           Hostel Name <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control"
                           name="hostel_name"
-                          id="hostel_name"
                           value={formData.hostel_name}
                           onChange={handleChange}
+                          disabled={submitting}
                           required
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">
+                    <Col md={4}>
+                      <Form.Group controlId="sort_order">
+                        <Form.Label className="fw-semibold">
                           Sort Order <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control"
                           name="sort_order"
-                          id="sort_order"
                           value={formData.sort_order}
                           onChange={handleChange}
+                          disabled={submitting}
                           required
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">Hostel Fee (₹)</label>
-                        <input
+                    <Col md={4}>
+                      <Form.Group controlId="hostel_fee">
+                        <Form.Label className="fw-semibold">Hostel Fee (₹)</Form.Label>
+                        <Form.Control
                           type="number"
                           step="0.01"
-                          className="form-control"
                           name="hostel_fee"
-                          id="hostel_fee"
                           value={formData.hostel_fee}
                           onWheel={(e) => e.currentTarget.blur()}
                           onChange={handleChange}
                           placeholder="0.00"
+                          disabled={submitting}
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label">
+                    <Col md={4}>
+                      <Form.Group controlId="status">
+                        <Form.Label className="fw-semibold">
                           Status <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className="form-select select"
+                        </Form.Label>
+                        <Form.Select
                           name="status"
-                          id="status"
                           value={formData.status}
                           onChange={handleChange}
+                          disabled={submitting}
                           required
                         >
                           <option value="1">Active</option>
                           <option value="2">Inactive</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
+                        </Form.Select>
+                      </Form.Group>
+                    </Col>
+                  </Row>
                 )}
-              </div>
+              </Card.Body>
 
-              <div className="text-end mb-2">
-                <button
+              <Card.Footer className="bg-white d-flex justify-content-end gap-2 py-3">
+                <Button
                   type="button"
+                  variant="outline-secondary"
                   onClick={() => navigate('/admin/hostel/list')}
-                  className="btn btn-light me-3"
                   disabled={submitting}
                 >
                   Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={submitting || loading}
-                >
+                </Button>
+                <Button type="submit" variant="primary" disabled={submitting || loading}>
+                  {submitting && <Spinner animation="border" size="sm" className="me-2" />}
                   {submitting ? 'Submitting...' : 'Submit'}
-                </button>
-              </div>
-            </div>
-            {/* /Personal Information */}
-          </form>
-        </div>
-      </div>
+                </Button>
+              </Card.Footer>
+            </Card>
+          </Form>
+        </Col>
+      </Row>
     </div>
   );
 };

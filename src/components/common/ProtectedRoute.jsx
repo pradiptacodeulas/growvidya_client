@@ -43,7 +43,7 @@ const ProtectedRoute = ({ allowedRoles, module, action = 'view', children }) => 
             <i className="ti ti-shield-lock text-danger" style={{ fontSize: '4rem' }}></i>
           </div>
           <h3 className="fw-bold text-dark">Access Denied</h3>
-          <p className="text-muted fs-14">
+          <p className="text-muted">
             Your role (<strong>{role}</strong>) does not have authorization to view this section.
           </p>
           <div className="mt-3">
@@ -80,7 +80,7 @@ const ProtectedRoute = ({ allowedRoles, module, action = 'view', children }) => 
               <i className="ti ti-lock text-warning" style={{ fontSize: '4.5rem' }}></i>
             </div>
             <h3 className="fw-bold text-dark mb-2">Permission Denied</h3>
-            <p className="text-muted fs-14 mb-4">
+            <p className="text-muted mb-4">
               You do not have permission to <strong>{actionText}</strong> {displayModuleName}. If you need access, please contact your school administrator.
             </p>
             <div className="d-flex justify-content-center gap-2">

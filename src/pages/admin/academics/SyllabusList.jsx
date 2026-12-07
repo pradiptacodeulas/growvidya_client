@@ -1,5 +1,6 @@
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { Badge, Button, Card, Col, Form, InputGroup, Modal, Row, Spinner, Table } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import {
   fetchSyllabusListApi,
@@ -15,6 +16,8 @@ import {
 } from '../../../api/teacherAcademic.api';
 import { encodeParam } from '../../../utils/idHelper';
 import TableActionMenu from '../../../components/common/TableActionMenu';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
+import AppSelect from '../../../components/common/AppSelect';
 
 const formatAcademicYear = (ay) => {
   if (!ay) return '';
@@ -32,22 +35,34 @@ const getStatusBadge = (status) => {
   const s = Number(status);
   if (s === 3) {
     return (
-      <span className="badge badge-soft-success d-inline-flex align-items-center mb-1">
-        <i className="ti ti-circle-filled fs-5 me-1"></i>Complete
-      </span>
+      <Badge
+        bg="success-subtle"
+        text="success-emphasis"
+        className="border border-success-subtle d-inline-flex align-items-center"
+      >
+        <i className="ti ti-circle-check me-1"></i>Complete
+      </Badge>
     );
   }
   if (s === 2) {
     return (
-      <span className="badge badge-soft-info d-inline-flex align-items-center mb-1">
-        <i className="ti ti-circle-filled fs-5 me-1"></i>Progress
-      </span>
+      <Badge
+        bg="info-subtle"
+        text="info-emphasis"
+        className="border border-info-subtle d-inline-flex align-items-center"
+      >
+        <i className="ti ti-clock me-1"></i>Progress
+      </Badge>
     );
   }
   return (
-    <span className="badge badge-soft-danger d-inline-flex align-items-center mb-1">
-      <i className="ti ti-circle-filled fs-5 me-1"></i>Pending
-    </span>
+    <Badge
+      bg="danger-subtle"
+      text="danger-emphasis"
+      className="border border-danger-subtle d-inline-flex align-items-center"
+    >
+      <i className="ti ti-alert-circle me-1"></i>Pending
+    </Badge>
   );
 };
 
@@ -351,12 +366,30 @@ const SyllabusList = () => {
 
   const startIndex = (currentPage - 1) * perPage;
 
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((ay) => ({
+        value: String(ay.id),
+        label: formatAcademicYear(ay),
+      })),
+    [academicYears]
+  );
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((cls) => ({
+        value: String(cls.id),
+        label: cls.class_name || `Class ${cls.id}`,
+      })),
+    [classes]
+  );
+
   return (
     <div className="content">
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
         <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Syllabus List</h3>
+          <h3 className="mb-1 fw-bold">Syllabus List</h3>
           <nav>
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
@@ -369,440 +402,325 @@ const SyllabusList = () => {
             </ol>
           </nav>
         </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap">
-          <div className="pe-1 mb-2">
-            <button
-              type="button"
-              onClick={() => fetchSyllabusFromServer()}
-              className="btn btn-outline-light bg-white btn-icon me-1"
-              title="Refresh"
-            >
-              <i className="ti ti-refresh text-dark"></i>
-            </button>
-          </div>
-          <div className="mb-2">
-            <Link
-              to={`${basePath}/academics/syllabus/add`}
-              className="btn btn-primary d-flex align-items-center"
-            >
-              <i className="ti ti-square-rounded-plus me-2"></i>Add Syllabus
-            </Link>
-          </div>
+        <div className="d-flex my-xl-auto align-items-center flex-wrap gap-2">
+          <Button
+            variant="outline-primary"
+            onClick={() => fetchSyllabusFromServer()}
+            disabled={loading}
+            title="Refresh"
+          >
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-1" />
+            ) : (
+              <i className="ti ti-refresh me-1"></i>
+            )}
+            Refresh
+          </Button>
+          <Link
+            to={`${basePath}/academics/syllabus/add`}
+            className="btn btn-primary d-flex align-items-center"
+          >
+            <i className="ti ti-square-rounded-plus me-2"></i>Add Syllabus
+          </Link>
         </div>
       </div>
       {/* /Page Header */}
 
       {/* Filter Card */}
-      <div className="bg-white p-3 border rounded-1 d-flex align-items-center justify-content-between flex-wrap mb-4 pb-0">
-        <form
-          id="syllabusForm"
-          onSubmit={(e) => {
-            e.preventDefault();
-            fetchSyllabusFromServer({ page: 1 });
-          }}
-          className="row w-100"
-        >
-          <div className="col-md-3 col-sm-6">
-            <div className="mb-3">
-              <label className="form-label fw-semibold">Academic Year</label>
-              <select
-                className="form-select select"
-                name="academic_year"
-                id="academic_year"
-                value={selectedAcademicYear}
-                onChange={handleAcademicYearChange}
-              >
-                <option value="">All Academic Years</option>
-                {academicYears.map((ay) => (
-                  <option key={ay.id} value={ay.id}>
-                    {formatAcademicYear(ay)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="col-md-3 col-sm-6">
-            <div className="mb-3">
-              <label className="form-label fw-semibold">Class</label>
-              <select
-                className="form-select select"
-                name="class_id"
-                id="class_id"
-                value={selectedClass}
-                onChange={handleClassChange}
-              >
-                <option value="">All Classes</option>
-                {classes.map((cls) => (
-                  <option key={cls.id} value={cls.id}>
-                    {cls.class_name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="col-md-3 col-sm-6">
-            <div className="mb-3">
-              <label className="form-label fw-semibold">Status</label>
-              <select
-                className="form-select select"
-                name="status"
-                id="status"
-                value={selectedStatus}
-                onChange={handleStatusFilterChange}
-              >
-                <option value="">All Status</option>
-                <option value="1">Pending</option>
-                <option value="2">Progress</option>
-                <option value="3">Complete</option>
-              </select>
-            </div>
-          </div>
-        </form>
-      </div>
+      <Card className="shadow-sm mb-4">
+        <Card.Body>
+          <Form
+            id="syllabusForm"
+            onSubmit={(e) => {
+              e.preventDefault();
+              fetchSyllabusFromServer({ page: 1 });
+            }}
+          >
+            <Row className="g-3">
+              <Col md={4} sm={6}>
+                <Form.Group controlId="academic_year">
+                  <Form.Label className="fw-semibold">Academic Year</Form.Label>
+                  <AppSelect
+                    id="academic_year"
+                    options={academicYearOptions}
+                    value={
+                      academicYearOptions.find(
+                        (opt) => String(opt.value) === String(selectedAcademicYear)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      handleAcademicYearChange({ target: { value: opt?.value ?? '' } })
+                    }
+                    placeholder="All Academic Years"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={4} sm={6}>
+                <Form.Group controlId="class_id">
+                  <Form.Label className="fw-semibold">Class</Form.Label>
+                  <AppSelect
+                    id="class_id"
+                    options={classOptions}
+                    value={
+                      classOptions.find(
+                        (opt) => String(opt.value) === String(selectedClass)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      handleClassChange({ target: { value: opt?.value ?? '' } })
+                    }
+                    placeholder="All Classes"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={4} sm={6}>
+                <Form.Group controlId="status">
+                  <Form.Label className="fw-semibold">Status</Form.Label>
+                  <Form.Select
+                    name="status"
+                    value={selectedStatus}
+                    onChange={handleStatusFilterChange}
+                  >
+                    <option value="">All Status</option>
+                    <option value="1">Pending</option>
+                    <option value="2">Progress</option>
+                    <option value="3">Complete</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
       {/* /Filter Card */}
 
       {/* Syllabus List Card */}
-      <div className="card shadow-sm border-0">
-        <div className="card-header d-flex align-items-center justify-content-between flex-wrap pb-0">
-          <h4 className="mb-3 fw-bold text-dark">All Syllabus</h4>
-        </div>
-        <div className="card-body p-0 py-3" id="syllabusDiv">
-          <div className="custom-datatable-filter table-responsive">
-            <div
-              id="DataTables_Table_0_wrapper"
-              className="dataTables_wrapper dt-bootstrap5 no-footer px-3"
-            >
-              {/* Length and Search Controls */}
-              <div className="row mb-3 align-items-center">
-                <div className="col-sm-12 col-md-6 mb-2 mb-md-0">
-                  <div className="dataTables_length" id="DataTables_Table_0_length">
-                    <label className="d-flex align-items-center gap-2">
-                      <span>Row Per Page</span>
-                      <select
-                        name="DataTables_Table_0_length"
-                        aria-controls="DataTables_Table_0"
-                        className="form-select form-select-sm"
-                        style={{ width: '80px' }}
-                        value={perPage}
-                        onChange={handlePerPageChange}
-                      >
-                        <option value="10">10</option>
-                        <option value="25">25</option>
-                        <option value="50">50</option>
-                        <option value="100">100</option>
-                      </select>
-                      <span>Entries</span>
-                    </label>
-                  </div>
-                </div>
-                <div className="col-sm-12 col-md-6 text-md-end">
-                  <div id="DataTables_Table_0_filter" className="dataTables_filter d-inline-block">
-                    <label className="d-flex align-items-center gap-2">
-                      <span>Search:</span>
-                      <input
-                        type="search"
-                        className="form-control form-control-sm"
-                        placeholder="Search Subject or Lesson..."
-                        aria-controls="DataTables_Table_0"
-                        value={search}
-                        onChange={handleSearchChange}
-                      />
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              {/* Table */}
-              <div className="row dt-row">
-                <div className="col-sm-12 table-responsive">
-                  <table
-                    className="table datatable dataTable no-footer align-middle"
-                    id="DataTables_Table_0"
+      <Card className="shadow-sm" id="syllabusDiv">
+        <Card.Header className="bg-white py-3">
+          <Row className="align-items-center justify-content-between g-2">
+            <Col xs="auto">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                All Syllabus
+              </Card.Title>
+            </Col>
+            <Col sm={5} md={4}>
+              <InputGroup>
+                <InputGroup.Text>
+                  <i className="ti ti-search"></i>
+                </InputGroup.Text>
+                <Form.Control
+                  type="search"
+                  placeholder="Search Subject or Lesson..."
+                  value={search}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                />
+                {search && (
+                  <Button
+                    variant="outline-secondary"
+                    onClick={() => handleSearchChange('')}
+                    title="Clear search"
                   >
-                    <thead className="thead-light">
-                      <tr>
-                        <th style={{ width: '50px' }} className="text-center">
-                          <div className="form-check form-check-md">
-                            <input
-                              className="form-check-input"
-                              type="checkbox"
-                              id="select-all"
-                              checked={
-                                syllabusList.length > 0 &&
-                                selectedIds.length === syllabusList.length
-                              }
-                              onChange={handleSelectAll}
-                            />
-                          </div>
-                        </th>
-                        <th style={{ width: '80px' }}>Sl No.</th>
-                        <th style={{ width: '160px' }}>Subject</th>
-                        <th>Lession</th>
-                        <th style={{ width: '150px' }}>Status</th>
-                        <th style={{ width: '90px' }} className="text-center">
-                          Action
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {loading ? (
-                        <tr>
-                          <td colSpan="6" className="text-center py-5">
-                            <div className="spinner-border text-primary" role="status">
-                              <span className="visually-hidden">Loading...</span>
-                            </div>
-                          </td>
-                        </tr>
-                      ) : syllabusList.length === 0 ? (
-                        <tr>
-                          <td colSpan="6" className="text-center py-5 text-muted">
-                            <i className="ti ti-notebook-off fs-24 mb-2 d-block text-muted"></i>
-                            No syllabus records found for this academic year and class.
-                          </td>
-                        </tr>
-                      ) : (
-                        syllabusList.map((item, idx) => {
-                          const slNo = startIndex + idx + 1;
-                          const encodedId = encodeParam(item.id);
+                    <i className="ti ti-x"></i>
+                  </Button>
+                )}
+              </InputGroup>
+            </Col>
+          </Row>
+        </Card.Header>
 
-                          return (
-                            <tr key={item.id} className={idx % 2 === 0 ? 'odd' : 'even'}>
-                              <td className="text-center">
-                                <div className="form-check form-check-md">
-                                  <input
-                                    className="form-check-input"
-                                    type="checkbox"
-                                    checked={selectedIds.includes(item.id)}
-                                    onChange={() => handleSelectRow(item.id)}
-                                  />
-                                </div>
-                              </td>
-                              <td className="fw-semibold text-dark">{slNo}</td>
-                              <td className="fw-medium text-dark">{item.subject_name || '—'}</td>
-                              <td style={{ maxWidth: '350px' }}>
-                                <span
-                                  className="d-inline-block text-truncate align-middle"
-                                  style={{ maxWidth: '350px', cursor: item.lession ? 'pointer' : 'default' }}
-                                  title={item.lession || ''}
-                                  onClick={() => item.lession && setViewLessonModal(item)}
-                                >
-                                  {item.lession || '—'}
-                                </span>
-                              </td>
-                              <td>{getStatusBadge(item.status)}</td>
-                              <td className="text-center">
-                                <TableActionMenu
-                                  placement={idx >= Math.max(0, syllabusList.length - 2) ? 'top-end' : 'bottom-end'}
-                                  items={[
-                                    {
-                                      label: 'View',
-                                      icon: 'ti ti-eye text-info',
-                                      onClick: () => setViewLessonModal(item),
-                                    },
-                                    {
-                                      label: 'Edit',
-                                      icon: 'ti ti-edit-circle text-primary',
-                                      to: `${basePath}/academics/syllabus/edit/${encodedId}`,
-                                    },
-                                    {
-                                      label: 'Delete',
-                                      icon: 'ti ti-trash-x',
-                                      variant: 'danger',
-                                      onClick: () => confirmDelete(item),
-                                    },
-                                  ]}
-                                />
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th style={{ width: '50px' }} className="text-center">
+                  <Form.Check
+                    type="checkbox"
+                    id="select-all"
+                    aria-label="Select All"
+                    className="mb-0 d-inline-block"
+                    checked={
+                      syllabusList.length > 0 &&
+                      selectedIds.length === syllabusList.length
+                    }
+                    onChange={handleSelectAll}
+                  />
+                </th>
+                <th style={{ width: '80px' }}>Sl No.</th>
+                <th style={{ width: '160px' }}>Subject</th>
+                <th>Lession</th>
+                <th style={{ width: '150px' }}>Status</th>
+                <th style={{ width: '110px' }} className="text-center">
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-5 text-muted">
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                    Loading syllabus records...
+                  </td>
+                </tr>
+              ) : syllabusList.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-5 text-muted">
+                    <i className="ti ti-notebook-off fs-3 mb-2 d-block text-muted"></i>
+                    No syllabus records found for this academic year and class.
+                  </td>
+                </tr>
+              ) : (
+                syllabusList.map((item, idx) => {
+                  const slNo = startIndex + idx + 1;
+                  const encodedId = encodeParam(item.id);
 
-              {/* Server-Side Pagination */}
-              <div className="row align-items-center mt-3">
-                <div className="col-sm-12 col-md-5">
-                  <div className="dataTables_info text-muted fs-13">
-                    Showing {totalEntries === 0 ? 0 : startIndex + 1} to{' '}
-                    {Math.min(currentPage * perPage, totalEntries)} of {totalEntries} entries
-                  </div>
-                </div>
-                <div className="col-sm-12 col-md-7">
-                  <div className="dataTables_paginate paging_simple_numbers d-flex justify-content-md-end">
-                    <ul className="pagination pagination-sm mb-0">
-                      <li
-                        className={`paginate_button page-item previous ${
-                          currentPage === 1 ? 'disabled' : ''
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          className="page-link"
-                          onClick={() => handlePageChange(currentPage - 1)}
-                          disabled={currentPage === 1}
+                  return (
+                    <tr key={item.id}>
+                      <td className="text-center">
+                        <Form.Check
+                          type="checkbox"
+                          aria-label={`Select row ${slNo}`}
+                          className="mb-0 d-inline-block"
+                          checked={selectedIds.includes(item.id)}
+                          onChange={() => handleSelectRow(item.id)}
+                        />
+                      </td>
+                      <td className="fw-semibold text-dark">{slNo}</td>
+                      <td className="fw-medium text-dark">{item.subject_name || '—'}</td>
+                      <td style={{ maxWidth: '350px' }}>
+                        <span
+                          className="d-inline-block text-truncate align-middle"
+                          style={{ maxWidth: '350px', cursor: item.lession ? 'pointer' : 'default' }}
+                          title={item.lession || ''}
+                          onClick={() => item.lession && setViewLessonModal(item)}
                         >
-                          Prev
-                        </button>
-                      </li>
-                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-                        <li
-                          key={pageNum}
-                          className={`paginate_button page-item ${
-                            currentPage === pageNum ? 'active' : ''
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            className="page-link"
-                            onClick={() => handlePageChange(pageNum)}
-                          >
-                            {pageNum}
-                          </button>
-                        </li>
-                      ))}
-                      <li
-                        className={`paginate_button page-item next ${
-                          currentPage === totalPages || totalPages === 0 ? 'disabled' : ''
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          className="page-link"
-                          onClick={() => handlePageChange(currentPage + 1)}
-                          disabled={currentPage === totalPages || totalPages === 0}
-                        >
-                          Next
-                        </button>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+                          {item.lession || '—'}
+                        </span>
+                      </td>
+                      <td>{getStatusBadge(item.status)}</td>
+                      <td className="text-center">
+                        <TableActionMenu
+                          placement={idx >= Math.max(0, syllabusList.length - 2) ? 'top-end' : 'bottom-end'}
+                          items={[
+                            {
+                              label: 'View',
+                              icon: 'ti ti-eye',
+                              onClick: () => setViewLessonModal(item),
+                            },
+                            {
+                              label: 'Edit',
+                              icon: 'ti ti-edit-circle',
+                              to: `${basePath}/academics/syllabus/edit/${encodedId}`,
+                            },
+                            {
+                              label: 'Delete',
+                              icon: 'ti ti-trash-x',
+                              variant: 'danger',
+                              onClick: () => confirmDelete(item),
+                            },
+                          ]}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </Table>
+        </Card.Body>
+
+        <TablePaginationFooter
+          page={currentPage}
+          limit={perPage}
+          total={totalEntries}
+          totalPages={totalPages}
+          onPageChange={handlePageChange}
+          onLimitChange={(newLimit) => handlePerPageChange({ target: { value: newLimit } })}
+          itemLabel="entries"
+          loading={loading}
+        />
+      </Card>
       {/* /Syllabus List Card */}
 
       {/* Delete Confirmation Modal */}
-      {deleteModalOpen && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
-              <div className="modal-header border-0 pb-0">
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setDeleteModalOpen(false)}
-                  aria-label="Close"
-                  disabled={deleting}
-                ></button>
-              </div>
-              <div className="modal-body text-center pt-0 pb-4">
-                <div className="text-danger mb-3">
-                  <i className="ti ti-trash-x fs-48"></i>
-                </div>
-                <h4 className="mb-2">Delete Syllabus</h4>
-                <p className="text-muted mb-4">
-                  Are you sure you want to delete this syllabus entry? This action cannot be undone.
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light px-4"
-                    onClick={() => setDeleteModalOpen(false)}
-                    disabled={deleting}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger px-4"
-                    onClick={handleDelete}
-                    disabled={deleting}
-                  >
-                    {deleting ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        Deleting...
-                      </>
-                    ) : (
-                      'Delete'
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        show={deleteModalOpen}
+        onHide={() => !deleting && setDeleteModalOpen(false)}
+        centered
+      >
+        <Modal.Header closeButton={!deleting}>
+          <Modal.Title as="h5">Delete Syllabus</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          Are you sure you want to delete this syllabus entry? This action cannot be undone.
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="outline-secondary"
+            onClick={() => setDeleteModalOpen(false)}
+            disabled={deleting}
+          >
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={handleDelete} disabled={deleting}>
+            {deleting && <Spinner animation="border" size="sm" className="me-2" />}
+            {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       {/* View Lesson Modal */}
-      {viewLessonModal && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered modal-lg">
-            <div className="modal-content">
-              <div className="modal-header border-bottom">
-                <h5 className="modal-title fw-bold text-dark">
-                  <i className="ti ti-book me-2 text-primary"></i>
-                  Lesson Details
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setViewLessonModal(null)}
-                  aria-label="Close"
-                ></button>
-              </div>
-              <div className="modal-body">
-                <div className="row mb-3">
-                  <div className="col-md-4 mb-2">
-                    <span className="text-muted d-block fs-12">Subject</span>
-                    <strong className="text-dark fs-14">{viewLessonModal.subject_name || '—'}</strong>
-                  </div>
-                  <div className="col-md-4 mb-2">
-                    <span className="text-muted d-block fs-12">Class</span>
-                    <strong className="text-dark fs-14">{viewLessonModal.class_name ? `Class ${viewLessonModal.class_name}` : '—'}</strong>
-                  </div>
-                  <div className="col-md-4 mb-2">
-                    <span className="text-muted d-block fs-12">Status</span>
-                    <div className="mt-1">{getStatusBadge(viewLessonModal.status)}</div>
-                  </div>
-                </div>
-                <div className="mb-2">
-                  <span className="text-muted d-block fs-12 mb-1 fw-semibold">Lesson Content</span>
-                  <div
-                    className="p-3 bg-light rounded text-dark fs-14 border"
-                    style={{ whiteSpace: 'pre-wrap', maxHeight: '400px', overflowY: 'auto' }}
-                  >
-                    {viewLessonModal.lession || 'No lesson content provided.'}
-                  </div>
-                </div>
-              </div>
-              <div className="modal-footer border-top">
-                <button
-                  type="button"
-                  className="btn btn-secondary px-4"
-                  onClick={() => setViewLessonModal(null)}
+      <Modal
+        show={Boolean(viewLessonModal)}
+        onHide={() => setViewLessonModal(null)}
+        size="lg"
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h5" className="fw-bold">
+            <i className="ti ti-book me-2 text-primary"></i>
+            Lesson Details
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {viewLessonModal && (
+            <>
+              <Row className="mb-3 g-3">
+                <Col md={4}>
+                  <span className="text-muted d-block small">Subject</span>
+                  <strong className="text-dark">{viewLessonModal.subject_name || '—'}</strong>
+                </Col>
+                <Col md={4}>
+                  <span className="text-muted d-block small">Class</span>
+                  <strong className="text-dark">
+                    {viewLessonModal.class_name ? `Class ${viewLessonModal.class_name}` : '—'}
+                  </strong>
+                </Col>
+                <Col md={4}>
+                  <span className="text-muted d-block small">Status</span>
+                  <div className="mt-1">{getStatusBadge(viewLessonModal.status)}</div>
+                </Col>
+              </Row>
+              <div>
+                <span className="text-muted d-block small mb-1 fw-semibold">Lesson Content</span>
+                <div
+                  className="p-3 bg-light rounded text-dark border"
+                  style={{ whiteSpace: 'pre-wrap', maxHeight: '400px', overflowY: 'auto' }}
                 >
-                  Close
-                </button>
+                  {viewLessonModal.lession || 'No lesson content provided.'}
+                </div>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
+            </>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="outline-secondary" onClick={() => setViewLessonModal(null)}>
+            Close
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

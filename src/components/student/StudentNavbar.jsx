@@ -1,10 +1,11 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
+import { Button, Dropdown } from 'react-bootstrap';
 import { logoutStudent } from '../../store/slices/studentAuthSlice';
 import { fetchStudentNoticesApi } from '../../api/studentPortal.api';
-import maleUserDefault from '../../assets/male-user.png';
 import { resolveImageUrl } from '../../utils/url.util';
+import Avatar from '../common/Avatar';
 import StudentNotificationDropdown from './StudentNotificationDropdown';
 import logoDark from '../../assets/logo_dark.png';
 
@@ -12,22 +13,7 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { student } = useSelector((state) => state.studentAuth);
-
-  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
-  const dropdownRef = useRef(null);
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
 
   useEffect(() => {
     const loadStudentNotices = async () => {
@@ -46,7 +32,6 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
     };
 
     loadStudentNotices();
-
     window.addEventListener('growvidya:new_notice', loadStudentNotices);
     return () => {
       window.removeEventListener('growvidya:new_notice', loadStudentNotices);
@@ -55,13 +40,11 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
 
   const handleLogout = (e) => {
     e.preventDefault();
-    setDropdownOpen(false);
     dispatch(logoutStudent());
     navigate('/studentaccount/studentlogin');
   };
 
-  const toggleFullscreen = (e) => {
-    e.preventDefault();
+  const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(() => {});
     } else {
@@ -75,12 +58,11 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
     student?.name ||
     'Student';
 
-  const studentPhoto = resolveImageUrl(student?.picture) || maleUserDefault;
+  const studentPhoto = resolveImageUrl(student?.picture);
   const admissionNo = student?.admission_number || student?.roll_number || 'N/A';
 
   return (
     <div className="header">
-      {/* Mobile Hamburger / Close Toggle Button */}
       <a
         id="mobile_btn"
         className={`mobile_btn ${isMobileMenuOpen ? 'menu-opened' : ''}`}
@@ -92,7 +74,7 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
         title={isMobileMenuOpen ? 'Close Menu' : 'Open Menu'}
       >
         {isMobileMenuOpen ? (
-          <i className="ti ti-x fs-22 text-primary"></i>
+          <i className="ti ti-x fs-4 text-primary"></i>
         ) : (
           <span className="bar-icon">
             <span></span>
@@ -102,10 +84,8 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
         )}
       </a>
 
-      {/* Header User Menu */}
       <div className="header-user">
         <div className="nav user-menu">
-          {/* Mobile Logo (visible < 992px when sidebar is closed) */}
           <Link
             to="/student/dashboard"
             className="d-flex d-lg-none align-items-center text-decoration-none me-2"
@@ -117,100 +97,57 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
             />
           </Link>
 
-          {/* Left spacer to push items to the right */}
           <div className="me-auto"></div>
 
-          <div className="d-flex align-items-center">
-            {/* Student Notifications Dropdown (Notices & Messages) */}
+          <div className="d-flex align-items-center gap-1">
             <StudentNotificationDropdown notices={notifications} />
 
-            {/* Fullscreen Button */}
-            <div className="pe-1 d-none d-lg-block">
-              <a
-                href="#fullscreen"
-                className="btn btn-outline-light bg-white btn-icon me-1"
-                id="btnFullscreen"
-                onClick={toggleFullscreen}
-                title="Toggle Fullscreen"
-              >
-                <i className="ti ti-maximize"></i>
-              </a>
-            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline-secondary"
+              id="btnFullscreen"
+              onClick={toggleFullscreen}
+              title="Toggle Fullscreen"
+              className="d-none d-lg-inline-flex align-items-center justify-content-center me-1"
+              style={{ width: '34px', height: '34px' }}
+            >
+              <i className="ti ti-maximize"></i>
+            </Button>
 
-            {/* User Profile Dropdown */}
-            <div className="dropdown ms-1 position-relative" ref={dropdownRef}>
-              <a
-                href="#profile-menu"
-                className="dropdown-toggle d-flex align-items-center text-decoration-none"
-                data-bs-toggle="dropdown"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setDropdownOpen((prev) => !prev);
-                }}
+            <Dropdown align="end" className="ms-1">
+              <Dropdown.Toggle
+                as="a"
+                href="#student-profile-menu"
+                onClick={(e) => e.preventDefault()}
+                className="no-caret d-flex align-items-center text-decoration-none"
               >
-                <span className="avatar avatar-md rounded-circle overflow-hidden">
-                  <img
-                    src={studentPhoto}
-                    alt={studentName}
-                    className="img-fluid"
-                    onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src = maleUserDefault;
-                    }}
-                  />
-                </span>
-              </a>
+                <Avatar src={studentPhoto} name={studentName} size={36} rounded />
+              </Dropdown.Toggle>
 
-              <div
-                className={`dropdown-menu dropdown-menu-end shadow-sm border ${dropdownOpen ? 'show d-block' : ''}`}
-                style={{ position: 'absolute', right: 0, minWidth: '230px', zIndex: 1050 }}
-              >
-                <div className="d-block">
-                  <div className="d-flex align-items-center p-2 border-bottom">
-                    <span className="avatar avatar-md me-2 online avatar-rounded flex-shrink-0">
-                      <img
-                        src={studentPhoto}
-                        alt={studentName}
-                        onError={(e) => {
-                          e.currentTarget.onerror = null;
-                          e.currentTarget.src = maleUserDefault;
-                        }}
-                      />
-                    </span>
-                    <div className="overflow-hidden">
-                      <h6 className="mb-0 fw-bold fs-13 text-dark text-truncate">{studentName}</h6>
-                      <p className="text-primary mb-0 fs-12 text-truncate">Student (Adm: {admissionNo})</p>
-                    </div>
+              <Dropdown.Menu className="shadow-sm" style={{ minWidth: '230px' }}>
+                <div className="d-flex align-items-center gap-2 px-3 py-2">
+                  <Avatar src={studentPhoto} name={studentName} size={40} rounded />
+                  <div className="overflow-hidden">
+                    <div className="fw-bold small text-truncate">{studentName}</div>
+                    <small className="text-primary text-truncate d-block">
+                      Student (Adm: {admissionNo})
+                    </small>
                   </div>
-
-                  <Link
-                    className="dropdown-item d-inline-flex align-items-center p-2 text-dark fs-13"
-                    to="/student/profile"
-                    onClick={() => setDropdownOpen(false)}
-                  >
-                    <i className="ti ti-user-circle me-2 text-muted"></i>My Profile
-                  </Link>
-
-                  <Link
-                    className="dropdown-item d-inline-flex align-items-center p-2 text-dark fs-13"
-                    to="/student/change-password"
-                    onClick={() => setDropdownOpen(false)}
-                  >
-                    <i className="ti ti-lock me-2 text-muted"></i>Change Password
-                  </Link>
-
-                  <hr className="m-0" />
-
-                  <a
-                    className="dropdown-item d-inline-flex align-items-center p-2 text-danger fs-13"
-                    href="#logout"
-                    onClick={handleLogout}
-                  >
-                    <i className="ti ti-logout me-2"></i>Logout
-                  </a>
                 </div>
-              </div>
-            </div>
+                <Dropdown.Divider className="my-1" />
+                <Dropdown.Item as={Link} to="/student/profile">
+                  <i className="ti ti-user-circle me-2 text-muted"></i>My Profile
+                </Dropdown.Item>
+                <Dropdown.Item as={Link} to="/student/change-password">
+                  <i className="ti ti-lock me-2 text-muted"></i>Change Password
+                </Dropdown.Item>
+                <Dropdown.Divider className="my-1" />
+                <Dropdown.Item onClick={handleLogout} className="text-danger">
+                  <i className="ti ti-logout me-2"></i>Logout
+                </Dropdown.Item>
+              </Dropdown.Menu>
+            </Dropdown>
           </div>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { Alert, Badge, Button, Col, Form, InputGroup, Row, Spinner } from 'react-bootstrap';
 import {
   APIProvider,
   Map as GoogleMap,
@@ -23,7 +24,7 @@ const MAP_ID = 'DEMO_MAP_ID';
 const FALLBACK_CENTER = { lat: 20.5937, lng: 78.9629 }; // India
 const FALLBACK_ZOOM = 5;
 const PIN_ZOOM = 17;
-const BRAND_COLOR = '#4F46E5';
+const BRAND_COLOR = '#0d6efd';
 
 const WEEK_DAYS = [
   { id: 1, label: 'Mon' },
@@ -314,7 +315,7 @@ const MapSection = ({
           <MapPanController target={panTarget} />
         </GoogleMap>
       </div>
-      <div className="fs-11 text-muted mt-1">
+      <div className="small text-muted mt-1">
         <i className="ti ti-hand-click me-1"></i>
         Click on the map or drag the pin to set the exact attendance point.
       </div>
@@ -451,52 +452,47 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
 
   return (
     <div className="branch-location-picker">
-      {/* Enable switch */}
       <div className="d-flex align-items-start justify-content-between flex-wrap gap-2 p-3 rounded bg-light border mb-3">
-        <div className="form-check form-switch mb-0">
-          <input
-            type="checkbox"
-            className="form-check-input"
+        <div>
+          <Form.Check
+            type="switch"
             id="geo_attendance_enabled"
             checked={enabled}
             disabled={disabled}
             onChange={(e) => update({ geo_attendance_enabled: e.target.checked ? 1 : 0 })}
+            label={<span className="small fw-semibold">Enable app attendance (Teacher App)</span>}
           />
-          <label className="form-check-label fs-12 fw-semibold text-dark ms-1" htmlFor="geo_attendance_enabled">
-            Enable app attendance (Teacher App)
-          </label>
-          <div className="fs-11 text-muted ms-1">
+          <div className="small text-muted">
             Teachers can mark their own attendance from the Teacher App only when they are inside the radius below.
           </div>
         </div>
         {hasPin ? (
-          <span className="badge bg-success-subtle text-success border border-success-subtle fs-11">
+          <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle">
             <i className="ti ti-map-pin-check me-1"></i>Location pinned
-          </span>
+          </Badge>
         ) : (
-          <span className="badge bg-warning-subtle text-warning border border-warning-subtle fs-11">
+          <Badge bg="warning-subtle" text="warning-emphasis" className="border border-warning-subtle">
             <i className="ti ti-map-pin-off me-1"></i>Location not set
-          </span>
+          </Badge>
         )}
       </div>
 
-      <div className="row g-3">
-        {/* Map column */}
-        <div className="col-12 col-lg-7">
+      <Row className="g-3">
+        <Col xs={12} lg={7}>
           {!GOOGLE_MAPS_API_KEY && (
-            <div className="alert alert-warning py-2 px-3 fs-12 mb-2 d-flex align-items-start gap-2">
-              <i className="ti ti-alert-triangle fs-16"></i>
+            <Alert variant="warning" className="py-2 px-3 small mb-2 d-flex align-items-start gap-2">
+              <i className="ti ti-alert-triangle"></i>
               <span>
                 Google Maps is not configured (<code>VITE_GOOGLE_MAPS_API_KEY</code> missing). You can still enter
                 latitude / longitude manually or use your current location.
               </span>
-            </div>
+            </Alert>
           )}
           {GOOGLE_MAPS_API_KEY && mapsLoadError && (
-            <div className="alert alert-warning py-2 px-3 fs-12 mb-2 d-flex align-items-start gap-2">
-              <i className="ti ti-alert-triangle fs-16"></i>
+            <Alert variant="warning" className="py-2 px-3 small mb-2 d-flex align-items-start gap-2">
+              <i className="ti ti-alert-triangle"></i>
               <span>Google Maps failed to load. Please enter latitude / longitude manually.</span>
-            </div>
+            </Alert>
           )}
 
           {mapsAvailable && (
@@ -514,48 +510,42 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
             </APIProvider>
           )}
 
-          {/* Coordinates */}
           <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3">
-            <button
+            <Button
               type="button"
-              className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1"
+              size="sm"
+              variant="outline-primary"
+              className="d-inline-flex align-items-center gap-1"
               onClick={handleUseCurrentLocation}
               disabled={disabled || locating}
             >
-              {locating ? (
-                <span className="spinner-border spinner-border-sm" role="status" />
-              ) : (
-                <i className="ti ti-current-location fs-14"></i>
-              )}
+              {locating ? <Spinner animation="border" size="sm" /> : <i className="ti ti-current-location"></i>}
               <span>{locating ? 'Locating...' : 'Use my current location'}</span>
-            </button>
+            </Button>
             {mapsAvailable && (
-              <div className="form-check form-switch mb-0">
-                <input
-                  type="checkbox"
-                  className="form-check-input"
-                  id="geo_manual_entry"
-                  checked={manualEntry}
-                  disabled={disabled}
-                  onChange={(e) => setManualEntry(e.target.checked)}
-                />
-                <label className="form-check-label fs-12 text-dark ms-1" htmlFor="geo_manual_entry">
-                  Manual entry
-                </label>
-              </div>
+              <Form.Check
+                type="switch"
+                id="geo_manual_entry"
+                checked={manualEntry}
+                disabled={disabled}
+                onChange={(e) => setManualEntry(e.target.checked)}
+                label={<span className="small">Manual entry</span>}
+                className="mb-0"
+              />
             )}
           </div>
-          {locateError && <div className="fs-11 text-danger mt-1">{locateError}</div>}
+          {locateError && <div className="small text-danger mt-1">{locateError}</div>}
 
-          <div className="row g-2 mt-1">
-            <div className="col-6">
-              <label className="form-label fs-12 fw-semibold text-dark mb-1">Latitude</label>
-              <input
+          <Row className="g-2 mt-1">
+            <Col xs={6}>
+              <Form.Label className="small fw-semibold mb-1">Latitude</Form.Label>
+              <Form.Control
+                size="sm"
                 type="number"
                 step="any"
                 min="-90"
                 max="90"
-                className="form-control form-control-sm font-monospace"
+                className="font-monospace"
                 placeholder="e.g. 22.9751"
                 value={current.latitude ?? ''}
                 readOnly={!showManualInputs}
@@ -563,15 +553,16 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
                 onChange={(e) => handleManualCoordChange('latitude', e.target.value)}
                 onBlur={handleManualCoordBlur}
               />
-            </div>
-            <div className="col-6">
-              <label className="form-label fs-12 fw-semibold text-dark mb-1">Longitude</label>
-              <input
+            </Col>
+            <Col xs={6}>
+              <Form.Label className="small fw-semibold mb-1">Longitude</Form.Label>
+              <Form.Control
+                size="sm"
                 type="number"
                 step="any"
                 min="-180"
                 max="180"
-                className="form-control form-control-sm font-monospace"
+                className="font-monospace"
                 placeholder="e.g. 88.4345"
                 value={current.longitude ?? ''}
                 readOnly={!showManualInputs}
@@ -579,50 +570,47 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
                 onChange={(e) => handleManualCoordChange('longitude', e.target.value)}
                 onBlur={handleManualCoordBlur}
               />
-            </div>
-            <div className="col-12">
-              <label className="form-label fs-12 fw-semibold text-dark mb-1 d-flex align-items-center justify-content-between">
+            </Col>
+            <Col xs={12}>
+              <Form.Label className="small fw-semibold mb-1 d-flex align-items-center justify-content-between">
                 <span>Location Address</span>
                 {hasPin && (
                   <a
                     href={`https://www.google.com/maps?q=${current.latitude},${current.longitude}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="fs-11 fw-normal"
+                    className="small fw-normal"
                   >
                     <i className="ti ti-external-link me-1"></i>Open in Google Maps
                   </a>
                 )}
-              </label>
-              <input
+              </Form.Label>
+              <Form.Control
+                size="sm"
                 type="text"
-                className="form-control form-control-sm"
                 placeholder="Auto-filled from the map pin"
                 maxLength={500}
                 value={current.geo_address || ''}
                 disabled={disabled}
                 onChange={(e) => update({ geo_address: e.target.value })}
               />
-            </div>
-          </div>
-        </div>
+            </Col>
+          </Row>
+        </Col>
 
-        {/* Rules column */}
-        <div className="col-12 col-lg-5">
-          {/* Radius */}
+        <Col xs={12} lg={5}>
           <div className="mb-3">
-            <label className="form-label fs-12 fw-semibold text-dark d-flex align-items-center justify-content-between">
+            <Form.Label className="small fw-semibold d-flex align-items-center justify-content-between">
               <span>
                 Attendance Radius <span className="text-danger">*</span>
               </span>
-              <span className="text-muted fw-normal fs-11">
+              <span className="text-muted fw-normal">
                 {RADIUS_MIN}–{RADIUS_MAX} m
               </span>
-            </label>
+            </Form.Label>
             <div className="d-flex align-items-center gap-2">
-              <input
-                type="range"
-                className="form-range flex-grow-1"
+              <Form.Range
+                className="flex-grow-1"
                 min={RADIUS_MIN}
                 max={RADIUS_MAX}
                 step={10}
@@ -630,10 +618,9 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
                 disabled={disabled}
                 onChange={(e) => update({ attendance_radius_m: Number(e.target.value) })}
               />
-              <div className="input-group input-group-sm" style={{ width: '120px' }}>
-                <input
+              <InputGroup size="sm" style={{ width: '120px' }}>
+                <Form.Control
                   type="number"
-                  className="form-control"
                   min={RADIUS_MIN}
                   max={RADIUS_MAX}
                   value={current.attendance_radius_m ?? ''}
@@ -642,28 +629,26 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
                     update({ attendance_radius_m: e.target.value === '' ? '' : Number(e.target.value) })
                   }
                 />
-                <span className="input-group-text">m</span>
-              </div>
+                <InputGroup.Text>m</InputGroup.Text>
+              </InputGroup>
             </div>
-            <div className="fs-11 text-muted mt-1">
+            <div className="small text-muted mt-1">
               Teachers must be within this distance of the pin to check in.
             </div>
           </div>
 
-          {/* GPS accuracy */}
           <div className="mb-3">
-            <label className="form-label fs-12 fw-semibold text-dark d-flex align-items-center justify-content-between">
+            <Form.Label className="small fw-semibold d-flex align-items-center justify-content-between">
               <span>
                 GPS Max Accuracy <span className="text-danger">*</span>
               </span>
-              <span className="text-muted fw-normal fs-11">
+              <span className="text-muted fw-normal">
                 {ACCURACY_MIN}–{ACCURACY_MAX} m
               </span>
-            </label>
-            <div className="input-group input-group-sm">
-              <input
+            </Form.Label>
+            <InputGroup size="sm">
+              <Form.Control
                 type="number"
-                className="form-control"
                 min={ACCURACY_MIN}
                 max={ACCURACY_MAX}
                 value={current.gps_max_accuracy_m ?? ''}
@@ -672,54 +657,54 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
                   update({ gps_max_accuracy_m: e.target.value === '' ? '' : Number(e.target.value) })
                 }
               />
-              <span className="input-group-text">m</span>
-            </div>
-            <div className="fs-11 text-muted mt-1">
+              <InputGroup.Text>m</InputGroup.Text>
+            </InputGroup>
+            <div className="small text-muted mt-1">
               Check-ins with a weaker GPS fix than this are rejected.
             </div>
           </div>
 
-          {/* Late after */}
           <div className="mb-3">
-            <label className="form-label fs-12 fw-semibold text-dark">
+            <Form.Label className="small fw-semibold">
               Mark as Late After <span className="text-danger">*</span>
-            </label>
-            <input
+            </Form.Label>
+            <Form.Control
+              size="sm"
               type="time"
-              className="form-control form-control-sm"
               value={String(current.late_after || '').slice(0, 5)}
               disabled={disabled}
               onChange={(e) => update({ late_after: e.target.value })}
             />
-            <div className="fs-11 text-muted mt-1">Check-ins after this time are recorded as Late.</div>
+            <div className="small text-muted mt-1">Check-ins after this time are recorded as Late.</div>
           </div>
 
-          {/* Working days */}
           <div className="mb-1">
-            <label className="form-label fs-12 fw-semibold text-dark">
+            <Form.Label className="small fw-semibold">
               Working Days <span className="text-danger">*</span>
-            </label>
+            </Form.Label>
             <div className="d-flex flex-wrap gap-1">
               {WEEK_DAYS.map((d) => {
                 const active = selectedDays.includes(d.id);
                 return (
-                  <button
+                  <Button
                     key={d.id}
                     type="button"
-                    className={`btn btn-sm branch-loc-day-chip ${active ? 'btn-primary' : 'btn-outline-light text-dark border'}`}
+                    size="sm"
+                    variant={active ? 'primary' : 'outline-secondary'}
+                    className="branch-loc-day-chip"
                     disabled={disabled}
                     aria-pressed={active}
                     onClick={() => toggleDay(d.id)}
                   >
                     {d.label}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
-            <div className="fs-11 text-muted mt-1">Self check-in is blocked on non-working days and holidays.</div>
+            <div className="small text-muted mt-1">Self check-in is blocked on non-working days and holidays.</div>
           </div>
-        </div>
-      </div>
+        </Col>
+      </Row>
     </div>
   );
 };

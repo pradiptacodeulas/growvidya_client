@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { Badge, Button, Card, Col, Form, InputGroup, Row, Spinner } from 'react-bootstrap';
 import {
   fetchChildStudyMaterialsApi,
   fetchChildMaterialTypesApi,
@@ -8,6 +9,7 @@ import {
 import { resolveImageUrl } from '../../utils/url.util';
 import Avatar from '../../components/common/Avatar';
 import NoData from '../../components/common/NoData';
+import AppSelect from '../../components/common/AppSelect';
 
 const ParentStudyMaterial = () => {
   const { activeChild } = useSelector((state) => state.parentAuth);
@@ -90,6 +92,16 @@ const ParentStudyMaterial = () => {
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
   }, [materialTypes, materials]);
 
+  const typeSelectOptions = useMemo(
+    () => typeOptions.map((t) => ({ value: String(t.id), label: t.name })),
+    [typeOptions]
+  );
+
+  const subjectSelectOptions = useMemo(
+    () => subjectList.map((s) => ({ value: String(s.id || s.name), label: s.name })),
+    [subjectList]
+  );
+
   // Filter materials
   const filteredMaterials = useMemo(() => {
     return materials.filter((m) => {
@@ -162,41 +174,45 @@ const ParentStudyMaterial = () => {
 
   const isPdf = (item) => {
     const path = (item.file_path || item.title || '').toLowerCase();
-    return path.endsWith('.pdf') || item.file_type?.toLowerCase().includes('pdf') || !path.includes('syllabus');
+    return (
+      path.endsWith('.pdf') ||
+      item.file_type?.toLowerCase().includes('pdf') ||
+      !path.includes('syllabus')
+    );
   };
 
   return (
-    <div className="content content-two">
-      {/* Student Profile Card (Clean Light Theme) */}
-      <div className="card border shadow-sm rounded-3 mb-4 bg-white">
-        <div className="card-body p-3 p-md-4">
-          <div className="d-md-flex align-items-center justify-content-between">
+    <div className="content">
+      {/* Student Profile Card */}
+      <Card className="shadow-sm mb-4">
+        <Card.Body className="p-3 p-md-4">
+          <div className="d-md-flex align-items-center justify-content-between gap-3">
             <div className="d-flex align-items-center mb-3 mb-md-0">
               <Avatar
                 src={photo}
                 name={fullName}
                 size={60}
                 rounded={true}
-                className="rounded-circle border border-2 border-primary border-opacity-25 flex-shrink-0 me-3 shadow-2xs"
+                className="rounded-circle border border-2 border-primary border-opacity-25 flex-shrink-0 me-3"
               />
               <div>
                 <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                  <h4 className="fw-bold text-dark mb-0 fs-18">{fullName}</h4>
-                  <span className="badge bg-primary-subtle text-primary border border-primary-subtle fs-12 fw-semibold px-2 py-1">
-                    <i className="fa-solid fa-id-badge me-1"></i>Adm: {admNo}
-                  </span>
+                  <h5 className="fw-bold text-dark mb-0">{fullName}</h5>
+                  <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle">
+                    <i className="ti ti-id-badge me-1"></i>Adm: {admNo}
+                  </Badge>
                 </div>
-                <div className="d-flex align-items-center flex-wrap gap-3 fs-13 text-muted">
-                  <span className="d-flex align-items-center">
-                    <i className="fa-solid fa-graduation-cap me-1 text-primary"></i>
+                <div className="d-flex align-items-center flex-wrap gap-3 small text-muted">
+                  <span className="d-inline-flex align-items-center">
+                    <i className="ti ti-school me-1 text-primary"></i>
                     Class:{' '}
                     <strong className="text-dark ms-1">
                       {className} {sectionName !== '-' && sectionName ? `(${sectionName})` : ''}
                     </strong>
                   </span>
-                  <span className="text-muted opacity-50">•</span>
-                  <span className="d-flex align-items-center">
-                    <i className="fa-solid fa-list-ol me-1 text-info"></i>
+                  <span className="text-muted opacity-50">&bull;</span>
+                  <span className="d-inline-flex align-items-center">
+                    <i className="ti ti-list-numbers me-1 text-info"></i>
                     Roll No: <strong className="text-dark ms-1">{rollNumber}</strong>
                   </span>
                 </div>
@@ -206,75 +222,77 @@ const ParentStudyMaterial = () => {
             <div className="d-flex gap-2">
               <Link
                 to="/parent/dashboard"
-                className="btn btn-outline-secondary btn-sm fw-semibold shadow-2xs d-flex align-items-center px-3"
+                className="btn btn-outline-secondary btn-sm fw-semibold d-inline-flex align-items-center"
               >
-                <i className="fa-solid fa-arrow-left me-1"></i> Back to Dashboard
+                <i className="ti ti-arrow-left me-1"></i> Back to Dashboard
               </Link>
             </div>
           </div>
-        </div>
-      </div>
-      {/* /Student Profile Card */}
+        </Card.Body>
+      </Card>
 
       {/* Filters & Header Card */}
-      <div className="card border-0 shadow-sm rounded-3 mb-4">
-        <div className="card-header bg-white py-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <Card className="shadow-sm mb-4">
+        <Card.Header className="bg-white py-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
           <div className="d-flex align-items-center">
-            <i className="fa-solid fa-book-open fs-20 text-primary me-3"></i>
+            <i className="ti ti-book-2 fs-4 text-primary me-3"></i>
             <div>
-              <h5 className="fw-bold text-dark mb-0 fs-16">Class Study Materials</h5>
-              <small className="text-muted fs-12">
-                Access and download curriculum study guides, notes, and resources for your child's class
+              <Card.Title as="h5" className="fw-bold text-dark mb-0">
+                Class Study Materials
+              </Card.Title>
+              <small className="text-muted">
+                Access and download curriculum study guides, notes, and resources for your child&apos;s class
               </small>
             </div>
           </div>
 
-          {/* Subject & Type Filter inline on the right */}
           <div className="d-flex align-items-center flex-wrap gap-2">
-            <div style={{ minWidth: '150px' }}>
-              <select
-                className="form-select form-select-sm"
-                value={selectedType}
-                onChange={(e) => setSelectedType(e.target.value)}
-              >
-                <option value="">All Types</option>
-                {typeOptions.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div style={{ minWidth: '160px' }}>
-              <select
-                className="form-select form-select-sm"
-                value={selectedSubject}
-                onChange={(e) => setSelectedSubject(e.target.value)}
-              >
-                <option value="">All Subjects</option>
-                {subjectList.map((s) => (
-                  <option key={s.id || s.name} value={s.id || s.name}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div style={{ minWidth: '180px' }}>
-              <input
-                type="text"
-                className="form-control form-control-sm"
-                placeholder="Search title, chapter..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+            <div style={{ minWidth: '175px' }}>
+              <AppSelect
+                id="parent-material-type-filter"
+                size="sm"
+                options={typeSelectOptions}
+                value={typeSelectOptions.find((opt) => opt.value === String(selectedType)) || null}
+                onChange={(opt) => setSelectedType(opt ? opt.value : '')}
+                placeholder="All Types"
+                isClearable
               />
             </div>
 
+            <div style={{ minWidth: '185px' }}>
+              <AppSelect
+                id="parent-material-subject-filter"
+                size="sm"
+                options={subjectSelectOptions}
+                value={
+                  subjectSelectOptions.find((opt) => opt.value === String(selectedSubject)) || null
+                }
+                onChange={(opt) => setSelectedSubject(opt ? opt.value : '')}
+                placeholder="All Subjects"
+                isClearable
+              />
+            </div>
+
+            <div style={{ minWidth: '190px' }}>
+              <InputGroup size="sm">
+                <InputGroup.Text className="bg-white">
+                  <i className="ti ti-search text-muted"></i>
+                </InputGroup.Text>
+                <Form.Control
+                  type="text"
+                  placeholder="Search title, chapter..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </InputGroup>
+            </div>
+
             {(selectedType || selectedSubject || searchQuery) && (
-              <button
+              <Button
                 type="button"
-                className="btn btn-outline-secondary btn-sm d-flex align-items-center"
+                variant="outline-secondary"
+                size="sm"
+                className="d-inline-flex align-items-center"
                 onClick={() => {
                   setSelectedType('');
                   setSelectedSubject('');
@@ -282,31 +300,34 @@ const ParentStudyMaterial = () => {
                 }}
                 title="Clear all filters"
               >
-                <i className="fa-solid fa-xmark me-1"></i> Clear
-              </button>
+                <i className="ti ti-x me-1"></i> Clear
+              </Button>
             )}
           </div>
-        </div>
-      </div>
-      {/* /Filters & Header Card */}
+        </Card.Header>
+      </Card>
 
       {/* Study Materials List Grid */}
       {loading ? (
-        <div className="card border-0 shadow-sm rounded-3 p-5 text-center">
-          <div className="spinner-border text-primary me-2" role="status"></div>
-          <span className="text-muted">Loading study materials...</span>
-        </div>
+        <Card className="shadow-sm p-5 text-center">
+          <Card.Body className="text-muted">
+            <Spinner animation="border" variant="primary" size="sm" className="me-2" />
+            <span>Loading study materials...</span>
+          </Card.Body>
+        </Card>
       ) : filteredMaterials.length === 0 ? (
-        <div id="noMatchMessage" className="card border-0 shadow-sm rounded-3 mt-3">
-          <NoData
-            title="No Matching Study Materials Found"
-            message="Try searching for a different keyword or select another subject filter."
-            imageHeight={120}
-            py={4}
-          />
-        </div>
+        <Card id="noMatchMessage" className="shadow-sm mt-3">
+          <Card.Body>
+            <NoData
+              title="No Matching Study Materials Found"
+              message="Try searching for a different keyword or select another subject filter."
+              imageHeight={120}
+              py={4}
+            />
+          </Card.Body>
+        </Card>
       ) : (
-        <div className="row g-3" id="materialsGrid">
+        <Row className="g-3" id="materialsGrid">
           {filteredMaterials.map((item) => {
             const matType = getMaterialType(item);
             const rawAttachment = item.file_path || item.attachment;
@@ -315,53 +336,65 @@ const ParentStudyMaterial = () => {
             const subject = item.subject_name || '-';
             const dateStr = formatDate(item.created_at || item.date);
             const fileSize = item.file_size ? `${item.file_size} KB` : null;
-            const chapter = item.chapter || (item.title?.includes('|') ? item.title.split('|')[1]?.trim() : null);
+            const chapter =
+              item.chapter || (item.title?.includes('|') ? item.title.split('|')[1]?.trim() : null);
 
             return (
-              <div
+              <Col
                 key={item.id}
-                className="col-md-6 col-lg-4 material-item"
+                md={6}
+                lg={4}
+                className="material-item"
                 data-title={`${item.title} ${item.description || ''}`}
               >
-                <div
-                  className="card h-100 border-0 shadow-sm rounded-3 hover-shadow transition-all"
-                  style={{ borderLeft: '4px solid #3b82f6 !important', background: '#ffffff' }}
+                <Card
+                  className="h-100 shadow-sm"
+                  style={{ borderLeft: '4px solid #0d6efd' }}
                 >
-                  <div className="card-body p-4 d-flex flex-column justify-content-between">
+                  <Card.Body className="p-4 d-flex flex-column justify-content-between">
                     <div>
                       <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-1">
-                        <span className="badge bg-primary bg-opacity-10 text-primary fw-semibold px-2.5 py-1 rounded-pill fs-12">
-                          <i className="fa-solid fa-book me-1"></i>
+                        <Badge
+                          pill
+                          bg="primary-subtle"
+                          text="primary-emphasis"
+                          className="border border-primary-subtle px-2 py-1"
+                        >
+                          <i className="ti ti-book me-1"></i>
                           {subject}
-                        </span>
-                        <span className="badge bg-info bg-opacity-10 text-info fw-semibold px-2 py-0.5 rounded fs-11">
+                        </Badge>
+                        <Badge
+                          bg="info-subtle"
+                          text="info-emphasis"
+                          className="border border-info-subtle px-2 py-1"
+                        >
                           {matType}
-                        </span>
+                        </Badge>
                       </div>
 
                       <div className="d-flex align-items-start mb-3">
-                        <div className="me-3 fs-1 text-center" style={{ minWidth: '36px' }}>
+                        <div className="me-3 fs-2 text-center flex-shrink-0" style={{ minWidth: '36px' }}>
                           {rawAttachment ? (
                             pdf ? (
-                              <i className="fa-solid fa-file-pdf text-danger"></i>
+                              <i className="ti ti-file-type-pdf text-danger"></i>
                             ) : (
-                              <i className="fa-solid fa-file-lines text-secondary"></i>
+                              <i className="ti ti-file-text text-secondary"></i>
                             )
                           ) : (
-                            <i className="fa-solid fa-file-circle-xmark text-muted opacity-50"></i>
+                            <i className="ti ti-file-off text-muted opacity-50"></i>
                           )}
                         </div>
-                        <div>
+                        <div className="overflow-hidden">
                           {chapter && (
-                            <small className="text-primary fw-semibold d-block mb-1 fs-12">
-                              <i className="fa-solid fa-bookmark me-1"></i>
+                            <small className="text-primary fw-semibold d-block mb-1">
+                              <i className="ti ti-bookmark me-1"></i>
                               {chapter}
                             </small>
                           )}
-                          <h6 className="fw-bold text-dark mb-1 fs-15 lh-base">{item.title}</h6>
+                          <h6 className="fw-bold text-dark mb-1 lh-base">{item.title}</h6>
                           {item.description && (
                             <p
-                              className="text-muted fs-13 mb-0 text-truncate-2"
+                              className="text-muted small mb-0"
                               style={{
                                 display: '-webkit-box',
                                 WebkitLineClamp: 2,
@@ -378,19 +411,19 @@ const ParentStudyMaterial = () => {
 
                     <div>
                       <hr className="my-3 text-muted opacity-25" />
-                      <div className="d-flex align-items-center justify-content-between">
-                        <div className="fs-12 text-muted">
+                      <div className="d-flex align-items-center justify-content-between gap-2">
+                        <small className="text-muted">
                           <div>
-                            <i className="fa-regular fa-calendar me-1"></i>
+                            <i className="ti ti-calendar me-1"></i>
                             {dateStr}
                           </div>
                           {fileSize && rawAttachment && (
-                            <div className="mt-0.5">
-                              <i className="fa-solid fa-hard-drive me-1"></i>
+                            <div className="mt-1">
+                              <i className="ti ti-database me-1"></i>
                               {fileSize}
                             </div>
                           )}
-                        </div>
+                        </small>
 
                         {fileUrl ? (
                           <a
@@ -398,23 +431,23 @@ const ParentStudyMaterial = () => {
                             target="_blank"
                             rel="noreferrer"
                             download={item.attachment_original_name || true}
-                            className="btn btn-primary px-3 shadow-sm rounded-pill fw-semibold d-inline-flex align-items-center"
+                            className="btn btn-primary btn-sm px-3 rounded-pill fw-semibold d-inline-flex align-items-center"
                           >
-                            <i className="fa-solid fa-download me-1.5"></i> Download
+                            <i className="ti ti-download me-1"></i> Download
                           </a>
                         ) : (
-                          <span className="badge bg-light text-muted border px-2.5 py-1.5 rounded-pill fs-12 fw-normal">
-                            <i className="fa-solid fa-ban me-1 opacity-50"></i> No Attachment
-                          </span>
+                          <Badge pill bg="light" text="muted" className="border px-2 py-1 fw-normal">
+                            <i className="ti ti-ban me-1 opacity-50"></i> No Attachment
+                          </Badge>
                         )}
                       </div>
                     </div>
-                  </div>
-                </div>
-              </div>
+                  </Card.Body>
+                </Card>
+              </Col>
             );
           })}
-        </div>
+        </Row>
       )}
     </div>
   );

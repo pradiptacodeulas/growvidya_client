@@ -3,6 +3,19 @@ import { confirmAction } from '../../../utils/confirmModal';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import {
+  Alert,
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Row,
+  Spinner,
+  Table,
+} from 'react-bootstrap';
 import { openSalarySlipPdfInTab } from '../../../pdf/libraryAndPayrollPdf';
 import {
   fetchSalariesApi,
@@ -21,6 +34,7 @@ import { numberToWords } from '../../../utils/numberToWords';
 import { resolveImageUrl } from '../../../utils/url.util';
 import { encodeParam } from '../../../utils/idHelper';
 import TableActionMenu from '../../../components/common/TableActionMenu';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import NoData from '../../../components/common/NoData';
 
 const SalaryManagement = () => {
@@ -717,188 +731,202 @@ const SalaryManagement = () => {
   };
 
   return (
-    <div className="content" style={{ height: 'auto', minHeight: 'auto', maxHeight: 'none', overflowY: 'visible' }}>
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">{isTeacher ? 'My Salary' : 'Bulk Salary Payment'}</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to={`${basePath}/dashboard`}>Dashboard</Link>
-              </li>
-              {!isTeacher && <li className="breadcrumb-item">Payroll</li>}
-              <li className="breadcrumb-item active" aria-current="page">
-                {isTeacher ? 'My Salary' : 'Bulk Salary Payment'}
-              </li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap">
-          <div className="pe-1 mb-2">
-            <button
-              type="button"
-              onClick={() => {
-                loadData();
-                if (!isTeacher) loadBulkCandidates();
-              }}
-              className="btn btn-outline-light bg-white btn-icon me-1"
-              title="Refresh"
-            >
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">{isTeacher ? 'My Salary' : 'Bulk Salary Payment'}</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: `${basePath}/dashboard` }}>
+              Dashboard
+            </Breadcrumb.Item>
+            {!isTeacher && <Breadcrumb.Item linkAs="span">Payroll</Breadcrumb.Item>}
+            <Breadcrumb.Item active>
+              {isTeacher ? 'My Salary' : 'Bulk Salary Payment'}
+            </Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline-primary"
+            onClick={() => {
+              loadData();
+              if (!isTeacher) loadBulkCandidates();
+            }}
+            disabled={loading || loadingCandidates}
+            title="Refresh"
+          >
+            {loading || loadingCandidates ? (
+              <Spinner animation="border" size="sm" />
+            ) : (
               <i className="ti ti-refresh"></i>
-            </button>
-          </div>
-          <div className="me-2 mb-2">
-            <TableActionMenu
-              trigger={
-                <span className="btn btn-light fw-medium d-inline-flex align-items-center">
-                  <i className="ti ti-file-export me-2"></i>Export
-                </span>
-              }
-              items={[
-                {
-                  label: 'Export as Excel',
-                  icon: 'ti ti-file-type-xls text-success',
-                  onClick: handleExportExcel,
-                },
-              ]}
-            />
-          </div>
-        </div>
-      </div>
+            )}
+          </Button>
+          <TableActionMenu
+            trigger={
+              <Button
+                type="button"
+                variant="outline-secondary"
+                className="d-inline-flex align-items-center"
+              >
+                <i className="ti ti-file-export me-2"></i>Export
+              </Button>
+            }
+            items={[
+              {
+                label: 'Export as Excel',
+                icon: 'ti ti-file-type-xls text-success',
+                onClick: handleExportExcel,
+              },
+            ]}
+          />
+        </Col>
+      </Row>
       {/* /Page Header */}
 
       {/* Payment Status Summary Cards (Admin Only) */}
       {!isTeacher && (
-        <div className="row g-3 mb-3">
-          <div className="col-xl-3 col-sm-6">
-            <div className="card mb-0 border-0 shadow-sm">
-              <div className="card-body d-flex align-items-center justify-content-between py-3">
+        <Row className="g-3 mb-3">
+          <Col xl={3} sm={6}>
+            <Card className="mb-0 shadow-sm h-100">
+              <Card.Body className="d-flex align-items-center justify-content-between py-3">
                 <div>
-                  <p className="text-muted mb-1 fs-12 fw-medium">Successful Payments (Paid)</p>
+                  <p className="text-muted mb-1 small fw-medium">Successful Payments (Paid)</p>
                   <h4 className="mb-0 fw-bold text-success">{salaryStats.paidCount}</h4>
                   <small className="text-muted">
                     Total: ₹{salaryStats.paidAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </small>
                 </div>
-                <span className="avatar avatar-lg bg-success-subtle text-success rounded-circle d-inline-flex align-items-center justify-content-center">
-                  <i className="ti ti-circle-check fs-24"></i>
+                <span
+                  className="bg-success-subtle text-success rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                  style={{ width: '48px', height: '48px' }}
+                >
+                  <i className="ti ti-circle-check fs-4"></i>
                 </span>
-              </div>
-            </div>
-          </div>
-          <div className="col-xl-3 col-sm-6">
-            <div className="card mb-0 border-0 shadow-sm">
-              <div className="card-body d-flex align-items-center justify-content-between py-3">
+              </Card.Body>
+            </Card>
+          </Col>
+          <Col xl={3} sm={6}>
+            <Card className="mb-0 shadow-sm h-100">
+              <Card.Body className="d-flex align-items-center justify-content-between py-3">
                 <div>
-                  <p className="text-muted mb-1 fs-12 fw-medium">Pending Payments</p>
+                  <p className="text-muted mb-1 small fw-medium">Pending Payments</p>
                   <h4 className="mb-0 fw-bold text-warning">{salaryStats.pendingCount}</h4>
                   <small className="text-muted">
                     Total: ₹{salaryStats.pendingAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </small>
                 </div>
-                <span className="avatar avatar-lg bg-warning-subtle text-warning rounded-circle d-inline-flex align-items-center justify-content-center">
-                  <i className="ti ti-clock-hour-4 fs-24"></i>
+                <span
+                  className="bg-warning-subtle text-warning rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                  style={{ width: '48px', height: '48px' }}
+                >
+                  <i className="ti ti-clock-hour-4 fs-4"></i>
                 </span>
-              </div>
-            </div>
-          </div>
-          <div className="col-xl-3 col-sm-6">
-            <div className="card mb-0 border-0 shadow-sm">
-              <div className="card-body d-flex align-items-center justify-content-between py-3">
+              </Card.Body>
+            </Card>
+          </Col>
+          <Col xl={3} sm={6}>
+            <Card className="mb-0 shadow-sm h-100">
+              <Card.Body className="d-flex align-items-center justify-content-between py-3">
                 <div>
-                  <p className="text-muted mb-1 fs-12 fw-medium">Failed Payments</p>
-                  <div className="d-flex align-items-center gap-2">
+                  <p className="text-muted mb-1 small fw-medium">Failed Payments</p>
+                  <div className="d-flex align-items-center gap-2 flex-wrap">
                     <h4 className="mb-0 fw-bold text-danger">{salaryStats.failedCount}</h4>
                     {salaryStats.failedCount > 0 && (
-                      <button
+                      <Button
                         type="button"
+                        size="sm"
+                        variant="danger"
                         disabled={retrying}
                         onClick={() => handleRetrySalaries(salaryStats.failedIds)}
-                        className="btn btn-xs btn-danger py-0.5 px-2 fs-11"
                         title="Retry all failed payments without paying already-paid employees"
                       >
                         <i className="ti ti-reload me-1"></i>
                         {retrying ? 'Retrying...' : 'Retry Failed'}
-                      </button>
+                      </Button>
                     )}
                   </div>
                   <small className="text-muted">
                     Total: ₹{salaryStats.failedAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </small>
                 </div>
-                <span className="avatar avatar-lg bg-danger-subtle text-danger rounded-circle d-inline-flex align-items-center justify-content-center">
-                  <i className="ti ti-alert-octagon fs-24"></i>
+                <span
+                  className="bg-danger-subtle text-danger rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                  style={{ width: '48px', height: '48px' }}
+                >
+                  <i className="ti ti-alert-octagon fs-4"></i>
                 </span>
-              </div>
-            </div>
-          </div>
-          <div className="col-xl-3 col-sm-6">
-            <div className="card mb-0 border-0 shadow-sm">
-              <div className="card-body d-flex align-items-center justify-content-between py-3">
+              </Card.Body>
+            </Card>
+          </Col>
+          <Col xl={3} sm={6}>
+            <Card className="mb-0 shadow-sm h-100">
+              <Card.Body className="d-flex align-items-center justify-content-between py-3">
                 <div>
-                  <p className="text-muted mb-1 fs-12 fw-medium">Total Salary Records</p>
+                  <p className="text-muted mb-1 small fw-medium">Total Salary Records</p>
                   <h4 className="mb-0 fw-bold text-primary">{salaryStats.totalCount}</h4>
                   <small className="text-muted">All tracked history</small>
                 </div>
-                <span className="avatar avatar-lg bg-primary-subtle text-primary rounded-circle d-inline-flex align-items-center justify-content-center">
-                  <i className="ti ti-receipt-rupee fs-24"></i>
+                <span
+                  className="bg-primary-subtle text-primary rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                  style={{ width: '48px', height: '48px' }}
+                >
+                  <i className="ti ti-receipt-rupee fs-4"></i>
                 </span>
-              </div>
-            </div>
-          </div>
-        </div>
+              </Card.Body>
+            </Card>
+          </Col>
+        </Row>
       )}
 
       {/* ===================================================================== */}
       {/* BULK SALARY PAYMENT WORKSPACE (Admin Only - Always Visible)           */}
       {/* ===================================================================== */}
       {!isTeacher && (
-        <div className="card border-primary mb-4 shadow-sm">
-          <div className="card-header bg-primary-subtle d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <div>
-              <h4 className="mb-0 text-dark d-flex align-items-center">
-                <i className="ti ti-users-group text-primary me-2 fs-20"></i>
-                Bulk Salary Payment & Leave Deduction Calculator
-              </h4>
-            </div>
-            <div className="d-flex align-items-center gap-2">
-              <span
-                className={`badge ${
-                  bulkStep === 'select' ? 'bg-primary text-white' : 'bg-light text-dark border'
-                } px-2.5 py-1.5`}
+        <Card border="primary" className="mb-4 shadow-sm">
+          <Card.Header className="bg-primary-subtle d-flex align-items-center justify-content-between flex-wrap gap-2 py-3">
+            <Card.Title as="h5" className="mb-0 fw-bold text-dark d-flex align-items-center">
+              <i className="ti ti-users-group text-primary me-2 fs-5"></i>
+              Bulk Salary Payment &amp; Leave Deduction Calculator
+            </Card.Title>
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              <Badge
+                bg={bulkStep === 'select' ? 'primary' : 'light'}
+                text={bulkStep === 'select' ? undefined : 'dark'}
+                className={bulkStep === 'select' ? 'px-2 py-1' : 'border px-2 py-1'}
               >
-                1. Select & Calculate
-              </span>
+                1. Select &amp; Calculate
+              </Badge>
               <i className="ti ti-chevron-right text-muted"></i>
-              <span
-                className={`badge ${
-                  bulkStep === 'review' ? 'bg-primary text-white' : 'bg-light text-dark border'
-                } px-2.5 py-1.5`}
+              <Badge
+                bg={bulkStep === 'review' ? 'primary' : 'light'}
+                text={bulkStep === 'review' ? undefined : 'dark'}
+                className={bulkStep === 'review' ? 'px-2 py-1' : 'border px-2 py-1'}
               >
-                2. Review & Confirm
-              </span>
+                2. Review &amp; Confirm
+              </Badge>
               <i className="ti ti-chevron-right text-muted"></i>
-              <span
-                className={`badge ${
-                  bulkStep === 'result' ? 'bg-success text-white' : 'bg-light text-dark border'
-                } px-2.5 py-1.5`}
+              <Badge
+                bg={bulkStep === 'result' ? 'success' : 'light'}
+                text={bulkStep === 'result' ? undefined : 'dark'}
+                className={bulkStep === 'result' ? 'px-2 py-1' : 'border px-2 py-1'}
               >
                 3. Payment Status
-              </span>
+              </Badge>
             </div>
-          </div>
+          </Card.Header>
 
-          <div className="card-body">
+          <Card.Body>
             {/* STEP 1: SELECT EMPLOYEES & CALCULATE LEAVE DEDUCTIONS */}
             {bulkStep === 'select' && (
               <>
-                <div className="row g-3 mb-3 align-items-end bg-light p-3 rounded-2 border">
-                  <div className="col-md-2">
-                    <label className="form-label fw-semibold small mb-1">Salary Month</label>
-                    <input
+                <Row className="g-3 mb-3 align-items-end bg-light p-3 rounded-2 border mx-0">
+                  <Col md={2}>
+                    <Form.Label className="fw-semibold small mb-1">Salary Month</Form.Label>
+                    <Form.Control
                       type="month"
-                      className="form-control form-control-sm"
+                      size="sm"
                       value={bulkMonth}
                       onChange={(e) => {
                         const m = e.target.value;
@@ -912,19 +940,19 @@ const SalaryManagement = () => {
                         }
                       }}
                     />
-                  </div>
-                  <div className="col-md-2">
-                    <label className="form-label fw-semibold small mb-1 d-flex align-items-center justify-content-between">
+                  </Col>
+                  <Col md={2}>
+                    <Form.Label className="fw-semibold small mb-1 d-flex align-items-center justify-content-between">
                       <span>Payment Date</span>
                       {salaryDateSetting?.salary_day && (
-                        <span className="badge bg-info-subtle text-info border border-info-subtle" style={{ fontSize: '10px' }}>
+                        <Badge bg="info-subtle" text="info" className="border border-info-subtle">
                           Day {salaryDateSetting.salary_day}
-                        </span>
+                        </Badge>
                       )}
-                    </label>
-                    <input
+                    </Form.Label>
+                    <Form.Control
                       type="date"
-                      className="form-control form-control-sm"
+                      size="sm"
                       value={bulkPaymentDate}
                       onChange={(e) => {
                         const dt = e.target.value;
@@ -934,11 +962,11 @@ const SalaryManagement = () => {
                         }
                       }}
                     />
-                  </div>
-                  <div className="col-md-2">
-                    <label className="form-label fw-semibold small mb-1">Beneficiary Type</label>
-                    <select
-                      className="form-select form-select-sm"
+                  </Col>
+                  <Col md={2}>
+                    <Form.Label className="fw-semibold small mb-1">Beneficiary Type</Form.Label>
+                    <Form.Select
+                      size="sm"
                       value={bulkUserType}
                       onChange={(e) => setBulkUserType(e.target.value)}
                     >
@@ -946,18 +974,18 @@ const SalaryManagement = () => {
                       <option value="1">1 - Staff (user_master)</option>
                       <option value="2">2 - Teacher (teacher_master)</option>
                       <option value="3">3 - Driver (operator_master)</option>
-                    </select>
-                  </div>
-                  <div className="col-md-2">
-                    <label className="form-label fw-semibold small mb-1">Eligibility Filter</label>
-                    <select
-                      className="form-select form-select-sm"
+                    </Form.Select>
+                  </Col>
+                  <Col md={2}>
+                    <Form.Label className="fw-semibold small mb-1">Eligibility Filter</Form.Label>
+                    <Form.Select
+                      size="sm"
                       value={bulkEligibilityFilter}
                       onChange={(e) => setBulkEligibilityFilter(e.target.value)}
                     >
                       <option value="all">All Beneficiaries ({candidates.length})</option>
                       <option value="eligible">
-                        Eligible & Unpaid ({candidates.filter((c) => c.is_beneficiary_verified && !c.is_already_paid).length})
+                        Eligible &amp; Unpaid ({candidates.filter((c) => c.is_beneficiary_verified && !c.is_already_paid).length})
                       </option>
                       <option value="ineligible">
                         Missing Bank ({candidates.filter((c) => !c.is_beneficiary_verified).length})
@@ -965,39 +993,39 @@ const SalaryManagement = () => {
                       <option value="paid">
                         Already Paid ({candidates.filter((c) => c.is_already_paid).length})
                       </option>
-                    </select>
-                  </div>
-                  <div className="col-md-2">
-                    <label className="form-label fw-semibold small mb-1">Payment Status</label>
-                    <select
-                      className="form-select form-select-sm"
+                    </Form.Select>
+                  </Col>
+                  <Col md={2}>
+                    <Form.Label className="fw-semibold small mb-1">Payment Status</Form.Label>
+                    <Form.Select
+                      size="sm"
                       value={bulkPaymentStatus}
                       onChange={(e) => setBulkPaymentStatus(Number(e.target.value))}
                     >
                       <option value={1}>Paid (Successful)</option>
                       <option value={2}>Pending</option>
-                    </select>
-                  </div>
-                  <div className="col-md-2">
-                    <label className="form-label fw-semibold small mb-1">Search Beneficiary</label>
-                    <input
+                    </Form.Select>
+                  </Col>
+                  <Col md={2}>
+                    <Form.Label className="fw-semibold small mb-1">Search Beneficiary</Form.Label>
+                    <Form.Control
                       type="search"
-                      className="form-control form-control-sm"
+                      size="sm"
                       placeholder="Name, ID, Bank..."
                       value={bulkSearch}
                       onChange={(e) => setBulkSearch(e.target.value)}
                     />
-                  </div>
-                </div>
+                  </Col>
+                </Row>
 
                 {/* Quick Selection Toolbar */}
                 <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                  <div className="d-flex align-items-center gap-2">
-                    <button
+                  <div className="d-flex align-items-center gap-2 flex-wrap">
+                    <Button
                       type="button"
-                      className={`btn btn-sm ${
-                        isAllEligibleSelected ? 'btn-outline-secondary' : 'btn-outline-primary'
-                      } d-inline-flex align-items-center`}
+                      size="sm"
+                      variant={isAllEligibleSelected ? 'outline-secondary' : 'outline-primary'}
+                      className="d-inline-flex align-items-center"
                       disabled={selectableFilteredCandidates.length === 0}
                       onClick={handleToggleSelectAllCandidates}
                     >
@@ -1009,11 +1037,15 @@ const SalaryManagement = () => {
                       {isAllEligibleSelected
                         ? `Deselect All Eligible (${selectableFilteredCandidates.length})`
                         : `Select All Eligible (${selectableFilteredCandidates.length})`}
-                    </button>
+                    </Button>
                     {selectedCandidateKeys.length > 0 && (
-                      <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                      <Badge
+                        bg="primary-subtle"
+                        text="primary"
+                        className="border border-primary-subtle px-2 py-1"
+                      >
                         {selectedCandidateKeys.length} employee(s) selected
-                      </span>
+                      </Badge>
                     )}
                   </div>
                   <div className="small text-muted">
@@ -1024,28 +1056,36 @@ const SalaryManagement = () => {
                   </div>
                 </div>
 
-                <div className="table-responsive border rounded-2">
-                  <table className="table table-hover align-middle mb-0">
+                <div className="border rounded-2">
+                  <Table striped bordered hover responsive className="align-middle mb-0">
                     <thead className="table-light">
                       <tr>
                         <th style={{ width: '48px' }} className="text-center">
-                          <input
+                          <Form.Check
                             type="checkbox"
-                            className="form-check-input"
-                            style={{ cursor: selectableFilteredCandidates.length > 0 ? 'pointer' : 'not-allowed' }}
+                            className="mb-0 d-inline-block"
+                            style={{
+                              cursor:
+                                selectableFilteredCandidates.length > 0 ? 'pointer' : 'not-allowed',
+                            }}
                             checked={isAllEligibleSelected}
                             disabled={selectableFilteredCandidates.length === 0}
                             onClick={(e) => e.stopPropagation()}
                             onChange={handleToggleSelectAllCandidates}
                             title="Select all eligible employees with bank/beneficiary details"
+                            aria-label="Select all eligible employees"
                           />
                         </th>
                         <th>Employee</th>
                         <th>Beneficiary / Bank Details</th>
                         <th>Leave Records ({bulkMonth})</th>
-                        <th style={{ width: '145px' }} className="text-end">Base Salary (₹)</th>
+                        <th style={{ width: '145px' }} className="text-end">
+                          Base Salary (₹)
+                        </th>
                         <th className="text-end">Leave Deduction</th>
-                        <th style={{ width: '130px' }} className="text-end">Other Deduction</th>
+                        <th style={{ width: '130px' }} className="text-end">
+                          Other Deduction
+                        </th>
                         <th className="text-end">Final Payable</th>
                         <th className="text-center">Month Status</th>
                       </tr>
@@ -1053,14 +1093,16 @@ const SalaryManagement = () => {
                     <tbody>
                       {loadingCandidates ? (
                         <tr>
-                          <td colSpan="9" className="text-center py-4">
-                            <div className="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                            <span className="text-muted">Checking employee beneficiary/bank records and leave deductions...</span>
+                          <td colSpan={9} className="text-center py-4">
+                            <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                            <span className="text-muted">
+                              Checking employee beneficiary/bank records and leave deductions...
+                            </span>
                           </td>
                         </tr>
                       ) : filteredCandidates.length === 0 ? (
                         <tr>
-                          <td colSpan="9" className="text-center py-4 text-muted">
+                          <td colSpan={9} className="text-center py-4 text-muted">
                             No employees found matching the selected criteria.
                           </td>
                         </tr>
@@ -1082,14 +1124,14 @@ const SalaryManagement = () => {
                                 isSelected
                                   ? 'table-primary'
                                   : !c.is_beneficiary_verified
-                                  ? 'bg-light opacity-75'
+                                  ? 'opacity-75'
                                   : ''
                               }
                             >
                               <td className="text-center" onClick={(e) => e.stopPropagation()}>
-                                <input
+                                <Form.Check
                                   type="checkbox"
-                                  className="form-check-input"
+                                  className="mb-0 d-inline-block"
                                   style={{ cursor: isSelectable ? 'pointer' : 'not-allowed' }}
                                   checked={isSelected}
                                   disabled={!isSelectable}
@@ -1101,31 +1143,44 @@ const SalaryManagement = () => {
                                       ? `Ineligible: ${(c.beneficiary_issues || []).join(', ')}`
                                       : 'Select employee for bulk salary payment'
                                   }
+                                  aria-label={`Select ${c.name || 'employee'}`}
                                 />
                               </td>
                               <td>
                                 <div className="fw-semibold text-dark">{c.name || '—'}</div>
-                                <div className="d-flex align-items-center gap-1 mt-0.5">
-                                  <span
-                                    className={`badge ${
+                                <div className="d-flex align-items-center gap-1 mt-1">
+                                  <Badge
+                                    bg={
                                       c.type_name === 'Teacher'
-                                        ? 'bg-info-transparent text-info'
+                                        ? 'info-subtle'
                                         : c.type_name === 'Driver'
-                                        ? 'bg-warning-transparent text-warning'
-                                        : 'bg-primary-transparent text-primary'
-                                    } fs-10 px-1.5 py-0.5`}
+                                        ? 'warning-subtle'
+                                        : 'primary-subtle'
+                                    }
+                                    text={
+                                      c.type_name === 'Teacher'
+                                        ? 'info'
+                                        : c.type_name === 'Driver'
+                                        ? 'warning'
+                                        : 'primary'
+                                    }
+                                    className="fw-medium"
                                   >
                                     {c.type_name}
-                                  </span>
+                                  </Badge>
                                 </div>
                               </td>
                               <td onClick={(e) => e.stopPropagation()}>
                                 {c.is_beneficiary_verified ? (
                                   <div>
-                                    <span className="badge bg-success-subtle text-success border border-success-subtle mb-1">
+                                    <Badge
+                                      bg="success-subtle"
+                                      text="success"
+                                      className="border border-success-subtle mb-1"
+                                    >
                                       <i className="ti ti-shield-check me-1"></i>
                                       {c.beneficiary_id ? 'Verified Beneficiary' : 'Bank Account Added'}
-                                    </span>
+                                    </Badge>
                                     <div className="small text-muted">
                                       <strong>{c.bank_name}</strong> • A/C: <code>{c.account_no}</code>
                                       {c.ifsc_code ? (
@@ -1138,9 +1193,13 @@ const SalaryManagement = () => {
                                   </div>
                                 ) : (
                                   <div>
-                                    <span className="badge bg-danger-subtle text-danger border border-danger-subtle mb-1">
+                                    <Badge
+                                      bg="danger-subtle"
+                                      text="danger"
+                                      className="border border-danger-subtle mb-1"
+                                    >
                                       <i className="ti ti-alert-circle me-1"></i>Not Eligible
-                                    </span>
+                                    </Badge>
                                     <div className="small text-danger">
                                       {(c.beneficiary_issues || []).join(' • ')}
                                     </div>
@@ -1150,7 +1209,7 @@ const SalaryManagement = () => {
                                           ? `/admin/payroll/beneficiaries/edit/${encodeParam(c.beneficiary_id)}`
                                           : '/admin/payroll/beneficiaries/add'
                                       }
-                                      className="btn btn-link btn-sm p-0 fs-11 text-primary text-decoration-none"
+                                      className="small text-primary text-decoration-none d-inline-flex align-items-center mt-1"
                                     >
                                       <i className="ti ti-external-link me-1"></i>
                                       {c.beneficiary_id ? 'Update Beneficiary' : 'Add Beneficiary'}
@@ -1181,7 +1240,7 @@ const SalaryManagement = () => {
                                           ? (nums.baseSalary / 30) * Number(lb.unpaid_days)
                                           : Number(lb.deduction_amount || 0);
                                       return (
-                                        <div key={lIdx} className="fs-11 text-muted">
+                                        <div key={lIdx} className="small text-muted">
                                           • {lb.leave_name}: {lb.total_days}d{' '}
                                           {lb.unpaid_days > 0 ? (
                                             <span className="text-danger">
@@ -1195,16 +1254,17 @@ const SalaryManagement = () => {
                                     })}
                                   </div>
                                 ) : (
-                                  <small className="text-muted fs-11">No approved leaves in {bulkMonth}</small>
+                                  <small className="text-muted">No approved leaves in {bulkMonth}</small>
                                 )}
                               </td>
                               <td className="text-end" onClick={(e) => e.stopPropagation()}>
-                                <input
+                                <Form.Control
                                   type="number"
                                   min="0"
                                   step="0.01"
+                                  size="sm"
                                   disabled={!isSelectable}
-                                  className="form-control form-control-sm text-end fw-semibold"
+                                  className="text-end fw-semibold"
                                   placeholder="0.00"
                                   value={nums.rawBaseInput}
                                   onWheel={(e) => e.currentTarget.blur()}
@@ -1217,12 +1277,13 @@ const SalaryManagement = () => {
                                 {nums.leaveDeduction > 0 ? `-₹${nums.leaveDeduction.toFixed(2)}` : '₹0.00'}
                               </td>
                               <td className="text-end" onClick={(e) => e.stopPropagation()}>
-                                <input
+                                <Form.Control
                                   type="number"
                                   min="0"
                                   step="0.01"
+                                  size="sm"
                                   disabled={!isSelectable}
-                                  className="form-control form-control-sm text-end"
+                                  className="text-end"
                                   placeholder="0.00"
                                   value={nums.rawAdditionalInput}
                                   onWheel={(e) => e.currentTarget.blur()}
@@ -1236,25 +1297,45 @@ const SalaryManagement = () => {
                               </td>
                               <td className="text-center">
                                 {c.is_already_paid ? (
-                                  <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                                  <Badge
+                                    bg="success-subtle"
+                                    text="success"
+                                    className="border border-success-subtle px-2 py-1"
+                                  >
                                     <i className="ti ti-check me-1"></i>Paid
-                                  </span>
+                                  </Badge>
                                 ) : c.existing_payment_status === 3 ? (
-                                  <span className="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">
+                                  <Badge
+                                    bg="danger-subtle"
+                                    text="danger"
+                                    className="border border-danger-subtle px-2 py-1"
+                                  >
                                     <i className="ti ti-alert-triangle me-1"></i>Failed (Retryable)
-                                  </span>
+                                  </Badge>
                                 ) : c.existing_payment_status === 2 ? (
-                                  <span className="badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-1">
+                                  <Badge
+                                    bg="warning-subtle"
+                                    text="warning"
+                                    className="border border-warning-subtle px-2 py-1"
+                                  >
                                     Pending
-                                  </span>
+                                  </Badge>
                                 ) : c.is_beneficiary_verified ? (
-                                  <span className="badge bg-info-subtle text-info border border-info-subtle px-2 py-1">
+                                  <Badge
+                                    bg="info-subtle"
+                                    text="info"
+                                    className="border border-info-subtle px-2 py-1"
+                                  >
                                     Eligible
-                                  </span>
+                                  </Badge>
                                 ) : (
-                                  <span className="badge bg-secondary-subtle text-secondary px-2 py-1">
+                                  <Badge
+                                    bg="secondary-subtle"
+                                    text="secondary"
+                                    className="px-2 py-1"
+                                  >
                                     Ineligible
-                                  </span>
+                                  </Badge>
                                 )}
                               </td>
                             </tr>
@@ -1262,7 +1343,7 @@ const SalaryManagement = () => {
                         })
                       )}
                     </tbody>
-                  </table>
+                  </Table>
                 </div>
 
                 {/* Step 1 Footer Bar */}
@@ -1270,7 +1351,7 @@ const SalaryManagement = () => {
                   <div className="d-flex flex-wrap align-items-center gap-4">
                     <div>
                       <span className="text-muted small">Selected Employees:</span>{' '}
-                      <strong className="text-dark fs-15">{bulkTotals.count}</strong>
+                      <strong className="text-dark fs-6">{bulkTotals.count}</strong>
                     </div>
                     <div>
                       <span className="text-muted small">Total Base Salary:</span>{' '}
@@ -1288,28 +1369,29 @@ const SalaryManagement = () => {
                     )}
                     <div>
                       <span className="text-muted small">Total Final Payable:</span>{' '}
-                      <strong className="text-success fs-16">₹{bulkTotals.totalNet.toFixed(2)}</strong>
+                      <strong className="text-success fs-6">₹{bulkTotals.totalNet.toFixed(2)}</strong>
                     </div>
                   </div>
                   <div className="d-flex align-items-center gap-2">
                     {selectedCandidateKeys.length > 0 && (
-                      <button
+                      <Button
                         type="button"
-                        className="btn btn-light"
+                        variant="outline-secondary"
                         onClick={() => setSelectedCandidateKeys([])}
                       >
                         Clear Selection
-                      </button>
+                      </Button>
                     )}
-                    <button
+                    <Button
                       type="button"
-                      className="btn btn-primary d-flex align-items-center"
+                      variant="primary"
+                      className="d-inline-flex align-items-center"
                       disabled={bulkTotals.count === 0}
                       onClick={handleProceedToReview}
                     >
-                      Review & Process Bulk Salary ({bulkTotals.count})
+                      Review &amp; Process Bulk Salary ({bulkTotals.count})
                       <i className="ti ti-arrow-right ms-2"></i>
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </>
@@ -1318,26 +1400,33 @@ const SalaryManagement = () => {
             {/* STEP 2: PRE-PAYMENT SALARY CALCULATION & REVIEW */}
             {bulkStep === 'review' && (
               <>
-                <div className="alert alert-info d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                <Alert
+                  variant="info"
+                  className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3"
+                >
                   <div>
-                    <i className="ti ti-info-circle me-2 fs-18"></i>
-                    <strong>Salary Calculation & Review:</strong> Please review each selected employee&apos;s base salary, unpaid leave deductions, bank/beneficiary account, and final payable amount before confirming the bulk payment.
+                    <i className="ti ti-info-circle me-2 fs-5"></i>
+                    <strong>Salary Calculation &amp; Review:</strong> Please review each selected
+                    employee&apos;s base salary, unpaid leave deductions, bank/beneficiary account,
+                    and final payable amount before confirming the bulk payment.
                   </div>
                   <div className="d-flex align-items-center gap-2">
-                    <label className="small fw-semibold mb-0">Batch Ref Prefix (Optional):</label>
-                    <input
+                    <Form.Label className="small fw-semibold mb-0">
+                      Batch Ref Prefix (Optional):
+                    </Form.Label>
+                    <Form.Control
                       type="text"
-                      className="form-control form-control-sm"
+                      size="sm"
                       style={{ width: '170px' }}
                       placeholder={`SAL-${bulkPaymentDate.replace(/-/g, '')}`}
                       value={bulkTxPrefix}
                       onChange={(e) => setBulkTxPrefix(e.target.value)}
                     />
                   </div>
-                </div>
+                </Alert>
 
-                <div className="table-responsive border rounded-2 mb-3">
-                  <table className="table table-bordered align-middle mb-0">
+                <div className="border rounded-2 mb-3">
+                  <Table striped bordered hover responsive className="align-middle mb-0">
                     <thead className="table-light">
                       <tr>
                         <th>#</th>
@@ -1361,15 +1450,13 @@ const SalaryManagement = () => {
                             <td>{idx + 1}</td>
                             <td>
                               <div className="fw-semibold text-dark">{c.name}</div>
-                              <small className="text-muted">
-                                {c.type_name}
-                              </small>
+                              <small className="text-muted">{c.type_name}</small>
                             </td>
                             <td>
                               <div className="small">
                                 <strong>{c.bank_name}</strong> ({c.branch_name || 'Main'})
                               </div>
-                              <div className="fs-11 text-muted">
+                              <div className="small text-muted">
                                 A/C: <code>{c.account_no}</code>
                                 {c.ifsc_code ? (
                                   <>
@@ -1381,9 +1468,9 @@ const SalaryManagement = () => {
                             </td>
                             <td className="text-center">
                               {Number(c.unpaid_leave_days || 0) > 0 ? (
-                                <span className="badge bg-danger-subtle text-danger">
+                                <Badge bg="danger-subtle" text="danger">
                                   {c.unpaid_leave_days} day(s)
-                                </span>
+                                </Badge>
                               ) : (
                                 <span className="text-muted">0 days</span>
                               )}
@@ -1394,13 +1481,13 @@ const SalaryManagement = () => {
                             <td className="text-end text-danger fw-semibold">
                               -₹{nums.totalDeductions.toFixed(2)}
                             </td>
-                            <td className="text-end fw-bold text-success fs-15">
+                            <td className="text-end fw-bold text-success fs-6">
                               ₹{nums.finalPayable.toFixed(2)}
                             </td>
                             <td>
-                              <input
+                              <Form.Control
                                 type="text"
-                                className="form-control form-control-sm"
+                                size="sm"
                                 placeholder="Auto-generated"
                                 value={nums.customTxId}
                                 onChange={(e) =>
@@ -1414,40 +1501,46 @@ const SalaryManagement = () => {
                     </tbody>
                     <tfoot className="table-light fw-bold">
                       <tr>
-                        <td colSpan="4" className="text-end">
+                        <td colSpan={4} className="text-end">
                           Total ({bulkTotals.count} Employees):
                         </td>
                         <td className="text-end">₹{bulkTotals.totalBase.toFixed(2)}</td>
                         <td className="text-end text-danger">-₹{bulkTotals.totalLeaveDed.toFixed(2)}</td>
                         <td className="text-end text-danger">-₹{bulkTotals.totalAddDed.toFixed(2)}</td>
                         <td className="text-end text-danger">-₹{bulkTotals.totalDed.toFixed(2)}</td>
-                        <td className="text-end text-success fs-16">₹{bulkTotals.totalNet.toFixed(2)}</td>
+                        <td className="text-end text-success fs-6">₹{bulkTotals.totalNet.toFixed(2)}</td>
                         <td></td>
                       </tr>
                     </tfoot>
-                  </table>
+                  </Table>
                 </div>
 
                 <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                  <button
+                  <Button
                     type="button"
-                    className="btn btn-outline-secondary d-flex align-items-center"
+                    variant="outline-secondary"
+                    className="d-inline-flex align-items-center"
                     disabled={processingBulk}
                     onClick={() => setBulkStep('select')}
                   >
                     <i className="ti ti-arrow-left me-2"></i>Back to Selection
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="btn btn-success d-flex align-items-center px-4"
+                    variant="success"
+                    className="d-inline-flex align-items-center px-4"
                     disabled={processingBulk}
                     onClick={handleConfirmBulkPayment}
                   >
-                    <i className="ti ti-cash me-2"></i>
+                    {processingBulk ? (
+                      <Spinner animation="border" size="sm" className="me-2" />
+                    ) : (
+                      <i className="ti ti-cash me-2"></i>
+                    )}
                     {processingBulk
                       ? 'Processing Bulk Salary...'
                       : `Confirm & Pay ₹${bulkTotals.totalNet.toFixed(2)} (${bulkTotals.count} Employees)`}
-                  </button>
+                  </Button>
                 </div>
               </>
             )}
@@ -1455,37 +1548,37 @@ const SalaryManagement = () => {
             {/* STEP 3: INDIVIDUAL PAYMENT STATUS TRACKING & RETRY RESULTS */}
             {bulkStep === 'result' && bulkResult && (
               <>
-                <div className="row g-3 mb-3">
-                  <div className="col-sm-3">
+                <Row className="g-3 mb-3">
+                  <Col sm={3}>
                     <div className="p-3 rounded-2 border bg-success-subtle border-success-subtle text-center">
                       <div className="text-muted small">Successful (Paid)</div>
                       <h4 className="mb-0 fw-bold text-success">{bulkResult.summary?.successful || 0}</h4>
                     </div>
-                  </div>
-                  <div className="col-sm-3">
+                  </Col>
+                  <Col sm={3}>
                     <div className="p-3 rounded-2 border bg-warning-subtle border-warning-subtle text-center">
                       <div className="text-muted small">Pending</div>
                       <h4 className="mb-0 fw-bold text-warning">{bulkResult.summary?.pending || 0}</h4>
                     </div>
-                  </div>
-                  <div className="col-sm-3">
+                  </Col>
+                  <Col sm={3}>
                     <div className="p-3 rounded-2 border bg-danger-subtle border-danger-subtle text-center">
                       <div className="text-muted small">Failed</div>
                       <h4 className="mb-0 fw-bold text-danger">{bulkResult.summary?.failed || 0}</h4>
                     </div>
-                  </div>
-                  <div className="col-sm-3">
+                  </Col>
+                  <Col sm={3}>
                     <div className="p-3 rounded-2 border bg-light text-center">
                       <div className="text-muted small">Skipped (Already Paid)</div>
                       <h4 className="mb-0 fw-bold text-secondary">
                         {bulkResult.summary?.skipped_already_paid || 0}
                       </h4>
                     </div>
-                  </div>
-                </div>
+                  </Col>
+                </Row>
 
-                <div className="table-responsive border rounded-2 mb-3">
-                  <table className="table table-sm align-middle mb-0">
+                <div className="border rounded-2 mb-3">
+                  <Table size="sm" striped bordered hover responsive className="align-middle mb-0">
                     <thead className="table-light">
                       <tr>
                         <th>Employee</th>
@@ -1517,24 +1610,30 @@ const SalaryManagement = () => {
                           </td>
                           <td className="text-center">
                             {Number(r.payment_status) === 1 ? (
-                              <span className="badge bg-success-subtle text-success">Paid</span>
+                              <Badge bg="success-subtle" text="success">
+                                Paid
+                              </Badge>
                             ) : Number(r.payment_status) === 3 ? (
-                              <span className="badge bg-danger-subtle text-danger">Failed</span>
+                              <Badge bg="danger-subtle" text="danger">
+                                Failed
+                              </Badge>
                             ) : (
-                              <span className="badge bg-warning-subtle text-warning">Pending</span>
+                              <Badge bg="warning-subtle" text="warning">
+                                Pending
+                              </Badge>
                             )}
                           </td>
                           <td className="small text-muted">{r.message}</td>
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </Table>
                 </div>
 
                 <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                  <button
+                  <Button
                     type="button"
-                    className="btn btn-primary"
+                    variant="primary"
                     onClick={() => {
                       setSelectedCandidateKeys([]);
                       setBulkResult(null);
@@ -1542,13 +1641,13 @@ const SalaryManagement = () => {
                     }}
                   >
                     Back to Bulk Salary Workspace
-                  </button>
+                  </Button>
                   <div className="d-flex align-items-center gap-2">
                     {(bulkResult.results || []).some((r) => Number(r.payment_status) === 3 && r.salary_id) && (
-                      <button
+                      <Button
                         type="button"
+                        variant="danger"
                         disabled={retrying}
-                        className="btn btn-danger"
                         onClick={() => {
                           const failedBatchIds = (bulkResult.results || [])
                             .filter((r) => Number(r.payment_status) === 3 && r.salary_id)
@@ -1558,370 +1657,301 @@ const SalaryManagement = () => {
                       >
                         <i className="ti ti-reload me-1"></i>
                         {retrying ? 'Retrying...' : 'Retry Failed Payments in Batch'}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
               </>
             )}
-          </div>
-        </div>
+          </Card.Body>
+        </Card>
       )}
 
       {/* Salary List Card */}
-      <div className="card">
-        <div className="card-header d-flex align-items-center justify-content-between flex-wrap pb-0 gap-2">
-          <h4 className="mb-3">{isTeacher ? 'My Salary Statement' : 'Salary Payment History'}</h4>
-          {!isTeacher && (
-            <div className="d-flex align-items-center flex-wrap gap-2 mb-3">
-              {selectedRetryableIds.length > 0 && (
-                <button
+      <Card className="shadow-sm">
+        <Card.Header className="bg-white py-3">
+          <Row className="align-items-center justify-content-between g-2">
+            <Col xs="auto">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                {isTeacher ? 'My Salary Statement' : 'Salary Payment History'}
+              </Card.Title>
+            </Col>
+            <Col xs={12} md="auto" className="d-flex align-items-center flex-wrap gap-2 ms-md-auto">
+              {!isTeacher && selectedRetryableIds.length > 0 && (
+                <Button
                   type="button"
+                  size="sm"
+                  variant="warning"
                   disabled={retrying}
                   onClick={() => handleRetrySalaries(selectedRetryableIds)}
-                  className="btn btn-sm btn-warning fw-semibold d-flex align-items-center"
+                  className="fw-semibold d-inline-flex align-items-center"
                 >
                   <i className="ti ti-reload me-1"></i>
-                  {retrying ? 'Retrying...' : `Retry Selected Failed/Pending (${selectedRetryableIds.length})`}
-                </button>
+                  {retrying
+                    ? 'Retrying...'
+                    : `Retry Selected Failed/Pending (${selectedRetryableIds.length})`}
+                </Button>
               )}
-              <select
-                className="form-select form-select-sm"
-                style={{ width: '140px' }}
-                value={typeFilter}
-                onChange={(e) => {
-                  setTypeFilter(e.target.value);
-                  setCurrentPage(1);
-                }}
-              >
-                <option value="">All Roles</option>
-                <option value="2">Teacher</option>
-                <option value="1">Staff</option>
-                <option value="3">Driver</option>
-              </select>
-              <select
-                className="form-select form-select-sm"
-                style={{ width: '160px' }}
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setCurrentPage(1);
-                }}
-              >
-                <option value="">All Status</option>
-                <option value="1">Paid (Successful)</option>
-                <option value="2">Pending</option>
-                <option value="3">Failed</option>
-              </select>
-            </div>
-          )}
-        </div>
-        <div className="card-body p-0 py-3">
-          <div className="custom-datatable-filter">
-            <div id="DataTables_Table_0_wrapper" className="dataTables_wrapper dt-bootstrap5 no-footer">
-              <div className="row px-3 mb-3 align-items-center">
-                <div className="col-sm-12 col-md-6 mb-2 mb-md-0">
-                  <div className="dataTables_length" id="DataTables_Table_0_length">
-                    <label className="d-inline-flex align-items-center gap-2 mb-0">
-                      Row Per Page{' '}
-                      <select
-                        name="DataTables_Table_0_length"
-                        aria-controls="DataTables_Table_0"
-                        className="form-select form-select-sm"
-                        style={{ width: '80px', display: 'inline-block' }}
-                        value={pageSize}
-                        onChange={(e) => {
-                          setPageSize(Number(e.target.value));
-                          setCurrentPage(1);
-                        }}
-                      >
-                        <option value="10">10</option>
-                        <option value="25">25</option>
-                        <option value="50">50</option>
-                        <option value="100">100</option>
-                      </select>{' '}
-                      Entries
-                    </label>
-                  </div>
-                </div>
-                <div className="col-sm-12 col-md-6 text-md-end">
-                  <div id="DataTables_Table_0_filter" className="dataTables_filter d-inline-block">
-                    <label className="d-inline-flex align-items-center gap-2 mb-0">
-                      <input
-                        type="search"
-                        className="form-control form-control-sm"
-                        placeholder="Search"
-                        aria-controls="DataTables_Table_0"
-                        value={tableSearch}
-                        onChange={(e) => {
-                          setTableSearch(e.target.value);
-                          setCurrentPage(1);
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              <div className="row dt-row">
-                <div className="col-sm-12 table-responsive">
-                  <table
-                    className="table datatable dataTable no-footer"
-                    id="DataTables_Table_0"
-                    style={{ tableLayout: 'auto' }}
+              {!isTeacher && (
+                <>
+                  <Form.Select
+                    size="sm"
+                    style={{ width: '140px' }}
+                    value={typeFilter}
+                    aria-label="Filter by role"
+                    onChange={(e) => {
+                      setTypeFilter(e.target.value);
+                      setCurrentPage(1);
+                    }}
                   >
-                    <thead className="thead-light">
-                      <tr>
-                        {!isTeacher && (
-                          <th className="text-center" style={{ width: '42px' }}>
-                            <input
-                              type="checkbox"
-                              className="form-check-input"
-                              style={{ cursor: paginatedData.length > 0 ? 'pointer' : 'not-allowed' }}
-                              checked={isAllHistoryOnPageSelected}
-                              disabled={paginatedData.length === 0}
-                              onClick={(e) => e.stopPropagation()}
-                              onChange={handleToggleSelectAllHistoryOnPage}
-                              title="Select all records on this page"
-                            />
-                          </th>
-                        )}
-                        <th className="text-center sorting sorting_asc" style={{ width: '72.359px' }}>
-                          Sl No.
-                        </th>
-                        <th className="text-center sorting" style={{ width: '198.188px' }}>
-                          Name
-                        </th>
-                        <th className="text-center sorting" style={{ width: '115.016px' }}>
-                          Amount
-                        </th>
-                        <th className="text-center sorting" style={{ width: '171.625px' }}>
-                          Total Deductions
-                        </th>
-                        <th className="text-center sorting" style={{ width: '115.016px' }}>
-                          Net Salary
-                        </th>
-                        <th className="text-center sorting" style={{ width: '145.547px' }}>
-                          Payment Date
-                        </th>
-                        <th className="text-center sorting" style={{ width: '208.266px' }}>
-                          Transaction
-                        </th>
-                        <th className="text-center sorting" style={{ width: '154.797px' }}>
-                          Status
-                        </th>
-                        <th className="text-center sorting" style={{ width: '77.188px' }}>
-                          Action
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {loading ? (
-                        <tr>
-                          <td colSpan={isTeacher ? 9 : 10} className="text-center py-4">
-                            <div
-                              className="spinner-border spinner-border-sm text-primary me-2"
-                              role="status"
-                            ></div>
-                            <span className="text-muted">Loading salary records...</span>
-                          </td>
-                        </tr>
-                      ) : paginatedData.length === 0 ? (
-                        <tr>
-                          <td colSpan={isTeacher ? 9 : 10} className="text-center py-4">
-                            <NoData title="No Salary Records Found" message="No salary records found." />
-                          </td>
-                        </tr>
-                      ) : (
-                        paginatedData.map((s, idx) => {
-                          const globalIdx = (currentPage - 1) * pageSize + idx;
-                          const isOdd = idx % 2 === 0;
-                          const isDownloadingThis = downloadingId === s.id;
-                          const statusNum = Number(s.payment_status || 1);
-                          const isPaid = statusNum === 1;
-                          const isFailed = statusNum === 3;
+                    <option value="">All Roles</option>
+                    <option value="2">Teacher</option>
+                    <option value="1">Staff</option>
+                    <option value="3">Driver</option>
+                  </Form.Select>
+                  <Form.Select
+                    size="sm"
+                    style={{ width: '160px' }}
+                    value={statusFilter}
+                    aria-label="Filter by status"
+                    onChange={(e) => {
+                      setStatusFilter(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                  >
+                    <option value="">All Status</option>
+                    <option value="1">Paid (Successful)</option>
+                    <option value="2">Pending</option>
+                    <option value="3">Failed</option>
+                  </Form.Select>
+                </>
+              )}
+              <InputGroup size="sm" style={{ width: '220px' }}>
+                <InputGroup.Text>
+                  <i className="ti ti-search"></i>
+                </InputGroup.Text>
+                <Form.Control
+                  type="search"
+                  placeholder="Search..."
+                  value={tableSearch}
+                  onChange={(e) => {
+                    setTableSearch(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+              </InputGroup>
+            </Col>
+          </Row>
+        </Card.Header>
 
-                          const actionItems = [
-                            {
-                              label: isDownloadingThis ? 'Downloading...' : 'Download PDF',
-                              icon: 'ti ti-download text-primary',
-                              onClick: () => handleDirectDownloadPDF(s),
-                            },
-                          ];
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                {!isTeacher && (
+                  <th className="text-center" style={{ width: '48px' }}>
+                    <Form.Check
+                      type="checkbox"
+                      className="mb-0 d-inline-block"
+                      style={{ cursor: paginatedData.length > 0 ? 'pointer' : 'not-allowed' }}
+                      checked={isAllHistoryOnPageSelected}
+                      disabled={paginatedData.length === 0}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={handleToggleSelectAllHistoryOnPage}
+                      title="Select all records on this page"
+                      aria-label="Select all records on this page"
+                    />
+                  </th>
+                )}
+                <th className="text-center">Sl No.</th>
+                <th className="text-center">Name</th>
+                <th className="text-center">Amount</th>
+                <th className="text-center">Total Deductions</th>
+                <th className="text-center">Net Salary</th>
+                <th className="text-center">Payment Date</th>
+                <th className="text-center">Transaction</th>
+                <th className="text-center">Status</th>
+                <th className="text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={isTeacher ? 9 : 10} className="text-center py-4">
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                    <span className="text-muted">Loading salary records...</span>
+                  </td>
+                </tr>
+              ) : paginatedData.length === 0 ? (
+                <tr>
+                  <td colSpan={isTeacher ? 9 : 10} className="text-center py-4">
+                    <NoData title="No Salary Records Found" message="No salary records found." />
+                  </td>
+                </tr>
+              ) : (
+                paginatedData.map((s, idx) => {
+                  const globalIdx = (currentPage - 1) * pageSize + idx;
+                  const isDownloadingThis = downloadingId === s.id;
+                  const statusNum = Number(s.payment_status || 1);
+                  const isPaid = statusNum === 1;
+                  const isFailed = statusNum === 3;
 
-                          if (!isTeacher && !isPaid) {
-                            actionItems.push({
-                              label: retrying ? 'Retrying...' : 'Retry Payment',
-                              icon: 'ti ti-reload text-success',
-                              onClick: () => handleRetrySalaries([s.id]),
-                            });
-                          }
+                  const actionItems = [
+                    {
+                      label: isDownloadingThis ? 'Downloading...' : 'Download PDF',
+                      icon: 'ti ti-download text-primary',
+                      onClick: () => handleDirectDownloadPDF(s),
+                    },
+                  ];
 
-                          return (
-                            <tr key={s.id || idx} className={isOdd ? 'odd' : 'even'}>
-                              {!isTeacher && (
-                                <td className="text-center" onClick={(e) => e.stopPropagation()}>
-                                  <input
-                                    type="checkbox"
-                                    className="form-check-input"
-                                    style={{ cursor: 'pointer' }}
-                                    checked={selectedHistoryIds.includes(s.id)}
-                                    onChange={() => handleToggleHistoryRow(s.id)}
-                                    title="Select salary record"
-                                  />
-                                </td>
-                              )}
-                              <td className="text-center sorting_1">{globalIdx + 1}</td>
-                              <td className="text-center">
-                                <div className="fw-semibold text-dark">{s.employee_name || '—'}</div>
-                                {s.type_name && (
-                                  <span
-                                    className={`badge ${
-                                      s.type_name === 'Teacher'
-                                        ? 'bg-info-transparent text-info border border-info-subtle'
-                                        : s.type_name === 'Driver'
-                                        ? 'bg-warning-transparent text-warning border border-warning-subtle'
-                                        : 'bg-primary-transparent text-primary border border-primary-subtle'
-                                    } px-2 py-0.5 fs-11 mt-1`}
-                                  >
-                                    {s.type_name}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="text-center">
-                                {Number(s.basic_salary || 0).toFixed(2)}
-                              </td>
-                              <td className="text-center text-danger">
-                                {Number(s.total_deductions || 0).toFixed(2)}
-                              </td>
-                              <td className="text-center fw-bold text-success">
-                                {Number(s.net_salary || 0).toFixed(2)}
-                              </td>
-                              <td className="text-center">{s.payment_date || '—'}</td>
-                              <td className="text-center">
-                                <div>{s.transaction_id || '—'}</div>
-                                {s.bank_name && (
-                                  <small className="text-muted fs-11">
-                                    {s.bank_name} {s.account_no ? `(${s.account_no})` : ''}
-                                  </small>
-                                )}
-                              </td>
-                              <td className="text-center">
-                                {isTeacher ? (
-                                  <span
-                                    className={`badge ${
-                                      isPaid
-                                        ? 'bg-success-subtle text-success border border-success-subtle'
-                                        : isFailed
-                                        ? 'bg-danger-subtle text-danger border border-danger-subtle'
-                                        : 'bg-warning-subtle text-warning border border-warning-subtle'
-                                    } px-2 py-1 fs-12`}
-                                  >
-                                    {getStatusLabel(statusNum)}
-                                  </span>
-                                ) : (
-                                  <select
-                                    className="form-select form-select-sm"
-                                    name="payment_status"
-                                    value={statusNum}
-                                    onChange={(e) => handleStatusChange(s.id, e.target.value)}
-                                    style={{
-                                      width: '108px',
-                                      display: 'inline-block',
-                                      color: isPaid ? '#0d6832' : isFailed ? '#b91c1c' : '#b45309',
-                                      backgroundColor: isPaid
-                                        ? '#e8f7ee'
-                                        : isFailed
-                                        ? '#fee2e2'
-                                        : '#fef3c7',
-                                      borderColor: isPaid
-                                        ? '#bbf7d0'
-                                        : isFailed
-                                        ? '#fecaca'
-                                        : '#fde68a',
-                                      fontWeight: '500',
-                                    }}
-                                  >
-                                    <option value="1">Paid</option>
-                                    <option value="2">Pending</option>
-                                    <option value="3">Failed</option>
-                                  </select>
-                                )}
-                              </td>
-                              <td className="text-center">
-                                <TableActionMenu items={actionItems} />
-                              </td>
-                            </tr>
-                          );
-                        })
+                  if (!isTeacher && !isPaid) {
+                    actionItems.push({
+                      label: retrying ? 'Retrying...' : 'Retry Payment',
+                      icon: 'ti ti-reload text-success',
+                      onClick: () => handleRetrySalaries([s.id]),
+                    });
+                  }
+
+                  return (
+                    <tr key={s.id || idx}>
+                      {!isTeacher && (
+                        <td className="text-center" onClick={(e) => e.stopPropagation()}>
+                          <Form.Check
+                            type="checkbox"
+                            className="mb-0 d-inline-block"
+                            style={{ cursor: 'pointer' }}
+                            checked={selectedHistoryIds.includes(s.id)}
+                            onChange={() => handleToggleHistoryRow(s.id)}
+                            title="Select salary record"
+                            aria-label={`Select salary record ${globalIdx + 1}`}
+                          />
+                        </td>
                       )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+                      <td className="text-center">{globalIdx + 1}</td>
+                      <td className="text-center">
+                        <div className="fw-semibold text-dark">{s.employee_name || '—'}</div>
+                        {s.type_name && (
+                          <Badge
+                            bg={
+                              s.type_name === 'Teacher'
+                                ? 'info-subtle'
+                                : s.type_name === 'Driver'
+                                ? 'warning-subtle'
+                                : 'primary-subtle'
+                            }
+                            text={
+                              s.type_name === 'Teacher'
+                                ? 'info'
+                                : s.type_name === 'Driver'
+                                ? 'warning'
+                                : 'primary'
+                            }
+                            className={`border ${
+                              s.type_name === 'Teacher'
+                                ? 'border-info-subtle'
+                                : s.type_name === 'Driver'
+                                ? 'border-warning-subtle'
+                                : 'border-primary-subtle'
+                            } mt-1`}
+                          >
+                            {s.type_name}
+                          </Badge>
+                        )}
+                      </td>
+                      <td className="text-center">
+                        {Number(s.basic_salary || 0).toFixed(2)}
+                      </td>
+                      <td className="text-center text-danger">
+                        {Number(s.total_deductions || 0).toFixed(2)}
+                      </td>
+                      <td className="text-center fw-bold text-success">
+                        {Number(s.net_salary || 0).toFixed(2)}
+                      </td>
+                      <td className="text-center">{s.payment_date || '—'}</td>
+                      <td className="text-center">
+                        <div>{s.transaction_id || '—'}</div>
+                        {s.bank_name && (
+                          <small className="text-muted">
+                            {s.bank_name} {s.account_no ? `(${s.account_no})` : ''}
+                          </small>
+                        )}
+                      </td>
+                      <td className="text-center">
+                        {isTeacher ? (
+                          <Badge
+                            bg={
+                              isPaid
+                                ? 'success-subtle'
+                                : isFailed
+                                ? 'danger-subtle'
+                                : 'warning-subtle'
+                            }
+                            text={isPaid ? 'success' : isFailed ? 'danger' : 'warning'}
+                            className={`border ${
+                              isPaid
+                                ? 'border-success-subtle'
+                                : isFailed
+                                ? 'border-danger-subtle'
+                                : 'border-warning-subtle'
+                            } px-2 py-1`}
+                          >
+                            {getStatusLabel(statusNum)}
+                          </Badge>
+                        ) : (
+                          <Form.Select
+                            size="sm"
+                            name="payment_status"
+                            value={statusNum}
+                            aria-label="Payment status"
+                            onChange={(e) => handleStatusChange(s.id, e.target.value)}
+                            style={{
+                              width: '108px',
+                              display: 'inline-block',
+                              color: isPaid ? '#0d6832' : isFailed ? '#b91c1c' : '#b45309',
+                              backgroundColor: isPaid
+                                ? '#e8f7ee'
+                                : isFailed
+                                ? '#fee2e2'
+                                : '#fef3c7',
+                              borderColor: isPaid
+                                ? '#bbf7d0'
+                                : isFailed
+                                ? '#fecaca'
+                                : '#fde68a',
+                              fontWeight: '500',
+                            }}
+                          >
+                            <option value="1">Paid</option>
+                            <option value="2">Pending</option>
+                            <option value="3">Failed</option>
+                          </Form.Select>
+                        )}
+                      </td>
+                      <td className="text-center">
+                        <TableActionMenu items={actionItems} />
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </Table>
+        </Card.Body>
 
-              {/* Pagination */}
-              <div className="row px-3 mt-3 align-items-center">
-                <div className="col-sm-12 col-md-5">
-                  <div className="dataTables_info text-muted small">
-                    Showing{' '}
-                    {filteredData.length > 0 ? (currentPage - 1) * pageSize + 1 : 0} to{' '}
-                    {Math.min(currentPage * pageSize, filteredData.length)} of{' '}
-                    {filteredData.length} entries
-                  </div>
-                </div>
-                <div className="col-sm-12 col-md-7">
-                  <div
-                    className="dataTables_paginate paging_simple_numbers d-flex justify-content-md-end"
-                    id="DataTables_Table_0_paginate"
-                  >
-                    <ul className="pagination pagination-sm mb-0">
-                      <li
-                        className={`paginate_button page-item previous ${
-                          currentPage === 1 ? 'disabled' : ''
-                        }`}
-                      >
-                        <button
-                          className="page-link"
-                          onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                          disabled={currentPage === 1}
-                        >
-                          Prev
-                        </button>
-                      </li>
-                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                        <li
-                          key={page}
-                          className={`paginate_button page-item ${
-                            currentPage === page ? 'active' : ''
-                          }`}
-                        >
-                          <button className="page-link" onClick={() => setCurrentPage(page)}>
-                            {page}
-                          </button>
-                        </li>
-                      ))}
-                      <li
-                        className={`paginate_button page-item next ${
-                          currentPage === totalPages || totalPages === 0 ? 'disabled' : ''
-                        }`}
-                      >
-                        <button
-                          className="page-link"
-                          onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                          disabled={currentPage === totalPages || totalPages === 0}
-                        >
-                          Next
-                        </button>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+        <TablePaginationFooter
+          page={currentPage}
+          limit={pageSize}
+          total={filteredData.length}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          onLimitChange={(newLimit) => {
+            setPageSize(newLimit);
+            setCurrentPage(1);
+          }}
+          itemLabel="entries"
+          loading={loading}
+        />
+      </Card>
       {/* /Salary List Card */}
     </div>
   );

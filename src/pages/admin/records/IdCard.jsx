@@ -1,12 +1,25 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { useSelector } from 'react-redux';
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
 import apiClient from '../../../api/axios.config';
 import adminIdCardApi from '../../../api/adminIdCard.api';
-import Avatar, { resolveImageUrl } from '../../../components/common/Avatar';
+import AppSelect from '../../../components/common/AppSelect';
+import Avatar from '../../../components/common/Avatar';
 import NoData from '../../../components/common/NoData';
-import maleUser from '../../../assets/male-user.png';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 
 // Helper to format academic year with month duration
 const formatYearDuration = (yearObj) => {
@@ -58,12 +71,6 @@ const extractArray = (res, keys = []) => {
   return [];
 };
 
-const getCandidateProfileSrc = (item) => {
-  const resolved = resolveImageUrl(item?.picture || item?.avatar || item?.photo || item?.image);
-  if (resolved) return resolved;
-  return maleUser;
-};
-
 const IdCard = () => {
   const { user } = useSelector((state) => state.auth);
 
@@ -105,6 +112,9 @@ const IdCard = () => {
   // Single and Batch PDF Generation state
   const [downloading, setDownloading] = useState(false);
   const [openingCandidateId, setOpeningCandidateId] = useState(null);
+  const [dropdownsLoading, setDropdownsLoading] = useState(false);
+  const [classesLoading, setClassesLoading] = useState(false);
+  const [sectionsLoading, setSectionsLoading] = useState(false);
 
   // Role detection
   const selectedRole = roles.find((r) => String(r.id) === String(idCardFor));
@@ -124,6 +134,7 @@ const IdCard = () => {
 
   const fetchInitialDropdowns = async () => {
     try {
+      setDropdownsLoading(true);
       const [yearRes, shiftRes, classRes, roleRes] = await Promise.all([
         apiClient.get('/admin/academics/years').catch(() => null),
         apiClient.get('/admin/academics/shifts').catch(() => null),
@@ -156,6 +167,8 @@ const IdCard = () => {
       }
     } catch (err) {
       console.error('Failed to load initial dropdowns:', err);
+    } finally {
+      setDropdownsLoading(false);
     }
   };
 
@@ -165,12 +178,15 @@ const IdCard = () => {
       return;
     }
     try {
+      setSectionsLoading(true);
       const res = await apiClient.get('/admin/academics/sections', { params: { classId } });
       const secList = extractArray(res, ['sections', 'sectionList']);
       setSections(secList);
     } catch (err) {
       console.error('Failed to load sections:', err);
       setSections([]);
+    } finally {
+      setSectionsLoading(false);
     }
   };
 
@@ -186,7 +202,9 @@ const IdCard = () => {
 
   const handleShiftChange = async (shiftId) => {
     setSelectedShift(shiftId);
+    setSelectedSection('');
     try {
+      setClassesLoading(true);
       const res = await apiClient.get('/admin/academics/classes', { params: { shiftId } });
       const clsList = extractArray(res, ['classes', 'classList']);
       setClasses(clsList);
@@ -199,6 +217,8 @@ const IdCard = () => {
       }
     } catch (err) {
       console.error('Failed to get classes for shift:', err);
+    } finally {
+      setClassesLoading(false);
     }
   };
 
@@ -460,511 +480,467 @@ const IdCard = () => {
     return found ? found.section_name : 'A';
   };
 
+  const roleOptions = useMemo(
+    () => roles.map((r) => ({ value: String(r.id), label: r.role_name || r.name || '' })),
+    [roles]
+  );
+
+  const yearOptions = useMemo(
+    () => academicYears.map((ay) => ({ value: String(ay.id), label: formatYearDuration(ay) })),
+    [academicYears]
+  );
+
+  const shiftOptions = useMemo(
+    () => shifts.map((sh) => ({ value: String(sh.id), label: sh.shift_name || sh.name || '' })),
+    [shifts]
+  );
+
+  const classOptions = useMemo(
+    () => classes.map((cls) => ({ value: String(cls.id), label: cls.class_name })),
+    [classes]
+  );
+
+  const sectionOptions = useMemo(
+    () => sections.map((sec) => ({ value: String(sec.id), label: sec.section_name })),
+    [sections]
+  );
+
+  const selectedStaffRoleOption = useMemo(
+    () => roleOptions.find((o) => o.value === String(selectedStaffRole)) || null,
+    [roleOptions, selectedStaffRole]
+  );
+
+  const selectedYearOption = useMemo(
+    () => yearOptions.find((o) => o.value === String(selectedYear)) || null,
+    [yearOptions, selectedYear]
+  );
+
+  const selectedShiftOption = useMemo(
+    () => shiftOptions.find((o) => o.value === String(selectedShift)) || null,
+    [shiftOptions, selectedShift]
+  );
+
+  const selectedClassOption = useMemo(
+    () => classOptions.find((o) => o.value === String(selectedClass)) || null,
+    [classOptions, selectedClass]
+  );
+
+  const selectedSectionOption = useMemo(
+    () => sectionOptions.find((o) => o.value === String(selectedSection)) || null,
+    [sectionOptions, selectedSection]
+  );
+
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-        <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-          <div className="my-auto mb-2">
-            <h3 className="page-title mb-1">ID Card</h3>
-            <nav>
-              <ol className="breadcrumb mb-0">
-                <li className="breadcrumb-item">
-                  <Link to="/admin/dashboard">Dashboard</Link>
-                </li>
-                <li className="breadcrumb-item">Report</li>
-                <li className="breadcrumb-item active" aria-current="page">
-                  ID Card
-                </li>
-              </ol>
-            </nav>
-          </div>
-        </div>
-        {/* /Page Header */}
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">ID Card</h3>
+          <nav aria-label="breadcrumb">
+            <ol className="breadcrumb mb-0">
+              <li className="breadcrumb-item">
+                <Link to="/admin/dashboard">Dashboard</Link>
+              </li>
+              <li className="breadcrumb-item text-muted">Report</li>
+              <li className="breadcrumb-item active" aria-current="page">
+                ID Card
+              </li>
+            </ol>
+          </nav>
+        </Col>
+      </Row>
 
-        {/* Filter Card */}
-        <div className="bg-white p-3 border rounded-1 d-flex align-items-center justify-content-between flex-wrap mb-4 pb-0">
-          <form onSubmit={handleSearchSubmit} className="row w-100 align-items-end">
-            <div className={isStudentRole ? 'col-md-2' : 'col-md-3'}>
-              <div className="mb-3">
-                <label className="form-label">
-                  ID Card For <span className="text-danger">*</span>
-                </label>
-                <select
-                  className="form-select select"
-                  name="id_card_for"
-                  id="id_card_for"
-                  value={idCardFor}
-                  onChange={(e) => switchMode(e.target.value)}
-                  required
-                >
-                  <option value="student">Student</option>
-                  <option value="teacher">Teacher</option>
-                  <option value="staff">Staff</option>
-                </select>
-              </div>
-            </div>
-
-            {isStaffRole && (
-              <div className="col-md-3">
-                <div className="mb-3">
-                  <label className="form-label">Staff Role</label>
-                  <select
-                    className="form-select select"
-                    name="staff_role"
-                    id="staff_role"
-                    value={selectedStaffRole}
-                    onChange={(e) => setSelectedStaffRole(e.target.value)}
+      {/* Filter Card */}
+      <Card className="shadow-sm mb-4">
+        <Card.Body>
+          <Form onSubmit={handleSearchSubmit}>
+            <Row className="g-3 align-items-end">
+              <Col md={isStudentRole ? 4 : 4} lg={isStudentRole ? 2 : 3}>
+                <Form.Group controlId="id_card_for">
+                  <Form.Label className="fw-semibold">
+                    ID Card For <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    name="id_card_for"
+                    value={idCardFor}
+                    onChange={(e) => switchMode(e.target.value)}
+                    required
                   >
-                    <option value="">All Roles</option>
-                    {roles.map((r) => (
-                      <option key={r.id} value={String(r.id)}>
-                        {r.role_name || r.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            )}
+                    <option value="student">Student</option>
+                    <option value="teacher">Teacher</option>
+                    <option value="staff">Staff</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
 
-            {isStudentRole && (
-              <div id="idCardDiv" className="col-md-8">
-                <div className="row">
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label">
+              {isStaffRole && (
+                <Col md={4} lg={3}>
+                  <Form.Group controlId="staff_role">
+                    <Form.Label className="fw-semibold">Staff Role</Form.Label>
+                    <AppSelect
+                      inputId="staff_role"
+                      options={roleOptions}
+                      value={selectedStaffRoleOption}
+                      onChange={(opt) => setSelectedStaffRole(opt ? opt.value : '')}
+                      placeholder="All Roles"
+                      isLoading={dropdownsLoading}
+                      isDisabled={dropdownsLoading}
+                      isClearable
+                    />
+                  </Form.Group>
+                </Col>
+              )}
+
+              {isStudentRole && (
+                <>
+                  <Col md={4} lg={2}>
+                    <Form.Group controlId="academic_year">
+                      <Form.Label className="fw-semibold">
                         Academic Year <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        name="academic_year"
-                        id="academic_year"
-                        value={selectedYear}
-                        onChange={(e) => setSelectedYear(e.target.value)}
-                        required
-                      >
-                        <option value="">Select</option>
-                        {academicYears.map((ay) => (
-                          <option key={ay.id} value={ay.id}>
-                            {formatYearDuration(ay)}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                      </Form.Label>
+                      <AppSelect
+                        inputId="academic_year"
+                        options={yearOptions}
+                        value={selectedYearOption}
+                        onChange={(opt) => setSelectedYear(opt ? opt.value : '')}
+                        placeholder="Select Year"
+                        isLoading={dropdownsLoading}
+                        isDisabled={dropdownsLoading}
+                        isClearable
+                      />
+                    </Form.Group>
+                  </Col>
 
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label">
+                  <Col md={4} lg={2}>
+                    <Form.Group controlId="shift_id">
+                      <Form.Label className="fw-semibold">
                         Shift <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        name="shift_id"
-                        id="shift_id"
-                        value={selectedShift}
-                        onChange={(e) => handleShiftChange(e.target.value)}
-                        required
-                      >
-                        <option value="">Select</option>
-                        {shifts.map((sh) => (
-                          <option key={sh.id} value={sh.id}>
-                            {sh.shift_name || sh.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                      </Form.Label>
+                      <AppSelect
+                        inputId="shift_id"
+                        options={shiftOptions}
+                        value={selectedShiftOption}
+                        onChange={(opt) => handleShiftChange(opt ? opt.value : '')}
+                        placeholder="Select Shift"
+                        isLoading={dropdownsLoading}
+                        isDisabled={dropdownsLoading}
+                        isClearable
+                      />
+                    </Form.Group>
+                  </Col>
 
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label">
+                  <Col md={4} lg={2}>
+                    <Form.Group controlId="class_id">
+                      <Form.Label className="fw-semibold">
                         Class <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        name="class_id"
-                        id="class_id"
-                        value={selectedClass}
-                        onChange={(e) => handleClassChange(e.target.value)}
-                        required
-                      >
-                        <option value="">Select</option>
-                        {classes.map((cls) => (
-                          <option key={cls.id} value={cls.id}>
-                            {cls.class_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                      </Form.Label>
+                      <AppSelect
+                        inputId="class_id"
+                        options={classOptions}
+                        value={selectedClassOption}
+                        onChange={(opt) => handleClassChange(opt ? opt.value : '')}
+                        placeholder="Select Class"
+                        isLoading={dropdownsLoading || classesLoading}
+                        isDisabled={dropdownsLoading || classesLoading}
+                        isClearable
+                      />
+                    </Form.Group>
+                  </Col>
 
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label">
+                  <Col md={4} lg={2}>
+                    <Form.Group controlId="section_id">
+                      <Form.Label className="fw-semibold">
                         Section <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className="form-select select"
-                        name="section_id"
-                        id="section_id"
-                        value={selectedSection}
-                        onChange={(e) => setSelectedSection(e.target.value)}
-                        required
-                      >
-                        <option value="">Select</option>
-                        {sections.map((sec) => (
-                          <option key={sec.id} value={sec.id}>
-                            {sec.section_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+                      </Form.Label>
+                      <AppSelect
+                        inputId="section_id"
+                        options={sectionOptions}
+                        value={selectedSectionOption}
+                        onChange={(opt) => setSelectedSection(opt ? opt.value : '')}
+                        placeholder="Select Section"
+                        isLoading={sectionsLoading}
+                        isDisabled={!selectedClass || sectionsLoading}
+                        isClearable
+                      />
+                    </Form.Group>
+                  </Col>
+                </>
+              )}
 
-            <div className={`${isStudentRole ? 'col-md-2' : 'col-md-3'} d-flex align-items-center mb-3`}>
-              <button className="btn btn-primary w-100" type="submit" disabled={loading}>
-                {loading ? <span className="spinner-border spinner-border-sm me-1"></span> : null}
-                Show Report
-              </button>
-            </div>
-          </form>
-        </div>
-        {/* /Filter Card */}
+              <Col md={4} lg={isStudentRole ? 2 : 3}>
+                <Button variant="primary" type="submit" className="w-100" disabled={loading}>
+                  {loading && <Spinner animation="border" size="sm" className="me-2" />}
+                  Show Report
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
 
-        {/* Candidate Results Table */}
-        <div className="row">
-          <div id="candidateDiv" className="custom-datatable-filter table-responsive">
-            {/* Top Table Controls: Page size & Server Search */}
-            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-              <div className="d-flex align-items-center gap-2">
-                <span className="fs-13 text-muted">Show</span>
-                <select
-                  className="form-select form-select-sm"
-                  style={{ width: '80px' }}
-                  value={pagination.limit}
-                  onChange={(e) => handleLimitChange(Number(e.target.value))}
-                >
-                  <option value={10}>10</option>
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
-                <span className="fs-13 text-muted">entries</span>
-              </div>
+      {/* Candidate Results Card */}
+      <Card id="candidateDiv" className="shadow-sm mb-4">
+        <Card.Header className="bg-white">
+          <Row className="align-items-center justify-content-between g-2">
+            <Col xs="auto" className="d-flex align-items-center gap-2 flex-wrap">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Candidate ID Cards
+              </Card.Title>
+              {selectedCandidateIds.length > 0 && (
+                <Badge bg="info-subtle" text="info">
+                  {selectedCandidateIds.length} Selected
+                </Badge>
+              )}
+            </Col>
 
-              <div className="input-group input-group-sm" style={{ width: '240px' }}>
-                <span className="input-group-text bg-white border-end-0">
-                  <i className="ti ti-search text-muted"></i>
-                </span>
-                <input
-                  type="text"
-                  className="form-control border-start-0"
-                  placeholder="Search records..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      fetchCandidatesData(1, pagination.limit, e.target.value);
-                    }
-                  }}
-                />
-              </div>
-            </div>
+            <Col xs={12} md="auto">
+              <Stack direction="horizontal" gap={2} className="flex-wrap justify-content-md-end">
+                <InputGroup size="sm" style={{ width: '240px' }}>
+                  <InputGroup.Text className="bg-white">
+                    <i className="ti ti-search text-muted"></i>
+                  </InputGroup.Text>
+                  <Form.Control
+                    type="text"
+                    placeholder="Search records..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        fetchCandidatesData(1, pagination.limit, e.target.value);
+                      }
+                    }}
+                  />
+                </InputGroup>
 
-            <div
-              className="mb-3"
-              style={{
-                height: 'calc(100vh - 350px)',
-                minHeight: '320px',
-                overflowY: 'auto',
-                border: '1px solid #e9ecef',
-                borderRadius: '4px',
-              }}
-            >
-              <table className="table datatable align-middle mb-0">
-                <thead
-                  className="thead-light"
-                  style={{
-                    position: 'sticky',
-                    top: 0,
-                    zIndex: 5,
-                    backgroundColor: '#f8f9fa',
-                  }}
-                >
-                  <tr>
-                    <th className="no-sort text-center" style={{ width: '45px' }}>
-                      <div className="form-check form-check-md d-flex justify-content-center">
-                        <input
-                          className="form-check-input"
-                          type="checkbox"
-                          id="select-all"
-                          checked={isAllCurrentPageSelected}
-                          onChange={handleSelectAll}
-                        />
-                      </div>
-                    </th>
-                    <th>Sl No.</th>
-                    {isStudentRole && <th>Admission No.</th>}
-                    {isTeacherRole && <th>Teacher ID</th>}
-                    {!isStudentRole && !isTeacherRole && <th>Staff ID</th>}
-                    <th>Name</th>
-                    <th>Phone</th>
-                    <th>Email</th>
-                    <th>Gender</th>
-                    {isStudentRole && (
-                      <>
-                        <th>Class</th>
-                        <th>Section</th>
-                      </>
-                    )}
-                    {isTeacherRole && <th>Qualification</th>}
-                    {!isStudentRole && !isTeacherRole && <th>Role</th>}
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading ? (
-                    <tr>
-                      <td
-                        colSpan={isStudentRole ? 10 : isTeacherRole ? 9 : 8}
-                        className="text-center py-5"
-                      >
-                        <div className="spinner-border text-primary spinner-border-sm me-2" role="status"></div>
-                        <span className="text-muted">Loading candidate records...</span>
-                      </td>
-                    </tr>
-                  ) : !hasSearched ? (
-                    <tr>
-                      <td
-                        colSpan={isStudentRole ? 10 : isTeacherRole ? 9 : 8}
-                        className="text-center py-5 text-muted"
-                      >
-                        <i className="ti ti-id fs-36 mb-2 d-block opacity-50"></i>
-                        Select parameters above and click <strong>Show Report</strong> to view candidates.
-                      </td>
-                    </tr>
-                  ) : candidates.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={isStudentRole ? 10 : isTeacherRole ? 9 : 8}
-                        className="text-center py-4"
-                      >
-                        <NoData
-                          title="No Records Found"
-                          message="No records found matching the selected criteria."
-                          imageHeight={100}
-                          py={2}
-                        />
-                      </td>
-                    </tr>
-                  ) : (
-                    candidates.map((candidate, idx) => {
-                      const isSelected = selectedCandidateIds.includes(candidate.id);
-                      const serialNo = (pagination.page - 1) * pagination.limit + idx + 1;
-                      const candidateIdNumber =
-                        candidate.admission_number ||
-                        candidate.teacher_id ||
-                        candidate.employee_id ||
-                        candidate.id;
-
-                      return (
-                        <tr key={candidate.id || idx} className={isSelected ? 'table-primary-light' : ''}>
-                          <td className="text-center">
-                            <div className="form-check form-check-md d-flex justify-content-center">
-                              <input
-                                className="form-check-input td-check"
-                                type="checkbox"
-                                data-id={candidate.id}
-                                checked={isSelected}
-                                onChange={() => handleSelectCandidate(candidate)}
-                              />
-                            </div>
-                          </td>
-                          <td>{serialNo}</td>
-                          {isStudentRole && (
-                            <td>
-                              <span className="fw-semibold">{candidateIdNumber}</span>
-                            </td>
-                          )}
-                          {isTeacherRole && (
-                            <td>
-                              <span className="fw-semibold">{candidateIdNumber}</span>
-                            </td>
-                          )}
-                          {!isStudentRole && !isTeacherRole && (
-                            <td>
-                              <span className="fw-semibold">{candidate.staff_id || candidate.employee_id || candidateIdNumber}</span>
-                            </td>
-                          )}
-                          <td>
-                            <div className="d-flex align-items-center">
-                              <a href="javascript:void(0);" className="avatar avatar-md">
-                                <img
-                                  src={getCandidateProfileSrc(candidate)}
-                                  className="img-fluid"
-                                  alt="img"
-                                  onError={(e) => {
-                                    e.target.src = maleUser;
-                                  }}
-                                />
-                              </a>
-                              <div className="ms-2">
-                                <p className="text-dark mb-0">
-                                  <a href="javascript:void(0);">
-                                    {candidate.first_name} {candidate.last_name || ''}
-                                  </a>
-                                </p>
-                                {isStudentRole && (
-                                  <span className="fs-12 text-muted">
-                                    Roll No : {candidate.roll_number || '-'}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                          <td>{candidate.primary_contact_number || candidate.phone || '-'}</td>
-                          <td>{candidate.email_address || candidate.email || '-'}</td>
-                          <td>{candidate.gender_name || candidate.gender || '-'}</td>
-                          {isStudentRole && (
-                            <>
-                              <td>{candidate.class_name || getSelectedClassName()}</td>
-                              <td>{candidate.section_name || getSelectedSectionName()}</td>
-                            </>
-                          )}
-                          {isTeacherRole && (
-                            <td>{candidate.qualification || candidate.degree || candidate.qualification_name || 'N/A'}</td>
-                          )}
-                          {!isStudentRole && !isTeacherRole && (
-                            <td>{candidate.role_name || selectedRole?.role_name || 'Staff'}</td>
-                          )}
-                          <td>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
-                              disabled={openingCandidateId === candidate.id}
-                              onClick={() => handleOpenSingleIdCard(candidate)}
-                            >
-                              {openingCandidateId === candidate.id ? (
-                                <>
-                                  <span className="spinner-border spinner-border-sm" role="status"></span>
-                                  <span>Opening...</span>
-                                </>
-                              ) : (
-                                <>
-                                  <i className="ti ti-id"></i>
-                                  <span>View ID Card</span>
-                                </>
-                              )}
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Bottom Actions Bar with Entries Info, Pagination & Get ID Card Button */}
-            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-              <div className="text-muted fs-13">
-                {pagination.total > 0 && (
-                  <>
-                    Showing {(pagination.page - 1) * pagination.limit + 1} to{' '}
-                    {Math.min(pagination.page * pagination.limit, pagination.total)} of{' '}
-                    {pagination.total} entries
-                    {selectedCandidateIds.length > 0 && (
-                      <span className="badge bg-info text-white ms-2">
-                        {selectedCandidateIds.length} Selected
-                      </span>
-                    )}
-                  </>
-                )}
-              </div>
-
-              <div className="d-flex align-items-center gap-3">
-                {pagination.totalPages > 1 && (
-                  <ul className="pagination pagination-sm mb-0">
-                    <li className={`page-item ${pagination.page <= 1 ? 'disabled' : ''}`}>
-                      <button
-                        className="page-link"
-                        type="button"
-                        onClick={() => handlePageChange(pagination.page - 1)}
-                        disabled={pagination.page <= 1}
-                      >
-                        Previous
-                      </button>
-                    </li>
-                    {Array.from({ length: pagination.totalPages }, (_, i) => i + 1)
-                      .filter(
-                        (p) =>
-                          p === 1 ||
-                          p === pagination.totalPages ||
-                          Math.abs(p - pagination.page) <= 2
-                      )
-                      .map((p, idx, arr) => (
-                        <React.Fragment key={p}>
-                          {idx > 0 && arr[idx - 1] !== p - 1 && (
-                            <li className="page-item disabled">
-                              <span className="page-link">...</span>
-                            </li>
-                          )}
-                          <li className={`page-item ${pagination.page === p ? 'active' : ''}`}>
-                            <button
-                              className="page-link"
-                              type="button"
-                              onClick={() => handlePageChange(p)}
-                            >
-                              {p}
-                            </button>
-                          </li>
-                        </React.Fragment>
-                      ))}
-                    <li
-                      className={`page-item ${
-                        pagination.page >= pagination.totalPages ? 'disabled' : ''
-                      }`}
-                    >
-                      <button
-                        className="page-link"
-                        type="button"
-                        onClick={() => handlePageChange(pagination.page + 1)}
-                        disabled={pagination.page >= pagination.totalPages}
-                      >
-                        Next
-                      </button>
-                    </li>
-                  </ul>
-                )}
-
-                <button
+                <Button
                   id="getAdmitBtn"
                   type="button"
-                  className="btn btn-primary text-white d-flex align-items-center"
+                  size="sm"
+                  variant="primary"
+                  className="d-inline-flex align-items-center gap-1"
                   disabled={selectedCandidateIds.length === 0 || downloading}
                   onClick={handleDownloadBatchIdCards}
                 >
                   {downloading ? (
                     <>
-                      <span className="spinner-border spinner-border-sm me-1" role="status"></span>
+                      <Spinner animation="border" size="sm" className="me-1" />
                       Generating...
                     </>
                   ) : (
                     <>
-                      <i className="ti ti-printer me-1"></i>
-                      Get ID Card{selectedCandidateIds.length > 0 ? ` (${selectedCandidateIds.length})` : ''}
+                      <i className="ti ti-printer"></i>
+                      Get ID Card
+                      {selectedCandidateIds.length > 0 ? ` (${selectedCandidateIds.length})` : ''}
                     </>
                   )}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+                </Button>
+              </Stack>
+            </Col>
+          </Row>
+        </Card.Header>
+
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th className="text-center" style={{ width: '48px' }}>
+                  <Form.Check
+                    type="checkbox"
+                    id="select-all"
+                    aria-label="Select all candidates"
+                    className="d-flex justify-content-center m-0"
+                    checked={isAllCurrentPageSelected}
+                    onChange={handleSelectAll}
+                  />
+                </th>
+                <th>Sl No.</th>
+                {isStudentRole && <th>Admission No.</th>}
+                {isTeacherRole && <th>Teacher ID</th>}
+                {!isStudentRole && !isTeacherRole && <th>Staff ID</th>}
+                <th>Name</th>
+                <th>Phone</th>
+                <th>Email</th>
+                <th>Gender</th>
+                {isStudentRole && (
+                  <>
+                    <th>Class</th>
+                    <th>Section</th>
+                  </>
+                )}
+                {isTeacherRole && <th>Qualification</th>}
+                {!isStudentRole && !isTeacherRole && <th>Role</th>}
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td
+                    colSpan={isStudentRole ? 10 : isTeacherRole ? 9 : 8}
+                    className="text-center py-5 text-muted"
+                  >
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                    <span>Loading candidate records...</span>
+                  </td>
+                </tr>
+              ) : !hasSearched ? (
+                <tr>
+                  <td
+                    colSpan={isStudentRole ? 10 : isTeacherRole ? 9 : 8}
+                    className="text-center py-5 text-muted"
+                  >
+                    <i
+                      className="ti ti-id mb-2 d-block opacity-50"
+                      style={{ fontSize: '2.25rem' }}
+                    ></i>
+                    Select parameters above and click <strong>Show Report</strong> to view
+                    candidates.
+                  </td>
+                </tr>
+              ) : candidates.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={isStudentRole ? 10 : isTeacherRole ? 9 : 8}
+                    className="text-center py-4"
+                  >
+                    <NoData
+                      title="No Records Found"
+                      message="No records found matching the selected criteria."
+                      imageHeight={100}
+                      py={2}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                candidates.map((candidate, idx) => {
+                  const isSelected = selectedCandidateIds.includes(candidate.id);
+                  const serialNo = (pagination.page - 1) * pagination.limit + idx + 1;
+                  const candidateIdNumber =
+                    candidate.admission_number ||
+                    candidate.teacher_id ||
+                    candidate.employee_id ||
+                    candidate.id;
+                  const fullName =
+                    `${candidate.first_name || ''} ${candidate.last_name || ''}`.trim();
+
+                  return (
+                    <tr key={candidate.id || idx} className={isSelected ? 'table-primary' : ''}>
+                      <td className="text-center">
+                        <Form.Check
+                          type="checkbox"
+                          aria-label={`Select ${fullName || 'candidate'}`}
+                          className="d-flex justify-content-center m-0"
+                          checked={isSelected}
+                          onChange={() => handleSelectCandidate(candidate)}
+                        />
+                      </td>
+                      <td>{serialNo}</td>
+                      {isStudentRole && (
+                        <td>
+                          <span className="fw-semibold">{candidateIdNumber}</span>
+                        </td>
+                      )}
+                      {isTeacherRole && (
+                        <td>
+                          <span className="fw-semibold">{candidateIdNumber}</span>
+                        </td>
+                      )}
+                      {!isStudentRole && !isTeacherRole && (
+                        <td>
+                          <span className="fw-semibold">
+                            {candidate.staff_id || candidate.employee_id || candidateIdNumber}
+                          </span>
+                        </td>
+                      )}
+                      <td>
+                        <div className="d-flex align-items-center gap-2">
+                          <Avatar
+                            src={
+                              candidate.picture ||
+                              candidate.avatar ||
+                              candidate.photo ||
+                              candidate.image
+                            }
+                            name={fullName}
+                            size={36}
+                            rounded={true}
+                          />
+                          <div>
+                            <div className="text-dark fw-semibold">{fullName || '-'}</div>
+                            {isStudentRole && (
+                              <small className="text-muted">
+                                Roll No : {candidate.roll_number || '-'}
+                              </small>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td>{candidate.primary_contact_number || candidate.phone || '-'}</td>
+                      <td>{candidate.email_address || candidate.email || '-'}</td>
+                      <td>{candidate.gender_name || candidate.gender || '-'}</td>
+                      {isStudentRole && (
+                        <>
+                          <td>{candidate.class_name || getSelectedClassName()}</td>
+                          <td>{candidate.section_name || getSelectedSectionName()}</td>
+                        </>
+                      )}
+                      {isTeacherRole && (
+                        <td>
+                          {candidate.qualification ||
+                            candidate.degree ||
+                            candidate.qualification_name ||
+                            'N/A'}
+                        </td>
+                      )}
+                      {!isStudentRole && !isTeacherRole && (
+                        <td>{candidate.role_name || selectedRole?.role_name || 'Staff'}</td>
+                      )}
+                      <td>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline-primary"
+                          className="d-inline-flex align-items-center gap-1"
+                          disabled={openingCandidateId === candidate.id}
+                          onClick={() => handleOpenSingleIdCard(candidate)}
+                        >
+                          {openingCandidateId === candidate.id ? (
+                            <>
+                              <Spinner animation="border" size="sm" />
+                              <span>Opening...</span>
+                            </>
+                          ) : (
+                            <>
+                              <i className="ti ti-id"></i>
+                              <span>View ID Card</span>
+                            </>
+                          )}
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </Table>
+        </Card.Body>
+
+        {hasSearched && (
+          <TablePaginationFooter
+            page={pagination.page}
+            limit={pagination.limit}
+            total={pagination.total}
+            totalPages={pagination.totalPages}
+            onPageChange={handlePageChange}
+            onLimitChange={handleLimitChange}
+            pageSizeOptions={[10, 25, 50, 100]}
+            itemLabel="candidates"
+            loading={loading}
+          />
+        )}
+      </Card>
+    </div>
   );
 };
 

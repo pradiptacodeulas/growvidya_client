@@ -1,11 +1,14 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { toast } from 'react-toastify';
+import { Badge, Button, Card, Col, Form, Row, Spinner, Table } from 'react-bootstrap';
 import {
   fetchTeacherInventoryCatalogApi,
   fetchTeacherRequisitionsApi,
   createTeacherRequisitionApi,
   fetchTeacherCustodyApi,
 } from '../../../api/teacherInventory.api';
+import AppSelect from '../../../components/common/AppSelect';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 
 const TeacherInventory = () => {
   const [stores, setStores] = useState([]);
@@ -15,6 +18,11 @@ const TeacherInventory = () => {
   const [custodyData, setCustodyData] = useState({ issues: [], noDues: null });
   const [loading, setLoading] = useState(false);
 
+  const [reqPage, setReqPage] = useState(1);
+  const [reqLimit, setReqLimit] = useState(10);
+  const [issuePage, setIssuePage] = useState(1);
+  const [issueLimit, setIssueLimit] = useState(10);
+
   const [reqForm, setReqForm] = useState({
     requisition_type: 'STORE_ISSUE',
     target_store_id: '',
@@ -23,6 +31,30 @@ const TeacherInventory = () => {
     remarks: '',
     items: [{ item_id: '', requested_qty: 1 }],
   });
+
+  const storeOptions = useMemo(
+    () =>
+      stores.map((s) => ({
+        value: String(s.id),
+        label: s.store_name || `Store ${s.id}`,
+      })),
+    [stores]
+  );
+
+  const itemOptions = useMemo(
+    () =>
+      items.map((it) => ({
+        value: String(it.id),
+        label: it.item_name || `Item ${it.id}`,
+      })),
+    [items]
+  );
+
+  const selectedStoreOption = useMemo(
+    () =>
+      storeOptions.find((opt) => String(opt.value) === String(reqForm.target_store_id)) || null,
+    [storeOptions, reqForm.target_store_id]
+  );
 
   const loadData = useCallback(async () => {
     try {
@@ -54,8 +86,16 @@ const TeacherInventory = () => {
 
   const handleSubmitRequisition = async (e) => {
     e.preventDefault();
+    if (!reqForm.target_store_id) {
+      toast.warning('Please select a Target Store.');
+      return;
+    }
+    const cleanItems = reqForm.items.filter((i) => Number(i.item_id) > 0);
+    if (cleanItems.length === 0) {
+      toast.warning('Please select at least one item.');
+      return;
+    }
     try {
-      const cleanItems = reqForm.items.filter((i) => Number(i.item_id) > 0);
       await createTeacherRequisitionApi({ ...reqForm, items: cleanItems });
       toast.success('Requisition submitted to storekeeper.');
       setReqForm({
@@ -72,88 +112,111 @@ const TeacherInventory = () => {
     }
   };
 
+  const reqTotalPages = Math.max(1, Math.ceil(requisitions.length / reqLimit));
+  const paginatedRequisitions = useMemo(() => {
+    const start = (reqPage - 1) * reqLimit;
+    return requisitions.slice(start, start + reqLimit);
+  }, [requisitions, reqPage, reqLimit]);
+
+  const issueTotalPages = Math.max(1, Math.ceil(custodyData.issues.length / issueLimit));
+  const paginatedIssues = useMemo(() => {
+    const start = (issuePage - 1) * issueLimit;
+    return custodyData.issues.slice(start, start + issueLimit);
+  }, [custodyData.issues, issuePage, issueLimit]);
+
   return (
     <div className="content">
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div>
-          <h3 className="page-title mb-1 fw-bold">My Requisitions &amp; Asset Custody</h3>
+      <Row className="align-items-center justify-content-between mb-4 g-2">
+        <Col md>
+          <h3 className="mb-1 fw-bold">My Requisitions &amp; Asset Custody</h3>
           <p className="text-muted small mb-0">
             Request classroom/lab supplies and view serialized assets currently in your custody
           </p>
-        </div>
+        </Col>
         {custodyData.noDues && (
-          <span
-            className={`badge ${
-              custodyData.noDues.isCleared ? 'bg-success' : 'bg-warning text-dark'
-            } fs-12`}
-          >
-            {custodyData.noDues.isCleared
-              ? 'No Unreturned Asset Dues'
-              : `${custodyData.noDues.unreturnedAssetsCount} Active Returnable Asset(s) in Custody`}
-          </span>
+          <Col md="auto">
+            <Badge
+              bg={custodyData.noDues.isCleared ? 'success' : 'warning'}
+              text={custodyData.noDues.isCleared ? undefined : 'dark'}
+              className="px-3 py-2"
+            >
+              {custodyData.noDues.isCleared
+                ? 'No Unreturned Asset Dues'
+                : `${custodyData.noDues.unreturnedAssetsCount} Active Returnable Asset(s) in Custody`}
+            </Badge>
+          </Col>
         )}
-      </div>
+      </Row>
 
-      <div className="row g-3">
-        <div className="col-lg-4">
-          <div className="card border-0 shadow-sm">
-            <div className="card-header bg-white">
-              <h5 className="card-title mb-0 fw-bold">Submit Store / Lab Requisition</h5>
-            </div>
-            <div className="card-body">
-              <form onSubmit={handleSubmitRequisition}>
-                <div className="mb-2">
-                  <label className="form-label small fw-semibold">Target Store *</label>
-                  <select
-                    className="form-select form-select-sm"
-                    value={reqForm.target_store_id}
-                    onChange={(e) =>
-                      setReqForm({ ...reqForm, target_store_id: e.target.value })
+      <Row className="g-3">
+        <Col lg={4}>
+          <Card className="border-0 shadow-sm">
+            <Card.Header className="bg-white py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Submit Store / Lab Requisition
+              </Card.Title>
+            </Card.Header>
+            <Card.Body>
+              <Form onSubmit={handleSubmitRequisition}>
+                <Form.Group className="mb-3" controlId="reqTargetStore">
+                  <Form.Label className="small fw-semibold">
+                    Target Store <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="reqTargetStore"
+                    size="sm"
+                    options={storeOptions}
+                    value={selectedStoreOption}
+                    onChange={(opt) =>
+                      setReqForm({
+                        ...reqForm,
+                        target_store_id: opt ? String(opt.value) : '',
+                      })
                     }
-                    required
-                  >
-                    <option value="">Select Store</option>
-                    {stores.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.store_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="row g-2 mb-3">
-                  <div className="col-6">
-                    <label className="form-label small fw-semibold">Priority</label>
-                    <select
-                      className="form-select form-select-sm"
-                      value={reqForm.priority}
-                      onChange={(e) => setReqForm({ ...reqForm, priority: e.target.value })}
-                    >
-                      {priorities.map((opt) => (
-                        <option key={opt.code} value={opt.code}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="col-6">
-                    <label className="form-label small fw-semibold">Required By</label>
-                    <input
-                      type="date"
-                      className="form-control form-control-sm"
-                      value={reqForm.required_by_date}
-                      onChange={(e) =>
-                        setReqForm({ ...reqForm, required_by_date: e.target.value })
-                      }
-                    />
-                  </div>
-                </div>
+                    placeholder="Select Store"
+                    isClearable
+                  />
+                </Form.Group>
 
-                <div className="border-top pt-2 mb-2">
-                  <div className="d-flex justify-content-between align-items-center mb-1">
+                <Row className="g-2 mb-3">
+                  <Col xs={6}>
+                    <Form.Group controlId="reqPriority">
+                      <Form.Label className="small fw-semibold">Priority</Form.Label>
+                      <Form.Select
+                        size="sm"
+                        value={reqForm.priority}
+                        onChange={(e) => setReqForm({ ...reqForm, priority: e.target.value })}
+                      >
+                        {priorities.map((opt) => (
+                          <option key={opt.code} value={opt.code}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </Form.Select>
+                    </Form.Group>
+                  </Col>
+                  <Col xs={6}>
+                    <Form.Group controlId="reqRequiredBy">
+                      <Form.Label className="small fw-semibold">Required By</Form.Label>
+                      <Form.Control
+                        type="date"
+                        size="sm"
+                        value={reqForm.required_by_date}
+                        onChange={(e) =>
+                          setReqForm({ ...reqForm, required_by_date: e.target.value })
+                        }
+                      />
+                    </Form.Group>
+                  </Col>
+                </Row>
+
+                <div className="border-top pt-3 mb-3">
+                  <div className="d-flex justify-content-between align-items-center mb-2">
                     <span className="small fw-bold">Items Needed</span>
-                    <button
+                    <Button
                       type="button"
-                      className="btn btn-xs btn-outline-primary"
+                      size="sm"
+                      variant="outline-primary"
                       onClick={() =>
                         setReqForm({
                           ...reqForm,
@@ -162,62 +225,70 @@ const TeacherInventory = () => {
                       }
                     >
                       + Add Item
-                    </button>
+                    </Button>
                   </div>
-                  {reqForm.items.map((row, idx) => (
-                    <div className="row g-1 mb-1" key={idx}>
-                      <div className="col-8">
-                        <select
-                          className="form-select form-select-sm"
-                          value={row.item_id}
-                          onChange={(e) => {
-                            const next = [...reqForm.items];
-                            next[idx].item_id = e.target.value;
-                            setReqForm({ ...reqForm, items: next });
-                          }}
-                          required
-                        >
-                          <option value="">Select Item</option>
-                          {items.map((it) => (
-                            <option key={it.id} value={it.id}>
-                              {it.item_name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="col-4">
-                        <input
-                          type="number"
-                          min="1"
-                          className="form-control form-control-sm"
-                          value={row.requested_qty}
-                          onChange={(e) => {
-                            const next = [...reqForm.items];
-                            next[idx].requested_qty = e.target.value;
-                            setReqForm({ ...reqForm, items: next });
-                          }}
-                          required
-                        />
-                      </div>
-                    </div>
-                  ))}
+                  {reqForm.items.map((row, idx) => {
+                    const selectedItemOpt =
+                      itemOptions.find((opt) => String(opt.value) === String(row.item_id)) || null;
+                    return (
+                      <Row className="g-2 mb-2 align-items-center" key={idx}>
+                        <Col xs={8}>
+                          <AppSelect
+                            id={`req-item-${idx}`}
+                            size="sm"
+                            options={itemOptions}
+                            value={selectedItemOpt}
+                            onChange={(opt) => {
+                              const next = [...reqForm.items];
+                              next[idx] = {
+                                ...next[idx],
+                                item_id: opt ? String(opt.value) : '',
+                              };
+                              setReqForm({ ...reqForm, items: next });
+                            }}
+                            placeholder="Select Item"
+                            isClearable
+                          />
+                        </Col>
+                        <Col xs={4}>
+                          <Form.Control
+                            type="number"
+                            min="1"
+                            size="sm"
+                            value={row.requested_qty}
+                            onChange={(e) => {
+                              const next = [...reqForm.items];
+                              next[idx] = {
+                                ...next[idx],
+                                requested_qty: e.target.value,
+                              };
+                              setReqForm({ ...reqForm, items: next });
+                            }}
+                            required
+                          />
+                        </Col>
+                      </Row>
+                    );
+                  })}
                 </div>
 
-                <button type="submit" className="btn btn-primary btn-sm w-100 mt-2">
+                <Button type="submit" variant="primary" size="sm" className="w-100 mt-1">
                   Submit Requisition
-                </button>
-              </form>
-            </div>
-          </div>
-        </div>
+                </Button>
+              </Form>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        <div className="col-lg-8">
-          <div className="card border-0 shadow-sm mb-3">
-            <div className="card-header bg-white">
-              <h5 className="card-title mb-0 fw-bold">My Requisition Requests</h5>
-            </div>
-            <div className="card-body p-0">
-              <table className="table table-hover align-middle mb-0">
+        <Col lg={8}>
+          <Card className="shadow-sm mb-3">
+            <Card.Header className="bg-white py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                My Requisition Requests
+              </Card.Title>
+            </Card.Header>
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
                 <thead className="table-light">
                   <tr className="small text-muted">
                     <th>Voucher No</th>
@@ -227,14 +298,21 @@ const TeacherInventory = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {requisitions.length === 0 ? (
+                  {loading && requisitions.length === 0 ? (
                     <tr>
-                      <td colSpan="4" className="text-center py-3 text-muted">
-                        {loading ? 'Loading...' : 'No requisitions submitted yet.'}
+                      <td colSpan={4} className="text-center py-4 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2" />
+                        Loading...
+                      </td>
+                    </tr>
+                  ) : requisitions.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="text-center py-4 text-muted">
+                        No requisitions submitted yet.
                       </td>
                     </tr>
                   ) : (
-                    requisitions.map((r) => (
+                    paginatedRequisitions.map((r) => (
                       <tr key={r.id}>
                         <td className="fw-bold text-primary">{r.requisition_no}</td>
                         <td>{r.target_store_name}</td>
@@ -244,32 +322,56 @@ const TeacherInventory = () => {
                             .join(', ')}
                         </td>
                         <td>
-                          <span
-                            className={`badge ${
+                          <Badge
+                            bg={
                               r.req_status === 'APPROVED' || r.req_status === 'FULFILLED'
-                                ? 'bg-success'
+                                ? 'success'
                                 : r.req_status === 'REJECTED'
-                                ? 'bg-danger'
-                                : 'bg-warning text-dark'
-                            }`}
+                                ? 'danger'
+                                : 'warning'
+                            }
+                            text={
+                              r.req_status === 'APPROVED' ||
+                              r.req_status === 'FULFILLED' ||
+                              r.req_status === 'REJECTED'
+                                ? undefined
+                                : 'dark'
+                            }
                           >
                             {r.req_status}
-                          </span>
+                          </Badge>
                         </td>
                       </tr>
                     ))
                   )}
                 </tbody>
-              </table>
-            </div>
-          </div>
+              </Table>
+            </Card.Body>
+            {requisitions.length > 0 && (
+              <TablePaginationFooter
+                page={reqPage}
+                limit={reqLimit}
+                total={requisitions.length}
+                totalPages={reqTotalPages}
+                onPageChange={setReqPage}
+                onLimitChange={(nextLimit) => {
+                  setReqLimit(nextLimit);
+                  setReqPage(1);
+                }}
+                itemLabel="requisitions"
+                loading={loading}
+              />
+            )}
+          </Card>
 
-          <div className="card border-0 shadow-sm">
-            <div className="card-header bg-white">
-              <h5 className="card-title mb-0 fw-bold">Items &amp; Assets Issued to Me</h5>
-            </div>
-            <div className="card-body p-0">
-              <table className="table table-hover align-middle mb-0">
+          <Card className="shadow-sm">
+            <Card.Header className="bg-white py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Items &amp; Assets Issued to Me
+              </Card.Title>
+            </Card.Header>
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
                 <thead className="table-light">
                   <tr className="small text-muted">
                     <th>Issue No</th>
@@ -279,14 +381,21 @@ const TeacherInventory = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {custodyData.issues.length === 0 ? (
+                  {loading && custodyData.issues.length === 0 ? (
                     <tr>
-                      <td colSpan="4" className="text-center py-3 text-muted">
+                      <td colSpan={4} className="text-center py-4 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2" />
+                        Loading...
+                      </td>
+                    </tr>
+                  ) : custodyData.issues.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="text-center py-4 text-muted">
                         No items or fixed assets issued to you yet.
                       </td>
                     </tr>
                   ) : (
-                    custodyData.issues.map((iss) => (
+                    paginatedIssues.map((iss) => (
                       <tr key={iss.id}>
                         <td className="fw-bold text-primary">{iss.issue_number}</td>
                         <td>{iss.store_name}</td>
@@ -301,17 +410,32 @@ const TeacherInventory = () => {
                             .join(', ')}
                         </td>
                         <td>
-                          <span className="badge bg-primary">{iss.issue_status}</span>
+                          <Badge bg="primary">{iss.issue_status}</Badge>
                         </td>
                       </tr>
                     ))
                   )}
                 </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
+              </Table>
+            </Card.Body>
+            {custodyData.issues.length > 0 && (
+              <TablePaginationFooter
+                page={issuePage}
+                limit={issueLimit}
+                total={custodyData.issues.length}
+                totalPages={issueTotalPages}
+                onPageChange={setIssuePage}
+                onLimitChange={(nextLimit) => {
+                  setIssueLimit(nextLimit);
+                  setIssuePage(1);
+                }}
+                itemLabel="issues"
+                loading={loading}
+              />
+            )}
+          </Card>
+        </Col>
+      </Row>
     </div>
   );
 };

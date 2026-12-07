@@ -781,7 +781,7 @@ const SubscriptionConfigurePublic = () => {
           ) : !selectedPlan ? (
             <div className="text-center py-5 bg-white rounded-3 border shadow-sm p-5">
               <h4 className="fw-bold text-dark mb-2">No Subscription Plan Selected</h4>
-              <p className="text-muted fs-14 mb-4">Please choose a subscription tier from our pricing page first.</p>
+              <p className="text-muted mb-4">Please choose a subscription tier from our pricing page first.</p>
               <Link to="/pricing" className="btn btn-primary px-4 py-2 fw-semibold">
                 View Pricing Plans
               </Link>
@@ -797,12 +797,12 @@ const SubscriptionConfigurePublic = () => {
                     style={{ background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)' }}
                   >
                     <div className="d-flex justify-content-between align-items-center mb-2">
-                      <span className="badge bg-primary text-white px-3 py-1 fs-11 rounded-pill text-uppercase">
+                      <span className="badge bg-primary text-white px-3 py-1 small rounded-pill text-uppercase">
                         {cycleMeta.label}
                       </span>
                       <Link
                         to="/pricing"
-                        className="btn btn-sm text-white rounded-pill px-3 py-1 fs-11 fw-semibold"
+                        className="btn btn-sm text-white rounded-pill px-3 py-1 small fw-semibold"
                         style={{
                           backgroundColor: 'rgba(255, 255, 255, 0.14)',
                           border: '1px solid rgba(255, 255, 255, 0.3)',
@@ -814,15 +814,15 @@ const SubscriptionConfigurePublic = () => {
                     <div className="d-md-flex justify-content-between align-items-center">
                       <div>
                         <h3 className="fw-bold text-white mb-1">{selectedPlan.plan_name}</h3>
-                        <p className="text-white-50 fs-13 mb-0">{selectedPlan.description}</p>
+                        <p className="text-white-50 small mb-0">{selectedPlan.description}</p>
                       </div>
                       <div className="text-md-end mt-3 mt-md-0">
                         {Number(selectedPlan.original_price) > Number(selectedPlan.price) && (
                           <div className="d-inline-flex align-items-center gap-2 mb-1">
-                            <span className="fs-14 text-white-50 text-decoration-line-through">
+                            <span className="text-white-50 text-decoration-line-through">
                               ₹{Number(selectedPlan.original_price).toLocaleString('en-IN')}
                             </span>
-                            <span className="badge bg-success text-white rounded-pill px-2 py-1 fs-10 fw-bold">
+                            <span className="badge bg-success text-white rounded-pill px-2 py-1 small fw-bold">
                               {Math.round(
                                 ((Number(selectedPlan.original_price) - Number(selectedPlan.price)) /
                                   Number(selectedPlan.original_price)) *
@@ -832,14 +832,14 @@ const SubscriptionConfigurePublic = () => {
                             </span>
                           </div>
                         )}
-                        <div className="fs-28 fw-bold text-white">
+                        <div className="fs-2 fw-bold text-white">
                           ₹{basePrice.toLocaleString('en-IN')}
-                          <span className="fs-13 fw-normal text-white-50"> / {cycleMeta.shortLabel}</span>
+                          <span className="small fw-normal text-white-50"> / {cycleMeta.shortLabel}</span>
                         </div>
                       </div>
                     </div>
                   </div>
-                  <div className="card-body p-3 bg-white d-flex flex-wrap gap-4 fs-13">
+                  <div className="card-body p-3 bg-white d-flex flex-wrap gap-4 small">
                     <span>
                       <i className="ti ti-school text-primary me-1"></i>
                       <strong>
@@ -879,15 +879,15 @@ const SubscriptionConfigurePublic = () => {
                     onClick={() => toggleSection('storage')}
                   >
                     <div>
-                      <h5 className="fw-bold text-dark mb-0 fs-16">
+                      <h5 className="fw-bold text-dark mb-0">
                         <i className="ti ti-cloud-upload text-primary me-2"></i>
                         Cloud Storage Expansion
                       </h5>
-                      <p className="text-muted fs-12 mb-0">
+                      <p className="text-muted small mb-0">
                         Expand beyond your plan&apos;s {includedStorageGb} GB base storage.
                       </p>
                     </div>
-                    <i className={`ti ${collapsedSections.storage ? 'ti-chevron-down' : 'ti-chevron-up'} fs-18`}></i>
+                    <i className={`ti ${collapsedSections.storage ? 'ti-chevron-down' : 'ti-chevron-up'} fs-5`}></i>
                   </div>
                   {!collapsedSections.storage && (
                     <div className="card-body p-3 p-md-4 bg-white border-top">
@@ -907,11 +907,11 @@ const SubscriptionConfigurePublic = () => {
                                   backgroundColor: isSel ? '#eef2ff' : '#ffffff',
                                 }}
                               >
-                                <div className="fw-bold text-dark fs-14">
+                                <div className="fw-bold text-dark">
                                   +{sp.storage_capacity} {sp.unit_code || 'GB'}
                                 </div>
-                                <div className="text-muted fs-11 mb-2">{sp.plan_name}</div>
-                                <div className="fw-bold text-primary fs-13">
+                                <div className="text-muted small mb-2">{sp.plan_name}</div>
+                                <div className="fw-bold text-primary small">
                                   +₹{price.toLocaleString('en-IN')}
                                 </div>
                               </div>
@@ -931,13 +931,13 @@ const SubscriptionConfigurePublic = () => {
                     onClick={() => toggleSection('notifications')}
                   >
                     <div>
-                      <h5 className="fw-bold text-dark mb-0 fs-16">
+                      <h5 className="fw-bold text-dark mb-0">
                         <i className="ti ti-bell-ringing text-warning me-2"></i>
                         Prepaid SMS &amp; Push Notification Credits
                       </h5>
-                      <p className="text-muted fs-12 mb-0">Optional metered credits added to your school wallet.</p>
+                      <p className="text-muted small mb-0">Optional metered credits added to your school wallet.</p>
                     </div>
-                    <i className={`ti ${collapsedSections.notifications ? 'ti-chevron-down' : 'ti-chevron-up'} fs-18`}></i>
+                    <i className={`ti ${collapsedSections.notifications ? 'ti-chevron-down' : 'ti-chevron-up'} fs-5`}></i>
                   </div>
                   {!collapsedSections.notifications && (
                     <div className="card-body p-3 p-md-4 bg-white border-top">
@@ -952,10 +952,10 @@ const SubscriptionConfigurePublic = () => {
                             <div className="col-12 col-md-6" key={rec.id}>
                               <div className={`p-3 rounded-3 border h-100 ${isSel ? 'border-primary border-2' : ''}`}>
                                 <div className="d-flex justify-content-between mb-1">
-                                  <strong className="text-dark fs-14">{rec.pack_name || rec.name}</strong>
+                                  <strong className="text-dark">{rec.pack_name || rec.name}</strong>
                                   <strong className="text-primary">₹{rate.toFixed(2)} / credit</strong>
                                 </div>
-                                <p className="text-muted fs-12 mb-2">{rec.message}</p>
+                                <p className="text-muted small mb-2">{rec.message}</p>
                                 <div className="d-flex justify-content-between align-items-center pt-2 border-top">
                                   <div className="form-check form-switch m-0">
                                     <input
@@ -972,7 +972,7 @@ const SubscriptionConfigurePublic = () => {
                                         }))
                                       }
                                     />
-                                    <label className="form-check-label fs-12">Min. {minQty}</label>
+                                    <label className="form-check-label small">Min. {minQty}</label>
                                   </div>
                                   {isSel && (
                                     <input
@@ -1011,13 +1011,13 @@ const SubscriptionConfigurePublic = () => {
                     onClick={() => toggleSection('machines')}
                   >
                     <div>
-                      <h5 className="fw-bold text-dark mb-0 fs-16">
+                      <h5 className="fw-bold text-dark mb-0">
                         <i className="ti ti-device-watch text-success me-2"></i>
                         Biometric Attendance Terminals ({catalog.attendance_machines.length})
                       </h5>
-                      <p className="text-muted fs-12 mb-0">Optional one-time hardware purchase.</p>
+                      <p className="text-muted small mb-0">Optional one-time hardware purchase.</p>
                     </div>
-                    <i className={`ti ${collapsedSections.machines ? 'ti-chevron-down' : 'ti-chevron-up'} fs-18`}></i>
+                    <i className={`ti ${collapsedSections.machines ? 'ti-chevron-down' : 'ti-chevron-up'} fs-5`}></i>
                   </div>
                   {!collapsedSections.machines && (
                     <div className="card-body p-3 p-md-4 bg-white border-top">
@@ -1037,8 +1037,8 @@ const SubscriptionConfigurePublic = () => {
                                   }}
                                 />
                                 <div className="flex-grow-1 overflow-hidden">
-                                  <div className="fw-bold text-dark fs-13 text-truncate">{m.machine_name}</div>
-                                  <div className="fw-bold text-primary fs-13">
+                                  <div className="fw-bold text-dark small text-truncate">{m.machine_name}</div>
+                                  <div className="fw-bold text-primary small">
                                     ₹{Number(m.unit_price).toLocaleString('en-IN')}
                                   </div>
                                 </div>
@@ -1084,13 +1084,13 @@ const SubscriptionConfigurePublic = () => {
                     onClick={() => toggleSection('cards')}
                   >
                     <div>
-                      <h5 className="fw-bold text-dark mb-0 fs-16">
+                      <h5 className="fw-bold text-dark mb-0">
                         <i className="ti ti-id text-info me-2"></i>
                         Smart RFID Cards &amp; Badges ({catalog.rfid_cards.length})
                       </h5>
-                      <p className="text-muted fs-12 mb-0">Optional student &amp; staff smart ID cards.</p>
+                      <p className="text-muted small mb-0">Optional student &amp; staff smart ID cards.</p>
                     </div>
-                    <i className={`ti ${collapsedSections.cards ? 'ti-chevron-down' : 'ti-chevron-up'} fs-18`}></i>
+                    <i className={`ti ${collapsedSections.cards ? 'ti-chevron-down' : 'ti-chevron-up'} fs-5`}></i>
                   </div>
                   {!collapsedSections.cards && (
                     <div className="card-body p-3 p-md-4 bg-white border-top">
@@ -1111,8 +1111,8 @@ const SubscriptionConfigurePublic = () => {
                                   }}
                                 />
                                 <div className="flex-grow-1 overflow-hidden">
-                                  <div className="fw-bold text-dark fs-13 text-truncate">{c.card_name}</div>
-                                  <div className="text-muted fs-11">
+                                  <div className="fw-bold text-dark small text-truncate">{c.card_name}</div>
+                                  <div className="text-muted small">
                                     ₹{Number(c.unit_price).toFixed(2)} • Min. {minQty} pcs
                                   </div>
                                 </div>
@@ -1162,13 +1162,13 @@ const SubscriptionConfigurePublic = () => {
                 {hasPhysicalHardware && (
                   <div className="card border-primary border-2 shadow-sm rounded-3 mb-4">
                     <div className="card-body p-3 p-md-4 bg-white">
-                      <label className="form-label fw-bold text-dark fs-13">
+                      <label className="form-label fw-bold text-dark small">
                         <i className="ti ti-truck-delivery text-primary me-2"></i>
                         Campus Delivery / Shipping Address <span className="text-danger">*</span>
                       </label>
                       <textarea
                         rows={2}
-                        className="form-control fs-13"
+                        className="form-control small"
                         placeholder="Enter complete school campus delivery address..."
                         value={shippingAddress}
                         onChange={(e) => setShippingAddress(e.target.value)}
@@ -1182,13 +1182,13 @@ const SubscriptionConfigurePublic = () => {
               <div className="col-12 col-lg-4">
                 <div className="card border-0 shadow-sm rounded-3 sticky-top" style={{ top: '88px' }}>
                   <div className="card-header bg-white border-bottom p-3 p-md-4">
-                    <h5 className="fw-bold text-dark mb-0 fs-16">
+                    <h5 className="fw-bold text-dark mb-0">
                       <i className="ti ti-receipt-2 me-2 text-primary"></i>
                       Order Summary
                     </h5>
                   </div>
                   <div className="card-body p-3 p-md-4 bg-white">
-                    <div className="d-flex justify-content-between fs-13 mb-2">
+                    <div className="d-flex justify-content-between small mb-2">
                       <span>
                         <strong>{selectedPlan.plan_name}</strong> ({cycleMeta.label})
                       </span>
@@ -1196,25 +1196,25 @@ const SubscriptionConfigurePublic = () => {
                     </div>
 
                     {selectedStoragePlan && (
-                      <div className="d-flex justify-content-between fs-12 mb-2 text-muted">
+                      <div className="d-flex justify-content-between small mb-2 text-muted">
                         <span>Storage: {selectedStoragePlan.plan_name}</span>
                         <strong className="text-dark">+₹{storageTotal.toLocaleString('en-IN')}</strong>
                       </div>
                     )}
                     {selectedNotificationsList.map((n) => (
-                      <div className="d-flex justify-content-between fs-12 mb-2 text-muted" key={n.id}>
+                      <div className="d-flex justify-content-between small mb-2 text-muted" key={n.id}>
                         <span>{n.pack_name || n.name} ({n.quantity.toLocaleString('en-IN')})</span>
                         <strong className="text-dark">+₹{n.totalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>
                       </div>
                     ))}
                     {selectedMachinesList.map((m) => (
-                      <div className="d-flex justify-content-between fs-12 mb-2 text-muted" key={m.id}>
+                      <div className="d-flex justify-content-between small mb-2 text-muted" key={m.id}>
                         <span>{m.machine_name} × {m.quantity}</span>
                         <strong className="text-dark">+₹{m.totalPrice.toLocaleString('en-IN')}</strong>
                       </div>
                     ))}
                     {selectedCardsList.map((c) => (
-                      <div className="d-flex justify-content-between fs-12 mb-2 text-muted" key={c.id}>
+                      <div className="d-flex justify-content-between small mb-2 text-muted" key={c.id}>
                         <span>{c.card_name} × {c.quantity}</span>
                         <strong className="text-dark">+₹{c.totalPrice.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>
                       </div>
@@ -1244,33 +1244,33 @@ const SubscriptionConfigurePublic = () => {
                             </button>
                           </form>
                         ) : (
-                          <div className="p-2 rounded bg-success-subtle border border-success-subtle d-flex justify-content-between align-items-center fs-12">
+                          <div className="p-2 rounded bg-success-subtle border border-success-subtle d-flex justify-content-between align-items-center small">
                             <span className="text-success fw-bold">
                               {appliedCoupon.code} (-₹{discountAmount.toLocaleString('en-IN')})
                             </span>
                             <button
                               type="button"
-                              className="btn btn-sm btn-link text-danger p-0 text-decoration-none fs-11"
+                              className="btn btn-sm btn-link text-danger p-0 text-decoration-none small"
                               onClick={handleRemoveCoupon}
                             >
                               Remove
                             </button>
                           </div>
                         )}
-                        {couponError && <div className="text-danger fs-11 mt-1">{couponError}</div>}
+                        {couponError && <div className="text-danger small mt-1">{couponError}</div>}
                       </div>
                     )}
 
                     {/* Net Totals (Zero GST) */}
                     <div className="border-top pt-3 mt-3">
-                      <div className="d-flex justify-content-between fs-13 mb-1">
+                      <div className="d-flex justify-content-between small mb-1">
                         <span className="text-muted">Subtotal</span>
                         <span className="fw-semibold text-dark">
                           ₹{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </span>
                       </div>
                       {discountAmount > 0 && (
-                        <div className="d-flex justify-content-between fs-13 mb-1 text-success">
+                        <div className="d-flex justify-content-between small mb-1 text-success">
                           <span>Promo Discount</span>
                           <span className="fw-bold">
                             -₹{discountAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -1281,13 +1281,13 @@ const SubscriptionConfigurePublic = () => {
                         <>
                           {gstBreakdown.taxType === 'intra_state' ? (
                             <>
-                              <div className="d-flex justify-content-between fs-13 mb-1">
+                              <div className="d-flex justify-content-between small mb-1">
                                 <span className="text-muted">CGST ({gstBreakdown.cgstPercentage}%)</span>
                                 <span className="fw-semibold text-dark">
                                   +₹{gstBreakdown.cgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                                 </span>
                               </div>
-                              <div className="d-flex justify-content-between fs-13 mb-1">
+                              <div className="d-flex justify-content-between small mb-1">
                                 <span className="text-muted">SGST ({gstBreakdown.sgstPercentage}%)</span>
                                 <span className="fw-semibold text-dark">
                                   +₹{gstBreakdown.sgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -1295,14 +1295,14 @@ const SubscriptionConfigurePublic = () => {
                               </div>
                             </>
                           ) : gstBreakdown.taxType === 'inter_state' ? (
-                            <div className="d-flex justify-content-between fs-13 mb-1">
+                            <div className="d-flex justify-content-between small mb-1">
                               <span className="text-muted">IGST ({gstBreakdown.igstPercentage}%)</span>
                               <span className="fw-semibold text-dark">
                                 +₹{gstBreakdown.igstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                               </span>
                             </div>
                           ) : (
-                            <div className="d-flex justify-content-between fs-13 mb-1">
+                            <div className="d-flex justify-content-between small mb-1">
                               <span className="text-muted">GST ({gstBreakdown.gstPercentage}%)</span>
                               <span className="fw-semibold text-dark">
                                 +₹{gstBreakdown.taxAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -1312,8 +1312,8 @@ const SubscriptionConfigurePublic = () => {
                         </>
                       )}
                       <div className="d-flex justify-content-between align-items-center pt-2 border-top mt-2 mb-3">
-                        <span className="fw-bold text-dark fs-15">Total Due</span>
-                        <span className="fw-bold text-primary fs-22">
+                        <span className="fw-bold text-dark">Total Due</span>
+                        <span className="fw-bold text-primary fs-4">
                           ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </span>
                       </div>
@@ -1324,7 +1324,7 @@ const SubscriptionConfigurePublic = () => {
                             {(!appliedCoupon || trialDiscountAmount > 0) && (
                               <button
                                 type="button"
-                                className="btn btn-success w-100 py-2 px-3 fw-bold fs-14 shadow-sm"
+                                className="btn btn-success w-100 py-2 px-3 fw-bold shadow-sm"
                                 disabled={submitting}
                                 onClick={() => handleCompleteRegistrationWithConfig(true)}
                               >
@@ -1337,9 +1337,9 @@ const SubscriptionConfigurePublic = () => {
                             )}
                             <button
                               type="button"
-                              className={`btn w-100 py-2 px-3 fw-bold fs-13 ${
+                              className={`btn w-100 py-2 px-3 fw-bold small ${
                                 appliedCoupon && trialDiscountAmount <= 0
-                                  ? 'btn-primary shadow-sm fs-14'
+                                  ? 'btn-primary shadow-sm '
                                   : 'btn-outline-primary'
                               }`}
                               disabled={submitting}
@@ -1355,7 +1355,7 @@ const SubscriptionConfigurePublic = () => {
                         ) : (
                           <button
                             type="button"
-                            className={`btn w-100 py-2 px-3 fw-bold fs-14 shadow-sm ${
+                            className={`btn w-100 py-2 px-3 fw-bold shadow-sm ${
                               isPureTrialPlan ? 'btn-success' : 'btn-primary'
                             }`}
                             disabled={submitting}
@@ -1373,7 +1373,7 @@ const SubscriptionConfigurePublic = () => {
                       ) : (
                         <button
                           type="button"
-                          className={`btn w-100 py-2 px-3 fw-bold fs-14 shadow-sm ${
+                          className={`btn w-100 py-2 px-3 fw-bold shadow-sm ${
                             isSelectedTrial ? 'btn-success' : 'btn-primary'
                           }`}
                           disabled={submitting}
@@ -1396,7 +1396,7 @@ const SubscriptionConfigurePublic = () => {
       </main>
 
       {footerText && (
-        <footer className="bg-white border-top py-3 text-center text-muted fs-13 mt-auto w-100">
+        <footer className="bg-white border-top py-3 text-center text-muted small mt-auto w-100">
           <div className="container">{footerText}</div>
         </footer>
       )}

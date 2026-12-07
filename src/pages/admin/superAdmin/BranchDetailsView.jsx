@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
+import { Alert, Badge, Button, Card, Col, Row, Spinner, Table } from 'react-bootstrap';
 import { fetchSuperAdminBranchDetailsApi } from '../../../api/superAdmin.api';
 import Avatar from '../../../components/common/Avatar';
 
@@ -11,7 +12,6 @@ const formatINR = (val) => {
 
 const BranchDetailsView = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
   const [details, setDetails] = useState(null);
@@ -45,7 +45,7 @@ const BranchDetailsView = () => {
     return (
       <div className="content">
         <div className="d-flex justify-content-center align-items-center py-5">
-          <div className="spinner-border text-primary me-2" role="status"></div>
+          <Spinner animation="border" variant="primary" className="me-2" />
           <span>Loading branch details...</span>
         </div>
       </div>
@@ -55,13 +55,13 @@ const BranchDetailsView = () => {
   if (error || !details) {
     return (
       <div className="content">
-        <div className="alert alert-danger shadow-sm my-4">
-          <h5 className="alert-heading fw-bold mb-2">Error Loading Branch Details</h5>
+        <Alert variant="danger" className="shadow-sm my-4">
+          <Alert.Heading as="h5" className="fw-bold mb-2">Error Loading Branch Details</Alert.Heading>
           <p className="mb-3">{error || 'Branch details could not be retrieved.'}</p>
-          <Link to="/admin/super-admin/dashboard" className="btn btn-outline-danger btn-sm">
+          <Button as={Link} to="/admin/super-admin/dashboard" variant="outline-danger" size="sm">
             &larr; Back to Organization Dashboard
-          </Link>
-        </div>
+          </Button>
+        </Alert>
       </div>
     );
   }
@@ -71,18 +71,18 @@ const BranchDetailsView = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <div className="d-flex align-items-center gap-2">
-            <h3 className="page-title mb-0 fw-bold">{overview.branchName}</h3>
+      <Row className="align-items-center justify-content-between mb-4 g-2">
+        <Col xs="auto">
+          <div className="d-flex align-items-center gap-2 flex-wrap">
+            <h3 className="mb-0 fw-bold">{overview.branchName}</h3>
             {overview.isMainBranch && (
-              <span className="badge bg-primary">Main Campus</span>
+              <Badge bg="primary">Main Campus</Badge>
             )}
-            <span className={`badge ${overview.statusCode === 1 ? 'bg-success' : 'bg-secondary'}`}>
+            <Badge bg={overview.statusCode === 1 ? 'success' : 'secondary'}>
               {overview.status}
-            </span>
+            </Badge>
           </div>
-          <nav className="mt-1">
+          <nav className="mt-1" aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/super-admin/dashboard">Organization</Link>
@@ -92,51 +92,51 @@ const BranchDetailsView = () => {
               </li>
             </ol>
           </nav>
-        </div>
+        </Col>
 
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <Link to="/admin/super-admin/dashboard" className="btn btn-outline-secondary btn-sm">
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+          <Button as={Link} to="/admin/super-admin/dashboard" variant="outline-secondary" size="sm">
             &larr; Back to Dashboard
-          </Link>
-          <Link to="/admin/settings/branches" className="btn btn-primary btn-sm shadow-sm">
+          </Button>
+          <Button as={Link} to="/admin/settings/branches" variant="primary" size="sm">
             <i className="ti ti-edit me-1"></i> Edit Branch Settings
-          </Link>
-        </div>
-      </div>
+          </Button>
+        </Col>
+      </Row>
 
       {/* Row 1: Campus Overview & Head Card */}
-      <div className="row g-3 mb-4">
-        <div className="col-lg-8">
-          <div className="card border-0 shadow-sm h-100">
-            <div className="card-header bg-white border-bottom py-3">
-              <h5 className="card-title mb-0 fw-bold">Campus Profile & Location</h5>
-            </div>
-            <div className="card-body">
-              <div className="row g-3">
-                <div className="col-md-6">
+      <Row className="g-3 mb-4">
+        <Col lg={8}>
+          <Card className="border-0 shadow-sm h-100">
+            <Card.Header className="bg-white border-bottom py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold">Campus Profile &amp; Location</Card.Title>
+            </Card.Header>
+            <Card.Body>
+              <Row className="g-3">
+                <Col md={6}>
                   <span className="text-muted small d-block mb-1">Campus Name</span>
                   <span className="fw-bold text-dark">{overview.branchName}</span>
-                </div>
-                <div className="col-md-6">
+                </Col>
+                <Col md={6}>
                   <span className="text-muted small d-block mb-1">Branch Code</span>
-                  <span className="badge bg-light text-dark border">{overview.branchCode}</span>
-                </div>
-                <div className="col-md-6">
+                  <Badge bg="light" text="dark" className="border">{overview.branchCode}</Badge>
+                </Col>
+                <Col md={6}>
                   <span className="text-muted small d-block mb-1">Helpline Phone</span>
                   <span className="fw-semibold text-dark">{overview.phone || 'Not Provided'}</span>
-                </div>
-                <div className="col-md-6">
+                </Col>
+                <Col md={6}>
                   <span className="text-muted small d-block mb-1">Email Address</span>
                   <span className="fw-semibold text-dark">{overview.email || 'Not Provided'}</span>
-                </div>
-                <div className="col-12">
+                </Col>
+                <Col xs={12}>
                   <span className="text-muted small d-block mb-1">Street Address</span>
                   <p className="text-dark mb-0">
                     {[overview.address, overview.city, overview.state, overview.country, overview.pincode]
                       .filter(Boolean)
                       .join(', ') || 'Address not registered'}
                   </p>
-                </div>
+                </Col>
                 {(() => {
                   // Read-only Teacher App attendance geofence (if provided by the API)
                   const lat = overview.latitude ?? overview.lat;
@@ -148,14 +148,16 @@ const BranchDetailsView = () => {
                   const geoAddress = overview.geoAddress ?? overview.geo_address;
                   const geoEnabled = Number(overview.geoAttendanceEnabled ?? overview.geo_attendance_enabled ?? 1) === 1;
                   return (
-                    <div className="col-12">
+                    <Col xs={12}>
                       <span className="text-muted small d-block mb-1">Attendance Location (Teacher App)</span>
                       <div className="d-flex align-items-center flex-wrap gap-2">
-                        <span
-                          className={`badge ${geoEnabled ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-light text-muted border'}`}
+                        <Badge
+                          bg={geoEnabled ? 'success-subtle' : 'light'}
+                          text={geoEnabled ? 'success-emphasis' : 'dark'}
+                          className={`border ${geoEnabled ? 'border-success-subtle' : ''}`}
                         >
                           {geoEnabled ? `Set${radius ? ` · ${radius} m` : ''}` : 'Disabled'}
-                        </span>
+                        </Badge>
                         {geoAddress && <span className="text-dark small">{geoAddress}</span>}
                         <a
                           href={`https://www.google.com/maps?q=${lat},${lng}`}
@@ -167,21 +169,21 @@ const BranchDetailsView = () => {
                           {Number(lat).toFixed(5)}, {Number(lng).toFixed(5)}
                         </a>
                       </div>
-                    </div>
+                    </Col>
                   );
                 })()}
-              </div>
-            </div>
-          </div>
-        </div>
+              </Row>
+            </Card.Body>
+          </Card>
+        </Col>
 
         {/* Head / Principal Card */}
-        <div className="col-lg-4">
-          <div className="card border-0 shadow-sm h-100">
-            <div className="card-header bg-white border-bottom py-3">
-              <h5 className="card-title mb-0 fw-bold">Campus Leadership</h5>
-            </div>
-            <div className="card-body text-center p-4">
+        <Col lg={4}>
+          <Card className="border-0 shadow-sm h-100">
+            <Card.Header className="bg-white border-bottom py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold">Campus Leadership</Card.Title>
+            </Card.Header>
+            <Card.Body className="text-center p-4">
               <Avatar
                 src={overview.headPicture}
                 name={overview.principalName}
@@ -189,9 +191,9 @@ const BranchDetailsView = () => {
                 className="mx-auto mb-3 shadow-sm"
               />
               <h5 className="fw-bold text-dark mb-1">{overview.principalName}</h5>
-              <span className="badge bg-primary-transparent text-primary mb-3">
+              <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle mb-3">
                 {overview.headRole}
-              </span>
+              </Badge>
               <div className="text-start border-top pt-3 small">
                 <div className="mb-2 text-muted">
                   <i className="ti ti-mail me-2"></i>
@@ -202,16 +204,16 @@ const BranchDetailsView = () => {
                   <span>{overview.headPhone || 'No phone registered'}</span>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
       {/* Row 2: Academic Statistics & Attendance */}
-      <div className="row g-3 mb-4">
+      <Row className="g-3 mb-4">
         {/* Academic KPI Cards */}
-        <div className="col-md-3">
-          <div className="card border-0 shadow-sm p-3">
+        <Col md={3}>
+          <Card className="border-0 shadow-sm p-3">
             <div className="d-flex align-items-center justify-content-between mb-2">
               <span className="text-muted small fw-semibold">STUDENTS</span>
               <i className="ti ti-school fs-3 text-info"></i>
@@ -220,11 +222,11 @@ const BranchDetailsView = () => {
             <span className="text-success small fw-semibold">
               Active: {academic.students.active} &bull; Inactive: {academic.students.inactive}
             </span>
-          </div>
-        </div>
+          </Card>
+        </Col>
 
-        <div className="col-md-3">
-          <div className="card border-0 shadow-sm p-3">
+        <Col md={3}>
+          <Card className="border-0 shadow-sm p-3">
             <div className="d-flex align-items-center justify-content-between mb-2">
               <span className="text-muted small fw-semibold">TEACHERS</span>
               <i className="ti ti-users fs-3 text-warning"></i>
@@ -233,24 +235,24 @@ const BranchDetailsView = () => {
             <span className="text-success small fw-semibold">
               Active: {academic.teachers.active} &bull; Inactive: {academic.teachers.inactive}
             </span>
-          </div>
-        </div>
+          </Card>
+        </Col>
 
-        <div className="col-md-3">
-          <div className="card border-0 shadow-sm p-3">
+        <Col md={3}>
+          <Card className="border-0 shadow-sm p-3">
             <div className="d-flex align-items-center justify-content-between mb-2">
-              <span className="text-muted small fw-semibold">CLASSES & SECTIONS</span>
+              <span className="text-muted small fw-semibold">CLASSES &amp; SECTIONS</span>
               <i className="ti ti-chalkboard fs-3 text-primary"></i>
             </div>
             <h3 className="fw-bold text-dark mb-1">{academic.classesCount}</h3>
             <span className="text-muted small">
               {academic.sectionsCount} Sections Configured
             </span>
-          </div>
-        </div>
+          </Card>
+        </Col>
 
-        <div className="col-md-3">
-          <div className="card border-0 shadow-sm p-3">
+        <Col md={3}>
+          <Card className="border-0 shadow-sm p-3">
             <div className="d-flex align-items-center justify-content-between mb-2">
               <span className="text-muted small fw-semibold">BRANCH STORAGE</span>
               <i className="ti ti-database fs-3 text-secondary"></i>
@@ -259,33 +261,39 @@ const BranchDetailsView = () => {
             <span className="text-muted small">
               {storage.materialsCount} study materials &bull; {storage.documentsCount} docs
             </span>
-          </div>
-        </div>
-      </div>
+          </Card>
+        </Col>
+      </Row>
 
       {/* Row 3: Financial & Attendance Summaries */}
-      <div className="row g-3 mb-4">
+      <Row className="g-3 mb-4">
         {/* Financial Performance */}
-        <div className="col-lg-6">
-          <div className="card border-0 shadow-sm h-100">
-            <div className="card-header bg-white border-bottom py-3">
-              <h5 className="card-title mb-0 fw-bold">Campus Financial Overview</h5>
-            </div>
-            <div className="card-body">
-              <div className="row g-3 mb-4">
-                <div className="col-4 text-center p-3 rounded bg-light border">
-                  <span className="text-muted small d-block mb-1">Invoiced</span>
-                  <h5 className="fw-bold text-dark mb-0">{formatINR(finance.feesInvoiced)}</h5>
-                </div>
-                <div className="col-4 text-center p-3 rounded bg-light border">
-                  <span className="text-muted small d-block mb-1">Collected</span>
-                  <h5 className="fw-bold text-success mb-0">{formatINR(finance.feesCollected)}</h5>
-                </div>
-                <div className="col-4 text-center p-3 rounded bg-light border">
-                  <span className="text-muted small d-block mb-1">Outstanding</span>
-                  <h5 className="fw-bold text-danger mb-0">{formatINR(finance.feesOutstanding)}</h5>
-                </div>
-              </div>
+        <Col lg={6}>
+          <Card className="border-0 shadow-sm h-100">
+            <Card.Header className="bg-white border-bottom py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold">Campus Financial Overview</Card.Title>
+            </Card.Header>
+            <Card.Body>
+              <Row className="g-3 mb-4">
+                <Col xs={4}>
+                  <div className="text-center p-3 rounded bg-light border">
+                    <span className="text-muted small d-block mb-1">Invoiced</span>
+                    <h5 className="fw-bold text-dark mb-0">{formatINR(finance.feesInvoiced)}</h5>
+                  </div>
+                </Col>
+                <Col xs={4}>
+                  <div className="text-center p-3 rounded bg-light border">
+                    <span className="text-muted small d-block mb-1">Collected</span>
+                    <h5 className="fw-bold text-success mb-0">{formatINR(finance.feesCollected)}</h5>
+                  </div>
+                </Col>
+                <Col xs={4}>
+                  <div className="text-center p-3 rounded bg-light border">
+                    <span className="text-muted small d-block mb-1">Outstanding</span>
+                    <h5 className="fw-bold text-danger mb-0">{formatINR(finance.feesOutstanding)}</h5>
+                  </div>
+                </Col>
+              </Row>
 
               <div className="p-3 rounded bg-light border mb-3">
                 <div className="d-flex justify-content-between mb-1">
@@ -300,46 +308,44 @@ const BranchDetailsView = () => {
 
               <h6 className="fw-bold text-dark small text-uppercase mb-2">Recent Fee Transactions</h6>
               {finance.recentPayments && finance.recentPayments.length > 0 ? (
-                <div className="table-responsive">
-                  <table className="table table-sm table-borderless align-middle mb-0">
-                    <thead className="table-light small text-muted">
-                      <tr>
-                        <th>Receipt</th>
-                        <th>Student</th>
-                        <th>Class</th>
-                        <th className="text-end">Amount</th>
+                <Table striped bordered hover responsive size="sm" className="align-middle mb-0">
+                  <thead className="table-light small text-muted">
+                    <tr>
+                      <th>Receipt</th>
+                      <th>Student</th>
+                      <th>Class</th>
+                      <th className="text-end">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {finance.recentPayments.map((p) => (
+                      <tr key={p.id} className="small">
+                        <td>
+                          <span className="fw-semibold text-dark">{p.receiptNo || p.txnNo}</span>
+                        </td>
+                        <td>{p.studentName}</td>
+                        <td>{p.className}</td>
+                        <td className="text-end fw-bold text-success">
+                          {formatINR(p.amountPaid)}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {finance.recentPayments.map((p) => (
-                        <tr key={p.id} className="border-bottom small">
-                          <td>
-                            <span className="fw-semibold text-dark">{p.receiptNo || p.txnNo}</span>
-                          </td>
-                          <td>{p.studentName}</td>
-                          <td>{p.className}</td>
-                          <td className="text-end fw-bold text-success">
-                            {formatINR(p.amountPaid)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </Table>
               ) : (
                 <p className="text-muted small mb-0">No fee transactions recorded for this branch.</p>
               )}
-            </div>
-          </div>
-        </div>
+            </Card.Body>
+          </Card>
+        </Col>
 
         {/* Today's Attendance & Faculty Roster */}
-        <div className="col-lg-6">
-          <div className="card border-0 shadow-sm h-100">
-            <div className="card-header bg-white border-bottom py-3">
-              <h5 className="card-title mb-0 fw-bold">Today's Attendance & Faculty</h5>
-            </div>
-            <div className="card-body">
+        <Col lg={6}>
+          <Card className="border-0 shadow-sm h-100">
+            <Card.Header className="bg-white border-bottom py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold">Today&apos;s Attendance &amp; Faculty</Card.Title>
+            </Card.Header>
+            <Card.Body>
               {/* Today's Attendance */}
               <div className="p-3 rounded bg-light border mb-4">
                 <span className="fw-bold text-dark small text-uppercase d-block mb-2">
@@ -364,42 +370,40 @@ const BranchDetailsView = () => {
               {/* Faculty Roster */}
               <h6 className="fw-bold text-dark small text-uppercase mb-2">Assigned Faculty Members</h6>
               {staff.teachers && staff.teachers.length > 0 ? (
-                <div className="table-responsive">
-                  <table className="table table-sm table-hover align-middle mb-0">
-                    <thead className="table-light small text-muted">
-                      <tr>
-                        <th>Teacher</th>
-                        <th>Contact</th>
-                        <th>Status</th>
+                <Table striped bordered hover responsive size="sm" className="align-middle mb-0">
+                  <thead className="table-light small text-muted">
+                    <tr>
+                      <th>Teacher</th>
+                      <th>Contact</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {staff.teachers.map((t) => (
+                      <tr key={t.id} className="small">
+                        <td>
+                          <span className="fw-semibold text-dark">{t.name}</span>
+                          {t.qualification && (
+                            <span className="text-muted d-block small">{t.qualification}</span>
+                          )}
+                        </td>
+                        <td className="text-muted">{t.phone || t.email || 'N/A'}</td>
+                        <td>
+                          <Badge bg={t.status === 'Active' ? 'success' : 'secondary'}>
+                            {t.status}
+                          </Badge>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {staff.teachers.map((t) => (
-                        <tr key={t.id} className="small">
-                          <td>
-                            <span className="fw-semibold text-dark">{t.name}</span>
-                            {t.qualification && (
-                              <span className="text-muted d-block small">{t.qualification}</span>
-                            )}
-                          </td>
-                          <td className="text-muted">{t.phone || t.email || 'N/A'}</td>
-                          <td>
-                            <span className={`badge ${t.status === 'Active' ? 'bg-success' : 'bg-secondary'}`}>
-                              {t.status}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </Table>
               ) : (
                 <p className="text-muted small mb-0">No faculty members assigned to this campus.</p>
               )}
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
     </div>
   );
 };

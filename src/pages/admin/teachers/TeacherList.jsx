@@ -1,8 +1,21 @@
 import { getServerBaseUrl, resolveImageUrl } from '../../../utils/url.util';
 import { confirmAction } from '../../../utils/confirmModal';
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Modal,
+  Row,
+  Spinner,
+  Stack,
+} from 'react-bootstrap';
 import {
   fetchTeachersApi,
   createTeacherApi,
@@ -16,7 +29,9 @@ import { fetchClassesApi, fetchSectionsApi, fetchSubjectsApi } from '../../../ap
 import maleUser from '../../../assets/male-user.png';
 import femaleUser from '../../../assets/female-user.png';
 import Avatar from '../../../components/common/Avatar';
+import AppSelect from '../../../components/common/AppSelect';
 import TableActionMenu from '../../../components/common/TableActionMenu';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import NoData from '../../../components/common/NoData';
 import { encodeParam } from '../../../utils/idHelper';
 
@@ -428,137 +443,154 @@ const TeacherList = () => {
     }
   };
 
-  return (
-    <div className="content content-two">
-      {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Teachers</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">Staff</li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Teachers
-              </li>
-            </ol>
-          </nav>
-        </div>
+  const classOptions = useMemo(
+    () => classes.map((c) => ({ value: String(c.id), label: c.class_name })),
+    [classes]
+  );
 
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <div className="mb-2">
-            <button
+  const sectionOptions = useMemo(
+    () => sections.map((s) => ({ value: String(s.id), label: s.section_name })),
+    [sections]
+  );
+
+  const subjectOptions = useMemo(
+    () => subjects.map((sub) => ({ value: String(sub.id), label: sub.subject_name })),
+    [subjects]
+  );
+
+  return (
+    <div className="content">
+      {/* Page Header */}
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Teachers</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs="span">Staff</Breadcrumb.Item>
+            <Breadcrumb.Item active>Teachers</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
               type="button"
-              className="btn btn-light fw-medium d-inline-flex align-items-center"
+              variant="outline-secondary"
               onClick={handleOpenImportModal}
             >
               <i className="ti ti-file-import me-2"></i>Import
-            </button>
-          </div>
-          <div className="mb-2">
-            <Link
+            </Button>
+            <Button
+              as={Link}
               to="/admin/teachers/add"
-              className="btn btn-primary d-flex align-items-center"
+              variant="primary"
             >
               <i className="ti ti-square-rounded-plus me-2"></i>Add Teacher
-            </Link>
-          </div>
-        </div>
-      </div>
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-3 border rounded-1 d-flex align-items-center justify-content-between flex-wrap mb-4 pb-0 shadow-sm">
-        <form className="row w-100" onSubmit={handleSearchSubmit}>
-          <div className="col-md-5 col-lg-4">
-            <div className="mb-3">
-              <label className="form-label fw-semibold">Search Teacher</label>
-              <div className="input-group">
-                <span className="input-group-text bg-light border-end-0">
-                  <i className="ti ti-search text-muted"></i>
-                </span>
-                <input
-                  type="text"
-                  className="form-control border-start-0 ps-0"
-                  placeholder="Search by Name, ID, or Phone..."
-                  value={searchName}
-                  onChange={(e) => setSearchName(e.target.value)}
-                />
-                {searchName && (
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary border-start-0"
-                    onClick={() => setSearchName('')}
-                    title="Clear search"
+      <Card className="shadow-sm mb-4">
+        <Card.Body>
+          <Form onSubmit={handleSearchSubmit}>
+            <Row className="g-3 align-items-end">
+              <Col md={5} lg={4}>
+                <Form.Group controlId="teacherSearchName">
+                  <Form.Label className="fw-semibold">Search Teacher</Form.Label>
+                  <InputGroup>
+                    <InputGroup.Text>
+                      <i className="ti ti-search text-muted"></i>
+                    </InputGroup.Text>
+                    <Form.Control
+                      type="text"
+                      placeholder="Search by Name, ID, or Phone..."
+                      value={searchName}
+                      onChange={(e) => setSearchName(e.target.value)}
+                    />
+                    {searchName && (
+                      <Button
+                        type="button"
+                        variant="outline-secondary"
+                        onClick={() => setSearchName('')}
+                        title="Clear search"
+                      >
+                        <i className="ti ti-x"></i>
+                      </Button>
+                    )}
+                  </InputGroup>
+                </Form.Group>
+              </Col>
+
+              <Col md={4} lg={3}>
+                <Form.Group controlId="teacherSearchEmail">
+                  <Form.Label className="fw-semibold">Email Address</Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="Search by Email..."
+                    value={searchEmail}
+                    onChange={(e) => setSearchEmail(e.target.value)}
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={3} lg={2}>
+                <Form.Group controlId="teacherStatusFilter">
+                  <Form.Label className="fw-semibold">Status</Form.Label>
+                  <Form.Select
+                    value={statusFilter}
+                    onChange={(e) => handleStatusChange(e.target.value)}
                   >
-                    <i className="ti ti-x"></i>
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-          <div className="col-md-4 col-lg-3">
-            <div className="mb-3">
-              <label className="form-label fw-semibold">Email Address</label>
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Search by Email..."
-                value={searchEmail}
-                onChange={(e) => setSearchEmail(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="col-md-3 col-lg-2">
-            <div className="mb-3">
-              <label className="form-label fw-semibold">Status</label>
-              <select
-                className="form-select"
-                value={statusFilter}
-                onChange={(e) => handleStatusChange(e.target.value)}
-              >
-                <option value="">All Status</option>
-                <option value="1">Active</option>
-                <option value="2">Inactive</option>
-              </select>
-            </div>
-          </div>
-          <div className="col-md-12 col-lg-3 d-flex align-items-center">
-            <div className="mb-3 w-100">
-              <label className="form-label d-block">&nbsp;</label>
-              <div className="d-flex gap-2">
-                <button type="submit" className="btn btn-primary flex-fill d-flex align-items-center justify-content-center">
-                  <i className="ti ti-search me-1"></i> Search
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary d-flex align-items-center justify-content-center"
-                  onClick={handleResetFilters}
-                  title="Reset all filters"
-                >
-                  <i className="ti ti-refresh me-1"></i> Reset
-                </button>
-              </div>
-            </div>
-          </div>
-        </form>
-      </div>
+                    <option value="">All Status</option>
+                    <option value="1">Active</option>
+                    <option value="2">Inactive</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+
+              <Col md={12} lg={3}>
+                <Stack direction="horizontal" gap={2}>
+                  <Button type="submit" variant="primary" className="flex-fill">
+                    <i className="ti ti-search me-1"></i> Search
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline-secondary"
+                    onClick={handleResetFilters}
+                    title="Reset all filters"
+                  >
+                    <i className="ti ti-refresh me-1"></i> Reset
+                  </Button>
+                </Stack>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
 
       {/* Summary Info Banner */}
       <div className="d-flex align-items-center justify-content-between mb-3 px-1 flex-wrap gap-2">
         <div className="text-muted small">
-          Showing <span className="fw-bold text-dark">{teachers.length}</span> of <span className="fw-bold text-dark">{totalCount}</span> Teachers
+          Showing <span className="fw-bold text-dark">{teachers.length}</span> of{' '}
+          <span className="fw-bold text-dark">{totalCount}</span> Teachers
           {(appliedFilters.search || appliedFilters.email || appliedFilters.status) && (
-            <span className="ms-2 badge bg-primary-subtle text-primary">Filtered</span>
+            <Badge bg="primary-subtle" text="primary" className="ms-2 border border-primary-subtle">
+              Filtered
+            </Badge>
           )}
         </div>
-        <div className="d-flex align-items-center gap-2">
-          <label className="form-label text-muted small mb-0">Per Page:</label>
-          <select
-            className="form-select form-select-sm"
-            style={{ width: '80px' }}
+        <Stack direction="horizontal" gap={2}>
+          <Form.Label htmlFor="teacherLimitSelect" className="text-muted small mb-0">
+            Per Page:
+          </Form.Label>
+          <Form.Select
+            id="teacherLimitSelect"
+            size="sm"
+            style={{ width: 'auto' }}
             value={limit}
             onChange={(e) => handleLimitChange(e.target.value)}
           >
@@ -566,23 +598,23 @@ const TeacherList = () => {
             <option value={24}>24</option>
             <option value={48}>48</option>
             <option value={100}>100</option>
-          </select>
-        </div>
+          </Form.Select>
+        </Stack>
       </div>
 
       {/* Teacher Grid Container */}
-      <div className="row" id="teacherCardDiv">
+      <Row id="teacherCardDiv" className="g-4">
         {loading ? (
-          <div className="col-12 text-center py-5">
-            <div className="spinner-border text-primary" role="status" style={{ width: '2.5rem', height: '2.5rem' }}>
+          <Col xs={12} className="text-center py-5">
+            <Spinner animation="border" variant="primary" role="status">
               <span className="visually-hidden">Loading...</span>
-            </div>
-            <p className="mt-2 text-muted fw-semibold">Loading teachers...</p>
-          </div>
+            </Spinner>
+            <p className="mt-2 text-muted fw-semibold mb-0">Loading teachers...</p>
+          </Col>
         ) : teachers.length === 0 ? (
-          <div className="col-12">
-            <div className="card text-center py-4 shadow-sm">
-              <div className="card-body">
+          <Col xs={12}>
+            <Card className="text-center py-4 shadow-sm">
+              <Card.Body>
                 <NoData
                   title="No Teachers Found"
                   message={
@@ -592,34 +624,37 @@ const TeacherList = () => {
                   }
                   imageHeight={130}
                   action={
-                    <div className="d-flex justify-content-center gap-2">
+                    <Stack direction="horizontal" gap={2} className="justify-content-center">
                       {appliedFilters.search || appliedFilters.email || appliedFilters.status ? (
-                        <button className="btn btn-outline-secondary btn-sm" onClick={handleResetFilters}>
+                        <Button variant="outline-secondary" size="sm" onClick={handleResetFilters}>
                           <i className="ti ti-refresh me-1"></i>Reset Filters
-                        </button>
+                        </Button>
                       ) : null}
-                      <Link to="/admin/teachers/add" className="btn btn-primary btn-sm">
+                      <Button as={Link} to="/admin/teachers/add" variant="primary" size="sm">
                         <i className="ti ti-square-rounded-plus me-2"></i>Add Teacher
-                      </Link>
-                    </div>
+                      </Button>
+                    </Stack>
                   }
                 />
-              </div>
-            </div>
-          </div>
+              </Card.Body>
+            </Card>
+          </Col>
         ) : (
           teachers.map((teacher) => (
-            <div
+            <Col
               key={teacher.id}
-              className="col-xxl-3 col-xl-4 col-md-6 d-flex mb-4"
+              xxl={3}
+              xl={4}
+              md={6}
+              className="d-flex"
               id={`teacher_card_${teacher.id}`}
             >
-              <div className="card flex-fill shadow-sm border">
+              <Card className="flex-fill shadow-sm">
                 {/* Card Header */}
-                <div className="card-header d-flex align-items-center justify-content-between">
+                <Card.Header className="bg-white d-flex align-items-center justify-content-between">
                   <Link
                     to={`/admin/teachers/${encodeParam(teacher.id)}`}
-                    className="link-primary fw-bold text-truncate"
+                    className="link-primary fw-bold text-truncate text-decoration-none"
                     style={{ maxWidth: '140px' }}
                     title={teacher.teacher_id || (teacher.id ? `T-${teacher.id}` : 'N/A')}
                   >
@@ -627,11 +662,11 @@ const TeacherList = () => {
                   </Link>
 
                   <div className="d-flex align-items-center">
-                    <span
-                      className={`badge status-badge-${teacher.id} ${
-                        teacher.status === 1
-                          ? 'bg-success-subtle text-success border border-success-subtle'
-                          : 'bg-danger-subtle text-danger border border-danger-subtle'
+                    <Badge
+                      bg={teacher.status === 1 ? 'success-subtle' : 'danger-subtle'}
+                      text={teacher.status === 1 ? 'success' : 'danger'}
+                      className={`border ${
+                        teacher.status === 1 ? 'border-success-subtle' : 'border-danger-subtle'
                       } d-inline-flex align-items-center me-2 px-2 py-1`}
                       style={{ cursor: 'pointer' }}
                       onClick={() =>
@@ -642,11 +677,15 @@ const TeacherList = () => {
                       }
                       title="Click to toggle status"
                     >
-                      <i className="ti ti-circle-filled fs-5 me-1"></i>
+                      <i
+                        className="ti ti-circle-filled me-1"
+                        style={{ fontSize: '0.45rem' }}
+                      ></i>
                       {teacher.status === 1 ? 'Active' : 'Inactive'}
-                    </span>
+                    </Badge>
 
                     <TableActionMenu
+                      inline={false}
                       items={[
                         {
                           label: 'View Details',
@@ -665,24 +704,32 @@ const TeacherList = () => {
                         },
                         {
                           label: teacher.status === 1 ? 'Mark Inactive' : 'Mark Active',
-                          icon: teacher.status === 1 ? 'ti ti-toggle-right text-warning' : 'ti ti-toggle-left text-success',
-                          onClick: () => toggleTeacherStatus(teacher.id, teacher.status === 1 ? 2 : 1),
+                          icon:
+                            teacher.status === 1
+                              ? 'ti ti-toggle-right text-warning'
+                              : 'ti ti-toggle-left text-success',
+                          onClick: () =>
+                            toggleTeacherStatus(teacher.id, teacher.status === 1 ? 2 : 1),
                         },
                         { divider: true },
                         {
                           label: 'Delete',
                           icon: 'ti ti-trash-x',
                           variant: 'danger',
-                          onClick: () => handleDeleteTeacher(teacher.id, `${teacher.first_name} ${teacher.last_name || ''}`),
+                          onClick: () =>
+                            handleDeleteTeacher(
+                              teacher.id,
+                              `${teacher.first_name} ${teacher.last_name || ''}`
+                            ),
                         },
                       ]}
                     />
                   </div>
-                </div>
+                </Card.Header>
 
                 {/* Card Body */}
-                <div className="card-body">
-                  <div className="bg-light-300 rounded-2 p-3 mb-3">
+                <Card.Body>
+                  <div className="bg-light border rounded-2 p-3 mb-3">
                     <div className="d-flex align-items-center">
                       <Link
                         to={`/admin/teachers/${encodeParam(teacher.id)}`}
@@ -699,12 +746,21 @@ const TeacherList = () => {
                         <h6 className="text-dark text-truncate mb-0 fw-bold">
                           <Link
                             to={`/admin/teachers/${encodeParam(teacher.id)}`}
-                            className="text-dark"
+                            className="text-dark text-decoration-none"
                           >
                             {teacher.first_name} {teacher.last_name}
                           </Link>
                         </h6>
-                        <p className="text-muted text-xs mb-0 text-truncate" title={teacher.assigned_classes ? `Classes: ${teacher.assigned_classes}` : (teacher.class_name ? `Class: ${teacher.class_name}` : (teacher.subject_name || 'Faculty'))}>
+                        <p
+                          className="text-muted small mb-0 text-truncate"
+                          title={
+                            teacher.assigned_classes
+                              ? `Classes: ${teacher.assigned_classes}`
+                              : teacher.class_name
+                              ? `Class: ${teacher.class_name}`
+                              : teacher.subject_name || 'Faculty'
+                          }
+                        >
                           {teacher.assigned_classes
                             ? `Class: ${teacher.assigned_classes}`
                             : teacher.class_name
@@ -716,590 +772,585 @@ const TeacherList = () => {
                       </div>
                     </div>
                   </div>
+
                   <div>
                     <div className="mb-2">
-                      <p className="mb-0 text-muted text-xs">Classes</p>
+                      <p className="mb-0 text-muted small">Classes</p>
                       <div className="d-flex flex-wrap gap-1 mt-1">
                         {teacher.assigned_classes_list && teacher.assigned_classes_list.length > 0 ? (
                           teacher.assigned_classes_list.map((cls, cIdx) => (
-                            <span key={cIdx} className="badge bg-primary-subtle text-primary border border-primary-subtle fs-11">
+                            <Badge
+                              key={cIdx}
+                              bg="primary-subtle"
+                              text="primary"
+                              className="border border-primary-subtle"
+                            >
                               Class {cls}
-                            </span>
+                            </Badge>
                           ))
                         ) : teacher.class_name ? (
-                          <span className="badge bg-primary-subtle text-primary border border-primary-subtle fs-11">
-                            Class {teacher.class_name}{teacher.section_name ? ` (${teacher.section_name})` : ''}
-                          </span>
+                          <Badge
+                            bg="primary-subtle"
+                            text="primary"
+                            className="border border-primary-subtle"
+                          >
+                            Class {teacher.class_name}
+                            {teacher.section_name ? ` (${teacher.section_name})` : ''}
+                          </Badge>
                         ) : (
-                          <span className="text-muted fs-13">Not Assigned</span>
+                          <span className="text-muted small">Not Assigned</span>
                         )}
                       </div>
                     </div>
                     <div className="mb-2">
-                      <p className="mb-0 text-muted text-xs">Email</p>
+                      <p className="mb-0 text-muted small">Email</p>
                       <p className="text-dark fw-semibold text-truncate mb-0">
                         {teacher.email_address || 'N/A'}
                       </p>
                     </div>
                     <div>
-                      <p className="mb-0 text-muted text-xs">Phone</p>
+                      <p className="mb-0 text-muted small">Phone</p>
                       <p className="text-dark fw-semibold mb-0">
                         {teacher.primary_contact_number || 'N/A'}
                       </p>
                     </div>
                   </div>
-                </div>
+                </Card.Body>
 
                 {/* Card Footer */}
-                <div className="card-footer d-flex align-items-center justify-content-between bg-transparent border-top-0 pt-0 pb-3">
-                  <button
+                <Card.Footer className="d-flex align-items-center justify-content-between bg-transparent border-top-0 pt-0 pb-3">
+                  <Button
                     type="button"
-                    className="btn btn-outline-primary btn-sm fw-semibold"
+                    variant="outline-primary"
+                    size="sm"
+                    className="fw-semibold"
                     onClick={() => handleOpenDetails(teacher)}
                   >
                     Quick View
-                  </button>
-                  <Link
+                  </Button>
+                  <Button
+                    as={Link}
                     to={`/admin/teachers/${encodeParam(teacher.id)}`}
-                    className="btn btn-outline-success btn-sm fw-semibold"
+                    variant="outline-success"
+                    size="sm"
+                    className="fw-semibold"
                   >
                     Full Details
-                  </Link>
-                </div>
-              </div>
-            </div>
+                  </Button>
+                </Card.Footer>
+              </Card>
+            </Col>
           ))
         )}
-      </div>
+      </Row>
 
       {/* Pagination Controls */}
-      {!loading && totalPages > 1 && (
-        <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3 mb-5 px-1">
-          <div className="text-muted small">
-            Page <span className="fw-bold text-dark">{page}</span> of <span className="fw-bold text-dark">{totalPages}</span> ({totalCount} total teachers)
-          </div>
-          <nav aria-label="Teachers pagination">
-            <ul className="pagination mb-0">
-              <li className={`page-item ${page <= 1 ? 'disabled' : ''}`}>
-                <button
-                  className="page-link"
-                  onClick={() => handlePageChange(page - 1)}
-                  disabled={page <= 1}
-                >
-                  <i className="ti ti-chevron-left me-1"></i> Prev
-                </button>
-              </li>
-
-              {Array.from({ length: totalPages }, (_, idx) => idx + 1)
-                .filter((p) => p === 1 || p === totalPages || (p >= page - 2 && p <= page + 2))
-                .map((p, idx, arr) => {
-                  const showEllipsisBefore = idx > 0 && p - arr[idx - 1] > 1;
-                  return (
-                    <React.Fragment key={p}>
-                      {showEllipsisBefore && (
-                        <li className="page-item disabled">
-                          <span className="page-link">...</span>
-                        </li>
-                      )}
-                      <li className={`page-item ${page === p ? 'active' : ''}`}>
-                        <button
-                          className="page-link"
-                          onClick={() => handlePageChange(p)}
-                        >
-                          {p}
-                        </button>
-                      </li>
-                    </React.Fragment>
-                  );
-                })}
-
-              <li className={`page-item ${page >= totalPages ? 'disabled' : ''}`}>
-                <button
-                  className="page-link"
-                  onClick={() => handlePageChange(page + 1)}
-                  disabled={page >= totalPages}
-                >
-                  Next <i className="ti ti-chevron-right ms-1"></i>
-                </button>
-              </li>
-            </ul>
-          </nav>
-        </div>
+      {!loading && totalCount > 0 && (
+        <TablePaginationFooter
+          asCardFooter={false}
+          className="my-4 px-2"
+          page={page}
+          limit={limit}
+          total={totalCount}
+          totalPages={totalPages}
+          onPageChange={handlePageChange}
+          onLimitChange={handleLimitChange}
+          pageSizeOptions={[12, 24, 48, 100]}
+          itemLabel="teachers"
+          loading={loading}
+        />
       )}
 
       {/* Add / Quick Edit Teacher Modal */}
-      {showModal && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h5 className="modal-title fw-bold">
-                  {editingTeacherId ? 'Quick Edit Teacher Record' : 'Register New Teacher'}
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setShowModal(false)}
-                ></button>
-              </div>
-              <form onSubmit={handleSubmitForm}>
-                <div className="modal-body">
-                  <div className="row g-3">
-                    {/* Avatar Upload */}
-                    <div className="col-12 text-center mb-2">
-                      <div className="d-inline-block position-relative">
-                        <img
-                          src={
-                            imagePreview ||
-                            (formData.gender === '2'
-                              ? femaleUser
-                              : maleUser)
-                          }
-                          alt="Teacher Preview"
-                          className="rounded-circle border border-3 border-primary shadow-sm"
-                          style={{ width: '85px', height: '85px', objectFit: 'cover' }}
-                        />
-                        <label
-                          htmlFor="teacher-avatar-input"
-                          className="btn btn-sm btn-primary rounded-circle position-absolute bottom-0 end-0 p-1"
-                          style={{ cursor: 'pointer', transform: 'translate(10%, 10%)' }}
-                          title="Upload Profile Picture"
-                        >
-                          <i className="ti ti-camera"></i>
-                          <input
-                            id="teacher-avatar-input"
-                            type="file"
-                            accept="image/*"
-                            className="d-none"
-                            onChange={handleImageChange}
-                          />
-                        </label>
-                      </div>
-                      <p className="text-muted fs-12 mt-1 mb-0">Click the camera icon to upload photo</p>
-                    </div>
-
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">
-                        First Name <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="First Name"
-                        value={formData.first_name}
-                        onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
-                        required
-                      />
-                    </div>
-
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">
-                        Last Name <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="Last Name"
-                        value={formData.last_name}
-                        onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
-                        required
-                      />
-                    </div>
-
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Email Address</label>
-                      <input
-                        type="email"
-                        className="form-control"
-                        placeholder="teacher@school.com"
-                        value={formData.email_address}
-                        onChange={(e) => setFormData({ ...formData, email_address: e.target.value })}
-                      />
-                    </div>
-
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Primary Contact Phone</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="e.g. 9876543210"
-                        value={formData.primary_contact_number}
-                        onChange={(e) =>
-                          setFormData({ ...formData, primary_contact_number: e.target.value })
-                        }
-                      />
-                    </div>
-
-                    <div className="col-md-4">
-                      <label className="form-label fw-semibold">Teacher ID</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="Auto-generated if blank"
-                        value={formData.teacher_id}
-                        onChange={(e) => setFormData({ ...formData, teacher_id: e.target.value })}
-                      />
-                    </div>
-
-                    <div className="col-md-4">
-                      <label className="form-label fw-semibold">Assigned Class</label>
-                      <select
-                        className="form-select"
-                        value={formData.class_id}
-                        onChange={(e) => setFormData({ ...formData, class_id: e.target.value })}
-                      >
-                        <option value="">Select Class</option>
-                        {classes.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.class_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="col-md-4">
-                      <label className="form-label fw-semibold">Assigned Section</label>
-                      <select
-                        className="form-select"
-                        value={formData.section_id}
-                        onChange={(e) => setFormData({ ...formData, section_id: e.target.value })}
-                      >
-                        <option value="">Select Section</option>
-                        {sections.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.section_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="col-md-4">
-                      <label className="form-label fw-semibold">Primary Subject</label>
-                      <select
-                        className="form-select"
-                        value={formData.subject_id}
-                        onChange={(e) => setFormData({ ...formData, subject_id: e.target.value })}
-                      >
-                        <option value="">Select Subject</option>
-                        {subjects.map((sub) => (
-                          <option key={sub.id} value={sub.id}>
-                            {sub.subject_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="col-md-4">
-                      <label className="form-label fw-semibold">Qualification</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="e.g. B.Ed, M.Sc"
-                        value={formData.qualification}
-                        onChange={(e) => setFormData({ ...formData, qualification: e.target.value })}
-                      />
-                    </div>
-
-                    <div className="col-md-2">
-                      <label className="form-label fw-semibold">Gender</label>
-                      <select
-                        className="form-select"
-                        value={formData.gender}
-                        onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                      >
-                        <option value="1">Male</option>
-                        <option value="2">Female</option>
-                        <option value="3">Others</option>
-                      </select>
-                    </div>
-
-                    <div className="col-md-2">
-                      <label className="form-label fw-semibold">Status</label>
-                      <select
-                        className="form-select"
-                        value={formData.status}
-                        onChange={(e) => setFormData({ ...formData, status: Number(e.target.value) })}
-                      >
-                        <option value={1}>Active</option>
-                        <option value={2}>Inactive</option>
-                      </select>
-                    </div>
-                  </div>
+      <Modal
+        show={showModal}
+        onHide={() => setShowModal(false)}
+        size="lg"
+        centered
+        scrollable
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h5" className="fw-bold">
+            {editingTeacherId ? 'Quick Edit Teacher Record' : 'Register New Teacher'}
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <Form id="teacher-quick-form" onSubmit={handleSubmitForm}>
+            <Row className="g-3">
+              {/* Avatar Upload */}
+              <Col xs={12} className="text-center mb-2">
+                <div className="d-inline-block position-relative">
+                  <img
+                    src={
+                      imagePreview ||
+                      (formData.gender === '2' ? femaleUser : maleUser)
+                    }
+                    alt="Teacher Preview"
+                    className="rounded-circle border border-3 border-primary shadow-sm"
+                    style={{ width: '85px', height: '85px', objectFit: 'cover' }}
+                  />
+                  <label
+                    htmlFor="teacher-avatar-input"
+                    className="btn btn-sm btn-primary rounded-circle position-absolute bottom-0 end-0 d-inline-flex align-items-center justify-content-center p-0"
+                    style={{
+                      width: '28px',
+                      height: '28px',
+                      cursor: 'pointer',
+                      transform: 'translate(10%, 10%)',
+                    }}
+                    title="Upload Profile Picture"
+                  >
+                    <i className="ti ti-camera"></i>
+                    <input
+                      id="teacher-avatar-input"
+                      type="file"
+                      accept="image/*"
+                      className="d-none"
+                      onChange={handleImageChange}
+                    />
+                  </label>
                 </div>
-                <div className="modal-footer d-flex justify-content-between">
-                  {editingTeacherId && (
-                    <Link
-                      to={`/admin/teachers/edit/${encodeParam(editingTeacherId)}`}
-                      className="btn btn-outline-info"
-                      onClick={() => setShowModal(false)}
-                    >
-                      <i className="ti ti-edit me-1"></i>Open Full Edit Form
-                    </Link>
-                  )}
-                  <div className="d-flex gap-2 ms-auto">
-                    <button
-                      type="button"
-                      className="btn btn-light"
-                      onClick={() => setShowModal(false)}
-                    >
-                      Cancel
-                    </button>
-                    <button type="submit" className="btn btn-primary">
-                      <i className="ti ti-check me-1"></i>
-                      {editingTeacherId ? 'Update Teacher' : 'Save Teacher'}
-                    </button>
-                  </div>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+                <p className="text-muted small mt-1 mb-0">
+                  Click the camera icon to upload photo
+                </p>
+              </Col>
+
+              <Col md={6}>
+                <Form.Group controlId="teacherFirstName">
+                  <Form.Label className="fw-semibold">
+                    First Name <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="First Name"
+                    value={formData.first_name}
+                    onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={6}>
+                <Form.Group controlId="teacherLastName">
+                  <Form.Label className="fw-semibold">
+                    Last Name <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="Last Name"
+                    value={formData.last_name}
+                    onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={6}>
+                <Form.Group controlId="teacherEmailAddress">
+                  <Form.Label className="fw-semibold">Email Address</Form.Label>
+                  <Form.Control
+                    type="email"
+                    placeholder="teacher@school.com"
+                    value={formData.email_address}
+                    onChange={(e) => setFormData({ ...formData, email_address: e.target.value })}
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={6}>
+                <Form.Group controlId="teacherPrimaryPhone">
+                  <Form.Label className="fw-semibold">Primary Contact Phone</Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="e.g. 9876543210"
+                    value={formData.primary_contact_number}
+                    onChange={(e) =>
+                      setFormData({ ...formData, primary_contact_number: e.target.value })
+                    }
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={4}>
+                <Form.Group controlId="teacherCodeId">
+                  <Form.Label className="fw-semibold">Teacher ID</Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="Auto-generated if blank"
+                    value={formData.teacher_id}
+                    onChange={(e) => setFormData({ ...formData, teacher_id: e.target.value })}
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={4}>
+                <Form.Group controlId="teacherAssignedClass">
+                  <Form.Label className="fw-semibold">Assigned Class</Form.Label>
+                  <AppSelect
+                    inputId="teacherAssignedClass"
+                    options={classOptions}
+                    value={
+                      classOptions.find((opt) => opt.value === String(formData.class_id)) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData({ ...formData, class_id: opt ? opt.value : '' })
+                    }
+                    placeholder="Select Class"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={4}>
+                <Form.Group controlId="teacherAssignedSection">
+                  <Form.Label className="fw-semibold">Assigned Section</Form.Label>
+                  <AppSelect
+                    inputId="teacherAssignedSection"
+                    options={sectionOptions}
+                    value={
+                      sectionOptions.find((opt) => opt.value === String(formData.section_id)) ||
+                      null
+                    }
+                    onChange={(opt) =>
+                      setFormData({ ...formData, section_id: opt ? opt.value : '' })
+                    }
+                    placeholder="Select Section"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={4}>
+                <Form.Group controlId="teacherPrimarySubject">
+                  <Form.Label className="fw-semibold">Primary Subject</Form.Label>
+                  <AppSelect
+                    inputId="teacherPrimarySubject"
+                    options={subjectOptions}
+                    value={
+                      subjectOptions.find((opt) => opt.value === String(formData.subject_id)) ||
+                      null
+                    }
+                    onChange={(opt) =>
+                      setFormData({ ...formData, subject_id: opt ? opt.value : '' })
+                    }
+                    placeholder="Select Subject"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={4}>
+                <Form.Group controlId="teacherQualification">
+                  <Form.Label className="fw-semibold">Qualification</Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="e.g. B.Ed, M.Sc"
+                    value={formData.qualification}
+                    onChange={(e) => setFormData({ ...formData, qualification: e.target.value })}
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={2}>
+                <Form.Group controlId="teacherGender">
+                  <Form.Label className="fw-semibold">Gender</Form.Label>
+                  <Form.Select
+                    value={formData.gender}
+                    onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+                  >
+                    <option value="1">Male</option>
+                    <option value="2">Female</option>
+                    <option value="3">Others</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+
+              <Col md={2}>
+                <Form.Group controlId="teacherStatus">
+                  <Form.Label className="fw-semibold">Status</Form.Label>
+                  <Form.Select
+                    value={formData.status}
+                    onChange={(e) =>
+                      setFormData({ ...formData, status: Number(e.target.value) })
+                    }
+                  >
+                    <option value={1}>Active</option>
+                    <option value={2}>Inactive</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+            </Row>
+          </Form>
+        </Modal.Body>
+        <Modal.Footer className="d-flex justify-content-between">
+          {editingTeacherId && (
+            <Button
+              as={Link}
+              to={`/admin/teachers/edit/${encodeParam(editingTeacherId)}`}
+              variant="outline-info"
+              onClick={() => setShowModal(false)}
+            >
+              <i className="ti ti-edit me-1"></i>Open Full Edit Form
+            </Button>
+          )}
+          <Stack direction="horizontal" gap={2} className="ms-auto">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => setShowModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" form="teacher-quick-form" variant="primary">
+              <i className="ti ti-check me-1"></i>
+              {editingTeacherId ? 'Update Teacher' : 'Save Teacher'}
+            </Button>
+          </Stack>
+        </Modal.Footer>
+      </Modal>
 
       {/* Quick Details Modal */}
-      {showDetailsModal && selectedTeacher && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h5 className="modal-title fw-bold">Teacher Profile Details</h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setShowDetailsModal(false)}
-                ></button>
-              </div>
-              <div className="modal-body">
-                <div className="d-flex align-items-center mb-4 p-3 bg-light-300 rounded">
-                  <Avatar
-                    src={selectedTeacher.picture}
-                    name={`${selectedTeacher.first_name} ${selectedTeacher.last_name || ''}`}
-                    size={60}
-                    rounded={true}
-                    className="me-3"
-                  />
-                  <div>
-                    <h5 className="mb-0 fw-bold text-dark">
-                      {selectedTeacher.first_name} {selectedTeacher.last_name}
-                    </h5>
-                    <span className="badge bg-primary-subtle text-primary border border-primary-subtle me-2">
-                      {selectedTeacher.subject_name || 'Subject Teacher'}
-                    </span>
-                    <span
-                      className={`badge ${
-                        selectedTeacher.status === 1 ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'
-                      }`}
-                    >
-                      {selectedTeacher.status === 1 ? 'Active' : 'Inactive'}
-                    </span>
-                  </div>
+      <Modal
+        show={showDetailsModal && Boolean(selectedTeacher)}
+        onHide={() => setShowDetailsModal(false)}
+        centered
+        scrollable
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h5" className="fw-bold">
+            Teacher Profile Details
+          </Modal.Title>
+        </Modal.Header>
+        {selectedTeacher && (
+          <>
+            <Modal.Body>
+              <div className="d-flex align-items-center mb-4 p-3 bg-light border rounded">
+                <Avatar
+                  src={selectedTeacher.picture}
+                  name={`${selectedTeacher.first_name} ${selectedTeacher.last_name || ''}`}
+                  size={60}
+                  rounded={true}
+                  className="me-3"
+                />
+                <div>
+                  <h5 className="mb-1 fw-bold text-dark">
+                    {selectedTeacher.first_name} {selectedTeacher.last_name}
+                  </h5>
+                  <Badge
+                    bg="primary-subtle"
+                    text="primary"
+                    className="border border-primary-subtle me-2"
+                  >
+                    {selectedTeacher.subject_name || 'Subject Teacher'}
+                  </Badge>
+                  <Badge
+                    bg={selectedTeacher.status === 1 ? 'success-subtle' : 'danger-subtle'}
+                    text={selectedTeacher.status === 1 ? 'success' : 'danger'}
+                    className="border"
+                  >
+                    {selectedTeacher.status === 1 ? 'Active' : 'Inactive'}
+                  </Badge>
                 </div>
+              </div>
 
-                <div className="row g-3">
-                  <div className="col-6">
-                    <small className="text-muted d-block">Teacher ID</small>
-                    <p className="fw-semibold mb-0">{selectedTeacher.teacher_id || (selectedTeacher.id ? `T-${selectedTeacher.id}` : 'N/A')}</p>
-                  </div>
-                  <div className="col-6">
-                    <small className="text-muted d-block">Assigned Classes</small>
-                    <p className="fw-semibold mb-0">
-                      {selectedTeacher.assigned_classes
-                        ? selectedTeacher.assigned_classes
-                        : selectedTeacher.class_name
-                        ? `${selectedTeacher.class_name} (${selectedTeacher.section_name || 'All'})`
-                        : 'Not Assigned'}
-                    </p>
-                  </div>
-                  <div className="col-6">
-                    <small className="text-muted d-block">Email Address</small>
-                    <p className="fw-semibold mb-0 text-truncate">{selectedTeacher.email_address || 'N/A'}</p>
-                  </div>
-                  <div className="col-6">
-                    <small className="text-muted d-block">Phone Number</small>
-                    <p className="fw-semibold mb-0">{selectedTeacher.primary_contact_number || 'N/A'}</p>
-                  </div>
-                  <div className="col-6">
-                    <small className="text-muted d-block">Qualification</small>
-                    <p className="fw-semibold mb-0">{selectedTeacher.qualification || 'N/A'}</p>
-                  </div>
-                  <div className="col-6">
-                    <small className="text-muted d-block">Gender</small>
-                    <p className="fw-semibold mb-0">
-                      {selectedTeacher.gender_name || 'N/A'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setShowDetailsModal(false)}
-                >
-                  Close
-                </button>
-                <Link
-                  to={`/admin/teachers/${encodeParam(selectedTeacher.id)}`}
-                  className="btn btn-outline-info"
-                  onClick={() => setShowDetailsModal(false)}
-                >
-                  <i className="ti ti-eye me-1"></i>View Full Profile
-                </Link>
-                <Link
-                  to={`/admin/teachers/edit/${encodeParam(selectedTeacher.id)}`}
-                  className="btn btn-primary"
-                  onClick={() => setShowDetailsModal(false)}
-                >
-                  <i className="ti ti-edit me-1"></i>Edit Full Details
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+              <Row className="g-3">
+                <Col xs={6}>
+                  <small className="text-muted d-block">Teacher ID</small>
+                  <p className="fw-semibold mb-0">
+                    {selectedTeacher.teacher_id ||
+                      (selectedTeacher.id ? `T-${selectedTeacher.id}` : 'N/A')}
+                  </p>
+                </Col>
+                <Col xs={6}>
+                  <small className="text-muted d-block">Assigned Classes</small>
+                  <p className="fw-semibold mb-0">
+                    {selectedTeacher.assigned_classes
+                      ? selectedTeacher.assigned_classes
+                      : selectedTeacher.class_name
+                      ? `${selectedTeacher.class_name} (${selectedTeacher.section_name || 'All'})`
+                      : 'Not Assigned'}
+                  </p>
+                </Col>
+                <Col xs={6}>
+                  <small className="text-muted d-block">Email Address</small>
+                  <p className="fw-semibold mb-0 text-truncate">
+                    {selectedTeacher.email_address || 'N/A'}
+                  </p>
+                </Col>
+                <Col xs={6}>
+                  <small className="text-muted d-block">Phone Number</small>
+                  <p className="fw-semibold mb-0">
+                    {selectedTeacher.primary_contact_number || 'N/A'}
+                  </p>
+                </Col>
+                <Col xs={6}>
+                  <small className="text-muted d-block">Qualification</small>
+                  <p className="fw-semibold mb-0">{selectedTeacher.qualification || 'N/A'}</p>
+                </Col>
+                <Col xs={6}>
+                  <small className="text-muted d-block">Gender</small>
+                  <p className="fw-semibold mb-0">{selectedTeacher.gender_name || 'N/A'}</p>
+                </Col>
+              </Row>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button
+                type="button"
+                variant="outline-secondary"
+                onClick={() => setShowDetailsModal(false)}
+              >
+                Close
+              </Button>
+              <Button
+                as={Link}
+                to={`/admin/teachers/${encodeParam(selectedTeacher.id)}`}
+                variant="outline-primary"
+                onClick={() => setShowDetailsModal(false)}
+              >
+                <i className="ti ti-eye me-1"></i>View Full Profile
+              </Button>
+              <Button
+                as={Link}
+                to={`/admin/teachers/edit/${encodeParam(selectedTeacher.id)}`}
+                variant="primary"
+                onClick={() => setShowDetailsModal(false)}
+              >
+                <i className="ti ti-edit me-1"></i>Edit Full Details
+              </Button>
+            </Modal.Footer>
+          </>
+        )}
+      </Modal>
 
       {/* Import Teachers Modal */}
-      {showImportModal && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0 shadow">
-              <div className="modal-header">
-                <h5 className="modal-title fw-bold">Import Teachers</h5>
-                <button
-                  type="button"
-                  className="btn-close custom-btn-close"
-                  onClick={() => setShowImportModal(false)}
-                >
-                  <i className="ti ti-x"></i>
-                </button>
+      <Modal
+        show={showImportModal}
+        onHide={() => setShowImportModal(false)}
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h5" className="fw-bold">
+            Import Teachers
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="p-4">
+          <Form id="import-teachers-form" onSubmit={handleUploadCsv}>
+            <div className="d-flex align-items-center justify-content-between gap-3 bg-light border p-3 rounded-2 mb-3">
+              <div>
+                <h6 className="mb-1 fw-semibold">Download Sample Template</h6>
+                <p className="text-muted small mb-0">
+                  Download the Excel template to see required columns.
+                </p>
               </div>
-              <form onSubmit={handleUploadCsv}>
-                <div className="modal-body p-4">
-                  <div className="d-flex align-items-center justify-content-between gap-3 bg-light border p-3 rounded-2 mb-3">
-                    <div>
-                      <h6 className="mb-1 fw-semibold">Download Sample Template</h6>
-                      <p className="text-muted fs-12 mb-0">
-                        Download the Excel template to see required columns.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-outline-primary btn-sm d-inline-flex align-items-center flex-shrink-0 text-nowrap"
-                      onClick={handleDownloadTemplate}
-                      disabled={downloadingTemplate}
-                    >
-                      <i className="ti ti-download me-1"></i>
-                      {downloadingTemplate ? 'Downloading...' : 'Download Template'}
-                    </button>
-                  </div>
-
-                  <div className="mb-2">
-                    <label className="form-label fw-semibold">
-                      Upload Excel / CSV File <span className="text-danger">*</span>
-                    </label>
-                    <label
-                      htmlFor="import-teachers-file-input"
-                      className="d-flex flex-column align-items-center justify-content-center border rounded-2 p-4 text-center bg-light w-100 mb-0"
-                      style={{ borderStyle: 'dashed', cursor: 'pointer' }}
-                    >
-                      <i className="ti ti-cloud-upload fs-28 text-primary mb-2"></i>
-                      {importFile ? (
-                        <div>
-                          <span className="fw-semibold text-dark d-block">{importFile.name}</span>
-                          <span className="text-muted fs-12">
-                            {(importFile.size / 1024).toFixed(1)} KB — Click to change file
-                          </span>
-                        </div>
-                      ) : (
-                        <div>
-                          <span className="fw-semibold text-dark d-block">
-                            Click to choose a file
-                          </span>
-                          <span className="text-muted fs-12">
-                            Supports .xlsx, .xls, or .csv files
-                          </span>
-                        </div>
-                      )}
-                      <input
-                        id="import-teachers-file-input"
-                        type="file"
-                        className="d-none"
-                        accept=".xlsx,.xls,.csv"
-                        onChange={(e) => setImportFile(e.target.files?.[0] || null)}
-                      />
-                    </label>
-                  </div>
-
-                  {importResult && (
-                    <div className="border rounded-2 p-3 bg-light mt-3">
-                      <div className="d-flex justify-content-around text-center">
-                        <div>
-                          <span className="text-muted fs-12 d-block">Total</span>
-                          <strong className="fs-15">{importResult.total_teachers ?? 0}</strong>
-                        </div>
-                        <div>
-                          <span className="text-muted fs-12 d-block">Uploaded</span>
-                          <strong className="text-success fs-15">
-                            {importResult.successfully_uploaded ?? 0}
-                          </strong>
-                        </div>
-                        <div>
-                          <span className="text-muted fs-12 d-block">Failed</span>
-                          <strong className="text-danger fs-15">
-                            {importResult.remaining_failed ?? 0}
-                          </strong>
-                        </div>
-                      </div>
-
-                      {Number(importResult.remaining_failed) > 0 && (
-                        <div className="text-end mt-3 pt-2 border-top">
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-danger d-inline-flex align-items-center text-nowrap"
-                            onClick={handleDownloadFailedCsv}
-                            disabled={downloadingFailed}
-                          >
-                            <i className="ti ti-file-alert me-1"></i>
-                            {downloadingFailed ? 'Downloading...' : 'Download Failed CSV'}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-                <div className="modal-footer gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light"
-                    onClick={() => setShowImportModal(false)}
-                  >
-                    Close
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={importing || !importFile}
-                  >
-                    {importing ? 'Uploading...' : 'Upload & Import'}
-                  </button>
-                </div>
-              </form>
+              <Button
+                type="button"
+                variant="outline-primary"
+                size="sm"
+                className="d-inline-flex align-items-center flex-shrink-0 text-nowrap"
+                onClick={handleDownloadTemplate}
+                disabled={downloadingTemplate}
+              >
+                <i className="ti ti-download me-1"></i>
+                {downloadingTemplate ? 'Downloading...' : 'Download Template'}
+              </Button>
             </div>
-          </div>
-        </div>
-      )}
+
+            <Form.Group className="mb-2">
+              <Form.Label className="fw-semibold">
+                Upload Excel / CSV File <span className="text-danger">*</span>
+              </Form.Label>
+              <label
+                htmlFor="import-teachers-file-input"
+                className="d-flex flex-column align-items-center justify-content-center border rounded-2 p-4 text-center bg-light w-100 mb-0"
+                style={{ borderStyle: 'dashed', cursor: 'pointer' }}
+              >
+                <i className="ti ti-cloud-upload fs-2 text-primary mb-2"></i>
+                {importFile ? (
+                  <div>
+                    <span className="fw-semibold text-dark d-block">{importFile.name}</span>
+                    <span className="text-muted small">
+                      {(importFile.size / 1024).toFixed(1)} KB — Click to change file
+                    </span>
+                  </div>
+                ) : (
+                  <div>
+                    <span className="fw-semibold text-dark d-block">
+                      Click to choose a file
+                    </span>
+                    <span className="text-muted small">
+                      Supports .xlsx, .xls, or .csv files
+                    </span>
+                  </div>
+                )}
+                <input
+                  id="import-teachers-file-input"
+                  type="file"
+                  className="d-none"
+                  accept=".xlsx,.xls,.csv"
+                  onChange={(e) => setImportFile(e.target.files?.[0] || null)}
+                />
+              </label>
+            </Form.Group>
+
+            {importResult && (
+              <div className="border rounded-2 p-3 bg-light mt-3">
+                <div className="d-flex justify-content-around text-center">
+                  <div>
+                    <span className="text-muted small d-block">Total</span>
+                    <strong className="fs-6">{importResult.total_teachers ?? 0}</strong>
+                  </div>
+                  <div>
+                    <span className="text-muted small d-block">Uploaded</span>
+                    <strong className="text-success fs-6">
+                      {importResult.successfully_uploaded ?? 0}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-muted small d-block">Failed</span>
+                    <strong className="text-danger fs-6">
+                      {importResult.remaining_failed ?? 0}
+                    </strong>
+                  </div>
+                </div>
+
+                {Number(importResult.remaining_failed) > 0 && (
+                  <div className="text-end mt-3 pt-2 border-top">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline-danger"
+                      className="d-inline-flex align-items-center text-nowrap"
+                      onClick={handleDownloadFailedCsv}
+                      disabled={downloadingFailed}
+                    >
+                      <i className="ti ti-file-alert me-1"></i>
+                      {downloadingFailed ? 'Downloading...' : 'Download Failed CSV'}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </Form>
+        </Modal.Body>
+        <Modal.Footer className="gap-2">
+          <Button
+            type="button"
+            variant="outline-secondary"
+            onClick={() => setShowImportModal(false)}
+          >
+            Close
+          </Button>
+          <Button
+            type="submit"
+            form="import-teachers-form"
+            variant="primary"
+            disabled={importing || !importFile}
+          >
+            {importing && <Spinner animation="border" size="sm" className="me-2" />}
+            {importing ? 'Uploading...' : 'Upload & Import'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

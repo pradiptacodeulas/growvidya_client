@@ -1,8 +1,22 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Modal,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import TableActionMenu from '../../../components/common/TableActionMenu';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import { encodeParam } from '../../../utils/idHelper';
 
 const ExamTypeList = () => {
@@ -169,10 +183,10 @@ const ExamTypeList = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Exam Type List</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Exam Type List</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -183,155 +197,177 @@ const ExamTypeList = () => {
               </li>
             </ol>
           </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
-            onClick={fetchExamTypes}
-            title="Refresh"
-          >
-            <i className="ti ti-refresh"></i>
-          </button>
+        </Col>
+        <Col xs="auto">
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              variant="outline-secondary"
+              onClick={fetchExamTypes}
+              disabled={loading}
+              title="Refresh"
+            >
+              {loading ? (
+                <Spinner animation="border" size="sm" />
+              ) : (
+                <i className="ti ti-refresh"></i>
+              )}
+            </Button>
 
-          <TableActionMenu
-            trigger={
-              <span className="btn btn-light fw-medium d-inline-flex align-items-center">
-                <i className="ti ti-file-export me-2"></i>Export
-              </span>
-            }
-            items={[
-              {
-                label: 'Export as Excel',
-                icon: 'ti ti-file-type-xls text-success',
-                onClick: handleExportCSV,
-              },
-            ]}
-          />
+            <TableActionMenu
+              trigger={
+                <Button variant="outline-secondary" className="d-inline-flex align-items-center">
+                  <i className="ti ti-file-export me-2"></i>Export
+                </Button>
+              }
+              items={[
+                {
+                  label: 'Export as Excel',
+                  icon: 'ti ti-file-type-xls text-success',
+                  onClick: handleExportCSV,
+                },
+              ]}
+            />
 
-          <Link
-            to="/admin/examinations/exam-types/add"
-            className="btn btn-primary d-flex align-items-center shadow-2xs"
-          >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Exam Type
-          </Link>
-        </div>
-      </div>
+            <Button
+              as={Link}
+              to="/admin/examinations/exam-types/add"
+              variant="primary"
+              className="d-inline-flex align-items-center"
+            >
+              <i className="ti ti-square-rounded-plus me-2"></i>Add Exam Type
+            </Button>
+          </Stack>
+        </Col>
+      </Row>
 
-      {/* Main Card Container matching template exactly */}
-      {/* Main Datatable Card matching Exam Subject and portal DataTable design */}
-      <div className="datatable-card">
+      {/* Main Card Container */}
+      <Card className="shadow-sm">
         {/* Header Toolbar */}
-        <div className="datatable-card-header d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
-          <div>
-            <h5 className="mb-0 fw-bold text-dark fs-16">All Exam Types</h5>
-            <p className="text-muted fs-13 mb-0 mt-1">
-              Exam types grouped by examination with sort order and active status.
-            </p>
-          </div>
+        <Card.Header className="bg-white py-3">
+          <Row className="align-items-center justify-content-between g-2">
+            <Col xs="auto">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                All Exam Types
+              </Card.Title>
+              <div className="text-muted small mt-1">
+                Exam types grouped by examination with sort order and active status.
+              </div>
+            </Col>
 
-          <div className="d-flex align-items-center flex-wrap gap-2 ms-auto">
-            {/* Search Input */}
-            <div className="position-relative" style={{ minWidth: '220px', maxWidth: '300px' }}>
-              <i className="ti ti-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted fs-14"></i>
-              <input
-                type="text"
-                className="form-control form-control-sm ps-5 pe-4 rounded-3 border"
-                placeholder="Search exam or type..."
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
-                  setCurrentPage(1);
-                }}
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-link text-muted position-absolute top-50 end-0 translate-middle-y me-1 p-0 text-decoration-none"
-                  onClick={() => {
-                    setSearchTerm('');
+            <Col xs={12} md="auto" className="ms-md-auto">
+              <InputGroup size="sm" style={{ minWidth: '220px', maxWidth: '300px' }}>
+                <InputGroup.Text>
+                  <i className="ti ti-search"></i>
+                </InputGroup.Text>
+                <Form.Control
+                  type="text"
+                  placeholder="Search exam or type..."
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
                     setCurrentPage(1);
                   }}
-                  title="Clear search"
-                >
-                  <i className="ti ti-x fs-14"></i>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+                />
+                {searchTerm && (
+                  <Button
+                    variant="outline-secondary"
+                    onClick={() => {
+                      setSearchTerm('');
+                      setCurrentPage(1);
+                    }}
+                    title="Clear search"
+                  >
+                    <i className="ti ti-x"></i>
+                  </Button>
+                )}
+              </InputGroup>
+            </Col>
+          </Row>
+        </Card.Header>
 
-        {/* Responsive Table Wrapper (Smooth Touch Horizontal Scroll) */}
-        <div className="datatable-wrapper">
-          <table className="table-modern table-hover">
-            <thead>
+        {/* Responsive Table */}
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0">
+            <thead className="table-light">
               <tr>
                 <th
-                  style={{ width: '70px', textAlign: 'center' }}
-                  className="sortable"
+                  style={{ width: '70px', cursor: 'pointer', userSelect: 'none' }}
+                  className="text-center text-nowrap"
                   onClick={() => handleSort('exam_id')}
                 >
                   Sl No.{' '}
                   {sortField === 'exam_id' && (
-                    <i className={`ti ti-arrow-${sortAsc ? 'up' : 'down'} fs-12 ms-1 text-primary`}></i>
+                    <i
+                      className={`ti ti-arrow-${sortAsc ? 'up' : 'down'} small ms-1 text-primary`}
+                    ></i>
                   )}
                 </th>
                 <th
-                  className="sortable"
-                  style={{ minWidth: '150px' }}
+                  style={{ minWidth: '150px', cursor: 'pointer', userSelect: 'none' }}
+                  className="text-nowrap"
                   onClick={() => handleSort('exam')}
                 >
                   Exam{' '}
                   {sortField === 'exam' && (
-                    <i className={`ti ti-arrow-${sortAsc ? 'up' : 'down'} fs-12 ms-1 text-primary`}></i>
+                    <i
+                      className={`ti ti-arrow-${sortAsc ? 'up' : 'down'} small ms-1 text-primary`}
+                    ></i>
                   )}
                 </th>
                 <th
-                  className="sortable"
-                  style={{ minWidth: '200px' }}
+                  style={{ minWidth: '200px', cursor: 'pointer', userSelect: 'none' }}
+                  className="text-nowrap"
                   onClick={() => handleSort('exam_type')}
                 >
                   Exam Type Name{' '}
                   {sortField === 'exam_type' && (
-                    <i className={`ti ti-arrow-${sortAsc ? 'up' : 'down'} fs-12 ms-1 text-primary`}></i>
+                    <i
+                      className={`ti ti-arrow-${sortAsc ? 'up' : 'down'} small ms-1 text-primary`}
+                    ></i>
                   )}
                 </th>
                 <th
-                  style={{ width: '130px', textAlign: 'center' }}
-                  className="sortable"
+                  style={{ width: '130px', cursor: 'pointer', userSelect: 'none' }}
+                  className="text-center text-nowrap"
                   onClick={() => handleSort('sort_order')}
                 >
                   Sort Order{' '}
                   {sortField === 'sort_order' && (
-                    <i className={`ti ti-arrow-${sortAsc ? 'up' : 'down'} fs-12 ms-1 text-primary`}></i>
+                    <i
+                      className={`ti ti-arrow-${sortAsc ? 'up' : 'down'} small ms-1 text-primary`}
+                    ></i>
                   )}
                 </th>
                 <th
-                  style={{ width: '120px', textAlign: 'center' }}
-                  className="sortable"
+                  style={{ width: '120px', cursor: 'pointer', userSelect: 'none' }}
+                  className="text-center text-nowrap"
                   onClick={() => handleSort('status')}
                 >
                   Status{' '}
                   {sortField === 'status' && (
-                    <i className={`ti ti-arrow-${sortAsc ? 'up' : 'down'} fs-12 ms-1 text-primary`}></i>
+                    <i
+                      className={`ti ti-arrow-${sortAsc ? 'up' : 'down'} small ms-1 text-primary`}
+                    ></i>
                   )}
                 </th>
-                <th style={{ width: '90px', textAlign: 'center' }}>Action</th>
+                <th style={{ width: '90px' }} className="text-center">
+                  Action
+                </th>
               </tr>
             </thead>
 
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="6" className="text-center py-5">
-                    <div className="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                    <span className="text-muted">Loading exam types...</span>
+                  <td colSpan={6} className="text-center py-5 text-muted">
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                    Loading exam types...
                   </td>
                 </tr>
               ) : paginatedData.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="text-center py-5 text-muted">
-                    <i className="ti ti-database-off fs-24 d-block mb-1 opacity-50"></i>
+                  <td colSpan={6} className="text-center py-5 text-muted">
+                    <i className="ti ti-database-off fs-3 d-block mb-1 opacity-50"></i>
                     No exam types found.
                   </td>
                 </tr>
@@ -349,16 +385,20 @@ const ExamTypeList = () => {
                   return (
                     <tr key={`exam-type-${row.id}-${idx}`}>
                       {/* Sl No. */}
-                      <td style={{ textAlign: 'center' }}>
+                      <td className="text-center">
                         <span className="text-muted fw-medium">{globalIndex}</span>
                       </td>
 
                       {/* Exam Group Badge */}
                       <td>
                         {isFirstOfExam ? (
-                          <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 fs-12 fw-semibold">
+                          <Badge
+                            bg="primary-subtle"
+                            text="primary"
+                            className="border border-primary-subtle fw-semibold"
+                          >
                             {row.exam_name || '—'}
-                          </span>
+                          </Badge>
                         ) : null}
                       </td>
 
@@ -373,24 +413,38 @@ const ExamTypeList = () => {
                       </td>
 
                       {/* Sort Order */}
-                      <td style={{ textAlign: 'center' }}>
+                      <td className="text-center">
                         <span className="text-muted fw-medium">
-                          {row.sort_order !== undefined && row.sort_order !== null ? row.sort_order : '—'}
+                          {row.sort_order !== undefined && row.sort_order !== null
+                            ? row.sort_order
+                            : '—'}
                         </span>
                       </td>
 
                       {/* Status */}
-                      <td style={{ textAlign: 'center' }}>
-                        <span className={isActive ? 'badge-soft-success' : 'badge-soft-danger'}>
-                          <i className={`ti ti-point-filled ${isActive ? 'text-success' : 'text-danger'} fs-10 me-1`}></i>
+                      <td className="text-center">
+                        <Badge
+                          bg={isActive ? 'success-subtle' : 'danger-subtle'}
+                          text={isActive ? 'success' : 'danger'}
+                          className={`border ${
+                            isActive ? 'border-success-subtle' : 'border-danger-subtle'
+                          }`}
+                        >
+                          <i
+                            className={`ti ti-point-filled ${
+                              isActive ? 'text-success' : 'text-danger'
+                            } me-1`}
+                          ></i>
                           {isActive ? 'Active' : 'Inactive'}
-                        </span>
+                        </Badge>
                       </td>
 
                       {/* Action Menu */}
-                      <td style={{ textAlign: 'center' }}>
+                      <td className="text-center">
                         <TableActionMenu
-                          placement={idx >= Math.max(0, paginatedData.length - 2) ? 'top-end' : 'bottom-end'}
+                          placement={
+                            idx >= Math.max(0, paginatedData.length - 2) ? 'top-end' : 'bottom-end'
+                          }
                           items={[
                             {
                               label: 'Edit',
@@ -411,144 +465,61 @@ const ExamTypeList = () => {
                 })
               )}
             </tbody>
-          </table>
-        </div>
+          </Table>
+        </Card.Body>
 
-        {/* Modern Datatable Pagination Footer */}
         {!loading && totalRecords > 0 && (
-          <div className="datatable-pagination">
-            <div className="d-flex align-items-center flex-wrap gap-3">
-              <span className="text-muted fs-13">
-                Showing {(validPage - 1) * pageSize + 1} to{' '}
-                {Math.min(validPage * pageSize, totalRecords)} of {totalRecords} entries
-              </span>
-              <div className="d-flex align-items-center gap-1.5 fs-13 text-muted">
-                <span>Rows:</span>
-                <select
-                  className="form-select form-select-sm border rounded-2"
-                  style={{ width: '75px', padding: '3px 8px' }}
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setCurrentPage(1);
-                  }}
-                >
-                  <option value="10">10</option>
-                  <option value="25">25</option>
-                  <option value="50">50</option>
-                  <option value="100">100</option>
-                </select>
-              </div>
-            </div>
-
-            {totalPages > 1 && (
-              <nav aria-label="Table pagination">
-                <ul className="pagination-modern">
-                  <li>
-                    <button
-                      type="button"
-                      className="page-btn page-btn-prev"
-                      disabled={validPage === 1}
-                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                      aria-label="Previous Page"
-                    >
-                      <i className="ti ti-chevron-left"></i>
-                    </button>
-                  </li>
-
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-                    <li key={`page-btn-${pageNum}`}>
-                      <button
-                        type="button"
-                        className={`page-btn ${validPage === pageNum ? 'active' : ''}`}
-                        onClick={() => setCurrentPage(pageNum)}
-                      >
-                        {pageNum}
-                      </button>
-                    </li>
-                  ))}
-
-                  <li>
-                    <button
-                      type="button"
-                      className="page-btn page-btn-next"
-                      disabled={validPage === totalPages}
-                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                      aria-label="Next Page"
-                    >
-                      <i className="ti ti-chevron-right"></i>
-                    </button>
-                  </li>
-                </ul>
-              </nav>
-            )}
-          </div>
+          <TablePaginationFooter
+            page={validPage}
+            limit={pageSize}
+            total={totalRecords}
+            totalPages={totalPages}
+            onPageChange={(newPage) => setCurrentPage(newPage)}
+            onLimitChange={(newLimit) => {
+              setPageSize(newLimit);
+              setCurrentPage(1);
+            }}
+            pageSizeOptions={[10, 25, 50, 100]}
+            itemLabel="entries"
+            loading={loading}
+          />
         )}
-      </div>
+      </Card>
 
       {/* Delete Confirmation Modal */}
-      {showDeleteModal && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0">
-              <div className="modal-header border-0 pb-0">
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setShowDeleteModal(false)}
-                  disabled={isDeleting}
-                ></button>
-              </div>
-              <div className="modal-body text-center pt-0 pb-4">
-                <div className="text-danger mb-3">
-                  <i className="ti ti-trash-x fs-48"></i>
-                </div>
-                <h4 className="mb-2">Delete Exam Type</h4>
-                <p className="text-muted mb-4">
-                  Are you sure you want to delete{' '}
-                  <strong>{deletingItem?.exam_type || deletingItem?.type_name}</strong>
-                  {deletingItem?.exam_name ? (
-                    <>
-                      {' '}
-                      from <strong>{deletingItem.exam_name}</strong>
-                    </>
-                  ) : null}
-                  ? This action cannot be undone.
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light px-4"
-                    onClick={() => setShowDeleteModal(false)}
-                    disabled={isDeleting}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger px-4"
-                    onClick={handleConfirmDelete}
-                    disabled={isDeleting}
-                  >
-                    {isDeleting ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        Deleting...
-                      </>
-                    ) : (
-                      'Delete'
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        show={showDeleteModal}
+        onHide={() => !isDeleting && setShowDeleteModal(false)}
+        centered
+      >
+        <Modal.Header closeButton={!isDeleting}>
+          <Modal.Title as="h5">Delete Exam Type</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          Are you sure you want to delete{' '}
+          <strong>{deletingItem?.exam_type || deletingItem?.type_name}</strong>
+          {deletingItem?.exam_name ? (
+            <>
+              {' '}
+              from <strong>{deletingItem.exam_name}</strong>
+            </>
+          ) : null}
+          ? This action cannot be undone.
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="outline-secondary"
+            onClick={() => setShowDeleteModal(false)}
+            disabled={isDeleting}
+          >
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={handleConfirmDelete} disabled={isDeleting}>
+            {isDeleting && <Spinner animation="border" size="sm" className="me-2" />}
+            {isDeleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

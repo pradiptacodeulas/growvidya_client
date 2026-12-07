@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { Badge, Button, Dropdown } from 'react-bootstrap';
 import { logoutTeacher } from '../../store/slices/teacherAuthSlice';
 import { fetchTeacherAcademicYearsApi } from '../../api/teacherAcademic.api';
 import { fetchTeacherNoticesApi } from '../../api/teacherAnnouncement.api';
@@ -12,21 +13,7 @@ const TeacherNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
   const dispatch = useDispatch();
   const { teacher } = useSelector((state) => state.teacherAuth);
   const [currentYearText, setCurrentYearText] = useState('');
-  const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState([]);
-  const notificationRef = useRef(null);
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (notificationRef.current && !notificationRef.current.contains(event.target)) {
-        setShowNotifications(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
 
   useEffect(() => {
     const loadTeacherNotices = async () => {
@@ -65,8 +52,9 @@ const TeacherNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
           : [];
 
         const activeYear =
-          years.find((y) => Number(y.is_current) === 1 || String(y.is_current) === '1' || y.isCurrent) ||
-          years[0];
+          years.find(
+            (y) => Number(y.is_current) === 1 || String(y.is_current) === '1' || y.isCurrent
+          ) || years[0];
         if (activeYear) {
           setCurrentYearText(activeYear.academic_year || activeYear.name || '');
         }
@@ -91,9 +79,13 @@ const TeacherNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
     }
   };
 
+  const teacherName =
+    teacher?.name ||
+    `${teacher?.firstName || ''} ${teacher?.lastName || ''}`.trim() ||
+    'Teacher';
+
   return (
     <div className="header">
-      {/* Mobile Hamburger / Close Toggle Button */}
       <a
         id="mobile_btn"
         className={`mobile_btn ${isMobileMenuOpen ? 'menu-opened' : ''}`}
@@ -105,7 +97,7 @@ const TeacherNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
         title={isMobileMenuOpen ? 'Close Menu' : 'Open Menu'}
       >
         {isMobileMenuOpen ? (
-          <i className="ti ti-x fs-22 text-primary"></i>
+          <i className="ti ti-x fs-4 text-primary"></i>
         ) : (
           <span className="bar-icon">
             <span></span>
@@ -115,10 +107,8 @@ const TeacherNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
         )}
       </a>
 
-      {/* Header User Navigation Controls */}
       <div className="header-user">
         <div className="nav user-menu">
-          {/* Mobile Logo (visible < 992px when sidebar is closed) */}
           <Link
             to="/teacher/dashboard"
             className="d-flex d-lg-none align-items-center text-decoration-none me-2"
@@ -130,101 +120,74 @@ const TeacherNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
             />
           </Link>
 
-          {/* Left Spacer */}
           <div className="me-auto"></div>
 
-          <div className="d-flex align-items-center">
-            {/* Current Academic Year Badge */}
+          <div className="d-flex align-items-center gap-1">
             {currentYearText && (
-              <div className="me-2 d-none d-sm-flex align-items-center bg-white border rounded px-2 py-1 text-dark fw-medium fs-13 shadow-none">
+              <div className="me-1 d-none d-sm-flex align-items-center bg-white border rounded px-2 py-1 small">
                 <i className="ti ti-calendar-due me-1 text-primary"></i>
-                <span>Academic Year : <strong className="text-primary">{currentYearText}</strong></span>
+                <span>
+                  Academic Year: <strong className="text-primary">{currentYearText}</strong>
+                </span>
               </div>
             )}
 
-            {/* Portal Badge */}
-            <div className="me-2 d-none d-md-flex align-items-center">
-              <span className="badge bg-primary-transparent text-primary px-2 py-1 fs-12 fw-semibold">
-                <i className="ti ti-user-star me-1"></i>Teacher Portal
-              </span>
-            </div>
+            <Badge
+              bg="primary-subtle"
+              text="primary-emphasis"
+              className="border border-primary-subtle me-1 d-none d-md-inline-flex align-items-center py-2 px-2"
+            >
+              <i className="ti ti-user-star me-1"></i>Teacher Portal
+            </Badge>
 
-            {/* Notifications Dropdown (Notices & Messages) */}
             <NavbarNotificationDropdown
               messagesPath="/teacher/messages"
               noticesPath="/teacher/announcements/notices"
               notices={notifications}
             />
 
-            {/* Fullscreen Toggle */}
-            <div className="pe-1 d-none d-lg-block">
-              <a
-                href="#fullscreen"
-                onClick={(e) => {
-                  e.preventDefault();
-                  toggleFullscreen();
-                }}
-                className="btn btn-outline-light bg-white btn-icon me-1"
-                title="Toggle Fullscreen"
-              >
-                <i className="ti ti-maximize"></i>
-              </a>
-            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline-secondary"
+              onClick={toggleFullscreen}
+              title="Toggle Fullscreen"
+              className="d-none d-lg-inline-flex align-items-center justify-content-center me-1"
+              style={{ width: '34px', height: '34px' }}
+            >
+              <i className="ti ti-maximize"></i>
+            </Button>
 
-            {/* User Profile Dropdown */}
-            <div className="dropdown ms-1">
-              <a
-                href="#"
-                className="dropdown-toggle d-flex align-items-center"
-                data-bs-toggle="dropdown"
-                aria-expanded="false"
+            <Dropdown align="end" className="ms-1">
+              <Dropdown.Toggle
+                as="a"
+                href="#teacher-profile-menu"
+                onClick={(e) => e.preventDefault()}
+                className="no-caret d-flex align-items-center text-decoration-none"
               >
-                <span className="avatar avatar-md rounded">
-                  <Avatar
-                    src={teacher?.picture}
-                    alt={teacher?.name || `${teacher?.firstName || ''} ${teacher?.lastName || ''}`.trim() || 'Teacher'}
-                    className="img-fluid rounded"
-                  />
-                </span>
-              </a>
-              <div className="dropdown-menu dropdown-menu-end shadow-sm border">
-                <div className="d-block">
-                  <div className="d-flex align-items-center p-2">
-                    <span className="avatar avatar-md me-2 avatar-rounded">
-                      <Avatar
-                        src={teacher?.picture}
-                        alt={teacher?.name || `${teacher?.firstName || ''} ${teacher?.lastName || ''}`.trim() || 'Teacher'}
-                        className="img-fluid"
-                      />
-                    </span>
-                    <div>
-                      <h6 className="mb-0 fs-14 fw-semibold">
-                        {teacher?.name || `${teacher?.firstName || ''} ${teacher?.lastName || ''}`.trim() || 'Teacher'}
-                      </h6>
-                      <p className="text-muted mb-0 fs-12">
-                        {teacher?.teacherId ? `#${teacher.teacherId}` : 'Teacher'}
-                        {teacher?.className ? ` • ${teacher.className}` : ''}
-                      </p>
+                <Avatar src={teacher?.picture} name={teacherName} size={36} rounded />
+              </Dropdown.Toggle>
+              <Dropdown.Menu className="shadow-sm" style={{ minWidth: '220px' }}>
+                <div className="d-flex align-items-center gap-2 px-3 py-2">
+                  <Avatar src={teacher?.picture} name={teacherName} size={40} rounded />
+                  <div className="overflow-hidden">
+                    <div className="fw-bold small text-truncate">{teacherName}</div>
+                    <div className="text-muted small text-truncate">
+                      {teacher?.teacherId ? `#${teacher.teacherId}` : 'Teacher'}
+                      {teacher?.className ? ` • ${teacher.className}` : ''}
                     </div>
                   </div>
-                  <hr className="m-0" />
-                  <Link
-                    to="/teacher/profile"
-                    className="dropdown-item d-inline-flex align-items-center p-2"
-                  >
-                    <i className="ti ti-user-circle me-2 text-primary"></i>My Profile
-                  </Link>
-                  <hr className="m-0" />
-                  <a
-                    className="dropdown-item d-inline-flex align-items-center p-2 text-danger"
-                    href="#logout"
-                    onClick={handleLogout}
-                  >
-                    <i className="ti ti-logout me-2"></i>Logout
-                  </a>
                 </div>
-              </div>
-            </div>
+                <Dropdown.Divider className="my-1" />
+                <Dropdown.Item as={Link} to="/teacher/profile">
+                  <i className="ti ti-user-circle me-2 text-primary"></i>My Profile
+                </Dropdown.Item>
+                <Dropdown.Divider className="my-1" />
+                <Dropdown.Item onClick={handleLogout} className="text-danger">
+                  <i className="ti ti-logout me-2"></i>Logout
+                </Dropdown.Item>
+              </Dropdown.Menu>
+            </Dropdown>
           </div>
         </div>
       </div>

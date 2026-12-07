@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
+import { Button, Spinner, Stack } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import { decodeParam } from '../../../utils/idHelper';
@@ -125,46 +126,58 @@ const ViewMarksheetResult = () => {
             border: '1px solid rgba(255, 255, 255, 0.6)',
           }}
         >
-          <button
+          <Button
             type="button"
-            className="btn btn-outline-dark btn-sm rounded-circle d-flex align-items-center justify-content-center"
+            variant="outline-dark"
+            size="sm"
+            className="rounded-circle d-flex align-items-center justify-content-center"
             style={{ width: '40px', height: '40px' }}
             onClick={handlePrint}
             title="Print Marksheet"
           >
-            <i className="fa-solid fa-print fs-15"></i>
-          </button>
+            <i className="ti ti-printer"></i>
+          </Button>
 
-          <button
+          <Button
             type="button"
-            className="btn btn-primary btn-sm rounded-circle d-flex align-items-center justify-content-center"
+            variant="primary"
+            size="sm"
+            className="rounded-circle d-flex align-items-center justify-content-center"
             style={{ width: '40px', height: '40px' }}
             onClick={handleDownloadPdf}
             disabled={downloading}
             title="Download Official A4 PDF"
           >
             {downloading ? (
-              <span className="spinner-border spinner-border-sm" role="status"></span>
+              <Spinner animation="border" size="sm" />
             ) : (
-              <i className="fa-solid fa-download fs-15"></i>
+              <i className="ti ti-download"></i>
             )}
-          </button>
+          </Button>
         </div>
       )}
 
       {/* Main Content Area */}
       {loading ? (
         <div className="d-flex flex-column align-items-center justify-content-center w-100 h-100 bg-light p-4">
-          <div className="spinner-border text-primary mb-3" style={{ width: '3.5rem', height: '3.5rem' }} role="status">
-            <span className="visually-hidden">Loading...</span>
-          </div>
+          <Spinner
+            animation="border"
+            variant="primary"
+            className="mb-3"
+            style={{ width: '3.5rem', height: '3.5rem' }}
+          />
           <h5 className="text-dark fw-bold mb-1">Generating Official A4 Marksheet PDF...</h5>
-          <p className="text-muted fs-13">Rendering multi-term scholastic performance and official watermark</p>
+          <p className="text-muted small">
+            Rendering multi-term scholastic performance and official watermark
+          </p>
         </div>
       ) : error ? (
         <div className="d-flex flex-column align-items-center justify-content-center w-100 h-100 bg-light p-5 text-center">
           <div className="bg-white p-4 rounded-circle mb-3 shadow-sm">
-            <i className="ti ti-file-certificate fs-48 text-muted opacity-75"></i>
+            <i
+              className="ti ti-file-certificate text-muted opacity-75"
+              style={{ fontSize: '3rem' }}
+            ></i>
           </div>
           <h4 className="text-dark fw-bold mb-2">Marksheet Not Available</h4>
           <p className="text-muted mb-4" style={{ maxWidth: '480px' }}>
@@ -172,17 +185,17 @@ const ViewMarksheetResult = () => {
               ? 'No examination marks have been published or entered for this student in the selected Academic Session.'
               : error}
           </p>
-          <div className="d-flex align-items-center gap-2">
-            <Link to="/admin/records/marksheet" className="btn btn-outline-secondary btn-sm">
+          <Stack direction="horizontal" gap={2} className="justify-content-center flex-wrap">
+            <Button as={Link} to="/admin/records/marksheet" variant="outline-secondary" size="sm">
               <i className="ti ti-arrow-left me-1"></i> Back to Marksheet List
-            </Link>
-            <Link to="/admin/examinations/results" className="btn btn-primary btn-sm">
-              <i className="fa-solid fa-pen-to-square me-1"></i> Enter Exam Marks
-            </Link>
-            <button className="btn btn-light btn-sm" onClick={fetchPdfPreview}>
-              <i className="fa-solid fa-rotate-right me-1"></i> Retry
-            </button>
-          </div>
+            </Button>
+            <Button as={Link} to="/admin/examinations/results" variant="primary" size="sm">
+              <i className="ti ti-edit me-1"></i> Enter Exam Marks
+            </Button>
+            <Button type="button" variant="outline-secondary" size="sm" onClick={fetchPdfPreview}>
+              <i className="ti ti-refresh me-1"></i> Retry
+            </Button>
+          </Stack>
         </div>
       ) : (
         <iframe

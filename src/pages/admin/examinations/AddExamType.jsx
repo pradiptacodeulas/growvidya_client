@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import { decodeParam } from '../../../utils/idHelper';
 import { sortExamsDesc } from '../../../utils/dropdownSort.util';
@@ -163,13 +165,27 @@ const AddExamType = () => {
     }
   };
 
+  const examOptions = useMemo(
+    () =>
+      exams.map((ex) => ({
+        value: String(ex.id),
+        label: ex.exam_name,
+      })),
+    [exams]
+  );
+
+  const selectedExamOption = useMemo(
+    () => examOptions.find((o) => String(o.value) === String(selectedExamId)) || null,
+    [examOptions, selectedExamId]
+  );
+
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1">{isEdit ? 'Edit Exam Type' : 'Add Exam Type'}</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">{isEdit ? 'Edit Exam Type' : 'Add Exam Type'}</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -182,121 +198,118 @@ const AddExamType = () => {
               </li>
             </ol>
           </nav>
-        </div>
-      </div>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
+      <Row>
+        <Col md={12}>
           {loading ? (
-            <div className="card p-5 text-center">
-              <div className="spinner-border text-primary mx-auto" role="status">
-                <span className="visually-hidden">Loading...</span>
-              </div>
-              <p className="mt-2 text-muted">Loading exam type details...</p>
-            </div>
+            <Card className="shadow-sm">
+              <Card.Body className="p-5 text-center">
+                <Spinner animation="border" variant="primary" role="status">
+                  <span className="visually-hidden">Loading...</span>
+                </Spinner>
+                <p className="mt-2 mb-0 text-muted">Loading exam type details...</p>
+              </Card.Body>
+            </Card>
           ) : (
-            <form onSubmit={handleSubmit}>
-              <div className="card shadow-sm">
-                <div className="card-header bg-light">
-                  <div className="d-flex align-items-center">
-                    <h4 className="text-dark mb-0">Exam Type</h4>
-                  </div>
-                </div>
+            <Form onSubmit={handleSubmit}>
+              <Card className="shadow-sm">
+                <Card.Header className="bg-white">
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Exam Type
+                  </Card.Title>
+                </Card.Header>
 
-                <div className="card-body pb-1">
-                  <div className="row">
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label fw-semibold">
+                <Card.Body>
+                  <Row className="g-3 mb-3">
+                    <Col md={4}>
+                      <Form.Group controlId="examSelect">
+                        <Form.Label className="fw-semibold">
                           Exam <span className="text-danger">*</span>
-                        </label>
+                        </Form.Label>
                         {isEdit ? (
-                          <input
+                          <Form.Control
                             type="text"
-                            className="form-control bg-light"
+                            className="bg-light"
                             value={examNameDisplay || 'Exam'}
                             disabled
                           />
                         ) : (
-                          <select
-                            className="form-select"
-                            value={selectedExamId}
-                            onChange={(e) => setSelectedExamId(e.target.value)}
-                            required
-                          >
-                            <option value="">Select Exam</option>
-                            {exams.map((ex) => (
-                              <option key={ex.id} value={ex.id}>
-                                {ex.exam_name}
-                              </option>
-                            ))}
-                          </select>
+                          <AppSelect
+                            inputId="examSelect"
+                            options={examOptions}
+                            value={selectedExamOption}
+                            onChange={(opt) => setSelectedExamId(opt ? opt.value : '')}
+                            placeholder="Select Exam"
+                            isClearable
+                            isDisabled={saving}
+                          />
                         )}
-                      </div>
-                    </div>
-                  </div>
+                      </Form.Group>
+                    </Col>
+                  </Row>
 
                   {isEdit ? (
                     /* Edit Single Row */
-                    <div className="row align-items-end p-2 bg-light rounded-2 mb-3">
-                      <div className="col-md-4">
-                        <div className="mb-3">
-                          <label className="form-label fw-semibold">
-                            Exam Type <span className="text-danger">*</span>
-                          </label>
-                          <input
-                            type="text"
-                            className="form-control"
-                            placeholder="e.g. Theory, Practical, Assessment"
-                            value={editFormData.exam_type}
-                            onChange={(e) =>
-                              setEditFormData({
-                                ...editFormData,
-                                exam_type: e.target.value,
-                              })
-                            }
-                            required
-                          />
-                        </div>
-                      </div>
-                      <div className="col-md-4">
-                        <div className="mb-3">
-                          <label className="form-label fw-semibold">
-                            Sort Order <span className="text-danger">*</span>
-                          </label>
-                          <input
-                            type="number"
-                            className="form-control"
-                            value={editFormData.sort_order}
-                            onChange={(e) =>
-                              setEditFormData({
-                                ...editFormData,
-                                sort_order: parseInt(e.target.value, 10) || 1,
-                              })
-                            }
-                            required
-                          />
-                        </div>
-                      </div>
-                      <div className="col-md-4">
-                        <div className="mb-3">
-                          <label className="form-label fw-semibold">Status</label>
-                          <select
-                            className="form-select"
-                            value={editFormData.status}
-                            onChange={(e) =>
-                              setEditFormData({
-                                ...editFormData,
-                                status: parseInt(e.target.value, 10),
-                              })
-                            }
-                          >
-                            <option value="1">Active</option>
-                            <option value="2">Inactive</option>
-                          </select>
-                        </div>
-                      </div>
+                    <div className="p-3 bg-light rounded border">
+                      <Row className="g-3 align-items-end">
+                        <Col md={4}>
+                          <Form.Group controlId="editExamType">
+                            <Form.Label className="fw-semibold">
+                              Exam Type <span className="text-danger">*</span>
+                            </Form.Label>
+                            <Form.Control
+                              type="text"
+                              placeholder="e.g. Theory, Practical, Assessment"
+                              value={editFormData.exam_type}
+                              onChange={(e) =>
+                                setEditFormData({
+                                  ...editFormData,
+                                  exam_type: e.target.value,
+                                })
+                              }
+                              required
+                            />
+                          </Form.Group>
+                        </Col>
+                        <Col md={4}>
+                          <Form.Group controlId="editSortOrder">
+                            <Form.Label className="fw-semibold">
+                              Sort Order <span className="text-danger">*</span>
+                            </Form.Label>
+                            <Form.Control
+                              type="number"
+                              value={editFormData.sort_order}
+                              onChange={(e) =>
+                                setEditFormData({
+                                  ...editFormData,
+                                  sort_order: parseInt(e.target.value, 10) || 1,
+                                })
+                              }
+                              required
+                            />
+                          </Form.Group>
+                        </Col>
+                        <Col md={4}>
+                          <Form.Group controlId="editStatus">
+                            <Form.Label className="fw-semibold">Status</Form.Label>
+                            <Form.Select
+                              value={editFormData.status}
+                              onChange={(e) =>
+                                setEditFormData({
+                                  ...editFormData,
+                                  status: parseInt(e.target.value, 10),
+                                })
+                              }
+                            >
+                              <option value="1">Active</option>
+                              <option value="2">Inactive</option>
+                            </Form.Select>
+                          </Form.Group>
+                        </Col>
+                      </Row>
                     </div>
                   ) : (
                     /* Dynamic Rows for Add Mode */
@@ -304,116 +317,114 @@ const AddExamType = () => {
                       {rows.map((row, index) => (
                         <div
                           key={index}
-                          className="row align-items-end p-2 bg-light rounded-2 mb-3 g-3"
+                          className="p-3 bg-light rounded border mb-3"
                         >
-                          <div className="col-md-4">
-                            <div>
-                              <label className="form-label fw-semibold">
-                                Exam Type <span className="text-danger">*</span>
-                              </label>
-                              <input
-                                type="text"
-                                className="form-control"
-                                placeholder="e.g. Theory, Practical, Assessment"
-                                value={row.exam_type}
-                                onChange={(e) =>
-                                  handleRowChange(index, 'exam_type', e.target.value)
-                                }
-                                required
-                              />
-                            </div>
-                          </div>
-                          <div className="col-md-3">
-                            <div>
-                              <label className="form-label fw-semibold">
-                                Sort Order <span className="text-danger">*</span>
-                              </label>
-                              <input
-                                type="number"
-                                className="form-control"
-                                value={row.sort_order}
-                                onChange={(e) =>
-                                  handleRowChange(index, 'sort_order', e.target.value)
-                                }
-                                required
-                              />
-                            </div>
-                          </div>
-                          <div className="col-md-3">
-                            <div>
-                              <label className="form-label fw-semibold">Status</label>
-                              <select
-                                className="form-select"
-                                value={row.status}
-                                onChange={(e) =>
-                                  handleRowChange(index, 'status', e.target.value)
-                                }
-                              >
-                                <option value="1">Active</option>
-                                <option value="2">Inactive</option>
-                              </select>
-                            </div>
-                          </div>
-                          <div className="col-md-2 d-flex align-items-end">
-                            {rows.length > 1 && (
-                              <button
-                                type="button"
-                                className="btn btn-outline-danger btn-icon w-100"
-                                onClick={() => handleRemoveRow(index)}
-                                title="Remove Row"
-                              >
-                                <i className="ti ti-trash"></i>
-                              </button>
-                            )}
-                          </div>
+                          <Row className="g-3 align-items-end">
+                            <Col md={4}>
+                              <Form.Group controlId={`examType-${index}`}>
+                                <Form.Label className="fw-semibold">
+                                  Exam Type <span className="text-danger">*</span>
+                                </Form.Label>
+                                <Form.Control
+                                  type="text"
+                                  placeholder="e.g. Theory, Practical, Assessment"
+                                  value={row.exam_type}
+                                  onChange={(e) =>
+                                    handleRowChange(index, 'exam_type', e.target.value)
+                                  }
+                                  required
+                                />
+                              </Form.Group>
+                            </Col>
+                            <Col md={3}>
+                              <Form.Group controlId={`sortOrder-${index}`}>
+                                <Form.Label className="fw-semibold">
+                                  Sort Order <span className="text-danger">*</span>
+                                </Form.Label>
+                                <Form.Control
+                                  type="number"
+                                  value={row.sort_order}
+                                  onChange={(e) =>
+                                    handleRowChange(index, 'sort_order', e.target.value)
+                                  }
+                                  required
+                                />
+                              </Form.Group>
+                            </Col>
+                            <Col md={3}>
+                              <Form.Group controlId={`status-${index}`}>
+                                <Form.Label className="fw-semibold">Status</Form.Label>
+                                <Form.Select
+                                  value={row.status}
+                                  onChange={(e) =>
+                                    handleRowChange(index, 'status', e.target.value)
+                                  }
+                                >
+                                  <option value="1">Active</option>
+                                  <option value="2">Inactive</option>
+                                </Form.Select>
+                              </Form.Group>
+                            </Col>
+                            <Col md={2} className="d-flex align-items-end">
+                              {rows.length > 1 && (
+                                <Button
+                                  type="button"
+                                  variant="outline-danger"
+                                  className="w-100"
+                                  onClick={() => handleRemoveRow(index)}
+                                  title="Remove Row"
+                                >
+                                  <i className="ti ti-trash"></i>
+                                </Button>
+                              )}
+                            </Col>
+                          </Row>
                         </div>
                       ))}
 
-                      <div className="mb-3 pt-2">
-                        <button
+                      <div className="pt-1">
+                        <Button
                           type="button"
-                          className="btn btn-outline-primary d-inline-flex align-items-center"
+                          variant="outline-primary"
+                          className="d-inline-flex align-items-center"
                           onClick={handleAddRow}
                         >
                           <i className="ti ti-circle-plus me-2"></i>Add New
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   )}
-                </div>
+                </Card.Body>
 
-                <div className="text-end mb-2 pe-3 pb-3">
-                  <button
+                <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+                  <Button
                     type="button"
+                    variant="outline-secondary"
                     onClick={() => navigate('/admin/examinations/exam-types')}
-                    className="btn btn-light me-3"
                     disabled={saving}
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
-                    className="btn btn-primary d-inline-flex align-items-center"
+                    variant="primary"
                     disabled={saving}
                   >
                     {saving ? (
                       <>
-                        <span
-                          className="spinner-border spinner-border-sm me-2"
-                          role="status"
-                        ></span>
+                        <Spinner animation="border" size="sm" className="me-2" />
                         Submitting...
                       </>
                     ) : (
                       'Submit'
                     )}
-                  </button>
-                </div>
-              </div>
-            </form>
+                  </Button>
+                </Card.Footer>
+              </Card>
+            </Form>
           )}
-        </div>
-      </div>
+        </Col>
+      </Row>
     </div>
   );
 };

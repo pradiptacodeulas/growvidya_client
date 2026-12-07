@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import { Alert, Button, Card, Col, Form, Row, Spinner, Stack, Table } from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
+import Avatar from '../../../components/common/Avatar';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import { fetchTeacherClassesApi } from '../../../api/teacherAcademic.api';
 import { encodeParam, decodeParam } from '../../../utils/idHelper';
-import { resolveImageUrl, maleUserDefault } from '../../../utils/url.util';
 import NoData from '../../../components/common/NoData';
 import {
   sortAcademicYearsDesc,
@@ -54,6 +56,7 @@ const AddExamAttendance = () => {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [subjectsLoading, setSubjectsLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [hasRecordedAttendance, setHasRecordedAttendance] = useState(false);
@@ -182,6 +185,7 @@ const AddExamAttendance = () => {
     }
 
     try {
+      setSubjectsLoading(true);
       const activeExam = examId || selectedExamId;
       if (!activeExam) {
         setSubjects([]);
@@ -260,11 +264,38 @@ const AddExamAttendance = () => {
       console.error('Failed to load scheduled subjects for class:', err);
       setSubjects([]);
       setScheduleNotFound(true);
+    } finally {
+      setSubjectsLoading(false);
     }
   };
 
-  const handleExamChange = async (e) => {
-    const newExamId = e.target.value;
+  const handleYearChange = (selectedOpt) => {
+    const yr = selectedOpt ? selectedOpt.value : '';
+    setSelectedYearId(yr);
+    const matchedExams = yr
+      ? exams.filter((ex) => String(ex.academic_year) === String(yr))
+      : exams;
+    const isCurValid = matchedExams.some((ex) => String(ex.id) === String(selectedExamId));
+    const nextExam = isCurValid
+      ? selectedExamId
+      : matchedExams.length > 0
+      ? String(matchedExams[0].id)
+      : '';
+    setSelectedExamId(nextExam);
+
+    if (nextExam && selectedClassId) {
+      loadSubjectsForClass(selectedClassId, '', nextExam, yr);
+    } else {
+      setSubjects([]);
+      setSelectedSubjectId('');
+      setCurrentScheduleId('');
+      setStudents([]);
+      setScheduleNotFound(false);
+    }
+  };
+
+  const handleExamChange = async (selectedOpt) => {
+    const newExamId = selectedOpt ? selectedOpt.value : '';
     setSelectedExamId(newExamId);
     setSelectedSubjectId('');
     setCurrentScheduleId('');
@@ -281,8 +312,8 @@ const AddExamAttendance = () => {
     }
   };
 
-  const handleClassChange = async (e) => {
-    const classId = e.target.value;
+  const handleClassChange = async (selectedOpt) => {
+    const classId = selectedOpt ? selectedOpt.value : '';
     setSelectedClassId(classId);
     setSelectedSubjectId('');
     setCurrentScheduleId('');
@@ -304,8 +335,8 @@ const AddExamAttendance = () => {
     }
   };
 
-  const handleSubjectChange = (e) => {
-    const newSubId = e.target.value;
+  const handleSubjectChange = (selectedOpt) => {
+    const newSubId = selectedOpt ? selectedOpt.value : '';
     setSelectedSubjectId(newSubId);
     const matchedSub = subjects.find((s) => String(s.subject_id) === String(newSubId));
     const schedId = matchedSub ? matchedSub.schedule_id : '';
@@ -480,13 +511,74 @@ const AddExamAttendance = () => {
     }
   };
 
+  const yearOptions = useMemo(
+    () =>
+      academicYears.map((y) => ({
+        value: String(y.id),
+        label: y.name || y.academic_year || `Year ${y.id}`,
+      })),
+    [academicYears]
+  );
+
+  const filteredExams = useMemo(
+    () => exams.filter((ex) => !selectedYearId || String(ex.academic_year) === String(selectedYearId)),
+    [exams, selectedYearId]
+  );
+
+  const examOptions = useMemo(
+    () =>
+      filteredExams.map((ex) => ({
+        value: String(ex.id),
+        label: ex.exam_name,
+      })),
+    [filteredExams]
+  );
+
+  const classOptions = useMemo(
+    () =>
+      classes.map((cls) => ({
+        value: String(cls.id),
+        label: cls.class_name,
+      })),
+    [classes]
+  );
+
+  const subjectOptions = useMemo(
+    () =>
+      subjects.map((sub) => ({
+        value: String(sub.subject_id),
+        label: `${sub.subject_name}${sub.date ? ` (${sub.date})` : ''}`,
+      })),
+    [subjects]
+  );
+
+  const selectedYearOption = useMemo(
+    () => yearOptions.find((o) => String(o.value) === String(selectedYearId)) || null,
+    [yearOptions, selectedYearId]
+  );
+
+  const selectedExamOption = useMemo(
+    () => examOptions.find((o) => String(o.value) === String(selectedExamId)) || null,
+    [examOptions, selectedExamId]
+  );
+
+  const selectedClassOption = useMemo(
+    () => classOptions.find((o) => String(o.value) === String(selectedClassId)) || null,
+    [classOptions, selectedClassId]
+  );
+
+  const selectedSubjectOption = useMemo(
+    () => subjectOptions.find((o) => String(o.value) === String(selectedSubjectId)) || null,
+    [subjectOptions, selectedSubjectId]
+  );
+
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Add Attendance</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Add Attendance</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to={`${basePath}/dashboard`}>Dashboard</Link>
@@ -499,299 +591,252 @@ const AddExamAttendance = () => {
               </li>
             </ol>
           </nav>
-        </div>
-      </div>
+        </Col>
+      </Row>
       {/* /Page Header */}
 
-      {/* Main Card */}
-      <div className="card">
-        <div className="card-header d-flex align-items-center justify-content-between flex-wrap pb-0">
-          <h4 className="mb-3">Add Exam Attendance</h4>
-        </div>
+      {/* Filter Card */}
+      <Card className="shadow-sm mb-4">
+        <Card.Header className="bg-white">
+          <Card.Title as="h5" className="mb-0 fw-bold">
+            Add Exam Attendance
+          </Card.Title>
+        </Card.Header>
+        <Card.Body>
+          <Form onSubmit={handleSearchSubmit}>
+            <Row className="g-3 align-items-end">
+              <Col md={2}>
+                <Form.Group controlId="academic_year_id">
+                  <Form.Label className="fw-semibold">Academic Year</Form.Label>
+                  <AppSelect
+                    inputId="academic_year_id"
+                    options={yearOptions}
+                    value={selectedYearOption}
+                    onChange={handleYearChange}
+                    isLoading={initialLoading}
+                    isDisabled={initialLoading || saving}
+                    placeholder="Select Year"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-        {/* Filter Section */}
-        <div className="bg-white p-3 border rounded-1 d-flex align-items-center justify-content-between flex-wrap mb-4 pb-0">
-          <form onSubmit={handleSearchSubmit} className="w-100">
-            <div className="row w-100">
-              <div className="col-md-2">
-                <div className="mb-3">
-                  <label className="form-label" htmlFor="academic_year_id">
-                    Academic Year
-                  </label>
-                  <select
-                    className="form-select select"
-                    name="academic_year_id"
-                    id="academic_year_id"
-                    value={selectedYearId}
-                    onChange={(e) => {
-                      const yr = e.target.value;
-                      setSelectedYearId(yr);
-                      const matchedExams = yr
-                        ? exams.filter((ex) => String(ex.academic_year) === String(yr))
-                        : exams;
-                      const isCurValid = matchedExams.some((ex) => String(ex.id) === String(selectedExamId));
-                      const nextExam = isCurValid
-                        ? selectedExamId
-                        : (matchedExams.length > 0 ? String(matchedExams[0].id) : '');
-                      setSelectedExamId(nextExam);
-
-                      if (nextExam && selectedClassId) {
-                        loadSubjectsForClass(selectedClassId, '', nextExam, yr);
-                      } else {
-                        setSubjects([]);
-                        setSelectedSubjectId('');
-                        setCurrentScheduleId('');
-                        setStudents([]);
-                        setScheduleNotFound(false);
-                      }
-                    }}
-                  >
-                    <option value="">Select Year</option>
-                    {academicYears.map((y) => (
-                      <option key={y.id} value={y.id}>
-                        {y.name || y.academic_year || `Year ${y.id}`}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="col-md-3">
-                <div className="mb-3">
-                  <label className="form-label" htmlFor="exam_id">
-                    Exam <strong className="text-danger">*</strong>
-                  </label>
-                  <select
-                    className="form-select select"
-                    name="exam_id"
-                    id="exam_id"
-                    required
-                    value={selectedExamId}
+              <Col md={3}>
+                <Form.Group controlId="exam_id">
+                  <Form.Label className="fw-semibold">
+                    Exam <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="exam_id"
+                    options={examOptions}
+                    value={selectedExamOption}
                     onChange={handleExamChange}
-                  >
-                    <option value="">
-                      {selectedYearId && exams.filter((ex) => !selectedYearId || String(ex.academic_year) === String(selectedYearId)).length === 0
+                    isLoading={initialLoading}
+                    isDisabled={initialLoading || saving}
+                    placeholder={
+                      selectedYearId && filteredExams.length === 0
                         ? 'No Exams for Selected Year'
-                        : 'Select Exam'}
-                    </option>
-                    {exams
-                      .filter((ex) => !selectedYearId || String(ex.academic_year) === String(selectedYearId))
-                      .map((ex) => (
-                        <option key={ex.id} value={ex.id}>
-                          {ex.exam_name}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              </div>
+                        : 'Select Exam'
+                    }
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-2">
-                <div className="mb-3">
-                  <label className="form-label" htmlFor="class_id">
-                    Class <strong className="text-danger">*</strong>
-                  </label>
-                  <select
-                    className="form-select select"
-                    name="class_id"
-                    id="class_id"
-                    required
-                    value={selectedClassId}
+              <Col md={2}>
+                <Form.Group controlId="class_id">
+                  <Form.Label className="fw-semibold">
+                    Class <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="class_id"
+                    options={classOptions}
+                    value={selectedClassOption}
                     onChange={handleClassChange}
-                  >
-                    <option value="">Select Class</option>
-                    {classes.map((cls) => (
-                      <option key={cls.id} value={cls.id}>
-                        {cls.class_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+                    isLoading={initialLoading}
+                    isDisabled={initialLoading || saving}
+                    placeholder="Select Class"
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-3">
-                <div className="mb-3">
-                  <label className="form-label" htmlFor="subject_id">
-                    Subject <strong className="text-danger">*</strong>
-                  </label>
-                  <select
-                    className="form-select select"
-                    name="subject_id"
-                    id="subject_id"
-                    required
-                    value={selectedSubjectId}
+              <Col md={3}>
+                <Form.Group controlId="subject_id">
+                  <Form.Label className="fw-semibold">
+                    Subject <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="subject_id"
+                    options={subjectOptions}
+                    value={selectedSubjectOption}
                     onChange={handleSubjectChange}
-                  >
-                    <option value="">
-                      {selectedExamId && selectedClassId && subjects.length === 0
+                    isLoading={subjectsLoading}
+                    isDisabled={!selectedExamId || !selectedClassId || subjectsLoading || saving}
+                    placeholder={
+                      selectedExamId && selectedClassId && subjects.length === 0
                         ? isTeacher
                           ? 'No Assigned Subjects'
                           : 'No Scheduled Subjects'
-                        : 'Select Subject'}
-                    </option>
-                    {subjects.map((sub) => (
-                      <option key={sub.subject_id} value={sub.subject_id}>
-                        {sub.subject_name} {sub.date ? `(${sub.date})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+                        : 'Select Subject'
+                    }
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-2 d-flex align-items-center">
-                <button
-                  className="btn btn-outline-primary w-100"
+              <Col md={2}>
+                <Button
+                  variant="outline-primary"
+                  className="w-100"
                   type="submit"
                   disabled={loading}
                 >
                   {loading ? (
                     <>
-                      <span className="spinner-border spinner-border-sm me-1"></span>
+                      <Spinner animation="border" size="sm" className="me-1" />
                       Searching...
                     </>
                   ) : (
                     'Search'
                   )}
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
 
-        {/* Student Attendance Form Table */}
-        <div className="card-body p-0 py-3">
-          {isTeacher && isExamDatePassed && (
-            <div className="alert alert-warning border border-warning-subtle d-flex align-items-center mb-3 mx-3">
-              <i className="ti ti-lock fs-20 me-2 text-warning"></i>
-              <div>
-                <strong>Attendance Locked:</strong> The scheduled exam date ({examDateDisplay}) has passed. Staff and teachers cannot alter past exam attendance. Please contact the school administration for any corrections.
-              </div>
-            </div>
-          )}
+      {/* Status Alerts */}
+      {isTeacher && isExamDatePassed && (
+        <Alert variant="warning" className="d-flex align-items-center gap-2 mb-3">
+          <i className="ti ti-lock fs-5 text-warning"></i>
+          <div>
+            <strong>Attendance Locked:</strong> The scheduled exam date ({examDateDisplay}) has passed. Staff and teachers cannot alter past exam attendance. Please contact the school administration for any corrections.
+          </div>
+        </Alert>
+      )}
 
-          {isExamDateFuture && (
-            <div className="alert alert-warning border border-warning-subtle d-flex align-items-center mb-3 mx-3">
-              <i className="ti ti-lock fs-20 me-2 text-warning"></i>
-              <div>
-                <strong>Attendance Locked:</strong> This exam is scheduled for {examDateDisplay}. Exam attendance cannot be recorded before the scheduled exam date.
-              </div>
-            </div>
-          )}
+      {isExamDateFuture && (
+        <Alert variant="warning" className="d-flex align-items-center gap-2 mb-3">
+          <i className="ti ti-lock fs-5 text-warning"></i>
+          <div>
+            <strong>Attendance Locked:</strong> This exam is scheduled for {examDateDisplay}. Exam attendance cannot be recorded before the scheduled exam date.
+          </div>
+        </Alert>
+      )}
 
-          {!isTeacher && isExamDatePassed && (
-            <div className="alert alert-warning border border-warning-subtle d-flex align-items-center mb-3 mx-3">
-              <i className="ti ti-shield-check fs-20 me-2 text-warning"></i>
-              <div>
-                <strong>School Administration Mode:</strong> The scheduled exam date ({examDateDisplay}) has passed. As School Administration, you have authority to review or update past attendance records.
-              </div>
-            </div>
-          )}
+      {!isTeacher && isExamDatePassed && (
+        <Alert variant="warning" className="d-flex align-items-center gap-2 mb-3">
+          <i className="ti ti-shield-check fs-5 text-warning"></i>
+          <div>
+            <strong>School Administration Mode:</strong> The scheduled exam date ({examDateDisplay}) has passed. As School Administration, you have authority to review or update past attendance records.
+          </div>
+        </Alert>
+      )}
 
-          {!isTeacherLocked && !isExamDatePassed && hasRecordedAttendance && (
-            <div className="alert alert-info border border-info-subtle d-flex align-items-center mb-3 mx-3">
-              <i className="ti ti-info-circle fs-20 me-2 text-info"></i>
-              <div>
-                <strong>Attendance Already Recorded:</strong> Exam attendance for this Exam, Class, and Subject has already been saved. You can review or adjust statuses and click <strong>Update Attendance</strong> to save changes.
-              </div>
-            </div>
-          )}
+      {!isTeacherLocked && !isExamDatePassed && hasRecordedAttendance && (
+        <Alert variant="info" className="d-flex align-items-center gap-2 mb-3">
+          <i className="ti ti-info-circle fs-5 text-info"></i>
+          <div>
+            <strong>Attendance Already Recorded:</strong> Exam attendance for this Exam, Class, and Subject has already been saved. You can review or adjust statuses and click <strong>Update Attendance</strong> to save changes.
+          </div>
+        </Alert>
+      )}
 
+      {/* Student Attendance Table Card */}
+      <Card className="shadow-sm">
+        <Card.Header className="bg-white d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <Card.Title as="h5" className="mb-0 fw-bold">
+            Students List{students.length > 0 ? ` (${students.length})` : ''}
+          </Card.Title>
           {students.length > 0 && (
-            <div className="d-flex justify-content-between align-items-center px-3 mb-3">
-              <h5 className="mb-0">Students List ({students.length})</h5>
-              <div className="d-flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleMarkAll(1)}
-                  className="btn btn-sm btn-outline-success"
-                  disabled={(!isSubjectEditable && isTeacher) || isTeacherLocked || saving}
-                >
-                  <i className="fa-solid fa-check me-1"></i> Mark All Present
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleMarkAll(0)}
-                  className="btn btn-sm btn-outline-danger"
-                  disabled={(!isSubjectEditable && isTeacher) || isTeacherLocked || saving}
-                >
-                  <i className="fa-solid fa-xmark me-1"></i> Mark All Absent
-                </button>
-              </div>
-            </div>
+            <Stack direction="horizontal" gap={2} className="flex-wrap">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline-success"
+                onClick={() => handleMarkAll(1)}
+                disabled={(!isSubjectEditable && isTeacher) || isTeacherLocked || saving}
+              >
+                <i className="ti ti-check me-1"></i> Mark All Present
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline-danger"
+                onClick={() => handleMarkAll(0)}
+                disabled={(!isSubjectEditable && isTeacher) || isTeacherLocked || saving}
+              >
+                <i className="ti ti-x me-1"></i> Mark All Absent
+              </Button>
+            </Stack>
           )}
+        </Card.Header>
 
-          <div className="table-responsive">
-            <table className="table datatable dataTable" id="examTable">
-              <thead className="thead-light">
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle mb-0" id="examTable">
+            <thead className="table-light">
+              <tr>
+                <th className="text-center" style={{ width: '70px' }}>Sl No</th>
+                <th className="text-center" style={{ width: '150px' }}>Admission No</th>
+                <th className="text-center">Student Name</th>
+                <th className="text-center" style={{ width: '100px' }}>Class</th>
+                <th className="text-center" style={{ width: '110px' }}>Section</th>
+                <th className="text-center" style={{ width: '220px' }}>Attendance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {initialLoading || loading ? (
                 <tr>
-                  <th className="text-center" style={{ width: '70px' }}>Sl No</th>
-                  <th className="text-center" style={{ width: '150px' }}>Admission No</th>
-                  <th className="text-center">Student Name</th>
-                  <th className="text-center" style={{ width: '100px' }}>Class</th>
-                  <th className="text-center" style={{ width: '110px' }}>Section</th>
-                  <th className="text-center" style={{ width: '220px' }}>Attendance</th>
+                  <td colSpan={6} className="text-center py-4 text-muted">
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                    Loading students...
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {initialLoading || loading ? (
-                  <tr>
-                    <td colSpan="6" className="text-center py-4">
-                      <div className="spinner-border text-primary spinner-border-sm me-2" role="status"></div>
-                      Loading students...
-                    </td>
-                  </tr>
-                ) : scheduleNotFound || (selectedExamId && selectedClassId && subjects.length === 0) ? (
-                  <tr>
-                    <td colSpan="6" className="text-center py-4">
-                      <NoData
-                        title="No Exam Schedule Found"
-                        message="No exam schedule has been created for this Exam and Class. Please schedule the exam before taking attendance."
-                        imageHeight={100}
-                        py={2}
-                      />
-                    </td>
-                  </tr>
-                ) : !hasSearched && students.length === 0 ? (
-                  <tr>
-                    <td colSpan="6" className="text-center text-muted py-4">
-                      Please select Exam, Class, and Subject, then click Search.
-                    </td>
-                  </tr>
-                ) : students.length === 0 ? (
-                  <tr>
-                    <td colSpan="6" className="text-center py-4">
-                      <NoData
-                        title="No Students Found"
-                        message="No students found for this class."
-                        imageHeight={100}
-                        py={2}
-                      />
-                    </td>
-                  </tr>
-                ) : (
-                  students.map((st, idx) => (
+              ) : scheduleNotFound || (selectedExamId && selectedClassId && subjects.length === 0) ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-4">
+                    <NoData
+                      title="No Exam Schedule Found"
+                      message="No exam schedule has been created for this Exam and Class. Please schedule the exam before taking attendance."
+                      imageHeight={100}
+                      py={2}
+                    />
+                  </td>
+                </tr>
+              ) : !hasSearched && students.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="text-center text-muted py-4">
+                    Please select Exam, Class, and Subject, then click Search.
+                  </td>
+                </tr>
+              ) : students.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-4">
+                    <NoData
+                      title="No Students Found"
+                      message="No students found for this class."
+                      imageHeight={100}
+                      py={2}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                students.map((st, idx) => {
+                  const fullName = `${st.first_name || ''} ${st.last_name || ''}`.trim();
+                  return (
                     <tr key={st.student_id}>
                       <td className="text-center">{idx + 1}</td>
                       <td className="text-center">{st.admission_no || '-'}</td>
-                      <td className="text-center align-middle">
-                        <div className="d-flex justify-content-center align-items-center">
-                          <span className="avatar avatar-md">
-                            <img
-                              src={resolveImageUrl(st.picture, maleUserDefault)}
-                              className="img-fluid rounded-circle"
-                              alt="user"
-                              onError={(e) => {
-                                e.target.onerror = null;
-                                e.target.src = maleUserDefault;
-                              }}
-                            />
-                          </span>
-                          <div className="ms-2 text-start">
-                            <p className="text-dark mb-0 fw-medium">
-                              {st.first_name} {st.last_name || ''}
-                            </p>
-                            <span className="fs-12 text-muted">
+                      <td className="text-center">
+                        <div className="d-flex justify-content-center align-items-center gap-2">
+                          <Avatar src={st.picture} name={fullName} size={36} rounded={true} />
+                          <div className="text-start">
+                            <p className="text-dark mb-0 fw-medium">{fullName}</p>
+                            <small className="text-muted">
                               Roll No : {st.roll_no || '-'}
-                            </span>
+                            </small>
                           </div>
                         </div>
                       </td>
@@ -799,109 +844,96 @@ const AddExamAttendance = () => {
                       <td className="text-center">{st.section_name || '-'}</td>
                       <td className="text-center">
                         <div className="d-flex justify-content-center gap-3">
-                          <div className="form-check form-check-inline">
-                            <input
-                              className="form-check-input"
-                              type="radio"
-                              name={`attendance_${st.student_id}`}
-                              id={`present_${st.student_id}`}
-                              checked={st.attendanceStatus === 1}
-                              disabled={(!isSubjectEditable && isTeacher) || isTeacherLocked || saving}
-                              title={
-                                !isSubjectEditable && isTeacher
-                                  ? 'You are not assigned to this subject. Attendance can only be viewed.'
-                                  : ''
-                              }
-                              onChange={() => handleStatusChange(st.student_id, 1)}
-                            />
-                            <label
-                              className="form-check-label text-success fw-medium"
-                              htmlFor={`present_${st.student_id}`}
-                            >
-                              Present
-                            </label>
-                          </div>
-                          <div className="form-check form-check-inline">
-                            <input
-                              className="form-check-input"
-                              type="radio"
-                              name={`attendance_${st.student_id}`}
-                              id={`absent_${st.student_id}`}
-                              checked={Number(st.attendanceStatus) === 0 || Number(st.attendanceStatus) === 2}
-                              disabled={(!isSubjectEditable && isTeacher) || isTeacherLocked || saving}
-                              title={
-                                !isSubjectEditable && isTeacher
-                                  ? 'You are not assigned to this subject. Attendance can only be viewed.'
-                                  : ''
-                              }
-                              onChange={() => handleStatusChange(st.student_id, 0)}
-                            />
-                            <label
-                              className="form-check-label text-danger fw-medium"
-                              htmlFor={`absent_${st.student_id}`}
-                            >
-                              Absent
-                            </label>
-                          </div>
+                          <Form.Check
+                            inline
+                            type="radio"
+                            name={`attendance_${st.student_id}`}
+                            id={`present_${st.student_id}`}
+                            label={<span className="text-success fw-medium">Present</span>}
+                            checked={st.attendanceStatus === 1}
+                            disabled={(!isSubjectEditable && isTeacher) || isTeacherLocked || saving}
+                            title={
+                              !isSubjectEditable && isTeacher
+                                ? 'You are not assigned to this subject. Attendance can only be viewed.'
+                                : ''
+                            }
+                            onChange={() => handleStatusChange(st.student_id, 1)}
+                          />
+                          <Form.Check
+                            inline
+                            type="radio"
+                            name={`attendance_${st.student_id}`}
+                            id={`absent_${st.student_id}`}
+                            label={<span className="text-danger fw-medium">Absent</span>}
+                            checked={Number(st.attendanceStatus) === 0 || Number(st.attendanceStatus) === 2}
+                            disabled={(!isSubjectEditable && isTeacher) || isTeacherLocked || saving}
+                            title={
+                              !isSubjectEditable && isTeacher
+                                ? 'You are not assigned to this subject. Attendance can only be viewed.'
+                                : ''
+                            }
+                            onChange={() => handleStatusChange(st.student_id, 0)}
+                          />
                         </div>
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {students.length > 0 && (
-            <div className="text-end p-3">
-              <button
-                type="button"
-                onClick={() => navigate(`${basePath}/examinations/attendance`)}
-                className="btn btn-light me-3"
-              >
-                {isTeacherLocked ? 'Back' : 'Cancel'}
-              </button>
-              {!isSubjectEditable && isTeacher ? (
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled
-                  title="You are not assigned to this subject. Attendance can only be viewed."
-                >
-                  <i className="ti ti-eye me-1"></i> View Only
-                </button>
-              ) : isTeacherLocked ? (
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled
-                  title="Exam attendance is locked for staff and teachers"
-                >
-                  <i className="ti ti-lock me-1"></i> Attendance Locked
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleSubmitAttendance}
-                  className="btn btn-primary"
-                  disabled={saving}
-                >
-                  {saving ? (
-                    <>
-                      <span className="spinner-border spinner-border-sm me-2" role="status"></span>
-                      Saving...
-                    </>
-                  ) : hasRecordedAttendance ? (
-                    'Update Attendance'
-                  ) : (
-                    'Submit Attendance'
-                  )}
-                </button>
+                  );
+                })
               )}
-            </div>
-          )}
-        </div>
-      </div>
+            </tbody>
+          </Table>
+        </Card.Body>
+
+        {students.length > 0 && (
+          <Card.Footer className="bg-white d-flex justify-content-end gap-2">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => navigate(`${basePath}/examinations/attendance`)}
+              disabled={saving}
+            >
+              {isTeacherLocked ? 'Back' : 'Cancel'}
+            </Button>
+            {!isSubjectEditable && isTeacher ? (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled
+                title="You are not assigned to this subject. Attendance can only be viewed."
+              >
+                <i className="ti ti-eye me-1"></i> View Only
+              </Button>
+            ) : isTeacherLocked ? (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled
+                title="Exam attendance is locked for staff and teachers"
+              >
+                <i className="ti ti-lock me-1"></i> Attendance Locked
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="primary"
+                onClick={handleSubmitAttendance}
+                disabled={saving}
+              >
+                {saving ? (
+                  <>
+                    <Spinner animation="border" size="sm" className="me-2" />
+                    Saving...
+                  </>
+                ) : hasRecordedAttendance ? (
+                  'Update Attendance'
+                ) : (
+                  'Submit Attendance'
+                )}
+              </Button>
+            )}
+          </Card.Footer>
+        )}
+      </Card>
     </div>
   );
 };

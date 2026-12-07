@@ -988,7 +988,6 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                       <Form.Check
                         type="switch"
                         id="libDefaultSwitch"
-                        className="form-check-md"
                         label="Set as Default Campus Library"
                         disabled={submittingLib}
                         checked={Boolean(libraryForm.is_default_library)}

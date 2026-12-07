@@ -1,11 +1,24 @@
-import { getServerBaseUrl } from '../../../utils/url.util';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
 import apiClient from '../../../api/axios.config';
 import adminExaminationApi from '../../../api/adminExamination.api';
-import maleUser from '../../../assets/male-user.png';
+import AppSelect from '../../../components/common/AppSelect';
+import Avatar from '../../../components/common/Avatar';
 import NoData from '../../../components/common/NoData';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 
 // Helper to format academic year with month duration
 const formatYearDuration = (yearObj) => {
@@ -57,19 +70,6 @@ const extractArray = (res, keys = []) => {
   return [];
 };
 
-const getCandidateProfileSrc = (candidate) => {
-  if (!candidate) return maleUser;
-  const pic = candidate.picture || candidate.profile_image || candidate.photo || candidate.image;
-  if (!pic) return maleUser;
-  if (pic.startsWith('data:') || pic.startsWith('http://') || pic.startsWith('https://') || pic.startsWith('blob:')) {
-    return pic;
-  }
-  const apiBase = import.meta.env.VITE_API_URL || `${getServerBaseUrl()}/api/v1`;
-  const serverRoot = apiBase.replace(/\/api\/v1\/?$/, '');
-  const cleanPath = pic.replace(/^\/+/, '');
-  return `${serverRoot}/${cleanPath}`;
-};
-
 const MarkSheet = () => {
   const [academicYears, setAcademicYears] = useState([]);
   const [classes, setClasses] = useState([]);
@@ -91,6 +91,8 @@ const MarkSheet = () => {
   const [totalPages, setTotalPages] = useState(1);
 
   const [selectedStudentIds, setSelectedStudentIds] = useState([]);
+  const [dropdownsLoading, setDropdownsLoading] = useState(false);
+  const [sectionsLoading, setSectionsLoading] = useState(false);
 
   const loadSections = async (classId) => {
     if (!classId) {
@@ -99,6 +101,7 @@ const MarkSheet = () => {
       return;
     }
     try {
+      setSectionsLoading(true);
       const res = await apiClient
         .get('/admin/academics/sections', {
           params: { classId, class_id: classId },
@@ -119,12 +122,15 @@ const MarkSheet = () => {
       console.error('Error loading sections:', e);
       setSections([]);
       setSelectedSection('');
+    } finally {
+      setSectionsLoading(false);
     }
   };
 
   useEffect(() => {
     const fetchInitialDropdowns = async () => {
       try {
+        setDropdownsLoading(true);
         const [yearRes, classRes] = await Promise.all([
           apiClient.get('/admin/academics/years').catch(() => null),
           apiClient.get('/admin/academics/classes').catch(() => null),
@@ -151,6 +157,8 @@ const MarkSheet = () => {
         }
       } catch (err) {
         console.error('Failed to load initial dropdowns:', err);
+      } finally {
+        setDropdownsLoading(false);
       }
     };
     fetchInitialDropdowns();
@@ -370,342 +378,375 @@ const MarkSheet = () => {
     }
   };
 
+  const yearOptions = useMemo(
+    () => academicYears.map((ay) => ({ value: String(ay.id), label: formatYearDuration(ay) })),
+    [academicYears]
+  );
+
+  const classOptions = useMemo(
+    () => classes.map((cls) => ({ value: String(cls.id), label: cls.class_name })),
+    [classes]
+  );
+
+  const sectionOptions = useMemo(
+    () => sections.map((sec) => ({ value: String(sec.id), label: sec.section_name })),
+    [sections]
+  );
+
+  const selectedYearOption = useMemo(
+    () => yearOptions.find((o) => o.value === String(selectedYear)) || null,
+    [yearOptions, selectedYear]
+  );
+
+  const selectedClassOption = useMemo(
+    () => classOptions.find((o) => o.value === String(selectedClass)) || null,
+    [classOptions, selectedClass]
+  );
+
+  const selectedSectionOption = useMemo(
+    () => sectionOptions.find((o) => o.value === String(selectedSection)) || null,
+    [sectionOptions, selectedSection]
+  );
+
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Mark Sheet</h3>
-          <nav>
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Mark Sheet</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
               </li>
-              <li className="breadcrumb-item">Records &amp; Documents</li>
+              <li className="breadcrumb-item text-muted">Records &amp; Documents</li>
               <li className="breadcrumb-item active" aria-current="page">
                 Mark Sheet
               </li>
             </ol>
           </nav>
-        </div>
-      </div>
+        </Col>
+      </Row>
 
       {/* Filter Form */}
-      <div className="bg-white p-3 border rounded shadow-sm mb-4 pb-1">
-        <form onSubmit={handleSearch} className="row w-100 align-items-end g-3">
-          <div className="col-md-3">
-            <label className="form-label fw-medium">
-              Academic Year <span className="text-danger">*</span>
-            </label>
-            <select
-              className="form-select"
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(e.target.value)}
-              required
-            >
-              <option value="">Select Academic Year</option>
-              {academicYears.map((ay) => (
-                <option key={ay.id} value={ay.id}>
-                  {formatYearDuration(ay)}
-                </option>
-              ))}
-            </select>
-          </div>
+      <Card className="shadow-sm mb-4">
+        <Card.Body>
+          <Form onSubmit={handleSearch}>
+            <Row className="g-3 align-items-end">
+              <Col md={3}>
+                <Form.Group controlId="marksheetAcademicYear">
+                  <Form.Label className="fw-semibold">
+                    Academic Year <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="marksheetAcademicYear"
+                    options={yearOptions}
+                    value={selectedYearOption}
+                    onChange={(opt) => setSelectedYear(opt ? opt.value : '')}
+                    placeholder="Select Academic Year"
+                    isLoading={dropdownsLoading}
+                    isDisabled={dropdownsLoading}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-          <div className="col-md-3">
-            <label className="form-label fw-medium">
-              Class <span className="text-danger">*</span>
-            </label>
-            <select
-              className="form-select"
-              value={selectedClass}
-              onChange={(e) => handleClassChange(e.target.value)}
-              required
-            >
-              <option value="">Select Class</option>
-              {classes.map((cls) => (
-                <option key={cls.id} value={cls.id}>
-                  {cls.class_name}
-                </option>
-              ))}
-            </select>
-          </div>
+              <Col md={3}>
+                <Form.Group controlId="marksheetClass">
+                  <Form.Label className="fw-semibold">
+                    Class <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="marksheetClass"
+                    options={classOptions}
+                    value={selectedClassOption}
+                    onChange={(opt) => handleClassChange(opt ? opt.value : '')}
+                    placeholder="Select Class"
+                    isLoading={dropdownsLoading}
+                    isDisabled={dropdownsLoading}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-          <div className="col-md-3">
-            <label className="form-label fw-medium">Section</label>
-            <select
-              className="form-select"
-              value={selectedSection}
-              onChange={(e) => setSelectedSection(e.target.value)}
-            >
-              <option value="">All Sections</option>
-              {sections.map((sec) => (
-                <option key={sec.id} value={sec.id}>
-                  {sec.section_name}
-                </option>
-              ))}
-            </select>
-          </div>
+              <Col md={3}>
+                <Form.Group controlId="marksheetSection">
+                  <Form.Label className="fw-semibold">Section</Form.Label>
+                  <AppSelect
+                    inputId="marksheetSection"
+                    options={sectionOptions}
+                    value={selectedSectionOption}
+                    onChange={(opt) => setSelectedSection(opt ? opt.value : '')}
+                    placeholder="All Sections"
+                    isLoading={sectionsLoading}
+                    isDisabled={!selectedClass || sectionsLoading}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
 
-          <div className="col-md-3">
-            <button type="submit" className="btn btn-primary w-100" disabled={loading}>
-              {loading ? (
-                <>
-                  <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                  Loading...
-                </>
-              ) : (
-                <>
-                  <i className="fa-solid fa-magnifying-glass me-1"></i> Show
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
+              <Col md={3}>
+                <Button type="submit" variant="primary" className="w-100" disabled={loading}>
+                  {loading ? (
+                    <>
+                      <Spinner animation="border" size="sm" className="me-2" />
+                      Loading...
+                    </>
+                  ) : (
+                    <>
+                      <i className="ti ti-search me-1"></i> Show
+                    </>
+                  )}
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
 
       {/* Table Card */}
-      <div className="card border shadow-sm">
-        <div className="card-header bg-white d-flex flex-wrap align-items-center justify-content-between py-3 gap-2">
-          <div className="d-flex align-items-center gap-2">
-            <span className="fs-13 text-muted">Show</span>
-            <select
-              className="form-select form-select-sm"
-              style={{ width: '75px' }}
-              value={limit}
-              onChange={(e) => handleLimitChange(Number(e.target.value))}
-            >
-              <option value={10}>10</option>
-              <option value={25}>25</option>
-              <option value={50}>50</option>
-            </select>
-            <span className="fs-13 text-muted">entries</span>
-          </div>
+      <Card className="shadow-sm mb-4">
+        <Card.Header className="bg-white">
+          <Row className="align-items-center justify-content-between g-2">
+            <Col xs="auto" className="d-flex align-items-center gap-2 flex-wrap">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Student Marksheets
+              </Card.Title>
+              {selectedStudentIds.length > 0 && (
+                <Badge bg="primary-subtle" text="primary">
+                  {selectedStudentIds.length} Selected
+                </Badge>
+              )}
+            </Col>
 
-          <div className="d-flex align-items-center">
-            <div className="input-group input-group-sm" style={{ width: '240px' }}>
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Search student or roll..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleSearch();
-                }}
-              />
-              <button className="btn btn-outline-secondary" type="button" onClick={handleSearch}>
-                <i className="fa-solid fa-magnifying-glass"></i>
-              </button>
-            </div>
-          </div>
-        </div>
+            <Col xs={12} md="auto">
+              <Stack direction="horizontal" gap={2} className="flex-wrap justify-content-md-end">
+                <InputGroup size="sm" style={{ width: '240px' }}>
+                  <Form.Control
+                    type="text"
+                    placeholder="Search student or roll..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSearch();
+                    }}
+                  />
+                  <Button
+                    variant="outline-secondary"
+                    type="button"
+                    onClick={handleSearch}
+                    title="Search"
+                  >
+                    <i className="ti ti-search"></i>
+                  </Button>
+                </InputGroup>
 
-        <div className="card-body p-0">
-          <div className="table-responsive">
-            <table className="table table-hover align-middle mb-0 text-nowrap">
-              <thead className="table-light">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  className="d-inline-flex align-items-center gap-1"
+                  disabled={selectedStudentIds.length === 0}
+                  onClick={handleViewSelectedMarksheet}
+                >
+                  <i className="ti ti-eye"></i>
+                  View Mark Sheet ({selectedStudentIds.length})
+                </Button>
+              </Stack>
+            </Col>
+          </Row>
+        </Card.Header>
+
+        <Card.Body className="p-0">
+          <Table striped bordered hover responsive className="align-middle text-nowrap mb-0">
+            <thead className="table-light">
+              <tr>
+                <th className="text-center" style={{ width: '48px' }}>
+                  <Form.Check
+                    type="checkbox"
+                    id="select-all"
+                    aria-label="Select all available marksheets"
+                    className="d-flex justify-content-center m-0"
+                    checked={isAllSelected}
+                    onChange={handleSelectAll}
+                  />
+                </th>
+                <th>Sl No.</th>
+                <th>Admission No.</th>
+                <th>Student Name</th>
+                <th>Father Name</th>
+                <th>Contact</th>
+                <th>Gender</th>
+                <th>Class</th>
+                <th>Section</th>
+                <th className="text-center">Result</th>
+                <th className="text-center">View Marksheet</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
                 <tr>
-                  <th className="text-center" style={{ width: '45px' }}>
-                    <div className="form-check form-check-md d-flex justify-content-center">
-                      <input
-                        className="form-check-input"
-                        type="checkbox"
-                        id="select-all"
-                        checked={isAllSelected}
-                        onChange={handleSelectAll}
-                      />
-                    </div>
-                  </th>
-                  <th>Sl No.</th>
-                  <th>Admission No.</th>
-                  <th>Student Name</th>
-                  <th>Father Name</th>
-                  <th>Contact</th>
-                  <th>Gender</th>
-                  <th>Class</th>
-                  <th>Section</th>
-                  <th className="text-center">Result</th>
-                  <th className="text-center">View Marksheet</th>
+                  <td colSpan={11} className="text-center py-5 text-muted">
+                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
+                    <span>Loading marksheets...</span>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan="11" className="text-center py-5 text-muted">
-                      <div className="spinner-border text-primary spinner-border-sm me-2" role="status"></div>
-                      <span>Loading marksheets...</span>
-                    </td>
-                  </tr>
-                ) : !hasSearched ? (
-                  <tr>
-                    <td colSpan="11" className="text-center py-5 text-muted">
-                      <i className="ti ti-file-certificate fs-36 mb-2 d-block opacity-50"></i>
-                      Select Academic Year and Class above, then click <strong>Show</strong>.
-                    </td>
-                  </tr>
-                ) : students.length === 0 ? (
-                  <tr>
-                    <td colSpan="11" className="text-center py-4">
-                      <NoData
-                        title="No Students Found"
-                        message="No student records found matching the selected criteria."
-                        imageHeight={100}
-                        py={2}
-                      />
-                    </td>
-                  </tr>
-                ) : (
-                  students.map((student, idx) => {
-                    const isSelected = selectedStudentIds.includes(student.id);
-                    const slNo = (page - 1) * limit + idx + 1;
-                    const hasMarks = Number(student.has_marksheet) === 1;
-                    const resStatus = Number(student.result_status) || 0;
-                    const isPassed = hasMarks && resStatus === 1;
-                    const isFailed = hasMarks && resStatus === 2;
-                    const isGenerated = isPassed && Number(student.is_marksheet_generated) === 1;
+              ) : !hasSearched ? (
+                <tr>
+                  <td colSpan={11} className="text-center py-5 text-muted">
+                    <i
+                      className="ti ti-file-certificate mb-2 d-block opacity-50"
+                      style={{ fontSize: '2.25rem' }}
+                    ></i>
+                    Select Academic Year and Class above, then click <strong>Show</strong>.
+                  </td>
+                </tr>
+              ) : students.length === 0 ? (
+                <tr>
+                  <td colSpan={11} className="text-center py-4">
+                    <NoData
+                      title="No Students Found"
+                      message="No student records found matching the selected criteria."
+                      imageHeight={100}
+                      py={2}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                students.map((student, idx) => {
+                  const isSelected = selectedStudentIds.includes(student.id);
+                  const slNo = (page - 1) * limit + idx + 1;
+                  const hasMarks = Number(student.has_marksheet) === 1;
+                  const resStatus = Number(student.result_status) || 0;
+                  const isPassed = hasMarks && resStatus === 1;
+                  const isFailed = hasMarks && resStatus === 2;
+                  const isGenerated = isPassed && Number(student.is_marksheet_generated) === 1;
+                  const fullName =
+                    `${student.first_name || ''} ${student.last_name || ''}`.trim();
 
-                    return (
-                      <tr key={student.id || idx} className={isSelected ? 'table-primary-light' : ''}>
-                        <td className="text-center">
-                          <div className="form-check form-check-md d-flex justify-content-center">
-                            <input
-                              className="form-check-input td-check"
-                              type="checkbox"
-                              checked={isSelected}
-                              disabled={!isGenerated}
-                              onChange={() => handleSelectStudent(student.id)}
-                            />
+                  return (
+                    <tr key={student.id || idx} className={isSelected ? 'table-primary' : ''}>
+                      <td className="text-center">
+                        <Form.Check
+                          type="checkbox"
+                          aria-label={`Select ${fullName || 'student'}`}
+                          className="d-flex justify-content-center m-0"
+                          checked={isSelected}
+                          disabled={!isGenerated}
+                          onChange={() => handleSelectStudent(student.id)}
+                        />
+                      </td>
+                      <td>{slNo}</td>
+                      <td>
+                        <Badge bg="light" text="dark" className="border">
+                          {student.admission_number || '-'}
+                        </Badge>
+                      </td>
+                      <td>
+                        <div className="d-flex align-items-center gap-2">
+                          <Avatar
+                            src={
+                              student.picture ||
+                              student.profile_image ||
+                              student.photo ||
+                              student.image
+                            }
+                            name={fullName}
+                            size={36}
+                            rounded={true}
+                          />
+                          <div>
+                            <div className="text-dark fw-semibold">{fullName || '-'}</div>
+                            <small className="text-muted">
+                              Roll No: {student.roll_number || '-'}
+                            </small>
                           </div>
-                        </td>
-                        <td>{slNo}</td>
-                        <td>
-                          <span className="badge bg-light text-dark border">
-                            {student.admission_number || '-'}
-                          </span>
-                        </td>
-                        <td>
-                          <div className="d-flex align-items-center">
-                            <div className="avatar avatar-md me-2">
-                              <img
-                                src={getCandidateProfileSrc(student)}
-                                className="rounded-circle"
-                                alt="avatar"
-                                style={{ width: '36px', height: '36px', objectFit: 'cover' }}
-                                onError={(e) => {
-                                  e.target.src = maleUser;
-                                }}
-                              />
-                            </div>
-                            <div>
-                              <p className="text-dark fw-medium mb-0">
-                                {student.first_name} {student.last_name || ''}
-                              </p>
-                              <span className="fs-12 text-muted">Roll No: {student.roll_number || '-'}</span>
-                            </div>
-                          </div>
-                        </td>
-                        <td>{student.father_name || '-'}</td>
-                        <td>{student.primary_contact_number || '-'}</td>
-                        <td>{student.gender_name || (student.gender === 2 || student.gender === '2' || student.gender === 'Female' ? 'Female' : student.gender === 1 || student.gender === '1' || student.gender === 'Male' ? 'Male' : '-')}</td>
-                        <td>{student.class_name || getSelectedClassName()}</td>
-                        <td>{student.section_name || getSelectedSectionName()}</td>
-                        <td className="text-center">
-                          {!hasMarks ? (
-                            <span className="text-muted">—</span>
-                          ) : isPassed ? (
-                            <span className="badge badge-soft-success bg-success-subtle text-success border border-success-subtle px-2.5 py-1 fs-12 fw-semibold">
-                              Pass
-                            </span>
-                          ) : isFailed ? (
-                            <span className="badge badge-soft-danger bg-danger-subtle text-danger border border-danger-subtle px-2.5 py-1 fs-12 fw-semibold">
-                              Fail
-                            </span>
-                          ) : (
-                            <span className="badge bg-warning-subtle text-dark border px-2.5 py-1 fs-12 fw-semibold">
-                              Pending
-                            </span>
-                          )}
-                        </td>
-                        <td className="text-center">
-                          {isGenerated ? (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenSingleMarksheet(student)}
-                              className="btn btn-sm btn-icon btn-outline-primary"
-                              title="View Official A4 Marksheet"
-                            >
-                              <i className="fa-regular fa-eye"></i>
-                            </button>
-                          ) : (
-                            <span className="badge bg-light text-danger border fw-medium" style={{ fontSize: '11px' }}>
-                              Not Available
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Card Footer with Server-Level Pagination & Batch Actions */}
-        {hasSearched && students.length > 0 && (
-          <div className="card-footer bg-white d-flex flex-wrap align-items-center justify-content-between py-3 gap-2">
-            <div className="fs-13 text-muted">
-              Showing {(page - 1) * limit + 1} to {Math.min(page * limit, totalCount)} of {totalCount} entries
-            </div>
-
-            <div className="d-flex align-items-center gap-3">
-              {/* Pagination controls */}
-              <nav aria-label="Page navigation">
-                <ul className="pagination pagination-sm mb-0">
-                  <li className={`page-item ${page <= 1 ? 'disabled' : ''}`}>
-                    <button className="page-link" onClick={() => handlePageChange(page - 1)}>
-                      Previous
-                    </button>
-                  </li>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1)
-                    .filter((p) => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
-                    .map((p, idx, arr) => (
-                      <React.Fragment key={p}>
-                        {idx > 0 && arr[idx - 1] !== p - 1 && (
-                          <li className="page-item disabled">
-                            <span className="page-link">...</span>
-                          </li>
+                        </div>
+                      </td>
+                      <td>{student.father_name || '-'}</td>
+                      <td>{student.primary_contact_number || '-'}</td>
+                      <td>
+                        {student.gender_name ||
+                          (student.gender === 2 ||
+                          student.gender === '2' ||
+                          student.gender === 'Female'
+                            ? 'Female'
+                            : student.gender === 1 ||
+                              student.gender === '1' ||
+                              student.gender === 'Male'
+                            ? 'Male'
+                            : '-')}
+                      </td>
+                      <td>{student.class_name || getSelectedClassName()}</td>
+                      <td>{student.section_name || getSelectedSectionName()}</td>
+                      <td className="text-center">
+                        {!hasMarks ? (
+                          <span className="text-muted">—</span>
+                        ) : isPassed ? (
+                          <Badge
+                            bg="success-subtle"
+                            text="success"
+                            className="border border-success-subtle px-2 py-1 fw-semibold"
+                          >
+                            Pass
+                          </Badge>
+                        ) : isFailed ? (
+                          <Badge
+                            bg="danger-subtle"
+                            text="danger"
+                            className="border border-danger-subtle px-2 py-1 fw-semibold"
+                          >
+                            Fail
+                          </Badge>
+                        ) : (
+                          <Badge
+                            bg="warning-subtle"
+                            text="warning"
+                            className="border border-warning-subtle px-2 py-1 fw-semibold"
+                          >
+                            Pending
+                          </Badge>
                         )}
-                        <li className={`page-item ${p === page ? 'active' : ''}`}>
-                          <button className="page-link" onClick={() => handlePageChange(p)}>
-                            {p}
-                          </button>
-                        </li>
-                      </React.Fragment>
-                    ))}
-                  <li className={`page-item ${page >= totalPages ? 'disabled' : ''}`}>
-                    <button className="page-link" onClick={() => handlePageChange(page + 1)}>
-                      Next
-                    </button>
-                  </li>
-                </ul>
-              </nav>
+                      </td>
+                      <td className="text-center">
+                        {isGenerated ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline-primary"
+                            onClick={() => handleOpenSingleMarksheet(student)}
+                            title="View Official A4 Marksheet"
+                          >
+                            <i className="ti ti-eye"></i>
+                          </Button>
+                        ) : (
+                          <Badge bg="light" text="danger" className="border fw-medium">
+                            Not Available
+                          </Badge>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </Table>
+        </Card.Body>
 
-              {/* View Mark Sheet button for selected */}
-              <button
-                type="button"
-                className="btn btn-primary btn-sm d-flex align-items-center"
-                disabled={selectedStudentIds.length === 0}
-                onClick={handleViewSelectedMarksheet}
-              >
-                <i className="fa-regular fa-eye me-1"></i>
-                View Mark Sheet ({selectedStudentIds.length})
-              </button>
-            </div>
-          </div>
+        {hasSearched && students.length > 0 && (
+          <TablePaginationFooter
+            page={page}
+            limit={limit}
+            total={totalCount}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+            onLimitChange={handleLimitChange}
+            pageSizeOptions={[10, 25, 50]}
+            itemLabel="students"
+            loading={loading}
+          />
         )}
-      </div>
+      </Card>
     </div>
   );
 };

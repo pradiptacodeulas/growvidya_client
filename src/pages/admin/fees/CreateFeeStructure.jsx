@@ -1,14 +1,28 @@
 import { useState, useEffect, useMemo } from 'react';
-import { confirmAction } from '../../../utils/confirmModal';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Row,
+  Spinner,
+  Stack,
+  Table,
+} from 'react-bootstrap';
+import { confirmAction } from '../../../utils/confirmModal';
 import { usePermission } from '../../../hooks/usePermission';
 import adminFeesApi from '../../../api/adminFees.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import { fetchRoutesApi } from '../../../api/adminTransport.api';
 import { fetchHostelsApi } from '../../../api/adminHostel.api';
 import { fetchBranchesApi } from '../../../api/branch.api';
+import AppSelect from '../../../components/common/AppSelect';
 
 const MONTHS_OPTIONS = [
   { value: 1, label: 'January' },
@@ -35,8 +49,14 @@ const CreateFeeStructure = () => {
   const { user } = useSelector((state) => state.auth || {});
   const { isSuperAdmin } = usePermission();
 
-  const userBranchId = user?.branch_id || user?.branchId || (localStorage.getItem('active_branch_id') !== 'all' ? localStorage.getItem('active_branch_id') : null);
-  const userBranchName = user?.branchName || user?.branch_name || localStorage.getItem('active_branch_name') || '';
+  const userBranchId =
+    user?.branch_id ||
+    user?.branchId ||
+    (localStorage.getItem('active_branch_id') !== 'all'
+      ? localStorage.getItem('active_branch_id')
+      : null);
+  const userBranchName =
+    user?.branchName || user?.branch_name || localStorage.getItem('active_branch_name') || '';
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -44,8 +64,8 @@ const CreateFeeStructure = () => {
   const [academicYears, setAcademicYears] = useState([]);
   const [feeComponents, setFeeComponents] = useState([]);
   const [branches, setBranches] = useState([]);
-  const [transportRoutes, setTransportRoutes] = useState([]);
-  const [hostels, setHostels] = useState([]);
+  const [, setTransportRoutes] = useState([]);
+  const [, setHostels] = useState([]);
   const [isOriginallyPublished, setIsOriginallyPublished] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -95,7 +115,8 @@ const CreateFeeStructure = () => {
           : Array.isArray(yearRes?.data)
           ? yearRes.data
           : [];
-        const compsList = compRes?.data?.components || (Array.isArray(compRes?.data) ? compRes.data : []);
+        const compsList =
+          compRes?.data?.components || (Array.isArray(compRes?.data) ? compRes.data : []);
         const routesList = Array.isArray(routesRes?.data)
           ? routesRes.data
           : Array.isArray(routesRes?.routes)
@@ -185,7 +206,8 @@ const CreateFeeStructure = () => {
             grace_period_days: detail.grace_period_days !== undefined ? detail.grace_period_days : 5,
             late_fee_type: String(detail.late_fee_type || '0'),
             late_fee_amount: parseFloat(detail.late_fee_amount) || 50,
-            allow_partial_payment: detail.allow_partial_payment !== undefined ? detail.allow_partial_payment : 1,
+            allow_partial_payment:
+              detail.allow_partial_payment !== undefined ? detail.allow_partial_payment : 1,
             is_published: 0,
             description: detail.description || '',
             status: detail.status !== undefined ? detail.status : 1,
@@ -195,13 +217,15 @@ const CreateFeeStructure = () => {
         } else {
           // Create Mode: set defaults
           const defaultYear =
-            yearsList.find((a) => Number(a.is_current) === 1 || String(a.is_current) === '1' || a.isCurrent)?.id ||
-            (yearsList.length > 0 ? yearsList[0].id : '');
+            yearsList.find(
+              (a) => Number(a.is_current) === 1 || String(a.is_current) === '1' || a.isCurrent
+            )?.id || (yearsList.length > 0 ? yearsList[0].id : '');
 
           let defaultBranchId = '';
           if (isSuperAdmin) {
             const activeBranch = localStorage.getItem('active_branch_id');
-            defaultBranchId = (activeBranch && activeBranch !== '0' && activeBranch !== 'all') ? activeBranch : '';
+            defaultBranchId =
+              activeBranch && activeBranch !== '0' && activeBranch !== 'all' ? activeBranch : '';
           } else {
             defaultBranchId = userBranchId ? String(userBranchId) : '';
           }
@@ -246,6 +270,33 @@ const CreateFeeStructure = () => {
       isMounted = false;
     };
   }, [id, isEditMode, navigate]);
+
+  const branchOptions = useMemo(
+    () =>
+      branches.map((b) => ({
+        value: String(b.id),
+        label: `${b.branch_name}${b.branch_code ? ` (${b.branch_code})` : ''}`,
+      })),
+    [branches]
+  );
+
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((ay) => ({
+        value: String(ay.id),
+        label: ay.academic_year,
+      })),
+    [academicYears]
+  );
+
+  const feeComponentOptions = useMemo(
+    () =>
+      feeComponents.map((fc) => ({
+        value: String(fc.id),
+        label: `${fc.name}${fc.code ? ` (${fc.code})` : ''}`,
+      })),
+    [feeComponents]
+  );
 
   // Target Classes Handlers
   const handleClassCheckboxToggle = (classId) => {
@@ -300,12 +351,12 @@ const CreateFeeStructure = () => {
     setFormData((prev) => {
       const updated = [...prev.components];
       const selectedFc = feeComponents.find((fc) => String(fc.id) === String(value));
-      const isDynamic = selectedFc && (
-        selectedFc.name?.toLowerCase().includes('hostel') ||
-        selectedFc.name?.toLowerCase().includes('transport') ||
-        selectedFc.code?.toLowerCase() === 'hostel' ||
-        selectedFc.code?.toLowerCase() === 'trans'
-      );
+      const isDynamic =
+        selectedFc &&
+        (selectedFc.name?.toLowerCase().includes('hostel') ||
+          selectedFc.name?.toLowerCase().includes('transport') ||
+          selectedFc.code?.toLowerCase() === 'hostel' ||
+          selectedFc.code?.toLowerCase() === 'trans');
 
       updated[index] = {
         ...updated[index],
@@ -359,17 +410,19 @@ const CreateFeeStructure = () => {
     for (const c of formData.components) {
       if (!c.fee_component_id) continue;
       const compId = parseInt(c.fee_component_id, 10);
-      const selectedFc = feeComponents.find((fc) => fc.id === compId || String(fc.id) === String(c.fee_component_id));
-      const isDynamic = selectedFc && (
-        selectedFc.name?.toLowerCase().includes('hostel') ||
-        selectedFc.name?.toLowerCase().includes('transport') ||
-        selectedFc.code?.toLowerCase() === 'hostel' ||
-        selectedFc.code?.toLowerCase() === 'trans'
+      const selectedFc = feeComponents.find(
+        (fc) => fc.id === compId || String(fc.id) === String(c.fee_component_id)
       );
+      const isDynamic =
+        selectedFc &&
+        (selectedFc.name?.toLowerCase().includes('hostel') ||
+          selectedFc.name?.toLowerCase().includes('transport') ||
+          selectedFc.code?.toLowerCase() === 'hostel' ||
+          selectedFc.code?.toLowerCase() === 'trans');
 
       resolvedComponents.push({
         fee_component_id: compId,
-        amount: isDynamic ? 0 : (parseFloat(c.amount) || 0),
+        amount: isDynamic ? 0 : parseFloat(c.amount) || 0,
       });
     }
 
@@ -378,17 +431,20 @@ const CreateFeeStructure = () => {
       return;
     }
 
-    let isPublishedVal = 0;
-    if (publishOverride !== null && publishOverride !== undefined) {
-      isPublishedVal = publishOverride ? 1 : 0;
-    } else {
-      isPublishedVal = Number(formData.is_published) === 1 ? 1 : 0;
-    }
+    const isPublishedVal =
+      publishOverride !== null && publishOverride !== undefined
+        ? publishOverride
+          ? 1
+          : 0
+        : Number(formData.is_published) === 1
+        ? 1
+        : 0;
 
     if (isPublishedVal === 1) {
       const confirmPublish = await confirmAction({
         title: 'Publish Fee Structure',
-        message: 'Are you sure you want to publish this fee structure? Once published, it cannot be edited or deleted.',
+        message:
+          'Are you sure you want to publish this fee structure? Once published, it cannot be edited or deleted.',
         confirmText: 'Yes, Publish',
         variant: 'primary',
       });
@@ -396,8 +452,12 @@ const CreateFeeStructure = () => {
     }
 
     const targetBranchId = !isSuperAdmin
-      ? (userBranchId ? Number(userBranchId) : null)
-      : (formData.branch_id ? Number(formData.branch_id) : null);
+      ? userBranchId
+        ? Number(userBranchId)
+        : null
+      : formData.branch_id
+      ? Number(formData.branch_id)
+      : null;
 
     const payload = {
       ...formData,
@@ -437,8 +497,8 @@ const CreateFeeStructure = () => {
     return (
       <div className="content">
         <div className="text-center py-5">
-          <div className="spinner-border text-primary me-2" role="status"></div>
-          <span className="text-muted fs-14">Loading fee structure details...</span>
+          <Spinner animation="border" variant="primary" className="me-2" />
+          <span className="text-muted">Loading fee structure details...</span>
         </div>
       </div>
     );
@@ -447,166 +507,179 @@ const CreateFeeStructure = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div>
-          <h3 className="page-title mb-1">
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">
             <i className="ti ti-layers-subtract me-2 text-primary"></i>
             {isEditMode ? 'Edit Fee Structure' : 'Create Master Fee Structure'}
           </h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/fees/dashboard">Fees</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/fees/structures">Fee Structures</Link>
-              </li>
-              <li className="breadcrumb-item active">
-                {isEditMode ? 'Edit Structure' : 'Create Structure'}
-              </li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex gap-2">
-          <Link to="/admin/fees/structures" className="btn btn-outline-secondary">
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/fees/dashboard' }}>
+              Fees
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/fees/structures' }}>
+              Fee Structures
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>
+              {isEditMode ? 'Edit Structure' : 'Create Structure'}
+            </Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto">
+          <Button as={Link} to="/admin/fees/structures" variant="outline-secondary">
             <i className="ti ti-arrow-left me-1"></i>Back to Fee Structures
-          </Link>
-        </div>
-      </div>
+          </Button>
+        </Col>
+      </Row>
 
-      <form onSubmit={(e) => handleSubmit(e)}>
+      <Form onSubmit={(e) => handleSubmit(e)}>
         {/* Card 1: Basic Information & Target Classes */}
-        <div className="card border-0 shadow-sm mb-4">
-          <div className="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
-            <h5 className="mb-0 text-dark fw-bold">
+        <Card className="shadow-sm mb-4">
+          <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <Card.Title as="h5" className="mb-0 text-dark fw-bold">
               <i className="ti ti-info-circle me-2 text-primary"></i>1. Basic &amp; Academic Scope
-            </h5>
-            <span className="badge bg-warning text-dark py-1.5 px-3 fs-12">
+            </Card.Title>
+            <Badge bg="warning" text="dark" className="py-2 px-3">
               <i className="ti ti-clock me-1"></i>Draft by Default
-            </span>
-          </div>
-          <div className="card-body p-4">
-            <div className="row g-3 mb-4">
-              <div className="col-md-4">
-                <label className="form-label fw-semibold">
-                  Structure Name <span className="text-danger">*</span>
-                </label>
-                <input
-                  type="text"
-                  name="name"
-                  className="form-control"
-                  placeholder="e.g. Grade 10 - Annual Fee Structure"
-                  required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                />
-                <small className="text-muted fs-11">Descriptive name for this fee package</small>
-              </div>
+            </Badge>
+          </Card.Header>
+          <Card.Body className="p-4">
+            <Row className="g-3 mb-4">
+              <Col md={4}>
+                <Form.Group controlId="structureName">
+                  <Form.Label className="fw-semibold">
+                    Structure Name <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    name="name"
+                    placeholder="e.g. Grade 10 - Annual Fee Structure"
+                    required
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  />
+                  <Form.Text className="text-muted">
+                    Descriptive name for this fee package
+                  </Form.Text>
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-3">
-                <label className="form-label fw-semibold">Campus / Branch</label>
-                {isSuperAdmin ? (
-                  <>
-                    <select
-                      name="branch_id"
-                      className="form-select"
-                      value={formData.branch_id || ''}
-                      onChange={(e) => setFormData({ ...formData, branch_id: e.target.value })}
-                    >
-                      <option value="">All Campuses (School-wide)</option>
-                      {branches.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.branch_name} {b.branch_code ? `(${b.branch_code})` : ''}
-                        </option>
-                      ))}
-                    </select>
-                    <small className="text-muted fs-11">Select specific campus or apply school-wide</small>
-                  </>
-                ) : (
-                  <>
-                    <div className="input-group">
-                      <span className="input-group-text bg-light border-end-0">
-                        <i className="ti ti-building-community text-primary"></i>
-                      </span>
-                      <input
-                        type="text"
-                        className="form-control bg-light text-dark fw-medium border-start-0"
+              <Col md={3}>
+                <Form.Group controlId="structureBranch">
+                  <Form.Label className="fw-semibold">Campus / Branch</Form.Label>
+                  {isSuperAdmin ? (
+                    <>
+                      <AppSelect
+                        inputId="structureBranch"
+                        options={branchOptions}
                         value={
-                          userBranchName ||
-                          branches.find((b) => String(b.id) === String(userBranchId))?.branch_name ||
-                          'Assigned Campus'
+                          branchOptions.find(
+                            (o) => String(o.value) === String(formData.branch_id)
+                          ) || null
                         }
-                        disabled
-                        readOnly
+                        onChange={(opt) =>
+                          setFormData({ ...formData, branch_id: opt ? opt.value : '' })
+                        }
+                        placeholder="All Campuses (School-wide)"
+                        isClearable
                       />
-                      <span className="input-group-text bg-light border-start-0 text-muted fs-12">
-                        <i className="ti ti-lock me-1"></i> Locked
-                      </span>
-                    </div>
-                    <small className="text-muted fs-11">Restricted to your assigned campus</small>
-                  </>
-                )}
-              </div>
+                      <Form.Text className="text-muted">
+                        Select specific campus or apply school-wide
+                      </Form.Text>
+                    </>
+                  ) : (
+                    <>
+                      <InputGroup>
+                        <InputGroup.Text className="bg-light border-end-0">
+                          <i className="ti ti-building-community text-primary"></i>
+                        </InputGroup.Text>
+                        <Form.Control
+                          type="text"
+                          className="bg-light text-dark fw-medium border-start-0"
+                          value={
+                            userBranchName ||
+                            branches.find((b) => String(b.id) === String(userBranchId))
+                              ?.branch_name ||
+                            'Assigned Campus'
+                          }
+                          disabled
+                          readOnly
+                        />
+                        <InputGroup.Text className="bg-light border-start-0 text-muted small">
+                          <i className="ti ti-lock me-1"></i>Locked
+                        </InputGroup.Text>
+                      </InputGroup>
+                      <Form.Text className="text-muted">
+                        Restricted to your assigned campus
+                      </Form.Text>
+                    </>
+                  )}
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-2">
-                <label className="form-label fw-semibold">
-                  Academic Year <span className="text-danger">*</span>
-                </label>
-                <select
-                  name="academic_year_id"
-                  className="form-select"
-                  required
-                  value={formData.academic_year_id}
-                  onChange={(e) => setFormData({ ...formData, academic_year_id: e.target.value })}
-                >
-                  <option value="">-- Year --</option>
-                  {academicYears.map((ay) => (
-                    <option key={ay.id} value={ay.id}>
-                      {ay.academic_year}
-                    </option>
-                  ))}
-                </select>
-                <small className="text-muted fs-11">Academic session</small>
-              </div>
+              <Col md={2}>
+                <Form.Group controlId="structureAcademicYear">
+                  <Form.Label className="fw-semibold">
+                    Academic Year <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    inputId="structureAcademicYear"
+                    options={academicYearOptions}
+                    value={
+                      academicYearOptions.find(
+                        (o) => String(o.value) === String(formData.academic_year_id)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData({ ...formData, academic_year_id: opt ? opt.value : '' })
+                    }
+                    placeholder="-- Year --"
+                    isClearable={false}
+                  />
+                  <Form.Text className="text-muted">Academic session</Form.Text>
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-3">
-                <label className="form-label fw-semibold">
-                  Operational Status <span className="text-danger">*</span>
-                </label>
-                <select
-                  name="status"
-                  className="form-select"
-                  value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: parseInt(e.target.value, 10) })}
-                >
-                  <option value={1}>Active</option>
-                  <option value={2}>Inactive</option>
-                </select>
-                <small className="text-muted fs-11">Inactive structures are excluded from invoice generation</small>
-              </div>
-            </div>
+              <Col md={3}>
+                <Form.Group controlId="structureStatus">
+                  <Form.Label className="fw-semibold">
+                    Operational Status <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    name="status"
+                    value={formData.status}
+                    onChange={(e) =>
+                      setFormData({ ...formData, status: parseInt(e.target.value, 10) })
+                    }
+                  >
+                    <option value={1}>Active</option>
+                    <option value={2}>Inactive</option>
+                  </Form.Select>
+                  <Form.Text className="text-muted">
+                    Inactive structures are excluded from invoice generation
+                  </Form.Text>
+                </Form.Group>
+              </Col>
+            </Row>
 
             {/* Target Classes */}
             <div className="mb-2">
               <div className="d-flex justify-content-between align-items-center mb-2">
-                <label className="form-label fw-semibold mb-0">
+                <Form.Label className="fw-semibold mb-0">
                   Target Classes <span className="text-danger">*</span>
-                </label>
-                <div className="form-check form-check-inline mb-0">
-                  <input
-                    type="checkbox"
-                    className="form-check-input"
-                    id="selectAllClassesCheck"
-                    checked={formData.class_id.length === classes.length && classes.length > 0}
-                    onChange={handleSelectAllClasses}
-                  />
-                  <label className="form-check-label fs-12 fw-semibold text-primary" htmlFor="selectAllClassesCheck">
-                    Select All Classes
-                  </label>
-                </div>
+                </Form.Label>
+                <Form.Check
+                  type="checkbox"
+                  inline
+                  id="selectAllClassesCheck"
+                  className="mb-0"
+                  checked={formData.class_id.length === classes.length && classes.length > 0}
+                  onChange={handleSelectAllClasses}
+                  label={<span className="small fw-semibold text-primary">Select All Classes</span>}
+                />
               </div>
 
               <div className="border rounded p-3 bg-light" style={{ minHeight: '80px' }}>
@@ -614,198 +687,250 @@ const CreateFeeStructure = () => {
                   {classes.map((cls) => {
                     const isChecked = formData.class_id.includes(String(cls.id));
                     return (
-                      <span
+                      <Badge
                         key={`opt-cls-${cls.id}`}
+                        bg={isChecked ? 'primary' : 'white'}
+                        text={isChecked ? undefined : 'dark'}
                         onClick={() => handleClassCheckboxToggle(cls.id)}
-                        className={`badge cursor-pointer px-3 py-2 fs-12 ${
-                          isChecked ? 'bg-primary text-white shadow-sm' : 'bg-white text-dark border'
-                        }`}
-                        style={{ cursor: 'pointer', userSelect: 'none', transition: 'all 0.15s ease-in-out' }}
+                        className={`px-3 py-2 fw-medium ${isChecked ? 'shadow-sm' : 'border'}`}
+                        style={{
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          transition: 'all 0.15s ease-in-out',
+                        }}
                       >
                         {cls.class_name} {isChecked ? '✓' : '+'}
-                      </span>
+                      </Badge>
                     );
                   })}
                 </div>
               </div>
-              <small className="text-muted fs-11 mt-1 d-block">
+              <Form.Text className="text-muted d-block mt-1">
                 Click class pills above to select or unselect target classes
-              </small>
+              </Form.Text>
             </div>
-          </div>
-        </div>
+          </Card.Body>
+        </Card>
 
         {/* Card 2: Fee Schedule & Rules */}
-        <div className="card border-0 shadow-sm mb-4">
-          <div className="card-header bg-white py-3 border-bottom">
-            <h5 className="mb-0 text-dark fw-bold">
-              <i className="ti ti-calendar-time me-2 text-primary"></i>2. Billing Schedule &amp; Payment Rules
-            </h5>
-          </div>
-          <div className="card-body p-4">
-            <div className="row g-3 mb-4">
-              <div className="col-md-3">
-                <label className="form-label fw-semibold">
-                  Billing Frequency <span className="text-danger">*</span>
-                </label>
-                <select
-                  name="frequency"
-                  className="form-select"
-                  required
-                  value={formData.frequency}
-                  onChange={(e) => setFormData({ ...formData, frequency: e.target.value })}
-                >
-                  <option value="">-- Select Frequency --</option>
-                  <option value="Monthly">Monthly</option>
-                  <option value="Quarterly">Quarterly</option>
-                  <option value="Bi-Annually">Bi-Annually</option>
-                  <option value="Annually">Annually</option>
-                  <option value="One-Time">One-Time</option>
-                </select>
-                <small className="text-muted fs-11">Recurring billing cadence</small>
-              </div>
+        <Card className="shadow-sm mb-4">
+          <Card.Header className="bg-white py-3">
+            <Card.Title as="h5" className="mb-0 text-dark fw-bold">
+              <i className="ti ti-calendar-time me-2 text-primary"></i>2. Billing Schedule &amp;
+              Payment Rules
+            </Card.Title>
+          </Card.Header>
+          <Card.Body className="p-4">
+            <Row className="g-3 mb-4">
+              <Col md={3}>
+                <Form.Group controlId="structureFrequency">
+                  <Form.Label className="fw-semibold">
+                    Billing Frequency <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    name="frequency"
+                    required
+                    value={formData.frequency}
+                    onChange={(e) => setFormData({ ...formData, frequency: e.target.value })}
+                  >
+                    <option value="">-- Select Frequency --</option>
+                    <option value="Monthly">Monthly</option>
+                    <option value="Quarterly">Quarterly</option>
+                    <option value="Bi-Annually">Bi-Annually</option>
+                    <option value="Annually">Annually</option>
+                    <option value="One-Time">One-Time</option>
+                  </Form.Select>
+                  <Form.Text className="text-muted">Recurring billing cadence</Form.Text>
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-3">
-                <label className="form-label fw-semibold">
-                  Fee Starting Month <span className="text-danger">*</span>
-                </label>
-                <select
-                  name="start_month"
-                  className="form-select"
-                  required
-                  value={formData.start_month}
-                  onChange={(e) => setFormData({ ...formData, start_month: parseInt(e.target.value, 10) })}
-                >
-                  {MONTHS_OPTIONS.map((m) => (
-                    <option key={m.value} value={m.value}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-                <small className="text-muted fs-11">Month fee cycle commences</small>
-              </div>
+              <Col md={3}>
+                <Form.Group controlId="structureStartMonth">
+                  <Form.Label className="fw-semibold">
+                    Fee Starting Month <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    name="start_month"
+                    required
+                    value={formData.start_month}
+                    onChange={(e) =>
+                      setFormData({ ...formData, start_month: parseInt(e.target.value, 10) })
+                    }
+                  >
+                    {MONTHS_OPTIONS.map((m) => (
+                      <option key={m.value} value={m.value}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </Form.Select>
+                  <Form.Text className="text-muted">Month fee cycle commences</Form.Text>
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-3">
-                <label className="form-label fw-semibold">
-                  Fee Starting Date <span className="text-danger">*</span>
-                </label>
-                <select
-                  name="generate_on_day"
-                  className="form-select"
-                  required
-                  value={formData.generate_on_day}
-                  onChange={(e) => setFormData({ ...formData, generate_on_day: parseInt(e.target.value, 10) })}
-                >
-                  {DAYS_OF_MONTH.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-                <small className="text-muted fs-11">Day of month (1-31) fees are generated</small>
-              </div>
+              <Col md={3}>
+                <Form.Group controlId="structureGenerateDay">
+                  <Form.Label className="fw-semibold">
+                    Fee Starting Date <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    name="generate_on_day"
+                    required
+                    value={formData.generate_on_day}
+                    onChange={(e) =>
+                      setFormData({ ...formData, generate_on_day: parseInt(e.target.value, 10) })
+                    }
+                  >
+                    {DAYS_OF_MONTH.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </Form.Select>
+                  <Form.Text className="text-muted">
+                    Day of month (1-31) fees are generated
+                  </Form.Text>
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-3">
-                <label className="form-label fw-semibold">Due Day (Day of Month)</label>
-                <select
-                  name="due_day"
-                  className="form-select"
-                  value={formData.due_day}
-                  onChange={(e) => setFormData({ ...formData, due_day: parseInt(e.target.value, 10) })}
-                >
-                  {DAYS_OF_MONTH.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-                <small className="text-muted fs-11">Day of month payment is due</small>
-              </div>
-            </div>
+              <Col md={3}>
+                <Form.Group controlId="structureDueDay">
+                  <Form.Label className="fw-semibold">Due Day (Day of Month)</Form.Label>
+                  <Form.Select
+                    name="due_day"
+                    value={formData.due_day}
+                    onChange={(e) =>
+                      setFormData({ ...formData, due_day: parseInt(e.target.value, 10) })
+                    }
+                  >
+                    {DAYS_OF_MONTH.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </Form.Select>
+                  <Form.Text className="text-muted">Day of month payment is due</Form.Text>
+                </Form.Group>
+              </Col>
+            </Row>
 
-            <div className="row g-3">
-              <div className="col-md-3">
-                <label className="form-label fw-semibold">Grace Days</label>
-                <input
-                  type="number"
-                  name="grace_period_days"
-                  className="form-control"
-                  value={formData.grace_period_days}
-                  min="0"
-                  onWheel={(e) => e.currentTarget.blur()}
-                  onChange={(e) => setFormData({ ...formData, grace_period_days: e.target.value })}
-                />
-                <small className="text-muted fs-11">Days after due date before late fees</small>
-              </div>
+            <Row className="g-3">
+              <Col md={3}>
+                <Form.Group controlId="structureGraceDays">
+                  <Form.Label className="fw-semibold">Grace Days</Form.Label>
+                  <Form.Control
+                    type="number"
+                    name="grace_period_days"
+                    value={formData.grace_period_days}
+                    min={0}
+                    onWheel={(e) => e.currentTarget.blur()}
+                    onChange={(e) =>
+                      setFormData({ ...formData, grace_period_days: e.target.value })
+                    }
+                  />
+                  <Form.Text className="text-muted">
+                    Days after due date before late fees
+                  </Form.Text>
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-3">
-                <label className="form-label fw-semibold">Late Fee (₹)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  name="late_fee_amount"
-                  className="form-control"
-                  value={formData.late_fee_amount}
-                  onWheel={(e) => e.currentTarget.blur()}
-                  onChange={(e) => setFormData({ ...formData, late_fee_amount: e.target.value })}
-                />
-                <small className="text-muted fs-11">Penalty applied after grace days</small>
-              </div>
+              <Col md={3}>
+                <Form.Group controlId="structureLateFee">
+                  <Form.Label className="fw-semibold">Late Fee (₹)</Form.Label>
+                  <Form.Control
+                    type="number"
+                    step="0.01"
+                    name="late_fee_amount"
+                    value={formData.late_fee_amount}
+                    onWheel={(e) => e.currentTarget.blur()}
+                    onChange={(e) => setFormData({ ...formData, late_fee_amount: e.target.value })}
+                  />
+                  <Form.Text className="text-muted">Penalty applied after grace days</Form.Text>
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-3">
-                <label className="form-label fw-semibold">Allow Partial Payment?</label>
-                <select
-                  name="allow_partial_payment"
-                  className="form-select"
-                  value={formData.allow_partial_payment}
-                  onChange={(e) => setFormData({ ...formData, allow_partial_payment: parseInt(e.target.value, 10) })}
-                >
-                  <option value="1">Yes (Partial Allowed)</option>
-                  <option value="0">No (Full Payment Only)</option>
-                </select>
-                <small className="text-muted fs-11">Whether parents can pay in installments</small>
-              </div>
+              <Col md={3}>
+                <Form.Group controlId="structurePartialPay">
+                  <Form.Label className="fw-semibold">Allow Partial Payment?</Form.Label>
+                  <Form.Select
+                    name="allow_partial_payment"
+                    value={formData.allow_partial_payment}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        allow_partial_payment: parseInt(e.target.value, 10),
+                      })
+                    }
+                  >
+                    <option value="1">Yes (Partial Allowed)</option>
+                    <option value="0">No (Full Payment Only)</option>
+                  </Form.Select>
+                  <Form.Text className="text-muted">
+                    Whether parents can pay in installments
+                  </Form.Text>
+                </Form.Group>
+              </Col>
 
-              <div className="col-md-3">
-                <label className="form-label fw-semibold">Auto-Assign on Publish?</label>
-                <select
-                  name="auto_allocate"
-                  className="form-select"
-                  value={formData.auto_allocate ? '1' : '0'}
-                  onChange={(e) => setFormData({ ...formData, auto_allocate: e.target.value === '1' })}
-                >
-                  <option value="1">Yes (Auto Assign to Students)</option>
-                  <option value="0">No (Manual Assignment)</option>
-                </select>
-                <small className="text-muted fs-11">Applies when published</small>
-              </div>
-            </div>
-          </div>
-        </div>
+              <Col md={3}>
+                <Form.Group controlId="structureAutoAllocate">
+                  <Form.Label className="fw-semibold">Auto-Assign on Publish?</Form.Label>
+                  <Form.Select
+                    name="auto_allocate"
+                    value={formData.auto_allocate ? '1' : '0'}
+                    onChange={(e) =>
+                      setFormData({ ...formData, auto_allocate: e.target.value === '1' })
+                    }
+                  >
+                    <option value="1">Yes (Auto Assign to Students)</option>
+                    <option value="0">No (Manual Assignment)</option>
+                  </Form.Select>
+                  <Form.Text className="text-muted">Applies when published</Form.Text>
+                </Form.Group>
+              </Col>
+            </Row>
+          </Card.Body>
+        </Card>
 
         {/* Card 3: Fee Components & Total Calculation */}
-        <div className="card border-0 shadow-sm mb-4">
-          <div className="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <Card className="shadow-sm mb-4">
+          <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
             <div>
-              <h5 className="mb-0 text-dark fw-bold">
-                <i className="ti ti-list me-2 text-primary"></i>3. Fee Line Items / Components Breakdown
-              </h5>
-              <small className="text-muted">Configure components that make up this fee structure</small>
+              <Card.Title as="h5" className="mb-0 text-dark fw-bold">
+                <i className="ti ti-list me-2 text-primary"></i>3. Fee Line Items / Components
+                Breakdown
+              </Card.Title>
+              <div className="text-muted small mt-1">
+                Configure components that make up this fee structure
+              </div>
             </div>
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-primary-transparent text-primary fs-14 py-2 px-3 border border-primary-subtle fw-bold">
-                Total Fee: ₹{totalCalculatedFee.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </span>
-            </div>
-          </div>
-          <div className="card-body p-4">
-            <div className="table-responsive mb-3">
-              <table className="table table-bordered align-middle mb-0" id="structure_items_table">
+            <Badge
+              bg="primary-subtle"
+              text="primary"
+              className="fs-6 py-2 px-3 border border-primary-subtle fw-bold"
+            >
+              Total Fee: ₹
+              {totalCalculatedFee.toLocaleString('en-IN', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </Badge>
+          </Card.Header>
+          <Card.Body className="p-4">
+            <div className="mb-3">
+              <Table
+                striped
+                bordered
+                hover
+                responsive
+                className="align-middle mb-0"
+                id="structure_items_table"
+              >
                 <thead className="table-light">
                   <tr>
                     <th>Select Fee Component</th>
                     <th style={{ width: '240px' }}>Amount (₹)</th>
-                    <th style={{ width: '70px' }} className="text-center">Action</th>
+                    <th style={{ width: '70px' }} className="text-center">
+                      Action
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -823,20 +948,19 @@ const CreateFeeStructure = () => {
                     return (
                       <tr key={`form-row-${idx}`}>
                         <td>
-                          <select
-                            className="form-select"
-                            value={comp.fee_component_id}
-                            onChange={(e) => handleRowComponentChange(idx, e.target.value)}
-                          >
-                            <option value="">-- Select Component --</option>
-                            {feeComponents.map((fc) => (
-                              <option key={fc.id} value={fc.id}>
-                                {fc.name} {fc.code ? `(${fc.code})` : ''}
-                              </option>
-                            ))}
-                          </select>
+                          <AppSelect
+                            inputId={`fee-component-select-${idx}`}
+                            options={feeComponentOptions}
+                            value={
+                              feeComponentOptions.find(
+                                (o) => String(o.value) === String(comp.fee_component_id)
+                              ) || null
+                            }
+                            onChange={(opt) => handleRowComponentChange(idx, opt ? opt.value : '')}
+                            placeholder="-- Select Component --"
+                          />
                           {isSpecial && (
-                            <div className="text-primary fs-11 mt-1">
+                            <div className="text-primary small mt-1">
                               <i className="ti ti-info-circle me-1"></i>
                               {selectedFc.name.toLowerCase().includes('hostel')
                                 ? 'Dynamic Hostel Fee: resolved per student room allocation'
@@ -846,42 +970,42 @@ const CreateFeeStructure = () => {
                         </td>
                         <td>
                           {isSpecial ? (
-                            <div className="input-group">
-                              <span className="input-group-text bg-light text-muted">₹</span>
-                              <input
+                            <InputGroup>
+                              <InputGroup.Text className="bg-light text-muted">₹</InputGroup.Text>
+                              <Form.Control
                                 type="text"
-                                className="form-control bg-light text-muted"
+                                className="bg-light text-muted"
                                 value="Dynamic per Student"
                                 disabled
                                 title="Hostel/Transport rates are dynamic based on assigned room/route"
                               />
-                            </div>
+                            </InputGroup>
                           ) : (
-                            <div className="input-group">
-                              <span className="input-group-text">₹</span>
-                              <input
+                            <InputGroup>
+                              <InputGroup.Text>₹</InputGroup.Text>
+                              <Form.Control
                                 type="number"
                                 step="0.01"
-                                min="0"
-                                className="form-control"
+                                min={0}
                                 placeholder="0.00"
                                 value={comp.amount}
                                 onWheel={(e) => e.currentTarget.blur()}
                                 onChange={(e) => handleRowAmountChange(idx, e.target.value)}
                               />
-                            </div>
+                            </InputGroup>
                           )}
                         </td>
                         <td className="text-center">
-                          <button
+                          <Button
                             type="button"
-                            className="btn btn-outline-danger btn-sm"
+                            variant="outline-danger"
+                            size="sm"
                             onClick={() => handleRemoveRow(idx)}
                             disabled={formData.components.length <= 1}
                             title="Remove row"
                           >
                             <i className="ti ti-trash"></i>
-                          </button>
+                          </Button>
                         </td>
                       </tr>
                     );
@@ -890,87 +1014,91 @@ const CreateFeeStructure = () => {
                 <tfoot className="table-light border-top">
                   <tr>
                     <th className="text-end fw-bold">Total Fee:</th>
-                    <th className="fw-bold text-dark fs-15 text-primary">
-                      ₹{totalCalculatedFee.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <th className="fw-bold text-primary fs-6">
+                      ₹
+                      {totalCalculatedFee.toLocaleString('en-IN', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </th>
                     <th></th>
                   </tr>
                 </tfoot>
-              </table>
+              </Table>
             </div>
 
-            <button
-              type="button"
-              className="btn btn-outline-primary btn-sm"
-              onClick={handleAddRow}
-            >
+            <Button type="button" variant="outline-primary" size="sm" onClick={handleAddRow}>
               <i className="ti ti-plus me-1"></i>Add Fee Component
-            </button>
-          </div>
-        </div>
+            </Button>
+          </Card.Body>
+        </Card>
 
         {/* Card 4: Description / Remarks */}
-        <div className="card border-0 shadow-sm mb-4">
-          <div className="card-header bg-white py-3 border-bottom">
-            <h5 className="mb-0 text-dark fw-bold">
+        <Card className="shadow-sm mb-4">
+          <Card.Header className="bg-white py-3">
+            <Card.Title as="h5" className="mb-0 text-dark fw-bold">
               <i className="ti ti-notes me-2 text-primary"></i>4. Description &amp; Notes
-            </h5>
-          </div>
-          <div className="card-body p-4">
-            <textarea
+            </Card.Title>
+          </Card.Header>
+          <Card.Body className="p-4">
+            <Form.Control
+              as="textarea"
               name="description"
-              className="form-control"
-              rows="3"
+              rows={3}
               placeholder="Add optional notes, instructions or breakdown remarks for this fee structure..."
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-            ></textarea>
-          </div>
-        </div>
+            />
+          </Card.Body>
+        </Card>
 
         {/* Action Buttons */}
-        <div className="d-flex align-items-center justify-content-between p-3 bg-white border rounded shadow-sm mb-5">
-          <Link to="/admin/fees/structures" className="btn btn-light border px-4">
-            Cancel
-          </Link>
-          <div className="d-flex gap-2">
-            <button
-              type="button"
-              className="btn btn-outline-primary px-4"
-              disabled={saving}
-              onClick={(e) => handleSubmit(e, false)}
-            >
-              {saving ? (
-                <>
-                  <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                  Saving...
-                </>
-              ) : (
-                <>
-                  <i className="ti ti-device-floppy me-1"></i>Save as Draft
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              className="btn btn-success px-4"
-              disabled={saving}
-              onClick={(e) => handleSubmit(e, true)}
-            >
-              {saving ? (
-                <>
-                  <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                  Publishing...
-                </>
-              ) : (
-                <>
-                  <i className="ti ti-check me-1"></i>Publish Fee Structure
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-      </form>
+        <Card className="shadow-sm mb-5">
+          <Card.Body className="d-flex align-items-center justify-content-between flex-wrap gap-2 py-3">
+            <Button as={Link} to="/admin/fees/structures" variant="outline-secondary" className="px-4">
+              Cancel
+            </Button>
+            <Stack direction="horizontal" gap={2} className="flex-wrap">
+              <Button
+                type="button"
+                variant="outline-primary"
+                className="px-4"
+                disabled={saving}
+                onClick={(e) => handleSubmit(e, false)}
+              >
+                {saving ? (
+                  <>
+                    <Spinner animation="border" size="sm" className="me-1" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <i className="ti ti-device-floppy me-1"></i>Save as Draft
+                  </>
+                )}
+              </Button>
+              <Button
+                type="button"
+                variant="success"
+                className="px-4"
+                disabled={saving}
+                onClick={(e) => handleSubmit(e, true)}
+              >
+                {saving ? (
+                  <>
+                    <Spinner animation="border" size="sm" className="me-1" />
+                    Publishing...
+                  </>
+                ) : (
+                  <>
+                    <i className="ti ti-check me-1"></i>Publish Fee Structure
+                  </>
+                )}
+              </Button>
+            </Stack>
+          </Card.Body>
+        </Card>
+      </Form>
     </div>
   );
 };

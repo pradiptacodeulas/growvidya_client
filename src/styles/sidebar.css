@@ -1,0 +1,666 @@
+/* =========================================================
+   GROWVIDYA APP SHELL — LAYOUT, BASE RHYTHM, SIDEBAR & PRINT
+   Pure Bootstrap 5 palette & components; adds only the fixed
+   sidebar/header layout shell, crisp 14px ERP proportions,
+   card vertical rhythm, and print rules.
+   ========================================================= */
+
+:root {
+  --bs-body-font-size: 0.875rem;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100vh;
+  overflow-x: clip;
+}
+
+body {
+  font-size: 0.875rem;
+  background-color: var(--bs-tertiary-bg, #f8f9fa);
+}
+
+a {
+  text-decoration: none;
+}
+
+/* Crisp ERP Heading & Control Scale (matches 14px body) */
+h1, .h1 { font-size: 1.75rem; }
+h2, .h2 { font-size: 1.5rem; }
+h3, .h3 { font-size: 1.35rem; }
+h4, .h4 { font-size: 1.15rem; }
+h5, .h5 { font-size: 1rem; }
+h6, .h6 { font-size: 0.9rem; }
+
+.btn,
+.form-control,
+.form-select,
+.input-group-text,
+.dropdown-menu {
+  font-size: 0.875rem;
+}
+
+.btn-sm,
+.form-control-sm,
+.form-select-sm,
+.input-group-sm > .input-group-text {
+  font-size: 0.8125rem;
+}
+
+.form-label {
+  font-weight: 500;
+  font-size: 0.875rem;
+  margin-bottom: 0.375rem;
+}
+
+.breadcrumb {
+  font-size: 0.8125rem;
+}
+
+.badge {
+  --bs-badge-font-size: 0.82em;
+  --bs-badge-padding-y: 0.45em;
+  --bs-badge-padding-x: 0.7em;
+}
+
+/* Full-width content wrapper inside page-wrapper (no double padding) */
+.page-wrapper .content,
+.page-wrapper .content.content-two {
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Consistent Card Rhythm & Table Spacing (Bootstrap utilities with !important always win) */
+.page-wrapper .card {
+  margin-bottom: 1.25rem;
+}
+
+.page-wrapper .d-flex > .card.flex-fill,
+.page-wrapper .card.h-100 {
+  margin-bottom: 0;
+}
+
+.page-wrapper .card > .card-header {
+  padding: 0.875rem 1.25rem;
+}
+
+.page-wrapper .card > .card-body {
+  padding: 1.25rem;
+}
+
+.page-wrapper .card > .card-footer {
+  padding: 0.75rem 1.25rem;
+}
+
+.table > :not(caption) > * > * {
+  padding: 0.65rem 0.85rem;
+}
+
+.table-sm > :not(caption) > * > * {
+  padding: 0.35rem 0.5rem;
+}
+
+.table thead th {
+  font-weight: 600;
+  font-size: 0.8125rem;
+}
+
+/* Hide Bootstrap caret on square icon / avatar dropdown toggles */
+.no-caret::after {
+  display: none !important;
+}
+
+.main-wrapper {
+  width: 100%;
+  min-height: 100vh;
+  position: relative;
+}
+
+.header .header-user {
+  width: 100%;
+  height: 56px;
+}
+
+.header .header-user .user-menu {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  width: 100%;
+  height: 56px;
+  padding: 0 16px;
+  margin: 0;
+}
+
+/* =========================================================
+   DESKTOP LAYOUT (>= 992px)
+   ========================================================= */
+@media (min-width: 992px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 252px;
+    background: var(--bs-body-bg, #ffffff);
+    border-right: 1px solid var(--bs-border-color, #dee2e6);
+    z-index: 1030;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .sidebar-logo {
+    height: 56px;
+    min-height: 56px;
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+    background: var(--bs-body-bg, #ffffff);
+    transition: padding 0.25s ease;
+  }
+
+  .sidebar .sidebar-inner {
+    height: calc(100vh - 56px);
+    max-height: calc(100vh - 56px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .header {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 252px;
+    width: calc(100% - 252px);
+    height: 56px;
+    background: var(--bs-body-bg, #ffffff);
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+    z-index: 1020;
+    transition: left 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+      width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .header .mobile_btn {
+    display: none;
+  }
+
+  .page-wrapper {
+    min-height: calc(100vh - 56px);
+    padding: 20px 24px;
+    margin-top: 56px;
+    margin-left: 252px;
+    width: calc(100% - 252px);
+    background-color: var(--bs-tertiary-bg, #f8f9fa);
+    transition: margin-left 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+      width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    box-sizing: border-box;
+  }
+
+  /* Collapsed Mini-Sidebar Mode (80px icon rail) */
+  body.mini-sidebar:not(.expand-menu) .sidebar {
+    width: 80px;
+  }
+
+  body.mini-sidebar:not(.expand-menu) .sidebar-logo {
+    justify-content: center !important;
+    padding: 0 10px !important;
+  }
+
+  body.mini-sidebar:not(.expand-menu) .sidebar-logo #toggle_btn,
+  body.mini-sidebar:not(.expand-menu) .sidebar .submenu-hdr,
+  body.mini-sidebar:not(.expand-menu) .sidebar .menu-arrow,
+  body.mini-sidebar:not(.expand-menu) .sidebar .badge,
+  body.mini-sidebar:not(.expand-menu) .sidebar .sidebar-brand-label,
+  body.mini-sidebar:not(.expand-menu) .sidebar .student-profile-info,
+  body.mini-sidebar:not(.expand-menu) .sidebar .sidebar-profile-text,
+  body.mini-sidebar:not(.expand-menu) .sidebar-menu li a:where(:not(.btn):not(.sidebar-brand-card):not(.student-sidebar-profile)) > span {
+    display: none !important;
+  }
+
+  /* Hide any expanded submenu lists while rail is collapsed */
+  body.mini-sidebar:not(.expand-menu) .sidebar-menu li.submenu > ul {
+    display: none !important;
+  }
+
+  body.mini-sidebar:not(.expand-menu) .sidebar .sidebar-brand-card,
+  body.mini-sidebar:not(.expand-menu) .sidebar .student-sidebar-profile {
+    justify-content: center !important;
+    padding: 6px 0 !important;
+    border: none !important;
+    background: transparent !important;
+  }
+
+  body.mini-sidebar:not(.expand-menu) .sidebar-menu li a:where(:not(.btn):not(.sidebar-brand-card):not(.student-sidebar-profile)) {
+    justify-content: center;
+    padding: 8px;
+  }
+
+  body.mini-sidebar:not(.expand-menu) .sidebar-menu li a:where(:not(.btn):not(.sidebar-brand-card):not(.student-sidebar-profile)) > i {
+    margin-right: 0;
+  }
+
+  body.mini-sidebar:not(.expand-menu) .header {
+    left: 80px;
+    width: calc(100% - 80px);
+  }
+
+  body.mini-sidebar:not(.expand-menu) .page-wrapper {
+    margin-left: 80px;
+    width: calc(100% - 80px);
+  }
+
+  /* Hover-Expanded Mini-Sidebar Mode */
+  body.mini-sidebar.expand-menu .sidebar {
+    width: 252px;
+    z-index: 1035;
+    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.14);
+  }
+
+  body.mini-sidebar.expand-menu .sidebar-logo {
+    justify-content: space-between;
+    padding: 0 12px;
+  }
+
+  body.mini-sidebar.expand-menu .sidebar-logo #toggle_btn {
+    display: flex;
+  }
+
+  body.mini-sidebar.expand-menu .header {
+    left: 80px;
+    width: calc(100% - 80px);
+  }
+
+  body.mini-sidebar.expand-menu .page-wrapper {
+    margin-left: 80px;
+    width: calc(100% - 80px);
+  }
+}
+
+/* =========================================================
+   MOBILE & TABLET LAYOUT (< 992px)
+   ========================================================= */
+@media (max-width: 991.98px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 260px;
+    margin-left: -270px;
+    background: var(--bs-body-bg, #ffffff);
+    border-right: 1px solid var(--bs-border-color, #dee2e6);
+    z-index: 1050;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .main-wrapper.slide-nav .sidebar,
+  .slide-nav .sidebar {
+    margin-left: 0;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.22);
+  }
+
+  .sidebar-logo {
+    height: 56px;
+    min-height: 56px;
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+    background: var(--bs-body-bg, #ffffff);
+  }
+
+  .sidebar .sidebar-inner {
+    height: calc(100vh - 56px);
+    max-height: calc(100vh - 56px);
+    overflow-y: auto;
+  }
+
+  .header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: 56px;
+    background: var(--bs-body-bg, #ffffff);
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+    z-index: 1020;
+  }
+
+  .header .mobile_btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    color: var(--bs-primary, #0d6efd);
+    z-index: 1030;
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .header .mobile_btn .bar-icon {
+    width: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .header .mobile_btn .bar-icon span {
+    display: block;
+    width: 22px;
+    height: 2.5px;
+    border-radius: 2px;
+    background-color: var(--bs-primary, #0d6efd);
+  }
+
+  .header .mobile_btn .bar-icon span:nth-child(2) {
+    width: 15px;
+  }
+
+  .header .header-user .user-menu {
+    padding: 0 12px 0 52px;
+  }
+
+  .page-wrapper {
+    min-height: calc(100vh - 56px);
+    padding: 16px;
+    margin-top: 56px;
+    margin-left: 0;
+    width: 100%;
+    background-color: var(--bs-tertiary-bg, #f8f9fa);
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .header .notification-dropdown {
+    position: fixed !important;
+    top: 60px !important;
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+}
+
+/* Mobile Slide-Nav Overlay */
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 1040;
+}
+
+.sidebar-overlay.opened {
+  display: block;
+}
+
+/* Desktop Sidebar Toggle Button */
+#toggle_btn {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  font-size: 20px;
+  color: var(--bs-body-color, #212529);
+  border-radius: 6px;
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+}
+
+#toggle_btn:hover {
+  background-color: var(--bs-tertiary-bg, #f8f9fa);
+}
+
+/* =========================================================
+   SIDEBAR NAVIGATION MENU
+   Uses :where(...) for zero-specificity exclusions so submenu
+   child rules always override cleanly without conflicts.
+   ========================================================= */
+.sidebar .sidebar-inner {
+  padding: 10px 8px;
+}
+
+.sidebar .sidebar-menu,
+.sidebar .sidebar-menu ul,
+.sidebar .sidebar-menu li {
+  padding-left: 0;
+  margin-left: 0;
+  margin-bottom: 0;
+  list-style: none;
+}
+
+/* Top-Level & Parent Navigation Links */
+.sidebar-menu li a:where(:not(.btn):not(.sidebar-brand-card):not(.student-sidebar-profile)) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  position: relative;
+  min-height: 38px;
+  padding: 8px 34px 8px 12px;
+  margin: 2px 0;
+  border-radius: 6px;
+  color: #495057;
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  width: 100%;
+  box-sizing: border-box;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-menu li a:where(:not(.btn):not(.sidebar-brand-card):not(.student-sidebar-profile)):hover {
+  background-color: rgba(13, 110, 253, 0.06);
+  color: var(--bs-primary, #0d6efd);
+}
+
+.sidebar-menu li a:where(:not(.btn):not(.sidebar-brand-card):not(.student-sidebar-profile)) > i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  font-size: 18px;
+  margin-right: 10px;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.sidebar-menu li a:where(:not(.btn):not(.sidebar-brand-card):not(.student-sidebar-profile)) > span:not(.menu-arrow):not(.badge) {
+  flex: 1 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+}
+
+/* Active Top-Level & Expanded Parent Item */
+.sidebar-menu li > a:where(:not(.btn):not(.sidebar-brand-card):not(.student-sidebar-profile)).active,
+.sidebar-menu li.active > a:where(:not(.btn):not(.sidebar-brand-card):not(.student-sidebar-profile)),
+.sidebar-menu li.submenu > a.subdrop,
+.sidebar-menu li.submenu.subdrop > a {
+  background-color: rgba(13, 110, 253, 0.09);
+  color: var(--bs-primary, #0d6efd);
+  font-weight: 600;
+}
+
+/* Submenu Chevron Arrow */
+.sidebar-menu li.submenu > a > .menu-arrow {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(-50%) rotate(0deg);
+  transition: transform 0.2s ease;
+  pointer-events: none;
+}
+
+.sidebar-menu li.submenu > a > .menu-arrow::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.sidebar-menu li.submenu > a.subdrop > .menu-arrow,
+.sidebar-menu li.submenu.subdrop > a > .menu-arrow {
+  transform: translateY(-50%) rotate(90deg);
+}
+
+/* Submenu Accordion List */
+.sidebar-menu li.submenu > ul.sidebar-submenu-list {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  visibility: hidden;
+  transition: max-height 0.3s ease, opacity 0.2s ease, visibility 0.3s ease;
+  margin: 0;
+  padding: 0;
+}
+
+.sidebar-menu li.submenu > ul.sidebar-submenu-list.submenu-open {
+  max-height: 1200px;
+  opacity: 1;
+  visibility: visible;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+/* Submenu Child Items & Indicator Dot (cleanly wins over top-level styles) */
+.sidebar .sidebar-menu li.submenu > ul li a {
+  position: relative;
+  min-height: 34px;
+  padding: 6px 12px 6px 38px;
+  margin: 1px 0;
+  font-size: 0.84rem;
+  font-weight: 400;
+  background-color: transparent;
+  color: #495057;
+}
+
+.sidebar .sidebar-menu li.submenu > ul li a::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #ced4da;
+  position: absolute;
+  left: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sidebar .sidebar-menu li.submenu > ul li a:hover {
+  background-color: rgba(13, 110, 253, 0.05);
+  color: var(--bs-primary, #0d6efd);
+}
+
+.sidebar .sidebar-menu li.submenu > ul li a:hover::before {
+  background-color: var(--bs-primary, #0d6efd);
+}
+
+.sidebar .sidebar-menu li.submenu > ul li a.active,
+.sidebar .sidebar-menu li.submenu > ul li.active > a {
+  background-color: transparent;
+  color: var(--bs-primary, #0d6efd);
+  font-weight: 600;
+}
+
+.sidebar .sidebar-menu li.submenu > ul li a.active::before,
+.sidebar .sidebar-menu li.submenu > ul li.active > a::before {
+  background-color: var(--bs-primary, #0d6efd);
+  box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.22);
+}
+
+/* Sidebar thin scrollbar */
+.sidebar .sidebar-inner::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar .sidebar-inner::-webkit-scrollbar-thumb {
+  background-color: var(--bs-border-color, #dee2e6);
+  border-radius: 4px;
+}
+
+/* =========================================================
+   PRINT SUPPORT (Invoices, Receipts, Salary Slips)
+   ========================================================= */
+#printable-salary-slip img {
+  max-height: 48px;
+  max-width: 180px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+@media print {
+  .sidebar,
+  .header,
+  .breadcrumb,
+  .no-print,
+  .btn,
+  .btn-close,
+  .modal-backdrop,
+  .modal-footer,
+  .modal-header .btn-close,
+  nav,
+  aside,
+  header {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root,
+  .main-wrapper,
+  .page-wrapper,
+  .content {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: auto !important;
+    overflow: visible !important;
+    position: static !important;
+  }
+
+  .card {
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 12mm 15mm;
+  }
+}

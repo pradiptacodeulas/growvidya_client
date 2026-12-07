@@ -1,6 +1,8 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { Breadcrumb, Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   fetchLeaveTypesApi,
   fetchStaffByRoleApi,
@@ -13,6 +15,12 @@ import {
   fetchTeacherMyLeavesApi,
 } from '../../../api/teacherLeave.api';
 import apiClient from '../../../api/axios.config';
+
+const ROLE_OPTIONS = [
+  { value: '1', label: 'Staff' },
+  { value: '2', label: 'Teacher' },
+  { value: '3', label: 'Driver' },
+];
 
 const getTodayDateString = () => {
   const d = new Date();
@@ -37,12 +45,9 @@ const ApplyLeave = () => {
 
   const [role, setRole] = useState(isTeacher ? '2' : '1'); // 1 = Staff, 2 = Teacher, 3 = Driver
   const [staffList, setStaffList] = useState([]);
+  const [loadingStaff, setLoadingStaff] = useState(false);
   const [leaveTypes, setLeaveTypes] = useState([]);
-
-  // Custom searchable scrollable dropdown state
-  const [isNameDropdownOpen, setIsNameDropdownOpen] = useState(false);
-  const [nameSearch, setNameSearch] = useState('');
-  const dropdownRef = useRef(null);
+  const [loadingLeaveTypes, setLoadingLeaveTypes] = useState(false);
 
   const [form, setForm] = useState({
     staff_id: '',
@@ -68,19 +73,6 @@ const ApplyLeave = () => {
   );
   const isDocumentRequired = Number(selectedLeaveType?.need_document) === 1;
 
-  // Close Name dropdown on outside click
-  useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setIsNameDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => {
-      document.removeEventListener('mousedown', handleOutsideClick);
-    };
-  }, []);
-
   // Load employee list when Type changes (Admin)
   useEffect(() => {
     if (isTeacher) return;
@@ -91,6 +83,7 @@ const ApplyLeave = () => {
 
     const loadRoleStaff = async () => {
       try {
+        setLoadingStaff(true);
         const staffRes = await fetchStaffByRoleApi(role);
         const rawStaffs = Array.isArray(staffRes?.data?.staff) ? staffRes.data.staff : [];
         const staffs = rawStaffs.filter((st) => {
@@ -102,14 +95,15 @@ const ApplyLeave = () => {
       } catch (err) {
         console.error('Error loading employees by type:', err);
         setStaffList([]);
+      } finally {
+        setLoadingStaff(false);
       }
     };
 
     loadRoleStaff();
   }, [role, isTeacher]);
 
-  const handleTypeChange = (e) => {
-    const val = e.target.value;
+  const handleTypeChange = (val) => {
     setRole(val);
     setForm((prev) => ({
       ...prev,
@@ -123,8 +117,6 @@ const ApplyLeave = () => {
       delete next.leave_id;
       return next;
     });
-    setNameSearch('');
-    setIsNameDropdownOpen(false);
     if (!val) {
       setStaffList([]);
       setLeaveTypes([]);
@@ -143,21 +135,60 @@ const ApplyLeave = () => {
     });
   };
 
-  const filteredStaffList = useMemo(() => {
-    if (!nameSearch.trim()) return staffList;
-    const q = nameSearch.toLowerCase();
-    return staffList.filter((st) => (st.name || '').toLowerCase().includes(q));
-  }, [staffList, nameSearch]);
+  const selectedRoleOption = useMemo(
+    () => ROLE_OPTIONS.find((opt) => String(opt.value) === String(role)) || null,
+    [role]
+  );
 
-  const selectedStaffName = useMemo(() => {
-    const emp = staffList.find((e) => String(e.id) === String(form.staff_id));
-    return emp ? emp.name : '';
-  }, [staffList, form.staff_id]);
+  const staffOptions = useMemo(
+    () =>
+      staffList.map((emp) => ({
+        value: String(emp.id),
+        label: emp.name || `ID #${emp.id}`,
+      })),
+    [staffList]
+  );
+
+  const selectedStaffOption = useMemo(
+    () => staffOptions.find((opt) => String(opt.value) === String(form.staff_id)) || null,
+    [staffOptions, form.staff_id]
+  );
+
+  const leaveTypeOptions = useMemo(
+    () =>
+      leaveTypes.map((lt) => {
+        const maxQ = Number(lt.no_leave || 0);
+        const usedL =
+          lt.used_leaves !== undefined
+            ? Number(lt.used_leaves)
+            : Number(lt.approved_leaves || 0);
+        const remL =
+          lt.remaining_leaves !== undefined
+            ? Number(lt.remaining_leaves)
+            : Math.max(0, maxQ - usedL);
+        const isExhausted = Boolean(lt.is_exhausted) || (maxQ > 0 && remL <= 0);
+
+        return {
+          value: String(lt.id),
+          label: `${lt.leave_name} ${Number(lt.is_paid) === 0 ? '[Non-Paid]' : '[Paid]'}${
+            maxQ > 0 ? ` (Allowed: ${maxQ}, Used: ${usedL}, Remaining: ${remL})` : ''
+          }${isExhausted ? ' — Limit Reached' : ''}`,
+          isDisabled: isExhausted,
+        };
+      }),
+    [leaveTypes]
+  );
+
+  const selectedLeaveTypeOption = useMemo(
+    () => leaveTypeOptions.find((opt) => String(opt.value) === String(form.leave_id)) || null,
+    [leaveTypeOptions, form.leave_id]
+  );
 
   // Load leave types & remaining balances for the selected employee / logged-in teacher
   useEffect(() => {
     const loadLeaveTypesWithQuota = async () => {
       try {
+        setLoadingLeaveTypes(true);
         let types = [];
         if (isTeacher) {
           const typesRes = await fetchTeacherLeaveTypesApi();
@@ -205,6 +236,8 @@ const ApplyLeave = () => {
       } catch (err) {
         console.error('Error loading leave types with balance:', err);
         setLeaveTypes([]);
+      } finally {
+        setLoadingLeaveTypes(false);
       }
     };
 
@@ -219,14 +252,22 @@ const ApplyLeave = () => {
           const res = await fetchTeacherMyLeavesApi();
           const rawLeaves = Array.isArray(res?.data?.leaves) ? res.data.leaves : [];
           const list = rawLeaves.filter(
-            (l) => Number(l.leave_status) === 1 || Number(l.leave_status) === 2 || Number(l.status) === 1 || Number(l.status) === 2
+            (l) =>
+              Number(l.leave_status) === 1 ||
+              Number(l.leave_status) === 2 ||
+              Number(l.status) === 1 ||
+              Number(l.status) === 2
           );
           setBookedLeaves(list);
         } else if (role && form.staff_id) {
           const res = await fetchAllLeavesApi({ role, staff_id: form.staff_id });
           const rawLeaves = Array.isArray(res?.data?.leaves) ? res.data.leaves : [];
           const list = rawLeaves.filter(
-            (l) => Number(l.leave_status) === 1 || Number(l.leave_status) === 2 || Number(l.status) === 1 || Number(l.status) === 2
+            (l) =>
+              Number(l.leave_status) === 1 ||
+              Number(l.leave_status) === 2 ||
+              Number(l.status) === 1 ||
+              Number(l.status) === 2
           );
           setBookedLeaves(list);
         } else {
@@ -455,224 +496,128 @@ const ApplyLeave = () => {
       }
     } catch (err) {
       console.error('Error submitting leave application:', err);
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to submit leave application.');
+      toast.error(
+        err?.response?.data?.message || err?.message || 'Failed to submit leave application.'
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
-        <div className="my-auto mb-2">
-          <h3 className="mb-1">Apply Leave</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to={`${basePath}/dashboard`}>Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">
-                <Link to={isTeacher ? '/teacher/leaves/my-leaves' : '/admin/leaves'}>Leave</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Apply Leave
-              </li>
-            </ol>
-          </nav>
-        </div>
-      </div>
-      {/* /Page Header */}
+      <Row className="align-items-center justify-content-between mb-3 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Apply Leave</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: `${basePath}/dashboard` }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item
+              linkAs={Link}
+              linkProps={{ to: isTeacher ? '/teacher/leaves/my-leaves' : '/admin/leaves' }}
+            >
+              Leave
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Apply Leave</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+      </Row>
 
-      <div className="row">
-        <div className="col-md-12">
-          <form onSubmit={handleSubmit} method="post" encType="multipart/form-data">
-            {/* Personal Information */}
-            <div className="card">
-              <div className="card-header bg-light">
-                <div className="d-flex align-items-center">
-                  <h4 className="text-dark mb-0 fw-bold">Apply Leave</h4>
-                </div>
-              </div>
+      <Row>
+        <Col md={12}>
+          <Form onSubmit={handleSubmit} method="post" encType="multipart/form-data">
+            <Card className="shadow-sm">
+              <Card.Header className="bg-white">
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  Apply Leave
+                </Card.Title>
+              </Card.Header>
 
-              <div className="card-body pb-1">
-                <div className="row row-cols-md-6">
+              <Card.Body>
+                <Row className="g-3">
                   {/* Type & Name (Admin only) */}
                   {!isTeacher && (
                     <>
-                      <div className="col-md-3">
-                        <div className="mb-3">
-                          <label className="form-label" htmlFor="role">
+                      <Col md={6} lg={3}>
+                        <Form.Group controlId="role">
+                          <Form.Label className="fw-semibold">
                             Type <span className="text-danger">*</span>
-                          </label>
-                          <select
-                            className={`form-select ${errors.role ? 'is-invalid' : ''}`}
-                            name="role"
+                          </Form.Label>
+                          <AppSelect
                             id="role"
-                            value={role}
-                            onChange={handleTypeChange}
-                          >
-                            <option value="">Select</option>
-                            <option value="1">Staff</option>
-                            <option value="2">Teacher</option>
-                            <option value="3">Driver</option>
-                          </select>
+                            options={ROLE_OPTIONS}
+                            value={selectedRoleOption}
+                            onChange={(opt) => handleTypeChange(opt ? String(opt.value) : '')}
+                            placeholder="Select"
+                            isDisabled={submitting}
+                            isInvalid={Boolean(errors.role)}
+                            isClearable
+                          />
                           {errors.role && (
-                            <div className="invalid-feedback d-block">{errors.role}</div>
+                            <Form.Control.Feedback type="invalid" className="d-block">
+                              {errors.role}
+                            </Form.Control.Feedback>
                           )}
-                        </div>
-                      </div>
+                        </Form.Group>
+                      </Col>
 
-                      <div className="col-md-3">
-                        <div className="mb-3" ref={dropdownRef} style={{ position: 'relative' }}>
-                          <label className="form-label">
+                      <Col md={6} lg={3}>
+                        <Form.Group controlId="staff_id">
+                          <Form.Label className="fw-semibold">
                             Name <span className="text-danger">*</span>
-                          </label>
-                          <div
-                            className={`form-select d-flex align-items-center justify-content-between cursor-pointer ${
-                              errors.staff_id ? 'is-invalid border-danger' : ''
-                            } ${!form.staff_id ? 'text-muted' : 'text-dark'}`}
-                            onClick={() => setIsNameDropdownOpen((prev) => !prev)}
-                            style={{
-                              minHeight: '38px',
-                              backgroundColor: '#fff',
-                              userSelect: 'none',
-                            }}
-                          >
-                            <span className="text-truncate">
-                              {selectedStaffName || 'Select'}
-                            </span>
-                          </div>
-
-                          {/* Custom Searchable Scrollable Dropdown Menu */}
-                          {isNameDropdownOpen && (
-                            <div
-                              className="dropdown-menu show w-100 p-2 shadow-sm border mt-1"
-                              style={{
-                                position: 'absolute',
-                                top: '100%',
-                                left: 0,
-                                zIndex: 1050,
-                                borderRadius: '6px',
-                                backgroundColor: '#fff',
-                              }}
-                            >
-                              {/* Search Filter Input */}
-                              <div className="mb-2">
-                                <input
-                                  type="search"
-                                  className="form-control form-control-sm"
-                                  placeholder="Search employee..."
-                                  value={nameSearch}
-                                  onChange={(e) => setNameSearch(e.target.value)}
-                                  onClick={(e) => e.stopPropagation()}
-                                  autoFocus
-                                />
-                              </div>
-
-                              {/* Scrollable Option List */}
-                              <div
-                                style={{
-                                  maxHeight: '220px',
-                                  overflowY: 'auto',
-                                  scrollbarWidth: 'thin',
-                                }}
-                              >
-                                <div
-                                  className={`dropdown-item rounded-1 py-2 px-2 cursor-pointer ${
-                                    !form.staff_id ? 'bg-light text-primary fw-semibold' : ''
-                                  }`}
-                                  onClick={() => {
-                                    handleSelectStaff('');
-                                    setIsNameDropdownOpen(false);
-                                    setNameSearch('');
-                                  }}
-                                >
-                                  Select
-                                </div>
-                                {filteredStaffList.length === 0 ? (
-                                  <div className="text-muted text-center py-2 small">
-                                    No matching employees found
-                                  </div>
-                                ) : (
-                                  filteredStaffList.map((emp) => (
-                                    <div
-                                      key={emp.id}
-                                      className={`dropdown-item rounded-1 py-2 px-2 cursor-pointer d-flex align-items-center justify-content-between ${
-                                        String(form.staff_id) === String(emp.id)
-                                          ? 'bg-light text-primary fw-semibold'
-                                          : ''
-                                      }`}
-                                      onClick={() => {
-                                        handleSelectStaff(emp.id);
-                                        setIsNameDropdownOpen(false);
-                                        setNameSearch('');
-                                      }}
-                                    >
-                                      <span>{emp.name}</span>
-                                      {String(form.staff_id) === String(emp.id) && (
-                                        <i className="ti ti-check text-primary fs-14"></i>
-                                      )}
-                                    </div>
-                                  ))
-                                )}
-                              </div>
-                            </div>
-                          )}
-                          <input
-                            type="hidden"
-                            name="staff_id"
-                            value={form.staff_id}
+                          </Form.Label>
+                          <AppSelect
+                            id="staff_id"
+                            options={staffOptions}
+                            value={selectedStaffOption}
+                            onChange={(opt) => handleSelectStaff(opt ? String(opt.value) : '')}
+                            placeholder="Select employee..."
+                            noOptionsMessage="No matching employees found"
+                            isLoading={loadingStaff}
+                            isDisabled={submitting || !role}
+                            isInvalid={Boolean(errors.staff_id)}
+                            isClearable
                           />
                           {errors.staff_id && (
-                            <div className="invalid-feedback d-block">{errors.staff_id}</div>
+                            <Form.Control.Feedback type="invalid" className="d-block">
+                              {errors.staff_id}
+                            </Form.Control.Feedback>
                           )}
-                        </div>
-                      </div>
+                        </Form.Group>
+                      </Col>
                     </>
                   )}
 
                   {/* Leave Types */}
-                  <div className="col-md-3">
-                    <div className="mb-3">
-                      <label className="form-label">
+                  <Col md={isTeacher ? 6 : 12} lg={isTeacher ? 4 : 6}>
+                    <Form.Group controlId="leave_id">
+                      <Form.Label className="fw-semibold">
                         Leave Types <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        className={`select form-select ${errors.leave_id ? 'is-invalid border-danger' : ''}`}
-                        name="leave_id"
+                      </Form.Label>
+                      <AppSelect
                         id="leave_id"
-                        value={form.leave_id}
-                        onChange={(e) => {
-                          setForm({ ...form, leave_id: e.target.value });
-                          if (errors.leave_id) setErrors({ ...errors, leave_id: null });
+                        options={leaveTypeOptions}
+                        value={selectedLeaveTypeOption}
+                        onChange={(opt) => {
+                          setForm((prev) => ({
+                            ...prev,
+                            leave_id: opt ? String(opt.value) : '',
+                          }));
+                          if (errors.leave_id) {
+                            setErrors((prev) => ({ ...prev, leave_id: null }));
+                          }
                         }}
-                        required
-                      >
-                        <option value="">select</option>
-                        {leaveTypes.map((lt) => {
-                          const maxQ = Number(lt.no_leave || 0);
-                          const usedL =
-                            lt.used_leaves !== undefined
-                              ? Number(lt.used_leaves)
-                              : Number(lt.approved_leaves || 0);
-                          const remL =
-                            lt.remaining_leaves !== undefined
-                              ? Number(lt.remaining_leaves)
-                              : Math.max(0, maxQ - usedL);
-                          const isExhausted = Boolean(lt.is_exhausted) || (maxQ > 0 && remL <= 0);
-
-                          return (
-                            <option key={lt.id} value={lt.id} disabled={isExhausted}>
-                              {lt.leave_name} {Number(lt.is_paid) === 0 ? '[Non-Paid]' : '[Paid]'}
-                              {maxQ > 0 ? ` (Allowed: ${maxQ}, Used: ${usedL}, Remaining: ${remL})` : ''}
-                              {isExhausted ? ' — Limit Reached' : ''}
-                            </option>
-                          );
-                        })}
-                      </select>
+                        placeholder="Select leave type..."
+                        noOptionsMessage="No leave types available"
+                        isLoading={loadingLeaveTypes}
+                        isDisabled={submitting || (!isTeacher && !role)}
+                        isInvalid={Boolean(errors.leave_id)}
+                        isClearable
+                      />
                       {selectedLeaveType && Number(selectedLeaveType.no_leave) > 0 && (
-                        <div className="mt-1 d-flex flex-wrap gap-2 fs-11">
+                        <div className="mt-1 d-flex flex-wrap gap-2 small">
                           <span className="text-muted">
                             Allowed: <strong className="text-dark">{selectedLeaveType.no_leave}</strong>
                           </span>
@@ -697,257 +642,273 @@ const ApplyLeave = () => {
                         </div>
                       )}
                       {errors.leave_id && (
-                        <div className="invalid-feedback d-block text-danger fs-12 mt-1">
+                        <Form.Control.Feedback type="invalid" className="d-block">
                           {errors.leave_id}
-                        </div>
+                        </Form.Control.Feedback>
                       )}
-                    </div>
-                  </div>
+                    </Form.Group>
+                  </Col>
 
                   {/* Duration */}
-                  <div className="col-md-3">
-                    <label className="form-label">
-                      Select Duration <span className="text-danger">*</span>
-                    </label>
-                    <div className="mb-3 d-flex align-items-center gap-3 pt-2">
-                      <div className="form-check cursor-pointer mb-0">
-                        <input
-                          className="form-check-input"
+                  <Col md={6} lg={4}>
+                    <Form.Group>
+                      <Form.Label className="fw-semibold d-block">
+                        Select Duration <span className="text-danger">*</span>
+                      </Form.Label>
+                      <div className="d-flex align-items-center flex-wrap gap-3 pt-2">
+                        <Form.Check
                           type="radio"
-                          name="duration"
                           id="full_day"
+                          name="duration"
+                          label="Full Day"
                           value="1"
                           checked={form.duration === '1'}
                           onChange={(e) => setForm({ ...form, duration: e.target.value })}
+                          disabled={submitting}
+                          className="mb-0"
                         />
-                        <label className="form-check-label me-2 cursor-pointer" htmlFor="full_day">
-                          Full Day
-                        </label>
-                      </div>
-
-                      <div className="form-check cursor-pointer mb-0">
-                        <input
-                          className="form-check-input"
+                        <Form.Check
                           type="radio"
-                          name="duration"
                           id="half_day"
+                          name="duration"
+                          label="Half Day"
                           value="2"
                           checked={form.duration === '2'}
                           onChange={(e) => setForm({ ...form, duration: e.target.value })}
+                          disabled={submitting}
+                          className="mb-0"
                         />
-                        <label className="form-check-label me-2 cursor-pointer" htmlFor="half_day">
-                          Half Day
-                        </label>
-                      </div>
-
-                      <div className="form-check cursor-pointer mb-0">
-                        <input
-                          className="form-check-input"
+                        <Form.Check
                           type="radio"
-                          name="duration"
                           id="multiple"
+                          name="duration"
+                          label="Multiple"
                           value="3"
                           checked={form.duration === '3'}
                           onChange={(e) => setForm({ ...form, duration: e.target.value })}
+                          disabled={submitting}
+                          className="mb-0"
                         />
-                        <label className="form-check-label me-2 cursor-pointer" htmlFor="multiple">
-                          Multiple
-                        </label>
                       </div>
-                    </div>
-                  </div>
+                    </Form.Group>
+                  </Col>
 
                   {/* Date Input(s) */}
                   {form.duration === '3' ? (
                     <>
-                      <div className="col-md-3">
-                        <div className="mb-3">
-                          <label className="form-label">
+                      <Col md={6} lg={4}>
+                        <Form.Group controlId="startDate">
+                          <Form.Label className="fw-semibold">
                             Start Date <span className="text-danger">*</span>
-                          </label>
-                          <input
+                          </Form.Label>
+                          <Form.Control
                             type="date"
                             min={todayStr}
-                            className={`form-control ${errors.startDate ? 'is-invalid border-danger' : ''}`}
+                            isInvalid={Boolean(errors.startDate)}
                             value={form.startDate}
+                            disabled={submitting}
                             onChange={(e) => {
                               const newStart = e.target.value;
                               setForm((prev) => ({
                                 ...prev,
                                 startDate: newStart,
-                                endDate: prev.endDate && prev.endDate < newStart ? newStart : prev.endDate,
+                                endDate:
+                                  prev.endDate && prev.endDate < newStart ? newStart : prev.endDate,
                               }));
-                              if (errors.startDate) setErrors((prev) => ({ ...prev, startDate: null }));
-                              if (errors.endDate && newStart <= form.endDate) setErrors((prev) => ({ ...prev, endDate: null }));
+                              if (errors.startDate) {
+                                setErrors((prev) => ({ ...prev, startDate: null }));
+                              }
+                              if (errors.endDate && newStart <= form.endDate) {
+                                setErrors((prev) => ({ ...prev, endDate: null }));
+                              }
                             }}
                             required
                           />
                           {errors.startDate && (
-                            <div className="invalid-feedback d-block text-danger fs-12 mt-1">
+                            <Form.Control.Feedback type="invalid" className="d-block">
                               {errors.startDate}
-                            </div>
+                            </Form.Control.Feedback>
                           )}
-                        </div>
-                      </div>
-                      <div className="col-md-3">
-                        <div className="mb-3">
-                          <label className="form-label">
+                        </Form.Group>
+                      </Col>
+                      <Col md={6} lg={4}>
+                        <Form.Group controlId="endDate">
+                          <Form.Label className="fw-semibold">
                             End Date <span className="text-danger">*</span>
-                          </label>
-                          <input
+                          </Form.Label>
+                          <Form.Control
                             type="date"
                             min={form.startDate || todayStr}
-                            className={`form-control ${errors.endDate ? 'is-invalid border-danger' : ''}`}
+                            isInvalid={Boolean(errors.endDate)}
                             value={form.endDate}
+                            disabled={submitting}
                             onChange={(e) => {
                               const newEnd = e.target.value;
                               setForm((prev) => ({ ...prev, endDate: newEnd }));
-                              if (errors.endDate) setErrors((prev) => ({ ...prev, endDate: null }));
+                              if (errors.endDate) {
+                                setErrors((prev) => ({ ...prev, endDate: null }));
+                              }
                             }}
                             required
                           />
                           {errors.endDate && (
-                            <div className="invalid-feedback d-block text-danger fs-12 mt-1">
+                            <Form.Control.Feedback type="invalid" className="d-block">
                               {errors.endDate}
-                            </div>
+                            </Form.Control.Feedback>
                           )}
-                        </div>
-                      </div>
+                        </Form.Group>
+                      </Col>
                     </>
                   ) : (
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label">
+                    <Col md={6} lg={4}>
+                      <Form.Group controlId="singleDate">
+                        <Form.Label className="fw-semibold">
                           Date <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="date"
                           name="daterange"
                           min={todayStr}
-                          className={`form-control ${errors.singleDate ? 'is-invalid border-danger' : ''}`}
+                          isInvalid={Boolean(errors.singleDate)}
                           value={form.singleDate}
+                          disabled={submitting}
                           onChange={(e) => {
                             const val = e.target.value;
                             setForm((prev) => ({ ...prev, singleDate: val }));
-                            if (errors.singleDate) setErrors((prev) => ({ ...prev, singleDate: null }));
+                            if (errors.singleDate) {
+                              setErrors((prev) => ({ ...prev, singleDate: null }));
+                            }
                           }}
                           required
                         />
                         {errors.singleDate && (
-                          <div className="invalid-feedback d-block text-danger fs-12 mt-1">
+                          <Form.Control.Feedback type="invalid" className="d-block">
                             {errors.singleDate}
-                          </div>
+                          </Form.Control.Feedback>
                         )}
                         {form.singleDate && bookedDateMap[form.singleDate] && !errors.singleDate && (
-                          <div className="text-danger fs-11 mt-1">
+                          <div className="text-danger small mt-1">
                             <i className="ti ti-alert-triangle me-1"></i>
                             An active leave ({bookedDateMap[form.singleDate]}) already exists for this date.
                           </div>
                         )}
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
                   )}
 
                   {/* Document Uploader - ONLY SHOWN IF need_document === 1 */}
                   {isDocumentRequired && (
-                    <div id="documentDiv" className="col-md-12">
-                      <div className="mb-3">
-                        <label className="form-label">
+                    <Col xs={12} id="documentDiv">
+                      <Form.Group>
+                        <Form.Label className="fw-semibold">
                           Document <span className="text-danger">*</span>
-                        </label>
-                        <div className="d-flex align-items-center flex-wrap row-gap-3 mb-3 profile-uploader-div">
+                        </Form.Label>
+                        <div className="d-flex align-items-center flex-wrap gap-3">
                           <div
-                            style={{ width: '200px', height: '200px' }}
-                            className="profile-uploader-img d-flex align-items-center justify-content-center avatar avatar-xxl border border-dashed me-2 flex-shrink-0 text-dark frames w-100"
+                            className="d-flex flex-column align-items-center justify-content-center border rounded bg-light text-dark flex-shrink-0 p-2"
+                            style={{ width: '160px', height: '160px', borderStyle: 'dashed' }}
                           >
                             {docPreview ? (
                               <img
                                 src={docPreview}
-                                alt=""
-                                style={{ objectFit: 'contain', width: '100%', height: '100%' }}
+                                alt="Document preview"
+                                className="w-100 h-100 rounded"
+                                style={{ objectFit: 'contain' }}
                               />
                             ) : (
-                              <i className="ti ti-file-plus fs-1"></i>
-                            )}
-                            {docFileName && !docPreview && (
-                              <span className="file-name text-center small mt-2">{docFileName}</span>
+                              <>
+                                <i className="ti ti-file-plus fs-1 text-muted"></i>
+                                {docFileName && (
+                                  <span className="text-center small mt-2 text-break">
+                                    {docFileName}
+                                  </span>
+                                )}
+                              </>
                             )}
                           </div>
 
-                          <div className="profile-upload personal-image-upload">
-                            <div className="profile-uploader d-flex align-items-center">
-                              <label className="drag-upload-btn btn btn-primary mb-3 cursor-pointer">
-                                Upload
+                          <div>
+                            <div className="d-flex align-items-center gap-2 mb-2">
+                              <Button
+                                as="label"
+                                variant="primary"
+                                className="mb-0"
+                                style={{ cursor: 'pointer' }}
+                              >
+                                <i className="ti ti-upload me-1"></i>Upload
                                 <input
                                   type="file"
                                   ref={fileInputRef}
                                   name="document"
-                                  className="form-control image-sign d-none"
+                                  className="d-none"
                                   onChange={handleFileChange}
                                   accept=".jpg,.jpeg,.png,.pdf"
+                                  disabled={submitting}
                                 />
-                              </label>
-                              <button
+                              </Button>
+                              <Button
                                 type="button"
+                                variant="outline-danger"
                                 onClick={handleRemoveFile}
-                                className="btn btn-primary mb-3 ms-2"
+                                disabled={submitting}
                               >
-                                Remove
-                              </button>
+                                <i className="ti ti-trash me-1"></i>Remove
+                              </Button>
                             </div>
-                            <p className="fs-12 text-muted">Upload image size 4MB, Format JPG, PNG, JPEG, PDF</p>
+                            <p className="small text-muted mb-0">
+                              Upload image size 4MB, Format JPG, PNG, JPEG, PDF
+                            </p>
                           </div>
                         </div>
                         {errors.document && (
-                          <div className="text-danger fs-12 mt-1">{errors.document}</div>
+                          <div className="text-danger small mt-1">{errors.document}</div>
                         )}
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
                   )}
 
                   {/* Reason of Leave */}
-                  <div className="col-md-12">
-                    <div className="mb-3">
-                      <label className="form-label">Reason of Leave</label>
-                      <textarea
-                        className="form-control"
+                  <Col xs={12}>
+                    <Form.Group controlId="leave_reason">
+                      <Form.Label className="fw-semibold">Reason of Leave</Form.Label>
+                      <Form.Control
+                        as="textarea"
                         name="leave_reason"
-                        id="leave_reason"
-                        rows="3"
+                        rows={3}
                         placeholder="Reason of Leave..."
                         value={form.leave_reason}
                         onChange={(e) => setForm({ ...form, leave_reason: e.target.value })}
-                      ></textarea>
-                    </div>
-                  </div>
-                </div>
-              </div>
+                        disabled={submitting}
+                      />
+                    </Form.Group>
+                  </Col>
+                </Row>
+              </Card.Body>
 
-              <div className="text-end mb-2 p-3 border-top">
-                <button
+              <Card.Footer className="bg-white d-flex justify-content-end gap-2 py-3">
+                <Button
                   type="button"
+                  variant="outline-secondary"
                   onClick={() => navigate(isTeacher ? '/teacher/leaves/my-leaves' : '/admin/leaves')}
-                  className="btn btn-light me-3"
                   disabled={submitting}
                 >
                   Cancel
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                </Button>
+                <Button type="submit" variant="primary" disabled={submitting}>
                   {submitting ? (
                     <>
-                      <span className="spinner-border spinner-border-sm me-1"></span>
+                      <Spinner animation="border" size="sm" className="me-2" />
                       Submitting...
                     </>
                   ) : (
                     'Submit'
                   )}
-                </button>
-              </div>
-            </div>
-            {/* /Personal Information */}
-          </form>
-        </div>
-      </div>
+                </Button>
+              </Card.Footer>
+            </Card>
+          </Form>
+        </Col>
+      </Row>
     </div>
   );
 };

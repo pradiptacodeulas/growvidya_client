@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { Badge, Card, Spinner } from 'react-bootstrap';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
+import bootstrap5Plugin from '@fullcalendar/bootstrap5';
 import { fetchChildAttendanceApi } from '../../api/parentChild.api';
 import { resolveImageUrl } from '../../utils/url.util';
 import Avatar from '../../components/common/Avatar';
@@ -112,37 +114,37 @@ const ParentAttendance = () => {
   }, [latestDateStr]);
 
   return (
-    <div className="content content-two">
-      {/* Student Profile Card (Clean Light Theme) */}
-      <div className="card border shadow-sm rounded-3 mb-4 bg-white">
-        <div className="card-body p-3 p-md-4">
-          <div className="d-md-flex align-items-center justify-content-between">
+    <div className="content">
+      {/* Student Profile Card */}
+      <Card className="shadow-sm mb-4">
+        <Card.Body className="p-3 p-md-4">
+          <div className="d-md-flex align-items-center justify-content-between gap-3">
             <div className="d-flex align-items-center mb-3 mb-md-0">
               <Avatar
                 src={photo}
                 name={fullName}
                 size={60}
                 rounded={true}
-                className="rounded-circle border border-2 border-primary border-opacity-25 flex-shrink-0 me-3 shadow-2xs"
+                className="rounded-circle border border-2 border-primary border-opacity-25 flex-shrink-0 me-3"
               />
               <div>
                 <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                  <h4 className="fw-bold text-dark mb-0 fs-18">{fullName}</h4>
-                  <span className="badge bg-primary-subtle text-primary border border-primary-subtle fs-12 fw-semibold px-2 py-1">
-                    <i className="fa-solid fa-id-badge me-1"></i>Adm: {admNo}
-                  </span>
+                  <h5 className="fw-bold text-dark mb-0">{fullName}</h5>
+                  <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle">
+                    <i className="ti ti-id-badge me-1"></i>Adm: {admNo}
+                  </Badge>
                 </div>
-                <div className="d-flex align-items-center flex-wrap gap-3 fs-13 text-muted">
-                  <span className="d-flex align-items-center">
-                    <i className="fa-solid fa-graduation-cap me-1 text-primary"></i>
+                <div className="d-flex align-items-center flex-wrap gap-3 small text-muted">
+                  <span className="d-inline-flex align-items-center">
+                    <i className="ti ti-school me-1 text-primary"></i>
                     Class:{' '}
                     <strong className="text-dark ms-1">
                       {className} {sectionName !== '-' ? `(${sectionName})` : ''}
                     </strong>
                   </span>
-                  <span className="text-muted opacity-50">•</span>
-                  <span className="d-flex align-items-center">
-                    <i className="fa-solid fa-list-ol me-1 text-info"></i>
+                  <span className="text-muted opacity-50">&bull;</span>
+                  <span className="d-inline-flex align-items-center">
+                    <i className="ti ti-list-numbers me-1 text-info"></i>
                     Roll No: <strong className="text-dark ms-1">{rollNumber}</strong>
                   </span>
                 </div>
@@ -152,69 +154,85 @@ const ParentAttendance = () => {
             <div className="d-flex gap-2">
               <Link
                 to="/parent/dashboard"
-                className="btn btn-outline-secondary btn-sm fw-semibold shadow-2xs d-flex align-items-center px-3"
+                className="btn btn-outline-secondary btn-sm fw-semibold d-inline-flex align-items-center"
               >
-                <i className="fa-solid fa-arrow-left me-1"></i> Back to Dashboard
+                <i className="ti ti-arrow-left me-1"></i> Back to Dashboard
               </Link>
             </div>
           </div>
-        </div>
-      </div>
-      {/* /Student Profile Card */}
+        </Card.Body>
+      </Card>
 
       {/* Attendance Status Legend */}
-      <div className="card border-0 shadow-sm mb-4" style={{ borderRadius: '14px' }}>
-        <div className="card-body p-3">
+      <Card className="shadow-sm mb-4">
+        <Card.Body className="p-3">
           <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <h5 className="fw-bold text-dark mb-0 fs-16 me-3">
-              <i className="fa-solid fa-calendar-check text-warning me-2"></i>Student Attendance Calendar
+            <h5 className="fw-bold text-dark mb-0 me-3">
+              <i className="ti ti-calendar-check text-warning me-2"></i>Student Attendance Calendar
             </h5>
-            <div className="d-flex align-items-center flex-wrap gap-3">
-              <div className="d-flex align-items-center bg-success bg-opacity-10 border border-success border-opacity-20 px-3 py-2 rounded-pill">
-                <span className="rounded-circle bg-success me-2" style={{ width: '12px', height: '12px' }}></span>
-                <span className="fw-bold text-success fs-13">
-                  <i className="fa-solid fa-circle-check me-1"></i>Present
+            <div className="d-flex align-items-center flex-wrap gap-2">
+              <Badge
+                bg="success-subtle"
+                text="success-emphasis"
+                className="border border-success-subtle px-3 py-2 rounded-pill d-inline-flex align-items-center gap-2"
+              >
+                <span className="rounded-circle bg-success d-inline-block" style={{ width: '10px', height: '10px' }}></span>
+                <span>
+                  <i className="ti ti-circle-check me-1"></i>Present
                 </span>
-              </div>
-              <div className="d-flex align-items-center bg-danger bg-opacity-10 border border-danger border-opacity-20 px-3 py-2 rounded-pill">
-                <span className="rounded-circle bg-danger me-2" style={{ width: '12px', height: '12px' }}></span>
-                <span className="fw-bold text-danger fs-13">
-                  <i className="fa-solid fa-circle-xmark me-1"></i>Absent
+              </Badge>
+              <Badge
+                bg="danger-subtle"
+                text="danger-emphasis"
+                className="border border-danger-subtle px-3 py-2 rounded-pill d-inline-flex align-items-center gap-2"
+              >
+                <span className="rounded-circle bg-danger d-inline-block" style={{ width: '10px', height: '10px' }}></span>
+                <span>
+                  <i className="ti ti-circle-x me-1"></i>Absent
                 </span>
-              </div>
-              <div className="d-flex align-items-center bg-warning bg-opacity-10 border border-warning border-opacity-20 px-3 py-2 rounded-pill">
-                <span className="rounded-circle bg-warning me-2" style={{ width: '12px', height: '12px' }}></span>
-                <span className="fw-bold text-warning fs-13">
-                  <i className="fa-solid fa-clock me-1"></i>Late
+              </Badge>
+              <Badge
+                bg="warning-subtle"
+                text="warning-emphasis"
+                className="border border-warning-subtle px-3 py-2 rounded-pill d-inline-flex align-items-center gap-2"
+              >
+                <span className="rounded-circle bg-warning d-inline-block" style={{ width: '10px', height: '10px' }}></span>
+                <span>
+                  <i className="ti ti-clock me-1"></i>Late
                 </span>
-              </div>
-              <div className="d-flex align-items-center bg-info bg-opacity-10 border border-info border-opacity-20 px-3 py-2 rounded-pill">
-                <span className="rounded-circle bg-info me-2" style={{ width: '12px', height: '12px' }}></span>
-                <span className="fw-bold text-info fs-13">
-                  <i className="fa-solid fa-hourglass-half me-1"></i>Half Day
+              </Badge>
+              <Badge
+                bg="info-subtle"
+                text="info-emphasis"
+                className="border border-info-subtle px-3 py-2 rounded-pill d-inline-flex align-items-center gap-2"
+              >
+                <span className="rounded-circle bg-info d-inline-block" style={{ width: '10px', height: '10px' }}></span>
+                <span>
+                  <i className="ti ti-hourglass-low me-1"></i>Half Day
                 </span>
-              </div>
+              </Badge>
             </div>
           </div>
-        </div>
-      </div>
-      {/* /Attendance Status Legend */}
+        </Card.Body>
+      </Card>
 
       {/* Calendar Container Card */}
-      <div className="card border-0 shadow-sm" style={{ borderRadius: '14px' }}>
-        <div className="card-body p-4 position-relative">
+      <Card className="shadow-sm">
+        <Card.Body className="p-4 position-relative">
           {loading && (
             <div
               className="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center bg-white bg-opacity-75"
               style={{ zIndex: 10 }}
             >
-              <div className="spinner-border text-primary me-2" role="status"></div>
+              <Spinner animation="border" variant="primary" size="sm" className="me-2" />
               <span className="text-muted fw-semibold">Loading attendance calendar...</span>
             </div>
           )}
           <div id="attendanceCalendar" style={{ minHeight: '650px' }}>
             <FullCalendar
-              plugins={[dayGridPlugin, timeGridPlugin]}
+              plugins={[dayGridPlugin, timeGridPlugin, bootstrap5Plugin]}
+              themeSystem="bootstrap5"
+              buttonIcons={false}
               initialView="dayGridMonth"
               headerToolbar={{
                 left: 'prev,next today',
@@ -222,9 +240,11 @@ const ParentAttendance = () => {
                 right: 'dayGridMonth,timeGridWeek',
               }}
               buttonText={{
-                today: 'today',
-                month: 'month',
-                week: 'week',
+                today: 'Today',
+                prev: '‹ Prev',
+                next: 'Next ›',
+                month: 'Month',
+                week: 'Week',
               }}
               initialDate={initialCalendarDate}
               events={events}
@@ -235,9 +255,8 @@ const ParentAttendance = () => {
               displayEventTime={false}
             />
           </div>
-        </div>
-      </div>
-      {/* /Calendar Container Card */}
+        </Card.Body>
+      </Card>
     </div>
   );
 };

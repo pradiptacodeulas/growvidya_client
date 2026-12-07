@@ -1,7 +1,17 @@
-import { getServerBaseUrl } from '../../../utils/url.util';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  Card,
+  Col,
+  Form,
+  Modal,
+  Row,
+  Spinner,
+} from 'react-bootstrap';
 import {
   fetchAllocationsApi,
   createAllocationApi,
@@ -12,11 +22,10 @@ import {
 } from '../../../api/adminTransport.api';
 import { fetchClassesApi } from '../../../api/adminAcademic.api';
 import apiClient from '../../../api/axios.config';
-import maleUser from '../../../assets/male-user.png';
+import AppSelect from '../../../components/common/AppSelect';
+import Avatar from '../../../components/common/Avatar';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
-
-const SERVER_BASE_URL = getServerBaseUrl();
 
 const AssignTransportList = () => {
   const [allocations, setAllocations] = useState([]);
@@ -59,7 +68,9 @@ const AssignTransportList = () => {
           fetchAllocationsApi().catch(() => ({ data: { allocations: [] } })),
           fetchRoutesApi().catch(() => ({ data: { routes: [] } })),
           fetchVehiclesApi().catch(() => ({ data: { vehicles: [] } })),
-          apiClient.get('/admin/students?status=1&limit=500').catch(() => ({ data: { data: { students: [] } } })),
+          apiClient
+            .get('/admin/students?status=1&limit=500')
+            .catch(() => ({ data: { data: { students: [] } } })),
           fetchClassesApi().catch(() => ({ data: [] })),
         ]);
 
@@ -117,6 +128,7 @@ const AssignTransportList = () => {
   };
 
   const handleModalClose = () => {
+    if (submitting) return;
     setModalOpen(false);
   };
 
@@ -133,9 +145,55 @@ const AssignTransportList = () => {
 
   const assignableVehicles = useMemo(() => {
     return vehicles.filter(
-      (v) => Number(v.status) === 1 || (isEditing && String(v.id) === String(formData.vehicle_number))
+      (v) =>
+        Number(v.status) === 1 || (isEditing && String(v.id) === String(formData.vehicle_number))
     );
   }, [vehicles, isEditing, formData.vehicle_number]);
+
+  const routeFilterOptions = useMemo(
+    () =>
+      routes.map((r) => ({
+        value: String(r.id),
+        label: r.transport_route || `Route #${r.id}`,
+      })),
+    [routes]
+  );
+
+  const classFilterOptions = useMemo(
+    () =>
+      classes.map((c) => ({
+        value: String(c.id),
+        label: c.class_name || `Class #${c.id}`,
+      })),
+    [classes]
+  );
+
+  const studentOptions = useMemo(
+    () =>
+      students.map((s) => ({
+        value: String(s.id),
+        label: `${s.first_name || ''} ${s.last_name || ''}`.trim() + ` (${s.admission_number || `ADM-${s.id}`})`,
+      })),
+    [students]
+  );
+
+  const assignableRouteOptions = useMemo(
+    () =>
+      assignableRoutes.map((r) => ({
+        value: String(r.id),
+        label: `${r.transport_route} (₹${Number(r.fare || 0).toFixed(2)})`,
+      })),
+    [assignableRoutes]
+  );
+
+  const assignableVehicleOptions = useMemo(
+    () =>
+      assignableVehicles.map((v) => ({
+        value: String(v.id),
+        label: `${v.name} (${v.number_plate || 'No plate'})`,
+      })),
+    [assignableVehicles]
+  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -197,48 +255,33 @@ const AssignTransportList = () => {
         accessorKey: 'student_name',
         header: 'Student',
         sortable: true,
-        cell: ({ row }) => {
-          const pic = row.student_picture
-            ? row.student_picture.startsWith('http') || row.student_picture.startsWith('data:')
-              ? row.student_picture
-              : `${SERVER_BASE_URL}/${row.student_picture.replace(/^\//, '')}`
-            : maleUser;
-
-          return (
-            <div className="d-flex align-items-center">
-              <div className="avatar avatar-sm me-2">
-                <img
-                  src={pic}
-                  className="rounded-circle"
-                  style={{ width: '32px', height: '32px', objectFit: 'cover' }}
-                  alt="student"
-                  onError={(e) => {
-                    e.target.src = maleUser;
-                  }}
-                />
-              </div>
-              <div>
-                <p className="text-dark fw-semibold mb-0 fs-13">
-                  {row.student_name || 'N/A'}
-                </p>
-                <span className="text-muted fs-11">
-                  Adm: {row.admission_number || '—'}
-                </span>
-              </div>
+        cell: ({ row }) => (
+          <div className="d-flex align-items-center">
+            <Avatar
+              src={row.student_picture}
+              name={row.student_name || 'Student'}
+              size={32}
+              className="me-2"
+            />
+            <div>
+              <p className="text-dark fw-semibold mb-0">{row.student_name || 'N/A'}</p>
+              <span className="text-muted small">
+                Adm: {row.admission_number || '—'}
+              </span>
             </div>
-          );
-        },
+          </div>
+        ),
       },
       {
         accessorKey: 'class_name',
         header: 'Class & Section',
         sortable: true,
         cell: ({ row }) => (
-          <span className="badge bg-light text-dark border px-2.5 py-1.5">
+          <Badge bg="light" text="dark" className="border fw-normal">
             {row.class_name
               ? `${row.class_name}${row.section_name ? ` (${row.section_name})` : ''}`
               : '—'}
-          </span>
+          </Badge>
         ),
       },
       {
@@ -253,10 +296,10 @@ const AssignTransportList = () => {
         sortable: true,
         cell: ({ row }) =>
           row.vehicle_name ? (
-            <span className="badge bg-light text-dark border">
+            <Badge bg="light" text="dark" className="border fw-normal">
               <i className="ti ti-bus me-1 text-primary"></i>
               {row.vehicle_name} ({row.number_plate || 'No plate'})
-            </span>
+            </Badge>
           ) : (
             '—'
           ),
@@ -294,12 +337,12 @@ const AssignTransportList = () => {
             items={[
               {
                 label: 'Edit',
-                icon: 'ti ti-edit-circle text-primary',
+                icon: 'ti ti-edit',
                 onClick: () => handleOpenEdit(row),
               },
               {
                 label: 'Delete',
-                icon: 'ti ti-trash-x',
+                icon: 'ti ti-trash',
                 variant: 'danger',
                 onClick: () => setDeleteModal({ show: true, id: row.id, processing: false }),
               },
@@ -314,88 +357,88 @@ const AssignTransportList = () => {
   return (
     <div className="content">
       {/* Page Header */}
-      <div className="d-md-flex d-block align-items-center justify-content-between mb-4">
-        <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">Assign Transport</h3>
-          <nav>
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/dashboard">Dashboard</Link>
-              </li>
-              <li className="breadcrumb-item">Transport</li>
-              <li className="breadcrumb-item active" aria-current="page">
-                Assign Vehicle
-              </li>
-            </ol>
-          </nav>
-        </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
+      <Row className="align-items-center justify-content-between mb-4 g-2">
+        <Col xs="auto">
+          <h3 className="mb-1 fw-bold">Assign Transport</h3>
+          <Breadcrumb className="mb-0">
+            <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
+              Dashboard
+            </Breadcrumb.Item>
+            <Breadcrumb.Item linkAs="span" className="text-muted">
+              Transport
+            </Breadcrumb.Item>
+            <Breadcrumb.Item active>Assign Vehicle</Breadcrumb.Item>
+          </Breadcrumb>
+        </Col>
+        <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
+          <Button
             type="button"
-            className="btn btn-outline-light bg-white btn-icon shadow-2xs"
+            variant="outline-primary"
             onClick={loadData}
+            disabled={loading}
             title="Refresh"
           >
-            <i className="ti ti-refresh"></i>
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-primary d-flex align-items-center"
-            onClick={handleOpenAdd}
-          >
+            {loading ? (
+              <Spinner animation="border" size="sm" className="me-2" />
+            ) : (
+              <i className="ti ti-refresh me-2"></i>
+            )}
+            Refresh
+          </Button>
+          <Button type="button" variant="primary" onClick={handleOpenAdd}>
             <i className="ti ti-square-rounded-plus me-2"></i>Assign Vehicle
-          </button>
-        </div>
-      </div>
+          </Button>
+        </Col>
+      </Row>
 
       {/* Filter Bar */}
-      <div className="bg-white p-3 border rounded-3 d-flex align-items-center justify-content-between flex-wrap mb-4 shadow-2xs">
-        <div className="row w-100 g-3">
-          <div className="col-md-3">
-            <label className="form-label mb-1 fs-13 fw-semibold">Filter by Route</label>
-            <select
-              className="form-select form-select-sm"
-              value={filterRoute}
-              onChange={(e) => setFilterRoute(e.target.value)}
-            >
-              <option value="">All Routes</option>
-              {routes.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.transport_route}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-3">
-            <label className="form-label mb-1 fs-13 fw-semibold">Filter by Class</label>
-            <select
-              className="form-select form-select-sm"
-              value={filterClass}
-              onChange={(e) => setFilterClass(e.target.value)}
-            >
-              <option value="">All Classes</option>
-              {classes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.class_name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-6 d-flex align-items-end">
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              onClick={() => {
-                setFilterRoute('');
-                setFilterClass('');
-              }}
-            >
-              <i className="ti ti-filter-off me-1"></i>Reset Filters
-            </button>
-          </div>
-        </div>
-      </div>
+      <Card className="shadow-sm mb-4">
+        <Card.Body>
+          <Row className="g-3 align-items-end">
+            <Col md={3}>
+              <Form.Label htmlFor="filter-route" className="small fw-semibold mb-1">
+                Filter by Route
+              </Form.Label>
+              <AppSelect
+                id="filter-route"
+                size="sm"
+                options={routeFilterOptions}
+                value={routeFilterOptions.find((o) => String(o.value) === String(filterRoute)) || null}
+                onChange={(opt) => setFilterRoute(opt ? opt.value : '')}
+                placeholder="All Routes"
+                isClearable
+              />
+            </Col>
+            <Col md={3}>
+              <Form.Label htmlFor="filter-class" className="small fw-semibold mb-1">
+                Filter by Class
+              </Form.Label>
+              <AppSelect
+                id="filter-class"
+                size="sm"
+                options={classFilterOptions}
+                value={classFilterOptions.find((o) => String(o.value) === String(filterClass)) || null}
+                onChange={(opt) => setFilterClass(opt ? opt.value : '')}
+                placeholder="All Classes"
+                isClearable
+              />
+            </Col>
+            <Col md={6}>
+              <Button
+                type="button"
+                variant="outline-secondary"
+                size="sm"
+                onClick={() => {
+                  setFilterRoute('');
+                  setFilterClass('');
+                }}
+              >
+                <i className="ti ti-filter-off me-1"></i>Reset Filters
+              </Button>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
 
       {/* Main DataTable */}
       <DataTable
@@ -409,193 +452,152 @@ const AssignTransportList = () => {
       />
 
       {/* Add / Edit Modal */}
-      {modalOpen && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0 shadow">
-              <div className="modal-header">
-                <h5 className="modal-title fw-bold">
-                  {isEditing ? 'Edit Vehicle Assignment' : 'Assign Vehicle to Student'}
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={handleModalClose}
-                  disabled={submitting}
-                ></button>
-              </div>
-              <form onSubmit={handleSubmit}>
-                <div className="modal-body">
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">
-                      Student <span className="text-danger">*</span>
-                    </label>
-                    <select
-                      className="form-select"
-                      name="student_id"
-                      value={formData.student_id}
-                      onChange={handleFormChange}
-                      required
-                    >
-                      <option value="">Select Student</option>
-                      {students.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.first_name} {s.last_name || ''} ({s.admission_number || `ADM-${s.id}`})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+      <Modal show={modalOpen} onHide={handleModalClose} centered>
+        <Modal.Header closeButton={!submitting}>
+          <Modal.Title as="h5" className="fw-bold">
+            {isEditing ? 'Edit Vehicle Assignment' : 'Assign Vehicle to Student'}
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleSubmit}>
+          <Modal.Body>
+            <Form.Group className="mb-3" controlId="allocStudent">
+              <Form.Label className="fw-semibold">
+                Student <span className="text-danger">*</span>
+              </Form.Label>
+              <AppSelect
+                id="allocStudent"
+                options={studentOptions}
+                value={studentOptions.find((o) => String(o.value) === String(formData.student_id)) || null}
+                onChange={(opt) =>
+                  setFormData((prev) => ({ ...prev, student_id: opt ? opt.value : '' }))
+                }
+                placeholder="Select Student"
+                isDisabled={submitting}
+                isClearable
+              />
+            </Form.Group>
 
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">
-                      Route <span className="text-danger">*</span>
-                    </label>
-                    <select
-                      className="form-select"
-                      name="route"
-                      value={formData.route}
-                      onChange={handleFormChange}
-                      required
-                    >
-                      <option value="">Select Route</option>
-                      {assignableRoutes.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.transport_route} (₹{Number(r.fare || 0).toFixed(2)})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+            <Form.Group className="mb-3" controlId="allocRoute">
+              <Form.Label className="fw-semibold">
+                Route <span className="text-danger">*</span>
+              </Form.Label>
+              <AppSelect
+                id="allocRoute"
+                options={assignableRouteOptions}
+                value={
+                  assignableRouteOptions.find((o) => String(o.value) === String(formData.route)) ||
+                  null
+                }
+                onChange={(opt) =>
+                  setFormData((prev) => ({ ...prev, route: opt ? opt.value : '' }))
+                }
+                placeholder="Select Route"
+                isDisabled={submitting}
+                isClearable
+              />
+            </Form.Group>
 
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">Vehicle</label>
-                    <select
-                      className="form-select"
-                      name="vehicle_number"
-                      value={formData.vehicle_number}
-                      onChange={handleFormChange}
-                    >
-                      <option value="">Select Vehicle</option>
-                      {assignableVehicles.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.name} ({v.number_plate || 'No plate'})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+            <Form.Group className="mb-3" controlId="allocVehicle">
+              <Form.Label className="fw-semibold">Vehicle</Form.Label>
+              <AppSelect
+                id="allocVehicle"
+                options={assignableVehicleOptions}
+                value={
+                  assignableVehicleOptions.find(
+                    (o) => String(o.value) === String(formData.vehicle_number)
+                  ) || null
+                }
+                onChange={(opt) =>
+                  setFormData((prev) => ({ ...prev, vehicle_number: opt ? opt.value : '' }))
+                }
+                placeholder="Select Vehicle"
+                isDisabled={submitting}
+                isClearable
+              />
+            </Form.Group>
 
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">Pickup Point</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      name="pickup_point"
-                      placeholder="e.g. Sector 5 Gate"
-                      value={formData.pickup_point}
-                      onChange={handleFormChange}
-                    />
-                  </div>
+            <Form.Group className="mb-3" controlId="allocPickup">
+              <Form.Label className="fw-semibold">Pickup Point</Form.Label>
+              <Form.Control
+                type="text"
+                name="pickup_point"
+                placeholder="e.g. Sector 5 Gate"
+                value={formData.pickup_point}
+                onChange={handleFormChange}
+                disabled={submitting}
+              />
+            </Form.Group>
 
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">Drop Point</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      name="drop_point"
-                      placeholder="e.g. Main School Gate"
-                      value={formData.drop_point}
-                      onChange={handleFormChange}
-                    />
-                  </div>
-                </div>
+            <Form.Group className="mb-3" controlId="allocDrop">
+              <Form.Label className="fw-semibold">Drop Point</Form.Label>
+              <Form.Control
+                type="text"
+                name="drop_point"
+                placeholder="e.g. Main School Gate"
+                value={formData.drop_point}
+                onChange={handleFormChange}
+                disabled={submitting}
+              />
+            </Form.Group>
+          </Modal.Body>
 
-                <div className="modal-footer">
-                  <button
-                    type="button"
-                    className="btn btn-light"
-                    onClick={handleModalClose}
-                    disabled={submitting}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn btn-primary" disabled={submitting}>
-                    {submitting ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        Saving...
-                      </>
-                    ) : isEditing ? (
-                      'Update Allocation'
-                    ) : (
-                      'Assign Vehicle'
-                    )}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+          <Modal.Footer>
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={handleModalClose}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={submitting}>
+              {submitting && <Spinner animation="border" size="sm" className="me-2" />}
+              {submitting
+                ? 'Saving...'
+                : isEditing
+                ? 'Update Allocation'
+                : 'Assign Vehicle'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
 
       {/* Delete Confirmation Modal */}
-      {deleteModal.show && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0">
-              <div className="modal-header border-0 pb-0">
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setDeleteModal({ show: false, id: null, processing: false })}
-                  aria-label="Close"
-                  disabled={deleteModal.processing}
-                ></button>
-              </div>
-              <div className="modal-body text-center pt-0 pb-4">
-                <div className="text-danger mb-3">
-                  <i className="ti ti-trash-x fs-48"></i>
-                </div>
-                <h4 className="mb-2">Delete Transport Allocation</h4>
-                <p className="text-muted mb-4">
-                  Are you sure you want to remove this transport assignment? This action cannot be undone.
-                </p>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light px-4"
-                    onClick={() => setDeleteModal({ show: false, id: null, processing: false })}
-                    disabled={deleteModal.processing}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger px-4"
-                    onClick={handleDelete}
-                    disabled={deleteModal.processing}
-                  >
-                    {deleteModal.processing ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        Deleting...
-                      </>
-                    ) : (
-                      'Delete'
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        show={deleteModal.show}
+        onHide={() =>
+          !deleteModal.processing && setDeleteModal({ show: false, id: null, processing: false })
+        }
+        centered
+      >
+        <Modal.Header closeButton={!deleteModal.processing}>
+          <Modal.Title as="h5" className="fw-bold">
+            Delete Transport Allocation
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          Are you sure you want to remove this transport assignment? This action cannot be undone.
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="outline-secondary"
+            onClick={() => setDeleteModal({ show: false, id: null, processing: false })}
+            disabled={deleteModal.processing}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            onClick={handleDelete}
+            disabled={deleteModal.processing}
+          >
+            {deleteModal.processing && <Spinner animation="border" size="sm" className="me-2" />}
+            {deleteModal.processing ? 'Deleting...' : 'Delete'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

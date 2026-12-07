@@ -198,25 +198,25 @@ const StudentLibrary = () => {
       {/* Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="page-title mb-1 fw-bold">School Library</h3>
-          <p className="text-muted fs-14 mb-0">
+          <h3 className="mb-1 fw-bold">School Library</h3>
+          <p className="text-muted mb-0">
             View your library card, currently borrowed books, and reading history.
           </p>
         </div>
         <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
           {data.member ? (
-            <Badge bg="primary" className="fs-13 px-3 py-2">
+            <Badge bg="primary" className="px-3 py-2">
               Card: {data.member.library_card_no}
             </Badge>
           ) : (
             !loading && (
-              <Badge bg="light" text="dark" className="fs-13 px-3 py-2">
+              <Badge bg="light" text="dark" className="px-3 py-2">
                 No Library Card Issued Yet
               </Badge>
             )
           )}
           {data.counts.overdue > 0 && (
-            <Badge bg="danger" className="fs-13 px-3 py-2">
+            <Badge bg="danger" className="px-3 py-2">
               {data.counts.overdue} Overdue
             </Badge>
           )}
@@ -239,7 +239,7 @@ const StudentLibrary = () => {
       {/* Single Clean Library Card with Server Pagination */}
       <Card className="border-0 shadow-sm">
         {data.member && (
-          <div className="bg-light border-bottom px-3 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2 fs-14">
+          <div className="bg-light border-bottom px-3 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
             <span className="text-dark fw-semibold">
               Borrowed: {data.counts.active}
               {data.member.max_books_allowed
@@ -255,7 +255,7 @@ const StudentLibrary = () => {
         )}
 
         <Card.Header className="bg-white border-bottom pt-3 pb-0">
-          <ul className="nav nav-tabs nav-tabs-bottom border-bottom-0 mb-0">
+          <ul className="nav nav-tabs border-bottom-0 mb-0">
             <li className="nav-item">
               <button
                 type="button"
@@ -292,7 +292,7 @@ const StudentLibrary = () => {
             <div className="table-responsive">
               <Table hover className="align-middle mb-0">
                 <thead className="table-light">
-                  <tr className="fs-13 text-muted text-uppercase">
+                  <tr className="small text-muted text-uppercase">
                     <th>Book Title &amp; Accession</th>
                     <th>Library / Loan No.</th>
                     <th>Issued On</th>
@@ -303,14 +303,14 @@ const StudentLibrary = () => {
                 <tbody>
                   {loading ? (
                     <tr>
-                      <td colSpan={5} className="text-center py-5 text-muted fs-14">
+                      <td colSpan={5} className="text-center py-5 text-muted">
                         <Spinner animation="border" size="sm" className="me-2 text-primary" />
                         Loading borrowed books...
                       </td>
                     </tr>
                   ) : data.activeCirculations.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="text-center py-5 text-muted fs-14">
+                      <td colSpan={5} className="text-center py-5 text-muted">
                         No books are currently borrowed.
                       </td>
                     </tr>
@@ -324,27 +324,27 @@ const StudentLibrary = () => {
                       return (
                         <tr key={c.id}>
                           <td className={cellClass}>
-                            <span className="fw-semibold text-dark fs-14 d-block">
+                            <span className="fw-semibold text-dark d-block">
                               {c.book_title || '-'}
                             </span>
-                            <span className="text-primary fs-12">{c.accession_no || '-'}</span>
-                            {c.isbn && <span className="text-muted fs-12 ms-2">ISBN: {c.isbn}</span>}
+                            <span className="text-primary small">{c.accession_no || '-'}</span>
+                            {c.isbn && <span className="text-muted small ms-2">ISBN: {c.isbn}</span>}
                           </td>
-                          <td className={`fs-14 ${cellClass}`}>
+                          <td className={cellClass}>
                             <span className="d-block text-dark">
                               {c.library_name || 'School Library'}
                             </span>
-                            <span className="text-muted fs-12">{c.loan_no || '-'}</span>
+                            <span className="text-muted small">{c.loan_no || '-'}</span>
                           </td>
-                          <td className={`fs-14 ${cellClass}`}>
+                          <td className={cellClass}>
                             {formatDate(c.issue_date || c.issued_at)}
                           </td>
-                          <td className={`fs-14 ${cellClass}`}>
+                          <td className={cellClass}>
                             <span className="d-block fw-medium text-dark">
                               {formatDate(c.due_date)}
                             </span>
                             {dueHelper && (
-                              <span className={`fs-12 ${dueHelper.className}`}>
+                              <span className={`small ${dueHelper.className}`}>
                                 {dueHelper.text}
                               </span>
                             )}
@@ -353,7 +353,7 @@ const StudentLibrary = () => {
                             <Badge
                               bg={statusMeta.bg}
                               text={statusMeta.text}
-                              className="fs-12 px-3 py-2"
+                              className="px-3 py-2"
                             >
                               {statusMeta.label}
                             </Badge>
@@ -371,7 +371,7 @@ const StudentLibrary = () => {
             <div className="table-responsive">
               <Table hover className="align-middle mb-0">
                 <thead className="table-light">
-                  <tr className="fs-13 text-muted text-uppercase">
+                  <tr className="small text-muted text-uppercase">
                     <th>Book Title &amp; Accession</th>
                     <th>Issued On</th>
                     <th>Returned On</th>
@@ -383,14 +383,14 @@ const StudentLibrary = () => {
                 <tbody>
                   {loading ? (
                     <tr>
-                      <td colSpan={6} className="text-center py-5 text-muted fs-14">
+                      <td colSpan={6} className="text-center py-5 text-muted">
                         <Spinner animation="border" size="sm" className="me-2 text-primary" />
                         Loading reading history...
                       </td>
                     </tr>
                   ) : data.historyCirculations.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="text-center py-5 text-muted fs-14">
+                      <td colSpan={6} className="text-center py-5 text-muted">
                         No past borrowed book history yet.
                       </td>
                     </tr>
@@ -403,23 +403,23 @@ const StudentLibrary = () => {
                       return (
                         <tr key={c.id}>
                           <td className={cellClass}>
-                            <span className="fw-semibold text-dark fs-14 d-block">
+                            <span className="fw-semibold text-dark d-block">
                               {c.book_title || '-'}
                             </span>
-                            <span className="text-primary fs-12">{c.accession_no || '-'}</span>
-                            {c.loan_no && <span className="text-muted fs-12 ms-2">{c.loan_no}</span>}
+                            <span className="text-primary small">{c.accession_no || '-'}</span>
+                            {c.loan_no && <span className="text-muted small ms-2">{c.loan_no}</span>}
                           </td>
-                          <td className={`fs-14 ${cellClass}`}>
+                          <td className={cellClass}>
                             {formatDate(c.issue_date || c.issued_at)}
                           </td>
-                          <td className={`fs-14 ${cellClass}`}>
+                          <td className={cellClass}>
                             {formatDate(c.return_date || c.returned_at)}
                           </td>
                           <td className={cellClass}>
                             <Badge
                               bg={condMeta.bg}
                               text={condMeta.text}
-                              className="fs-12 px-2 py-1"
+                              className="px-2 py-1"
                             >
                               {condMeta.label}
                             </Badge>
@@ -428,12 +428,12 @@ const StudentLibrary = () => {
                             <Badge
                               bg={statusMeta.bg}
                               text={statusMeta.text}
-                              className="fs-12 px-2 py-1"
+                              className="px-2 py-1"
                             >
                               {statusMeta.label}
                             </Badge>
                           </td>
-                          <td className={`fs-14 text-muted ${cellClass}`} style={{ maxWidth: 260 }}>
+                          <td className={`text-muted ${cellClass}`} style={{ maxWidth: 260 }}>
                             {c.remarks || '-'}
                           </td>
                         </tr>

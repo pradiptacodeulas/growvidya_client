@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { toast } from 'react-toastify';
+import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   getGeneralSettingsApi,
   updateGeneralSettingsApi,
@@ -21,6 +23,8 @@ const DAYS_OF_WEEK = [
   { id: 6, name: 'Saturday' },
   { id: 7, name: 'Sunday' },
 ];
+
+const WEEKEND_OPTIONS = DAYS_OF_WEEK.map((d) => ({ value: d.id, label: d.name }));
 
 const GeneralSetting = () => {
   const navigate = useNavigate();
@@ -62,26 +66,43 @@ const GeneralSetting = () => {
 
   // Weekends State (array of day numbers, e.g. [6, 7])
   const [selectedWeekends, setSelectedWeekends] = useState([6, 7]);
-  const [weekendDropdownOpen, setWeekendDropdownOpen] = useState(false);
-  const weekendDropdownRef = useRef(null);
 
   // Dynamic Options
   const [countries, setCountries] = useState([]);
   const [states, setStates] = useState([]);
   const [cities, setCities] = useState([]);
 
-  // Close weekends dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (weekendDropdownRef.current && !weekendDropdownRef.current.contains(event.target)) {
-        setWeekendDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
+  const countryOptions = useMemo(
+    () =>
+      (countries || []).map((c) => ({
+        value: String(c.id),
+        label: c.name || c.country || c.country_name || '',
+      })),
+    [countries]
+  );
+
+  const stateOptions = useMemo(
+    () =>
+      (states || []).map((s) => ({
+        value: String(s.id),
+        label: s.name || '',
+      })),
+    [states]
+  );
+
+  const cityOptions = useMemo(
+    () =>
+      (cities || []).map((ct) => ({
+        value: String(ct.id),
+        label: ct.name || '',
+      })),
+    [cities]
+  );
+
+  const selectedWeekendOptions = useMemo(
+    () => WEEKEND_OPTIONS.filter((opt) => selectedWeekends.map(Number).includes(opt.value)),
+    [selectedWeekends]
+  );
 
   // Fetch initial general settings
   useEffect(() => {
@@ -220,25 +241,6 @@ const GeneralSetting = () => {
     setFormData((prev) => ({ ...prev, qr_code: '' }));
   };
 
-  // Weekend toggle helper
-  const toggleWeekend = (dayId) => {
-    const id = Number(dayId);
-    setSelectedWeekends((prev) => {
-      const current = (prev || []).map(Number);
-      return current.includes(id)
-        ? current.filter((d) => d !== id)
-        : [...current, id].sort((a, b) => a - b);
-    });
-  };
-
-  const handleSelectAllWeekends = () => {
-    setSelectedWeekends(DAYS_OF_WEEK.map((d) => d.id));
-  };
-
-  const handleClearAllWeekends = () => {
-    setSelectedWeekends([]);
-  };
-
   // Handle Form Submission
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -346,12 +348,12 @@ const GeneralSetting = () => {
   };
 
   return (
-    <div className="content content-two">
+    <div className="content">
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
         <div className="my-auto mb-2">
-          <h3 className="mb-1 text-dark fw-bold">General Settings</h3>
-          <nav>
+          <h3 className="mb-1 fw-bold">General Settings</h3>
+          <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0">
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
@@ -368,31 +370,33 @@ const GeneralSetting = () => {
       </div>
       {/* /Page Header */}
 
-      <div className="row">
-        <div className="col-md-12">
+      <Row>
+        <Col md={12}>
           {loading ? (
-            <div className="card shadow-sm border-0 py-5 text-center">
-              <div className="spinner-border text-primary mx-auto mb-2" role="status"></div>
+            <Card className="shadow-sm border-0 py-5 text-center">
+              <Spinner animation="border" variant="primary" className="mx-auto mb-2" />
               <p className="text-muted mb-0">Loading school configuration...</p>
-            </div>
+            </Card>
           ) : (
-            <form onSubmit={handleSubmit}>
+            <Form onSubmit={handleSubmit}>
               {/* School Configuration Card */}
-              <div className="card shadow-sm border-0">
-                <div className="card-header bg-light">
+              <Card className="shadow-sm border-0">
+                <Card.Header className="bg-light">
                   <div className="d-flex align-items-center">
-                    <h4 className="text-dark mb-0 fw-bold fs-16">School Configuration</h4>
+                    <Card.Title as="h5" className="text-dark mb-0 fw-bold">
+                      School Configuration
+                    </Card.Title>
                   </div>
-                </div>
+                </Card.Header>
 
-                <div className="card-body pb-1">
-                  <div className="row">
+                <Card.Body className="pb-1">
+                  <Row>
                     {/* School Logo Upload Field */}
-                    <div className="col-12 mb-4">
-                      <div className="p-3 border rounded bg-white shadow-none">
-                        <label className="form-label text-dark fw-bold fs-14 mb-2 d-block">
+                    <Col xs={12} className="mb-4">
+                      <div className="p-3 border rounded bg-white">
+                        <Form.Label className="text-dark fw-bold mb-2 d-block">
                           School Logo
-                        </label>
+                        </Form.Label>
                         <div className="d-flex align-items-center flex-wrap gap-4">
                           {/* Logo Preview Box */}
                           <div
@@ -418,8 +422,8 @@ const GeneralSetting = () => {
                               />
                             ) : (
                               <div className="text-center text-muted">
-                                <i className="ti ti-photo fs-28 d-block mb-1 opacity-50"></i>
-                                <span className="fs-11">No Logo</span>
+                                <i className="ti ti-photo fs-2 d-block mb-1 opacity-50"></i>
+                                <span className="small">No Logo</span>
                               </div>
                             )}
                           </div>
@@ -429,9 +433,10 @@ const GeneralSetting = () => {
                             <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
                               <label
                                 htmlFor="school_logo_input"
-                                className="btn btn-primary btn-sm d-inline-flex align-items-center cursor-pointer mb-0"
+                                className="btn btn-primary btn-sm d-inline-flex align-items-center mb-0"
+                                style={{ cursor: 'pointer' }}
                               >
-                                <i className="ti ti-upload me-1 fs-15"></i>
+                                <i className="ti ti-upload me-1"></i>
                                 {logoPreview || formData.school_logo ? 'Change School Logo' : 'Upload School Logo'}
                               </label>
                               <input
@@ -442,39 +447,40 @@ const GeneralSetting = () => {
                                 onChange={handleLogoFileChange}
                               />
                               {(logoPreview || formData.school_logo) && (
-                                <button
+                                <Button
                                   type="button"
-                                  className="btn btn-outline-danger btn-sm d-inline-flex align-items-center"
+                                  variant="outline-danger"
+                                  size="sm"
+                                  className="d-inline-flex align-items-center"
                                   onClick={handleRemoveLogo}
                                 >
-                                  <i className="ti ti-trash me-1 fs-15"></i>
+                                  <i className="ti ti-trash me-1"></i>
                                   Remove
-                                </button>
+                                </Button>
                               )}
                             </div>
-                            <small className="text-muted d-block fs-12">
+                            <small className="text-muted d-block">
                               Upload the official school branding logo. Recommended format: PNG or SVG with transparent background (200x200 px). Max file size: 5MB.
                             </small>
-                            <small className="text-primary d-block fs-11 mt-1">
+                            <small className="text-primary d-block mt-1">
                               <i className="ti ti-info-circle me-1"></i>
                               This logo is automatically applied across the sidebar, student ID cards, admit cards, fee receipts, and official certificates.
                             </small>
                           </div>
                         </div>
                       </div>
-                    </div>
+                    </Col>
 
                     {/* School Title */}
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={3}>
+                      <Form.Group className="mb-3" controlId="school_title">
+                        <Form.Label className="text-dark fw-medium small">
                           School Title <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control form-control-sm"
+                          size="sm"
                           name="school_title"
-                          id="school_title"
                           placeholder="Enter School Title"
                           value={formData.school_title}
                           onChange={(e) =>
@@ -482,20 +488,19 @@ const GeneralSetting = () => {
                           }
                           required
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
                     {/* Phone No. */}
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={3}>
+                      <Form.Group className="mb-3" controlId="phone">
+                        <Form.Label className="text-dark fw-medium small">
                           Phone No. <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control form-control-sm"
+                          size="sm"
                           name="phone"
-                          id="phone"
                           placeholder="9876543210"
                           value={formData.phone}
                           onChange={(e) =>
@@ -503,32 +508,37 @@ const GeneralSetting = () => {
                           }
                           required
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
                     {/* System Email */}
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={3}>
+                      <Form.Group className="mb-3">
+                        <Form.Label className="text-dark fw-medium small">
                           System Email <span className="text-danger">*</span>
-                        </label>
-                        <span className="form-control form-control-sm bg-light text-muted d-block">
-                          {formData.email || '-'}
-                        </span>
-                      </div>
-                    </div>
+                        </Form.Label>
+                        <Form.Control
+                          type="text"
+                          size="sm"
+                          className="bg-light text-muted"
+                          value={formData.email || '-'}
+                          readOnly
+                          disabled
+                        />
+                      </Form.Group>
+                    </Col>
 
                     {/* Address */}
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={3}>
+                      <Form.Group className="mb-3" controlId="address">
+                        <Form.Label className="text-dark fw-medium small">
                           Address <span className="text-danger">*</span>
-                        </label>
-                        <textarea
-                          className="form-control form-control-sm"
+                        </Form.Label>
+                        <Form.Control
+                          as="textarea"
+                          size="sm"
                           name="address"
-                          id="address"
-                          rows="2"
+                          rows={2}
                           placeholder="Enter Address"
                           value={formData.address}
                           onChange={(e) =>
@@ -536,94 +546,83 @@ const GeneralSetting = () => {
                           }
                           required
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
                     {/* Country */}
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={3}>
+                      <Form.Group className="mb-3" controlId="country">
+                        <Form.Label className="text-dark fw-medium small">
                           Country <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className="form-select form-select-sm"
-                          name="country"
-                          id="country"
-                          value={formData.country}
-                          onChange={(e) => handleCountryChange(e.target.value)}
-                          required
-                        >
-                          <option value="">Select Country</option>
-                          {countries.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name || c.country || c.country_name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
+                        </Form.Label>
+                        <AppSelect
+                          inputId="country"
+                          size="sm"
+                          options={countryOptions}
+                          value={
+                            countryOptions.find((o) => String(o.value) === String(formData.country)) ||
+                            null
+                          }
+                          placeholder="Select Country"
+                          onChange={(opt) => handleCountryChange(opt ? String(opt.value) : '')}
+                        />
+                      </Form.Group>
+                    </Col>
 
                     {/* State */}
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={3}>
+                      <Form.Group className="mb-3" controlId="state">
+                        <Form.Label className="text-dark fw-medium small">
                           State <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className="form-select form-select-sm"
-                          name="state"
-                          id="state"
-                          value={formData.state}
-                          onChange={(e) => handleStateChange(e.target.value)}
-                          required
-                        >
-                          <option value="">Select State</option>
-                          {states.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
+                        </Form.Label>
+                        <AppSelect
+                          inputId="state"
+                          size="sm"
+                          options={stateOptions}
+                          value={
+                            stateOptions.find((o) => String(o.value) === String(formData.state)) ||
+                            null
+                          }
+                          placeholder="Select State"
+                          isDisabled={!formData.country}
+                          onChange={(opt) => handleStateChange(opt ? String(opt.value) : '')}
+                        />
+                      </Form.Group>
+                    </Col>
 
                     {/* City */}
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={3}>
+                      <Form.Group className="mb-3" controlId="city">
+                        <Form.Label className="text-dark fw-medium small">
                           City <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className="form-select form-select-sm"
-                          name="city"
-                          id="city"
-                          value={formData.city}
-                          onChange={(e) =>
-                            setFormData({ ...formData, city: e.target.value })
+                        </Form.Label>
+                        <AppSelect
+                          inputId="city"
+                          size="sm"
+                          options={cityOptions}
+                          value={
+                            cityOptions.find((o) => String(o.value) === String(formData.city)) ||
+                            null
                           }
-                          required
-                        >
-                          <option value="">Select City</option>
-                          {cities.map((ct) => (
-                            <option key={ct.id} value={ct.id}>
-                              {ct.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
+                          placeholder="Select City"
+                          isDisabled={!formData.state}
+                          onChange={(opt) =>
+                            setFormData({ ...formData, city: opt ? String(opt.value) : '' })
+                          }
+                        />
+                      </Form.Group>
+                    </Col>
 
                     {/* Postal Code */}
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={3}>
+                      <Form.Group className="mb-3" controlId="postal_code">
+                        <Form.Label className="text-dark fw-medium small">
                           Postal Code <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control form-control-sm"
+                          size="sm"
                           name="postal_code"
-                          id="postal_code"
                           placeholder="Enter Postal Code"
                           value={formData.postal_code}
                           onChange={(e) =>
@@ -631,165 +630,42 @@ const GeneralSetting = () => {
                           }
                           required
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
-                    {/* Weekends Multiple Select Dropdown */}
-                    <div className="col-md-3">
-                      <div className="mb-3 position-relative" ref={weekendDropdownRef}>
-                        <label className="form-label text-dark fw-medium fs-13">
+                    {/* Weekends Multiple Select */}
+                    <Col md={3}>
+                      <Form.Group className="mb-3" controlId="weekends_select">
+                        <Form.Label className="text-dark fw-medium small">
                           Weekends <span className="text-danger">*</span>
-                        </label>
-                        <div
-                          className={`form-control form-control-sm d-flex align-items-center justify-content-between p-1 bg-white cursor-pointer ${
-                            selectedWeekends.length === 0 ? 'border-secondary-subtle' : ''
-                          }`}
-                          style={{ minHeight: '34px', cursor: 'pointer' }}
-                          onClick={() => setWeekendDropdownOpen((prev) => !prev)}
-                        >
-                          <div className="d-flex align-items-center flex-wrap gap-1 flex-grow-1 overflow-hidden">
-                            {selectedWeekends.length === 0 ? (
-                              <span className="text-muted fs-12 px-1">Select Weekend Days</span>
-                            ) : (
-                              selectedWeekends.map((dayId) => {
-                                const dayObj = DAYS_OF_WEEK.find((d) => d.id === Number(dayId));
-                                return (
-                                  <span
-                                    key={dayId}
-                                    className="badge bg-primary text-white d-inline-flex align-items-center py-1 px-1.5 fs-11 rounded-1"
-                                  >
-                                    {dayObj?.name || dayId}
-                                    <button
-                                      type="button"
-                                      className="btn-close btn-close-white ms-1"
-                                      style={{ fontSize: '7px' }}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        toggleWeekend(dayId);
-                                      }}
-                                      aria-label="Remove"
-                                    />
-                                  </span>
-                                );
-                              })
-                            )}
-                          </div>
-                          <div className="d-flex align-items-center gap-1 ps-1 pe-1 flex-shrink-0 text-muted">
-                            {selectedWeekends.length > 0 && (
-                              <button
-                                type="button"
-                                className="btn btn-link p-0 text-muted hover-text-danger text-decoration-none"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleClearAllWeekends();
-                                }}
-                                title="Clear all"
-                              >
-                                <i className="ti ti-x fs-12"></i>
-                              </button>
-                            )}
-                            <i
-                              className="ti ti-chevron-down fs-13"
-                              style={{
-                                transform: weekendDropdownOpen ? 'rotate(180deg)' : 'none',
-                                transition: 'transform 0.15s ease',
-                              }}
-                            ></i>
-                          </div>
-                        </div>
-
-                        {/* Dropdown menu */}
-                        {weekendDropdownOpen && (
-                          <div
-                            className="position-absolute start-0 end-0 bg-white border rounded shadow-lg p-2 mt-1"
-                            style={{ zIndex: 1060, minWidth: '220px' }}
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {/* Header with Quick Actions */}
-                            <div className="d-flex align-items-center justify-content-between pb-1.5 mb-1.5 border-bottom px-1">
-                              <span className="fs-11 text-muted fw-semibold">
-                                {selectedWeekends.length} of {DAYS_OF_WEEK.length} selected
-                              </span>
-                              <div className="d-flex gap-2">
-                                <button
-                                  type="button"
-                                  className="btn btn-link btn-sm p-0 text-decoration-none text-primary fs-11 fw-semibold"
-                                  onClick={handleSelectAllWeekends}
-                                >
-                                  Select All
-                                </button>
-                                <span className="text-muted fs-11">|</span>
-                                <button
-                                  type="button"
-                                  className="btn btn-link btn-sm p-0 text-decoration-none text-danger fs-11 fw-semibold"
-                                  onClick={handleClearAllWeekends}
-                                >
-                                  Clear
-                                </button>
-                              </div>
-                            </div>
-
-                            {/* Days List with Checkboxes */}
-                            <div className="d-flex flex-column gap-1">
-                              {DAYS_OF_WEEK.map((day) => {
-                                const isSelected = selectedWeekends.map(Number).includes(day.id);
-                                return (
-                                  <label
-                                    key={day.id}
-                                    className={`d-flex align-items-center justify-content-between p-1.5 px-2 rounded cursor-pointer mb-0 user-select-none ${
-                                      isSelected ? 'bg-primary-subtle text-primary fw-semibold' : 'text-dark'
-                                    }`}
-                                    style={{
-                                      cursor: 'pointer',
-                                      backgroundColor: isSelected ? '#eef2ff' : 'transparent',
-                                    }}
-                                    onClick={(e) => {
-                                      e.preventDefault();
-                                      toggleWeekend(day.id);
-                                    }}
-                                  >
-                                    <div className="d-flex align-items-center gap-2">
-                                      <input
-                                        type="checkbox"
-                                        className="form-check-input mt-0 cursor-pointer"
-                                        checked={isSelected}
-                                        onChange={() => {}}
-                                        style={{ width: '15px', height: '15px' }}
-                                      />
-                                      <span className="fs-13">{day.name}</span>
-                                    </div>
-                                    {isSelected && <i className="ti ti-check text-primary fs-14 fw-bold"></i>}
-                                  </label>
-                                );
-                              })}
-                            </div>
-
-                            {/* Dropdown Footer */}
-                            <div className="pt-2 mt-2 border-top text-end px-1">
-                              <button
-                                type="button"
-                                className="btn btn-primary btn-sm py-0.5 px-2 fs-11"
-                                onClick={() => setWeekendDropdownOpen(false)}
-                              >
-                                Done
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
+                        </Form.Label>
+                        <AppSelect
+                          inputId="weekends_select"
+                          size="sm"
+                          isMulti
+                          options={WEEKEND_OPTIONS}
+                          value={selectedWeekendOptions}
+                          placeholder="Select Weekend Days"
+                          onChange={(opts) => {
+                            const next = (opts || [])
+                              .map((o) => Number(o.value))
+                              .sort((a, b) => a - b);
+                            setSelectedWeekends(next);
+                          }}
+                        />
+                      </Form.Group>
+                    </Col>
 
                     {/* Establish Year */}
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={3}>
+                      <Form.Group className="mb-3" controlId="established_year">
+                        <Form.Label className="text-dark fw-medium small">
                           Establish Year <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control form-control-sm"
+                          size="sm"
                           name="established_year"
-                          id="established_year"
                           placeholder="Enter Establish Year"
                           value={formData.established_year}
                           onChange={(e) =>
@@ -797,20 +673,19 @@ const GeneralSetting = () => {
                           }
                           required
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
                     {/* Website */}
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={3}>
+                      <Form.Group className="mb-3" controlId="website">
+                        <Form.Label className="text-dark fw-medium small">
                           Website <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control form-control-sm"
+                          size="sm"
                           name="website"
-                          id="website"
                           placeholder="Enter Website"
                           value={formData.website}
                           onChange={(e) =>
@@ -818,20 +693,19 @@ const GeneralSetting = () => {
                           }
                           required
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
                     {/* Affiliation Board */}
-                    <div className="col-md-3">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={3}>
+                      <Form.Group className="mb-3" controlId="affiliation_board">
+                        <Form.Label className="text-dark fw-medium small">
                           Affiliation Board <span className="text-danger">*</span>
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control form-control-sm"
+                          size="sm"
                           name="affiliation_board"
-                          id="affiliation_board"
                           placeholder="Enter Affiliation Board"
                           value={formData.affiliation_board}
                           onChange={(e) =>
@@ -839,32 +713,35 @@ const GeneralSetting = () => {
                           }
                           required
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
                     {/* Bank Details Section */}
-                    <div className="col-12 mt-3 mb-2">
-                      <div className="d-flex align-items-center justify-content-between p-2.5 px-3 bg-light rounded border">
+                    <Col xs={12} className="mt-3 mb-2">
+                      <div className="d-flex align-items-center justify-content-between p-3 bg-light rounded border">
                         <div className="d-flex align-items-center gap-2">
-                          <span className="avatar avatar-sm bg-primary text-white rounded d-flex align-items-center justify-content-center">
-                            <i className="ti ti-building-bank fs-18"></i>
+                          <span
+                            className="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded flex-shrink-0"
+                            style={{ width: '32px', height: '32px' }}
+                          >
+                            <i className="ti ti-building-bank fs-5"></i>
                           </span>
                           <div>
-                            <h5 className="mb-0 text-dark fw-bold fs-14">Bank Account & Payment Details</h5>
-                            <span className="text-muted fs-11">
+                            <h6 className="mb-0 text-dark fw-bold">Bank Account &amp; Payment Details</h6>
+                            <span className="text-muted small">
                               Manage school bank account, payment QR code, and UPI details for fee collection and invoices.
                             </span>
                           </div>
                         </div>
                       </div>
-                    </div>
+                    </Col>
 
                     {/* Payment QR Code Upload Field */}
-                    <div className="col-12 mb-3">
-                      <div className="p-3 border rounded bg-white shadow-none">
-                        <label className="form-label text-dark fw-bold fs-13 mb-2 d-block">
+                    <Col xs={12} className="mb-3">
+                      <div className="p-3 border rounded bg-white">
+                        <Form.Label className="text-dark fw-bold small mb-2 d-block">
                           Payment QR Code
-                        </label>
+                        </Form.Label>
                         <div className="d-flex align-items-center flex-wrap gap-4">
                           {/* QR Code Preview Box */}
                           <div
@@ -890,8 +767,8 @@ const GeneralSetting = () => {
                               />
                             ) : (
                               <div className="text-center text-muted">
-                                <i className="ti ti-qrcode fs-28 d-block mb-1 opacity-50"></i>
-                                <span className="fs-11">No QR Code</span>
+                                <i className="ti ti-qrcode fs-2 d-block mb-1 opacity-50"></i>
+                                <span className="small">No QR Code</span>
                               </div>
                             )}
                           </div>
@@ -901,9 +778,10 @@ const GeneralSetting = () => {
                             <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
                               <label
                                 htmlFor="school_qr_input"
-                                className="btn btn-primary btn-sm d-inline-flex align-items-center cursor-pointer mb-0"
+                                className="btn btn-primary btn-sm d-inline-flex align-items-center mb-0"
+                                style={{ cursor: 'pointer' }}
                               >
-                                <i className="ti ti-upload me-1 fs-15"></i>
+                                <i className="ti ti-upload me-1"></i>
                                 {qrPreview || formData.qr_code ? 'Change QR Code' : 'Upload QR Code'}
                               </label>
                               <input
@@ -914,181 +792,183 @@ const GeneralSetting = () => {
                                 onChange={handleQrFileChange}
                               />
                               {(qrPreview || formData.qr_code) && (
-                                <button
+                                <Button
                                   type="button"
-                                  className="btn btn-outline-danger btn-sm d-inline-flex align-items-center"
+                                  variant="outline-danger"
+                                  size="sm"
+                                  className="d-inline-flex align-items-center"
                                   onClick={handleRemoveQr}
                                 >
-                                  <i className="ti ti-trash me-1 fs-15"></i>
+                                  <i className="ti ti-trash me-1"></i>
                                   Remove
-                                </button>
+                                </Button>
                               )}
                             </div>
-                            <small className="text-muted d-block fs-12">
+                            <small className="text-muted d-block">
                               Upload official payment QR Code (UPI, PhonePe, Google Pay, Paytm, or bank QR). Supported formats: PNG, JPG, WEBP, SVG. Max file size: 5MB.
                             </small>
-                            <small className="text-primary d-block fs-11 mt-1">
+                            <small className="text-primary d-block mt-1">
                               <i className="ti ti-info-circle me-1"></i>
                               This QR code can be printed on student fee receipts, invoices, and shown on the parent portal for quick payments.
                             </small>
                           </div>
                         </div>
                       </div>
-                    </div>
+                    </Col>
 
                     {/* Bank Name */}
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={4}>
+                      <Form.Group className="mb-3" controlId="bank_name">
+                        <Form.Label className="text-dark fw-medium small">
                           Bank Name
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control form-control-sm"
+                          size="sm"
                           name="bank_name"
-                          id="bank_name"
                           placeholder="e.g. State Bank of India"
                           value={formData.bank_name}
                           onChange={(e) =>
                             setFormData({ ...formData, bank_name: e.target.value })
                           }
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
                     {/* Account Holder Name */}
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={4}>
+                      <Form.Group className="mb-3" controlId="account_holder_name">
+                        <Form.Label className="text-dark fw-medium small">
                           Account Holder Name
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control form-control-sm"
+                          size="sm"
                           name="account_holder_name"
-                          id="account_holder_name"
                           placeholder="e.g. St. Xavier's International School"
                           value={formData.account_holder_name}
                           onChange={(e) =>
                             setFormData({ ...formData, account_holder_name: e.target.value })
                           }
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
                     {/* Account Number */}
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={4}>
+                      <Form.Group className="mb-3" controlId="account_number">
+                        <Form.Label className="text-dark fw-medium small">
                           Account Number
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control form-control-sm font-monospace"
+                          size="sm"
+                          className="font-monospace"
                           name="account_number"
-                          id="account_number"
                           placeholder="e.g. 50100123456789"
                           value={formData.account_number}
                           onChange={(e) =>
                             setFormData({ ...formData, account_number: e.target.value })
                           }
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
                     {/* IFSC Code */}
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={4}>
+                      <Form.Group className="mb-3" controlId="ifsc_code">
+                        <Form.Label className="text-dark fw-medium small">
                           IFSC Code
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control form-control-sm font-monospace text-uppercase"
+                          size="sm"
+                          className="font-monospace text-uppercase"
                           name="ifsc_code"
-                          id="ifsc_code"
                           placeholder="e.g. SBIN0001234"
                           value={formData.ifsc_code}
                           onChange={(e) =>
                             setFormData({ ...formData, ifsc_code: e.target.value.toUpperCase() })
                           }
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
                     {/* Branch Name */}
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={4}>
+                      <Form.Group className="mb-3" controlId="branch_name">
+                        <Form.Label className="text-dark fw-medium small">
                           Branch Name
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control form-control-sm"
+                          size="sm"
                           name="branch_name"
-                          id="branch_name"
                           placeholder="e.g. Main Campus Branch, MG Road"
                           value={formData.branch_name}
                           onChange={(e) =>
                             setFormData({ ...formData, branch_name: e.target.value })
                           }
                         />
-                      </div>
-                    </div>
+                      </Form.Group>
+                    </Col>
 
                     {/* UPI ID */}
-                    <div className="col-md-4">
-                      <div className="mb-3">
-                        <label className="form-label text-dark fw-medium fs-13">
+                    <Col md={4}>
+                      <Form.Group className="mb-3" controlId="upi_id">
+                        <Form.Label className="text-dark fw-medium small">
                           UPI ID / VPA
-                        </label>
-                        <input
+                        </Form.Label>
+                        <Form.Control
                           type="text"
-                          className="form-control form-control-sm"
+                          size="sm"
                           name="upi_id"
-                          id="upi_id"
                           placeholder="e.g. schoolname@upi"
                           value={formData.upi_id}
                           onChange={(e) =>
                             setFormData({ ...formData, upi_id: e.target.value })
                           }
                         />
-                      </div>
-                    </div>
-                  </div>
+                      </Form.Group>
+                    </Col>
+                  </Row>
 
                   {/* Submit & Cancel Footer */}
                   <div className="text-end mb-2 pt-2 border-top">
-                    <button
+                    <Button
                       type="button"
+                      variant="outline-secondary"
+                      size="sm"
                       onClick={() => navigate(-1)}
-                      className="btn btn-light me-3 btn-sm px-3"
+                      className="me-3 px-3"
                       disabled={saving}
                     >
                       Cancel
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="submit"
-                      className="btn btn-primary btn-sm px-4"
+                      variant="primary"
+                      size="sm"
+                      className="px-4"
                       disabled={saving}
                     >
                       {saving ? (
                         <>
-                          <span className="spinner-border spinner-border-sm me-2"></span>
+                          <Spinner animation="border" size="sm" className="me-2" />
                           Saving...
                         </>
                       ) : (
                         'Submit'
                       )}
-                    </button>
+                    </Button>
                   </div>
-                </div>
-              </div>
+                </Card.Body>
+              </Card>
               {/* /School Configuration Card */}
-            </form>
+            </Form>
           )}
-        </div>
-      </div>
+        </Col>
+      </Row>
     </div>
   );
 };

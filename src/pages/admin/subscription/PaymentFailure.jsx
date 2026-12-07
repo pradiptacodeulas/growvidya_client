@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Alert, Badge, Button, Card, Col, Row, Spinner } from 'react-bootstrap';
 import { getSubscriptionOrderDetails } from '../../../api/subscription.api';
 import { useSubscription } from '../../../context/SubscriptionContext';
 
@@ -91,9 +92,9 @@ const PaymentFailure = () => {
 
   return (
     <div className="content">
-      <div className="row justify-content-center">
-        <div className="col-12 col-lg-8 col-xl-7">
-          <div className="card border-0 shadow-sm rounded-4 overflow-hidden my-3">
+      <Row className="justify-content-center">
+        <Col xs={12} lg={8} xl={7}>
+          <Card className="border-0 shadow-sm rounded-4 overflow-hidden my-3">
             {/* Failure Header */}
             <div
               className="p-4 p-md-5 text-white text-center"
@@ -105,23 +106,23 @@ const PaymentFailure = () => {
                 className="rounded-circle bg-white d-inline-flex align-items-center justify-content-center mb-3 shadow-sm"
                 style={{ width: '68px', height: '68px', color: '#dc2626' }}
               >
-                <i className="ti ti-alert-triangle-filled fs-36"></i>
+                <i className="ti ti-alert-triangle-filled fs-1"></i>
               </div>
               <div className="mb-1">
-                <span className="badge bg-white text-danger fw-bold px-3 py-1 fs-11 rounded-pill text-uppercase">
+                <Badge pill bg="light" text="danger" className="fw-bold px-3 py-1 text-uppercase">
                   Transaction Unsuccessful
-                </span>
+                </Badge>
               </div>
               <h3 className="fw-bold text-white mb-2">Payment Could Not Be Completed</h3>
-              <p className="text-white-50 fs-14 mb-0 mx-auto" style={{ maxWidth: '520px' }}>
+              <p className="text-white-50 mb-0 mx-auto" style={{ maxWidth: '520px' }}>
                 {failureMessage}
               </p>
             </div>
 
-            <div className="card-body p-4 p-md-5 bg-white">
+            <Card.Body className="p-4 p-md-5 bg-white">
               {loading ? (
-                <div className="text-center py-3 text-muted fs-13">
-                  <div className="spinner-border spinner-border-sm text-danger me-2"></div>
+                <div className="text-center py-3 text-muted small">
+                  <Spinner animation="border" variant="danger" size="sm" className="me-2" />
                   Checking payment gateway order status...
                 </div>
               ) : (
@@ -129,18 +130,18 @@ const PaymentFailure = () => {
                   {/* Order Diagnostic Summary */}
                   {(order || orderNo) && (
                     <div className="p-3 rounded-3 bg-light border mb-4">
-                      <div className="text-muted fs-11 fw-bold text-uppercase mb-2">
+                      <div className="text-muted small fw-bold text-uppercase mb-2">
                         Attempted Order Summary
                       </div>
-                      <div className="row g-2 fs-13">
+                      <Row className="g-2 small">
                         {orderNo && (
-                          <div className="col-12 col-sm-6">
+                          <Col xs={12} sm={6}>
                             <span className="text-muted">Order Reference:</span>{' '}
                             <strong className="font-monospace text-dark">{orderNo}</strong>
-                          </div>
+                          </Col>
                         )}
                         {order?.plan_name && (
-                          <div className="col-12 col-sm-6">
+                          <Col xs={12} sm={6}>
                             <span className="text-muted">Package:</span>{' '}
                             <strong className="text-dark">
                               {order.plan_name}
@@ -148,38 +149,38 @@ const PaymentFailure = () => {
                                 ? ` (${order.cycle_meta?.label || order.billing_cycle})`
                                 : ''}
                             </strong>
-                          </div>
+                          </Col>
                         )}
                         {isAddonOnly && (
-                          <div className="col-12 col-sm-6">
+                          <Col xs={12} sm={6}>
                             <span className="text-muted">Order Type:</span>{' '}
                             <strong className="text-dark">Standalone Add-ons</strong>
-                          </div>
+                          </Col>
                         )}
                         {order?.grand_total !== undefined && (
-                          <div className="col-12 col-sm-6">
+                          <Col xs={12} sm={6}>
                             <span className="text-muted">Attempted Amount:</span>{' '}
                             <strong className="text-dark">
                               ₹{Number(order.grand_total).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                             </strong>
-                          </div>
+                          </Col>
                         )}
                         {order?.failure_code && (
-                          <div className="col-12 col-sm-6">
+                          <Col xs={12} sm={6}>
                             <span className="text-muted">Gateway Code:</span>{' '}
                             <span className="font-monospace text-danger fw-semibold">
                               {order.failure_code}
                             </span>
-                          </div>
+                          </Col>
                         )}
-                      </div>
+                      </Row>
                     </div>
                   )}
 
                   {/* Reassurance Notice */}
-                  <div className="alert alert-info border-0 bg-info-subtle text-dark rounded-3 p-3 mb-4 d-flex align-items-start gap-3">
-                    <i className="ti ti-shield-check fs-24 text-primary flex-shrink-0 mt-1"></i>
-                    <div className="fs-13">
+                  <Alert variant="info" className="border-0 bg-info-subtle text-dark rounded-3 p-3 mb-4 d-flex align-items-start gap-3">
+                    <i className="ti ti-shield-check fs-4 text-primary flex-shrink-0 mt-1"></i>
+                    <div className="small">
                       <strong className="d-block mb-1">Your School Data &amp; Active Subscription Are Safe</strong>
                       <span className="text-dark">
                         No changes were made to your existing school subscription or records. If any amount was
@@ -187,30 +188,32 @@ const PaymentFailure = () => {
                         by Razorpay &amp; your bank within <strong>5–7 business days</strong>.
                       </span>
                     </div>
-                  </div>
+                  </Alert>
 
                   {/* Primary Recovery Actions */}
                   <div className="d-grid gap-2 mb-3">
-                    <button
+                    <Button
                       type="button"
+                      variant="primary"
                       onClick={handleRetryOnline}
-                      className="btn btn-primary py-2 px-3 fw-bold fs-14 d-inline-flex align-items-center justify-content-center shadow-sm"
+                      className="py-2 px-3 fw-bold d-inline-flex align-items-center justify-content-center"
                     >
-                      <i className="ti ti-refresh me-2 fs-18"></i>
+                      <i className="ti ti-refresh me-2 fs-5"></i>
                       <span>Retry Online Payment (UPI / Card / NetBanking)</span>
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                       type="button"
+                      variant="outline-dark"
                       onClick={handleFallbackBankTransfer}
-                      className="btn btn-outline-dark py-2 px-3 fw-semibold fs-13 d-inline-flex align-items-center justify-content-center"
+                      className="py-2 px-3 fw-semibold small d-inline-flex align-items-center justify-content-center"
                     >
-                      <i className="ti ti-building-bank me-2 fs-17"></i>
+                      <i className="ti ti-building-bank me-2 fs-5"></i>
                       <span>Pay via Direct Bank Transfer (NEFT / RTGS / UTR)</span>
-                    </button>
+                    </Button>
                   </div>
 
-                  <div className="d-flex flex-wrap align-items-center justify-content-between pt-3 border-top fs-13 gap-2">
+                  <div className="d-flex flex-wrap align-items-center justify-content-between pt-3 border-top small gap-2">
                     <Link
                       to="/admin/subscription"
                       className="text-muted text-decoration-none fw-semibold d-inline-flex align-items-center"
@@ -229,10 +232,10 @@ const PaymentFailure = () => {
                   </div>
                 </>
               )}
-            </div>
-          </div>
-        </div>
-      </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
     </div>
   );
 };

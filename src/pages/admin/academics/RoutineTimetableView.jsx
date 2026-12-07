@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { confirmAction } from '../../../utils/confirmModal';
 import { Link, useParams } from 'react-router-dom';
+import { Alert, Badge, Button, Card, Col, Form, Modal, Row, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import {
   fetchClassByIdApi,
@@ -19,6 +20,7 @@ import {
 import { apiFetch } from '../../../api/fetch.config';
 
 import Avatar from '../../../components/common/Avatar';
+import AppSelect from '../../../components/common/AppSelect';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
 import { openTimetablePdfInTab } from '../../../pdf/academicAndNoticePdf';
 
@@ -388,12 +390,50 @@ const RoutineTimetableView = () => {
     return map;
   }, [days, routines]);
 
+  const subjectOptions = useMemo(
+    () =>
+      subjects.map((sub) => ({
+        value: String(sub.id),
+        label: sub.subject_name || `Subject ${sub.id}`,
+      })),
+    [subjects]
+  );
+
+  const teacherOptions = useMemo(() => {
+    const opts = [];
+    if (
+      editingRoutine?.teacher_id &&
+      String(formData.subject_id) === String(editingRoutine.subject_id) &&
+      !availableTeachers.some((t) => String(t.id) === String(editingRoutine.teacher_id))
+    ) {
+      opts.push({
+        value: String(editingRoutine.teacher_id),
+        label: editingRoutine.teacher_name || `Teacher ${editingRoutine.teacher_id}`,
+      });
+    }
+    availableTeachers.forEach((t) => {
+      const conflict = getTeacherConflict(t.id);
+      const tName = t.first_name
+        ? `${t.first_name} ${t.last_name || ''}`.trim()
+        : t.full_name || t.name || `Teacher ${t.id}`;
+      opts.push({
+        value: String(t.id),
+        label: `${tName}${
+          conflict
+            ? ` ⚠️ (Busy: Class ${conflict.class_name || ''}-${conflict.section_name || ''})`
+            : ''
+        }`,
+      });
+    });
+    return opts;
+  }, [editingRoutine, formData.subject_id, formData.period_id, availableTeachers, dayRoutines, allPeriods]);
+
   return (
     <div className="content">
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3">
         <div className="my-auto mb-2">
-          <h3 className="page-title mb-1">
+          <h3 className="mb-1 fw-bold">
             Class Routine : Class {classInfo?.class_name || classId} - Section {sectionInfo?.section_name || sectionId}
           </h3>
           <nav>
@@ -415,10 +455,10 @@ const RoutineTimetableView = () => {
             </ol>
           </nav>
         </div>
-        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-primary d-flex align-items-center"
+        <div className="d-flex my-xl-auto align-items-center flex-wrap gap-2">
+          <Button
+            variant="outline-primary"
+            className="d-flex align-items-center"
             disabled={loading || routines.length === 0}
             onClick={async () => {
               try {
@@ -435,7 +475,7 @@ const RoutineTimetableView = () => {
             }}
           >
             <i className="ti ti-file-type-pdf me-1"></i> Timetable PDF
-          </button>
+          </Button>
           <Link
             to={`/admin/academics/routines/section/${encodeParam(classId)}`}
             className="btn btn-outline-secondary d-flex align-items-center"
@@ -447,23 +487,23 @@ const RoutineTimetableView = () => {
       {/* /Page Header */}
 
       {/* Routine Day Columns Card */}
-      <div className="card shadow-sm border mb-4">
-        <div className="card-header bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <h5 className="mb-0 text-dark fw-bold">
+      <Card className="shadow-sm mb-4">
+        <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <Card.Title as="h5" className="mb-0 fw-bold">
             Routine Schedule ({routines.length} Periods)
-          </h5>
-        </div>
+          </Card.Title>
+        </Card.Header>
 
-        <div className="card-body p-4">
+        <Card.Body className="p-4">
           {loading ? (
             <div className="p-5 text-center">
-              <div className="spinner-border text-primary" role="status"></div>
+              <Spinner animation="border" variant="primary" role="status" />
               <p className="text-muted mt-2 mb-0">Loading routine schedule...</p>
             </div>
           ) : days.length === 0 ? (
             <div className="text-center py-5">
-              <i className="ti ti-calendar-off fs-40 text-muted mb-2 d-block opacity-50"></i>
-              <p className="text-muted fs-14 fw-semibold mb-3">No working days configured for academic timetable.</p>
+              <i className="ti ti-calendar-off fs-1 text-muted mb-2 d-block opacity-50"></i>
+              <p className="text-muted fw-semibold mb-3">No working days configured for academic timetable.</p>
               <Link to="/admin/academics/days" className="btn btn-sm btn-primary">
                 <i className="ti ti-plus me-1"></i> Add Working Days
               </Link>
@@ -482,9 +522,9 @@ const RoutineTimetableView = () => {
                     {/* Day Heading */}
                     <div className="mb-3 border-bottom pb-2 d-flex align-items-center justify-content-between">
                       <h6 className="fw-bold text-dark mb-0">{day.day_name}</h6>
-                      <span className="badge bg-light text-muted border fs-11">
+                      <Badge bg="light" text="dark" className="border">
                         {dayList.length} {dayList.length === 1 ? 'Period' : 'Periods'}
-                      </span>
+                      </Badge>
                     </div>
 
                     {/* Period Slots for Day */}
@@ -499,38 +539,35 @@ const RoutineTimetableView = () => {
                         if (routine) {
                           const themeIndex = (dIdx * 2 + pIdx) % 4;
                           const theme = [
-                            { bgClass: 'bg-transparent-primary', borderClass: 'border-primary-subtle', rgba: 'rgba(13, 110, 253, 0.08)' },
-                            { bgClass: 'bg-transparent-success', borderClass: 'border-success-subtle', rgba: 'rgba(25, 135, 84, 0.08)' },
-                            { bgClass: 'bg-transparent-info', borderClass: 'border-info-subtle', rgba: 'rgba(13, 202, 240, 0.08)' },
-                            { bgClass: 'bg-transparent-warning', borderClass: 'border-warning-subtle', rgba: 'rgba(255, 193, 7, 0.08)' },
+                            { bgClass: 'bg-primary-subtle', borderClass: 'border-primary-subtle' },
+                            { bgClass: 'bg-success-subtle', borderClass: 'border-success-subtle' },
+                            { bgClass: 'bg-info-subtle', borderClass: 'border-info-subtle' },
+                            { bgClass: 'bg-warning-subtle', borderClass: 'border-warning-subtle' },
                           ][themeIndex];
 
                           return (
                             <div
                               key={routine.id || `routine-${period.id}`}
                               className={`${theme.bgClass} rounded p-3 mb-3 position-relative border ${theme.borderClass} shadow-sm`}
-                              style={{
-                                backgroundColor: theme.rgba,
-                                minHeight: '115px',
-                              }}
+                              style={{ minHeight: '115px' }}
                             >
                               {/* Period Time / Name */}
-                              <div className="d-flex align-items-center justify-content-between mb-1">
-                                <span className="d-flex align-items-center text-nowrap text-muted fs-12 fw-medium">
+                              <div className="d-flex align-items-center justify-content-between mb-1 gap-1">
+                                <span className="d-flex align-items-center text-nowrap text-muted small fw-medium">
                                   <i className="ti ti-clock me-1 text-primary"></i>
                                   {routine.start_time && routine.end_time
                                     ? `${formatTime(routine.start_time)} - ${formatTime(routine.end_time)}`
                                     : routine.period_name || period.period_name || ''}
                                 </span>
                                 {routine.shift_name && (
-                                  <span className="badge bg-white text-secondary border fs-10 py-1">
+                                  <Badge bg="white" text="secondary" className="border py-1">
                                     {routine.shift_name}
-                                  </span>
+                                  </Badge>
                                 )}
                               </div>
 
                               {/* Subject */}
-                              <p className="text-dark mb-2 fw-bold fs-13 text-truncate" title={routine.subject_name}>
+                              <p className="text-dark mb-2 fw-bold small text-truncate" title={routine.subject_name}>
                                 Subject : {routine.subject_name || ''}
                               </p>
 
@@ -549,41 +586,43 @@ const RoutineTimetableView = () => {
                                       className="me-2"
                                     />
                                     <span
-                                      className="text-dark fs-12 fw-semibold text-truncate"
+                                      className="text-dark small fw-semibold text-truncate"
                                       style={{ maxWidth: '100px' }}
                                     >
                                       {routine.teacher_name}
                                     </span>
                                   </Link>
                                 ) : (
-                                  <div className="d-flex align-items-center text-muted fs-12 ps-1">
+                                  <div className="d-flex align-items-center text-muted small ps-1">
                                     <span
                                       className="rounded-circle bg-light text-muted d-inline-flex align-items-center justify-content-center me-1"
                                       style={{ width: '26px', height: '26px', fontSize: '12px' }}
                                     >
                                       <i className="ti ti-user-x"></i>
                                     </span>
-                                    <span className="fs-11 text-muted">No Teacher</span>
+                                    <span className="small text-muted">No Teacher</span>
                                   </div>
                                 )}
 
-                                <div className="action-btn d-flex align-items-center gap-2 ms-auto pe-1">
-                                  <div
-                                    className="text-success cursor-pointer"
+                                <div className="d-flex align-items-center gap-1 ms-auto pe-1">
+                                  <Button
+                                    variant="link"
+                                    size="sm"
+                                    className="p-1 text-success"
                                     title="Edit Routine"
-                                    style={{ cursor: 'pointer' }}
                                     onClick={() => handleOpenEditModal(routine)}
                                   >
-                                    <i className="fa-solid fa-pen-to-square"></i>
-                                  </div>
-                                  <div
-                                    className="text-danger cursor-pointer"
+                                    <i className="ti ti-edit"></i>
+                                  </Button>
+                                  <Button
+                                    variant="link"
+                                    size="sm"
+                                    className="p-1 text-danger"
                                     title="Delete Routine"
-                                    style={{ cursor: 'pointer' }}
                                     onClick={() => handleDelete(routine.id)}
                                   >
-                                    <i className="fa-solid fa-trash"></i>
-                                  </div>
+                                    <i className="ti ti-trash"></i>
+                                  </Button>
                                 </div>
                               </div>
                             </div>
@@ -594,31 +633,34 @@ const RoutineTimetableView = () => {
                         return (
                           <div
                             key={`empty-${period.id}`}
-                            className="border border-dashed rounded p-3 mb-3 bg-white text-center shadow-2xs d-flex flex-column align-items-center justify-content-center"
-                            style={{ minHeight: '115px' }}
+                            className="border rounded p-3 mb-3 bg-white text-center shadow-sm d-flex flex-column align-items-center justify-content-center"
+                            style={{ minHeight: '115px', borderStyle: 'dashed' }}
                           >
-                            <p className="d-flex align-items-center justify-content-center text-muted fs-12 fw-medium mb-1">
+                            <p className="d-flex align-items-center justify-content-center text-muted small fw-medium mb-1">
                               <i className="ti ti-clock me-1 text-primary"></i>
                               {period.period_name} {period.start_time && period.end_time ? `(${formatTime(period.start_time)} - ${formatTime(period.end_time)})` : ''}
                             </p>
-                            <span className="badge bg-light text-muted border fs-10 mb-2 py-1 px-2">Not Scheduled</span>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-primary py-1 px-3 fs-12 d-inline-flex align-items-center gap-1 shadow-2xs"
+                            <Badge bg="light" text="secondary" className="border mb-2 py-1 px-2">
+                              Not Scheduled
+                            </Badge>
+                            <Button
+                              variant="outline-primary"
+                              size="sm"
+                              className="d-inline-flex align-items-center gap-1"
                               onClick={() => handleOpenAddModal(day.id, period.id)}
                             >
                               <i className="ti ti-plus"></i> Add Class
-                            </button>
+                            </Button>
                           </div>
                         );
                       })
                     ) : (
                       <div
-                        className="border border-dashed rounded p-3 text-center text-muted d-flex flex-column align-items-center justify-content-center mb-3"
-                        style={{ minHeight: '115px', backgroundColor: '#fafbfc' }}
+                        className="border rounded p-3 text-center text-muted d-flex flex-column align-items-center justify-content-center mb-3 bg-light"
+                        style={{ minHeight: '115px', borderStyle: 'dashed' }}
                       >
                         <small className="text-muted mb-2">No periods defined for this shift.</small>
-                        <Link to="/admin/academics/periods" className="btn btn-sm btn-outline-primary py-1 px-2 fs-12">
+                        <Link to="/admin/academics/periods" className="btn btn-sm btn-outline-primary">
                           <i className="ti ti-clock me-1"></i> Add Periods
                         </Link>
                       </div>
@@ -637,46 +679,48 @@ const RoutineTimetableView = () => {
                       .map((routine, eIdx) => (
                         <div
                           key={routine.id || `extra-${eIdx}`}
-                          className="bg-transparent-secondary rounded p-3 mb-3 position-relative border border-secondary-subtle shadow-sm"
-                          style={{ backgroundColor: 'rgba(108, 117, 125, 0.08)', minHeight: '115px' }}
+                          className="bg-secondary-subtle rounded p-3 mb-3 position-relative border border-secondary-subtle shadow-sm"
+                          style={{ minHeight: '115px' }}
                         >
-                          <div className="d-flex align-items-center justify-content-between mb-1">
-                            <span className="d-flex align-items-center text-nowrap text-muted fs-12 fw-medium">
+                          <div className="d-flex align-items-center justify-content-between mb-1 gap-1">
+                            <span className="d-flex align-items-center text-nowrap text-muted small fw-medium">
                               <i className="ti ti-clock me-1 text-secondary"></i>
                               {routine.start_time && routine.end_time
                                 ? `${formatTime(routine.start_time)} - ${formatTime(routine.end_time)}`
                                 : routine.period_name || ''}
                             </span>
                             {routine.shift_name && (
-                              <span className="badge bg-white text-secondary border fs-10 py-1">
+                              <Badge bg="white" text="secondary" className="border py-1">
                                 {routine.shift_name}
-                              </span>
+                              </Badge>
                             )}
                           </div>
-                          <p className="text-dark mb-2 fw-bold fs-13 text-truncate" title={routine.subject_name}>
+                          <p className="text-dark mb-2 fw-bold small text-truncate" title={routine.subject_name}>
                             Subject : {routine.subject_name || ''}
                           </p>
                           <div className="bg-white rounded p-1 shadow-sm border border-light d-flex align-items-center justify-content-between">
-                            <span className="text-dark fs-12 fw-semibold text-truncate ms-2">
+                            <span className="text-dark small fw-semibold text-truncate ms-2">
                               {routine.teacher_name || ''}
                             </span>
-                            <div className="action-btn d-flex align-items-center gap-2 ms-auto pe-1">
-                              <div
-                                className="text-success cursor-pointer"
+                            <div className="d-flex align-items-center gap-1 ms-auto pe-1">
+                              <Button
+                                variant="link"
+                                size="sm"
+                                className="p-1 text-success"
                                 title="Edit Routine"
-                                style={{ cursor: 'pointer' }}
                                 onClick={() => handleOpenEditModal(routine)}
                               >
-                                <i className="fa-solid fa-pen-to-square"></i>
-                              </div>
-                              <div
-                                className="text-danger cursor-pointer"
+                                <i className="ti ti-edit"></i>
+                              </Button>
+                              <Button
+                                variant="link"
+                                size="sm"
+                                className="p-1 text-danger"
                                 title="Delete Routine"
-                                style={{ cursor: 'pointer' }}
                                 onClick={() => handleDelete(routine.id)}
                               >
-                                <i className="fa-solid fa-trash"></i>
-                              </div>
+                                <i className="ti ti-trash"></i>
+                              </Button>
                             </div>
                           </div>
                         </div>
@@ -686,220 +730,196 @@ const RoutineTimetableView = () => {
               })}
             </div>
           )}
-        </div>
-      </div>
+        </Card.Body>
+      </Card>
 
       {/* Schedule / Edit Period Modal */}
-      {showModal && (
-        <div
-          className="modal fade show d-block"
-          tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }}
-        >
-          <div className="modal-dialog modal-dialog-centered modal-lg">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h4 className="modal-title fw-bold" id="modalTitle">
-                  {editingRoutine ? 'Edit Class Routine' : 'Add Class Routine'}
-                </h4>
-                <button
-                  type="button"
-                  className="btn-close custom-btn-close"
-                  onClick={() => setShowModal(false)}
-                  disabled={submitting}
-                  aria-label="Close"
-                >
-                  <i className="ti ti-x"></i>
-                </button>
-              </div>
-              <form id="routineForm" onSubmit={handleSaveRoutine}>
-                <div className="modal-body">
-                  {modalError && (
-                    <div className="alert alert-danger py-2 px-3 mb-3 d-flex align-items-center">
-                      <i className="ti ti-alert-circle me-2 fs-5 flex-shrink-0"></i>
-                      <div className="small fw-medium">{modalError}</div>
-                    </div>
-                  )}
+      <Modal
+        show={showModal}
+        onHide={() => !submitting && setShowModal(false)}
+        size="lg"
+        centered
+      >
+        <Modal.Header closeButton={!submitting}>
+          <Modal.Title as="h5" id="modalTitle" className="fw-bold">
+            {editingRoutine ? 'Edit Class Routine' : 'Add Class Routine'}
+          </Modal.Title>
+        </Modal.Header>
+        <Form id="routineForm" onSubmit={handleSaveRoutine}>
+          <Modal.Body>
+            {modalError && (
+              <Alert variant="danger" className="py-2 px-3 mb-3 d-flex align-items-center">
+                <i className="ti ti-alert-circle me-2 fs-5 flex-shrink-0"></i>
+                <div className="small fw-medium">{modalError}</div>
+              </Alert>
+            )}
 
-                  <div className="row">
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Class <span className="text-danger">*</span>
-                        </label>
-                        <span className="form-control bg-light text-dark fw-medium" id="classSpan">
-                          {classInfo?.class_name || classId}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Shift <span className="text-danger">*</span>
-                        </label>
-                        <span className="form-control bg-light text-dark fw-medium" id="shiftSpan">
-                          {shifts.find((s) => String(s.id) === String(formData.shift_id))?.shift_name || classInfo?.shift_name || ''}
-                        </span>
-                        <input type="hidden" name="shift_id" value={formData.shift_id || ''} />
-                      </div>
-                    </div>
-
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Section <span className="text-danger">*</span>
-                        </label>
-                        <span className="form-control bg-light text-dark fw-medium" id="sectionSpan">
-                          {sectionInfo?.section_name || sectionId}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Day <span className="text-danger">*</span>
-                        </label>
-                        <span className="form-control bg-light text-dark fw-medium" id="daySpan">
-                          {days.find((d) => String(d.id) === String(formData.day))?.day_name || editingRoutine?.day_name || ''}
-                        </span>
-                        <input type="hidden" name="day" value={formData.day || ''} />
-                      </div>
-                    </div>
-
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Period <span className="text-danger">*</span>
-                        </label>
-                        <span className="form-control bg-light text-dark fw-medium" id="periodSpan">
-                          {(() => {
-                            const p = allPeriods.find((item) => String(item.id) === String(formData.period_id));
-                            if (p) {
-                              return `${p.period_name} ${p.start_time && p.end_time ? `(${formatTime(p.start_time)} - ${formatTime(p.end_time)})` : ''}`;
-                            }
-                            return editingRoutine?.period_name || '';
-                          })()}
-                        </span>
-                        <input type="hidden" name="period_id" value={formData.period_id || ''} />
-                      </div>
-                    </div>
-
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Subject <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className="form-select"
-                          name="subject_id"
-                          id="subject_id"
-                          required
-                          value={formData.subject_id}
-                          onChange={handleSubjectChange}
-                        >
-                          <option value="">Select</option>
-                          {subjects.map((sub) => (
-                            <option key={sub.id} value={String(sub.id)}>
-                              {sub.subject_name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="col-12">
-                      <div className="mb-3">
-                        <label className="form-label">
-                          Teacher <span className="text-danger">*</span>
-                        </label>
-                        <select
-                          className="form-select"
-                          name="teacher_id"
-                          id="teacher_id"
-                          required
-                          value={formData.teacher_id}
-                          onChange={(e) => setFormData({ ...formData, teacher_id: e.target.value })}
-                        >
-                          <option value="">
-                            {!formData.subject_id
-                              ? 'Select Subject First'
-                              : availableTeachers.length === 0
-                              ? 'No teacher assigned for this subject'
-                              : 'Select Teacher'}
-                          </option>
-                          {/* If current routine has a teacher assigned and subject has not changed, preserve it */}
-                          {editingRoutine?.teacher_id &&
-                            String(formData.subject_id) === String(editingRoutine.subject_id) &&
-                            !availableTeachers.some((t) => String(t.id) === String(editingRoutine.teacher_id)) && (
-                              <option value={String(editingRoutine.teacher_id)}>
-                                {editingRoutine.teacher_name || `Teacher ${editingRoutine.teacher_id}`}
-                              </option>
-                            )}
-                          {availableTeachers.map((t) => {
-                            const conflict = getTeacherConflict(t.id);
-                            const tName = t.first_name ? `${t.first_name} ${t.last_name || ''}`.trim() : (t.full_name || t.name || `Teacher ${t.id}`);
-                            return (
-                              <option key={t.id} value={String(t.id)}>
-                                {tName}
-                                {conflict ? ` ⚠️ (Busy: Class ${conflict.class_name || ''}-${conflict.section_name || ''})` : ''}
-                              </option>
-                            );
-                          })}
-                        </select>
-                        {(() => {
-                          const activeConflict = getTeacherConflict(formData.teacher_id);
-                          if (!activeConflict) return null;
-                          return (
-                            <div className="alert alert-warning py-2 px-3 mt-2 mb-0 d-flex align-items-center">
-                              <i className="ti ti-alert-triangle me-2 fs-5 text-warning flex-shrink-0"></i>
-                              <div className="small">
-                                <strong>Teacher Collision Warning:</strong> This teacher is already scheduled in{' '}
-                                <strong>Class {activeConflict.class_name || ''} - Section {activeConflict.section_name || ''}</strong>{' '}
-                                during {activeConflict.period_name || 'this period'}{' '}
-                                {activeConflict.start_time && activeConflict.end_time ? `(${formatTime(activeConflict.start_time)} - ${formatTime(activeConflict.end_time)})` : ''}.
-                              </div>
-                            </div>
-                          );
-                        })()}
-                      </div>
-                    </div>
+            <Row className="g-3">
+              <Col md={6}>
+                <Form.Group>
+                  <Form.Label className="fw-semibold">
+                    Class <span className="text-danger">*</span>
+                  </Form.Label>
+                  <div className="form-control bg-light text-dark fw-medium" id="classSpan">
+                    {classInfo?.class_name || classId}
                   </div>
-                </div>
+                </Form.Group>
+              </Col>
 
-                <div className="modal-footer">
-                  <button
-                    type="button"
-                    className="btn btn-light me-2"
-                    onClick={() => setShowModal(false)}
-                    disabled={submitting}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    id="submitBtn"
-                    disabled={submitting}
-                  >
-                    {submitting ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-1"></span>
-                        Updating...
-                      </>
-                    ) : editingRoutine ? (
-                      'Update Class Routine'
-                    ) : (
-                      'Save Class Routine'
-                    )}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+              <Col md={6}>
+                <Form.Group>
+                  <Form.Label className="fw-semibold">
+                    Shift <span className="text-danger">*</span>
+                  </Form.Label>
+                  <div className="form-control bg-light text-dark fw-medium" id="shiftSpan">
+                    {shifts.find((s) => String(s.id) === String(formData.shift_id))?.shift_name || classInfo?.shift_name || ''}
+                  </div>
+                  <input type="hidden" name="shift_id" value={formData.shift_id || ''} />
+                </Form.Group>
+              </Col>
+
+              <Col md={6}>
+                <Form.Group>
+                  <Form.Label className="fw-semibold">
+                    Section <span className="text-danger">*</span>
+                  </Form.Label>
+                  <div className="form-control bg-light text-dark fw-medium" id="sectionSpan">
+                    {sectionInfo?.section_name || sectionId}
+                  </div>
+                </Form.Group>
+              </Col>
+
+              <Col md={6}>
+                <Form.Group>
+                  <Form.Label className="fw-semibold">
+                    Day <span className="text-danger">*</span>
+                  </Form.Label>
+                  <div className="form-control bg-light text-dark fw-medium" id="daySpan">
+                    {days.find((d) => String(d.id) === String(formData.day))?.day_name || editingRoutine?.day_name || ''}
+                  </div>
+                  <input type="hidden" name="day" value={formData.day || ''} />
+                </Form.Group>
+              </Col>
+
+              <Col md={6}>
+                <Form.Group>
+                  <Form.Label className="fw-semibold">
+                    Period <span className="text-danger">*</span>
+                  </Form.Label>
+                  <div className="form-control bg-light text-dark fw-medium" id="periodSpan">
+                    {(() => {
+                      const p = allPeriods.find((item) => String(item.id) === String(formData.period_id));
+                      if (p) {
+                        return `${p.period_name} ${p.start_time && p.end_time ? `(${formatTime(p.start_time)} - ${formatTime(p.end_time)})` : ''}`;
+                      }
+                      return editingRoutine?.period_name || '';
+                    })()}
+                  </div>
+                  <input type="hidden" name="period_id" value={formData.period_id || ''} />
+                </Form.Group>
+              </Col>
+
+              <Col md={6}>
+                <Form.Group controlId="subject_id">
+                  <Form.Label className="fw-semibold">
+                    Subject <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="subject_id"
+                    options={subjectOptions}
+                    value={
+                      subjectOptions.find(
+                        (opt) => String(opt.value) === String(formData.subject_id)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      handleSubjectChange({ target: { value: opt?.value ?? '' } })
+                    }
+                    placeholder="Select Subject"
+                    isDisabled={submitting}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col xs={12}>
+                <Form.Group controlId="teacher_id">
+                  <Form.Label className="fw-semibold">
+                    Teacher <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="teacher_id"
+                    options={teacherOptions}
+                    value={
+                      teacherOptions.find(
+                        (opt) => String(opt.value) === String(formData.teacher_id)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        teacher_id: opt?.value ?? '',
+                      }))
+                    }
+                    placeholder={
+                      !formData.subject_id
+                        ? 'Select Subject First'
+                        : teacherOptions.length === 0
+                        ? 'No teacher assigned for this subject'
+                        : 'Select Teacher'
+                    }
+                    isDisabled={!formData.subject_id || submitting}
+                    isClearable
+                  />
+                  {(() => {
+                    const activeConflict = getTeacherConflict(formData.teacher_id);
+                    if (!activeConflict) return null;
+                    return (
+                      <Alert variant="warning" className="py-2 px-3 mt-2 mb-0 d-flex align-items-center">
+                        <i className="ti ti-alert-triangle me-2 fs-5 text-warning flex-shrink-0"></i>
+                        <div className="small">
+                          <strong>Teacher Collision Warning:</strong> This teacher is already scheduled in{' '}
+                          <strong>Class {activeConflict.class_name || ''} - Section {activeConflict.section_name || ''}</strong>{' '}
+                          during {activeConflict.period_name || 'this period'}{' '}
+                          {activeConflict.start_time && activeConflict.end_time ? `(${formatTime(activeConflict.start_time)} - ${formatTime(activeConflict.end_time)})` : ''}.
+                        </div>
+                      </Alert>
+                    );
+                  })()}
+                </Form.Group>
+              </Col>
+            </Row>
+          </Modal.Body>
+
+          <Modal.Footer>
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => setShowModal(false)}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              id="submitBtn"
+              disabled={submitting}
+            >
+              {submitting ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-1" />
+                  Updating...
+                </>
+              ) : editingRoutine ? (
+                'Update Class Routine'
+              ) : (
+                'Save Class Routine'
+              )}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </div>
   );
 };
