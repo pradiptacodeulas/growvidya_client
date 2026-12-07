@@ -5,7 +5,11 @@ import { toast } from 'react-toastify';
 import { fetchChildFeesApi, payChildFeeApi } from '../../api/parentChild.api';
 import { uploadFileApi } from '../../api/upload.api';
 import { resolveImageUrl } from '../../utils/url.util';
-import { printHtmlContent } from '../../utils/printPdf.util';
+import {
+  downloadFeeReceiptPdf,
+  openFeeReceiptPdfInTab,
+  printFeeReceiptPdf,
+} from '../../pdf/feeReceiptPdf';
 import Avatar from '../../components/common/Avatar';
 import NoData from '../../components/common/NoData';
 
@@ -341,93 +345,46 @@ const ParentFees = () => {
     }
   };
 
-  const handlePrintReceipt = (receipt) => {
-    const schoolName = parent?.school_name || parent?.schoolName || '';
-    const schoolAddress = parent?.school_address || parent?.address || '';
-    const items = receipt?.items || [];
+  const buildParentReceiptFallbackContext = () => ({
+    schoolName: parent?.school_name || parent?.schoolName || '',
+    schoolAddress: parent?.school_address || parent?.address || '',
+    schoolPhone: parent?.school_phone || '',
+    schoolEmail: parent?.school_email || '',
+    studentName: fullName,
+    admissionNumber: admNo,
+    className,
+    sectionName: sectionName || '',
+    rollNumber: activeChild?.roll_number || activeChild?.roll_no || '-',
+  });
 
-    const html = `
-      <div style="font-family: Arial, sans-serif; padding: 28px; color: #1e293b; max-width: 650px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 8px;">
-        <div style="text-align: center; border-bottom: 2px dashed #cbd5e1; padding-bottom: 16px; margin-bottom: 20px;">
-          <h2 style="margin: 0; color: #0c2340; font-size: 22px; text-transform: uppercase;">${schoolName}</h2>
-          <p style="margin: 4px 0; font-size: 12px; color: #64748b;">${schoolAddress}</p>
-          <div style="display: inline-block; background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; padding: 4px 14px; border-radius: 9999px; font-weight: bold; font-size: 12px; margin-top: 8px;">
-            OFFICIAL FEE PAYMENT RECEIPT
-          </div>
-        </div>
+  const handleOpenReceiptInTab = async (receipt) => {
+    try {
+      await openFeeReceiptPdfInTab(receipt, buildParentReceiptFallbackContext(), {
+        title: `Fee Receipt - ${receipt?.receipt_no || ''}`,
+      });
+    } catch (err) {
+      console.error('Failed to open parent receipt PDF:', err);
+      toast.error('Failed to open receipt PDF.');
+    }
+  };
 
-        <table style="width: 100%; font-size: 13px; margin-bottom: 18px; border-collapse: collapse;">
-          <tr>
-            <td style="padding: 5px 0; color: #64748b;">Receipt No:</td>
-            <td style="padding: 5px 0; font-weight: bold; text-align: right; color: #0284c7;">${receipt.receipt_no || ('REC-' + receipt.id)}</td>
-          </tr>
-          <tr>
-            <td style="padding: 5px 0; color: #64748b;">Transaction Ref:</td>
-            <td style="padding: 5px 0; font-weight: bold; text-align: right;">${receipt.txn_no || receipt.reference_no || '-'}</td>
-          </tr>
-          <tr>
-            <td style="padding: 5px 0; color: #64748b;">Student Name:</td>
-            <td style="padding: 5px 0; font-weight: bold; text-align: right;">${fullName}</td>
-          </tr>
-          <tr>
-            <td style="padding: 5px 0; color: #64748b;">Admission No:</td>
-            <td style="padding: 5px 0; font-weight: bold; text-align: right;">${admNo}</td>
-          </tr>
-          <tr>
-            <td style="padding: 5px 0; color: #64748b;">Class & Section:</td>
-            <td style="padding: 5px 0; font-weight: bold; text-align: right;">${className} (${sectionName || 'A'})</td>
-          </tr>
-          <tr>
-            <td style="padding: 5px 0; color: #64748b;">Payment Date:</td>
-            <td style="padding: 5px 0; font-weight: bold; text-align: right;">${formatDate(receipt.payment_date || receipt.created_at)}</td>
-          </tr>
-          <tr>
-            <td style="padding: 5px 0; color: #64748b;">Payment Method:</td>
-            <td style="padding: 5px 0; font-weight: bold; text-align: right;">${receipt.payment_mode_name || receipt.payment_method || 'Online'}</td>
-          </tr>
-        </table>
+  const handleDownloadReceiptPdf = async (receipt) => {
+    try {
+      await downloadFeeReceiptPdf(receipt, buildParentReceiptFallbackContext());
+      toast.success('Fee receipt PDF downloaded successfully.');
+    } catch (err) {
+      console.error('Failed to download parent receipt PDF:', err);
+      toast.error('Failed to generate receipt PDF.');
+    }
+  };
 
-        ${
-          items.length > 0
-            ? `
-          <table style="width: 100%; font-size: 12.5px; margin-bottom: 18px; border-collapse: collapse; border: 1px solid #e2e8f0;">
-            <thead>
-              <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
-                <th style="text-align: left; padding: 8px;">Fee Component</th>
-                <th style="text-align: right; padding: 8px;">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${items
-                .map(
-                  (it) => `
-                <tr style="border-bottom: 1px solid #f1f5f9;">
-                  <td style="padding: 8px;">${it.component_name}</td>
-                  <td style="padding: 8px; text-align: right;">₹${formatCurrency(it.amount)}</td>
-                </tr>
-              `
-                )
-                .join('')}
-            </tbody>
-          </table>
-        `
-            : ''
-        }
-
-        <div style="border-top: 2px solid #e2e8f0; border-bottom: 2px solid #e2e8f0; padding: 14px 0; margin-bottom: 20px;">
-          <div style="display: flex; justify-content: space-between; font-size: 16px; font-weight: bold;">
-            <span>Total Amount Paid:</span>
-            <span style="color: #059669;">₹${formatCurrency(receipt.amount || receipt.amount_paid || 0)}</span>
-          </div>
-        </div>
-
-        <p style="text-align: center; font-size: 11px; color: #94a3b8; margin-top: 24px;">
-          This is a computer-generated fee receipt from Growvidya Portal. No physical signature is required.
-        </p>
-      </div>
-    `;
-
-    printHtmlContent(html);
+  const handlePrintReceipt = async (receipt) => {
+    try {
+      await printFeeReceiptPdf(receipt, buildParentReceiptFallbackContext());
+    } catch (err) {
+      console.error('Failed to print parent receipt PDF:', err);
+      toast.error('Failed to prepare receipt for printing.');
+    }
   };
 
   const getInvoiceStatusBadge = (status, dueDate, latestPaymentStatus) => {
@@ -1871,10 +1828,24 @@ const ParentFees = () => {
                 </button>
                 <button
                   type="button"
-                  className="btn btn-primary fw-bold"
+                  className="btn btn-outline-secondary fw-semibold"
+                  onClick={() => handleOpenReceiptInTab(selectedReceipt)}
+                >
+                  <i className="fa-solid fa-up-right-from-square me-1"></i> View PDF
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline-primary fw-semibold"
                   onClick={() => handlePrintReceipt(selectedReceipt)}
                 >
-                  <i className="fa-solid fa-print me-1"></i> Print / Download Receipt
+                  <i className="fa-solid fa-print me-1"></i> Print Receipt
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary fw-bold"
+                  onClick={() => handleDownloadReceiptPdf(selectedReceipt)}
+                >
+                  <i className="fa-solid fa-download me-1"></i> Download PDF
                 </button>
               </div>
             </div>

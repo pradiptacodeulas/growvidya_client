@@ -7,6 +7,10 @@ import { fetchStudentsApi } from '../../../api/adminStudent.api';
 import { getPaginationRange } from '../../../utils/pagination.util';
 import { encodeParam } from '../../../utils/idHelper';
 import NoData from '../../../components/common/NoData';
+import {
+  openBatchFeeInvoicesInTab,
+  openFeeInvoiceByIdInTab,
+} from '../../../pdf/feeInvoicePdf';
 
 const getLocalDateStr = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -754,6 +758,27 @@ const FeesInvoices = () => {
         <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
           <button
             type="button"
+            className="btn btn-outline-secondary d-flex align-items-center"
+            disabled={!invoices || invoices.length === 0}
+            onClick={async () => {
+              const ids = (invoices || []).map((inv) => inv.id).filter(Boolean);
+              if (ids.length === 0) {
+                toast.warning('No invoices on this page to export.');
+                return;
+              }
+              try {
+                await openBatchFeeInvoicesInTab(ids);
+              } catch (err) {
+                console.error('Batch invoice PDF error:', err);
+                toast.error(err?.response?.data?.message || err?.message || 'Failed to generate batch invoices PDF.');
+              }
+            }}
+            title="Open all currently listed invoices as a multi-page PDF in a new tab"
+          >
+            <i className="ti ti-file-type-pdf me-1 text-danger"></i>Batch PDF ({invoices.length})
+          </button>
+          <button
+            type="button"
             className="btn btn-outline-primary d-flex align-items-center"
             onClick={handleOpenBulkGenerateModal}
           >
@@ -1080,13 +1105,30 @@ const FeesInvoices = () => {
                               {getStatusBadge(inv.status)}
                             </td>
                             <td className="text-center text-nowrap">
-                              <Link
-                                to={`/admin/fees/invoices/view/${encodeParam(inv.id)}`}
-                                className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center"
-                                title="View Invoice"
-                              >
-                                <i className="ti ti-eye me-1"></i>View
-                              </Link>
+                              <div className="d-inline-flex align-items-center gap-1">
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline-primary d-inline-flex align-items-center"
+                                  title="Open Invoice PDF in New Tab"
+                                  onClick={async () => {
+                                    try {
+                                      await openFeeInvoiceByIdInTab(inv.id, { invoiceNo: inv.invoice_no });
+                                    } catch (err) {
+                                      console.error('Open invoice PDF error:', err);
+                                      toast.error(err?.response?.data?.message || err?.message || 'Failed to open invoice PDF.');
+                                    }
+                                  }}
+                                >
+                                  <i className="ti ti-file-type-pdf me-1"></i>PDF
+                                </button>
+                                <Link
+                                  to={`/admin/fees/invoices/view/${encodeParam(inv.id)}`}
+                                  className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center"
+                                  title="View Invoice Details"
+                                >
+                                  <i className="ti ti-eye me-1"></i>View
+                                </Link>
+                              </div>
                             </td>
                           </tr>
                         ))

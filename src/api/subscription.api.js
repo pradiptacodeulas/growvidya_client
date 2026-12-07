@@ -1,4 +1,8 @@
 import apiClient from './axios.config';
+import {
+  openPdfLoadingTab,
+  openSubscriptionTaxInvoicePayloadInTab,
+} from '../pdf/subscriptionInvoicePdf';
 
 /**
  * Subscription, Add-ons, Billing History & Zero-GST Invoice API Client
@@ -88,22 +92,27 @@ export const getSubscriptionOrderInvoice = async (orderNo) => {
 };
 
 /**
- * Open Backend-Generated Tax Invoice PDF in a Separate Browser Tab
+ * Fetches Tax Invoice JSON payload and opens client-generated @react-pdf/renderer PDF in a new browser tab.
  */
 export const openSubscriptionInvoicePdfInNewTab = async (orderNo) => {
   if (!orderNo) {
     throw new Error('Order reference is required to open invoice PDF.');
   }
-  const response = await apiClient.get(
-    `/admin/subscription/orders/${encodeURIComponent(orderNo)}/invoice-pdf`,
-    {
-      responseType: 'blob',
-    }
+  const viewerTab = openPdfLoadingTab(
+    `Tax Invoice - ${orderNo}`,
+    'Generating official GST Tax Invoice PDF in your browser...'
   );
-  const pdfBlob = new Blob([response.data], { type: 'application/pdf' });
-  const blobUrl = URL.createObjectURL(pdfBlob);
-  window.open(blobUrl, '_blank', 'noopener,noreferrer');
-  setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  try {
+    const response = await apiClient.get(
+      `/admin/subscription/orders/${encodeURIComponent(orderNo)}/invoice-pdf`,
+      { params: { format: 'json' } }
+    );
+    const payload = response.data?.data || response.data;
+    await openSubscriptionTaxInvoicePayloadInTab(payload, viewerTab);
+  } catch (err) {
+    if (viewerTab && !viewerTab.closed) viewerTab.close();
+    throw err;
+  }
 };
 
 export const getNotificationWallet = async () => {

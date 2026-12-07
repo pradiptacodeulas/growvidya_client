@@ -19,9 +19,10 @@ import {
 import Tab from 'react-bootstrap/Tab';
 import Tabs from 'react-bootstrap/Tabs';
 import Table from 'react-bootstrap/Table';
-import { AsyncTypeahead, Typeahead } from 'react-bootstrap-typeahead';
+import LibrarySelect from '../../../components/library/LibrarySelect';
+import { MEMBER_TYPE_OPTIONS, findOptionById } from '../../../constants/libraryEnums';
 import {
-  fetchLibraryOptionsApi,
+  fetchLibraryLookupApi,
   fetchLibraryCategoriesApi,
   createLibraryCategoryApi,
   updateLibraryCategoryApi,
@@ -41,8 +42,6 @@ import {
   fetchLibrarySettingsApi,
   updateLibrarySettingsApi,
   fetchLibraryFeeComponentsApi,
-  searchLibraryCountriesApi,
-  searchLibraryCitiesApi,
 } from '../../../api/adminLibrary.api';
 import { fetchClassesApi } from '../../../api/adminAcademic.api';
 import usePermission from '../../../hooks/usePermission';
@@ -65,6 +64,8 @@ const EMPTY_AUTHOR_FORM = {
 
 const EMPTY_PUBLISHER_FORM = {
   publisher_name: '',
+  selected_country: null,
+  selected_state: null,
   selected_city: null,
   contact_email: '',
   website: '',
@@ -159,20 +160,17 @@ const formatCountryOption = (country) => ({
   code: country.country_code || country.shortname || '',
 });
 
+const formatStateOption = (state) => ({
+  id: String(state.id),
+  label: state.name || state.state_name || `State #${state.id}`,
+});
+
 const formatCityOption = (city) => {
   const cityName = city.name || city.city_name || `City #${city.id}`;
-  const countryName = city.country_name ? `, ${city.country_name}` : '';
   return {
     id: String(city.id),
-    label: `${cityName}${countryName}`,
+    label: cityName,
   };
-};
-
-const filterTypeaheadOptions = (option, props) => {
-  const text = String(props.text || '').trim().toLowerCase();
-  const selectedLabel = String(props.selected?.[0]?.label || '').trim().toLowerCase();
-  if (!text || text === selectedLabel) return true;
-  return String(option.label || '').toLowerCase().includes(text);
 };
 
 const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
@@ -253,14 +251,8 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
   const [settingsMessage, setSettingsMessage] = useState('');
   const [settingsError, setSettingsError] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
-  const [memberTypes, setMemberTypes] = useState([]);
   const [feeComponents, setFeeComponents] = useState([]);
   const [classes, setClasses] = useState([]);
-
-  const memberTypeOptions = useMemo(
-    () => memberTypes.map((mt) => ({ id: mt, label: mt })),
-    [memberTypes]
-  );
 
   const classOptions = useMemo(
     () =>
@@ -315,15 +307,17 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
   const [authForm, setAuthForm] = useState(EMPTY_AUTHOR_FORM);
   const [savingAuth, setSavingAuth] = useState(false);
   const [countryOptions, setCountryOptions] = useState([]);
-  const [countrySearching, setCountrySearching] = useState(false);
+  const [countryLoading, setCountryLoading] = useState(false);
 
-  // Publisher Add/Edit Modal state
+  // Publisher Add/Edit Modal state (Country -> State -> City cascading sync selects)
   const [showPubModal, setShowPubModal] = useState(false);
   const [editingPubId, setEditingPubId] = useState(null);
   const [pubForm, setPubForm] = useState(EMPTY_PUBLISHER_FORM);
   const [savingPub, setSavingPub] = useState(false);
+  const [stateOptions, setStateOptions] = useState([]);
+  const [stateLoading, setStateLoading] = useState(false);
   const [cityOptions, setCityOptions] = useState([]);
-  const [citySearching, setCitySearching] = useState(false);
+  const [cityLoading, setCityLoading] = useState(false);
 
   // Policy Add/Edit Modal state
   const [showPolModal, setShowPolModal] = useState(false);
@@ -336,11 +330,10 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
   const [deleting, setDeleting] = useState(false);
 
   // Selected option memos with fallback for inactive/unloaded assigned records
-  const selectedPolicyMemberType = useMemo(() => {
-    if (!polForm.member_type) return [];
-    const found = memberTypeOptions.find((opt) => opt.id === polForm.member_type);
-    return found ? [found] : [{ id: polForm.member_type, label: polForm.member_type }];
-  }, [polForm.member_type, memberTypeOptions]);
+  const selectedPolicyMemberType = useMemo(
+    () => findOptionById(MEMBER_TYPE_OPTIONS, polForm.member_type),
+    [polForm.member_type]
+  );
 
   const selectedClassOption = useMemo(() => {
     if (!polForm.class_id) return [];
@@ -374,6 +367,7 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
   const polReqSeq = useRef(0);
   const settingsReqSeq = useRef(0);
   const countryReqSeq = useRef(0);
+  const stateReqSeq = useRef(0);
   const cityReqSeq = useRef(0);
 
   // Mutation double-submit ref locks
@@ -589,8 +583,7 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
     try {
       setSettingsLoading(true);
       setSettingsError('');
-      const [optRes, setRes, feeRes, clsRes] = await Promise.all([
-        fetchLibraryOptionsApi().catch((e) => ({ __error: e })),
+      const [setRes, feeRes, clsRes] = await Promise.all([
         canViewSettings
           ? fetchLibrarySettingsApi().catch((e) => ({ __error: e }))
           : Promise.resolve(null),
@@ -602,19 +595,6 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
           : Promise.resolve(null),
       ]);
       if (seq !== settingsReqSeq.current) return;
-
-      if (optRes?.__error) {
-        setMemberTypes([]);
-        toast.error(optRes.__error?.message || 'Failed to load library member type options.');
-      } else {
-        const rawMemberTypes = optRes?.data?.memberTypes || [];
-        const normalizedTypes = Array.isArray(rawMemberTypes)
-          ? rawMemberTypes
-              .map((x) => (typeof x === 'object' && x !== null ? x.code : x))
-              .filter(Boolean)
-          : [];
-        setMemberTypes(normalizedTypes);
-      }
 
       if (canViewSettings) {
         if (setRes?.__error) {
@@ -733,6 +713,7 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
       setShowPubModal(false);
       setEditingPubId(null);
       setPubForm(EMPTY_PUBLISHER_FORM);
+      setStateOptions([]);
       setCityOptions([]);
 
       setShowPolModal(false);
@@ -775,15 +756,12 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
     return () => window.removeEventListener('branch_changed', onBranchChanged);
   }, []);
 
-  // Live server search for Countries (AsyncTypeahead)
-  const searchCountries = useCallback(async (query = '') => {
+  // Fresh synchronous location lookups (Country -> State -> City, zero cache)
+  const loadCountries = useCallback(async () => {
     const seq = ++countryReqSeq.current;
     try {
-      setCountrySearching(true);
-      const res = await searchLibraryCountriesApi({
-        search: String(query || '').trim() || undefined,
-        limit: 25,
-      });
+      setCountryLoading(true);
+      const res = await fetchLibraryLookupApi('countries');
       if (seq !== countryReqSeq.current) return;
       const rows = Array.isArray(res?.data) ? res.data : [];
       setCountryOptions(rows.map(formatCountryOption));
@@ -793,19 +771,43 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
         toast.error(err?.message || 'Failed to load countries.');
       }
     } finally {
-      if (seq === countryReqSeq.current) setCountrySearching(false);
+      if (seq === countryReqSeq.current) setCountryLoading(false);
     }
   }, []);
 
-  // Live server search for Cities (AsyncTypeahead)
-  const searchCities = useCallback(async (query = '') => {
-    const seq = ++cityReqSeq.current;
+  const loadStatesForCountry = useCallback(async (countryId) => {
+    const seq = ++stateReqSeq.current;
+    if (!countryId) {
+      setStateOptions([]);
+      setStateLoading(false);
+      return;
+    }
     try {
-      setCitySearching(true);
-      const res = await searchLibraryCitiesApi({
-        search: String(query || '').trim() || undefined,
-        limit: 25,
-      });
+      setStateLoading(true);
+      const res = await fetchLibraryLookupApi('states', { country_id: countryId });
+      if (seq !== stateReqSeq.current) return;
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      setStateOptions(rows.map(formatStateOption));
+    } catch (err) {
+      if (seq === stateReqSeq.current) {
+        setStateOptions([]);
+        toast.error(err?.message || 'Failed to load states.');
+      }
+    } finally {
+      if (seq === stateReqSeq.current) setStateLoading(false);
+    }
+  }, []);
+
+  const loadCitiesForState = useCallback(async (stateId) => {
+    const seq = ++cityReqSeq.current;
+    if (!stateId) {
+      setCityOptions([]);
+      setCityLoading(false);
+      return;
+    }
+    try {
+      setCityLoading(true);
+      const res = await fetchLibraryLookupApi('cities', { state_id: stateId });
       if (seq !== cityReqSeq.current) return;
       const rows = Array.isArray(res?.data) ? res.data : [];
       setCityOptions(rows.map(formatCityOption));
@@ -815,7 +817,7 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
         toast.error(err?.message || 'Failed to load cities.');
       }
     } finally {
-      if (seq === cityReqSeq.current) setCitySearching(false);
+      if (seq === cityReqSeq.current) setCityLoading(false);
     }
   }, []);
 
@@ -920,8 +922,8 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
   const openAddAuthorModal = () => {
     setEditingAuthId(null);
     setAuthForm(EMPTY_AUTHOR_FORM);
-    setCountryOptions([]);
     setShowAuthModal(true);
+    loadCountries();
   };
 
   const openEditAuthorModal = (author) => {
@@ -937,8 +939,8 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
       author_name: author.author_name || '',
       selected_country: selectedCountry,
     });
-    setCountryOptions([]);
     setShowAuthModal(true);
+    loadCountries();
   };
 
   const closeAuthModal = () => {
@@ -999,8 +1001,10 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
   const openAddPublisherModal = () => {
     setEditingPubId(null);
     setPubForm(EMPTY_PUBLISHER_FORM);
+    setStateOptions([]);
     setCityOptions([]);
     setShowPubModal(true);
+    loadCountries();
   };
 
   const openEditPublisherModal = (pub) => {
@@ -1018,12 +1022,16 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
     setEditingPubId(pub.id);
     setPubForm({
       publisher_name: pub.publisher_name || '',
+      selected_country: null,
+      selected_state: null,
       selected_city: selectedCity,
       contact_email: pub.contact_email || '',
       website: pub.website || '',
     });
+    setStateOptions([]);
     setCityOptions([]);
     setShowPubModal(true);
+    loadCountries();
   };
 
   const closePubModal = () => {
@@ -1031,6 +1039,7 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
     setShowPubModal(false);
     setEditingPubId(null);
     setPubForm(EMPTY_PUBLISHER_FORM);
+    setStateOptions([]);
     setCityOptions([]);
   };
 
@@ -1048,11 +1057,16 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
       return;
     }
 
-    const cityId = pubForm.selected_city?.id || null;
+    const selCity = pubForm.selected_city;
+    const cityVal = selCity
+      ? selCity.customOption
+        ? String(selCity.label || '').trim() || null
+        : selCity.id || null
+      : null;
     const payload = {
       publisher_name: publisherName,
-      city_id: cityId,
-      city: cityId,
+      city_id: cityVal,
+      city: cityVal,
       contact_email: pubForm.contact_email.trim() || null,
       website: pubForm.website.trim() || null,
     };
@@ -1070,6 +1084,7 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
       setShowPubModal(false);
       setEditingPubId(null);
       setPubForm(EMPTY_PUBLISHER_FORM);
+      setStateOptions([]);
       setCityOptions([]);
       await loadPublishers();
     } catch (err) {
@@ -1087,7 +1102,7 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
     setEditingPolId(null);
     setPolForm({
       ...EMPTY_POLICY_FORM,
-      member_type: memberTypes[0] || '',
+      member_type: MEMBER_TYPE_OPTIONS[0].id,
     });
     setShowPolModal(true);
   };
@@ -1096,7 +1111,7 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
     setEditingPolId(pol.id);
     setPolForm({
       policy_name: pol.policy_name || '',
-      member_type: pol.member_type || memberTypes[0] || '',
+      member_type: pol.member_type || MEMBER_TYPE_OPTIONS[0].id,
       class_id: pol.class_id ? String(pol.class_id) : '',
       class_name: pol.class_name || '',
       max_books_allowed: String(pol.max_books_allowed ?? 2),
@@ -2189,13 +2204,8 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
                         <Col md={4}>
                           <Form.Group controlId="gov-fine-fee-component">
                             <Form.Label>Library Fine Fee Component</Form.Label>
-                            <Typeahead
+                            <LibrarySelect
                               id="gov-fine-fee-component-typeahead"
-                              clearButton
-                              minLength={0}
-                              positionFixed
-                              flip
-                              filterBy={filterTypeaheadOptions}
                               options={feeComponentOptions}
                               selected={selectedFeeComponentOption}
                               placeholder="Default General Fee Ledger"
@@ -2362,28 +2372,12 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
 
             <Form.Group controlId="authorCountry">
               <Form.Label>Country / Nationality</Form.Label>
-              <AsyncTypeahead
+              <LibrarySelect
                 id="author-country-typeahead"
-                clearButton
-                useCache={false}
-                minLength={0}
-                delay={300}
-                positionFixed
-                flip
-                filterBy={() => true}
-                isLoading={countrySearching}
+                isLoading={countryLoading}
                 options={countryOptions}
                 selected={authForm.selected_country ? [authForm.selected_country] : []}
-                onSearch={(query) => searchCountries(query)}
-                onInputChange={(text) => {
-                  if (!text.trim()) searchCountries('');
-                }}
-                onFocus={() => {
-                  if (countryOptions.length === 0) {
-                    searchCountries('');
-                  }
-                }}
-                placeholder="Search country..."
+                placeholder="Select country..."
                 disabled={savingAuth}
                 onChange={(selected) =>
                   setAuthForm((prev) => ({
@@ -2435,30 +2429,71 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
               />
             </Form.Group>
 
+            <Row className="g-2 mb-3">
+              <Col sm={6}>
+                <Form.Group controlId="publisherCountry">
+                  <Form.Label>Country (Optional)</Form.Label>
+                  <LibrarySelect
+                    id="publisher-country-typeahead"
+                    isLoading={countryLoading}
+                    options={countryOptions}
+                    selected={pubForm.selected_country ? [pubForm.selected_country] : []}
+                    placeholder="Select country..."
+                    disabled={savingPub}
+                    onChange={(selected) => {
+                      const nextCountry = selected[0] || null;
+                      setPubForm((prev) => ({
+                        ...prev,
+                        selected_country: nextCountry,
+                        selected_state: null,
+                        selected_city: nextCountry ? null : prev.selected_city,
+                      }));
+                      setCityOptions([]);
+                      loadStatesForCountry(nextCountry?.id);
+                    }}
+                  />
+                </Form.Group>
+              </Col>
+              <Col sm={6}>
+                <Form.Group controlId="publisherState">
+                  <Form.Label>State (Optional)</Form.Label>
+                  <LibrarySelect
+                    id="publisher-state-typeahead"
+                    isLoading={stateLoading}
+                    options={stateOptions}
+                    selected={pubForm.selected_state ? [pubForm.selected_state] : []}
+                    placeholder={
+                      pubForm.selected_country ? 'Select state...' : 'Select country first'
+                    }
+                    disabled={savingPub || !pubForm.selected_country}
+                    onChange={(selected) => {
+                      const nextState = selected[0] || null;
+                      setPubForm((prev) => ({
+                        ...prev,
+                        selected_state: nextState,
+                        selected_city: null,
+                      }));
+                      loadCitiesForState(nextState?.id);
+                    }}
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+
             <Form.Group className="mb-3" controlId="publisherCity">
               <Form.Label>City</Form.Label>
-              <AsyncTypeahead
+              <LibrarySelect
                 id="publisher-city-typeahead"
-                clearButton
-                useCache={false}
-                minLength={0}
-                delay={300}
-                positionFixed
-                flip
-                filterBy={() => true}
-                isLoading={citySearching}
+                allowNew
+                newSelectionPrefix="Use city: "
+                isLoading={cityLoading}
                 options={cityOptions}
                 selected={pubForm.selected_city ? [pubForm.selected_city] : []}
-                onSearch={(query) => searchCities(query)}
-                onInputChange={(text) => {
-                  if (!text.trim()) searchCities('');
-                }}
-                onFocus={() => {
-                  if (cityOptions.length === 0) {
-                    searchCities('');
-                  }
-                }}
-                placeholder="Search city..."
+                placeholder={
+                  pubForm.selected_state
+                    ? 'Select or type city...'
+                    : 'Pick Country & State or type city...'
+                }
                 disabled={savingPub}
                 onChange={(selected) =>
                   setPubForm((prev) => ({
@@ -2549,13 +2584,10 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
                   <Form.Label>
                     Member Type <span className="text-danger">*</span>
                   </Form.Label>
-                  <Typeahead
+                  <LibrarySelect
                     id="pol-member-type-typeahead"
-                    minLength={0}
-                    positionFixed
-                    flip
-                    filterBy={filterTypeaheadOptions}
-                    options={memberTypeOptions}
+                    clearButton={false}
+                    options={MEMBER_TYPE_OPTIONS}
                     selected={selectedPolicyMemberType}
                     placeholder="Select member type..."
                     disabled={savingPol}
@@ -2575,13 +2607,8 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
               <Col md={3}>
                 <Form.Group controlId="polClass">
                   <Form.Label>Class (Optional)</Form.Label>
-                  <Typeahead
+                  <LibrarySelect
                     id="pol-class-typeahead"
-                    clearButton
-                    minLength={0}
-                    positionFixed
-                    flip
-                    filterBy={filterTypeaheadOptions}
                     options={classOptions}
                     selected={selectedClassOption}
                     placeholder="All Classes"

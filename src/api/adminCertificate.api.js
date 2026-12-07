@@ -1,4 +1,5 @@
 import axiosInstance from './axios.config';
+import { generateCertificatesPdfBlob } from '../pdf/recordsPdf';
 import { sortDropdownDesc } from '../utils/dropdownSort.util';
 
 // ================= CATEGORIES =================
@@ -141,16 +142,21 @@ export const generateStudentCertificateApi = async (data) => {
 
 export const downloadIssuedCertificatePdfApi = async (id) => {
   const response = await axiosInstance.get(`/admin/certificates/issued/${id}/download`, {
-    responseType: 'blob',
+    params: { format: 'json' },
   });
-  return response.data;
+  const cert = response.data?.data;
+  if (!cert) throw new Error('Certificate not found.');
+  return await generateCertificatesPdfBlob(cert);
 };
 
 export const downloadBulkIssuedCertificatesPdfApi = async (payload) => {
-  const response = await axiosInstance.post('/admin/certificates/issued/download-bulk', payload, {
-    responseType: 'blob',
-  });
-  return response.data;
+  const response = await axiosInstance.post(
+    '/admin/certificates/issued/download-bulk?format=json',
+    payload
+  );
+  const certs = Array.isArray(response.data?.data) ? response.data.data : [];
+  if (certs.length === 0) throw new Error('No certificates found for export.');
+  return await generateCertificatesPdfBlob(certs);
 };
 
 export default {

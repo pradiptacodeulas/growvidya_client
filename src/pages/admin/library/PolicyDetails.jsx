@@ -16,13 +16,18 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import { Typeahead } from 'react-bootstrap-typeahead';
+import LibrarySelect from '../../../components/library/LibrarySelect';
+import {
+  MEMBER_TYPE_OPTIONS,
+  MEMBERSHIP_STATUS_OPTIONS,
+  RECORD_STATUS_OPTIONS,
+  findOptionById,
+} from '../../../constants/libraryEnums';
 import {
   fetchLibraryPolicyByIdApi,
   updateLibraryPolicyApi,
   deleteLibraryPolicyApi,
   fetchLibraryMembersApi,
-  fetchLibraryOptionsApi,
 } from '../../../api/adminLibrary.api';
 import { fetchClassesApi } from '../../../api/adminAcademic.api';
 import usePermission from '../../../hooks/usePermission';
@@ -31,13 +36,6 @@ import { getPaginationRange } from '../../../utils/pagination.util';
 
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
 const EMPTY_PAGINATION = { total: 0, page: 1, limit: 10, totalPages: 1 };
-
-const filterTypeaheadOptions = (option, props) => {
-  const text = String(props.text || '').trim().toLowerCase();
-  const selectedLabel = String(props.selected?.[0]?.label || '').trim().toLowerCase();
-  if (!text || text === selectedLabel) return true;
-  return String(option.label || '').toLowerCase().includes(text);
-};
 
 const parsePaginatedResponse = (res, fallbackPage, fallbackLimit) => {
   const data = res?.data;
@@ -101,9 +99,7 @@ const PolicyDetails = () => {
   const [loading, setLoading] = useState(isValidId);
   const [loadError, setLoadError] = useState('');
 
-  // Dynamic schema options & classes (zero hardcoded fallbacks)
-  const [memberTypes, setMemberTypes] = useState([]);
-  const [membershipStatuses, setMembershipStatuses] = useState([]);
+  // Classes lookup (fresh from server)
   const [classes, setClasses] = useState([]);
 
   // Inline Edit & Inline Delete confirmation (no modals)
@@ -215,14 +211,7 @@ const PolicyDetails = () => {
 
   const loadLookups = useCallback(async () => {
     try {
-      const [optRes, clsRes] = await Promise.all([
-        fetchLibraryOptionsApi(),
-        fetchClassesApi().catch(() => ({ data: [] })),
-      ]);
-      const norm = (arr) =>
-        Array.isArray(arr) ? arr.map((x) => (typeof x === 'object' && x !== null ? x.code : x)) : [];
-      setMemberTypes(norm(optRes?.data?.memberTypes));
-      setMembershipStatuses(norm(optRes?.data?.membershipStatuses));
+      const clsRes = await fetchClassesApi({ activeOnly: true }).catch(() => ({ data: [] }));
       const clsData = clsRes?.data;
       const clsList = Array.isArray(clsData)
         ? clsData
@@ -231,7 +220,7 @@ const PolicyDetails = () => {
         : [];
       setClasses(clsList);
     } catch (err) {
-      toast.error(err?.message || 'Failed to load policy lookup options.');
+      toast.error(err?.message || 'Failed to load class options.');
     }
   }, []);
 
@@ -336,16 +325,6 @@ const PolicyDetails = () => {
     return () => window.removeEventListener('branch_changed', onBranchChange);
   }, []);
 
-  const memberTypeOptions = useMemo(
-    () => memberTypes.map((mt) => ({ id: mt, label: formatStatusLabel(mt) })),
-    [memberTypes]
-  );
-
-  const membershipStatusOptions = useMemo(
-    () => membershipStatuses.map((s) => ({ id: s, label: formatStatusLabel(s) })),
-    [membershipStatuses]
-  );
-
   const classOptions = useMemo(
     () =>
       classes.map((cls) => {
@@ -356,11 +335,10 @@ const PolicyDetails = () => {
     [classes, isMultiBranch]
   );
 
-  const selectedMemberType = useMemo(() => {
-    if (!editForm.member_type) return [];
-    const found = memberTypeOptions.find((o) => o.id === editForm.member_type);
-    return found ? [found] : [{ id: editForm.member_type, label: formatStatusLabel(editForm.member_type) }];
-  }, [editForm.member_type, memberTypeOptions]);
+  const selectedMemberType = useMemo(
+    () => findOptionById(MEMBER_TYPE_OPTIONS, editForm.member_type),
+    [editForm.member_type]
+  );
 
   const selectedClassOption = useMemo(() => {
     if (!editForm.class_id) return [];
@@ -669,13 +647,11 @@ const PolicyDetails = () => {
                     <Form.Label className="fw-semibold">
                       Member Type <span className="text-danger">*</span>
                     </Form.Label>
-                    <Typeahead
+                    <LibrarySelect
                       id="details-policy-member-type"
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
+                      clearButton={false}
                       disabled={saving}
-                      options={memberTypeOptions}
+                      options={MEMBER_TYPE_OPTIONS}
                       selected={selectedMemberType}
                       placeholder="Select member type..."
                       onChange={(sel) => {
@@ -694,12 +670,8 @@ const PolicyDetails = () => {
                 <Col md={3}>
                   <Form.Group controlId="editPolicyClass">
                     <Form.Label className="fw-semibold">Target Class (Students)</Form.Label>
-                    <Typeahead
+                    <LibrarySelect
                       id="details-policy-class"
-                      clearButton
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
                       disabled={saving || editForm.member_type !== 'STUDENT'}
                       options={classOptions}
                       selected={editForm.member_type === 'STUDENT' ? selectedClassOption : []}
@@ -722,14 +694,17 @@ const PolicyDetails = () => {
                 <Col md={2}>
                   <Form.Group controlId="editPolicyStatus">
                     <Form.Label className="fw-semibold">Status</Form.Label>
-                    <Form.Select
+                    <LibrarySelect
+                      id="details-policy-status"
+                      clearButton={false}
                       disabled={saving}
-                      value={editForm.status}
-                      onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                    >
-                      <option value="1">Active</option>
-                      <option value="2">Inactive</option>
-                    </Form.Select>
+                      options={RECORD_STATUS_OPTIONS}
+                      selected={findOptionById(RECORD_STATUS_OPTIONS, editForm.status)}
+                      placeholder="Select status..."
+                      onChange={(sel) =>
+                        setEditForm((prev) => ({ ...prev, status: sel[0]?.id || '1' }))
+                      }
+                    />
                   </Form.Group>
                 </Col>
 
@@ -1035,13 +1010,9 @@ const PolicyDetails = () => {
               <Col md={7} lg={6}>
                 <Row className="g-2 justify-content-end">
                   <Col sm={5}>
-                    <Typeahead
+                    <LibrarySelect
                       id="policy-details-member-status"
-                      clearButton
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
-                      options={membershipStatusOptions}
+                      options={MEMBERSHIP_STATUS_OPTIONS}
                       selected={memberStatusFilter ? [memberStatusFilter] : []}
                       placeholder="Filter by status..."
                       onChange={(sel) => {

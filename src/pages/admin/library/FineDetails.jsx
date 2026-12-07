@@ -20,6 +20,7 @@ import {
 } from '../../../api/adminLibrary.api';
 import usePermission from '../../../hooks/usePermission';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
+import { openLibraryFineReceiptInTab } from '../../../pdf/libraryAndPayrollPdf';
 
 const formatDate = (val) => {
   if (!val) return '-';
@@ -323,6 +324,19 @@ const FineDetails = () => {
         </Col>
         <Col xs="auto">
           <Stack direction="horizontal" gap={2} className="flex-wrap">
+            <Button
+              variant="outline-primary"
+              onClick={async () => {
+                try {
+                  await openLibraryFineReceiptInTab(fine);
+                } catch (err) {
+                  console.error('Failed to open library fine receipt PDF:', err);
+                  toast.error('Failed to open fine receipt PDF.');
+                }
+              }}
+            >
+              <i className="ti ti-file-type-pdf me-1"></i>Fine Receipt PDF
+            </Button>
             {isSettleable && Boolean(fine.fee_invoice_id) && (
               <Button
                 variant="primary"

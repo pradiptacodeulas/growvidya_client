@@ -19,16 +19,25 @@ import {
 import Tab from 'react-bootstrap/Tab';
 import Tabs from 'react-bootstrap/Tabs';
 import Table from 'react-bootstrap/Table';
-import { AsyncTypeahead, Typeahead } from 'react-bootstrap-typeahead';
+import LibrarySelect from '../../../components/library/LibrarySelect';
 import {
-  fetchLibraryOptionsApi,
+  ACQUISITION_TYPE_OPTIONS,
+  ACQUISITION_STATUS_OPTIONS,
+  FINE_TYPE_OPTIONS,
+  FINE_STATUS_OPTIONS,
+  AUDIT_STATUS_OPTIONS,
+  MEMBER_TYPE_OPTIONS,
+  RECORD_STATUS_OPTIONS,
+  findOptionById,
+} from '../../../constants/libraryEnums';
+import {
+  fetchLibraryLookupApi,
   fetchLibraryVendorsApi,
   createLibraryVendorApi,
   fetchLibraryAcquisitionsApi,
   createLibraryAcquisitionApi,
   fetchLibraryFinesApi,
   createLibraryFineApi,
-  searchLibraryNoDuesCandidatesApi,
   checkLibraryNoDuesApi,
   fetchLibraryClearanceCertificatesApi,
   issueLibraryClearanceCertificateApi,
@@ -36,11 +45,7 @@ import {
   fetchLibraryAuditsApi,
   createLibraryAuditApi,
   fetchLibraryOverviewApi,
-  fetchLibrariesApi,
-  fetchRacksShelvesApi,
-  fetchLibraryBooksApi,
   fetchBookCopiesApi,
-  fetchLibraryMembersApi,
   fetchLibraryCirculationsApi,
   fetchLibraryCirculationByIdApi,
 } from '../../../api/adminLibrary.api';
@@ -75,13 +80,6 @@ const formatLabel = (code) =>
   String(code || '')
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (ch) => ch.toUpperCase());
-
-const filterTypeaheadOptions = (option, props) => {
-  const text = String(props.text || '').trim().toLowerCase();
-  const selectedLabel = String(props.selected?.[0]?.label || '').trim().toLowerCase();
-  if (!text || text === selectedLabel) return true;
-  return String(option.label || '').toLowerCase().includes(text);
-};
 
 const getSuggestedFineAmount = (preview, fineType) => {
   if (!preview) return '';
@@ -330,16 +328,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
 
   const activeTab = permittedTab;
 
-  // Dynamic schema ENUM options (loaded once)
-  const [schemaOptions, setSchemaOptions] = useState({
-    acquisitionTypes: [],
-    acquisitionStatuses: [],
-    fineTypes: [],
-    fineStatuses: [],
-    auditStatuses: [],
-    memberTypes: [],
-  });
-
   // Tab errors
   const [acqError, setAcqError] = useState('');
   const [vendorError, setVendorError] = useState('');
@@ -379,8 +367,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   const [acqForm, setAcqForm] = useState({
     selected_library: null,
     selected_vendor: null,
-    acq_type: '',
-    acq_status: '',
+    acq_type: 'PURCHASE',
+    acq_status: 'RECEIVED',
     order_date: getLocalTodayStr(),
     invoice_no: '',
     donor_name: '',
@@ -388,7 +376,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
     items: [createEmptyAcqLine(1)],
   });
 
-  // Shared AsyncTypeahead pickers for Acquisition / Audit
+  // Fresh synchronous lookup options for Acquisition / Audit pickers
   const [libraryPickerOptions, setLibraryPickerOptions] = useState([]);
   const [libraryPickerLoading, setLibraryPickerLoading] = useState(false);
   const [vendorPickerOptions, setVendorPickerOptions] = useState([]);
@@ -422,7 +410,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   const [fineForm, setFineForm] = useState({
     selected_member: null,
     selected_loan: null,
-    fine_type: '',
+    fine_type: 'DAMAGE',
     amount: '',
     due_date: getLocalTodayStr(),
     remarks: '',
@@ -524,56 +512,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   const fineSearchMountedRef = useRef(false);
   const certSearchMountedRef = useRef(false);
   const auditSearchMountedRef = useRef(false);
-
-  // Load schema options ONCE on mount
-  useEffect(() => {
-    let active = true;
-    fetchLibraryOptionsApi()
-      .then((res) => {
-        if (!active) return;
-        const opts = res?.data || {};
-        const norm = (arr) =>
-          Array.isArray(arr)
-            ? arr.map((x) => (typeof x === 'object' && x !== null ? x.code : x))
-            : [];
-        const acqTypes = norm(opts.acquisitionTypes);
-        const acqStatuses = norm(opts.acquisitionStatuses);
-        const fineTypes = norm(opts.fineTypes);
-        const fineStatuses = norm(opts.fineStatuses);
-        const auditStatuses = norm(opts.auditStatuses);
-        const memberTypes = norm(opts.memberTypes);
-
-        setSchemaOptions({
-          acquisitionTypes: acqTypes,
-          acquisitionStatuses: acqStatuses,
-          fineTypes,
-          fineStatuses,
-          auditStatuses,
-          memberTypes,
-        });
-
-        setAcqForm((prev) => ({
-          ...prev,
-          acq_type: prev.acq_type || (acqTypes.includes('PURCHASE') ? 'PURCHASE' : acqTypes[0] || ''),
-          acq_status:
-            prev.acq_status ||
-            (acqStatuses.includes('RECEIVED') ? 'RECEIVED' : acqStatuses[0] || ''),
-        }));
-        setFineForm((prev) => ({
-          ...prev,
-          fine_type: prev.fine_type || (fineTypes.includes('DAMAGE') ? 'DAMAGE' : fineTypes[0] || ''),
-        }));
-        if (memberTypes.length > 0 && !memberTypes.includes('STUDENT')) {
-          setNoDuesType(memberTypes[0]);
-        }
-      })
-      .catch((err) => {
-        if (active) toast.error(err?.message || 'Failed to load library dropdown options.');
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   // Debounced searches
   useEffect(() => {
@@ -960,19 +898,15 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   }, []);
 
   // =========================================================
-  // ASYNC TYPEAHEAD SEARCH HANDLERS
+  // FRESH SYNCHRONOUS LOOKUP LOADERS (ZERO CACHE)
   // =========================================================
-  const searchLibraries = useCallback(async (query = '') => {
+  const loadLibrariesLookup = useCallback(async () => {
     const seq = ++libPickerSeq.current;
     try {
       setLibraryPickerLoading(true);
-      const res = await fetchLibrariesApi({
-        page: 1,
-        limit: 25,
-        search: String(query || '').trim() || undefined,
-      });
+      const res = await fetchLibraryLookupApi('libraries');
       if (seq !== libPickerSeq.current) return;
-      const { items } = parsePaginatedResponse(res, 1, 25);
+      const items = Array.isArray(res?.data) ? res.data : [];
       setLibraryPickerOptions(
         items.map((lib) => ({
           id: String(lib.id),
@@ -988,18 +922,13 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
     }
   }, []);
 
-  const searchVendors = useCallback(async (query = '') => {
+  const loadVendorsLookup = useCallback(async () => {
     const seq = ++venPickerSeq.current;
     try {
       setVendorPickerLoading(true);
-      const res = await fetchLibraryVendorsApi({
-        page: 1,
-        limit: 25,
-        status: 1,
-        search: String(query || '').trim() || undefined,
-      });
+      const res = await fetchLibraryLookupApi('vendors');
       if (seq !== venPickerSeq.current) return;
-      const { items } = parsePaginatedResponse(res, 1, 25);
+      const items = Array.isArray(res?.data) ? res.data : [];
       setVendorPickerOptions(
         items.map((v) => ({
           id: String(v.id),
@@ -1013,23 +942,17 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
     }
   }, []);
 
-  const searchBooks = useCallback(async (query = '') => {
+  const loadBooksLookup = useCallback(async () => {
     const seq = ++bookPickerSeq.current;
     try {
       setBookPickerLoading(true);
-      const res = await fetchLibraryBooksApi({
-        page: 1,
-        limit: 25,
-        search: String(query || '').trim() || undefined,
-      });
+      const res = await fetchLibraryLookupApi('books');
       if (seq !== bookPickerSeq.current) return;
-      const { items } = parsePaginatedResponse(res, 1, 25);
+      const items = Array.isArray(res?.data) ? res.data : [];
       setBookPickerOptions(
         items.map((bk) => ({
           id: String(bk.id),
-          label: `${bk.title}${bk.category_name ? ` (${bk.category_name})` : ''}${
-            bk.isbn_13 ? ` — ${bk.isbn_13}` : ''
-          }`,
+          label: `${bk.title}${bk.isbn_13 ? ` — ${bk.isbn_13}` : ''}`,
           defaultPrice: bk.replacement_price ?? bk.default_price ?? 0,
         }))
       );
@@ -1040,7 +963,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
     }
   }, []);
 
-  const searchRacksForLibrary = useCallback(async (libraryId, query = '') => {
+  const loadRacksForLibrary = useCallback(async (libraryId) => {
     const seq = ++rackPickerSeq.current;
     if (!libraryId) {
       setRackPickerOptions([]);
@@ -1048,14 +971,9 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
     }
     try {
       setRackPickerLoading(true);
-      const res = await fetchRacksShelvesApi({
-        library_id: libraryId,
-        page: 1,
-        limit: 25,
-        search: String(query || '').trim() || undefined,
-      });
+      const res = await fetchLibraryLookupApi('racks', { library_id: libraryId });
       if (seq !== rackPickerSeq.current) return;
-      const { items } = parsePaginatedResponse(res, 1, 25);
+      const items = Array.isArray(res?.data) ? res.data : [];
       setRackPickerOptions(
         items.map((r) => ({
           id: String(r.id),
@@ -1069,17 +987,13 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
     }
   }, []);
 
-  const searchMembers = useCallback(async (query = '') => {
+  const loadMembersLookup = useCallback(async () => {
     const seq = ++memPickerSeq.current;
     try {
       setMemberPickerLoading(true);
-      const res = await fetchLibraryMembersApi({
-        page: 1,
-        limit: 25,
-        search: String(query || '').trim() || undefined,
-      });
+      const res = await fetchLibraryLookupApi('members');
       if (seq !== memPickerSeq.current) return;
-      const { items } = parsePaginatedResponse(res, 1, 25);
+      const items = Array.isArray(res?.data) ? res.data : [];
       setMemberPickerOptions(
         items.map((m) => ({
           id: String(m.id),
@@ -1168,8 +1082,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
     }
   }, []);
 
-  const searchNoDuesCandidates = useCallback(
-    async (query = '', overrides = {}) => {
+  const loadNoDuesCandidates = useCallback(
+    async (overrides = {}) => {
       const seq = ++noDuesCandSeq.current;
       const targetType = overrides.targetType !== undefined ? overrides.targetType : noDuesType;
       const classId = overrides.classId !== undefined ? overrides.classId : noDuesClass?.id || '';
@@ -1182,12 +1096,10 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
       }
       try {
         setNoDuesCandidateLoading(true);
-        const res = await searchLibraryNoDuesCandidatesApi({
-          member_type: targetType,
+        const res = await fetchLibraryLookupApi('no-dues-candidates', {
+          target_type: targetType,
           class_id: targetType === 'STUDENT' && classId ? classId : undefined,
           section_id: targetType === 'STUDENT' && sectionId ? sectionId : undefined,
-          search: String(query || '').trim() || undefined,
-          limit: 25,
         });
         if (seq !== noDuesCandSeq.current) return;
         const rows = Array.isArray(res?.data) ? res.data : [];
@@ -1210,7 +1122,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
       } catch (err) {
         if (seq === noDuesCandSeq.current) {
           setNoDuesCandidateOptions([]);
-          toast.error(err?.message || 'Failed to search No-Dues candidates.');
+          toast.error(err?.message || 'Failed to load No-Dues candidates.');
         }
       } finally {
         if (seq === noDuesCandSeq.current) setNoDuesCandidateLoading(false);
@@ -1269,30 +1181,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   // =========================================================
   // MEMOIZED OPTIONS
   // =========================================================
-  const acqTypeOptions = useMemo(
-    () => schemaOptions.acquisitionTypes.map((c) => ({ id: c, label: formatLabel(c) })),
-    [schemaOptions.acquisitionTypes]
-  );
-  const acqStatusOptions = useMemo(
-    () => schemaOptions.acquisitionStatuses.map((c) => ({ id: c, label: formatLabel(c) })),
-    [schemaOptions.acquisitionStatuses]
-  );
-  const fineTypeOptions = useMemo(
-    () => schemaOptions.fineTypes.map((c) => ({ id: c, label: formatLabel(c) })),
-    [schemaOptions.fineTypes]
-  );
-  const fineStatusOptions = useMemo(
-    () => schemaOptions.fineStatuses.map((c) => ({ id: c, label: formatLabel(c) })),
-    [schemaOptions.fineStatuses]
-  );
-  const auditStatusOptions = useMemo(
-    () => schemaOptions.auditStatuses.map((c) => ({ id: c, label: formatLabel(c) })),
-    [schemaOptions.auditStatuses]
-  );
-  const memberTypeOptions = useMemo(
-    () => schemaOptions.memberTypes.map((c) => ({ id: c, label: formatLabel(c) })),
-    [schemaOptions.memberTypes]
-  );
   const classOptions = useMemo(
     () =>
       noDuesClasses.map((c) => ({
@@ -1419,7 +1307,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
       }
 
       setAddBookTargetLineKey(null);
-      await searchBooks('');
+      await loadBooksLookup();
       if (newBookOpt?.id) {
         setBookPickerOptions((prev) =>
           prev.some((opt) => String(opt.id) === String(newBookOpt.id))
@@ -1428,7 +1316,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
         );
       }
     },
-    [addBookTargetLineKey, searchBooks]
+    [addBookTargetLineKey, loadBooksLookup]
   );
 
   const handleCreateAcquisition = async (e) => {
@@ -1641,7 +1529,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
         setNoDuesSections([]);
       }
       if (seq !== noDuesSectionsSeq.current) return;
-      searchNoDuesCandidates('', { classId: picked.id, sectionId: '' });
+      loadNoDuesCandidates({ classId: picked.id, sectionId: '' });
     } else {
       setNoDuesCandidateOptions([]);
     }
@@ -1900,9 +1788,9 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                   onClick={() => {
                     setShowVendorForm(false);
                     if (!showAcqForm) {
-                      searchLibraries('');
-                      searchVendors('');
-                      searchBooks('');
+                      loadLibrariesLookup();
+                      loadVendorsLookup();
+                      loadBooksLookup();
                     }
                     setShowAcqForm((prev) => !prev);
                   }}
@@ -1938,27 +1826,13 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Form.Label className="fw-semibold">
                             Receiving Campus Library <span className="text-danger">*</span>
                           </Form.Label>
-                          <AsyncTypeahead
+                          <LibrarySelect
                             id="acq-receiving-library"
-                            clearButton
-                            positionFixed
-                            flip
-                            useCache={false}
-                            minLength={0}
-                            delay={300}
                             disabled={savingAcq}
-                            filterBy={() => true}
                             isLoading={libraryPickerLoading}
                             options={libraryPickerOptions}
                             selected={acqForm.selected_library ? [acqForm.selected_library] : []}
-                            onSearch={searchLibraries}
-                            onInputChange={(text) => {
-                              if (!text.trim()) searchLibraries('');
-                            }}
-                            onFocus={() => {
-                              if (libraryPickerOptions.length === 0) searchLibraries('');
-                            }}
-                            placeholder="Search & select campus library..."
+                            placeholder="Select campus library..."
                             onChange={(sel) => {
                               const picked = sel[0] || null;
                               setAcqForm((prev) => ({
@@ -1966,7 +1840,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                 selected_library: picked,
                                 items: prev.items.map((it) => ({ ...it, selected_rack: null })),
                               }));
-                              searchRacksForLibrary(picked?.id || '', '');
+                              loadRacksForLibrary(picked?.id || '');
                             }}
                           />
                         </Form.Group>
@@ -1977,14 +1851,12 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Form.Label className="fw-semibold">
                             Acquisition Type <span className="text-danger">*</span>
                           </Form.Label>
-                          <Typeahead
+                          <LibrarySelect
                             id="acq-type-select"
-                            positionFixed
-                            flip
-                            filterBy={filterTypeaheadOptions}
+                            clearButton={false}
                             disabled={savingAcq}
-                            options={acqTypeOptions}
-                            selected={acqTypeOptions.filter((o) => o.id === acqForm.acq_type)}
+                            options={ACQUISITION_TYPE_OPTIONS}
+                            selected={findOptionById(ACQUISITION_TYPE_OPTIONS, acqForm.acq_type)}
                             placeholder="Select acquisition type..."
                             onChange={(sel) =>
                               setAcqForm((prev) => ({ ...prev, acq_type: sel[0]?.id || '' }))
@@ -1998,14 +1870,15 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Form.Label className="fw-semibold">
                             Batch Status <span className="text-danger">*</span>
                           </Form.Label>
-                          <Typeahead
+                          <LibrarySelect
                             id="acq-status-select"
-                            positionFixed
-                            flip
-                            filterBy={filterTypeaheadOptions}
+                            clearButton={false}
                             disabled={savingAcq}
-                            options={acqStatusOptions}
-                            selected={acqStatusOptions.filter((o) => o.id === acqForm.acq_status)}
+                            options={ACQUISITION_STATUS_OPTIONS}
+                            selected={findOptionById(
+                              ACQUISITION_STATUS_OPTIONS,
+                              acqForm.acq_status
+                            )}
                             placeholder="Select status..."
                             onChange={(sel) =>
                               setAcqForm((prev) => ({ ...prev, acq_status: sel[0]?.id || '' }))
@@ -2021,27 +1894,13 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                       <Col md={4}>
                         <Form.Group controlId="acqVendor">
                           <Form.Label className="fw-semibold">Vendor / Supplier</Form.Label>
-                          <AsyncTypeahead
+                          <LibrarySelect
                             id="acq-vendor-picker"
-                            clearButton
-                            positionFixed
-                            flip
-                            useCache={false}
-                            minLength={0}
-                            delay={300}
                             disabled={savingAcq}
-                            filterBy={() => true}
                             isLoading={vendorPickerLoading}
                             options={vendorPickerOptions}
                             selected={acqForm.selected_vendor ? [acqForm.selected_vendor] : []}
-                            onSearch={searchVendors}
-                            onInputChange={(text) => {
-                              if (!text.trim()) searchVendors('');
-                            }}
-                            onFocus={() => {
-                              if (vendorPickerOptions.length === 0) searchVendors('');
-                            }}
-                            placeholder="Search active vendor (optional)..."
+                            placeholder="Select active vendor (optional)..."
                             onChange={(sel) =>
                               setAcqForm((prev) => ({ ...prev, selected_vendor: sel[0] || null }))
                             }
@@ -2154,27 +2013,13 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                     Book Title <span className="text-danger">*</span>
                                   </Form.Label>
                                   <InputGroup>
-                                    <AsyncTypeahead
+                                    <LibrarySelect
                                       id={`acq-book-${item.key}`}
-                                      clearButton
-                                      positionFixed
-                                      flip
-                                      useCache={false}
-                                      minLength={0}
-                                      delay={300}
                                       disabled={savingAcq}
-                                      filterBy={() => true}
                                       isLoading={bookPickerLoading}
                                       options={bookPickerOptions}
                                       selected={item.selected_book ? [item.selected_book] : []}
-                                      onSearch={searchBooks}
-                                      onInputChange={(text) => {
-                                        if (!text.trim()) searchBooks('');
-                                      }}
-                                      onFocus={() => {
-                                        if (bookPickerOptions.length === 0) searchBooks('');
-                                      }}
-                                      placeholder="Search catalog book..."
+                                      placeholder="Select catalog book..."
                                       onChange={(sel) => {
                                         const picked = sel[0] || null;
                                         updateAcqLine(item.key, {
@@ -2210,30 +2055,12 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                   <Form.Label className="small fw-semibold mb-1">
                                     Rack / Shelf (Optional)
                                   </Form.Label>
-                                  <AsyncTypeahead
+                                  <LibrarySelect
                                     id={`acq-rack-${item.key}`}
-                                    clearButton
-                                    positionFixed
-                                    flip
-                                    useCache={false}
-                                    minLength={0}
-                                    delay={300}
                                     disabled={savingAcq || !acqForm.selected_library?.id}
-                                    filterBy={() => true}
                                     isLoading={rackPickerLoading}
                                     options={rackPickerOptions}
                                     selected={item.selected_rack ? [item.selected_rack] : []}
-                                    onSearch={(q) =>
-                                      searchRacksForLibrary(acqForm.selected_library?.id, q)
-                                    }
-                                    onFocus={() => {
-                                      if (
-                                        acqForm.selected_library?.id &&
-                                        rackPickerOptions.length === 0
-                                      ) {
-                                        searchRacksForLibrary(acqForm.selected_library.id, '');
-                                      }
-                                    }}
                                     placeholder={
                                       acqForm.selected_library?.id
                                         ? 'Optional shelf...'
@@ -2438,16 +2265,17 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                       <Col md={2}>
                         <Form.Group controlId="newVendorStatus">
                           <Form.Label className="fw-semibold">Status</Form.Label>
-                          <Form.Select
+                          <LibrarySelect
+                            id="new-vendor-status"
+                            clearButton={false}
                             disabled={savingVendor}
-                            value={vendorForm.status}
-                            onChange={(e) =>
-                              setVendorForm({ ...vendorForm, status: e.target.value })
+                            options={RECORD_STATUS_OPTIONS}
+                            selected={findOptionById(RECORD_STATUS_OPTIONS, vendorForm.status)}
+                            placeholder="Select status..."
+                            onChange={(sel) =>
+                              setVendorForm((prev) => ({ ...prev, status: sel[0]?.id || '1' }))
                             }
-                          >
-                            <option value="1">Active</option>
-                            <option value="2">Inactive</option>
-                          </Form.Select>
+                          />
                         </Form.Group>
                       </Col>
 
@@ -2549,13 +2377,9 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                   <Col lg={8}>
                     <Row className="g-2 justify-content-end">
                       <Col sm={3}>
-                        <Typeahead
+                        <LibrarySelect
                           id="acq-filter-type"
-                          clearButton
-                          positionFixed
-                          flip
-                          filterBy={filterTypeaheadOptions}
-                          options={acqTypeOptions}
+                          options={ACQUISITION_TYPE_OPTIONS}
                           selected={acqTypeFilter ? [acqTypeFilter] : []}
                           placeholder="All types..."
                           onChange={(sel) => {
@@ -2565,13 +2389,9 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                         />
                       </Col>
                       <Col sm={3}>
-                        <Typeahead
+                        <LibrarySelect
                           id="acq-filter-status"
-                          clearButton
-                          positionFixed
-                          flip
-                          filterBy={filterTypeaheadOptions}
-                          options={acqStatusOptions}
+                          options={ACQUISITION_STATUS_OPTIONS}
                           selected={acqStatusFilter ? [acqStatusFilter] : []}
                           placeholder="All statuses..."
                           onChange={(sel) => {
@@ -2733,18 +2553,16 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                   <Col md={7} lg={6}>
                     <Row className="g-2 justify-content-end">
                       <Col sm={4}>
-                        <Form.Select
-                          value={vendorStatusFilter}
-                          aria-label="Filter vendors by status"
-                          onChange={(e) => {
-                            setVendorStatusFilter(e.target.value);
+                        <LibrarySelect
+                          id="vendor-status-filter"
+                          options={RECORD_STATUS_OPTIONS}
+                          selected={findOptionById(RECORD_STATUS_OPTIONS, vendorStatusFilter)}
+                          placeholder="All statuses..."
+                          onChange={(sel) => {
+                            setVendorStatusFilter(sel[0]?.id || '');
                             setVendorPage(1);
                           }}
-                        >
-                          <option value="">All Statuses</option>
-                          <option value="1">Active</option>
-                          <option value="2">Inactive</option>
-                        </Form.Select>
+                        />
                       </Col>
                       <Col sm={8}>
                         <InputGroup>
@@ -2881,7 +2699,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                   variant={showFineForm ? 'secondary' : 'primary'}
                   disabled={isAllBranchesView}
                   onClick={() => {
-                    if (!showFineForm) searchMembers('');
+                    if (!showFineForm) loadMembersLookup();
                     setShowFineForm((prev) => !prev);
                   }}
                 >
@@ -2906,27 +2724,13 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Form.Label className="fw-semibold">
                             Library Member <span className="text-danger">*</span>
                           </Form.Label>
-                          <AsyncTypeahead
+                          <LibrarySelect
                             id="manual-fine-member"
-                            clearButton
-                            positionFixed
-                            flip
-                            useCache={false}
-                            minLength={0}
-                            delay={300}
                             disabled={savingFine}
-                            filterBy={() => true}
                             isLoading={memberPickerLoading}
                             options={memberPickerOptions}
                             selected={fineForm.selected_member ? [fineForm.selected_member] : []}
-                            onSearch={searchMembers}
-                            onInputChange={(text) => {
-                              if (!text.trim()) searchMembers('');
-                            }}
-                            onFocus={() => {
-                              if (memberPickerOptions.length === 0) searchMembers('');
-                            }}
-                            placeholder="Search member name or card no..."
+                            placeholder="Select member name or card no..."
                             onChange={(sel) => {
                               const picked = sel[0] || null;
                               loanPreviewSeq.current += 1;
@@ -2949,12 +2753,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Form.Label className="fw-semibold">
                             Related Book Loan (Optional)
                           </Form.Label>
-                          <Typeahead
+                          <LibrarySelect
                             id="manual-fine-loan"
-                            clearButton
-                            positionFixed
-                            flip
-                            filterBy={filterTypeaheadOptions}
                             disabled={savingFine || !fineForm.selected_member?.id}
                             isLoading={memberLoanLoading || loadingLoanPreview}
                             options={memberLoanOptions}
@@ -3018,14 +2818,12 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Form.Label className="fw-semibold">
                             Fine Type <span className="text-danger">*</span>
                           </Form.Label>
-                          <Typeahead
+                          <LibrarySelect
                             id="manual-fine-type"
-                            positionFixed
-                            flip
-                            filterBy={filterTypeaheadOptions}
+                            clearButton={false}
                             disabled={savingFine}
-                            options={fineTypeOptions}
-                            selected={fineTypeOptions.filter((o) => o.id === fineForm.fine_type)}
+                            options={FINE_TYPE_OPTIONS}
+                            selected={findOptionById(FINE_TYPE_OPTIONS, fineForm.fine_type)}
                             placeholder="Select fine type..."
                             onChange={(sel) => {
                               const nextType = sel[0]?.id || '';
@@ -3129,13 +2927,9 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                       <Col lg={8}>
                         <Row className="g-2 justify-content-end">
                           <Col sm={3}>
-                            <Typeahead
+                            <LibrarySelect
                               id="fine-filter-type"
-                              clearButton
-                              positionFixed
-                              flip
-                              filterBy={filterTypeaheadOptions}
-                              options={fineTypeOptions}
+                              options={FINE_TYPE_OPTIONS}
                               selected={fineTypeFilter ? [fineTypeFilter] : []}
                               placeholder="All types..."
                               onChange={(sel) => {
@@ -3145,13 +2939,9 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                             />
                           </Col>
                           <Col sm={3}>
-                            <Typeahead
+                            <LibrarySelect
                               id="fine-filter-status"
-                              clearButton
-                              positionFixed
-                              flip
-                              filterBy={filterTypeaheadOptions}
-                              options={fineStatusOptions}
+                              options={FINE_STATUS_OPTIONS}
                               selected={fineStatusFilter ? [fineStatusFilter] : []}
                               placeholder="All statuses..."
                               onChange={(sel) => {
@@ -3332,14 +3122,10 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Form.Label className="fw-semibold">
                             Person Type <span className="text-danger">*</span>
                           </Form.Label>
-                          <Typeahead
+                          <LibrarySelect
                             id="no-dues-member-type"
-                            clearButton
-                            positionFixed
-                            flip
-                            filterBy={filterTypeaheadOptions}
-                            options={memberTypeOptions}
-                            selected={memberTypeOptions.filter((o) => o.id === noDuesType)}
+                            options={MEMBER_TYPE_OPTIONS}
+                            selected={findOptionById(MEMBER_TYPE_OPTIONS, noDuesType)}
                             placeholder="Select type..."
                             onChange={(sel) => {
                               const nextType = sel[0]?.id || '';
@@ -3351,7 +3137,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                               setNoDuesResult(null);
                               setNoDuesCandidateOptions([]);
                               if (nextType === 'TEACHER' || nextType === 'STAFF') {
-                                searchNoDuesCandidates('', {
+                                loadNoDuesCandidates({
                                   targetType: nextType,
                                   classId: '',
                                   sectionId: '',
@@ -3369,12 +3155,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                               <Form.Label className="fw-semibold">
                                 Class <span className="text-danger">*</span>
                               </Form.Label>
-                              <Typeahead
+                              <LibrarySelect
                                 id="no-dues-class"
-                                clearButton
-                                positionFixed
-                                flip
-                                filterBy={filterTypeaheadOptions}
                                 options={classOptions}
                                 selected={noDuesClass ? [noDuesClass] : []}
                                 placeholder="Select class..."
@@ -3385,12 +3167,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Col md={2}>
                             <Form.Group controlId="noDuesSection">
                               <Form.Label className="fw-semibold">Section</Form.Label>
-                              <Typeahead
+                              <LibrarySelect
                                 id="no-dues-section"
-                                clearButton
-                                positionFixed
-                                flip
-                                filterBy={filterTypeaheadOptions}
                                 disabled={!noDuesClass}
                                 options={sectionOptions}
                                 selected={noDuesSection ? [noDuesSection] : []}
@@ -3400,7 +3178,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                   setNoDuesSection(sec);
                                   setNoDuesCandidate(null);
                                   setNoDuesResult(null);
-                                  searchNoDuesCandidates('', { sectionId: sec?.id || '' });
+                                  loadNoDuesCandidates({ sectionId: sec?.id || '' });
                                 }}
                               />
                             </Form.Group>
@@ -3414,35 +3192,18 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                             Select {noDuesType ? formatLabel(noDuesType) : 'Person'}{' '}
                             <span className="text-danger">*</span>
                           </Form.Label>
-                          <AsyncTypeahead
+                          <LibrarySelect
                             id="no-dues-candidate-picker"
-                            clearButton
-                            positionFixed
-                            flip
-                            useCache={false}
-                            minLength={0}
-                            delay={300}
                             disabled={!noDuesType || (noDuesType === 'STUDENT' && !noDuesClass)}
-                            filterBy={() => true}
                             isLoading={noDuesCandidateLoading}
                             options={noDuesCandidateOptions}
                             selected={noDuesCandidate ? [noDuesCandidate] : []}
-                            onSearch={(q) => searchNoDuesCandidates(q)}
-                            onFocus={() => {
-                              if (
-                                noDuesType &&
-                                (noDuesType !== 'STUDENT' || noDuesClass) &&
-                                noDuesCandidateOptions.length === 0
-                              ) {
-                                searchNoDuesCandidates('');
-                              }
-                            }}
                             placeholder={
                               !noDuesType
                                 ? 'Select person type first...'
                                 : noDuesType === 'STUDENT' && !noDuesClass
                                 ? 'Select a class first...'
-                                : `Search ${noDuesType.toLowerCase()} by name, ID, or card no...`
+                                : `Select ${noDuesType.toLowerCase()} by name, ID, or card no...`
                             }
                             onChange={(sel) => {
                               setNoDuesCandidate(sel[0] || null);
@@ -4103,13 +3864,9 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                       </Card.Title>
                     </Col>
                     <Col lg={3}>
-                      <Typeahead
+                      <LibrarySelect
                         id="cert-member-type-filter"
-                        clearButton
-                        positionFixed
-                        flip
-                        filterBy={filterTypeaheadOptions}
-                        options={memberTypeOptions}
+                        options={MEMBER_TYPE_OPTIONS}
                         selected={certTypeFilter ? [certTypeFilter] : []}
                         placeholder="All member types"
                         onChange={(sel) => {
@@ -4303,7 +4060,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                   variant={showAuditForm ? 'secondary' : 'primary'}
                   disabled={isAllBranchesView}
                   onClick={() => {
-                    if (!showAuditForm) searchLibraries('');
+                    if (!showAuditForm) loadLibrariesLookup();
                     setConfirmingAuditSubmit(false);
                     setShowAuditForm((prev) => !prev);
                   }}
@@ -4328,27 +4085,13 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                         <Form.Label className="fw-semibold">
                           Campus Library <span className="text-danger">*</span>
                         </Form.Label>
-                        <AsyncTypeahead
+                        <LibrarySelect
                           id="audit-library-picker"
-                          clearButton
-                          positionFixed
-                          flip
-                          useCache={false}
-                          minLength={0}
-                          delay={300}
                           disabled={submittingAudit}
-                          filterBy={() => true}
                           isLoading={libraryPickerLoading}
                           options={libraryPickerOptions}
                           selected={auditLibrary ? [auditLibrary] : []}
-                          onSearch={searchLibraries}
-                          onInputChange={(text) => {
-                            if (!text.trim()) searchLibraries('');
-                          }}
-                          onFocus={() => {
-                            if (libraryPickerOptions.length === 0) searchLibraries('');
-                          }}
-                          placeholder="Search & select library to audit..."
+                          placeholder="Select library to audit..."
                           onChange={(sel) => {
                             const picked = sel[0] || null;
                             setAuditLibrary(picked);
@@ -4623,13 +4366,9 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                   <Col md={7} lg={6}>
                     <Row className="g-2 justify-content-end">
                       <Col sm={5}>
-                        <Typeahead
+                        <LibrarySelect
                           id="audit-filter-status"
-                          clearButton
-                          positionFixed
-                          flip
-                          filterBy={filterTypeaheadOptions}
-                          options={auditStatusOptions}
+                          options={AUDIT_STATUS_OPTIONS}
                           selected={auditStatusFilter ? [auditStatusFilter] : []}
                           placeholder="All statuses..."
                           onChange={(sel) => {

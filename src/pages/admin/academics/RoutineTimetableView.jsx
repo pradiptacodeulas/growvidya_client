@@ -20,6 +20,7 @@ import { apiFetch } from '../../../api/fetch.config';
 
 import Avatar from '../../../components/common/Avatar';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
+import { openTimetablePdfInTab } from '../../../pdf/academicAndNoticePdf';
 
 // Format time string HH:MM:SS to HH:MM AM/PM
 const formatTime = (timeStr) => {
@@ -415,6 +416,26 @@ const RoutineTimetableView = () => {
           </nav>
         </div>
         <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-outline-primary d-flex align-items-center"
+            disabled={loading || routines.length === 0}
+            onClick={async () => {
+              try {
+                await openTimetablePdfInTab({
+                  title: `Class Timetable — ${classInfo?.class_name || `Class ${classId}`}`,
+                  subtitle: `Section ${sectionInfo?.section_name || sectionId}`,
+                  routines,
+                  days,
+                });
+              } catch (err) {
+                console.error('Timetable PDF error:', err);
+                toast.error('Failed to open timetable PDF.');
+              }
+            }}
+          >
+            <i className="ti ti-file-type-pdf me-1"></i> Timetable PDF
+          </button>
           <Link
             to={`/admin/academics/routines/section/${encodeParam(classId)}`}
             className="btn btn-outline-secondary d-flex align-items-center"

@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import { fetchChildTimetableApi } from '../../api/parentChild.api';
+import { openTimetablePdfInTab } from '../../pdf/academicAndNoticePdf';
 import Avatar from '../../components/common/Avatar';
 import NoData from '../../components/common/NoData';
 import { resolveImageUrl } from '../../utils/url.util';
@@ -143,6 +145,25 @@ const ParentTimetable = () => {
             </div>
 
             <div className="d-flex gap-2">
+              <button
+                type="button"
+                className="btn btn-outline-primary btn-sm fw-semibold shadow-2xs d-flex align-items-center px-3"
+                disabled={routines.length === 0}
+                onClick={async () => {
+                  try {
+                    await openTimetablePdfInTab({
+                      title: 'Class Weekly Timetable',
+                      subtitle: `${activeChild?.class_name || ''}${activeChild?.section_name ? ` (${activeChild.section_name})` : ''}`,
+                      routines,
+                    });
+                  } catch (err) {
+                    console.error('Parent timetable PDF error:', err);
+                    toast.error('Failed to open timetable PDF.');
+                  }
+                }}
+              >
+                <i className="fa-solid fa-file-pdf me-1"></i> Timetable PDF
+              </button>
               <Link
                 to="/parent/dashboard"
                 className="btn btn-outline-secondary btn-sm fw-semibold shadow-2xs d-flex align-items-center px-3"

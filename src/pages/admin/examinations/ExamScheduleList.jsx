@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
+import { openExamSchedulePdfInTab } from '../../../pdf/academicAndNoticePdf';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import {
@@ -308,8 +309,31 @@ const ExamScheduleList = () => {
             </ol>
           </nav>
         </div>
-        {!isTeacher && (
-          <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
+        <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-outline-primary d-flex align-items-center"
+            disabled={loading || schedules.length === 0}
+            onClick={async () => {
+              try {
+                const examObj = exams.find((e) => String(e.id) === String(selectedExamId));
+                const classObj = classes.find((c) => String(c.id) === String(selectedClassId));
+                const yearObj = academicYears.find((y) => String(y.id) === String(selectedAcademicYearId));
+                await openExamSchedulePdfInTab({
+                  examName: examObj?.exam_name || examObj?.name || 'Examination Date Sheet',
+                  className: classObj?.class_name || '',
+                  academicYear: yearObj?.academic_year || yearObj?.name || '',
+                  schedules,
+                });
+              } catch (err) {
+                console.error('Exam schedule PDF error:', err);
+                toast.error('Failed to open exam schedule PDF.');
+              }
+            }}
+          >
+            <i className="ti ti-file-type-pdf me-1"></i>Date Sheet PDF
+          </button>
+          {!isTeacher && (
             <Link
               to={`${basePath}/examinations/schedules/add${
                 selectedExamId && selectedClassId
@@ -320,8 +344,8 @@ const ExamScheduleList = () => {
             >
               <i className="ti ti-square-rounded-plus me-2"></i>Add Schedule
             </Link>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Filter Bar */}

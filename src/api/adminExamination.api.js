@@ -1,4 +1,5 @@
 import apiClient from './axios.config';
+import { generateAdmitCardPdfBlob, generateMarksheetPdfBlob } from '../pdf/recordsPdf';
 import {
   sortExamsDesc,
   sortExamTypesDesc,
@@ -223,51 +224,53 @@ const adminExaminationApi = {
 
   downloadMarksheetPdf: async (dataOrParams) => {
     const isPost = dataOrParams && Array.isArray(dataOrParams.studentIds);
-    const config = {
-      responseType: 'blob',
-    };
-    if (isPost) {
-      const res = await apiClient.post('/admin/examinations/marksheet/pdf', dataOrParams, config);
-      return res.data;
+    const res = isPost
+      ? await apiClient.post('/admin/examinations/marksheet/pdf?format=json', dataOrParams)
+      : await apiClient.get('/admin/examinations/marksheet/pdf', {
+          params: { ...dataOrParams, format: 'json' },
+        });
+    const records = Array.isArray(res.data?.data) ? res.data.data : [];
+    if (records.length === 0) {
+      throw new Error('Marksheet is not available for the selected students.');
     }
-    const res = await apiClient.get('/admin/examinations/marksheet/pdf', {
-      params: dataOrParams,
-      ...config,
-    });
-    return res.data;
+    return await generateMarksheetPdfBlob(records);
   },
 
   downloadStudentMarksheetPdf: async (studentId, params = {}) => {
     const res = await apiClient.get(`/admin/examinations/marksheet/pdf/${studentId}`, {
-      params,
-      responseType: 'blob',
+      params: { ...params, format: 'json' },
     });
-    return res.data;
+    const records = Array.isArray(res.data?.data) ? res.data.data : [];
+    if (records.length === 0) {
+      throw new Error('Marksheet is not available for this student.');
+    }
+    return await generateMarksheetPdfBlob(records);
   },
 
-  // 8. A4 Portrait Admit Card PDF
+  // 8. A4 Portrait Admit Card PDF (Client-Side @react-pdf/renderer)
   downloadAdmitCardPdf: async (dataOrParams) => {
     const isPost = dataOrParams && Array.isArray(dataOrParams.studentIds);
-    const config = {
-      responseType: 'blob',
-    };
-    if (isPost) {
-      const res = await apiClient.post('/admin/examinations/admitcard/pdf', dataOrParams, config);
-      return res.data;
+    const res = isPost
+      ? await apiClient.post('/admin/examinations/admitcard/pdf?format=json', dataOrParams)
+      : await apiClient.get('/admin/examinations/admitcard/pdf', {
+          params: { ...dataOrParams, format: 'json' },
+        });
+    const records = Array.isArray(res.data?.data) ? res.data.data : [];
+    if (records.length === 0) {
+      throw new Error('No student records found to generate Admit Cards.');
     }
-    const res = await apiClient.get('/admin/examinations/admitcard/pdf', {
-      params: dataOrParams,
-      ...config,
-    });
-    return res.data;
+    return await generateAdmitCardPdfBlob(records);
   },
 
   downloadStudentAdmitCardPdf: async (studentId, params = {}) => {
     const res = await apiClient.get(`/admin/examinations/admitcard/pdf/${studentId}`, {
-      params,
-      responseType: 'blob',
+      params: { ...params, format: 'json' },
     });
-    return res.data;
+    const records = Array.isArray(res.data?.data) ? res.data.data : [];
+    if (records.length === 0) {
+      throw new Error('No student record found to generate Admit Card.');
+    }
+    return await generateAdmitCardPdfBlob(records);
   },
 };
 

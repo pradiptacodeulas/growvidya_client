@@ -5,7 +5,11 @@ import adminFeesApi from '../../../api/adminFees.api';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import { resolveImageUrl } from '../../../utils/url.util';
-import { encodeParam } from '../../../utils/idHelper';
+import {
+  openFeeReceiptByIdInTab,
+  downloadFeeReceiptById,
+  printFeeReceiptById,
+} from '../../../pdf/feeReceiptPdf';
 
 const FeesPaymentsList = () => {
   const [payments, setPayments] = useState([]);
@@ -177,6 +181,34 @@ const FeesPaymentsList = () => {
     window.print();
   };
 
+  const handleOpenReceiptInNewTab = async (row) => {
+    try {
+      await openFeeReceiptByIdInTab(row.id, { receiptNo: row.receipt_no || '' });
+    } catch (err) {
+      console.error('Failed to open fee receipt PDF:', err);
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to open fee receipt PDF.');
+    }
+  };
+
+  const handleDownloadReceiptPdf = async (row) => {
+    try {
+      await downloadFeeReceiptById(row.id);
+      toast.success('Fee receipt PDF downloaded successfully.');
+    } catch (err) {
+      console.error('Failed to download fee receipt PDF:', err);
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to download fee receipt PDF.');
+    }
+  };
+
+  const handlePrintReceiptPdf = async (row) => {
+    try {
+      await printFeeReceiptById(row.id);
+    } catch (err) {
+      console.error('Failed to print fee receipt PDF:', err);
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to print fee receipt PDF.');
+    }
+  };
+
   const columns = useMemo(
     () => [
       {
@@ -191,12 +223,14 @@ const FeesPaymentsList = () => {
         header: 'Receipt #',
         sortable: true,
         cell: ({ value, row }) => (
-          <Link
-            to={`/admin/fees/payments/receipt/${encodeParam(row.id)}`}
-            className="fw-bold text-primary text-decoration-none"
+          <button
+            type="button"
+            onClick={() => handleOpenReceiptInNewTab(row)}
+            className="btn btn-link p-0 fw-bold text-primary text-decoration-none"
+            title="Open Fee Receipt PDF in new tab"
           >
             {value}
-          </Link>
+          </button>
         ),
       },
       {
@@ -336,9 +370,19 @@ const FeesPaymentsList = () => {
                       ]
                     : []),
                   {
-                    label: 'View Receipt',
-                    icon: 'ti ti-printer text-primary',
-                    to: `/admin/fees/payments/receipt/${encodeParam(row.id)}`,
+                    label: 'View Receipt (New Tab)',
+                    icon: 'ti ti-external-link text-primary',
+                    action: () => handleOpenReceiptInNewTab(row),
+                  },
+                  {
+                    label: 'Download PDF',
+                    icon: 'ti ti-download text-success',
+                    action: () => handleDownloadReceiptPdf(row),
+                  },
+                  {
+                    label: 'Print Receipt',
+                    icon: 'ti ti-printer text-secondary',
+                    action: () => handlePrintReceiptPdf(row),
                   },
                 ]}
               />

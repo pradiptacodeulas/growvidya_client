@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import { fetchChildExamResultsApi } from '../../api/parentChild.api';
 import { resolveImageUrl } from '../../utils/url.util';
+import { openMarksheetPdfInTab } from '../../pdf/recordsPdf';
 import Avatar from '../../components/common/Avatar';
 import NoData from '../../components/common/NoData';
 
 const ParentExamResults = () => {
-  const { activeChild } = useSelector((state) => state.parentAuth);
+  const { activeChild, parent } = useSelector((state) => state.parentAuth);
 
   const [loading, setLoading] = useState(true);
   const [examResults, setExamResults] = useState([]);
@@ -111,6 +113,69 @@ const ParentExamResults = () => {
         total: total !== '-' ? String(total) : '-',
       };
     });
+  };
+
+  const handleOpenExamMarksheetPdf = async (exam, subjectsList) => {
+    try {
+      const termName = exam.exam_name || 'Examination';
+      let totalObtained = 0;
+      let totalFull = 0;
+      const mappedSubjects = (subjectsList || []).map((s) => {
+        const obtained = parseFloat(s.total) || 0;
+        const full = parseFloat(s.full_marks || s.max_marks || 100) || 100;
+        totalObtained += obtained;
+        totalFull += full;
+        return {
+          subject_name: s.subject_name,
+          terms: {
+            [termName]: {
+              total: obtained,
+              full_marks: full,
+              grade: s.grade_name || '-',
+            },
+          },
+        };
+      });
+      const pct = totalFull > 0 ? ((totalObtained / totalFull) * 100).toFixed(2) : '0.00';
+      await openMarksheetPdfInTab(
+        [
+          {
+            school: {
+              school_name: parent?.school_name || parent?.schoolName || 'School',
+              school_address: parent?.school_address || parent?.address || '',
+            },
+            student: {
+              id: activeChild?.id,
+              first_name: fullName,
+              last_name: '',
+              admission_no: admNo,
+              class_name: className,
+              section_name: sectionName,
+              roll_no: rollNumber,
+              father_name: activeChild?.father_name || parent?.name || '-',
+              dob: activeChild?.dob || activeChild?.date_of_birth || '',
+            },
+            academic_year: exam.academic_year || '-',
+            terms: [{ name: termName, exam_types: [] }],
+            subjects: mappedSubjects,
+            summary: {
+              total_marks_obtained: totalObtained,
+              grand_full_marks: totalFull,
+              overall_percentage: exam.percentage ?? pct,
+              overall_grade: exam.overallGrade || exam.grade || '-',
+              result_status: exam.result_status || 'PASS',
+            },
+          },
+        ],
+        {
+          title: `Marksheet - ${termName}`,
+          fallbackFileName: `Marksheet_${String(fullName).replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`,
+        }
+      );
+    } catch (err) {
+      console.error('Failed to open parent marksheet PDF:', err);
+      toast.error('Failed to open marksheet PDF.');
+    }
   };
 
   return (
@@ -218,6 +283,15 @@ const ParentExamResults = () => {
                       data-bs-parent="#examResultAccordion"
                     >
                       <div className="accordion-body p-0">
+                        <div className="d-flex justify-content-end px-3 py-2 bg-light border-bottom">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-primary fw-semibold"
+                            onClick={() => handleOpenExamMarksheetPdf(exam, subjects)}
+                          >
+                            <i className="fa-solid fa-file-pdf me-1"></i>View Marksheet PDF (New Tab)
+                          </button>
+                        </div>
                         <div className="table-responsive">
                           <table className="table table-hover align-middle mb-0">
                             <thead className="bg-light">

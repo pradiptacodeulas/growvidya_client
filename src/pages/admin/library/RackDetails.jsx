@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
@@ -17,14 +17,14 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import { AsyncTypeahead, Typeahead } from 'react-bootstrap-typeahead';
+import LibrarySelect from '../../../components/library/LibrarySelect';
+import { AVAILABILITY_STATUS_OPTIONS } from '../../../constants/libraryEnums';
 import {
   fetchRackShelfByIdApi,
   updateRackShelfApi,
   deleteRackShelfApi,
-  fetchLibrariesApi,
+  fetchLibraryLookupApi,
   fetchBookCopiesApi,
-  fetchLibraryOptionsApi,
 } from '../../../api/adminLibrary.api';
 import usePermission from '../../../hooks/usePermission';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
@@ -74,13 +74,6 @@ const parsePaginatedResponse = (res, fallbackPage, fallbackLimit) => {
   };
 };
 
-const filterTypeaheadOptions = (option, props) => {
-  const text = String(props.text || '').trim().toLowerCase();
-  const selectedLabel = String(props.selected?.[0]?.label || '').trim().toLowerCase();
-  if (!text || text === selectedLabel) return true;
-  return String(option.label || '').toLowerCase().includes(text);
-};
-
 const RackDetails = () => {
   const { id: rawId } = useParams();
   const navigate = useNavigate();
@@ -97,9 +90,6 @@ const RackDetails = () => {
   const [rack, setRack] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-
-  // Dynamic options
-  const [availabilityStatuses, setAvailabilityStatuses] = useState([]);
 
   // Edit mode & form
   const [isEditing, setIsEditing] = useState(false);
@@ -207,21 +197,6 @@ const RackDetails = () => {
     });
   }, []);
 
-  // Load schema options
-  const loadSchemaOptions = useCallback(async () => {
-    try {
-      const optRes = await fetchLibraryOptionsApi();
-      const raw = optRes?.data?.availabilityStatuses || [];
-      const norm = Array.isArray(raw)
-        ? raw.map((x) => (typeof x === 'object' && x !== null ? x.code : x))
-        : [];
-      setAvailabilityStatuses(norm);
-    } catch (err) {
-      setAvailabilityStatuses([]);
-      toast.error(err?.message || 'Failed to load copy status options.');
-    }
-  }, []);
-
   // Load single rack
   const loadRack = useCallback(async () => {
     if (!isValidId) {
@@ -277,36 +252,24 @@ const RackDetails = () => {
     }
   }, [decodedId, isValidId, canViewCopies, copyPage, copyLimit, copySearch, copyStatus]);
 
-  // AsyncTypeahead search for Campus Library (used in Edit Rack form)
-  const searchLibraryOptions = useCallback(async (query = '') => {
+  // Fresh synchronous Campus Library lookup (used in Edit Rack form)
+  const loadLibraryOptions = useCallback(async () => {
     const seq = ++libPickerReqSeq.current;
     try {
       setLibraryPickerLoading(true);
-      const res = await fetchLibrariesApi({
-        page: 1,
-        limit: 25,
-        search: String(query || '').trim() || undefined,
-      });
+      const res = await fetchLibraryLookupApi('libraries');
       if (seq !== libPickerReqSeq.current) return;
-      const { items } = parsePaginatedResponse(res, 1, 25);
+      const items = Array.isArray(res?.data) ? res.data : [];
       setLibraryPickerOptions(items.map(formatLibraryOption));
     } catch (err) {
       if (seq === libPickerReqSeq.current) {
         setLibraryPickerOptions([]);
-        toast.error(err?.message || 'Failed to search campus libraries.');
+        toast.error(err?.message || 'Failed to load campus libraries.');
       }
     } finally {
       if (seq === libPickerReqSeq.current) setLibraryPickerLoading(false);
     }
   }, []);
-
-  // Load schema options once on mount
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      loadSchemaOptions();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [loadSchemaOptions]);
 
   // Load rack on :id or branch change
   useEffect(() => {
@@ -367,7 +330,7 @@ const RackDetails = () => {
   const handleToggleEdit = () => {
     if (!isEditing && rack) {
       populateEditFormFromRack(rack);
-      searchLibraryOptions('');
+      loadLibraryOptions();
     }
     setIsEditing((prev) => !prev);
   };
@@ -432,15 +395,6 @@ const RackDetails = () => {
       setDeleting(false);
     }
   };
-
-  const copyStatusOptions = useMemo(
-    () =>
-      availabilityStatuses.map((s) => ({
-        id: s,
-        label: String(s).replace(/_/g, ' '),
-      })),
-    [availabilityStatuses]
-  );
 
   const renderPaginationFooter = () => {
     const { total, page, limit, totalPages } = copyPagination;
@@ -623,27 +577,13 @@ const RackDetails = () => {
                     <Form.Label className="fw-semibold">
                       Campus Library <span className="text-danger">*</span>
                     </Form.Label>
-                    <AsyncTypeahead
+                    <LibrarySelect
                       id="details-rack-library"
-                      clearButton
-                      useCache={false}
-                      minLength={0}
-                      delay={300}
-                      positionFixed
-                      flip
                       disabled={saving}
-                      filterBy={() => true}
                       isLoading={libraryPickerLoading}
                       options={libraryPickerOptions}
                       selected={editForm.selected_library ? [editForm.selected_library] : []}
-                      onSearch={(q) => searchLibraryOptions(q)}
-                      onInputChange={(text) => {
-                        if (!text.trim()) searchLibraryOptions('');
-                      }}
-                      onFocus={() => {
-                        if (libraryPickerOptions.length === 0) searchLibraryOptions('');
-                      }}
-                      placeholder="Search & select campus library..."
+                      placeholder="Select campus library..."
                       onChange={(selected) =>
                         setEditForm((prev) => ({
                           ...prev,
@@ -840,13 +780,9 @@ const RackDetails = () => {
               <Col md={7} lg={6}>
                 <Row className="g-2 justify-content-end">
                   <Col sm={5}>
-                    <Typeahead
+                    <LibrarySelect
                       id="rack-details-copy-status"
-                      clearButton
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
-                      options={copyStatusOptions}
+                      options={AVAILABILITY_STATUS_OPTIONS}
                       selected={copyStatus ? [copyStatus] : []}
                       placeholder="Filter by status..."
                       onChange={(sel) => {

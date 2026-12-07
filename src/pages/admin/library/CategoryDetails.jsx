@@ -15,6 +15,8 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
+import LibrarySelect from '../../../components/library/LibrarySelect';
+import { RECORD_STATUS_OPTIONS, findOptionById } from '../../../constants/libraryEnums';
 import {
   fetchLibraryCategoryByIdApi,
   updateLibraryCategoryApi,
@@ -560,14 +562,17 @@ const CategoryDetails = () => {
                 <Col md={2}>
                   <Form.Group controlId="editCategoryStatus">
                     <Form.Label className="fw-semibold">Status</Form.Label>
-                    <Form.Select
+                    <LibrarySelect
+                      id="details-category-status"
+                      clearButton={false}
                       disabled={saving}
-                      value={editForm.status}
-                      onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                    >
-                      <option value="1">Active</option>
-                      <option value="2">Inactive</option>
-                    </Form.Select>
+                      options={RECORD_STATUS_OPTIONS}
+                      selected={findOptionById(RECORD_STATUS_OPTIONS, editForm.status)}
+                      placeholder="Select status..."
+                      onChange={(sel) =>
+                        setEditForm((prev) => ({ ...prev, status: sel[0]?.id || '1' }))
+                      }
+                    />
                   </Form.Group>
                 </Col>
 

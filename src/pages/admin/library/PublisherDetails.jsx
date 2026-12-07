@@ -15,13 +15,14 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import { AsyncTypeahead } from 'react-bootstrap-typeahead';
+import LibrarySelect from '../../../components/library/LibrarySelect';
+import { RECORD_STATUS_OPTIONS, findOptionById } from '../../../constants/libraryEnums';
 import {
   fetchLibraryPublisherByIdApi,
   updateLibraryPublisherApi,
   deleteLibraryPublisherApi,
   fetchLibraryBooksApi,
-  searchLibraryCitiesApi,
+  fetchLibraryLookupApi,
 } from '../../../api/adminLibrary.api';
 import usePermission from '../../../hooks/usePermission';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
@@ -30,14 +31,20 @@ import { getPaginationRange } from '../../../utils/pagination.util';
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
 const EMPTY_PAGINATION = { total: 0, page: 1, limit: 10, totalPages: 1 };
 
-const formatCityOption = (city) => {
-  const cityName = city.name || city.city_name || `City #${city.id}`;
-  const countryName = city.country_name ? `, ${city.country_name}` : '';
-  return {
-    id: String(city.id),
-    label: `${cityName}${countryName}`,
-  };
-};
+const formatCountryOption = (country) => ({
+  id: String(country.id),
+  label: country.name || country.country_name || `Country #${country.id}`,
+});
+
+const formatStateOption = (state) => ({
+  id: String(state.id),
+  label: state.name || state.state_name || `State #${state.id}`,
+});
+
+const formatCityOption = (city) => ({
+  id: String(city.id),
+  label: city.name || city.city_name || `City #${city.id}`,
+});
 
 const getSafeExternalUrl = (raw) => {
   const trimmed = String(raw || '').trim();
@@ -105,13 +112,19 @@ const PublisherDetails = () => {
   const [saving, setSaving] = useState(false);
   const [editForm, setEditForm] = useState({
     publisher_name: '',
+    selected_country: null,
+    selected_state: null,
     selected_city: null,
     contact_email: '',
     website: '',
     status: '1',
   });
+  const [countryOptions, setCountryOptions] = useState([]);
+  const [countryLoading, setCountryLoading] = useState(false);
+  const [stateOptions, setStateOptions] = useState([]);
+  const [stateLoading, setStateLoading] = useState(false);
   const [cityOptions, setCityOptions] = useState([]);
-  const [citySearching, setCitySearching] = useState(false);
+  const [cityLoading, setCityLoading] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -129,6 +142,8 @@ const PublisherDetails = () => {
   // Sequence & double-submit guards
   const pubReqSeq = useRef(0);
   const bookReqSeq = useRef(0);
+  const countryReqSeq = useRef(0);
+  const stateReqSeq = useRef(0);
   const cityReqSeq = useRef(0);
   const savingRef = useRef(false);
   const deletingRef = useRef(false);
@@ -144,6 +159,8 @@ const PublisherDetails = () => {
     setLoading(isValidId);
     setIsEditing(false);
     setConfirmingDelete(false);
+    setCountryOptions([]);
+    setStateOptions([]);
     setCityOptions([]);
     setBooks([]);
     setBookPagination(EMPTY_PAGINATION);
@@ -190,6 +207,8 @@ const PublisherDetails = () => {
 
     setEditForm({
       publisher_name: pub.publisher_name || '',
+      selected_country: null,
+      selected_state: null,
       selected_city: selectedCity,
       contact_email: pub.contact_email || '',
       website: pub.website || '',
@@ -197,14 +216,57 @@ const PublisherDetails = () => {
     });
   }, []);
 
-  const searchCities = useCallback(async (query = '') => {
-    const seq = ++cityReqSeq.current;
+  const loadCountries = useCallback(async () => {
+    const seq = ++countryReqSeq.current;
     try {
-      setCitySearching(true);
-      const res = await searchLibraryCitiesApi({
-        search: String(query || '').trim() || undefined,
-        limit: 25,
-      });
+      setCountryLoading(true);
+      const res = await fetchLibraryLookupApi('countries');
+      if (seq !== countryReqSeq.current) return;
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      setCountryOptions(rows.map(formatCountryOption));
+    } catch (err) {
+      if (seq === countryReqSeq.current) {
+        setCountryOptions([]);
+        toast.error(err?.message || 'Failed to load countries.');
+      }
+    } finally {
+      if (seq === countryReqSeq.current) setCountryLoading(false);
+    }
+  }, []);
+
+  const loadStatesForCountry = useCallback(async (countryId) => {
+    const seq = ++stateReqSeq.current;
+    if (!countryId) {
+      setStateOptions([]);
+      setStateLoading(false);
+      return;
+    }
+    try {
+      setStateLoading(true);
+      const res = await fetchLibraryLookupApi('states', { country_id: countryId });
+      if (seq !== stateReqSeq.current) return;
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      setStateOptions(rows.map(formatStateOption));
+    } catch (err) {
+      if (seq === stateReqSeq.current) {
+        setStateOptions([]);
+        toast.error(err?.message || 'Failed to load states.');
+      }
+    } finally {
+      if (seq === stateReqSeq.current) setStateLoading(false);
+    }
+  }, []);
+
+  const loadCitiesForState = useCallback(async (stateId) => {
+    const seq = ++cityReqSeq.current;
+    if (!stateId) {
+      setCityOptions([]);
+      setCityLoading(false);
+      return;
+    }
+    try {
+      setCityLoading(true);
+      const res = await fetchLibraryLookupApi('cities', { state_id: stateId });
       if (seq !== cityReqSeq.current) return;
       const rows = Array.isArray(res?.data) ? res.data : [];
       setCityOptions(rows.map(formatCityOption));
@@ -214,7 +276,7 @@ const PublisherDetails = () => {
         toast.error(err?.message || 'Failed to load cities.');
       }
     } finally {
-      if (seq === cityReqSeq.current) setCitySearching(false);
+      if (seq === cityReqSeq.current) setCityLoading(false);
     }
   }, []);
 
@@ -297,6 +359,8 @@ const PublisherDetails = () => {
       setIsEditing(false);
       setConfirmingDelete(false);
       setPublisher(null);
+      setCountryOptions([]);
+      setStateOptions([]);
       setCityOptions([]);
       setBooks([]);
       setBookPagination(EMPTY_PAGINATION);
@@ -323,7 +387,9 @@ const PublisherDetails = () => {
     if (!isEditing && publisher) {
       populateEditForm(publisher);
       setConfirmingDelete(false);
-      searchCities('');
+      setStateOptions([]);
+      setCityOptions([]);
+      loadCountries();
     }
     setIsEditing((prev) => !prev);
   };
@@ -343,7 +409,12 @@ const PublisherDetails = () => {
       return;
     }
 
-    const cityId = editForm.selected_city?.id || null;
+    const selCity = editForm.selected_city;
+    const cityId = selCity
+      ? selCity.customOption
+        ? String(selCity.label || '').trim() || null
+        : selCity.id || null
+      : null;
 
     try {
       savingRef.current = true;
@@ -595,29 +666,88 @@ const PublisherDetails = () => {
                 </Col>
 
                 <Col md={4}>
+                  <Form.Group controlId="editPublisherStatus">
+                    <Form.Label className="fw-semibold">Status</Form.Label>
+                    <LibrarySelect
+                      id="details-publisher-status"
+                      clearButton={false}
+                      disabled={saving}
+                      options={RECORD_STATUS_OPTIONS}
+                      selected={findOptionById(RECORD_STATUS_OPTIONS, editForm.status)}
+                      placeholder="Select status..."
+                      onChange={(sel) =>
+                        setEditForm((prev) => ({ ...prev, status: sel[0]?.id || '1' }))
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col md={4}>
+                  <Form.Group controlId="editPublisherCountry">
+                    <Form.Label className="fw-semibold">Country (Optional)</Form.Label>
+                    <LibrarySelect
+                      id="details-publisher-country"
+                      disabled={saving}
+                      isLoading={countryLoading}
+                      options={countryOptions}
+                      selected={editForm.selected_country ? [editForm.selected_country] : []}
+                      placeholder="Select country..."
+                      onChange={(selected) => {
+                        const nextCountry = selected[0] || null;
+                        setEditForm((prev) => ({
+                          ...prev,
+                          selected_country: nextCountry,
+                          selected_state: null,
+                          selected_city: nextCountry ? null : prev.selected_city,
+                        }));
+                        setCityOptions([]);
+                        loadStatesForCountry(nextCountry?.id);
+                      }}
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col md={4}>
+                  <Form.Group controlId="editPublisherState">
+                    <Form.Label className="fw-semibold">State (Optional)</Form.Label>
+                    <LibrarySelect
+                      id="details-publisher-state"
+                      disabled={saving || !editForm.selected_country}
+                      isLoading={stateLoading}
+                      options={stateOptions}
+                      selected={editForm.selected_state ? [editForm.selected_state] : []}
+                      placeholder={
+                        editForm.selected_country ? 'Select state...' : 'Select country first'
+                      }
+                      onChange={(selected) => {
+                        const nextState = selected[0] || null;
+                        setEditForm((prev) => ({
+                          ...prev,
+                          selected_state: nextState,
+                          selected_city: null,
+                        }));
+                        loadCitiesForState(nextState?.id);
+                      }}
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col md={4}>
                   <Form.Group controlId="editPublisherCity">
                     <Form.Label className="fw-semibold">City / Location</Form.Label>
-                    <AsyncTypeahead
+                    <LibrarySelect
                       id="details-publisher-city"
-                      clearButton
-                      positionFixed
-                      flip
-                      useCache={false}
-                      minLength={0}
-                      delay={300}
+                      allowNew
+                      newSelectionPrefix="Use city: "
                       disabled={saving}
-                      filterBy={() => true}
-                      isLoading={citySearching}
+                      isLoading={cityLoading}
                       options={cityOptions}
                       selected={editForm.selected_city ? [editForm.selected_city] : []}
-                      onSearch={(q) => searchCities(q)}
-                      onInputChange={(text) => {
-                        if (!text.trim()) searchCities('');
-                      }}
-                      onFocus={() => {
-                        if (cityOptions.length === 0) searchCities('');
-                      }}
-                      placeholder="Search & select city..."
+                      placeholder={
+                        editForm.selected_state
+                          ? 'Select or type city...'
+                          : 'Pick Country & State or type city...'
+                      }
                       onChange={(selected) =>
                         setEditForm((prev) => ({
                           ...prev,
@@ -625,20 +755,6 @@ const PublisherDetails = () => {
                         }))
                       }
                     />
-                  </Form.Group>
-                </Col>
-
-                <Col md={4}>
-                  <Form.Group controlId="editPublisherStatus">
-                    <Form.Label className="fw-semibold">Status</Form.Label>
-                    <Form.Select
-                      disabled={saving}
-                      value={editForm.status}
-                      onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                    >
-                      <option value="1">Active</option>
-                      <option value="2">Inactive</option>
-                    </Form.Select>
                   </Form.Group>
                 </Col>
 

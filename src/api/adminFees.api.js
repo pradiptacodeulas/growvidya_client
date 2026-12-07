@@ -107,6 +107,11 @@ const adminFeesApi = {
     return res.data;
   },
 
+  getBatchInvoiceDetails: async (invoiceIds = []) => {
+    const res = await apiClient.post('/admin/fees/invoices/batch-details', { invoiceIds });
+    return res.data;
+  },
+
   checkDuplicateInvoice: async (params) => {
     const res = await apiClient.get('/admin/fees/invoices/check-duplicate', { params });
     return res.data;
@@ -144,37 +149,41 @@ const adminFeesApi = {
   },
 
   /**
-   * Download or preview Fee Receipt PDF (Single or Batch, returns raw binary blob) matching ID Card flow
+   * Fetch structured Fee Receipt JSON payload (Single or Batch) for client-side @react-pdf/renderer generation.
    * @param {number|string|Object} paramsOrId - paymentId or { paymentIds, classId, sectionId }
    */
-  downloadReceiptPdf: async (paramsOrId = {}) => {
+  getPaymentReceiptData: async (paramsOrId = {}) => {
     if (typeof paramsOrId === 'number' || typeof paramsOrId === 'string') {
       const res = await apiClient.get(`/admin/fees/payments/${paramsOrId}/receipt-pdf`, {
-        responseType: 'blob',
+        params: { format: 'json' },
       });
       return res.data;
     }
 
     const isPost = Array.isArray(paramsOrId?.paymentIds) && paramsOrId.paymentIds.length > 5;
-    const config = { responseType: 'blob' };
-
     if (isPost) {
-      const res = await apiClient.post('/admin/fees/payments/receipt/pdf', paramsOrId, config);
+      const res = await apiClient.post('/admin/fees/payments/receipt/pdf?format=json', paramsOrId);
       return res.data;
     }
 
     const res = await apiClient.get('/admin/fees/payments/receipt/pdf', {
-      params: paramsOrId,
-      ...config,
+      params: { ...paramsOrId, format: 'json' },
     });
     return res.data;
   },
 
+  /**
+   * Generate Fee Receipt PDF Blob client-side via @react-pdf/renderer (Single or Batch)
+   * @param {number|string|Object} paramsOrId - paymentId or { paymentIds, classId, sectionId }
+   */
+  downloadReceiptPdf: async (paramsOrId = {}) => {
+    const payload = await adminFeesApi.getReceiptPdfData(paramsOrId);
+    const { generateFeeReceiptPdfBlob } = await import('../pdf/feeReceiptPdf');
+    return generateFeeReceiptPdfBlob(payload);
+  },
+
   downloadPaymentReceiptPdf: async (id) => {
-    const res = await apiClient.get(`/admin/fees/payments/${id}/receipt-pdf`, {
-      responseType: 'blob',
-    });
-    return res.data;
+    return adminFeesApi.downloadReceiptPdf(id);
   },
 
   recordPayment: async (data) => {

@@ -19,11 +19,11 @@ import {
 import Tab from 'react-bootstrap/Tab';
 import Tabs from 'react-bootstrap/Tabs';
 import Table from 'react-bootstrap/Table';
-import { AsyncTypeahead, Typeahead } from 'react-bootstrap-typeahead';
+import LibrarySelect from '../../../components/library/LibrarySelect';
+import { LIBRARIAN_ROLE_TYPE_OPTIONS, findOptionById } from '../../../constants/libraryEnums';
 import {
-  fetchLibraryOptionsApi,
+  fetchLibraryLookupApi,
   fetchLibrariesApi,
-  searchLibraryLibrarianCandidatesApi,
   createLibraryApi,
   updateLibraryApi,
   deleteLibraryApi,
@@ -121,13 +121,6 @@ const parsePaginatedResponse = (res, fallbackPage, fallbackLimit) => {
   };
 };
 
-const filterTypeaheadOptions = (option, props) => {
-  const text = String(props.text || '').trim().toLowerCase();
-  const selectedLabel = String(props.selected?.[0]?.label || '').trim().toLowerCase();
-  if (!text || text === selectedLabel) return true;
-  return String(option.label || '').toLowerCase().includes(text);
-};
-
 const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -164,18 +157,12 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
   const [racks, setRacks] = useState([]);
   const [rackPagination, setRackPagination] = useState(EMPTY_PAGINATION);
 
-  // Dynamic role options from /admin/library/options
-  const [roleTypes, setRoleTypes] = useState([]);
-
-  // AsyncTypeahead states for Librarians (Teachers / Staff)
+  // Fresh synchronous lookup states (zero cache)
   const [librarianOptions, setLibrarianOptions] = useState([]);
-  const [librarianSearching, setLibrarianSearching] = useState(false);
+  const [librarianLoading, setLibrarianLoading] = useState(false);
 
-  // Split AsyncTypeahead states for Add/Edit Rack form picker vs Racks table filter picker
-  const [rackFormLibOptions, setRackFormLibOptions] = useState([]);
-  const [rackFormLibLoading, setRackFormLibLoading] = useState(false);
-  const [rackFilterLibOptions, setRackFilterLibOptions] = useState([]);
-  const [rackFilterLibLoading, setRackFilterLibLoading] = useState(false);
+  const [libraryPickerOptions, setLibraryPickerOptions] = useState([]);
+  const [libraryPickerLoading, setLibraryPickerLoading] = useState(false);
   const [defaultLibraryOption, setDefaultLibraryOption] = useState(null);
 
   // Forms & edit states
@@ -206,8 +193,7 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
   const libReqSeq = useRef(0);
   const rackReqSeq = useRef(0);
   const librarianReqSeq = useRef(0);
-  const rackFormLibReqSeq = useRef(0);
-  const rackFilterLibReqSeq = useRef(0);
+  const libPickerReqSeq = useRef(0);
 
   // Debounce mount guards & pagination-clamp duplicate-fetch guards
   const libSearchMountedRef = useRef(false);
@@ -265,23 +251,6 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
       ...EMPTY_RACK_FORM,
       selected_library: defaultOpt || null,
     });
-  }, []);
-
-  // Load dynamic schema options once on mount
-  const loadSchemaOptions = useCallback(async () => {
-    try {
-      const optRes = await fetchLibraryOptionsApi();
-      const rawTypes = optRes?.data?.memberTypes || [];
-      const normalized = Array.isArray(rawTypes)
-        ? rawTypes
-            .map((x) => (typeof x === 'object' && x !== null ? x.code : x))
-            .filter((mt) => ['TEACHER', 'STAFF'].includes(mt))
-        : [];
-      setRoleTypes(normalized);
-    } catch (err) {
-      setRoleTypes([]);
-      toast.error(err?.message || 'Failed to load library role options.');
-    }
   }, []);
 
   // Server-paginated Libraries fetch
@@ -343,118 +312,62 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
     }
   }, [rackPage, rackLimit, rackSearch, rackFilterLibrary]);
 
-  // AsyncTypeahead search for Add/Edit Rack Form Campus Library picker
-  const searchRackFormLibraryOptions = useCallback(
-    async (query = '', { syncDefault = false } = {}) => {
-      const seq = ++rackFormLibReqSeq.current;
-      try {
-        setRackFormLibLoading(true);
-        const res = await fetchLibrariesApi({
-          page: 1,
-          limit: 25,
-          search: String(query || '').trim() || undefined,
-        });
-        if (seq !== rackFormLibReqSeq.current) return;
-        const { items } = parsePaginatedResponse(res, 1, 25);
-        const formatted = items.map(formatLibraryOption);
-        setRackFormLibOptions(formatted);
-
-        if (syncDefault) {
-          const defOpt = formatted.find((opt) => opt.is_default_library) || null;
-          setDefaultLibraryOption(defOpt);
-          setRackForm((prev) => {
-            if (prev.selected_library) return prev;
-            return { ...prev, selected_library: defOpt };
-          });
-        }
-      } catch (err) {
-        if (seq === rackFormLibReqSeq.current) {
-          setRackFormLibOptions([]);
-          if (String(query || '').trim()) {
-            toast.error(err?.message || 'Failed to search campus libraries.');
-          }
-        }
-      } finally {
-        if (seq === rackFormLibReqSeq.current) setRackFormLibLoading(false);
-      }
-    },
-    []
-  );
-
-  // AsyncTypeahead search for Racks Table "Filter by library" picker
-  const searchRackFilterLibraryOptions = useCallback(async (query = '') => {
-    const seq = ++rackFilterLibReqSeq.current;
+  // Fresh synchronous Campus Library lookup for Rack form & filter pickers
+  const loadLibraryPickerOptions = useCallback(async ({ syncDefault = false } = {}) => {
+    const seq = ++libPickerReqSeq.current;
     try {
-      setRackFilterLibLoading(true);
-      const res = await fetchLibrariesApi({
-        page: 1,
-        limit: 25,
-        search: String(query || '').trim() || undefined,
-      });
-      if (seq !== rackFilterLibReqSeq.current) return;
-      const { items } = parsePaginatedResponse(res, 1, 25);
-      setRackFilterLibOptions(items.map(formatLibraryOption));
+      setLibraryPickerLoading(true);
+      const res = await fetchLibraryLookupApi('libraries');
+      if (seq !== libPickerReqSeq.current) return;
+      const items = Array.isArray(res?.data) ? res.data : [];
+      const formatted = items.map(formatLibraryOption);
+      setLibraryPickerOptions(formatted);
+
+      if (syncDefault) {
+        const defOpt = formatted.find((opt) => opt.is_default_library) || null;
+        setDefaultLibraryOption(defOpt);
+        setRackForm((prev) => {
+          if (prev.selected_library) return prev;
+          return { ...prev, selected_library: defOpt };
+        });
+      }
     } catch (err) {
-      if (seq === rackFilterLibReqSeq.current) {
-        setRackFilterLibOptions([]);
-        if (String(query || '').trim()) {
-          toast.error(err?.message || 'Failed to search campus libraries.');
-        }
+      if (seq === libPickerReqSeq.current) {
+        setLibraryPickerOptions([]);
+        toast.error(err?.message || 'Failed to load campus libraries.');
       }
     } finally {
-      if (seq === rackFilterLibReqSeq.current) setRackFilterLibLoading(false);
+      if (seq === libPickerReqSeq.current) setLibraryPickerLoading(false);
     }
   }, []);
 
-  // AsyncTypeahead search for Teachers or Staff (Librarian In-Charge)
-  const searchLibrarians = useCallback(
-    async (query = '', explicitRoleType = null) => {
-      const targetRole = explicitRoleType ?? libraryForm.member_role_type;
-      if (!targetRole) {
+  // Fresh synchronous lookup for Teachers or Staff (Librarian In-Charge)
+  const loadLibrarians = useCallback(async (roleType) => {
+    if (!roleType) {
+      setLibrarianOptions([]);
+      return;
+    }
+    const seq = ++librarianReqSeq.current;
+    try {
+      setLibrarianLoading(true);
+      const res = await fetchLibraryLookupApi('librarian-candidates', { role_type: roleType });
+      if (seq !== librarianReqSeq.current) return;
+      const list = Array.isArray(res?.data) ? res.data : [];
+      setLibrarianOptions(
+        list.map((p) => ({
+          id: String(p.id),
+          label: formatPersonLabel(p),
+        }))
+      );
+    } catch (err) {
+      if (seq === librarianReqSeq.current) {
         setLibrarianOptions([]);
-        return;
+        toast.error(err?.message || 'Failed to load librarian candidates.');
       }
-      const seq = ++librarianReqSeq.current;
-      try {
-        setLibrarianSearching(true);
-        const res = await searchLibraryLibrarianCandidatesApi({
-          role_type: targetRole,
-          search: String(query || '').trim() || undefined,
-          limit: 25,
-        });
-        if (seq !== librarianReqSeq.current) return;
-
-        const list = Array.isArray(res?.data)
-          ? res.data
-          : Array.isArray(res?.data?.items)
-          ? res.data.items
-          : [];
-
-        setLibrarianOptions(
-          list.map((p) => ({
-            id: String(p.id),
-            label: formatPersonLabel(p),
-          }))
-        );
-      } catch (err) {
-        if (seq === librarianReqSeq.current) {
-          setLibrarianOptions([]);
-          toast.error(err?.message || 'Failed to load librarian candidates.');
-        }
-      } finally {
-        if (seq === librarianReqSeq.current) setLibrarianSearching(false);
-      }
-    },
-    [libraryForm.member_role_type]
-  );
-
-  // Initial options load
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      loadSchemaOptions();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [loadSchemaOptions]);
+    } finally {
+      if (seq === librarianReqSeq.current) setLibrarianLoading(false);
+    }
+  }, []);
 
   // Decoupled Libraries tab data loader
   useEffect(() => {
@@ -482,15 +395,14 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
     return () => clearTimeout(timer);
   }, [activeTab, loadRacks, branchVersion]);
 
-  // Preload initial 25 library picker options when switching to Racks tab or branch switches
+  // Load fresh campus library picker options when switching to Racks tab or branch switches
   useEffect(() => {
     if (activeTab !== 'racks') return undefined;
     const timer = setTimeout(() => {
-      searchRackFormLibraryOptions('', { syncDefault: true });
-      searchRackFilterLibraryOptions('');
+      loadLibraryPickerOptions({ syncDefault: true });
     }, 0);
     return () => clearTimeout(timer);
-  }, [activeTab, searchRackFormLibraryOptions, searchRackFilterLibraryOptions, branchVersion]);
+  }, [activeTab, loadLibraryPickerOptions, branchVersion]);
 
   // Reset forms, filters, pagination & trigger clean reload on campus branch switch
   useEffect(() => {
@@ -505,8 +417,7 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
       setRackForm(EMPTY_RACK_FORM);
       setRackFilterLibrary(null);
       setDefaultLibraryOption(null);
-      setRackFormLibOptions([]);
-      setRackFilterLibOptions([]);
+      setLibraryPickerOptions([]);
       setDeleteTarget(null);
       setLoadError('');
       setLibSearchInput('');
@@ -528,8 +439,7 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
       loadLibraries();
     } else {
       loadRacks();
-      searchRackFormLibraryOptions('', { syncDefault: false });
-      searchRackFilterLibraryOptions('');
+      loadLibraryPickerOptions({ syncDefault: false });
     }
   };
 
@@ -541,23 +451,10 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
     }
   };
 
-  // Role type dropdown options (purely from /admin/library/options)
-  const roleTypeOptions = useMemo(
-    () =>
-      roleTypes.map((code) => ({
-        id: code,
-        label: code === 'TEACHER' ? 'Teacher' : code === 'STAFF' ? 'Staff' : code,
-      })),
-    [roleTypes]
+  const selectedRoleTypeOption = useMemo(
+    () => findOptionById(LIBRARIAN_ROLE_TYPE_OPTIONS, libraryForm.member_role_type),
+    [libraryForm.member_role_type]
   );
-
-  const selectedRoleTypeOption = useMemo(() => {
-    if (!libraryForm.member_role_type) return [];
-    const found = roleTypeOptions.find((opt) => opt.id === libraryForm.member_role_type);
-    return found
-      ? [found]
-      : [{ id: libraryForm.member_role_type, label: libraryForm.member_role_type }];
-  }, [libraryForm.member_role_type, roleTypeOptions]);
 
   // Library handlers
   const handleEditLibraryClick = (lib) => {
@@ -595,7 +492,7 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
     });
 
     if (roleType) {
-      searchLibrarians('', roleType);
+      loadLibrarians(roleType);
     } else {
       setLibrarianOptions([]);
     }
@@ -654,16 +551,14 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
         setDefaultLibraryOption((prev) =>
           String(prev?.id) === String(targetId) || payload.is_default_library === 1 ? null : prev
         );
-        setRackFormLibOptions([]);
-        setRackFilterLibOptions([]);
+        setLibraryPickerOptions([]);
       } else {
         await createLibraryApi(payload);
         toast.success('Campus library created successfully.');
         if (payload.is_default_library === 1) {
           setDefaultLibraryOption(null);
         }
-        setRackFormLibOptions([]);
-        setRackFilterLibOptions([]);
+        setLibraryPickerOptions([]);
       }
 
       resetLibraryForm();
@@ -789,10 +684,7 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
         setDefaultLibraryOption((prev) =>
           String(prev?.id) === String(deletedId) ? null : prev
         );
-        setRackFormLibOptions((prev) =>
-          prev.filter((opt) => String(opt.id) !== String(deletedId))
-        );
-        setRackFilterLibOptions((prev) =>
+        setLibraryPickerOptions((prev) =>
           prev.filter((opt) => String(opt.id) !== String(deletedId))
         );
         setDeleteTarget(null);
@@ -1039,14 +931,10 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                     <Col md={3}>
                       <Form.Group controlId="libRoleType">
                         <Form.Label className="fw-semibold">Librarian Role Type</Form.Label>
-                        <Typeahead
+                        <LibrarySelect
                           id="lib-role-type-select"
-                          clearButton
-                          positionFixed
-                          flip
-                          filterBy={filterTypeaheadOptions}
                           disabled={submittingLib}
-                          options={roleTypeOptions}
+                          options={LIBRARIAN_ROLE_TYPE_OPTIONS}
                           selected={selectedRoleTypeOption}
                           placeholder="Select Role Type (Optional)"
                           onChange={(selected) => {
@@ -1060,7 +948,7 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                                   : [],
                             }));
                             if (nextRole) {
-                              searchLibrarians('', nextRole);
+                              loadLibrarians(nextRole);
                             } else {
                               setLibrarianOptions([]);
                             }
@@ -1073,32 +961,14 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                       <Col md={5}>
                         <Form.Group controlId="libLibrarians">
                           <Form.Label className="fw-semibold">Librarian In-Charge</Form.Label>
-                          <AsyncTypeahead
+                          <LibrarySelect
                             id="lib-librarians-select"
                             multiple
-                            clearButton
-                            useCache={false}
-                            minLength={0}
-                            delay={300}
-                            positionFixed
-                            flip
                             disabled={submittingLib}
-                            filterBy={(opt, props) =>
-                              !props.selected.some((s) => String(s.id) === String(opt.id))
-                            }
-                            isLoading={librarianSearching}
+                            isLoading={librarianLoading}
                             options={librarianOptions}
                             selected={libraryForm.selected_librarians}
-                            onSearch={(query) => searchLibrarians(query)}
-                            onInputChange={(text) => {
-                              if (!text.trim()) searchLibrarians('');
-                            }}
-                            onFocus={() => {
-                              if (librarianOptions.length === 0) {
-                                searchLibrarians('');
-                              }
-                            }}
-                            placeholder={`Search & select ${
+                            placeholder={`Select ${
                               libraryForm.member_role_type === 'TEACHER'
                                 ? 'teacher(s)'
                                 : 'staff'
@@ -1353,29 +1223,13 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                         <Form.Label className="fw-semibold">
                           Campus Library <span className="text-danger">*</span>
                         </Form.Label>
-                        <AsyncTypeahead
+                        <LibrarySelect
                           id="rack-library-select"
-                          clearButton
-                          useCache={false}
-                          minLength={0}
-                          delay={300}
-                          positionFixed
-                          flip
                           disabled={submittingRack}
-                          filterBy={() => true}
-                          isLoading={rackFormLibLoading}
-                          options={rackFormLibOptions}
+                          isLoading={libraryPickerLoading}
+                          options={libraryPickerOptions}
                           selected={rackForm.selected_library ? [rackForm.selected_library] : []}
-                          onSearch={(query) => searchRackFormLibraryOptions(query)}
-                          onInputChange={(text) => {
-                            if (!text.trim()) searchRackFormLibraryOptions('');
-                          }}
-                          onFocus={() => {
-                            if (rackFormLibOptions.length === 0) {
-                              searchRackFormLibraryOptions('');
-                            }
-                          }}
-                          placeholder="Search & select campus library..."
+                          placeholder="Select campus library..."
                           onChange={(selected) =>
                             setRackForm((prev) => ({
                               ...prev,
@@ -1531,27 +1385,11 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                 <Col md={7} lg={6}>
                   <Row className="g-2 justify-content-end">
                     <Col sm={6}>
-                      <AsyncTypeahead
+                      <LibrarySelect
                         id="rack-filter-library"
-                        clearButton
-                        useCache={false}
-                        minLength={0}
-                        delay={300}
-                        positionFixed
-                        flip
-                        filterBy={() => true}
-                        isLoading={rackFilterLibLoading}
-                        options={rackFilterLibOptions}
+                        isLoading={libraryPickerLoading}
+                        options={libraryPickerOptions}
                         selected={rackFilterLibrary ? [rackFilterLibrary] : []}
-                        onSearch={(query) => searchRackFilterLibraryOptions(query)}
-                        onInputChange={(text) => {
-                          if (!text.trim()) searchRackFilterLibraryOptions('');
-                        }}
-                        onFocus={() => {
-                          if (rackFilterLibOptions.length === 0) {
-                            searchRackFilterLibraryOptions('');
-                          }
-                        }}
                         placeholder="Filter by library..."
                         onChange={(selected) => {
                           setRackFilterLibrary(selected[0] || null);

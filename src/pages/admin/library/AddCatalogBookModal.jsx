@@ -1,13 +1,8 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { toast } from 'react-toastify';
 import { Alert, Button, Col, Form, Modal, Row, Spinner } from 'react-bootstrap';
-import { AsyncTypeahead, Typeahead } from 'react-bootstrap-typeahead';
-import {
-  fetchLibraryCategoriesApi,
-  fetchLibraryAuthorsApi,
-  fetchLibraryPublishersApi,
-  createLibraryBookApi,
-} from '../../../api/adminLibrary.api';
+import LibrarySelect from '../../../components/library/LibrarySelect';
+import { fetchLibraryLookupApi, createLibraryBookApi } from '../../../api/adminLibrary.api';
 import { fetchClassesApi, fetchSubjectsApi } from '../../../api/adminAcademic.api';
 
 const EMPTY_BOOK_FORM = {
@@ -42,25 +37,20 @@ const formatCategoryOption = (c) => ({
     : c.category_name || `Category #${c.id}`,
 });
 
-const formatAuthorOption = (a) => ({
-  id: String(a.id),
-  label: a.nationality_name
-    ? `${a.author_name} (${a.nationality_name})`
-    : a.author_name || `Author #${a.id}`,
-});
+const formatAuthorOption = (a) => {
+  const nat = a.nationality_name || a.nationality;
+  return {
+    id: String(a.id),
+    label: nat ? `${a.author_name} (${nat})` : a.author_name || `Author #${a.id}`,
+  };
+};
 
-const formatPublisherOption = (p) => ({
-  id: String(p.id),
-  label: p.city_name
-    ? `${p.publisher_name} (${p.city_name})`
-    : p.publisher_name || `Publisher #${p.id}`,
-});
-
-const filterTypeaheadOptions = (option, props) => {
-  const text = String(props.text || '').trim().toLowerCase();
-  const selectedLabel = String(props.selected?.[0]?.label || '').trim().toLowerCase();
-  if (!text || text === selectedLabel) return true;
-  return String(option.label || '').toLowerCase().includes(text);
+const formatPublisherOption = (p) => {
+  const city = p.city_name || p.city;
+  return {
+    id: String(p.id),
+    label: city ? `${p.publisher_name} (${city})` : p.publisher_name || `Publisher #${p.id}`,
+  };
 };
 
 const AddCatalogBookModal = ({
@@ -74,18 +64,13 @@ const AddCatalogBookModal = ({
   const [savingBook, setSavingBook] = useState(false);
 
   const [categoryOptions, setCategoryOptions] = useState([]);
-  const [categorySearching, setCategorySearching] = useState(false);
   const [authorOptions, setAuthorOptions] = useState([]);
-  const [authorSearching, setAuthorSearching] = useState(false);
   const [publisherOptions, setPublisherOptions] = useState([]);
-  const [publisherSearching, setPublisherSearching] = useState(false);
+  const [lookupsLoading, setLookupsLoading] = useState(false);
 
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
 
-  const catReqSeq = useRef(0);
-  const autReqSeq = useRef(0);
-  const pubReqSeq = useRef(0);
   const lookupReqSeq = useRef(0);
   const savingBookRef = useRef(false);
 
@@ -113,89 +98,50 @@ const AddCatalogBookModal = ({
       }));
   }, [subjects, bookForm.selected_class]);
 
-  const loadAcademicLookups = useCallback(async () => {
+  const loadModalLookups = useCallback(async () => {
     const seq = ++lookupReqSeq.current;
     try {
-      const [clsRes, subRes] = await Promise.allSettled([
+      setLookupsLoading(true);
+      const [catRes, autRes, pubRes, clsRes, subRes] = await Promise.allSettled([
+        fetchLibraryLookupApi('categories'),
+        fetchLibraryLookupApi('authors'),
+        fetchLibraryLookupApi('publishers'),
         fetchClassesApi({ activeOnly: true }),
         fetchSubjectsApi({ activeOnly: true }),
       ]);
       if (seq !== lookupReqSeq.current) return;
+      setCategoryOptions(
+        catRes.status === 'fulfilled' ? extractArray(catRes.value).map(formatCategoryOption) : []
+      );
+      setAuthorOptions(
+        autRes.status === 'fulfilled' ? extractArray(autRes.value).map(formatAuthorOption) : []
+      );
+      setPublisherOptions(
+        pubRes.status === 'fulfilled' ? extractArray(pubRes.value).map(formatPublisherOption) : []
+      );
       setClasses(clsRes.status === 'fulfilled' ? extractArray(clsRes.value) : []);
       setSubjects(subRes.status === 'fulfilled' ? extractArray(subRes.value) : []);
     } catch {
       if (seq !== lookupReqSeq.current) return;
+      setCategoryOptions([]);
+      setAuthorOptions([]);
+      setPublisherOptions([]);
       setClasses([]);
       setSubjects([]);
-    }
-  }, []);
-
-  const searchCategories = useCallback(async (query = '') => {
-    const seq = ++catReqSeq.current;
-    try {
-      setCategorySearching(true);
-      const res = await fetchLibraryCategoriesApi({
-        search: String(query || '').trim() || undefined,
-        page: 1,
-        limit: 25,
-      });
-      if (seq !== catReqSeq.current) return;
-      setCategoryOptions(extractArray(res).map(formatCategoryOption));
-    } catch {
-      if (seq === catReqSeq.current) setCategoryOptions([]);
     } finally {
-      if (seq === catReqSeq.current) setCategorySearching(false);
+      if (seq === lookupReqSeq.current) setLookupsLoading(false);
     }
   }, []);
 
-  const searchAuthors = useCallback(async (query = '') => {
-    const seq = ++autReqSeq.current;
-    try {
-      setAuthorSearching(true);
-      const res = await fetchLibraryAuthorsApi({
-        search: String(query || '').trim() || undefined,
-        page: 1,
-        limit: 25,
-      });
-      if (seq !== autReqSeq.current) return;
-      setAuthorOptions(extractArray(res).map(formatAuthorOption));
-    } catch {
-      if (seq === autReqSeq.current) setAuthorOptions([]);
-    } finally {
-      if (seq === autReqSeq.current) setAuthorSearching(false);
-    }
-  }, []);
-
-  const searchPublishers = useCallback(async (query = '') => {
-    const seq = ++pubReqSeq.current;
-    try {
-      setPublisherSearching(true);
-      const res = await fetchLibraryPublishersApi({
-        search: String(query || '').trim() || undefined,
-        page: 1,
-        limit: 25,
-      });
-      if (seq !== pubReqSeq.current) return;
-      setPublisherOptions(extractArray(res).map(formatPublisherOption));
-    } catch {
-      if (seq === pubReqSeq.current) setPublisherOptions([]);
-    } finally {
-      if (seq === pubReqSeq.current) setPublisherSearching(false);
-    }
-  }, []);
-
-  // Load classes/subjects when modal opens and reset form/lookups on open or branch change
+  // Load fresh lookups when modal opens or branch changes
   useEffect(() => {
     if (!show) return undefined;
     const t = setTimeout(() => {
       setBookForm(EMPTY_BOOK_FORM);
-      setCategoryOptions([]);
-      setAuthorOptions([]);
-      setPublisherOptions([]);
-      loadAcademicLookups();
+      loadModalLookups();
     }, 0);
     return () => clearTimeout(t);
-  }, [show, branchVersion, loadAcademicLookups]);
+  }, [show, branchVersion, loadModalLookups]);
 
   const handleClose = () => {
     if (savingBook) return;
@@ -337,26 +283,12 @@ const AddCatalogBookModal = ({
                 <Form.Label>
                   Category <span className="text-danger">*</span>
                 </Form.Label>
-                <AsyncTypeahead
+                <LibrarySelect
                   id="acq-modal-book-category"
-                  clearButton
-                  useCache={false}
-                  minLength={0}
-                  delay={300}
-                  positionFixed
-                  flip
-                  filterBy={() => true}
-                  isLoading={categorySearching}
+                  isLoading={lookupsLoading}
                   options={categoryOptions}
                   selected={bookForm.selected_category ? [bookForm.selected_category] : []}
-                  onSearch={searchCategories}
-                  onInputChange={(text) => {
-                    if (!text.trim()) searchCategories('');
-                  }}
-                  onFocus={() => {
-                    if (categoryOptions.length === 0) searchCategories('');
-                  }}
-                  placeholder="Search category..."
+                  placeholder="Select category..."
                   disabled={savingBook}
                   onChange={(selected) =>
                     setBookForm((prev) => ({
@@ -385,29 +317,13 @@ const AddCatalogBookModal = ({
             <Col md={6}>
               <Form.Group controlId="acqModalBookAuthors">
                 <Form.Label>Authors (Optional)</Form.Label>
-                <AsyncTypeahead
+                <LibrarySelect
                   id="acq-modal-book-authors"
                   multiple
-                  clearButton
-                  useCache={false}
-                  minLength={0}
-                  delay={300}
-                  positionFixed
-                  flip
-                  filterBy={(opt, props) =>
-                    !props.selected.some((s) => String(s.id) === String(opt.id))
-                  }
-                  isLoading={authorSearching}
+                  isLoading={lookupsLoading}
                   options={authorOptions}
                   selected={bookForm.selected_authors}
-                  onSearch={searchAuthors}
-                  onInputChange={(text) => {
-                    if (!text.trim()) searchAuthors('');
-                  }}
-                  onFocus={() => {
-                    if (authorOptions.length === 0) searchAuthors('');
-                  }}
-                  placeholder="Search & select author(s)..."
+                  placeholder="Select author(s)..."
                   disabled={savingBook}
                   onChange={(selected) =>
                     setBookForm((prev) => ({ ...prev, selected_authors: selected }))
@@ -419,26 +335,12 @@ const AddCatalogBookModal = ({
             <Col md={4}>
               <Form.Group controlId="acqModalBookPublisher">
                 <Form.Label>Publisher (Optional)</Form.Label>
-                <AsyncTypeahead
+                <LibrarySelect
                   id="acq-modal-book-publisher"
-                  clearButton
-                  useCache={false}
-                  minLength={0}
-                  delay={300}
-                  positionFixed
-                  flip
-                  filterBy={() => true}
-                  isLoading={publisherSearching}
+                  isLoading={lookupsLoading}
                   options={publisherOptions}
                   selected={bookForm.selected_publisher ? [bookForm.selected_publisher] : []}
-                  onSearch={searchPublishers}
-                  onInputChange={(text) => {
-                    if (!text.trim()) searchPublishers('');
-                  }}
-                  onFocus={() => {
-                    if (publisherOptions.length === 0) searchPublishers('');
-                  }}
-                  placeholder="Search publisher..."
+                  placeholder="Select publisher..."
                   disabled={savingBook}
                   onChange={(selected) =>
                     setBookForm((prev) => ({
@@ -453,13 +355,9 @@ const AddCatalogBookModal = ({
             <Col md={4}>
               <Form.Group controlId="acqModalBookClass">
                 <Form.Label>Class (Optional)</Form.Label>
-                <Typeahead
+                <LibrarySelect
                   id="acq-modal-book-class"
-                  clearButton
-                  minLength={0}
-                  positionFixed
-                  flip
-                  filterBy={filterTypeaheadOptions}
+                  isLoading={lookupsLoading}
                   options={classOptions}
                   selected={bookForm.selected_class ? [bookForm.selected_class] : []}
                   placeholder="All Classes"
@@ -478,13 +376,9 @@ const AddCatalogBookModal = ({
             <Col md={4}>
               <Form.Group controlId="acqModalBookSubject">
                 <Form.Label>Subject (Optional)</Form.Label>
-                <Typeahead
+                <LibrarySelect
                   id="acq-modal-book-subject"
-                  clearButton
-                  minLength={0}
-                  positionFixed
-                  flip
-                  filterBy={filterTypeaheadOptions}
+                  isLoading={lookupsLoading}
                   options={filteredSubjectOptions}
                   selected={bookForm.selected_subject ? [bookForm.selected_subject] : []}
                   placeholder={

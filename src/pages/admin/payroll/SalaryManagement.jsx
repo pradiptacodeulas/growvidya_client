@@ -3,7 +3,7 @@ import { confirmAction } from '../../../utils/confirmModal';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
-import html2pdf from 'html2pdf.js';
+import { openSalarySlipPdfInTab } from '../../../pdf/libraryAndPayrollPdf';
 import {
   fetchSalariesApi,
   updateSalaryStatusApi,
@@ -536,125 +536,21 @@ const SalaryManagement = () => {
     return 'Pending';
   };
 
-  // Directly generate and download Salary Slip PDF without any modal preview
+  // Generate and open Salary Slip PDF directly in a new browser tab via @react-pdf/renderer
   const handleDirectDownloadPDF = async (salary) => {
     try {
       setDownloadingId(salary.id);
-
-      const monthYear = formatMonthYear(salary.payment_date);
-      const amountInWords = numberToWords(salary.net_salary)
-        ? `${numberToWords(salary.net_salary)} Rupees Only`
-        : 'Zero Only';
-      const designation =
-        salary.type_name ||
-        (Number(salary.user_type) === 2 ? 'Teacher' : Number(salary.user_type) === 3 ? 'Driver' : 'Staff');
-      const basicSalary = Number(salary.basic_salary || 0).toFixed(2);
-      const totalDeductions = Number(salary.total_deductions || 0).toFixed(2);
-      const netSalary = Number(salary.net_salary || 0).toFixed(2);
-      const resolvedSchoolId = salary.school_id || currentUser?.schoolId || currentUser?.school_id || '—';
-      const resolvedBranchId = salary.branch_id || currentUser?.branchId || currentUser?.branch_id || '—';
-
-      const element = document.createElement('div');
-      element.style.padding = '30px';
-      element.style.backgroundColor = '#ffffff';
-      element.style.fontFamily = 'Arial, Helvetica, sans-serif';
-      element.style.color = '#000000';
-      element.style.width = '750px';
-      element.style.boxSizing = 'border-box';
-
-      const dynamicSchoolLogo =
-        resolveImageUrl(
-          currentUser?.schoolLogo ||
-            currentUser?.school_logo ||
-            authUser?.schoolLogo ||
-            authUser?.school_logo
-        ) || '';
-      element.innerHTML = `
-        <div style="text-align: center; border-bottom: 1px solid #000; margin-bottom: 18px; padding-bottom: 8px;">
-          ${dynamicSchoolLogo ? `<img src="${dynamicSchoolLogo}" alt="Logo" style="max-height: 48px; max-width: 180px; margin-bottom: 8px; display: inline-block; object-fit: contain;" />` : ''}
-          <h3 style="margin: 4px 0 0; font-size: 18px; font-weight: bold; color: #000;">Salary Slip - ${monthYear}</h3>
-        </div>
-
-        <table style="width: 100%; border-collapse: collapse; margin-bottom: 15px; border: 1px solid #000;">
-          <tbody>
-            <tr>
-              <td style="border: 1px solid #000; padding: 7px 10px; width: 50%; font-size: 13px;"><strong>Employee Name:</strong> ${salary.employee_name || '—'}</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; width: 50%; font-size: 13px;"><strong>Employee ID:</strong> ${salary.employee_id || '—'}</td>
-            </tr>
-            <tr>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;"><strong>School ID:</strong> ${resolvedSchoolId}</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;"><strong>Branch ID:</strong> ${resolvedBranchId}${salary.campus_name ? ` (${salary.campus_name})` : ''}</td>
-            </tr>
-            <tr>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;"><strong>Designation:</strong> ${designation}</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;"><strong>Payment Date:</strong> ${salary.payment_date || '—'}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <table style="width: 100%; border-collapse: collapse; margin-top: 10px; border: 1px solid #000;">
-          <thead>
-            <tr style="background-color: #000; color: #fff;">
-              <th style="border: 1px solid #000; padding: 7px 10px; text-align: left; font-size: 13px;">Earnings</th>
-              <th style="border: 1px solid #000; padding: 7px 10px; text-align: left; font-size: 13px;">Amount</th>
-              <th style="border: 1px solid #000; padding: 7px 10px; text-align: left; font-size: 13px;">Deductions</th>
-              <th style="border: 1px solid #000; padding: 7px 10px; text-align: left; font-size: 13px;">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">Basic Salary</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">${basicSalary}</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">Provident Fund</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">0.00</td>
-            </tr>
-            <tr>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">House Rent Allowance</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">0.00</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">Professional Tax</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">0.00</td>
-            </tr>
-            <tr>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">Medical Allowance</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">0.00</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">Leave / Other Deductions</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">${totalDeductions}</td>
-            </tr>
-            <tr style="font-weight: bold; background-color: #f3f4f6;">
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">Total Earnings</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">${basicSalary}</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">Total Deductions</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">${totalDeductions}</td>
-            </tr>
-            <tr style="font-weight: bold; background-color: #eeeeee;">
-              <td colspan="3" style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">Net Salary</td>
-              <td style="border: 1px solid #000; padding: 7px 10px; font-size: 13px;">${netSalary}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div style="margin-top: 18px; font-size: 13px;">
-          <strong>Amount in Words:</strong> ${amountInWords}
-        </div>
-
-        <div style="text-align: right; margin-top: 45px; font-weight: bold; font-size: 13px;">
-          Authorized Signature
-        </div>
-      `;
-
-      const safeName = (salary.employee_name || 'Employee').trim().replace(/\s+/g, '_');
-      const opt = {
-        margin: [10, 10, 10, 10],
-        filename: `Salary_Slip_${safeName}_${salary.payment_date || 'slip'}.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, logging: false },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      };
-
-      await html2pdf().set(opt).from(element).save();
-      toast.success('Salary slip downloaded successfully.');
+      await openSalarySlipPdfInTab(salary, {
+        schoolName:
+          currentUser?.schoolName ||
+          currentUser?.school_name ||
+          authUser?.schoolName ||
+          authUser?.school_name ||
+          '',
+        branchName: salary.campus_name || '',
+      });
     } catch (err) {
-      console.error('Error downloading salary slip PDF:', err);
+      console.error('Error opening salary slip PDF:', err);
       toast.error('Failed to generate salary slip PDF.');
     } finally {
       setDownloadingId(null);

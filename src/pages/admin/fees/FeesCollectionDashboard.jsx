@@ -5,7 +5,12 @@ import { toast } from 'react-toastify';
 import adminFeesApi from '../../../api/adminFees.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import adminStudentApi from '../../../api/adminStudent.api';
-import { downloadPdfFromElement, printIsolatedTemplate } from '../../../utils/printPdf.util';
+import {
+  downloadFeeReceiptPdf,
+  openFeeReceiptByIdInTab,
+  openFeeReceiptPdfInTab,
+  printFeeReceiptPdf,
+} from '../../../pdf/feeReceiptPdf';
 import NoData from '../../../components/common/NoData';
 import { encodeParam } from '../../../utils/idHelper';
 
@@ -641,12 +646,27 @@ const FeesCollectionDashboard = () => {
                         })()}
                       </td>
                       <td>
-                        <Link
-                          to={`/admin/fees/payments/receipt/${encodeParam(pay.id)}`}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await openFeeReceiptByIdInTab(pay.id, {
+                                receiptNo: pay.receipt_no || '',
+                                fallbackContext: {
+                                  schoolName: user?.schoolName || user?.school_name || '',
+                                },
+                              });
+                            } catch (err) {
+                              console.error('Failed to open receipt PDF:', err);
+                              toast.error(
+                                err?.response?.data?.message || err?.message || 'Failed to open receipt PDF.'
+                              );
+                            }
+                          }}
                           className="btn btn-sm btn-outline-secondary"
                         >
-                          <i className="ti ti-printer me-1"></i>Receipt
-                        </Link>
+                          <i className="ti ti-file-text me-1"></i>Receipt
+                        </button>
                       </td>
                     </tr>
                   ))
@@ -1076,25 +1096,57 @@ const FeesCollectionDashboard = () => {
               <div className="modal-footer bg-light">
                 <button
                   type="button"
+                  className="btn btn-outline-primary"
+                  disabled={!receiptData}
+                  onClick={async () => {
+                    try {
+                      await openFeeReceiptPdfInTab(
+                        receiptData,
+                        { schoolName: user?.schoolName || user?.school_name || '' },
+                        { title: `Fee Receipt - ${receiptData?.receipt_no || ''}` }
+                      );
+                    } catch (err) {
+                      console.error('Failed to open receipt PDF:', err);
+                      toast.error('Failed to open receipt PDF.');
+                    }
+                  }}
+                >
+                  <i className="ti ti-external-link me-1"></i> Open in New Tab
+                </button>
+                <button
+                  type="button"
                   className="btn btn-outline-secondary"
-                  onClick={() =>
-                    printIsolatedTemplate(
-                      'printableReceipt',
-                      `Receipt_${receiptData?.receipt_no || 'receipt'}`
-                    )
-                  }
+                  disabled={!receiptData}
+                  onClick={async () => {
+                    try {
+                      await printFeeReceiptPdf(receiptData, {
+                        schoolName: user?.schoolName || user?.school_name || '',
+                      });
+                    } catch (err) {
+                      console.error('Failed to print receipt PDF:', err);
+                      toast.error('Failed to print receipt PDF.');
+                    }
+                  }}
                 >
                   <i className="ti ti-printer me-1"></i> Print Receipt
                 </button>
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={() =>
-                    downloadPdfFromElement(
-                      'printableReceipt',
-                      `Receipt_${receiptData?.receipt_no || 'receipt'}`
-                    )
-                  }
+                  disabled={!receiptData}
+                  onClick={async () => {
+                    try {
+                      await downloadFeeReceiptPdf(
+                        receiptData,
+                        { schoolName: user?.schoolName || user?.school_name || '' },
+                        `Fee_Receipt_${String(receiptData?.receipt_no || 'receipt').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`
+                      );
+                      toast.success('Fee receipt PDF downloaded successfully.');
+                    } catch (err) {
+                      console.error('Failed to download receipt PDF:', err);
+                      toast.error('Failed to download receipt PDF.');
+                    }
+                  }}
                 >
                   <i className="ti ti-download me-1"></i> Download PDF
                 </button>

@@ -1,8 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import adminFeesApi from '../../../api/adminFees.api';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
+import { generateFeeReceiptPdfBlob } from '../../../pdf/feeReceiptPdf';
+import { openPdfBlobInTab, printPdfBlob, triggerPdfBlobDownload } from '../../../pdf/pdfEngine';
 
 const ViewReceipt = () => {
   const { id: rawId } = useParams();
@@ -10,11 +12,11 @@ const ViewReceipt = () => {
   const location = useLocation();
   const id = decodeParam(rawId);
 
-  const [receiptHtml, setReceiptHtml] = useState('');
   const [receipt, setReceipt] = useState(null);
+  const [pdfBlob, setPdfBlob] = useState(null);
+  const [pdfUrl, setPdfUrl] = useState('');
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
-  const [iframeHeight, setIframeHeight] = useState('1100px');
   const iframeRef = useRef(null);
 
   // If rawId is unencoded (e.g. raw numeric ID "4"), replace the URL with encoded ID
@@ -27,30 +29,56 @@ const ViewReceipt = () => {
   }, [rawId, navigate, location.pathname]);
 
   useEffect(() => {
-    if (id) {
-      fetchReceiptDetails();
-    }
-  }, [id]);
+    let active = true;
+    let createdUrl = '';
 
-  const fetchReceiptDetails = async () => {
-    try {
-      setLoading(true);
-      const res = await adminFeesApi.getPaymentReceiptHtml(id, { format: 'json' });
-      if (res?.data?.html) {
-        setReceiptHtml(res.data.html);
-        setReceipt(res.data.payment || null);
-      } else if (typeof res === 'string') {
-        setReceiptHtml(res);
-      } else {
+    const loadReceiptPdf = async () => {
+      if (!id) return;
+      try {
+        setLoading(true);
+        const res = await adminFeesApi.getPaymentReceiptData(id);
+        const list = Array.isArray(res?.data) ? res.data : res?.data ? [res.data] : [];
+        const paymentRecord = list[0] || null;
+
+        if (!active) return;
+
+        if (!paymentRecord) {
+          setReceipt(null);
+          setPdfBlob(null);
+          setPdfUrl('');
+          return;
+        }
+
+        setReceipt(paymentRecord);
+        const blob = await generateFeeReceiptPdfBlob(paymentRecord);
+        if (!active) return;
+
+        createdUrl = window.URL.createObjectURL(blob);
+        setPdfBlob(blob);
+        setPdfUrl(createdUrl);
+      } catch (err) {
+        if (!active) return;
+        console.error('Failed to generate client-side fee receipt PDF:', err);
+        toast.error(err?.response?.data?.message || 'Failed to generate fee receipt PDF.');
         setReceipt(null);
+        setPdfBlob(null);
+        setPdfUrl('');
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
       }
-    } catch (err) {
-      console.error('Failed to load server receipt:', err);
-      toast.error('Failed to load fee receipt from server');
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
+
+    loadReceiptPdf();
+
+    return () => {
+      active = false;
+      if (createdUrl) {
+        window.URL.revokeObjectURL(createdUrl);
+      }
+    };
+  }, [id]);
 
   const handlePrint = () => {
     if (iframeRef.current && iframeRef.current.contentWindow) {
@@ -62,26 +90,27 @@ const ViewReceipt = () => {
         console.warn('Iframe print focus failed:', e);
       }
     }
+    if (pdfBlob) {
+      printPdfBlob(pdfBlob);
+      return;
+    }
     window.print();
   };
 
   const handleDownloadPdf = async () => {
     try {
       setDownloading(true);
-      const blob = await adminFeesApi.downloadPaymentReceiptPdf(id);
-      const url = window.URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
-      const link = document.createElement('a');
-      link.href = url;
-      const cleanReceiptNo = (receipt?.receipt_no || `REC_${id}`).replace(/[^a-zA-Z0-9_-]/g, '_');
-      link.setAttribute('download', `Fee_Receipt_${cleanReceiptNo}.pdf`);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+      const blobToSave = pdfBlob || (receipt ? await generateFeeReceiptPdfBlob(receipt) : null);
+      if (!blobToSave) {
+        toast.error('Receipt PDF is not ready yet.');
+        return;
+      }
+      const cleanReceiptNo = String(receipt?.receipt_no || `REC_${id}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+      triggerPdfBlobDownload(blobToSave, `Fee_Receipt_${cleanReceiptNo}.pdf`);
       toast.success('Fee receipt PDF downloaded successfully.');
     } catch (err) {
       console.error('Failed to download receipt PDF:', err);
-      toast.error('Failed to generate receipt PDF on server.');
+      toast.error('Failed to generate receipt PDF.');
     } finally {
       setDownloading(false);
     }
@@ -93,13 +122,13 @@ const ViewReceipt = () => {
         <div className="card border-0 shadow-sm p-5 text-center">
           <div className="spinner-border text-primary mx-auto mb-3" role="status"></div>
           <h5 className="fw-bold mb-1">Generating Official Fee Receipt...</h5>
-          <p className="text-muted mb-0">Rendering server-side receipt template and verification details</p>
+          <p className="text-muted mb-0">Preparing vector PDF receipt in your browser</p>
         </div>
       </div>
     );
   }
 
-  if (!receiptHtml && !receipt) {
+  if (!receipt || !pdfUrl) {
     return (
       <div className="content">
         <div className="card border-0 shadow-sm p-5 text-center">
@@ -139,6 +168,18 @@ const ViewReceipt = () => {
         <div className="d-flex gap-2">
           <button
             type="button"
+            className="btn btn-outline-primary"
+            onClick={() =>
+              pdfBlob &&
+              openPdfBlobInTab(pdfBlob, {
+                fallbackFileName: `Fee_Receipt_${String(receipt?.receipt_no || `REC_${id}`).replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`,
+              })
+            }
+          >
+            <i className="ti ti-external-link me-1"></i>Open in New Tab
+          </button>
+          <button
+            type="button"
             className="btn btn-outline-secondary"
             onClick={handleDownloadPdf}
             disabled={downloading}
@@ -164,27 +205,19 @@ const ViewReceipt = () => {
       </div>
       {/* /Page Header */}
 
-      {/* Server Generated Receipt Preview Container */}
-      <div className="card border-0 shadow-sm mx-auto p-0 overflow-hidden" style={{ maxWidth: '880px', background: '#f8fafc' }}>
+      {/* Client-Generated Vector PDF Preview Container */}
+      <div className="card border-0 shadow-sm mx-auto p-0 overflow-hidden" style={{ maxWidth: '920px', background: '#f8fafc' }}>
         <iframe
           ref={iframeRef}
-          srcDoc={receiptHtml}
+          src={pdfUrl}
           title={`Fee_Receipt_${receipt?.receipt_no || id}`}
           style={{
             width: '100%',
-            height: iframeHeight,
+            height: '82vh',
+            minHeight: '780px',
             border: 'none',
             display: 'block',
             background: '#ffffff',
-          }}
-          onLoad={(e) => {
-            try {
-              const doc = e.target.contentWindow.document;
-              const h = doc.documentElement.scrollHeight || doc.body.scrollHeight;
-              if (h > 500) {
-                setIframeHeight(`${h + 40}px`);
-              }
-            } catch (err) {}
           }}
         />
       </div>

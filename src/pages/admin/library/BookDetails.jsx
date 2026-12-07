@@ -18,7 +18,13 @@ import {
 import Tab from 'react-bootstrap/Tab';
 import Tabs from 'react-bootstrap/Tabs';
 import Table from 'react-bootstrap/Table';
-import { AsyncTypeahead, Typeahead } from 'react-bootstrap-typeahead';
+import LibrarySelect from '../../../components/library/LibrarySelect';
+import {
+  COPY_CONDITION_OPTIONS,
+  AVAILABILITY_STATUS_OPTIONS,
+  EDITABLE_AVAILABILITY_OPTIONS,
+  findOptionById,
+} from '../../../constants/libraryEnums';
 import {
   fetchLibraryBookByIdApi,
   updateLibraryBookApi,
@@ -28,12 +34,7 @@ import {
   updateBookCopyApi,
   deleteBookCopyApi,
   fetchLibraryCirculationsApi,
-  fetchLibraryOptionsApi,
-  fetchLibraryCategoriesApi,
-  fetchLibraryAuthorsApi,
-  fetchLibraryPublishersApi,
-  fetchLibrariesApi,
-  fetchRacksShelvesApi,
+  fetchLibraryLookupApi,
 } from '../../../api/adminLibrary.api';
 import { fetchClassesApi, fetchSubjectsApi } from '../../../api/adminAcademic.api';
 import usePermission from '../../../hooks/usePermission';
@@ -219,13 +220,6 @@ const formatPublisherOption = (pub) => ({
   }`,
 });
 
-const filterTypeaheadOptions = (option, props) => {
-  const text = String(props.text || '').trim().toLowerCase();
-  const selectedLabel = String(props.selected?.[0]?.label || '').trim().toLowerCase();
-  if (!text || text === selectedLabel) return true;
-  return String(option.label || '').toLowerCase().includes(text);
-};
-
 const BookDetails = () => {
   const { id: encodedId } = useParams();
   const navigate = useNavigate();
@@ -266,24 +260,19 @@ const BookDetails = () => {
   const [loanPage, setLoanPage] = useState(1);
   const [loanLimit, setLoanLimit] = useState(10);
 
-  // Schema options & lookup lists
-  const [copyConditions, setCopyConditions] = useState([]);
-  const [availabilityStatuses, setAvailabilityStatuses] = useState([]);
+  // Lookup lists (fresh from server, zero cache)
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [defaultLibraryOpt, setDefaultLibraryOpt] = useState(null);
 
-  // AsyncTypeahead search option caches
   const [categoryOptions, setCategoryOptions] = useState([]);
-  const [categorySearching, setCategorySearching] = useState(false);
   const [authorOptions, setAuthorOptions] = useState([]);
-  const [authorSearching, setAuthorSearching] = useState(false);
   const [publisherOptions, setPublisherOptions] = useState([]);
-  const [publisherSearching, setPublisherSearching] = useState(false);
+  const [bookModalLookupsLoading, setBookModalLookupsLoading] = useState(false);
   const [libraryOptions, setLibraryOptions] = useState([]);
-  const [librarySearching, setLibrarySearching] = useState(false);
+  const [libraryLoading, setLibraryLoading] = useState(false);
   const [rackOptions, setRackOptions] = useState([]);
-  const [rackSearching, setRackSearching] = useState(false);
+  const [rackLoading, setRackLoading] = useState(false);
 
   // Modals
   const [showEditBookModal, setShowEditBookModal] = useState(false);
@@ -305,11 +294,9 @@ const BookDetails = () => {
   const prevBookIdRef = useRef(bookId);
   const bookReqSeq = useRef(0);
   const staticLookupReqSeq = useRef(0);
+  const bookModalLookupSeq = useRef(0);
   const copyReqSeq = useRef(0);
   const loanReqSeq = useRef(0);
-  const catReqSeq = useRef(0);
-  const autReqSeq = useRef(0);
-  const pubReqSeq = useRef(0);
   const libReqSeq = useRef(0);
   const rackReqSeq = useRef(0);
   const clampedCopyFetchKeyRef = useRef('');
@@ -322,25 +309,6 @@ const BookDetails = () => {
 
   // Only allow copies/loans fetching once the matching book record has loaded
   const loadedBookId = book && Number(book.id) === bookId ? Number(book.id) : null;
-
-  // Memoized Typeahead options
-  const copyConditionOptions = useMemo(
-    () => copyConditions.map((c) => ({ id: c, label: c.replace(/_/g, ' ') })),
-    [copyConditions]
-  );
-
-  const availabilityFilterOptions = useMemo(
-    () => availabilityStatuses.map((s) => ({ id: s, label: s.replace(/_/g, ' ') })),
-    [availabilityStatuses]
-  );
-
-  const editableAvailabilityOptions = useMemo(
-    () =>
-      availabilityStatuses
-        .filter((s) => s !== 'ISSUED' && s !== 'RESERVED_HOLD')
-        .map((s) => ({ id: s, label: s.replace(/_/g, ' ') })),
-    [availabilityStatuses]
-  );
 
   const classOptions = useMemo(
     () =>
@@ -415,32 +383,17 @@ const BookDetails = () => {
     }
   }, [bookId]);
 
-  // Load static lookups
+  // Load fresh page lookups (classes, subjects, libraries)
   const loadStaticLookups = useCallback(async () => {
     const seq = ++staticLookupReqSeq.current;
     try {
-      const [optResult, clsResult, subResult, libResult] = await Promise.allSettled([
-        fetchLibraryOptionsApi(),
+      setLibraryLoading(true);
+      const [clsResult, subResult, libResult] = await Promise.allSettled([
         fetchClassesApi({ activeOnly: true }),
         fetchSubjectsApi({ activeOnly: true }),
-        fetchLibrariesApi({ page: 1, limit: 25 }),
+        fetchLibraryLookupApi('libraries'),
       ]);
       if (seq !== staticLookupReqSeq.current) return;
-
-      const norm = (arr) =>
-        Array.isArray(arr)
-          ? arr.map((x) => (typeof x === 'object' && x !== null ? x.code : x)).filter(Boolean)
-          : [];
-
-      if (optResult.status === 'fulfilled') {
-        const opts = optResult.value?.data || {};
-        setCopyConditions(norm(opts.copyConditions));
-        setAvailabilityStatuses(norm(opts.availabilityStatuses));
-      } else {
-        setCopyConditions([]);
-        setAvailabilityStatuses([]);
-        toast.error(optResult.reason?.message || 'Failed to load library options.');
-      }
 
       setClasses(clsResult.status === 'fulfilled' ? extractArray(clsResult.value) : []);
       setSubjects(subResult.status === 'fulfilled' ? extractArray(subResult.value) : []);
@@ -454,6 +407,8 @@ const BookDetails = () => {
     } catch (err) {
       if (seq !== staticLookupReqSeq.current) return;
       toast.error(err?.message || 'Failed to load library lookups.');
+    } finally {
+      if (seq === staticLookupReqSeq.current) setLibraryLoading(false);
     }
   }, []);
 
@@ -612,11 +567,9 @@ const BookDetails = () => {
     const onBranchChanged = () => {
       bookReqSeq.current += 1;
       staticLookupReqSeq.current += 1;
+      bookModalLookupSeq.current += 1;
       copyReqSeq.current += 1;
       loanReqSeq.current += 1;
-      catReqSeq.current += 1;
-      autReqSeq.current += 1;
-      pubReqSeq.current += 1;
       libReqSeq.current += 1;
       rackReqSeq.current += 1;
       clampedCopyFetchKeyRef.current = '';
@@ -652,7 +605,7 @@ const BookDetails = () => {
       setPublisherOptions([]);
       setLibraryOptions([]);
       setRackOptions([]);
-      setRackSearching(false);
+      setRackLoading(false);
       setDefaultLibraryOpt(null);
       setClasses([]);
       setSubjects([]);
@@ -663,100 +616,74 @@ const BookDetails = () => {
     return () => window.removeEventListener('branch_changed', onBranchChanged);
   }, []);
 
-  // AsyncTypeahead server searches
-  const searchCategories = useCallback(async (query = '') => {
-    const seq = ++catReqSeq.current;
+  // Fresh synchronous modal lookups (zero cache)
+  const loadEditBookLookups = useCallback(async () => {
+    const seq = ++bookModalLookupSeq.current;
     try {
-      setCategorySearching(true);
-      const res = await fetchLibraryCategoriesApi({
-        search: String(query || '').trim() || undefined,
-        page: 1,
-        limit: 25,
-      });
-      if (seq !== catReqSeq.current) return;
-      setCategoryOptions(extractArray(res).map(formatCategoryOption));
+      setBookModalLookupsLoading(true);
+      const [catRes, autRes, pubRes, clsRes, subRes] = await Promise.allSettled([
+        fetchLibraryLookupApi('categories'),
+        fetchLibraryLookupApi('authors'),
+        fetchLibraryLookupApi('publishers'),
+        fetchClassesApi({ activeOnly: true }),
+        fetchSubjectsApi({ activeOnly: true }),
+      ]);
+      if (seq !== bookModalLookupSeq.current) return;
+      setCategoryOptions(
+        catRes.status === 'fulfilled' ? extractArray(catRes.value).map(formatCategoryOption) : []
+      );
+      setAuthorOptions(
+        autRes.status === 'fulfilled' ? extractArray(autRes.value).map(formatAuthorOption) : []
+      );
+      setPublisherOptions(
+        pubRes.status === 'fulfilled' ? extractArray(pubRes.value).map(formatPublisherOption) : []
+      );
+      if (clsRes.status === 'fulfilled') setClasses(extractArray(clsRes.value));
+      if (subRes.status === 'fulfilled') setSubjects(extractArray(subRes.value));
     } catch {
-      if (seq === catReqSeq.current) setCategoryOptions([]);
+      if (seq === bookModalLookupSeq.current) {
+        setCategoryOptions([]);
+        setAuthorOptions([]);
+        setPublisherOptions([]);
+      }
     } finally {
-      if (seq === catReqSeq.current) setCategorySearching(false);
+      if (seq === bookModalLookupSeq.current) setBookModalLookupsLoading(false);
     }
   }, []);
 
-  const searchAuthors = useCallback(async (query = '') => {
-    const seq = ++autReqSeq.current;
-    try {
-      setAuthorSearching(true);
-      const res = await fetchLibraryAuthorsApi({
-        search: String(query || '').trim() || undefined,
-        page: 1,
-        limit: 25,
-      });
-      if (seq !== autReqSeq.current) return;
-      setAuthorOptions(extractArray(res).map(formatAuthorOption));
-    } catch {
-      if (seq === autReqSeq.current) setAuthorOptions([]);
-    } finally {
-      if (seq === autReqSeq.current) setAuthorSearching(false);
-    }
-  }, []);
-
-  const searchPublishers = useCallback(async (query = '') => {
-    const seq = ++pubReqSeq.current;
-    try {
-      setPublisherSearching(true);
-      const res = await fetchLibraryPublishersApi({
-        search: String(query || '').trim() || undefined,
-        page: 1,
-        limit: 25,
-      });
-      if (seq !== pubReqSeq.current) return;
-      setPublisherOptions(extractArray(res).map(formatPublisherOption));
-    } catch {
-      if (seq === pubReqSeq.current) setPublisherOptions([]);
-    } finally {
-      if (seq === pubReqSeq.current) setPublisherSearching(false);
-    }
-  }, []);
-
-  const searchLibraries = useCallback(async (query = '') => {
+  const loadLibrariesLookup = useCallback(async () => {
     const seq = ++libReqSeq.current;
     try {
-      setLibrarySearching(true);
-      const res = await fetchLibrariesApi({
-        search: String(query || '').trim() || undefined,
-        page: 1,
-        limit: 25,
-      });
+      setLibraryLoading(true);
+      const res = await fetchLibraryLookupApi('libraries');
       if (seq !== libReqSeq.current) return;
-      setLibraryOptions(extractArray(res).map(formatLibraryOption));
+      const formattedLibs = extractArray(res).map(formatLibraryOption);
+      setLibraryOptions(formattedLibs);
+      const def = formattedLibs.find((l) => l.is_default_library) || formattedLibs[0] || null;
+      setDefaultLibraryOpt(def);
     } catch {
       if (seq === libReqSeq.current) setLibraryOptions([]);
     } finally {
-      if (seq === libReqSeq.current) setLibrarySearching(false);
+      if (seq === libReqSeq.current) setLibraryLoading(false);
     }
   }, []);
 
-  const searchRacks = useCallback(async (libraryId, query = '') => {
+  const loadRacksForLibrary = useCallback(async (libraryId) => {
     const seq = ++rackReqSeq.current;
     if (!libraryId) {
       setRackOptions([]);
-      setRackSearching(false);
+      setRackLoading(false);
       return;
     }
     try {
-      setRackSearching(true);
-      const res = await fetchRacksShelvesApi({
-        library_id: libraryId,
-        search: String(query || '').trim() || undefined,
-        page: 1,
-        limit: 25,
-      });
+      setRackLoading(true);
+      const res = await fetchLibraryLookupApi('racks', { library_id: libraryId });
       if (seq !== rackReqSeq.current) return;
       setRackOptions(extractArray(res).map(formatRackOption));
     } catch {
       if (seq === rackReqSeq.current) setRackOptions([]);
     } finally {
-      if (seq === rackReqSeq.current) setRackSearching(false);
+      if (seq === rackReqSeq.current) setRackLoading(false);
     }
   }, []);
 
@@ -764,12 +691,12 @@ const BookDetails = () => {
     (libraryId) => {
       rackReqSeq.current += 1;
       setRackOptions([]);
-      setRackSearching(false);
+      setRackLoading(false);
       if (libraryId) {
-        searchRacks(libraryId, '');
+        loadRacksForLibrary(libraryId);
       }
     },
-    [searchRacks]
+    [loadRacksForLibrary]
   );
 
   // =========================================================
@@ -821,6 +748,7 @@ const BookDetails = () => {
           : '',
     });
     setShowEditBookModal(true);
+    loadEditBookLookups();
   };
 
   const handleSaveBookEdit = async (e) => {
@@ -871,13 +799,14 @@ const BookDetails = () => {
     setAddCopiesForm({
       ...EMPTY_ADD_COPIES_FORM,
       selected_library: defaultLibraryOpt,
-      copy_condition: copyConditions[0] || '',
+      copy_condition: COPY_CONDITION_OPTIONS[0].id,
       price:
         book.replacement_price !== null && book.replacement_price !== undefined
           ? String(book.replacement_price)
           : '',
     });
     setShowAddCopiesModal(true);
+    loadLibrariesLookup();
     resetAndLoadRacks(defaultLibraryOpt?.id);
   };
 
@@ -903,7 +832,7 @@ const BookDetails = () => {
         rack_shelf_id: addCopiesForm.selected_rack?.id
           ? Number(addCopiesForm.selected_rack.id)
           : null,
-        copy_condition: addCopiesForm.copy_condition || copyConditions[0] || undefined,
+        copy_condition: addCopiesForm.copy_condition || COPY_CONDITION_OPTIONS[0].id,
         purchase_price: addCopiesForm.price !== '' ? Number(addCopiesForm.price) : undefined,
         accession_no: addCopiesForm.accession_no.trim() || undefined,
         barcode_code: addCopiesForm.barcode_code.trim() || undefined,
@@ -952,7 +881,7 @@ const BookDetails = () => {
     setEditCopyForm({
       selected_library: selectedLib,
       selected_rack: selectedRack,
-      copy_condition: copy.copy_condition || copyConditions[0] || '',
+      copy_condition: copy.copy_condition || COPY_CONDITION_OPTIONS[0].id,
       availability_status: copy.availability_status || 'AVAILABLE',
       price:
         copy.purchase_price !== null && copy.purchase_price !== undefined
@@ -961,6 +890,7 @@ const BookDetails = () => {
       rfid_epc: copy.rfid_epc || '',
       is_reference_only: Number(copy.is_reference_only ?? copy.is_reference_copy ?? 0) === 1,
     });
+    loadLibrariesLookup();
     resetAndLoadRacks(selectedLib?.id);
   };
 
@@ -1344,14 +1274,9 @@ const BookDetails = () => {
                   </InputGroup>
                 </Col>
                 <Col md={4}>
-                  <Typeahead
+                  <LibrarySelect
                     id="book-copies-status-filter"
-                    clearButton
-                    minLength={0}
-                    positionFixed
-                    flip
-                    filterBy={filterTypeaheadOptions}
-                    options={availabilityFilterOptions}
+                    options={AVAILABILITY_STATUS_OPTIONS}
                     selected={copyStatusFilter ? [copyStatusFilter] : []}
                     placeholder="Filter by Availability..."
                     onChange={(selected) => {
@@ -1664,26 +1589,12 @@ const BookDetails = () => {
                   <Form.Label>
                     Category <span className="text-danger">*</span>
                   </Form.Label>
-                  <AsyncTypeahead
+                  <LibrarySelect
                     id="edit-book-category-typeahead"
-                    clearButton
-                    useCache={false}
-                    minLength={0}
-                    delay={300}
-                    positionFixed
-                    flip
-                    filterBy={() => true}
-                    isLoading={categorySearching}
+                    isLoading={bookModalLookupsLoading}
                     options={categoryOptions}
                     selected={bookForm.selected_category ? [bookForm.selected_category] : []}
-                    onSearch={(q) => searchCategories(q)}
-                    onInputChange={(text) => {
-                      if (!text.trim()) searchCategories('');
-                    }}
-                    onFocus={() => {
-                      if (categoryOptions.length === 0) searchCategories('');
-                    }}
-                    placeholder="Search category..."
+                    placeholder="Select category..."
                     disabled={savingBook}
                     onChange={(selected) =>
                       setBookForm((prev) => ({
@@ -1713,29 +1624,13 @@ const BookDetails = () => {
               <Col md={6}>
                 <Form.Group controlId="editBookAuthors">
                   <Form.Label>Authors (Optional)</Form.Label>
-                  <AsyncTypeahead
+                  <LibrarySelect
                     id="edit-book-authors-typeahead"
                     multiple
-                    clearButton
-                    useCache={false}
-                    minLength={0}
-                    delay={300}
-                    positionFixed
-                    flip
-                    filterBy={(opt, props) =>
-                      !props.selected.some((s) => String(s.id) === String(opt.id))
-                    }
-                    isLoading={authorSearching}
+                    isLoading={bookModalLookupsLoading}
                     options={authorOptions}
                     selected={bookForm.selected_authors}
-                    onSearch={(q) => searchAuthors(q)}
-                    onInputChange={(text) => {
-                      if (!text.trim()) searchAuthors('');
-                    }}
-                    onFocus={() => {
-                      if (authorOptions.length === 0) searchAuthors('');
-                    }}
-                    placeholder="Search author(s)..."
+                    placeholder="Select author(s)..."
                     disabled={savingBook}
                     onChange={(selected) =>
                       setBookForm((prev) => ({ ...prev, selected_authors: selected }))
@@ -1747,26 +1642,12 @@ const BookDetails = () => {
               <Col md={4}>
                 <Form.Group controlId="editBookPublisher">
                   <Form.Label>Publisher (Optional)</Form.Label>
-                  <AsyncTypeahead
+                  <LibrarySelect
                     id="edit-book-publisher-typeahead"
-                    clearButton
-                    useCache={false}
-                    minLength={0}
-                    delay={300}
-                    positionFixed
-                    flip
-                    filterBy={() => true}
-                    isLoading={publisherSearching}
+                    isLoading={bookModalLookupsLoading}
                     options={publisherOptions}
                     selected={bookForm.selected_publisher ? [bookForm.selected_publisher] : []}
-                    onSearch={(q) => searchPublishers(q)}
-                    onInputChange={(text) => {
-                      if (!text.trim()) searchPublishers('');
-                    }}
-                    onFocus={() => {
-                      if (publisherOptions.length === 0) searchPublishers('');
-                    }}
-                    placeholder="Search publisher..."
+                    placeholder="Select publisher..."
                     disabled={savingBook}
                     onChange={(selected) =>
                       setBookForm((prev) => ({
@@ -1781,13 +1662,9 @@ const BookDetails = () => {
               <Col md={4}>
                 <Form.Group controlId="editBookClass">
                   <Form.Label>Class (Optional)</Form.Label>
-                  <Typeahead
+                  <LibrarySelect
                     id="edit-book-class-typeahead"
-                    clearButton
-                    minLength={0}
-                    positionFixed
-                    flip
-                    filterBy={filterTypeaheadOptions}
+                    isLoading={bookModalLookupsLoading}
                     options={classOptions}
                     selected={bookForm.selected_class ? [bookForm.selected_class] : []}
                     placeholder="All Classes"
@@ -1806,13 +1683,9 @@ const BookDetails = () => {
               <Col md={4}>
                 <Form.Group controlId="editBookSubject">
                   <Form.Label>Subject (Optional)</Form.Label>
-                  <Typeahead
+                  <LibrarySelect
                     id="edit-book-subject-typeahead"
-                    clearButton
-                    minLength={0}
-                    positionFixed
-                    flip
-                    filterBy={filterTypeaheadOptions}
+                    isLoading={bookModalLookupsLoading}
                     options={filteredSubjectOptions}
                     selected={bookForm.selected_subject ? [bookForm.selected_subject] : []}
                     placeholder={
@@ -1988,28 +1861,14 @@ const BookDetails = () => {
                   <Form.Label>
                     Campus Library <span className="text-danger">*</span>
                   </Form.Label>
-                  <AsyncTypeahead
+                  <LibrarySelect
                     id="det-add-copies-lib"
-                    clearButton
-                    useCache={false}
-                    minLength={0}
-                    delay={300}
-                    positionFixed
-                    flip
-                    filterBy={() => true}
-                    isLoading={librarySearching}
+                    isLoading={libraryLoading}
                     options={libraryOptions}
                     selected={
                       addCopiesForm.selected_library ? [addCopiesForm.selected_library] : []
                     }
-                    onSearch={(q) => searchLibraries(q)}
-                    onInputChange={(text) => {
-                      if (!text.trim()) searchLibraries('');
-                    }}
-                    onFocus={() => {
-                      if (libraryOptions.length === 0) searchLibraries('');
-                    }}
-                    placeholder="Search campus library..."
+                    placeholder="Select campus library..."
                     disabled={savingCopies}
                     onChange={(selected) => {
                       const nextLib = selected[0] || null;
@@ -2027,32 +1886,14 @@ const BookDetails = () => {
               <Col md={4}>
                 <Form.Group controlId="detAddRack">
                   <Form.Label>Rack / Shelf (Optional)</Form.Label>
-                  <AsyncTypeahead
+                  <LibrarySelect
                     id="det-add-copies-rack"
-                    clearButton
-                    useCache={false}
-                    minLength={0}
-                    delay={300}
-                    positionFixed
-                    flip
-                    filterBy={() => true}
-                    isLoading={rackSearching}
+                    isLoading={rackLoading}
                     options={rackOptions}
                     selected={addCopiesForm.selected_rack ? [addCopiesForm.selected_rack] : []}
-                    onSearch={(q) => searchRacks(addCopiesForm.selected_library?.id, q)}
-                    onInputChange={(text) => {
-                      if (!text.trim() && addCopiesForm.selected_library?.id) {
-                        searchRacks(addCopiesForm.selected_library.id, '');
-                      }
-                    }}
-                    onFocus={() => {
-                      if (addCopiesForm.selected_library?.id && rackOptions.length === 0) {
-                        searchRacks(addCopiesForm.selected_library.id, '');
-                      }
-                    }}
                     placeholder={
                       addCopiesForm.selected_library
-                        ? 'Search rack/shelf...'
+                        ? 'Select rack/shelf...'
                         : 'Select library first'
                     }
                     disabled={savingCopies || !addCopiesForm.selected_library}
@@ -2069,18 +1910,11 @@ const BookDetails = () => {
               <Col md={4}>
                 <Form.Group controlId="detAddCondition">
                   <Form.Label>Copy Condition</Form.Label>
-                  <Typeahead
+                  <LibrarySelect
                     id="det-add-copies-cond"
-                    minLength={0}
-                    positionFixed
-                    flip
-                    filterBy={filterTypeaheadOptions}
-                    options={copyConditionOptions}
-                    selected={
-                      addCopiesForm.copy_condition
-                        ? copyConditionOptions.filter((o) => o.id === addCopiesForm.copy_condition)
-                        : []
-                    }
+                    clearButton={false}
+                    options={COPY_CONDITION_OPTIONS}
+                    selected={findOptionById(COPY_CONDITION_OPTIONS, addCopiesForm.copy_condition)}
                     placeholder="Select condition..."
                     disabled={savingCopies}
                     onChange={(selected) =>
@@ -2219,28 +2053,15 @@ const BookDetails = () => {
                   <Form.Label>
                     Campus Library <span className="text-danger">*</span>
                   </Form.Label>
-                  <AsyncTypeahead
+                  <LibrarySelect
                     id="det-edit-copy-lib"
                     clearButton={!isEditCopyLocked}
-                    useCache={false}
-                    minLength={0}
-                    delay={300}
-                    positionFixed
-                    flip
-                    filterBy={() => true}
-                    isLoading={librarySearching}
+                    isLoading={libraryLoading}
                     options={libraryOptions}
                     selected={
                       editCopyForm.selected_library ? [editCopyForm.selected_library] : []
                     }
-                    onSearch={(q) => searchLibraries(q)}
-                    onInputChange={(text) => {
-                      if (!text.trim()) searchLibraries('');
-                    }}
-                    onFocus={() => {
-                      if (libraryOptions.length === 0) searchLibraries('');
-                    }}
-                    placeholder="Search campus library..."
+                    placeholder="Select campus library..."
                     disabled={savingCopyEdit || isEditCopyLocked}
                     onChange={(selected) => {
                       const nextLib = selected[0] || null;
@@ -2258,32 +2079,14 @@ const BookDetails = () => {
               <Col xs={12}>
                 <Form.Group controlId="detEditCopyRack">
                   <Form.Label>Rack / Shelf (Optional)</Form.Label>
-                  <AsyncTypeahead
+                  <LibrarySelect
                     id="det-edit-copy-rack"
-                    clearButton
-                    useCache={false}
-                    minLength={0}
-                    delay={300}
-                    positionFixed
-                    flip
-                    filterBy={() => true}
-                    isLoading={rackSearching}
+                    isLoading={rackLoading}
                     options={rackOptions}
                     selected={editCopyForm.selected_rack ? [editCopyForm.selected_rack] : []}
-                    onSearch={(q) => searchRacks(editCopyForm.selected_library?.id, q)}
-                    onInputChange={(text) => {
-                      if (!text.trim() && editCopyForm.selected_library?.id) {
-                        searchRacks(editCopyForm.selected_library.id, '');
-                      }
-                    }}
-                    onFocus={() => {
-                      if (editCopyForm.selected_library?.id && rackOptions.length === 0) {
-                        searchRacks(editCopyForm.selected_library.id, '');
-                      }
-                    }}
                     placeholder={
                       editCopyForm.selected_library
-                        ? 'Search rack/shelf...'
+                        ? 'Select rack/shelf...'
                         : 'Select library first'
                     }
                     disabled={savingCopyEdit || !editCopyForm.selected_library}
@@ -2300,18 +2103,11 @@ const BookDetails = () => {
               <Col md={6}>
                 <Form.Group controlId="detEditCopyCond">
                   <Form.Label>Copy Condition</Form.Label>
-                  <Typeahead
+                  <LibrarySelect
                     id="det-edit-copy-cond"
-                    minLength={0}
-                    positionFixed
-                    flip
-                    filterBy={filterTypeaheadOptions}
-                    options={copyConditionOptions}
-                    selected={
-                      editCopyForm.copy_condition
-                        ? copyConditionOptions.filter((o) => o.id === editCopyForm.copy_condition)
-                        : []
-                    }
+                    clearButton={false}
+                    options={COPY_CONDITION_OPTIONS}
+                    selected={findOptionById(COPY_CONDITION_OPTIONS, editCopyForm.copy_condition)}
                     placeholder="Select condition..."
                     disabled={savingCopyEdit}
                     onChange={(selected) =>
@@ -2338,20 +2134,14 @@ const BookDetails = () => {
                       disabled
                     />
                   ) : (
-                    <Typeahead
+                    <LibrarySelect
                       id="det-edit-copy-status"
-                      minLength={0}
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
-                      options={editableAvailabilityOptions}
-                      selected={
+                      clearButton={false}
+                      options={EDITABLE_AVAILABILITY_OPTIONS}
+                      selected={findOptionById(
+                        EDITABLE_AVAILABILITY_OPTIONS,
                         editCopyForm.availability_status
-                          ? editableAvailabilityOptions.filter(
-                              (o) => o.id === editCopyForm.availability_status
-                            )
-                          : []
-                      }
+                      )}
                       placeholder="Select status..."
                       disabled={savingCopyEdit}
                       onChange={(selected) =>

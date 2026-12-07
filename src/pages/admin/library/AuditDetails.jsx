@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
@@ -16,23 +16,14 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import { Typeahead } from 'react-bootstrap-typeahead';
-import {
-  fetchLibraryAuditDetailsApi,
-  fetchLibraryOptionsApi,
-} from '../../../api/adminLibrary.api';
+import LibrarySelect from '../../../components/library/LibrarySelect';
+import { LOAN_STATUS_OPTIONS, SCAN_RESULT_OPTIONS } from '../../../constants/libraryEnums';
+import { fetchLibraryAuditDetailsApi } from '../../../api/adminLibrary.api';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
 import { getPaginationRange } from '../../../utils/pagination.util';
 import { exportAuditMemberLedgerToExcel } from '../../../utils/excelExport.util';
 
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
-
-const filterTypeaheadOptions = (option, props) => {
-  const text = String(props.text || '').trim().toLowerCase();
-  const selectedLabel = String(props.selected?.[0]?.label || '').trim().toLowerCase();
-  if (!text || text === selectedLabel) return true;
-  return String(option.label || '').toLowerCase().includes(text);
-};
 
 const formatDate = (val) => {
   if (!val) return '-';
@@ -140,10 +131,6 @@ const AuditDetails = () => {
   const [loadError, setLoadError] = useState('');
   const [exportingExcel, setExportingExcel] = useState(false);
 
-  // Dynamic schema options
-  const [loanStatuses, setLoanStatuses] = useState([]);
-  const [scanResults, setScanResults] = useState([]);
-
   // Member Borrowing Ledger filters & pagination
   const [circSearchInput, setCircSearchInput] = useState('');
   const [circSearch, setCircSearch] = useState('');
@@ -187,24 +174,6 @@ const AuditDetails = () => {
   useEffect(() => {
     loadedKeyRef.current = null;
   }, [rawId]);
-
-  useEffect(() => {
-    let active = true;
-    fetchLibraryOptionsApi()
-      .then((res) => {
-        if (!active) return;
-        const norm = (arr) =>
-          Array.isArray(arr)
-            ? arr.map((x) => (typeof x === 'object' && x !== null ? x.code : x))
-            : [];
-        setLoanStatuses(norm(res?.data?.loanStatuses));
-        setScanResults(norm(res?.data?.scanResults));
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (!circSearchMountedRef.current) {
@@ -313,15 +282,6 @@ const AuditDetails = () => {
     window.addEventListener('branch_changed', onBranchChange);
     return () => window.removeEventListener('branch_changed', onBranchChange);
   }, []);
-
-  const loanStatusOptions = useMemo(
-    () => loanStatuses.map((s) => ({ id: s, label: formatLabel(s) })),
-    [loanStatuses]
-  );
-  const scanResultOptions = useMemo(
-    () => scanResults.map((s) => ({ id: s, label: formatLabel(s) })),
-    [scanResults]
-  );
 
   const handleBack = () => navigate('/admin/library/audits');
 
@@ -563,13 +523,9 @@ const AuditDetails = () => {
                   </ButtonGroup>
                 </Col>
                 <Col sm={4} md={3}>
-                  <Typeahead
+                  <LibrarySelect
                     id="audit-circ-status-filter"
-                    clearButton
-                    positionFixed
-                    flip
-                    filterBy={filterTypeaheadOptions}
-                    options={loanStatusOptions}
+                    options={LOAN_STATUS_OPTIONS}
                     selected={circStatusFilter ? [circStatusFilter] : []}
                     placeholder="Loan status..."
                     onChange={(sel) => {
@@ -770,13 +726,9 @@ const AuditDetails = () => {
             <Col md={7} lg={6}>
               <Row className="g-2 justify-content-end">
                 <Col sm={5}>
-                  <Typeahead
+                  <LibrarySelect
                     id="audit-copy-scan-filter"
-                    clearButton
-                    positionFixed
-                    flip
-                    filterBy={filterTypeaheadOptions}
-                    options={scanResultOptions}
+                    options={SCAN_RESULT_OPTIONS}
                     selected={copyStatusFilter ? [copyStatusFilter] : []}
                     placeholder="Filter scan result..."
                     onChange={(sel) => {

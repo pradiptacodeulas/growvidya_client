@@ -1,38 +1,42 @@
 import apiClient from './axios.config';
+import { generateIdCardPdfBlob } from '../pdf/recordsPdf';
 
 const adminIdCardApi = {
   /**
-   * Download or preview batch ID Card PDF (returns raw binary blob)
+   * Fetches structured ID card JSON and generates CR80 PDF Blob client-side via @react-pdf/renderer.
    * @param {Object} paramsOrData - { type, candidateIds, classId, sectionId, academicYearId, roleId }
    */
   downloadIdCardPdf: async (paramsOrData = {}) => {
     const isPost = Array.isArray(paramsOrData?.candidateIds) && paramsOrData.candidateIds.length > 5;
-    const config = { responseType: 'blob' };
+    const res = isPost
+      ? await apiClient.post('/admin/idcards/pdf?format=json', paramsOrData)
+      : await apiClient.get('/admin/idcards/pdf', {
+          params: { ...paramsOrData, format: 'json' },
+        });
 
-    if (isPost) {
-      const res = await apiClient.post('/admin/idcards/pdf', paramsOrData, config);
-      return res.data;
+    const payload = res.data?.data;
+    const type = payload?.type || paramsOrData.type || 'student';
+    const items = Array.isArray(payload?.items) ? payload.items : Array.isArray(payload) ? payload : [];
+    if (items.length === 0) {
+      throw new Error('No active ID card records found.');
     }
-
-    const res = await apiClient.get('/admin/idcards/pdf', {
-      params: paramsOrData,
-      ...config,
-    });
-    return res.data;
+    return await generateIdCardPdfBlob(type, items);
   },
 
   /**
-   * Download or preview single candidate ID card PDF
-   * @param {string} type - 'student' | 'teacher' | 'staff'
-   * @param {number|string} candidateId - student/teacher/staff ID
-   * @param {Object} params - optional query params
+   * Fetches single candidate ID card JSON and generates CR80 PDF Blob client-side.
    */
   downloadSingleIdCardPdf: async (type, candidateId, params = {}) => {
     const res = await apiClient.get(`/admin/idcards/pdf/${type}/${candidateId}`, {
-      params,
-      responseType: 'blob',
+      params: { ...params, format: 'json' },
     });
-    return res.data;
+    const payload = res.data?.data;
+    const resolvedType = payload?.type || type || 'student';
+    const items = Array.isArray(payload?.items) ? payload.items : Array.isArray(payload) ? payload : [];
+    if (items.length === 0) {
+      throw new Error('No active ID card record found.');
+    }
+    return await generateIdCardPdfBlob(resolvedType, items);
   },
 };
 

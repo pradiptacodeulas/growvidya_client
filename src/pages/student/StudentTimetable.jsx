@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import { Badge, Button, Card, Spinner, Table } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import { fetchStudentTimetableApi } from '../../api/studentPortal.api';
+import { openTimetablePdfInTab } from '../../pdf/academicAndNoticePdf';
 import Avatar from '../../components/common/Avatar';
 import NoData from '../../components/common/NoData';
 
@@ -138,6 +139,26 @@ const StudentTimetable = () => {
           <Badge bg="light" text="dark" className="fs-13 px-3 py-2">
             Weekly: {routines.length} Periods
           </Badge>
+          <Button
+            variant="outline-primary"
+            size="sm"
+            onClick={async () => {
+              try {
+                await openTimetablePdfInTab({
+                  title: 'Class Weekly Timetable',
+                  subtitle: classLabel || '',
+                  schoolName: student?.school_name || student?.schoolName || 'Growvidya School',
+                  routines,
+                });
+              } catch (err) {
+                console.error('Student timetable PDF error:', err);
+                toast.error('Failed to open timetable PDF.');
+              }
+            }}
+            disabled={loading || routines.length === 0}
+          >
+            <i className="ti ti-file-type-pdf me-1"></i>Timetable PDF
+          </Button>
           <Button
             variant="outline-secondary"
             size="sm"

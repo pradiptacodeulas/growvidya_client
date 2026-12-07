@@ -19,15 +19,18 @@ import {
 import Tab from 'react-bootstrap/Tab';
 import Tabs from 'react-bootstrap/Tabs';
 import Table from 'react-bootstrap/Table';
-import { AsyncTypeahead, Typeahead } from 'react-bootstrap-typeahead';
+import LibrarySelect from '../../../components/library/LibrarySelect';
 import {
-  fetchLibraryOptionsApi,
-  fetchLibraryPoliciesApi,
-  fetchLibrariesApi,
-  fetchLibraryBooksApi,
-  fetchBookCopiesApi,
+  MEMBER_TYPE_OPTIONS,
+  MEMBERSHIP_STATUS_OPTIONS,
+  RETURN_CONDITION_OPTIONS,
+  LOAN_STATUS_OPTIONS,
+  RESERVATION_STATUS_OPTIONS,
+  findOptionById,
+} from '../../../constants/libraryEnums';
+import {
+  fetchLibraryLookupApi,
   fetchLibraryMembersApi,
-  searchLibraryMemberCandidatesApi,
   enrollLibraryMemberApi,
   updateLibraryMemberApi,
   deleteLibraryMemberApi,
@@ -48,7 +51,6 @@ import { getPaginationRange } from '../../../utils/pagination.util';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 const EMPTY_PAGINATION = { total: 0, page: 1, limit: 10, totalPages: 1 };
-const MEMBERSHIP_STATUS_OPTIONS = ['ACTIVE', 'SUSPENDED', 'CLEARED'];
 
 const getLocalTodayStr = () => {
   const now = new Date();
@@ -248,13 +250,6 @@ const ServerPaginationFooter = ({
   );
 };
 
-const filterTypeaheadOptions = (option, props) => {
-  const text = String(props.text || '').trim().toLowerCase();
-  const selectedLabel = String(props.selected?.[0]?.label || '').trim().toLowerCase();
-  if (!text || text === selectedLabel) return true;
-  return String(option.label || '').toLowerCase().includes(text);
-};
-
 const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -333,41 +328,6 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
   const circSearchMountedRef = useRef(false);
   const memberSearchMountedRef = useRef(false);
   const resvSearchMountedRef = useRef(false);
-
-  // Schema ENUM options (loaded once)
-  const [schemaOptions, setSchemaOptions] = useState({
-    memberTypes: [],
-    membershipStatuses: [],
-    returnConditions: [],
-    loanStatuses: [],
-    reservationStatuses: [],
-  });
-
-  useEffect(() => {
-    let active = true;
-    fetchLibraryOptionsApi()
-      .then((res) => {
-        if (!active) return;
-        const opts = res?.data || {};
-        const norm = (arr) =>
-          Array.isArray(arr) ? arr.map((x) => (typeof x === 'object' && x !== null ? x.code : x)) : [];
-        setSchemaOptions({
-          memberTypes: norm(opts.memberTypes),
-          membershipStatuses: norm(opts.membershipStatuses),
-          returnConditions: norm(opts.returnConditions),
-          loanStatuses: norm(opts.loanStatuses),
-          reservationStatuses: norm(opts.reservationStatuses),
-        });
-      })
-      .catch((err) => {
-        if (active) {
-          toast.error(err?.message || 'Failed to load library dropdown options.');
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   // =========================================================
   // TAB 1: CIRCULATION DESK STATE & SERVER PAGINATION
@@ -571,11 +531,11 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
   const [copyPickerOptions, setCopyPickerOptions] = useState([]);
   const [copyPickerLoading, setCopyPickerLoading] = useState(false);
 
-  const searchActiveMembers = useCallback(async (query = '', filters = {}) => {
+  const loadActiveMembers = useCallback(async (filters = {}) => {
     const reqId = ++activeMembersSeqRef.current;
     try {
       setMemberPickerLoading(true);
-      const res = await fetchLibraryMembersApi({
+      const res = await fetchLibraryLookupApi('members', {
         membership_status: 'ACTIVE',
         member_type: filters.memberType || undefined,
         class_id: filters.memberType === 'STUDENT' && filters.classId ? filters.classId : undefined,
@@ -583,9 +543,6 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
           filters.memberType === 'STUDENT' && filters.classId && filters.sectionId
             ? filters.sectionId
             : undefined,
-        search: query,
-        page: 1,
-        limit: 50,
       });
       if (reqId !== activeMembersSeqRef.current) return;
       const items = extractArray(res);
@@ -597,7 +554,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
               : '';
           return {
             id: String(m.id),
-            label: `${m.library_card_no} — ${m.member_name} (${formatStatusLabel(m.member_type)}${clsInfo}) [Loans: ${m.active_loans_count ?? 0}/${m.max_books_allowed ?? 0}]`,
+            label: `${m.library_card_no} — ${m.member_name} (${formatStatusLabel(m.member_type)}${clsInfo})`,
             raw: m,
           };
         })
@@ -613,26 +570,19 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
     }
   }, []);
 
-  const searchIssuableCopies = useCallback(async (query = '') => {
+  const loadIssuableCopies = useCallback(async () => {
     const reqId = ++copySearchSeqRef.current;
     try {
       setCopyPickerLoading(true);
-      const res = await fetchBookCopiesApi({
-        search: query,
-        issuable_only: 1,
-        page: 1,
-        limit: 25,
-      });
+      const res = await fetchLibraryLookupApi('available-copies');
       if (reqId !== copySearchSeqRef.current) return;
-      const items = extractArray(res).filter(
-        (cp) =>
-          ['AVAILABLE', 'RESERVED_HOLD'].includes(cp.availability_status) &&
-          Number(cp.is_reference_only) !== 1
-      );
+      const items = extractArray(res);
       setCopyPickerOptions(
         items.map((cp) => ({
           id: String(cp.id),
-          label: `${cp.accession_no} — ${cp.book_title} (${formatStatusLabel(cp.availability_status)})`,
+          label: `${cp.accession_no} — ${cp.book_title}${
+            cp.library_name ? ` (${cp.library_name})` : ''
+          }`,
           raw: cp,
         }))
       );
@@ -663,8 +613,8 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
     setIssueDueDate('');
     setIssueRemarks('');
     setIssueModalOpen(true);
-    searchActiveMembers('', {});
-    searchIssuableCopies('');
+    loadActiveMembers({});
+    loadIssuableCopies();
   };
 
   const handleIssueSubmit = async (e) => {
@@ -724,13 +674,10 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
 
   const openReturnModal = (circ) => {
     setModalTodayStr(getLocalTodayStr());
-    const defaultCondition = schemaOptions.returnConditions.includes('GOOD')
-      ? 'GOOD'
-      : schemaOptions.returnConditions[0] || '';
     setReturnModal({
       open: true,
       circulation: circ,
-      return_condition: defaultCondition,
+      return_condition: 'GOOD',
       damage_fine_amount: '',
       remarks: '',
     });
@@ -857,8 +804,8 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
     }
   }, []);
 
-  const searchCandidates = useCallback(
-    async (query = '', overrides = {}) => {
+  const loadCandidates = useCallback(
+    async (overrides = {}) => {
       const reqId = ++candidatesSeqRef.current;
       const targetType = overrides.memberType ?? enrollMemberType;
       const targetClass = overrides.classId !== undefined ? overrides.classId : enrollClassId;
@@ -875,12 +822,10 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
       }
       try {
         setCandidateLoading(true);
-        const res = await searchLibraryMemberCandidatesApi({
+        const res = await fetchLibraryLookupApi('member-candidates', {
           member_type: targetType,
           class_id: targetType === 'STUDENT' && targetClass ? targetClass : undefined,
           section_id: targetType === 'STUDENT' && targetSection ? targetSection : undefined,
-          search: query,
-          limit: 100,
         });
         if (reqId !== candidatesSeqRef.current) return;
         const list = extractArray(res);
@@ -916,15 +861,12 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
     [enrollMemberType, enrollClassId, enrollSectionId]
   );
 
-  const searchPoliciesByType = useCallback(async (memberType, query = '') => {
+  const loadPoliciesByType = useCallback(async (memberType) => {
     const reqId = ++policySearchSeqRef.current;
     try {
       setPolicyLoading(true);
-      const res = await fetchLibraryPoliciesApi({
+      const res = await fetchLibraryLookupApi('policies', {
         member_type: memberType || undefined,
-        search: query,
-        page: 1,
-        limit: 50,
       });
       if (reqId !== policySearchSeqRef.current) return;
       const list = extractArray(res);
@@ -956,7 +898,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
       return;
     }
     setModalTodayStr(getLocalTodayStr());
-    const defaultType = schemaOptions.memberTypes[0] || '';
+    const defaultType = MEMBER_TYPE_OPTIONS[0].id;
     setEnrollMemberType(defaultType);
     setEnrollClassId('');
     setEnrollSectionId('');
@@ -967,14 +909,10 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
     setEnrollCardNo('');
     setEnrollModalOpen(true);
     loadClasses();
-    if (defaultType && defaultType !== 'STUDENT') {
-      searchCandidates('', { memberType: defaultType, classId: '', sectionId: '' });
+    if (defaultType !== 'STUDENT') {
+      loadCandidates({ memberType: defaultType, classId: '', sectionId: '' });
     }
-    if (defaultType) {
-      searchPoliciesByType(defaultType, '');
-    } else {
-      setPolicyOptions([]);
-    }
+    loadPoliciesByType(defaultType);
   };
 
   const handleEnrollSubmit = async (e) => {
@@ -1052,7 +990,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
       membership_status: member.membership_status || 'ACTIVE',
       library_card_no: member.library_card_no || '',
     });
-    searchPoliciesByType(member.member_type, '');
+    loadPoliciesByType(member.member_type);
   };
 
   const handleEditMemberSubmit = async (e) => {
@@ -1126,11 +1064,11 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
   const [bookPickerOptions, setBookPickerOptions] = useState([]);
   const [bookPickerLoading, setBookPickerLoading] = useState(false);
 
-  const searchLibraries = useCallback(async (query = '') => {
+  const loadLibrariesLookup = useCallback(async () => {
     const reqId = ++librarySearchSeqRef.current;
     try {
       setLibraryPickerLoading(true);
-      const res = await fetchLibrariesApi({ search: query, page: 1, limit: 25 });
+      const res = await fetchLibraryLookupApi('libraries');
       if (reqId !== librarySearchSeqRef.current) return;
       const items = extractArray(res);
       setLibraryPickerOptions(
@@ -1151,17 +1089,17 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
     }
   }, []);
 
-  const searchBooks = useCallback(async (query = '') => {
+  const loadBooksLookup = useCallback(async () => {
     const reqId = ++bookSearchSeqRef.current;
     try {
       setBookPickerLoading(true);
-      const res = await fetchLibraryBooksApi({ search: query, page: 1, limit: 25 });
+      const res = await fetchLibraryLookupApi('books');
       if (reqId !== bookSearchSeqRef.current) return;
       const items = extractArray(res);
       setBookPickerOptions(
         items.map((b) => ({
           id: String(b.id),
-          label: `${b.title} (Avail: ${b.available_copies ?? 0}/${b.total_copies ?? 0})`,
+          label: `${b.title}${b.isbn_13 ? ` — ${b.isbn_13}` : ''}`,
           raw: b,
         }))
       );
@@ -1190,9 +1128,9 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
     setResvSelectedMember([]);
     setResvNotes('');
     setResvModalOpen(true);
-    searchLibraries('');
-    searchBooks('');
-    searchActiveMembers('', {});
+    loadLibrariesLookup();
+    loadBooksLookup();
+    loadActiveMembers({});
   };
 
   const handleCreateReservationSubmit = async (e) => {
@@ -1350,54 +1288,6 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
     return () => window.removeEventListener('branch_changed', onBranchChange);
   }, []);
 
-  // Option lists for Typeahead filters
-  const loanStatusTypeaheadOptions = useMemo(
-    () =>
-      schemaOptions.loanStatuses.map((code) => ({
-        id: code,
-        label: formatStatusLabel(code),
-      })),
-    [schemaOptions.loanStatuses]
-  );
-
-  const memberTypeTypeaheadOptions = useMemo(
-    () =>
-      schemaOptions.memberTypes.map((code) => ({
-        id: code,
-        label: formatStatusLabel(code),
-      })),
-    [schemaOptions.memberTypes]
-  );
-
-  const membershipStatusTypeaheadOptions = useMemo(() => {
-    const source =
-      schemaOptions.membershipStatuses.length > 0
-        ? schemaOptions.membershipStatuses
-        : MEMBERSHIP_STATUS_OPTIONS;
-    return source.map((code) => ({
-      id: code,
-      label: formatStatusLabel(code),
-    }));
-  }, [schemaOptions.membershipStatuses]);
-
-  const reservationStatusTypeaheadOptions = useMemo(
-    () =>
-      schemaOptions.reservationStatuses.map((code) => ({
-        id: code,
-        label: formatStatusLabel(code),
-      })),
-    [schemaOptions.reservationStatuses]
-  );
-
-  const returnConditionOptions = useMemo(
-    () =>
-      schemaOptions.returnConditions.map((code) => ({
-        id: code,
-        label: formatStatusLabel(code),
-      })),
-    [schemaOptions.returnConditions]
-  );
-
   const classOptions = useMemo(
     () =>
       classesList.map((c) => ({
@@ -1481,16 +1371,11 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                     </InputGroup>
                   </Col>
                   <Col md={2}>
-                    <Typeahead
+                    <LibrarySelect
                       id="member-type-filter"
-                      labelKey="label"
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
-                      options={memberTypeTypeaheadOptions}
+                      options={MEMBER_TYPE_OPTIONS}
                       placeholder="Member type..."
-                      clearButton
-                      selected={memberTypeTypeaheadOptions.filter((o) => o.id === memberTypeFilter)}
+                      selected={findOptionById(MEMBER_TYPE_OPTIONS, memberTypeFilter)}
                       onChange={(sel) => {
                         setMemberTypeFilter(sel[0]?.id || '');
                         setMemberPage(1);
@@ -1498,18 +1383,11 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                     />
                   </Col>
                   <Col md={2}>
-                    <Typeahead
+                    <LibrarySelect
                       id="member-status-filter"
-                      labelKey="label"
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
-                      options={membershipStatusTypeaheadOptions}
+                      options={MEMBERSHIP_STATUS_OPTIONS}
                       placeholder="Status..."
-                      clearButton
-                      selected={membershipStatusTypeaheadOptions.filter(
-                        (o) => o.id === memberStatusFilter
-                      )}
+                      selected={findOptionById(MEMBERSHIP_STATUS_OPTIONS, memberStatusFilter)}
                       onChange={(sel) => {
                         setMemberStatusFilter(sel[0]?.id || '');
                         setMemberPage(1);
@@ -1693,16 +1571,11 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                     </InputGroup>
                   </Col>
                   <Col md={3}>
-                    <Typeahead
+                    <LibrarySelect
                       id="circulation-status-filter"
-                      labelKey="label"
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
-                      options={loanStatusTypeaheadOptions}
+                      options={LOAN_STATUS_OPTIONS}
                       placeholder="Filter by loan status..."
-                      clearButton
-                      selected={loanStatusTypeaheadOptions.filter((o) => o.id === circStatusFilter)}
+                      selected={findOptionById(LOAN_STATUS_OPTIONS, circStatusFilter)}
                       onChange={(sel) => {
                         setCircStatusFilter(sel[0]?.id || '');
                         setCircPage(1);
@@ -1913,18 +1786,11 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                     </InputGroup>
                   </Col>
                   <Col md={3}>
-                    <Typeahead
+                    <LibrarySelect
                       id="reservation-status-filter"
-                      labelKey="label"
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
-                      options={reservationStatusTypeaheadOptions}
+                      options={RESERVATION_STATUS_OPTIONS}
                       placeholder="Filter by status..."
-                      clearButton
-                      selected={reservationStatusTypeaheadOptions.filter(
-                        (o) => o.id === resvStatusFilter
-                      )}
+                      selected={findOptionById(RESERVATION_STATUS_OPTIONS, resvStatusFilter)}
                       onChange={(sel) => {
                         setResvStatusFilter(sel[0]?.id || '');
                         setResvPage(1);
@@ -2111,15 +1977,10 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
             <Row className="g-3">
               <Col md={issueMemberType === 'STUDENT' ? 4 : 6}>
                 <Form.Label>Member Type</Form.Label>
-                <Typeahead
+                <LibrarySelect
                   id="issue-member-type-filter"
-                  labelKey="label"
-                  clearButton
-                  positionFixed
-                  flip
-                  filterBy={filterTypeaheadOptions}
-                  options={memberTypeTypeaheadOptions}
-                  selected={memberTypeTypeaheadOptions.filter((o) => o.id === issueMemberType)}
+                  options={MEMBER_TYPE_OPTIONS}
+                  selected={findOptionById(MEMBER_TYPE_OPTIONS, issueMemberType)}
                   onChange={(sel) => {
                     const nextType = sel[0]?.id || '';
                     issueSectionsSeqRef.current += 1;
@@ -2131,7 +1992,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                     if (nextType === 'STUDENT' && classesList.length === 0) {
                       loadClasses();
                     }
-                    searchActiveMembers('', { memberType: nextType, classId: '', sectionId: '' });
+                    loadActiveMembers({ memberType: nextType, classId: '', sectionId: '' });
                   }}
                   placeholder="All member types..."
                 />
@@ -2141,15 +2002,10 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <>
                   <Col md={issueClassId ? 4 : 8}>
                     <Form.Label>Class (Optional)</Form.Label>
-                    <Typeahead
+                    <LibrarySelect
                       id="issue-class-filter"
-                      labelKey="label"
-                      clearButton
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
                       options={classOptions}
-                      selected={classOptions.filter((o) => o.id === issueClassId)}
+                      selected={findOptionById(classOptions, issueClassId)}
                       onChange={async (sel) => {
                         const nextClass = sel[0]?.id || '';
                         const secReqId = ++issueSectionsSeqRef.current;
@@ -2160,7 +2016,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                           const secRes = await fetchSectionsApi(nextClass).catch(() => ({ data: [] }));
                           if (secReqId === issueSectionsSeqRef.current) {
                             setIssueSectionsList(extractArray(secRes, 'sections'));
-                            searchActiveMembers('', {
+                            loadActiveMembers({
                               memberType: 'STUDENT',
                               classId: nextClass,
                               sectionId: '',
@@ -2168,7 +2024,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                           }
                         } else {
                           setIssueSectionsList([]);
-                          searchActiveMembers('', {
+                          loadActiveMembers({
                             memberType: 'STUDENT',
                             classId: '',
                             sectionId: '',
@@ -2181,14 +2037,9 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                   {issueClassId && (
                     <Col md={4}>
                       <Form.Label>Section (Optional)</Form.Label>
-                      <Typeahead
+                      <LibrarySelect
                         key={`issue-section-${issueClassId}`}
                         id="issue-section-filter"
-                        labelKey="label"
-                        clearButton
-                        positionFixed
-                        flip
-                        filterBy={filterTypeaheadOptions}
                         options={issueSectionsList.map((s) => ({
                           id: String(s.id),
                           label: s.section_name || s.name || `Section #${s.id}`,
@@ -2203,7 +2054,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                           const nextSec = sel[0]?.id || '';
                           setIssueSectionId(nextSec);
                           setIssueSelectedMember([]);
-                          searchActiveMembers('', {
+                          loadActiveMembers({
                             memberType: 'STUDENT',
                             classId: issueClassId,
                             sectionId: nextSec,
@@ -2220,49 +2071,15 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <Form.Label>
                   Library Member <span className="text-danger">*</span>
                 </Form.Label>
-                <AsyncTypeahead
+                <LibrarySelect
                   key={`issue-member-${issueMemberType}-${issueClassId}-${issueSectionId}`}
                   id="issue-member-picker"
-                  clearButton
-                  useCache={false}
-                  delay={300}
-                  positionFixed
-                  flip
-                  filterBy={() => true}
-                  labelKey="label"
-                  minLength={0}
                   isLoading={memberPickerLoading}
                   options={memberPickerOptions}
                   selected={issueSelectedMember}
-                  onSearch={(q) =>
-                    searchActiveMembers(q, {
-                      memberType: issueMemberType,
-                      classId: issueClassId,
-                      sectionId: issueSectionId,
-                    })
-                  }
-                  onInputChange={(text) => {
-                    if (!text.trim()) {
-                      searchActiveMembers('', {
-                        memberType: issueMemberType,
-                        classId: issueClassId,
-                        sectionId: issueSectionId,
-                      });
-                    }
-                  }}
-                  onFocus={() => {
-                    if (memberPickerOptions.length === 0) {
-                      searchActiveMembers('', {
-                        memberType: issueMemberType,
-                        classId: issueClassId,
-                        sectionId: issueSectionId,
-                      });
-                    }
-                  }}
                   onChange={setIssueSelectedMember}
-                  promptText={memberPickerLoading ? 'Loading active members...' : 'No active members found.'}
                   emptyLabel="No active members found."
-                  placeholder="Search active member by name or card number..."
+                  placeholder="Select active member by name or card number..."
                 />
               </Col>
 
@@ -2284,31 +2101,15 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
 
               <Col md={6}>
                 <Form.Label>Or Select Available Physical Copy</Form.Label>
-                <AsyncTypeahead
+                <LibrarySelect
                   id="issue-copy-picker"
-                  clearButton
-                  useCache={false}
-                  delay={300}
-                  positionFixed
-                  flip
-                  filterBy={() => true}
-                  labelKey="label"
-                  minLength={0}
                   disabled={Boolean(issueScanCode.trim())}
                   isLoading={copyPickerLoading}
                   options={copyPickerOptions}
                   selected={issueSelectedCopy}
-                  onSearch={searchIssuableCopies}
-                  onInputChange={(text) => {
-                    if (!text.trim()) searchIssuableCopies('');
-                  }}
-                  onFocus={() => {
-                    if (copyPickerOptions.length === 0) searchIssuableCopies('');
-                  }}
                   onChange={setIssueSelectedCopy}
-                  promptText={copyPickerLoading ? 'Loading copies...' : 'No available copies found.'}
                   emptyLabel="No available copies found."
-                  placeholder="Search available copy by accession, barcode, or title..."
+                  placeholder="Select available copy by accession, barcode, or title..."
                 />
               </Col>
 
@@ -2389,17 +2190,11 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                   <Form.Label>
                     Return Condition <span className="text-danger">*</span>
                   </Form.Label>
-                  <Typeahead
+                  <LibrarySelect
                     id="return-condition-picker"
-                    labelKey="label"
-                    clearButton
-                    positionFixed
-                    flip
-                    filterBy={filterTypeaheadOptions}
-                    options={returnConditionOptions}
-                    selected={returnConditionOptions.filter(
-                      (o) => o.id === returnModal.return_condition
-                    )}
+                    clearButton={false}
+                    options={RETURN_CONDITION_OPTIONS}
+                    selected={findOptionById(RETURN_CONDITION_OPTIONS, returnModal.return_condition)}
                     onChange={(sel) => {
                       const nextCond = sel[0]?.id || '';
                       setReturnModal((prev) => ({
@@ -2557,15 +2352,10 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <Form.Label>
                   Member Type <span className="text-danger">*</span>
                 </Form.Label>
-                <Typeahead
+                <LibrarySelect
                   id="enroll-member-type"
-                  labelKey="label"
-                  clearButton
-                  positionFixed
-                  flip
-                  filterBy={filterTypeaheadOptions}
-                  options={memberTypeTypeaheadOptions}
-                  selected={memberTypeTypeaheadOptions.filter((o) => o.id === enrollMemberType)}
+                  options={MEMBER_TYPE_OPTIONS}
+                  selected={findOptionById(MEMBER_TYPE_OPTIONS, enrollMemberType)}
                   onChange={(sel) => {
                     const nextType = sel[0]?.id || '';
                     setEnrollMemberType(nextType);
@@ -2577,9 +2367,9 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                     setEnrollSelectedPolicy([]);
                     if (nextType) {
                       if (nextType !== 'STUDENT') {
-                        searchCandidates('', { memberType: nextType, classId: '', sectionId: '' });
+                        loadCandidates({ memberType: nextType, classId: '', sectionId: '' });
                       }
-                      searchPoliciesByType(nextType, '');
+                      loadPoliciesByType(nextType);
                     } else {
                       setPolicyOptions([]);
                     }
@@ -2592,32 +2382,14 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <Form.Label>
                   Borrowing Policy <span className="text-danger">*</span>
                 </Form.Label>
-                <AsyncTypeahead
+                <LibrarySelect
                   key={`enroll-policy-${enrollMemberType}`}
                   id="enroll-policy-picker"
-                  clearButton
-                  useCache={false}
-                  delay={300}
-                  positionFixed
-                  flip
-                  filterBy={() => true}
-                  labelKey="label"
-                  minLength={0}
                   disabled={!enrollMemberType}
                   isLoading={policyLoading}
                   options={policyOptions}
                   selected={enrollSelectedPolicy}
-                  onSearch={(q) => searchPoliciesByType(enrollMemberType, q)}
-                  onInputChange={(text) => {
-                    if (!text.trim() && enrollMemberType) searchPoliciesByType(enrollMemberType, '');
-                  }}
-                  onFocus={() => {
-                    if (policyOptions.length === 0 && enrollMemberType) {
-                      searchPoliciesByType(enrollMemberType, '');
-                    }
-                  }}
                   onChange={setEnrollSelectedPolicy}
-                  promptText={policyLoading ? 'Loading policies...' : 'No matching borrowing policies found.'}
                   emptyLabel="No matching borrowing policies found."
                   placeholder="Select borrowing policy..."
                 />
@@ -2629,15 +2401,10 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                     <Form.Label>
                       Class <span className="text-danger">*</span>
                     </Form.Label>
-                    <Typeahead
+                    <LibrarySelect
                       id="enroll-class-filter"
-                      labelKey="label"
-                      clearButton
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
                       options={classOptions}
-                      selected={classOptions.filter((o) => o.id === enrollClassId)}
+                      selected={findOptionById(classOptions, enrollClassId)}
                       onChange={(sel) => {
                         const nextClass = sel[0]?.id || '';
                         setEnrollClassId(nextClass);
@@ -2645,7 +2412,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                         setEnrollSelectedCandidate([]);
                         if (nextClass) {
                           loadSectionsForClass(nextClass);
-                          searchCandidates('', {
+                          loadCandidates({
                             memberType: 'STUDENT',
                             classId: nextClass,
                             sectionId: '',
@@ -2661,21 +2428,16 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                   {enrollClassId && (
                     <Col md={6}>
                       <Form.Label>Section (Optional)</Form.Label>
-                      <Typeahead
+                      <LibrarySelect
                         key={`enroll-section-${enrollClassId}`}
                         id="enroll-section-filter"
-                        labelKey="label"
-                        clearButton
-                        positionFixed
-                        flip
-                        filterBy={filterTypeaheadOptions}
                         options={filteredSectionOptions}
-                        selected={filteredSectionOptions.filter((o) => o.id === enrollSectionId)}
+                        selected={findOptionById(filteredSectionOptions, enrollSectionId)}
                         onChange={(sel) => {
                           const nextSec = sel[0]?.id || '';
                           setEnrollSectionId(nextSec);
                           setEnrollSelectedCandidate([]);
-                          searchCandidates('', {
+                          loadCandidates({
                             memberType: 'STUDENT',
                             classId: enrollClassId,
                             sectionId: nextSec,
@@ -2692,43 +2454,19 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <Form.Label>
                   Select Person <span className="text-danger">*</span>
                 </Form.Label>
-                <AsyncTypeahead
+                <LibrarySelect
                   key={`enroll-candidate-${enrollMemberType}-${enrollClassId}-${enrollSectionId}`}
                   id="enroll-candidate-picker"
-                  clearButton
-                  useCache={false}
-                  delay={300}
-                  positionFixed
-                  flip
-                  filterBy={() => true}
-                  labelKey="label"
-                  minLength={0}
                   disabled={!enrollMemberType || (enrollMemberType === 'STUDENT' && !enrollClassId)}
                   isLoading={candidateLoading}
                   options={candidateOptions}
                   selected={enrollSelectedCandidate}
-                  onSearch={(q) => searchCandidates(q)}
-                  onInputChange={(text) => {
-                    if (!text.trim() && enrollMemberType && (enrollMemberType !== 'STUDENT' || enrollClassId)) {
-                      searchCandidates('');
-                    }
-                  }}
-                  onFocus={() => {
-                    if (
-                      candidateOptions.length === 0 &&
-                      enrollMemberType &&
-                      (enrollMemberType !== 'STUDENT' || enrollClassId)
-                    ) {
-                      searchCandidates('');
-                    }
-                  }}
                   onChange={(sel) => setEnrollSelectedCandidate(sel.filter((o) => !o.disabled))}
-                  promptText={candidateLoading ? 'Loading available persons...' : 'No persons found in this branch.'}
                   emptyLabel="No persons found in this branch."
                   placeholder={
                     enrollMemberType === 'STUDENT' && !enrollClassId
                       ? 'Select a class first to load students...'
-                      : 'Search person by name, admission no., or email...'
+                      : 'Select person by name, admission no., or email...'
                   }
                 />
               </Col>
@@ -2809,35 +2547,15 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                   <Form.Label>
                     Borrowing Policy <span className="text-danger">*</span>
                   </Form.Label>
-                  <AsyncTypeahead
+                  <LibrarySelect
                     key={`edit-policy-${editMemberModal.member?.id || ''}`}
                     id="edit-member-policy"
-                    clearButton
-                    useCache={false}
-                    delay={300}
-                    positionFixed
-                    flip
-                    filterBy={() => true}
-                    labelKey="label"
-                    minLength={0}
                     isLoading={policyLoading}
                     options={policyOptions}
                     selected={editMemberModal.selectedPolicy}
-                    onSearch={(q) => searchPoliciesByType(editMemberModal.member.member_type, q)}
-                    onInputChange={(text) => {
-                      if (!text.trim() && editMemberModal.member) {
-                        searchPoliciesByType(editMemberModal.member.member_type, '');
-                      }
-                    }}
-                    onFocus={() => {
-                      if (policyOptions.length === 0 && editMemberModal.member) {
-                        searchPoliciesByType(editMemberModal.member.member_type, '');
-                      }
-                    }}
                     onChange={(sel) =>
                       setEditMemberModal((prev) => ({ ...prev, selectedPolicy: sel }))
                     }
-                    promptText={policyLoading ? 'Loading policies...' : 'No matching borrowing policies found.'}
                     emptyLabel="No matching borrowing policies found."
                     placeholder="Select borrowing policy..."
                   />
@@ -2847,16 +2565,13 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                   <Form.Label>
                     Membership Status <span className="text-danger">*</span>
                   </Form.Label>
-                  <Typeahead
+                  <LibrarySelect
                     id="edit-member-status"
-                    labelKey="label"
-                    clearButton
-                    positionFixed
-                    flip
-                    filterBy={filterTypeaheadOptions}
-                    options={membershipStatusTypeaheadOptions}
-                    selected={membershipStatusTypeaheadOptions.filter(
-                      (o) => o.id === editMemberModal.membership_status
+                    clearButton={false}
+                    options={MEMBERSHIP_STATUS_OPTIONS}
+                    selected={findOptionById(
+                      MEMBERSHIP_STATUS_OPTIONS,
+                      editMemberModal.membership_status
                     )}
                     onChange={(sel) =>
                       setEditMemberModal((prev) => ({
@@ -2945,28 +2660,12 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <Form.Label>
                   Campus Library <span className="text-danger">*</span>
                 </Form.Label>
-                <AsyncTypeahead
+                <LibrarySelect
                   id="resv-library-picker"
-                  clearButton
-                  useCache={false}
-                  delay={300}
-                  positionFixed
-                  flip
-                  filterBy={() => true}
-                  labelKey="label"
-                  minLength={0}
                   isLoading={libraryPickerLoading}
                   options={libraryPickerOptions}
                   selected={resvSelectedLibrary}
-                  onSearch={searchLibraries}
-                  onInputChange={(text) => {
-                    if (!text.trim()) searchLibraries('');
-                  }}
-                  onFocus={() => {
-                    if (libraryPickerOptions.length === 0) searchLibraries('');
-                  }}
                   onChange={setResvSelectedLibrary}
-                  promptText={libraryPickerLoading ? 'Loading libraries...' : 'No campus libraries found.'}
                   emptyLabel="No campus libraries found."
                   placeholder="Select campus library..."
                 />
@@ -2976,44 +2675,23 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <Form.Label>
                   Book Title <span className="text-danger">*</span>
                 </Form.Label>
-                <AsyncTypeahead
+                <LibrarySelect
                   id="resv-book-picker"
-                  clearButton
-                  useCache={false}
-                  delay={300}
-                  positionFixed
-                  flip
-                  filterBy={() => true}
-                  labelKey="label"
-                  minLength={0}
                   isLoading={bookPickerLoading}
                   options={bookPickerOptions}
                   selected={resvSelectedBook}
-                  onSearch={searchBooks}
-                  onInputChange={(text) => {
-                    if (!text.trim()) searchBooks('');
-                  }}
-                  onFocus={() => {
-                    if (bookPickerOptions.length === 0) searchBooks('');
-                  }}
                   onChange={setResvSelectedBook}
-                  promptText={bookPickerLoading ? 'Loading books...' : 'No books found.'}
                   emptyLabel="No books found."
-                  placeholder="Search book by title or ISBN..."
+                  placeholder="Select book by title or ISBN..."
                 />
               </Col>
 
               <Col md={resvMemberType === 'STUDENT' ? 4 : 6}>
                 <Form.Label>Member Type</Form.Label>
-                <Typeahead
+                <LibrarySelect
                   id="resv-member-type-filter"
-                  labelKey="label"
-                  clearButton
-                  positionFixed
-                  flip
-                  filterBy={filterTypeaheadOptions}
-                  options={memberTypeTypeaheadOptions}
-                  selected={memberTypeTypeaheadOptions.filter((o) => o.id === resvMemberType)}
+                  options={MEMBER_TYPE_OPTIONS}
+                  selected={findOptionById(MEMBER_TYPE_OPTIONS, resvMemberType)}
                   onChange={(sel) => {
                     const nextType = sel[0]?.id || '';
                     resvSectionsSeqRef.current += 1;
@@ -3025,7 +2703,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                     if (nextType === 'STUDENT' && classesList.length === 0) {
                       loadClasses();
                     }
-                    searchActiveMembers('', { memberType: nextType, classId: '', sectionId: '' });
+                    loadActiveMembers({ memberType: nextType, classId: '', sectionId: '' });
                   }}
                   placeholder="All member types..."
                 />
@@ -3035,15 +2713,10 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <>
                   <Col md={resvClassId ? 4 : 8}>
                     <Form.Label>Class (Optional)</Form.Label>
-                    <Typeahead
+                    <LibrarySelect
                       id="resv-class-filter"
-                      labelKey="label"
-                      clearButton
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
                       options={classOptions}
-                      selected={classOptions.filter((o) => o.id === resvClassId)}
+                      selected={findOptionById(classOptions, resvClassId)}
                       onChange={async (sel) => {
                         const nextClass = sel[0]?.id || '';
                         const secReqId = ++resvSectionsSeqRef.current;
@@ -3054,7 +2727,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                           const secRes = await fetchSectionsApi(nextClass).catch(() => ({ data: [] }));
                           if (secReqId === resvSectionsSeqRef.current) {
                             setResvSectionsList(extractArray(secRes, 'sections'));
-                            searchActiveMembers('', {
+                            loadActiveMembers({
                               memberType: 'STUDENT',
                               classId: nextClass,
                               sectionId: '',
@@ -3062,7 +2735,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                           }
                         } else {
                           setResvSectionsList([]);
-                          searchActiveMembers('', {
+                          loadActiveMembers({
                             memberType: 'STUDENT',
                             classId: '',
                             sectionId: '',
@@ -3075,14 +2748,9 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                   {resvClassId && (
                     <Col md={4}>
                       <Form.Label>Section (Optional)</Form.Label>
-                      <Typeahead
+                      <LibrarySelect
                         key={`resv-section-${resvClassId}`}
                         id="resv-section-filter"
-                        labelKey="label"
-                        clearButton
-                        positionFixed
-                        flip
-                        filterBy={filterTypeaheadOptions}
                         options={resvSectionsList.map((s) => ({
                           id: String(s.id),
                           label: s.section_name || s.name || `Section #${s.id}`,
@@ -3097,7 +2765,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                           const nextSec = sel[0]?.id || '';
                           setResvSectionId(nextSec);
                           setResvSelectedMember([]);
-                          searchActiveMembers('', {
+                          loadActiveMembers({
                             memberType: 'STUDENT',
                             classId: resvClassId,
                             sectionId: nextSec,
@@ -3114,49 +2782,15 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <Form.Label>
                   Active Member <span className="text-danger">*</span>
                 </Form.Label>
-                <AsyncTypeahead
+                <LibrarySelect
                   key={`resv-member-${resvMemberType}-${resvClassId}-${resvSectionId}`}
                   id="resv-member-picker"
-                  clearButton
-                  useCache={false}
-                  delay={300}
-                  positionFixed
-                  flip
-                  filterBy={() => true}
-                  labelKey="label"
-                  minLength={0}
                   isLoading={memberPickerLoading}
                   options={memberPickerOptions}
                   selected={resvSelectedMember}
-                  onSearch={(q) =>
-                    searchActiveMembers(q, {
-                      memberType: resvMemberType,
-                      classId: resvClassId,
-                      sectionId: resvSectionId,
-                    })
-                  }
-                  onInputChange={(text) => {
-                    if (!text.trim()) {
-                      searchActiveMembers('', {
-                        memberType: resvMemberType,
-                        classId: resvClassId,
-                        sectionId: resvSectionId,
-                      });
-                    }
-                  }}
-                  onFocus={() => {
-                    if (memberPickerOptions.length === 0) {
-                      searchActiveMembers('', {
-                        memberType: resvMemberType,
-                        classId: resvClassId,
-                        sectionId: resvSectionId,
-                      });
-                    }
-                  }}
                   onChange={setResvSelectedMember}
-                  promptText={memberPickerLoading ? 'Loading active members...' : 'No active members found.'}
                   emptyLabel="No active members found."
-                  placeholder="Search active member by name or card number..."
+                  placeholder="Select active member by name or card number..."
                 />
               </Col>
 

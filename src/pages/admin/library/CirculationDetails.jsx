@@ -14,22 +14,15 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import { Typeahead } from 'react-bootstrap-typeahead';
+import LibrarySelect from '../../../components/library/LibrarySelect';
+import { RETURN_CONDITION_OPTIONS, findOptionById } from '../../../constants/libraryEnums';
 import {
   fetchLibraryCirculationByIdApi,
   renewLibraryLoanApi,
   returnLibraryBookApi,
-  fetchLibraryOptionsApi,
 } from '../../../api/adminLibrary.api';
 import usePermission from '../../../hooks/usePermission';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
-
-const filterTypeaheadOptions = (option, props) => {
-  const text = String(props.text || '').trim().toLowerCase();
-  const selectedLabel = String(props.selected?.[0]?.label || '').trim().toLowerCase();
-  if (!text || text === selectedLabel) return true;
-  return String(option.label || '').toLowerCase().includes(text);
-};
 
 const formatStatusLabel = (code) =>
   String(code || '')
@@ -89,16 +82,13 @@ const CirculationDetails = () => {
   const [loading, setLoading] = useState(isValidId);
   const [loadError, setLoadError] = useState('');
 
-  // Dynamic return conditions from API
-  const [returnConditions, setReturnConditions] = useState([]);
-
   // Inline action panels (no modals): 'renew' | 'return' | null
   const [activeAction, setActiveAction] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [renewRemarks, setRenewRemarks] = useState('');
   const [returnForm, setReturnForm] = useState({
-    return_condition: '',
+    return_condition: 'GOOD',
     damage_fine_amount: '',
     remarks: '',
   });
@@ -119,24 +109,6 @@ const CirculationDetails = () => {
     setActiveAction(null);
     setRenewRemarks('');
   }
-
-  const loadSchemaOptions = useCallback(async () => {
-    try {
-      const optRes = await fetchLibraryOptionsApi();
-      const raw = optRes?.data?.returnConditions || [];
-      const norm = Array.isArray(raw)
-        ? raw.map((x) => (typeof x === 'object' && x !== null ? x.code : x))
-        : [];
-      setReturnConditions(norm);
-      const defaultCond = norm.includes('GOOD') ? 'GOOD' : norm[0] || '';
-      setReturnForm((prev) => ({
-        ...prev,
-        return_condition: prev.return_condition || defaultCond,
-      }));
-    } catch (err) {
-      toast.error(err?.message || 'Failed to load return condition options.');
-    }
-  }, []);
 
   const loadLoan = useCallback(async () => {
     if (!isValidId) {
@@ -163,13 +135,6 @@ const CirculationDetails = () => {
 
   useEffect(() => {
     const t = setTimeout(() => {
-      loadSchemaOptions();
-    }, 0);
-    return () => clearTimeout(t);
-  }, [loadSchemaOptions]);
-
-  useEffect(() => {
-    const t = setTimeout(() => {
       loadLoan();
     }, 0);
     return () => clearTimeout(t);
@@ -185,18 +150,10 @@ const CirculationDetails = () => {
     return () => window.removeEventListener('branch_changed', onBranchChange);
   }, []);
 
-  const returnConditionOptions = useMemo(
-    () => returnConditions.map((c) => ({ id: c, label: formatStatusLabel(c) })),
-    [returnConditions]
+  const selectedReturnCondition = useMemo(
+    () => findOptionById(RETURN_CONDITION_OPTIONS, returnForm.return_condition),
+    [returnForm.return_condition]
   );
-
-  const selectedReturnCondition = useMemo(() => {
-    if (!returnForm.return_condition) return [];
-    const found = returnConditionOptions.find((o) => o.id === returnForm.return_condition);
-    return found
-      ? [found]
-      : [{ id: returnForm.return_condition, label: formatStatusLabel(returnForm.return_condition) }];
-  }, [returnForm.return_condition, returnConditionOptions]);
 
   const handleBack = () => {
     navigate('/admin/library/circulation');
@@ -208,9 +165,8 @@ const CirculationDetails = () => {
   };
 
   const handleToggleReturn = () => {
-    const defaultCond = returnConditions.includes('GOOD') ? 'GOOD' : returnConditions[0] || '';
     setReturnForm({
-      return_condition: defaultCond,
+      return_condition: 'GOOD',
       damage_fine_amount: '',
       remarks: '',
     });
@@ -449,13 +405,11 @@ const CirculationDetails = () => {
                     <Form.Label className="fw-semibold">
                       Return Condition <span className="text-danger">*</span>
                     </Form.Label>
-                    <Typeahead
+                    <LibrarySelect
                       id="circulation-return-condition"
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
+                      clearButton={false}
                       disabled={submitting}
-                      options={returnConditionOptions}
+                      options={RETURN_CONDITION_OPTIONS}
                       selected={selectedReturnCondition}
                       placeholder="Select return condition..."
                       onChange={(sel) =>

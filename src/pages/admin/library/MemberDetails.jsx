@@ -15,15 +15,19 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import { AsyncTypeahead, Typeahead } from 'react-bootstrap-typeahead';
+import LibrarySelect from '../../../components/library/LibrarySelect';
+import {
+  MEMBERSHIP_STATUS_OPTIONS,
+  LOAN_STATUS_OPTIONS,
+  findOptionById,
+} from '../../../constants/libraryEnums';
 import {
   fetchLibraryMemberByIdApi,
   updateLibraryMemberApi,
   deleteLibraryMemberApi,
   downloadLibraryMemberIdCardPdfApi,
   fetchLibraryCirculationsApi,
-  fetchLibraryPoliciesApi,
-  fetchLibraryOptionsApi,
+  fetchLibraryLookupApi,
 } from '../../../api/adminLibrary.api';
 import usePermission from '../../../hooks/usePermission';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
@@ -31,13 +35,6 @@ import { getPaginationRange } from '../../../utils/pagination.util';
 
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
 const EMPTY_PAGINATION = { total: 0, page: 1, limit: 10, totalPages: 1 };
-
-const filterTypeaheadOptions = (option, props) => {
-  const text = String(props.text || '').trim().toLowerCase();
-  const selectedLabel = String(props.selected?.[0]?.label || '').trim().toLowerCase();
-  if (!text || text === selectedLabel) return true;
-  return String(option.label || '').toLowerCase().includes(text);
-};
 
 const parsePaginatedResponse = (res, fallbackPage, fallbackLimit) => {
   const data = res?.data;
@@ -124,10 +121,6 @@ const MemberDetails = () => {
   const [loadError, setLoadError] = useState('');
   const [downloadingIdCard, setDownloadingIdCard] = useState(false);
 
-  // Dynamic schema options
-  const [membershipStatuses, setMembershipStatuses] = useState([]);
-  const [loanStatuses, setLoanStatuses] = useState([]);
-
   // Inline Edit & Inline Delete confirmation (no modals)
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -137,7 +130,7 @@ const MemberDetails = () => {
     library_card_no: '',
   });
   const [policyOptions, setPolicyOptions] = useState([]);
-  const [policySearching, setPolicySearching] = useState(false);
+  const [policyLoading, setPolicyLoading] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -220,38 +213,23 @@ const MemberDetails = () => {
     });
   }, []);
 
-  const loadSchemaOptions = useCallback(async () => {
-    try {
-      const optRes = await fetchLibraryOptionsApi();
-      const norm = (arr) =>
-        Array.isArray(arr) ? arr.map((x) => (typeof x === 'object' && x !== null ? x.code : x)) : [];
-      setMembershipStatuses(norm(optRes?.data?.membershipStatuses));
-      setLoanStatuses(norm(optRes?.data?.loanStatuses));
-    } catch (err) {
-      toast.error(err?.message || 'Failed to load library options.');
-    }
-  }, []);
-
-  const searchPolicies = useCallback(async (memberType, query = '') => {
+  const loadPolicies = useCallback(async (memberType) => {
     const seq = ++polSearchSeq.current;
     try {
-      setPolicySearching(true);
-      const res = await fetchLibraryPoliciesApi({
+      setPolicyLoading(true);
+      const res = await fetchLibraryLookupApi('policies', {
         member_type: memberType || undefined,
-        search: String(query || '').trim() || undefined,
-        page: 1,
-        limit: 25,
       });
       if (seq !== polSearchSeq.current) return;
-      const { items } = parsePaginatedResponse(res, 1, 25);
+      const items = Array.isArray(res?.data) ? res.data : [];
       setPolicyOptions(items.map(formatPolicyOption));
     } catch (err) {
       if (seq === polSearchSeq.current) {
         setPolicyOptions([]);
-        toast.error(err?.message || 'Failed to search borrowing policies.');
+        toast.error(err?.message || 'Failed to load borrowing policies.');
       }
     } finally {
-      if (seq === polSearchSeq.current) setPolicySearching(false);
+      if (seq === polSearchSeq.current) setPolicyLoading(false);
     }
   }, []);
 
@@ -310,13 +288,6 @@ const MemberDetails = () => {
 
   useEffect(() => {
     const t = setTimeout(() => {
-      loadSchemaOptions();
-    }, 0);
-    return () => clearTimeout(t);
-  }, [loadSchemaOptions]);
-
-  useEffect(() => {
-    const t = setTimeout(() => {
       loadMember();
     }, 0);
     return () => clearTimeout(t);
@@ -356,23 +327,10 @@ const MemberDetails = () => {
     return () => window.removeEventListener('branch_changed', onBranchChange);
   }, []);
 
-  const membershipStatusOptions = useMemo(
-    () => membershipStatuses.map((s) => ({ id: s, label: formatStatusLabel(s) })),
-    [membershipStatuses]
+  const selectedMembershipStatus = useMemo(
+    () => findOptionById(MEMBERSHIP_STATUS_OPTIONS, editForm.membership_status),
+    [editForm.membership_status]
   );
-
-  const loanStatusOptions = useMemo(
-    () => loanStatuses.map((s) => ({ id: s, label: formatStatusLabel(s) })),
-    [loanStatuses]
-  );
-
-  const selectedMembershipStatus = useMemo(() => {
-    if (!editForm.membership_status) return [];
-    const found = membershipStatusOptions.find((o) => o.id === editForm.membership_status);
-    return found
-      ? [found]
-      : [{ id: editForm.membership_status, label: formatStatusLabel(editForm.membership_status) }];
-  }, [editForm.membership_status, membershipStatusOptions]);
 
   const handleBack = () => {
     navigate('/admin/library/members');
@@ -387,7 +345,7 @@ const MemberDetails = () => {
     if (!isEditing && member) {
       populateEditForm(member);
       setConfirmingDelete(false);
-      searchPolicies(member.member_type, '');
+      loadPolicies(member.member_type);
     }
     setIsEditing((prev) => !prev);
   };
@@ -423,13 +381,16 @@ const MemberDetails = () => {
           ? pdfBlob
           : new Blob([pdfBlob], { type: 'application/pdf' });
       objectUrl = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = objectUrl;
-      link.download = `Library_ID_Card_${safeCardNo}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      toast.success(`Downloaded Library ID Card (${member.library_card_no}).`);
+      const opened = window.open(objectUrl, '_blank', 'noopener,noreferrer');
+      if (!opened) {
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = `Library_ID_Card_${safeCardNo}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+      toast.success(`Opened Library ID Card (${member.library_card_no}).`);
     } catch (err) {
       let errorMessage = err?.message || 'Failed to download Library ID Card.';
       if (err?.response?.data instanceof Blob) {
@@ -707,27 +668,13 @@ const MemberDetails = () => {
                     <Form.Label className="fw-semibold">
                       Borrowing Policy <span className="text-danger">*</span>
                     </Form.Label>
-                    <AsyncTypeahead
+                    <LibrarySelect
                       id="details-member-policy"
-                      clearButton
-                      positionFixed
-                      flip
-                      useCache={false}
-                      minLength={0}
-                      delay={300}
                       disabled={saving}
-                      filterBy={() => true}
-                      isLoading={policySearching}
+                      isLoading={policyLoading}
                       options={policyOptions}
                       selected={editForm.selected_policy ? [editForm.selected_policy] : []}
-                      onSearch={(q) => searchPolicies(member.member_type, q)}
-                      onInputChange={(text) => {
-                        if (!text.trim()) searchPolicies(member.member_type, '');
-                      }}
-                      onFocus={() => {
-                        if (policyOptions.length === 0) searchPolicies(member.member_type, '');
-                      }}
-                      placeholder="Search & select borrowing policy..."
+                      placeholder="Select borrowing policy..."
                       onChange={(sel) =>
                         setEditForm((prev) => ({ ...prev, selected_policy: sel[0] || null }))
                       }
@@ -738,13 +685,11 @@ const MemberDetails = () => {
                 <Col md={3}>
                   <Form.Group controlId="editMemberStatus">
                     <Form.Label className="fw-semibold">Membership Status</Form.Label>
-                    <Typeahead
+                    <LibrarySelect
                       id="details-member-status"
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
+                      clearButton={false}
                       disabled={saving}
-                      options={membershipStatusOptions}
+                      options={MEMBERSHIP_STATUS_OPTIONS}
                       selected={selectedMembershipStatus}
                       placeholder="Select status..."
                       onChange={(sel) =>
@@ -910,13 +855,9 @@ const MemberDetails = () => {
               <Col md={7} lg={6}>
                 <Row className="g-2 justify-content-end">
                   <Col sm={5}>
-                    <Typeahead
+                    <LibrarySelect
                       id="member-details-loan-status"
-                      clearButton
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
-                      options={loanStatusOptions}
+                      options={LOAN_STATUS_OPTIONS}
                       selected={loanStatusFilter ? [loanStatusFilter] : []}
                       placeholder="Filter by loan status..."
                       onChange={(sel) => {

@@ -7,7 +7,9 @@ import {
   fetchTeacherDaysApi,
   fetchTeacherRoutineApi,
 } from '../../../api/teacherAcademic.api';
+import { toast } from 'react-toastify';
 import NoData from '../../../components/common/NoData';
+import { openTimetablePdfInTab } from '../../../pdf/academicAndNoticePdf';
 
 const TeacherRoutine = () => {
   const { teacher } = useSelector((state) => state.teacherAuth);
@@ -199,6 +201,27 @@ const TeacherRoutine = () => {
         </div>
 
         <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-outline-primary d-flex align-items-center"
+            disabled={loading || routines.length === 0}
+            onClick={async () => {
+              try {
+                await openTimetablePdfInTab({
+                  title: 'Teacher Weekly Routine',
+                  subtitle: teacher?.full_name || teacher?.name || '',
+                  schoolName: teacher?.school_name || 'Growvidya School',
+                  routines,
+                  days,
+                });
+              } catch (err) {
+                console.error('Teacher timetable PDF error:', err);
+                toast.error('Failed to open timetable PDF.');
+              }
+            }}
+          >
+            <i className="ti ti-file-type-pdf me-1"></i> Timetable PDF
+          </button>
           <button
             type="button"
             onClick={() => loadRoutines(selectedClass, selectedSection)}

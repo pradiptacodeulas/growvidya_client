@@ -5,6 +5,7 @@ import { fetchNoticeByIdApi, deleteNoticeApi } from '../../../api/adminAnnouncem
 import { fetchTeacherNoticeByIdApi } from '../../../api/teacherAnnouncement.api';
 import NoData from '../../../components/common/NoData';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
+import { openNoticeCircularPdfInTab } from '../../../pdf/academicAndNoticePdf';
 
 const RECIPIENT_NAMES = {
   student: 'Student',
@@ -217,6 +218,23 @@ const ViewNotice = () => {
         </div>
 
         <div className="d-flex my-xl-auto right-content align-items-center flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-outline-primary d-inline-flex align-items-center"
+            onClick={async () => {
+              try {
+                await openNoticeCircularPdfInTab({
+                  notice,
+                  recipients: getRoleLabels(notice),
+                });
+              } catch (err) {
+                console.error('Notice PDF error:', err);
+                toast.error('Failed to open notice PDF.');
+              }
+            }}
+          >
+            <i className="ti ti-file-type-pdf me-1.5"></i>Notice PDF (New Tab)
+          </button>
           <Link to={listPath} className="btn btn-light border d-inline-flex align-items-center">
             <i className="ti ti-arrow-left me-1.5"></i>Back to List
           </Link>

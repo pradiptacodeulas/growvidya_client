@@ -1,5 +1,9 @@
 import { apiFetch } from './fetch.config';
 import apiClient from './axios.config';
+import {
+  generateLibraryClearancePdfBlob,
+  generateLibraryIdCardPdfBlob,
+} from '../pdf/libraryAndPayrollPdf';
 
 const buildQs = (params = {}) => {
   const clean = {};
@@ -10,8 +14,10 @@ const buildQs = (params = {}) => {
   return qs ? `?${qs}` : '';
 };
 
-// 0. Dynamic Schema Options & Location Search
+// 0. Dynamic Schema Options, Lightweight Lookups & Location Search
 export const fetchLibraryOptionsApi = async () => await apiFetch('/admin/library/options');
+export const fetchLibraryLookupApi = async (entity, params = {}, options = {}) =>
+  await apiFetch(`/admin/library/lookups/${encodeURIComponent(entity)}${buildQs(params)}`, options);
 export const searchLibraryCountriesApi = async (params) =>
   await apiFetch(`/admin/library/locations/countries${buildQs(params)}`);
 export const searchLibraryCitiesApi = async (params) =>
@@ -145,9 +151,11 @@ export const fetchLibraryMemberByIdApi = async (id) =>
   await apiFetch(`/admin/library/members/${id}`);
 export const downloadLibraryMemberIdCardPdfApi = async (id) => {
   const res = await apiClient.get(`/admin/library/members/${id}/id-card-pdf`, {
-    responseType: 'blob',
+    params: { format: 'json' },
   });
-  return res.data;
+  const member = res.data?.data;
+  if (!member) throw new Error('Library member not found.');
+  return await generateLibraryIdCardPdfBlob(member);
 };
 export const enrollLibraryMemberApi = async (data) =>
   await apiFetch('/admin/library/members', { method: 'POST', body: JSON.stringify(data) });
@@ -204,12 +212,15 @@ export const issueLibraryClearanceCertificateApi = async (data) =>
   });
 export const fetchLibraryClearanceCertificatePdfApi = async (id, copy = 'ALL') => {
   const res = await apiClient.get(
-    `/admin/library/no-dues/certificates/${id}/pdf${buildQs({ copy })}`,
-    {
-      responseType: 'blob',
-    }
+    `/admin/library/no-dues/certificates/${id}/pdf${buildQs({ copy, format: 'json' })}`
   );
-  return res.data;
+  const payload = res.data?.data;
+  if (!payload?.certificate) throw new Error('Library clearance certificate not found.');
+  return await generateLibraryClearancePdfBlob(
+    payload.certificate,
+    payload.copyType || copy,
+    payload.school_logo_data_uri || ''
+  );
 };
 
 export const fetchLibraryAuditsApi = async (params) =>

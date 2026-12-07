@@ -18,16 +18,21 @@ import {
 import Tab from 'react-bootstrap/Tab';
 import Tabs from 'react-bootstrap/Tabs';
 import Table from 'react-bootstrap/Table';
-import { AsyncTypeahead, Typeahead } from 'react-bootstrap-typeahead';
+import LibrarySelect from '../../../components/library/LibrarySelect';
+import {
+  LIBRARIAN_ROLE_TYPE_OPTIONS,
+  AVAILABILITY_STATUS_OPTIONS,
+  LOAN_STATUS_OPTIONS,
+  findOptionById,
+} from '../../../constants/libraryEnums';
 import {
   fetchLibraryByIdApi,
-  searchLibraryLibrarianCandidatesApi,
+  fetchLibraryLookupApi,
   updateLibraryApi,
   deleteLibraryApi,
   fetchRacksShelvesApi,
   fetchBookCopiesApi,
   fetchLibraryCirculationsApi,
-  fetchLibraryOptionsApi,
 } from '../../../api/adminLibrary.api';
 import usePermission from '../../../hooks/usePermission';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
@@ -83,13 +88,6 @@ const parsePaginatedResponse = (res, fallbackPage, fallbackLimit) => {
   };
 };
 
-const filterTypeaheadOptions = (option, props) => {
-  const text = String(props.text || '').trim().toLowerCase();
-  const selectedLabel = String(props.selected?.[0]?.label || '').trim().toLowerCase();
-  if (!text || text === selectedLabel) return true;
-  return String(option.label || '').toLowerCase().includes(text);
-};
-
 const LibraryDetails = () => {
   const { id: rawId } = useParams();
   const navigate = useNavigate();
@@ -111,11 +109,6 @@ const LibraryDetails = () => {
   // Active tab ('racks' | 'copies' | 'circulations')
   const [activeTab, setActiveTab] = useState('racks');
 
-  // Dynamic schema options
-  const [roleTypes, setRoleTypes] = useState([]);
-  const [availabilityStatuses, setAvailabilityStatuses] = useState([]);
-  const [loanStatuses, setLoanStatuses] = useState([]);
-
   // Edit mode & form
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -129,7 +122,7 @@ const LibraryDetails = () => {
     is_default_library: false,
   });
   const [librarianOptions, setLibrarianOptions] = useState([]);
-  const [librarianSearching, setLibrarianSearching] = useState(false);
+  const [librarianLoading, setLibrarianLoading] = useState(false);
 
   // Delete modal
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -309,24 +302,6 @@ const LibraryDetails = () => {
     });
   }, []);
 
-  // Load schema options
-  const loadSchemaOptions = useCallback(async () => {
-    try {
-      const optRes = await fetchLibraryOptionsApi();
-      const opts = optRes?.data || {};
-      const norm = (arr) =>
-        Array.isArray(arr) ? arr.map((x) => (typeof x === 'object' && x !== null ? x.code : x)) : [];
-      setRoleTypes(norm(opts.memberTypes).filter((mt) => ['TEACHER', 'STAFF'].includes(mt)));
-      setAvailabilityStatuses(norm(opts.availabilityStatuses));
-      setLoanStatuses(norm(opts.loanStatuses));
-    } catch (err) {
-      setRoleTypes([]);
-      setAvailabilityStatuses([]);
-      setLoanStatuses([]);
-      toast.error(err?.message || 'Failed to load library options.');
-    }
-  }, []);
-
   // Load single library
   const loadLibrary = useCallback(async () => {
     if (!isValidId) {
@@ -439,53 +414,33 @@ const LibraryDetails = () => {
     }
   }, [decodedId, isValidId, canViewCirculations, circPage, circLimit, circSearch, circStatus]);
 
-  // AsyncTypeahead search for Teachers / Staff
-  const searchLibrarians = useCallback(
-    async (query = '', explicitRoleType = null) => {
-      const targetRole = explicitRoleType ?? editForm.member_role_type;
-      if (!targetRole) {
+  // Fresh synchronous lookup for Teachers / Staff
+  const loadLibrarians = useCallback(async (roleType) => {
+    if (!roleType) {
+      setLibrarianOptions([]);
+      return;
+    }
+    const seq = ++librarianReqSeq.current;
+    try {
+      setLibrarianLoading(true);
+      const res = await fetchLibraryLookupApi('librarian-candidates', { role_type: roleType });
+      if (seq !== librarianReqSeq.current) return;
+      const list = Array.isArray(res?.data) ? res.data : [];
+      setLibrarianOptions(
+        list.map((p) => ({
+          id: String(p.id),
+          label: formatPersonLabel(p),
+        }))
+      );
+    } catch (err) {
+      if (seq === librarianReqSeq.current) {
         setLibrarianOptions([]);
-        return;
+        toast.error(err?.message || 'Failed to load librarian candidates.');
       }
-      const seq = ++librarianReqSeq.current;
-      try {
-        setLibrarianSearching(true);
-        const res = await searchLibraryLibrarianCandidatesApi({
-          role_type: targetRole,
-          search: String(query || '').trim() || undefined,
-          limit: 25,
-        });
-        if (seq !== librarianReqSeq.current) return;
-        const list = Array.isArray(res?.data)
-          ? res.data
-          : Array.isArray(res?.data?.items)
-          ? res.data.items
-          : [];
-        setLibrarianOptions(
-          list.map((p) => ({
-            id: String(p.id),
-            label: formatPersonLabel(p),
-          }))
-        );
-      } catch (err) {
-        if (seq === librarianReqSeq.current) {
-          setLibrarianOptions([]);
-          toast.error(err?.message || 'Failed to load librarian candidates.');
-        }
-      } finally {
-        if (seq === librarianReqSeq.current) setLibrarianSearching(false);
-      }
-    },
-    [editForm.member_role_type]
-  );
-
-  // Load schema options once on mount
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      loadSchemaOptions();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [loadSchemaOptions]);
+    } finally {
+      if (seq === librarianReqSeq.current) setLibrarianLoading(false);
+    }
+  }, []);
 
   // Load library details on :id or branch change
   useEffect(() => {
@@ -584,7 +539,7 @@ const LibraryDetails = () => {
     if (!isEditing && library) {
       populateEditFormFromLibrary(library);
       const roleType = library.librarian_role_type || library.member_role_type || '';
-      if (roleType) searchLibrarians('', roleType);
+      if (roleType) loadLibrarians(roleType);
       else setLibrarianOptions([]);
     }
     setIsEditing((prev) => !prev);
@@ -645,38 +600,9 @@ const LibraryDetails = () => {
     }
   };
 
-  // Typeahead options
-  const roleTypeOptions = useMemo(
-    () =>
-      roleTypes.map((code) => ({
-        id: code,
-        label: code === 'TEACHER' ? 'Teacher' : code === 'STAFF' ? 'Staff' : code,
-      })),
-    [roleTypes]
-  );
-
-  const selectedRoleTypeOption = useMemo(() => {
-    if (!editForm.member_role_type) return [];
-    const found = roleTypeOptions.find((o) => o.id === editForm.member_role_type);
-    return found ? [found] : [{ id: editForm.member_role_type, label: editForm.member_role_type }];
-  }, [editForm.member_role_type, roleTypeOptions]);
-
-  const copyStatusOptions = useMemo(
-    () =>
-      availabilityStatuses.map((s) => ({
-        id: s,
-        label: String(s).replace(/_/g, ' '),
-      })),
-    [availabilityStatuses]
-  );
-
-  const loanStatusOptions = useMemo(
-    () =>
-      loanStatuses.map((s) => ({
-        id: s,
-        label: String(s).replace(/_/g, ' '),
-      })),
-    [loanStatuses]
+  const selectedRoleTypeOption = useMemo(
+    () => findOptionById(LIBRARIAN_ROLE_TYPE_OPTIONS, editForm.member_role_type),
+    [editForm.member_role_type]
   );
 
   const renderPaginationFooter = ({
@@ -922,14 +848,10 @@ const LibraryDetails = () => {
                 <Col md={3}>
                   <Form.Group controlId="editLibRoleType">
                     <Form.Label className="fw-semibold">Librarian Role Type</Form.Label>
-                    <Typeahead
+                    <LibrarySelect
                       id="details-lib-role-type"
-                      clearButton
-                      positionFixed
-                      flip
-                      filterBy={filterTypeaheadOptions}
                       disabled={saving}
-                      options={roleTypeOptions}
+                      options={LIBRARIAN_ROLE_TYPE_OPTIONS}
                       selected={selectedRoleTypeOption}
                       placeholder="Select Role Type (Optional)"
                       onChange={(selected) => {
@@ -940,7 +862,7 @@ const LibraryDetails = () => {
                           selected_librarians:
                             nextRole === prev.member_role_type ? prev.selected_librarians : [],
                         }));
-                        if (nextRole) searchLibrarians('', nextRole);
+                        if (nextRole) loadLibrarians(nextRole);
                         else setLibrarianOptions([]);
                       }}
                     />
@@ -951,30 +873,14 @@ const LibraryDetails = () => {
                   <Col md={5}>
                     <Form.Group controlId="editLibLibrarians">
                       <Form.Label className="fw-semibold">Librarian In-Charge</Form.Label>
-                      <AsyncTypeahead
+                      <LibrarySelect
                         id="details-lib-librarians"
                         multiple
-                        clearButton
-                        useCache={false}
-                        minLength={0}
-                        delay={300}
-                        positionFixed
-                        flip
                         disabled={saving}
-                        filterBy={(opt, props) =>
-                          !props.selected.some((s) => String(s.id) === String(opt.id))
-                        }
-                        isLoading={librarianSearching}
+                        isLoading={librarianLoading}
                         options={librarianOptions}
                         selected={editForm.selected_librarians}
-                        onSearch={(q) => searchLibrarians(q)}
-                        onInputChange={(text) => {
-                          if (!text.trim()) searchLibrarians('');
-                        }}
-                        onFocus={() => {
-                          if (librarianOptions.length === 0) searchLibrarians('');
-                        }}
-                        placeholder={`Search & select ${
+                        placeholder={`Select ${
                           editForm.member_role_type === 'TEACHER' ? 'teacher(s)' : 'staff'
                         }...`}
                         onChange={(selected) =>
@@ -1206,13 +1112,9 @@ const LibraryDetails = () => {
                   <Col md={7} lg={6}>
                     <Row className="g-2 justify-content-end">
                       <Col sm={5}>
-                        <Typeahead
+                        <LibrarySelect
                           id="lib-details-copy-status"
-                          clearButton
-                          positionFixed
-                          flip
-                          filterBy={filterTypeaheadOptions}
-                          options={copyStatusOptions}
+                          options={AVAILABILITY_STATUS_OPTIONS}
                           selected={copyStatus ? [copyStatus] : []}
                           placeholder="Filter by status..."
                           onChange={(sel) => {
@@ -1353,13 +1255,9 @@ const LibraryDetails = () => {
                   <Col md={7} lg={6}>
                     <Row className="g-2 justify-content-end">
                       <Col sm={5}>
-                        <Typeahead
+                        <LibrarySelect
                           id="lib-details-loan-status"
-                          clearButton
-                          positionFixed
-                          flip
-                          filterBy={filterTypeaheadOptions}
-                          options={loanStatusOptions}
+                          options={LOAN_STATUS_OPTIONS}
                           selected={circStatus ? [circStatus] : []}
                           placeholder="Filter by status..."
                           onChange={(sel) => {

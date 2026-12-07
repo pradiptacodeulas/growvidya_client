@@ -3,7 +3,11 @@ import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import adminFeesApi from '../../../api/adminFees.api';
-import { downloadPdfFromElement, printIsolatedTemplate, shareOrDownloadPdf } from '../../../utils/printPdf.util';
+import {
+  downloadFeeInvoicePdf,
+  openFeeInvoicePdfInTab,
+  printFeeInvoicePdf,
+} from '../../../pdf/feeInvoicePdf';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
 import { resolveImageUrl } from '../../../utils/url.util';
 import NoData from '../../../components/common/NoData';
@@ -44,11 +48,31 @@ const ViewInvoice = () => {
     }
   };
 
+  const buildInvoiceFallback = () => ({
+    schoolName: user?.school_name || user?.schoolName || '',
+    schoolAddress: user?.school_address || user?.address || '',
+    schoolPhone: user?.school_phone || user?.phone_number || '',
+    schoolEmail: user?.school_email || user?.email || '',
+    schoolCode: user?.school_code || '',
+  });
+
+  const handleOpenPdfInTab = async () => {
+    if (!invoice) return;
+    try {
+      await openFeeInvoicePdfInTab(invoice, buildInvoiceFallback(), {
+        title: `Fee Invoice - ${invoice.invoice_no}`,
+      });
+    } catch (err) {
+      console.error('Failed to open invoice PDF:', err);
+      toast.error('Failed to open invoice PDF');
+    }
+  };
+
   const handleDownloadPDF = async () => {
     if (!invoice) return;
     try {
       setDownloading(true);
-      await downloadPdfFromElement('printable_area', `Invoice_${invoice.invoice_no}`);
+      await downloadFeeInvoicePdf(invoice, buildInvoiceFallback(), `Invoice_${invoice.invoice_no}.pdf`);
       toast.success('Invoice PDF downloaded successfully!');
     } catch (err) {
       console.error('Failed to download invoice PDF:', err);
@@ -58,12 +82,14 @@ const ViewInvoice = () => {
     }
   };
 
-  const handleShareOrDownload = async () => {
+  const handlePrintInvoice = async () => {
     if (!invoice) return;
-    shareOrDownloadPdf('printable_area', `Invoice_${invoice.invoice_no}`, {
-      title: `Invoice #${invoice.invoice_no}`,
-      text: `Fee invoice for ${invoice.first_name} ${invoice.last_name || ''} - Total: ₹${invoice.total_amount}`,
-    });
+    try {
+      await printFeeInvoicePdf(invoice, buildInvoiceFallback());
+    } catch (err) {
+      console.error('Failed to print invoice PDF:', err);
+      toast.error('Failed to print invoice PDF');
+    }
   };
 
   const formatDate = (dateStr) => {
@@ -145,8 +171,29 @@ const ViewInvoice = () => {
         </div>
         <div className="d-flex gap-2 flex-wrap">
           <button
+            type="button"
+            className="btn btn-outline-primary"
+            onClick={handleOpenPdfInTab}
+          >
+            <i className="ti ti-external-link me-1"></i>View PDF (New Tab)
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline-secondary"
+            onClick={handleDownloadPDF}
+            disabled={downloading}
+          >
+            {downloading ? (
+              <span className="spinner-border spinner-border-sm me-1" role="status"></span>
+            ) : (
+              <i className="ti ti-download me-1"></i>
+            )}
+            Download PDF
+          </button>
+          <button
+            type="button"
             className="btn btn-primary"
-            onClick={() => printIsolatedTemplate('printable_area', `Invoice_${invoice.invoice_no}`)}
+            onClick={handlePrintInvoice}
           >
             <i className="ti ti-printer me-1"></i>Print Invoice
           </button>

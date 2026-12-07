@@ -15,13 +15,14 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import { AsyncTypeahead } from 'react-bootstrap-typeahead';
+import LibrarySelect from '../../../components/library/LibrarySelect';
+import { RECORD_STATUS_OPTIONS, findOptionById } from '../../../constants/libraryEnums';
 import {
   fetchLibraryAuthorByIdApi,
   updateLibraryAuthorApi,
   deleteLibraryAuthorApi,
   fetchLibraryBooksApi,
-  searchLibraryCountriesApi,
+  fetchLibraryLookupApi,
 } from '../../../api/adminLibrary.api';
 import usePermission from '../../../hooks/usePermission';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
@@ -91,7 +92,7 @@ const AuthorDetails = () => {
     status: '1',
   });
   const [countryOptions, setCountryOptions] = useState([]);
-  const [countrySearching, setCountrySearching] = useState(false);
+  const [countryLoading, setCountryLoading] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -171,14 +172,11 @@ const AuthorDetails = () => {
     });
   }, []);
 
-  const searchCountries = useCallback(async (query = '') => {
+  const loadCountries = useCallback(async () => {
     const seq = ++countryReqSeq.current;
     try {
-      setCountrySearching(true);
-      const res = await searchLibraryCountriesApi({
-        search: String(query || '').trim() || undefined,
-        limit: 25,
-      });
+      setCountryLoading(true);
+      const res = await fetchLibraryLookupApi('countries');
       if (seq !== countryReqSeq.current) return;
       const rows = Array.isArray(res?.data) ? res.data : [];
       setCountryOptions(rows.map(formatCountryOption));
@@ -188,7 +186,7 @@ const AuthorDetails = () => {
         toast.error(err?.message || 'Failed to load countries.');
       }
     } finally {
-      if (seq === countryReqSeq.current) setCountrySearching(false);
+      if (seq === countryReqSeq.current) setCountryLoading(false);
     }
   }, []);
 
@@ -297,7 +295,7 @@ const AuthorDetails = () => {
     if (!isEditing && author) {
       populateEditForm(author);
       setConfirmingDelete(false);
-      searchCountries('');
+      loadCountries();
     }
     setIsEditing((prev) => !prev);
   };
@@ -562,27 +560,13 @@ const AuthorDetails = () => {
                 <Col md={4}>
                   <Form.Group controlId="editAuthorCountry">
                     <Form.Label className="fw-semibold">Country / Nationality</Form.Label>
-                    <AsyncTypeahead
+                    <LibrarySelect
                       id="details-author-country"
-                      clearButton
-                      positionFixed
-                      flip
-                      useCache={false}
-                      minLength={0}
-                      delay={300}
                       disabled={saving}
-                      filterBy={() => true}
-                      isLoading={countrySearching}
+                      isLoading={countryLoading}
                       options={countryOptions}
                       selected={editForm.selected_country ? [editForm.selected_country] : []}
-                      onSearch={(q) => searchCountries(q)}
-                      onInputChange={(text) => {
-                        if (!text.trim()) searchCountries('');
-                      }}
-                      onFocus={() => {
-                        if (countryOptions.length === 0) searchCountries('');
-                      }}
-                      placeholder="Search & select country..."
+                      placeholder="Select country..."
                       onChange={(selected) =>
                         setEditForm((prev) => ({
                           ...prev,
@@ -596,14 +580,17 @@ const AuthorDetails = () => {
                 <Col md={3}>
                   <Form.Group controlId="editAuthorStatus">
                     <Form.Label className="fw-semibold">Status</Form.Label>
-                    <Form.Select
+                    <LibrarySelect
+                      id="details-author-status"
+                      clearButton={false}
                       disabled={saving}
-                      value={editForm.status}
-                      onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                    >
-                      <option value="1">Active</option>
-                      <option value="2">Inactive</option>
-                    </Form.Select>
+                      options={RECORD_STATUS_OPTIONS}
+                      selected={findOptionById(RECORD_STATUS_OPTIONS, editForm.status)}
+                      placeholder="Select status..."
+                      onChange={(sel) =>
+                        setEditForm((prev) => ({ ...prev, status: sel[0]?.id || '1' }))
+                      }
+                    />
                   </Form.Group>
                 </Col>
 

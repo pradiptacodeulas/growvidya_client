@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import { Accordion, Badge, Button, Card, Spinner, Table } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import { fetchStudentExamResultsApi } from '../../api/studentPortal.api';
+import { openMarksheetPdfInTab } from '../../pdf/recordsPdf';
 import NoData from '../../components/common/NoData';
 import StudentPagination from '../../components/student/StudentPagination';
 
@@ -60,6 +61,75 @@ const StudentExamResults = () => {
       cancelled = true;
     };
   }, [loadResults]);
+
+  const handleOpenStudentMarksheetPdf = async (exam) => {
+    try {
+      const termName = exam.exam_name || exam.name || 'Examination';
+      const subjects = Array.isArray(exam.subjects) ? exam.subjects : [];
+      let totalObtained = 0;
+      let totalFull = 0;
+      const mappedSubjects = subjects.map((s) => {
+        const obtained = parseFloat(s.obtained ?? s.total ?? 0) || 0;
+        const full = parseFloat(s.max_marks ?? s.full_marks ?? 100) || 100;
+        totalObtained += obtained;
+        totalFull += full;
+        return {
+          subject_name: s.subject_name || s.name || '-',
+          terms: {
+            [termName]: {
+              total: obtained,
+              full_marks: full,
+              grade: s.grade_name || s.grade || '-',
+            },
+          },
+        };
+      });
+      const pct = totalFull > 0 ? ((totalObtained / totalFull) * 100).toFixed(2) : '0.00';
+      const studentFullName =
+        student?.full_name ||
+        `${student?.first_name || ''} ${student?.last_name || ''}`.trim() ||
+        'Student';
+
+      await openMarksheetPdfInTab(
+        [
+          {
+            school: {
+              school_name: student?.school_name || student?.schoolName || 'School',
+              school_address: student?.school_address || '',
+            },
+            student: {
+              id: student?.id,
+              first_name: studentFullName,
+              last_name: '',
+              admission_no: student?.admission_number || student?.admission_no || '-',
+              class_name: exam.class_name || student?.class_name || '-',
+              section_name: student?.section_name || '',
+              roll_no: student?.roll_number || student?.roll_no || '-',
+              father_name: student?.father_name || '-',
+              dob: student?.dob || student?.date_of_birth || '',
+            },
+            academic_year: exam.academic_year || '-',
+            terms: [{ name: termName, exam_types: [] }],
+            subjects: mappedSubjects,
+            summary: {
+              total_marks_obtained: totalObtained,
+              grand_full_marks: totalFull,
+              overall_percentage: exam.percentage ?? pct,
+              overall_grade: exam.overallGrade || exam.grade || '-',
+              result_status: exam.result_status || 'PASS',
+            },
+          },
+        ],
+        {
+          title: `Marksheet - ${termName}`,
+          fallbackFileName: `Marksheet_${studentFullName.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`,
+        }
+      );
+    } catch (err) {
+      console.error('Failed to open student marksheet PDF:', err);
+      toast.error('Failed to open marksheet PDF.');
+    }
+  };
 
   return (
     <div className="content">
@@ -154,6 +224,15 @@ const StudentExamResults = () => {
                       </div>
                     </Accordion.Header>
                     <Accordion.Body className="p-0">
+                      <div className="d-flex justify-content-end px-3 py-2 bg-light border-bottom">
+                        <Button
+                          variant="outline-primary"
+                          size="sm"
+                          onClick={() => handleOpenStudentMarksheetPdf(exam)}
+                        >
+                          <i className="ti ti-file-type-pdf me-1"></i>View Marksheet PDF (New Tab)
+                        </Button>
+                      </div>
                       <div className="table-responsive">
                         <Table hover className="align-middle mb-0">
                           <thead className="table-light">
