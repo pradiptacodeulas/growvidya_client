@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
   Alert,
@@ -8,242 +8,337 @@ import {
   Card,
   Col,
   Form,
+  InputGroup,
   ListGroup,
+  Modal,
   Row,
   Spinner,
+  Stack,
   Tab,
   Table,
   Tabs,
 } from 'react-bootstrap';
 import AppSelect from '../../../components/common/AppSelect';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
+import {
+  EMPTY_PAGINATION,
+  PAGE_SIZE_OPTIONS,
+  parsePaginatedResponse,
+  unwrapListResponse,
+  findSelectOption,
+  getApiErrorMessage,
+} from '../../../utils/inventoryHelpers';
 import {
   fetchInventoryIssuesApi,
-  createInventoryIssueApi,
   fetchInventoryReturnsApi,
   processInventoryReturnApi,
   checkInventoryNoDuesApi,
   fetchInventoryStoresApi,
-  fetchInventoryItemsApi,
-  fetchInventoryKitsApi,
   fetchInventoryOptionsApi,
 } from '../../../api/adminInventory.api';
 import { fetchStudentsApi } from '../../../api/adminStudent.api';
 import { fetchTeachersApi } from '../../../api/adminTeacher.api';
 import { fetchStaffApi } from '../../../api/adminStaff.api';
-import { fetchHostelRoomsApi } from '../../../api/adminHostel.api';
-import { fetchVehiclesApi } from '../../../api/adminTransport.api';
 
-const findOption = (options, value) =>
-  value !== '' && value !== null && value !== undefined
-    ? options.find((opt) => String(opt.value) === String(value)) || null
-    : null;
+const TAB_ROUTES = {
+  issuance: '/admin/inventory/issuance',
+  returns: '/admin/inventory/returns',
+};
+
+const ISSUE_STATUS_OPTIONS = [
+  { value: 'ISSUED', label: 'Issued' },
+  { value: 'PARTIALLY_RETURNED', label: 'Partially Returned' },
+  { value: 'CLOSED_RETURNED', label: 'Closed / Returned' },
+  { value: 'OVERDUE', label: 'Overdue' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+];
+
+const RECIPIENT_TYPE_FALLBACK = [
+  { value: 'STUDENT', label: 'Student' },
+  { value: 'TEACHER', label: 'Teacher' },
+  { value: 'STAFF', label: 'Staff' },
+  { value: 'HOSTEL_ROOM', label: 'Hostel Room' },
+  { value: 'TRANSPORT_BUS', label: 'Transport Bus' },
+];
+
+const RETURN_DISPOSITION_FALLBACK = [
+  { value: 'GOOD_RESTOCK', label: 'Good Restock' },
+  { value: 'DAMAGED_REPAIR', label: 'Damaged Repair' },
+  { value: 'DAMAGED_SCRAP', label: 'Damaged Scrap' },
+  { value: 'LOST_SETTLEMENT', label: 'Lost Settlement' },
+];
+
+const EMPTY_RETURN_FORM = {
+  issue_item_id: '',
+  return_to_store_id: '',
+  returned_qty: 1,
+  return_disposition: 'GOOD_RESTOCK',
+  penalty_amount: 0,
+  remarks: '',
+};
+
+const resolveTabFromPath = (path) => {
+  if (path.includes('/returns')) return 'returns';
+  return 'issuance';
+};
+
+const getIssueStatusBadge = (status) => {
+  const s = String(status || '').toUpperCase();
+  if (s === 'CLOSED_RETURNED') return { bg: 'success', text: undefined };
+  if (s === 'OVERDUE' || s === 'CANCELLED') return { bg: 'danger', text: undefined };
+  if (s === 'PARTIALLY_RETURNED') return { bg: 'warning', text: 'dark' };
+  return { bg: 'primary', text: undefined };
+};
+
+const getDispositionBadge = (disposition) => {
+  const d = String(disposition || '').toUpperCase();
+  if (d === 'GOOD_RESTOCK') return { bg: 'success', text: undefined };
+  if (d === 'DAMAGED_REPAIR') return { bg: 'warning', text: 'dark' };
+  return { bg: 'danger', text: undefined };
+};
 
 const InventoryIssuanceAndReturns = () => {
   const location = useLocation();
-  const resolveTab = (path) => {
-    if (path.includes('/returns')) return 'returns';
-    return 'issuance';
-  };
+  const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState(() => resolveTab(location.pathname));
-  const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState(() => resolveTabFromPath(location.pathname));
+  const [branchVersion, setBranchVersion] = useState(0);
 
-  const [issues, setIssues] = useState([]);
-  const [returns, setReturns] = useState([]);
+  // Shared lookups
   const [stores, setStores] = useState([]);
-  const [items, setItems] = useState([]);
-  const [kits, setKits] = useState([]);
-
-  const [students, setStudents] = useState([]);
-  const [teachers, setTeachers] = useState([]);
-  const [staffList, setStaffList] = useState([]);
-  const [hostelRooms, setHostelRooms] = useState([]);
-  const [buses, setBuses] = useState([]);
   const [dbOptions, setDbOptions] = useState({
     recipientTypes: [],
     returnDispositions: [],
   });
 
-  const [issueForm, setIssueForm] = useState({
-    store_id: '',
-    recipient_type: 'STUDENT',
-    student_id: '',
-    teacher_id: '',
-    staff_id: '',
-    hostel_room_id: '',
-    bus_id: '',
-    kit_bundle_id: '',
-    is_chargeable: 1,
-    expected_return_date: '',
-    remarks: '',
-    items: [{ item_id: '', issued_qty: 1, unit_selling_price: 0, is_returnable: 0 }],
-  });
+  // Tab 1: Stock & Kit Issuance
+  const [issueRows, setIssueRows] = useState([]);
+  const [issuePagination, setIssuePagination] = useState(EMPTY_PAGINATION);
+  const [issueLoading, setIssueLoading] = useState(false);
+  const [issuePage, setIssuePage] = useState(1);
+  const [issueLimit, setIssueLimit] = useState(10);
+  const [issueSearchInput, setIssueSearchInput] = useState('');
+  const [issueSearch, setIssueSearch] = useState('');
+  const [recipientTypeFilter, setRecipientTypeFilter] = useState('');
+  const [issueStatusFilter, setIssueStatusFilter] = useState('');
+  const [storeFilter, setStoreFilter] = useState('');
+  const issueSeqRef = useRef(0);
 
-  const [returnForm, setReturnForm] = useState({
-    issue_item_id: '',
-    return_to_store_id: '',
-    returned_qty: 1,
-    return_disposition: 'GOOD_RESTOCK',
-    penalty_amount: 0,
-    remarks: '',
-  });
+  // Tab 2: Returns & Damage Penalties
+  const [returnRows, setReturnRows] = useState([]);
+  const [returnPagination, setReturnPagination] = useState(EMPTY_PAGINATION);
+  const [returnLoading, setReturnLoading] = useState(false);
+  const [returnPage, setReturnPage] = useState(1);
+  const [returnLimit, setReturnLimit] = useState(10);
+  const [returnSearchInput, setReturnSearchInput] = useState('');
+  const [returnSearch, setReturnSearch] = useState('');
+  const [dispositionFilter, setDispositionFilter] = useState('');
+  const returnSeqRef = useRef(0);
 
+  // Process Return Modal state
+  const [showReturnModal, setShowReturnModal] = useState(false);
+  const [returnForm, setReturnForm] = useState(EMPTY_RETURN_FORM);
+  const [returnSaving, setReturnSaving] = useState(false);
+  const returnSubmitLockRef = useRef(false);
+  const [openIssuesForReturn, setOpenIssuesForReturn] = useState([]);
+  const [loadingReturnableItems, setLoadingReturnableItems] = useState(false);
+
+  // Tab 3: TC & Exit No-Dues Clearance Check
+  const [students, setStudents] = useState([]);
+  const [teachers, setTeachers] = useState([]);
+  const [staffList, setStaffList] = useState([]);
+  const [loadingPeople, setLoadingPeople] = useState(false);
+  const [peopleLoadedVersion, setPeopleLoadedVersion] = useState(-1);
   const [noDuesQuery, setNoDuesQuery] = useState({
     recipient_type: 'STUDENT',
     recipient_id: '',
   });
+  const [noDuesLoading, setNoDuesLoading] = useState(false);
   const [noDuesResult, setNoDuesResult] = useState(null);
 
+  // Sync URL pathname changes to tab (does not override manual switch to 'nodues')
   useEffect(() => {
-    setActiveTab(resolveTab(location.pathname));
+    setActiveTab(resolveTabFromPath(location.pathname));
   }, [location.pathname]);
 
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-      const [issRes, retRes, stRes, itRes, kitRes, stuRes, tchRes, stfRes, hrRes, busRes, optRes] =
-        await Promise.all([
-          fetchInventoryIssuesApi().catch(() => ({ data: [] })),
-          fetchInventoryReturnsApi().catch(() => ({ data: [] })),
-          fetchInventoryStoresApi().catch(() => ({ data: [] })),
-          fetchInventoryItemsApi().catch(() => ({ data: [] })),
-          fetchInventoryKitsApi().catch(() => ({ data: [] })),
-          fetchStudentsApi({ limit: 500 }).catch(() => ({ data: [] })),
-          fetchTeachersApi({ limit: 500 }).catch(() => ({ data: [] })),
-          fetchStaffApi({ limit: 500 }).catch(() => ({ data: [] })),
-          fetchHostelRoomsApi().catch(() => ({ data: [] })),
-          fetchVehiclesApi().catch(() => ({ data: [] })),
-          fetchInventoryOptionsApi().catch(() => ({ data: null })),
-        ]);
+  // Branch switch handler
+  useEffect(() => {
+    const onBranchChange = () => {
+      setIssuePage(1);
+      setReturnPage(1);
+      setNoDuesResult(null);
+      setNoDuesQuery((prev) => ({ ...prev, recipient_id: '' }));
+      setBranchVersion((v) => v + 1);
+    };
+    window.addEventListener('branch_changed', onBranchChange);
+    return () => window.removeEventListener('branch_changed', onBranchChange);
+  }, []);
 
+  // Load stores and dynamic options
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetchInventoryStoresApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
+      fetchInventoryOptionsApi().catch(() => ({ data: null })),
+    ]).then(([stRes, optRes]) => {
+      if (!active) return;
+      setStores(unwrapListResponse(stRes));
       if (optRes?.data) {
         setDbOptions(optRes.data);
       }
+    });
+    return () => {
+      active = false;
+    };
+  }, [branchVersion]);
 
-      setIssues(Array.isArray(issRes?.data) ? issRes.data : []);
-      setReturns(Array.isArray(retRes?.data) ? retRes.data : []);
-      setStores(Array.isArray(stRes?.data) ? stRes.data : []);
-      setItems(Array.isArray(itRes?.data) ? itRes.data : []);
-      setKits(Array.isArray(kitRes?.data) ? kitRes.data : []);
+  // Lazy-load students, teachers, staff when No-Dues tab is opened
+  useEffect(() => {
+    if (activeTab !== 'nodues' || peopleLoadedVersion === branchVersion) return;
+    let active = true;
+    setLoadingPeople(true);
+    Promise.all([
+      fetchStudentsApi({ limit: 500 }).catch(() => ({ data: [] })),
+      fetchTeachersApi({ limit: 500 }).catch(() => ({ data: [] })),
+      fetchStaffApi({ limit: 500 }).catch(() => ({ data: [] })),
+    ])
+      .then(([stuRes, tchRes, stfRes]) => {
+        if (!active) return;
+        const stuList = Array.isArray(stuRes?.data?.students)
+          ? stuRes.data.students
+          : Array.isArray(stuRes?.students)
+          ? stuRes.students
+          : unwrapListResponse(stuRes);
+        setStudents(stuList);
 
-      const stuList = Array.isArray(stuRes?.data?.students)
-        ? stuRes.data.students
-        : Array.isArray(stuRes?.students)
-        ? stuRes.students
-        : Array.isArray(stuRes?.data)
-        ? stuRes.data
-        : [];
-      setStudents(stuList);
+        const tchList = Array.isArray(tchRes?.data?.teachers)
+          ? tchRes.data.teachers
+          : Array.isArray(tchRes?.teachers)
+          ? tchRes.teachers
+          : unwrapListResponse(tchRes);
+        setTeachers(tchList);
 
-      const tchList = Array.isArray(tchRes?.data?.teachers)
-        ? tchRes.data.teachers
-        : Array.isArray(tchRes?.teachers)
-        ? tchRes.teachers
-        : Array.isArray(tchRes?.data)
-        ? tchRes.data
-        : [];
-      setTeachers(tchList);
+        const stf = Array.isArray(stfRes?.data?.staff)
+          ? stfRes.data.staff
+          : Array.isArray(stfRes?.staff)
+          ? stfRes.staff
+          : unwrapListResponse(stfRes);
+        setStaffList(stf);
+        setPeopleLoadedVersion(branchVersion);
+      })
+      .finally(() => {
+        if (active) setLoadingPeople(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, branchVersion, peopleLoadedVersion]);
 
-      const stf = Array.isArray(stfRes?.data?.staff)
-        ? stfRes.data.staff
-        : Array.isArray(stfRes?.staff)
-        ? stfRes.staff
-        : Array.isArray(stfRes?.data)
-        ? stfRes.data
-        : [];
-      setStaffList(stf);
+  // Debounce searches (350ms)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIssueSearch(issueSearchInput.trim());
+      setIssuePage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [issueSearchInput]);
 
-      setHostelRooms(Array.isArray(hrRes?.data) ? hrRes.data : []);
-      const vList = Array.isArray(busRes?.data?.vehicles)
-        ? busRes.data.vehicles
-        : Array.isArray(busRes?.vehicles)
-        ? busRes.vehicles
-        : Array.isArray(busRes?.data)
-        ? busRes.data
-        : [];
-      setBuses(vList);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setReturnSearch(returnSearchInput.trim());
+      setReturnPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [returnSearchInput]);
+
+  // Load Tab 1: Stock Issuances
+  const loadIssues = useCallback(async () => {
+    const seq = ++issueSeqRef.current;
+    try {
+      setIssueLoading(true);
+      const res = await fetchInventoryIssuesApi({
+        page: issuePage,
+        limit: issueLimit,
+        search: issueSearch || undefined,
+        recipientType: recipientTypeFilter || undefined,
+        issueStatus: issueStatusFilter || undefined,
+        storeId: storeFilter || undefined,
+      });
+      if (seq !== issueSeqRef.current) return;
+      const parsed = parsePaginatedResponse(res, issuePage, issueLimit);
+      setIssueRows(parsed.items);
+      setIssuePagination(parsed.pagination);
     } catch (err) {
-      toast.error('Failed to load issuance & return data.');
+      if (seq !== issueSeqRef.current) return;
+      toast.error(getApiErrorMessage(err, 'Failed to load stock issuances.'));
     } finally {
-      setLoading(false);
+      if (seq === issueSeqRef.current) {
+        setIssueLoading(false);
+      }
+    }
+  }, [issuePage, issueLimit, issueSearch, recipientTypeFilter, issueStatusFilter, storeFilter, branchVersion]);
+
+  // Load Tab 2: Stock Returns
+  const loadReturns = useCallback(async () => {
+    const seq = ++returnSeqRef.current;
+    try {
+      setReturnLoading(true);
+      const res = await fetchInventoryReturnsApi({
+        page: returnPage,
+        limit: returnLimit,
+        search: returnSearch || undefined,
+        returnDisposition: dispositionFilter || undefined,
+      });
+      if (seq !== returnSeqRef.current) return;
+      const parsed = parsePaginatedResponse(res, returnPage, returnLimit);
+      setReturnRows(parsed.items);
+      setReturnPagination(parsed.pagination);
+    } catch (err) {
+      if (seq !== returnSeqRef.current) return;
+      toast.error(getApiErrorMessage(err, 'Failed to load stock returns.'));
+    } finally {
+      if (seq === returnSeqRef.current) {
+        setReturnLoading(false);
+      }
+    }
+  }, [returnPage, returnLimit, returnSearch, dispositionFilter, branchVersion]);
+
+  useEffect(() => {
+    if (activeTab === 'issuance') loadIssues();
+  }, [activeTab, loadIssues]);
+
+  useEffect(() => {
+    if (activeTab === 'returns') loadReturns();
+  }, [activeTab, loadReturns]);
+
+  // Load unreturned issue line items when opening the Process Return Modal
+  const loadReturnableIssueItems = useCallback(async () => {
+    try {
+      setLoadingReturnableItems(true);
+      const res = await fetchInventoryIssuesApi({ page: 1, limit: 250 });
+      setOpenIssuesForReturn(unwrapListResponse(res));
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to load issued items for return.'));
+    } finally {
+      setLoadingReturnableItems(false);
     }
   }, []);
 
-  useEffect(() => {
-    loadData();
-    const onBranchChange = () => loadData();
-    window.addEventListener('branch_changed', onBranchChange);
-    return () => window.removeEventListener('branch_changed', onBranchChange);
-  }, [loadData]);
-
-  const handleCreateIssue = async (e) => {
-    e.preventDefault();
-    try {
-      const cleanItems = issueForm.kit_bundle_id
-        ? []
-        : issueForm.items.filter((i) => Number(i.item_id) > 0);
-      const res = await createInventoryIssueApi({
-        ...issueForm,
-        items: cleanItems,
-      });
-      toast.success(
-        res?.data?.fee_invoice_id
-          ? `Stock issued (${res.data.issue_number}) & Student Fee Invoice auto-generated!`
-          : `Stock issued (${res?.data?.issue_number || 'Success'}).`
-      );
-      setIssueForm({
-        ...issueForm,
-        kit_bundle_id: '',
-        remarks: '',
-        items: [{ item_id: '', issued_qty: 1, unit_selling_price: 0, is_returnable: 0 }],
-      });
-      loadData();
-    } catch (err) {
-      toast.error(err?.response?.data?.message || 'Failed to issue stock.');
-    }
+  const handleOpenReturnModal = () => {
+    setReturnForm(EMPTY_RETURN_FORM);
+    setShowReturnModal(true);
+    loadReturnableIssueItems();
   };
 
-  const handleProcessReturn = async (e) => {
-    e.preventDefault();
-    try {
-      const res = await processInventoryReturnApi(returnForm);
-      toast.success(
-        res?.data?.damage_fee_invoice_id
-          ? 'Return processed & damage penalty Fee Invoice generated!'
-          : 'Return processed and stock updated.'
-      );
-      setReturnForm({
-        issue_item_id: '',
-        return_to_store_id: '',
-        returned_qty: 1,
-        return_disposition: 'GOOD_RESTOCK',
-        penalty_amount: 0,
-        remarks: '',
-      });
-      loadData();
-    } catch (err) {
-      toast.error(err?.response?.data?.message || 'Failed to process return.');
-    }
+  const handleCloseReturnModal = () => {
+    if (returnSaving) return;
+    setShowReturnModal(false);
+    setReturnForm(EMPTY_RETURN_FORM);
   };
 
-  const handleCheckNoDues = async (e) => {
-    e.preventDefault();
-    if (!noDuesQuery.recipient_id) {
-      toast.warning('Please select a student, teacher, or staff member.');
-      return;
-    }
-    try {
-      const res = await checkInventoryNoDuesApi(noDuesQuery);
-      setNoDuesResult(res?.data || null);
-    } catch (err) {
-      toast.error(err?.response?.data?.message || 'Failed to check No-Dues status.');
-    }
-  };
-
-  // Flatten returnable unreturned items across all active issues
   const returnableIssueItems = useMemo(() => {
     const list = [];
-    issues.forEach((iss) => {
+    openIssuesForReturn.forEach((iss) => {
       if (iss.issue_status === 'CANCELLED') return;
       (iss.items || []).forEach((ii) => {
         const rem =
@@ -256,17 +351,63 @@ const InventoryIssuanceAndReturns = () => {
             issue_number: iss.issue_number,
             recipient_name: iss.recipient_name,
             store_id: iss.store_id,
-            pending_qty: rem,
+            pending_qty: Number(rem.toFixed(4)),
           });
         }
       });
     });
     return list;
-  }, [issues]);
+  }, [openIssuesForReturn]);
 
+  const selectedReturnableItem = useMemo(
+    () =>
+      returnableIssueItems.find((ri) => String(ri.id) === String(returnForm.issue_item_id)) || null,
+    [returnableIssueItems, returnForm.issue_item_id]
+  );
+
+  // Memoized AppSelect options
   const storeOptions = useMemo(
     () => stores.map((s) => ({ value: String(s.id), label: s.store_name })),
     [stores]
+  );
+
+  const recipientTypeOptions = useMemo(() => {
+    const dynamic = (dbOptions.recipientTypes || [])
+      .filter((opt) => opt.code !== 'ADMIN_USER')
+      .map((opt) => ({ value: opt.code, label: opt.label }));
+    return dynamic.length > 0 ? dynamic : RECIPIENT_TYPE_FALLBACK;
+  }, [dbOptions.recipientTypes]);
+
+  const returnDispositionOptions = useMemo(() => {
+    const dynamic = (dbOptions.returnDispositions || []).map((opt) => ({
+      value: opt.code,
+      label: opt.label,
+    }));
+    return dynamic.length > 0 ? dynamic : RETURN_DISPOSITION_FALLBACK;
+  }, [dbOptions.returnDispositions]);
+
+  const noDuesRecipientTypeOptions = useMemo(() => {
+    const dynamic = (dbOptions.recipientTypes || [])
+      .filter((opt) => ['STUDENT', 'TEACHER', 'STAFF'].includes(opt.code))
+      .map((opt) => ({ value: opt.code, label: opt.label }));
+    return dynamic.length > 0
+      ? dynamic
+      : [
+          { value: 'STUDENT', label: 'Student' },
+          { value: 'TEACHER', label: 'Teacher' },
+          { value: 'STAFF', label: 'Staff' },
+        ];
+  }, [dbOptions.recipientTypes]);
+
+  const returnableIssueItemOptions = useMemo(
+    () =>
+      returnableIssueItems.map((ri) => ({
+        value: String(ri.id),
+        label: `${ri.issue_number} - ${ri.recipient_name}: ${ri.item_name}${
+          ri.asset_tag_code ? ` [${ri.asset_tag_code}]` : ''
+        } (Pending: ${ri.pending_qty})`,
+      })),
+    [returnableIssueItems]
   );
 
   const studentOptions = useMemo(
@@ -296,59 +437,107 @@ const InventoryIssuanceAndReturns = () => {
     [staffList]
   );
 
-  const hostelRoomOptions = useMemo(
-    () =>
-      hostelRooms.map((hr) => ({
-        value: String(hr.id),
-        label: `Room ${hr.room_number || hr.room_no || hr.id} (${hr.hostel_name || 'Hostel'})`,
-      })),
-    [hostelRooms]
-  );
-
-  const busOptions = useMemo(
-    () =>
-      buses.map((b) => ({
-        value: String(b.id),
-        label: b.number_plate || b.name || b.bus_number || `Bus #${b.id}`,
-      })),
-    [buses]
-  );
-
-  const kitOptions = useMemo(
-    () =>
-      kits.map((k) => ({
-        value: String(k.id),
-        label: `${k.bundle_name} (${k.bundle_code}) - ₹${Number(
-          k.bundle_selling_price || 0
-        ).toLocaleString('en-IN')}`,
-      })),
-    [kits]
-  );
-
-  const itemOptions = useMemo(
-    () =>
-      items.map((it) => ({
-        value: String(it.id),
-        label: `${it.item_name} (Avail: ${Number(it.total_available || 0)})`,
-      })),
-    [items]
-  );
-
-  const returnableIssueItemOptions = useMemo(
-    () =>
-      returnableIssueItems.map((ri) => ({
-        value: String(ri.id),
-        label: `${ri.issue_number} - ${ri.recipient_name}: ${ri.item_name} (Pending: ${ri.pending_qty})`,
-      })),
-    [returnableIssueItems]
-  );
-
   const noDuesPersonOptions = useMemo(() => {
     if (noDuesQuery.recipient_type === 'STUDENT') return studentOptions;
     if (noDuesQuery.recipient_type === 'TEACHER') return teacherOptions;
     if (noDuesQuery.recipient_type === 'STAFF') return staffOptions;
     return [];
   }, [noDuesQuery.recipient_type, studentOptions, teacherOptions, staffOptions]);
+
+  const handleTabSelect = (key) => {
+    if (!key) return;
+    setActiveTab(key);
+    const targetPath = TAB_ROUTES[key];
+    if (targetPath && location.pathname !== targetPath) {
+      navigate(targetPath);
+    }
+  };
+
+  const handleRefreshActive = () => {
+    if (activeTab === 'issuance') loadIssues();
+    else if (activeTab === 'returns') loadReturns();
+    else if (activeTab === 'nodues' && noDuesQuery.recipient_id) {
+      handleCheckNoDues();
+    }
+  };
+
+  const activeLoading =
+    activeTab === 'issuance'
+      ? issueLoading
+      : activeTab === 'returns'
+      ? returnLoading
+      : noDuesLoading;
+
+  const handleProcessReturn = async (e) => {
+    e.preventDefault();
+    if (returnSubmitLockRef.current) return;
+
+    if (!returnForm.issue_item_id) {
+      toast.warning('Please select an issued line item.');
+      return;
+    }
+    if (!returnForm.return_to_store_id) {
+      toast.warning('Please select the store to return the item to.');
+      return;
+    }
+    const qty = Number(returnForm.returned_qty);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      toast.warning('Returned quantity must be greater than 0.');
+      return;
+    }
+    if (selectedReturnableItem && qty > selectedReturnableItem.pending_qty + 0.0001) {
+      toast.warning(
+        `Returned quantity cannot exceed pending quantity (${selectedReturnableItem.pending_qty}).`
+      );
+      return;
+    }
+
+    try {
+      returnSubmitLockRef.current = true;
+      setReturnSaving(true);
+      const res = await processInventoryReturnApi({
+        issue_item_id: Number(returnForm.issue_item_id),
+        return_to_store_id: Number(returnForm.return_to_store_id),
+        returned_qty: qty,
+        return_disposition: returnForm.return_disposition,
+        penalty_amount: Math.max(0, Number(returnForm.penalty_amount) || 0),
+        remarks: returnForm.remarks?.trim() || '',
+      });
+      toast.success(
+        res?.data?.damage_fee_invoice_id
+          ? 'Return processed & damage penalty Fee Invoice generated!'
+          : 'Return processed and stock updated.'
+      );
+      setShowReturnModal(false);
+      setReturnForm(EMPTY_RETURN_FORM);
+      loadReturns();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to process return.'));
+    } finally {
+      setReturnSaving(false);
+      returnSubmitLockRef.current = false;
+    }
+  };
+
+  const handleCheckNoDues = async (e) => {
+    if (e) e.preventDefault();
+    if (!noDuesQuery.recipient_id) {
+      toast.warning('Please select a student, teacher, or staff member.');
+      return;
+    }
+    try {
+      setNoDuesLoading(true);
+      const res = await checkInventoryNoDuesApi({
+        recipient_type: noDuesQuery.recipient_type,
+        recipient_id: noDuesQuery.recipient_id,
+      });
+      setNoDuesResult(res?.data || null);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to check No-Dues status.'));
+    } finally {
+      setNoDuesLoading(false);
+    }
+  };
 
   return (
     <div className="content">
@@ -363,8 +552,12 @@ const InventoryIssuanceAndReturns = () => {
           </p>
         </Col>
         <Col xs="auto">
-          <Button variant="outline-primary" size="sm" onClick={loadData} disabled={loading}>
-            {loading ? (
+          <Button
+            variant="outline-primary"
+            onClick={handleRefreshActive}
+            disabled={activeLoading}
+          >
+            {activeLoading ? (
               <Spinner animation="border" size="sm" className="me-2" />
             ) : (
               <i className="ti ti-refresh me-2"></i>
@@ -377,763 +570,695 @@ const InventoryIssuanceAndReturns = () => {
       <Tabs
         id="inventory-issuance-returns-tabs"
         activeKey={activeTab}
-        onSelect={(key) => key && setActiveTab(key)}
+        onSelect={handleTabSelect}
         className="mb-3"
       >
-        {/* TAB 1: ISSUANCE */}
-        <Tab
-          eventKey="issuance"
-          title={
-            <>
-              <i className="ti ti-arrows-right-left me-1"></i>
-              Stock &amp; Kit Issuance ({issues.length})
-            </>
-          }
-        >
-          <Row className="g-3">
-            <Col lg={5}>
-              <Card className="shadow-sm">
-                <Card.Header className="bg-white">
-                  <Card.Title as="h5" className="mb-0 fw-bold">
-                    Issue Stock or Academic Kit Bundle
-                  </Card.Title>
-                </Card.Header>
-                <Card.Body>
-                  <Form onSubmit={handleCreateIssue}>
-                    <Row className="g-2 mb-2">
-                      <Col xs={6}>
-                        <Form.Group controlId="issueSourceStore">
-                          <Form.Label className="small fw-semibold">
-                            Source Store <span className="text-danger">*</span>
-                          </Form.Label>
-                          <AppSelect
-                            id="issueSourceStore"
-                            size="sm"
-                            options={storeOptions}
-                            value={findOption(storeOptions, issueForm.store_id)}
-                            onChange={(opt) =>
-                              setIssueForm({ ...issueForm, store_id: opt ? opt.value : '' })
-                            }
-                            placeholder="Select Store"
-                            required
-                          />
-                        </Form.Group>
-                      </Col>
-                      <Col xs={6}>
-                        <Form.Group controlId="issueRecipientType">
-                          <Form.Label className="small fw-semibold">
-                            Recipient Type <span className="text-danger">*</span>
-                          </Form.Label>
-                          <Form.Select
-                            size="sm"
-                            value={issueForm.recipient_type}
-                            onChange={(e) =>
-                              setIssueForm({
-                                ...issueForm,
-                                recipient_type: e.target.value,
-                                is_chargeable: e.target.value === 'STUDENT' ? 1 : 0,
-                              })
-                            }
-                          >
-                            {(dbOptions.recipientTypes || [])
-                              .filter((opt) => opt.code !== 'ADMIN_USER')
-                              .map((opt) => (
-                                <option key={opt.code} value={opt.code}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                          </Form.Select>
-                        </Form.Group>
-                      </Col>
-                    </Row>
-
-                    {/* Exclusive-Arc Recipient Picker */}
-                    <Form.Group className="mb-2" controlId="issueRecipientSelect">
-                      {issueForm.recipient_type === 'STUDENT' && (
-                        <>
-                          <Form.Label className="small fw-semibold">
-                            Select Student <span className="text-danger">*</span>
-                          </Form.Label>
-                          <AppSelect
-                            id="issueStudentSelect"
-                            size="sm"
-                            options={studentOptions}
-                            value={findOption(studentOptions, issueForm.student_id)}
-                            onChange={(opt) =>
-                              setIssueForm({ ...issueForm, student_id: opt ? opt.value : '' })
-                            }
-                            placeholder="Select Student"
-                            required
-                          />
-                        </>
-                      )}
-
-                      {issueForm.recipient_type === 'TEACHER' && (
-                        <>
-                          <Form.Label className="small fw-semibold">
-                            Select Teacher <span className="text-danger">*</span>
-                          </Form.Label>
-                          <AppSelect
-                            id="issueTeacherSelect"
-                            size="sm"
-                            options={teacherOptions}
-                            value={findOption(teacherOptions, issueForm.teacher_id)}
-                            onChange={(opt) =>
-                              setIssueForm({ ...issueForm, teacher_id: opt ? opt.value : '' })
-                            }
-                            placeholder="Select Teacher"
-                            required
-                          />
-                        </>
-                      )}
-
-                      {issueForm.recipient_type === 'STAFF' && (
-                        <>
-                          <Form.Label className="small fw-semibold">
-                            Select Staff Member <span className="text-danger">*</span>
-                          </Form.Label>
-                          <AppSelect
-                            id="issueStaffSelect"
-                            size="sm"
-                            options={staffOptions}
-                            value={findOption(staffOptions, issueForm.staff_id)}
-                            onChange={(opt) =>
-                              setIssueForm({ ...issueForm, staff_id: opt ? opt.value : '' })
-                            }
-                            placeholder="Select Staff"
-                            required
-                          />
-                        </>
-                      )}
-
-                      {issueForm.recipient_type === 'HOSTEL_ROOM' && (
-                        <>
-                          <Form.Label className="small fw-semibold">
-                            Select Hostel Room <span className="text-danger">*</span>
-                          </Form.Label>
-                          <AppSelect
-                            id="issueHostelRoomSelect"
-                            size="sm"
-                            options={hostelRoomOptions}
-                            value={findOption(hostelRoomOptions, issueForm.hostel_room_id)}
-                            onChange={(opt) =>
-                              setIssueForm({ ...issueForm, hostel_room_id: opt ? opt.value : '' })
-                            }
-                            placeholder="Select Hostel Room"
-                            required
-                          />
-                        </>
-                      )}
-
-                      {issueForm.recipient_type === 'TRANSPORT_BUS' && (
-                        <>
-                          <Form.Label className="small fw-semibold">
-                            Select Transport Vehicle <span className="text-danger">*</span>
-                          </Form.Label>
-                          <AppSelect
-                            id="issueBusSelect"
-                            size="sm"
-                            options={busOptions}
-                            value={findOption(busOptions, issueForm.bus_id)}
-                            onChange={(opt) =>
-                              setIssueForm({ ...issueForm, bus_id: opt ? opt.value : '' })
-                            }
-                            placeholder="Select Bus / Vehicle"
-                            required
-                          />
-                        </>
-                      )}
-                    </Form.Group>
-
-                    {issueForm.recipient_type === 'STUDENT' && (
-                      <Form.Group className="mb-2" controlId="issueKitBundle">
-                        <Form.Label className="small fw-semibold">
-                          One-Click Academic Kit Bundle (Optional)
-                        </Form.Label>
-                        <AppSelect
-                          id="issueKitBundle"
-                          size="sm"
-                          options={kitOptions}
-                          value={findOption(kitOptions, issueForm.kit_bundle_id)}
-                          onChange={(opt) =>
-                            setIssueForm({ ...issueForm, kit_bundle_id: opt ? opt.value : '' })
-                          }
-                          placeholder="Custom Individual Items"
-                          isClearable
-                        />
-                      </Form.Group>
-                    )}
-
-                    {!issueForm.kit_bundle_id && (
-                      <div className="border-top pt-2 mb-2">
-                        <div className="d-flex justify-content-between align-items-center mb-2">
-                          <span className="small fw-bold">Items to Issue</span>
-                          <Button
-                            type="button"
-                            variant="outline-primary"
-                            size="sm"
-                            onClick={() =>
-                              setIssueForm({
-                                ...issueForm,
-                                items: [
-                                  ...issueForm.items,
-                                  {
-                                    item_id: '',
-                                    issued_qty: 1,
-                                    unit_selling_price: 0,
-                                    is_returnable: 0,
-                                  },
-                                ],
-                              })
-                            }
-                          >
-                            + Add Line
-                          </Button>
-                        </div>
-                        {issueForm.items.map((row, idx) => (
-                          <Row className="g-1 mb-2 align-items-center" key={idx}>
-                            <Col xs={6}>
-                              <AppSelect
-                                size="sm"
-                                options={itemOptions}
-                                value={findOption(itemOptions, row.item_id)}
-                                onChange={(opt) => {
-                                  const val = opt ? opt.value : '';
-                                  const sel = items.find((it) => Number(it.id) === Number(val));
-                                  const next = [...issueForm.items];
-                                  next[idx] = {
-                                    ...next[idx],
-                                    item_id: val,
-                                    ...(sel
-                                      ? {
-                                          unit_selling_price: sel.student_selling_price || 0,
-                                          is_returnable:
-                                            sel.item_type === 'RETURNABLE_ASSET' ? 1 : 0,
-                                        }
-                                      : {}),
-                                  };
-                                  setIssueForm({ ...issueForm, items: next });
-                                }}
-                                placeholder="Select Item"
-                                required
-                              />
-                            </Col>
-                            <Col xs={3}>
-                              <Form.Control
-                                type="number"
-                                size="sm"
-                                min="1"
-                                placeholder="Qty"
-                                value={row.issued_qty}
-                                onChange={(e) => {
-                                  const next = [...issueForm.items];
-                                  next[idx] = { ...next[idx], issued_qty: e.target.value };
-                                  setIssueForm({ ...issueForm, items: next });
-                                }}
-                                required
-                              />
-                            </Col>
-                            <Col xs={3}>
-                              <Form.Control
-                                type="number"
-                                size="sm"
-                                step="0.01"
-                                placeholder="Price ₹"
-                                value={row.unit_selling_price}
-                                onChange={(e) => {
-                                  const next = [...issueForm.items];
-                                  next[idx] = { ...next[idx], unit_selling_price: e.target.value };
-                                  setIssueForm({ ...issueForm, items: next });
-                                }}
-                              />
-                            </Col>
-                          </Row>
-                        ))}
-                      </div>
-                    )}
-
-                    <Row className="g-2 mb-2">
-                      <Col xs={6}>
-                        <Form.Group controlId="issueExpectedReturnDate">
-                          <Form.Label className="small fw-semibold">
-                            Expected Return Date (If Returnable)
-                          </Form.Label>
-                          <Form.Control
-                            type="date"
-                            size="sm"
-                            value={issueForm.expected_return_date}
-                            onChange={(e) =>
-                              setIssueForm({ ...issueForm, expected_return_date: e.target.value })
-                            }
-                          />
-                        </Form.Group>
-                      </Col>
-                      {issueForm.recipient_type === 'STUDENT' && (
-                        <Col xs={6} className="d-flex align-items-end pb-1">
-                          <Form.Check
-                            type="checkbox"
-                            id="chkChargeStudent"
-                            checked={Boolean(issueForm.is_chargeable)}
-                            onChange={(e) =>
-                              setIssueForm({
-                                ...issueForm,
-                                is_chargeable: e.target.checked ? 1 : 0,
-                              })
-                            }
-                            label={
-                              <span className="small fw-semibold">
-                                Bill to Student Fee Invoice
-                              </span>
-                            }
-                          />
-                        </Col>
-                      )}
-                    </Row>
-
-                    <Button type="submit" variant="primary" size="sm" className="w-100 mt-2">
-                      Complete Issuance
-                    </Button>
-                  </Form>
-                </Card.Body>
-              </Card>
-            </Col>
-
-            <Col lg={7}>
-              <Card className="shadow-sm">
-                <Card.Header className="bg-white">
+        {/* TAB 1: STOCK & KIT ISSUANCE */}
+        <Tab eventKey="issuance" title="Stock & Kit Issuance">
+          <Card className="shadow-sm">
+            <Card.Header className="bg-white py-3">
+              <Row className="align-items-center justify-content-between g-2">
+                <Col xs={12} xl="auto">
                   <Card.Title as="h5" className="mb-0 fw-bold">
                     Stock Issuance &amp; Custody Ledger
                   </Card.Title>
-                </Card.Header>
-                <Card.Body className="p-0">
-                  <Table striped bordered hover responsive className="align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="small text-muted">
-                        <th>Issue No</th>
-                        <th>Recipient</th>
-                        <th>Items / Kit</th>
-                        <th>Linked Fee Invoice</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {issues.length === 0 ? (
-                        <tr>
-                          <td colSpan={5} className="text-center py-4 text-muted">
-                            No stock issuances recorded yet.
+                </Col>
+                <Col xs={12} xl>
+                  <Stack
+                    direction="horizontal"
+                    gap={2}
+                    className="flex-wrap justify-content-xl-end"
+                  >
+                    <InputGroup style={{ maxWidth: '250px' }}>
+                      <InputGroup.Text>
+                        <i className="ti ti-search"></i>
+                      </InputGroup.Text>
+                      <Form.Control
+                        type="text"
+                        placeholder="Search issue no or recipient..."
+                        value={issueSearchInput}
+                        onChange={(e) => setIssueSearchInput(e.target.value)}
+                      />
+                      {issueSearchInput && (
+                        <Button
+                          variant="outline-secondary"
+                          onClick={() => setIssueSearchInput('')}
+                          aria-label="Clear search"
+                        >
+                          <i className="ti ti-x"></i>
+                        </Button>
+                      )}
+                    </InputGroup>
+
+                    <div style={{ minWidth: '165px' }}>
+                      <AppSelect
+                        id="issue-recipient-type-filter"
+                        options={recipientTypeOptions}
+                        value={findSelectOption(recipientTypeOptions, recipientTypeFilter)}
+                        onChange={(opt) => {
+                          setRecipientTypeFilter(opt ? opt.value : '');
+                          setIssuePage(1);
+                        }}
+                        placeholder="All Recipients"
+                        isClearable
+                        isSearchable={false}
+                      />
+                    </div>
+
+                    <div style={{ minWidth: '175px' }}>
+                      <AppSelect
+                        id="issue-status-filter"
+                        options={ISSUE_STATUS_OPTIONS}
+                        value={findSelectOption(ISSUE_STATUS_OPTIONS, issueStatusFilter)}
+                        onChange={(opt) => {
+                          setIssueStatusFilter(opt ? opt.value : '');
+                          setIssuePage(1);
+                        }}
+                        placeholder="All Statuses"
+                        isClearable
+                        isSearchable={false}
+                      />
+                    </div>
+
+                    <div style={{ minWidth: '185px' }}>
+                      <AppSelect
+                        id="issue-store-filter"
+                        options={storeOptions}
+                        value={findSelectOption(storeOptions, storeFilter)}
+                        onChange={(opt) => {
+                          setStoreFilter(opt ? opt.value : '');
+                          setIssuePage(1);
+                        }}
+                        placeholder="All Stores"
+                        isClearable
+                      />
+                    </div>
+
+                    <Button
+                      variant="primary"
+                      onClick={() => navigate('/admin/inventory/issuance/new')}
+                    >
+                      <i className="ti ti-plus me-1"></i>
+                      Issue Stock / Kit
+                    </Button>
+                  </Stack>
+                </Col>
+              </Row>
+            </Card.Header>
+
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr className="small text-muted">
+                    <th>Issue No</th>
+                    <th>Store</th>
+                    <th>Recipient</th>
+                    <th>Items / Kit</th>
+                    <th>Linked Fee Invoice</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {issueLoading ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-4 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2" />
+                        Loading stock issuances...
+                      </td>
+                    </tr>
+                  ) : issueRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-4 text-muted">
+                        No stock issuances recorded yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    issueRows.map((iss) => {
+                      const badge = getIssueStatusBadge(iss.issue_status);
+                      return (
+                        <tr key={iss.id}>
+                          <td>
+                            <span className="fw-bold text-primary d-block">{iss.issue_number}</span>
+                            {iss.issued_at && (
+                              <span className="small text-muted">
+                                {new Date(iss.issued_at).toLocaleDateString('en-GB')}
+                              </span>
+                            )}
+                          </td>
+                          <td className="small fw-semibold">{iss.store_name || '-'}</td>
+                          <td>
+                            <span className="fw-bold text-dark d-block">{iss.recipient_name}</span>
+                            <Badge bg="light" text="dark" className="border">
+                              {iss.recipient_type}
+                            </Badge>
+                          </td>
+                          <td className="small">
+                            {iss.bundle_name && (
+                              <Badge bg="info" text="dark" className="d-inline-block mb-1">
+                                Kit: {iss.bundle_name}
+                              </Badge>
+                            )}
+                            <div>
+                              {(iss.items || [])
+                                .map(
+                                  (ii) =>
+                                    `${ii.item_name} (${Number(ii.issued_qty)})${
+                                      ii.asset_tag_code ? ` [${ii.asset_tag_code}]` : ''
+                                    }`
+                                )
+                                .join(', ')}
+                            </div>
+                          </td>
+                          <td>
+                            {iss.fee_invoice_no ? (
+                              <div>
+                                <span className="fw-semibold text-success d-block small">
+                                  {iss.fee_invoice_no}
+                                </span>
+                                <span className="small text-muted">
+                                  ₹{Number(iss.total_billable_amount || 0).toLocaleString('en-IN')}{' '}
+                                  ({iss.fee_invoice_status})
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-muted small">Non-Chargeable</span>
+                            )}
+                          </td>
+                          <td>
+                            <Badge bg={badge.bg} text={badge.text}>
+                              {iss.issue_status}
+                            </Badge>
                           </td>
                         </tr>
-                      ) : (
-                        issues.map((iss) => (
-                          <tr key={iss.id}>
-                            <td className="fw-bold text-primary">{iss.issue_number}</td>
-                            <td>
-                              <span className="fw-bold text-dark d-block">
-                                {iss.recipient_name}
-                              </span>
-                              <Badge bg="light" text="dark" className="border">
-                                {iss.recipient_type}
-                              </Badge>
-                            </td>
-                            <td className="small">
-                              {iss.bundle_name && (
-                                <Badge bg="info" text="dark" className="d-inline-block mb-1">
-                                  Kit: {iss.bundle_name}
-                                </Badge>
-                              )}
-                              <div>
-                                {(iss.items || [])
-                                  .map(
-                                    (ii) =>
-                                      `${ii.item_name} (${Number(ii.issued_qty)})${
-                                        ii.asset_tag_code ? ` [${ii.asset_tag_code}]` : ''
-                                      }`
-                                  )
-                                  .join(', ')}
-                              </div>
-                            </td>
-                            <td>
-                              {iss.fee_invoice_no ? (
-                                <div>
-                                  <span className="fw-semibold text-success d-block small">
-                                    {iss.fee_invoice_no}
-                                  </span>
-                                  <span className="small text-muted">
-                                    ₹{Number(iss.total_billable_amount || 0).toLocaleString('en-IN')}{' '}
-                                    ({iss.fee_invoice_status})
-                                  </span>
-                                </div>
-                              ) : (
-                                <span className="text-muted small">Non-Chargeable</span>
-                              )}
-                            </td>
-                            <td>
-                              <Badge
-                                bg={
-                                  iss.issue_status === 'CLOSED_RETURNED'
-                                    ? 'success'
-                                    : iss.issue_status === 'OVERDUE'
-                                    ? 'danger'
-                                    : 'primary'
-                                }
-                              >
-                                {iss.issue_status}
-                              </Badge>
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </Table>
-                </Card.Body>
-              </Card>
-            </Col>
-          </Row>
+                      );
+                    })
+                  )}
+                </tbody>
+              </Table>
+            </Card.Body>
+
+            <TablePaginationFooter
+              page={issuePagination.page}
+              limit={issueLimit}
+              total={issuePagination.total}
+              totalPages={issuePagination.totalPages}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+              itemLabel="issuances"
+              loading={issueLoading}
+              onPageChange={setIssuePage}
+              onLimitChange={(sz) => {
+                setIssueLimit(sz);
+                setIssuePage(1);
+              }}
+            />
+          </Card>
         </Tab>
 
         {/* TAB 2: RETURNS & DAMAGE PENALTIES */}
-        <Tab
-          eventKey="returns"
-          title={
-            <>
-              <i className="ti ti-arrow-back-up me-1"></i>
-              Returns &amp; Damage Penalties ({returns.length})
-            </>
-          }
-        >
-          <Row className="g-3">
-            <Col lg={4}>
-              <Card className="shadow-sm">
-                <Card.Header className="bg-white">
-                  <Card.Title as="h5" className="mb-0 fw-bold">
-                    Inspect &amp; Process Return
-                  </Card.Title>
-                </Card.Header>
-                <Card.Body>
-                  <Form onSubmit={handleProcessReturn}>
-                    <Form.Group className="mb-2" controlId="returnIssueItem">
-                      <Form.Label className="small fw-semibold">
-                        Select Issued Item <span className="text-danger">*</span>
-                      </Form.Label>
-                      <AppSelect
-                        id="returnIssueItem"
-                        size="sm"
-                        options={returnableIssueItemOptions}
-                        value={findOption(returnableIssueItemOptions, returnForm.issue_item_id)}
-                        onChange={(opt) => {
-                          const val = opt ? opt.value : '';
-                          const sel = returnableIssueItems.find(
-                            (ri) => Number(ri.id) === Number(val)
-                          );
-                          setReturnForm({
-                            ...returnForm,
-                            issue_item_id: val,
-                            return_to_store_id: sel ? sel.store_id : '',
-                            returned_qty: sel ? sel.pending_qty : 1,
-                          });
-                        }}
-                        placeholder="Select Issued Line Item"
-                        required
-                      />
-                    </Form.Group>
-
-                    <Form.Group className="mb-2" controlId="returnStore">
-                      <Form.Label className="small fw-semibold">
-                        Return to Store <span className="text-danger">*</span>
-                      </Form.Label>
-                      <AppSelect
-                        id="returnStore"
-                        size="sm"
-                        options={storeOptions}
-                        value={findOption(storeOptions, returnForm.return_to_store_id)}
-                        onChange={(opt) =>
-                          setReturnForm({
-                            ...returnForm,
-                            return_to_store_id: opt ? opt.value : '',
-                          })
-                        }
-                        placeholder="Select Store"
-                        required
-                      />
-                    </Form.Group>
-
-                    <Row className="g-2 mb-2">
-                      <Col xs={6}>
-                        <Form.Group controlId="returnedQty">
-                          <Form.Label className="small fw-semibold">
-                            Returned Qty <span className="text-danger">*</span>
-                          </Form.Label>
-                          <Form.Control
-                            type="number"
-                            size="sm"
-                            min="0.01"
-                            step="0.01"
-                            value={returnForm.returned_qty}
-                            onChange={(e) =>
-                              setReturnForm({ ...returnForm, returned_qty: e.target.value })
-                            }
-                            required
-                          />
-                        </Form.Group>
-                      </Col>
-                      <Col xs={6}>
-                        <Form.Group controlId="returnDisposition">
-                          <Form.Label className="small fw-semibold">
-                            Inspection Disposition
-                          </Form.Label>
-                          <Form.Select
-                            size="sm"
-                            value={returnForm.return_disposition}
-                            onChange={(e) =>
-                              setReturnForm({ ...returnForm, return_disposition: e.target.value })
-                            }
-                          >
-                            {(dbOptions.returnDispositions || []).map((opt) => (
-                              <option key={opt.code} value={opt.code}>
-                                {opt.label}
-                              </option>
-                            ))}
-                          </Form.Select>
-                        </Form.Group>
-                      </Col>
-                    </Row>
-
-                    <Form.Group className="mb-3" controlId="returnPenalty">
-                      <Form.Label className="small fw-semibold">
-                        Damage / Loss Penalty Fine (₹) (Auto-bills Student)
-                      </Form.Label>
-                      <Form.Control
-                        type="number"
-                        size="sm"
-                        min="0"
-                        step="0.01"
-                        value={returnForm.penalty_amount}
-                        onChange={(e) =>
-                          setReturnForm({ ...returnForm, penalty_amount: e.target.value })
-                        }
-                      />
-                    </Form.Group>
-
-                    <Button type="submit" variant="primary" size="sm" className="w-100">
-                      Process Return
-                    </Button>
-                  </Form>
-                </Card.Body>
-              </Card>
-            </Col>
-
-            <Col lg={8}>
-              <Card className="shadow-sm">
-                <Card.Header className="bg-white">
+        <Tab eventKey="returns" title="Returns & Damage Penalties">
+          <Card className="shadow-sm">
+            <Card.Header className="bg-white py-3">
+              <Row className="align-items-center justify-content-between g-2">
+                <Col xs={12} md="auto">
                   <Card.Title as="h5" className="mb-0 fw-bold">
                     Processed Returns &amp; Penalty Invoices
                   </Card.Title>
-                </Card.Header>
-                <Card.Body className="p-0">
-                  <Table striped bordered hover responsive className="align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="small text-muted">
-                        <th>Return No</th>
-                        <th>Issue Ref</th>
-                        <th>Item</th>
-                        <th>Disposition</th>
-                        <th className="text-end">Qty</th>
-                        <th className="text-end">Penalty Fine</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {returns.length === 0 ? (
-                        <tr>
-                          <td colSpan={6} className="text-center py-4 text-muted">
-                            No returns processed yet.
+                </Col>
+                <Col xs={12} md>
+                  <Stack
+                    direction="horizontal"
+                    gap={2}
+                    className="flex-wrap justify-content-md-end"
+                  >
+                    <InputGroup style={{ maxWidth: '260px' }}>
+                      <InputGroup.Text>
+                        <i className="ti ti-search"></i>
+                      </InputGroup.Text>
+                      <Form.Control
+                        type="text"
+                        placeholder="Search return no, issue, item..."
+                        value={returnSearchInput}
+                        onChange={(e) => setReturnSearchInput(e.target.value)}
+                      />
+                      {returnSearchInput && (
+                        <Button
+                          variant="outline-secondary"
+                          onClick={() => setReturnSearchInput('')}
+                          aria-label="Clear search"
+                        >
+                          <i className="ti ti-x"></i>
+                        </Button>
+                      )}
+                    </InputGroup>
+
+                    <div style={{ minWidth: '195px' }}>
+                      <AppSelect
+                        id="return-disposition-filter"
+                        options={returnDispositionOptions}
+                        value={findSelectOption(returnDispositionOptions, dispositionFilter)}
+                        onChange={(opt) => {
+                          setDispositionFilter(opt ? opt.value : '');
+                          setReturnPage(1);
+                        }}
+                        placeholder="All Dispositions"
+                        isClearable
+                        isSearchable={false}
+                      />
+                    </div>
+
+                    <Button variant="primary" onClick={handleOpenReturnModal}>
+                      <i className="ti ti-plus me-1"></i>
+                      Process Return
+                    </Button>
+                  </Stack>
+                </Col>
+              </Row>
+            </Card.Header>
+
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr className="small text-muted">
+                    <th>Return No</th>
+                    <th>Issue Ref</th>
+                    <th>Item</th>
+                    <th>Disposition</th>
+                    <th className="text-end">Qty</th>
+                    <th className="text-end">Penalty Fine</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {returnLoading ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-4 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2" />
+                        Loading returns...
+                      </td>
+                    </tr>
+                  ) : returnRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-4 text-muted">
+                        No returns processed yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    returnRows.map((r) => {
+                      const dispBadge = getDispositionBadge(r.return_disposition);
+                      return (
+                        <tr key={r.id}>
+                          <td>
+                            <span className="fw-bold text-primary d-block">{r.return_number}</span>
+                            {r.returned_at && (
+                              <span className="small text-muted">
+                                {new Date(r.returned_at).toLocaleDateString('en-GB')}
+                              </span>
+                            )}
+                          </td>
+                          <td>{r.issue_number}</td>
+                          <td>
+                            {r.item_name}
+                            {r.asset_tag_code ? ` [${r.asset_tag_code}]` : ''}
+                          </td>
+                          <td>
+                            <Badge bg={dispBadge.bg} text={dispBadge.text}>
+                              {r.return_disposition}
+                            </Badge>
+                          </td>
+                          <td className="text-end fw-bold">{Number(r.returned_qty)}</td>
+                          <td className="text-end">
+                            {Number(r.penalty_amount) > 0 ? (
+                              <span className="text-danger fw-bold">
+                                ₹{Number(r.penalty_amount).toLocaleString('en-IN')}
+                                {r.damage_fee_invoice_no ? ` (${r.damage_fee_invoice_no})` : ''}
+                              </span>
+                            ) : (
+                              '-'
+                            )}
                           </td>
                         </tr>
-                      ) : (
-                        returns.map((r) => (
-                          <tr key={r.id}>
-                            <td className="fw-bold text-primary">{r.return_number}</td>
-                            <td>{r.issue_number}</td>
-                            <td>
-                              {r.item_name}
-                              {r.asset_tag_code ? ` [${r.asset_tag_code}]` : ''}
-                            </td>
-                            <td>
-                              <Badge
-                                bg={
-                                  r.return_disposition === 'GOOD_RESTOCK' ? 'success' : 'danger'
-                                }
-                              >
-                                {r.return_disposition}
-                              </Badge>
-                            </td>
-                            <td className="text-end fw-bold">{Number(r.returned_qty)}</td>
-                            <td className="text-end">
-                              {Number(r.penalty_amount) > 0 ? (
-                                <span className="text-danger fw-bold">
-                                  ₹{Number(r.penalty_amount).toLocaleString('en-IN')}
-                                  {r.damage_fee_invoice_no ? ` (${r.damage_fee_invoice_no})` : ''}
-                                </span>
-                              ) : (
-                                '-'
-                              )}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </Table>
-                </Card.Body>
-              </Card>
-            </Col>
-          </Row>
+                      );
+                    })
+                  )}
+                </tbody>
+              </Table>
+            </Card.Body>
+
+            <TablePaginationFooter
+              page={returnPagination.page}
+              limit={returnLimit}
+              total={returnPagination.total}
+              totalPages={returnPagination.totalPages}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+              itemLabel="returns"
+              loading={returnLoading}
+              onPageChange={setReturnPage}
+              onLimitChange={(sz) => {
+                setReturnLimit(sz);
+                setReturnPage(1);
+              }}
+            />
+          </Card>
         </Tab>
 
-        {/* TAB 3: NO-DUES CLEARANCE CHECK */}
-        <Tab
-          eventKey="nodues"
-          title={
-            <>
-              <i className="ti ti-shield-check me-1"></i>
-              TC &amp; Exit No-Dues Clearance Check
-            </>
-          }
-        >
-          <Row className="g-3">
-            <Col lg={4}>
-              <Card className="shadow-sm">
-                <Card.Header className="bg-white">
-                  <Card.Title as="h5" className="mb-0 fw-bold">
-                    Verify TC / Relieving No-Dues
-                  </Card.Title>
-                </Card.Header>
-                <Card.Body>
-                  <Form onSubmit={handleCheckNoDues}>
-                    <Form.Group className="mb-2" controlId="noDuesCategory">
-                      <Form.Label className="small fw-semibold">Recipient Category</Form.Label>
-                      <Form.Select
-                        size="sm"
-                        value={noDuesQuery.recipient_type}
-                        onChange={(e) => {
-                          setNoDuesQuery({ recipient_type: e.target.value, recipient_id: '' });
+        {/* TAB 3: TC & EXIT NO-DUES CLEARANCE CHECK */}
+        <Tab eventKey="nodues" title="TC & Exit No-Dues Clearance Check">
+          <Card className="shadow-sm mb-3">
+            <Card.Header className="bg-white py-3">
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Verify TC / Relieving No-Dues
+              </Card.Title>
+            </Card.Header>
+            <Card.Body>
+              <Form onSubmit={handleCheckNoDues}>
+                <Row className="g-3 align-items-end">
+                  <Col xs={12} md={3}>
+                    <Form.Group controlId="noDuesCategory">
+                      <Form.Label className="fw-semibold">Recipient Type</Form.Label>
+                      <AppSelect
+                        id="noDuesCategory"
+                        options={noDuesRecipientTypeOptions}
+                        value={findSelectOption(
+                          noDuesRecipientTypeOptions,
+                          noDuesQuery.recipient_type
+                        )}
+                        onChange={(opt) => {
+                          setNoDuesQuery({
+                            recipient_type: opt ? opt.value : 'STUDENT',
+                            recipient_id: '',
+                          });
                           setNoDuesResult(null);
                         }}
-                      >
-                        {(dbOptions.recipientTypes || [])
-                          .filter((opt) => ['STUDENT', 'TEACHER', 'STAFF'].includes(opt.code))
-                          .map((opt) => (
-                            <option key={opt.code} value={opt.code}>
-                              {opt.label}
-                            </option>
-                          ))}
-                      </Form.Select>
+                        isSearchable={false}
+                        isClearable={false}
+                      />
                     </Form.Group>
+                  </Col>
 
-                    <Form.Group className="mb-3" controlId="noDuesPerson">
-                      <Form.Label className="small fw-semibold">
-                        Select Person <span className="text-danger">*</span>
+                  <Col xs={12} md={6}>
+                    <Form.Group controlId="noDuesPerson">
+                      <Form.Label className="fw-semibold">
+                        Select{' '}
+                        {noDuesQuery.recipient_type === 'TEACHER'
+                          ? 'Teacher'
+                          : noDuesQuery.recipient_type === 'STAFF'
+                          ? 'Staff Member'
+                          : 'Student'}{' '}
+                        <span className="text-danger">*</span>
                       </Form.Label>
                       <AppSelect
                         id="noDuesPerson"
-                        size="sm"
                         options={noDuesPersonOptions}
-                        value={findOption(noDuesPersonOptions, noDuesQuery.recipient_id)}
-                        onChange={(opt) =>
-                          setNoDuesQuery({ ...noDuesQuery, recipient_id: opt ? opt.value : '' })
-                        }
-                        placeholder="Select..."
-                        required
+                        value={findSelectOption(noDuesPersonOptions, noDuesQuery.recipient_id)}
+                        onChange={(opt) => {
+                          setNoDuesQuery({
+                            ...noDuesQuery,
+                            recipient_id: opt ? opt.value : '',
+                          });
+                          setNoDuesResult(null);
+                        }}
+                        placeholder="Search & select person..."
+                        isLoading={loadingPeople}
+                        isClearable
                       />
                     </Form.Group>
+                  </Col>
 
-                    <Button type="submit" variant="primary" size="sm" className="w-100">
-                      Check Inventory No-Dues Clearance
-                    </Button>
-                  </Form>
-                </Card.Body>
-              </Card>
-            </Col>
-
-            <Col lg={8}>
-              {noDuesResult && (
-                <Card className="shadow-sm">
-                  <Card.Header className="bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <Card.Title as="h5" className="mb-0 fw-bold">
-                      No-Dues Clearance Result
-                    </Card.Title>
-                    <Badge
-                      bg={noDuesResult.isCleared ? 'success' : 'danger'}
-                      style={{ fontSize: '0.8125rem' }}
+                  <Col xs={12} md={3}>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      className="w-100"
+                      disabled={noDuesLoading || !noDuesQuery.recipient_id}
                     >
-                      {noDuesResult.isCleared
-                        ? 'CLEARED - NO INVENTORY DUES'
-                        : 'HOLD - PENDING ASSETS / DUES'}
-                    </Badge>
-                  </Card.Header>
-                  <Card.Body>
-                    {noDuesResult.isCleared ? (
-                      <Alert variant="success" className="mb-0">
-                        <i className="ti ti-circle-check me-2"></i>
-                        All returnable assets have been returned and all inventory fee invoices are
-                        settled. Eligible for Transfer Certificate / Relieving Letter.
-                      </Alert>
-                    ) : (
-                      <>
-                        {noDuesResult.unreturnedItems?.length > 0 && (
-                          <div className="mb-3">
-                            <h6 className="fw-bold text-danger small text-uppercase">
-                              Unreturned Custody Assets ({noDuesResult.unreturnedAssetsCount})
-                            </h6>
-                            <ListGroup variant="flush" className="border rounded">
-                              {noDuesResult.unreturnedItems.map((ui) => (
-                                <ListGroup.Item
-                                  className="d-flex justify-content-between align-items-center small"
-                                  key={ui.issue_item_id}
-                                >
-                                  <span>
-                                    <strong>{ui.item_name}</strong> ({ui.issue_number})
-                                    {ui.asset_tag_code ? ` • Asset Tag: ${ui.asset_tag_code}` : ''}
-                                  </span>
-                                  <Badge bg="danger">
-                                    Pending Qty: {Number(ui.pending_return_qty)}
-                                  </Badge>
-                                </ListGroup.Item>
-                              ))}
-                            </ListGroup>
-                          </div>
-                        )}
+                      {noDuesLoading ? (
+                        <>
+                          <Spinner animation="border" size="sm" className="me-2" />
+                          Checking...
+                        </>
+                      ) : (
+                        'Check No-Dues'
+                      )}
+                    </Button>
+                  </Col>
+                </Row>
+              </Form>
+            </Card.Body>
+          </Card>
 
-                        {noDuesResult.unpaidInventoryInvoices?.length > 0 && (
-                          <div>
-                            <h6 className="fw-bold text-danger small text-uppercase">
-                              Unpaid Kit / Fine Invoices ({noDuesResult.unpaidInventoryInvoicesCount}
-                              )
-                            </h6>
-                            <ListGroup variant="flush" className="border rounded">
-                              {noDuesResult.unpaidInventoryInvoices.map((inv) => (
-                                <ListGroup.Item
-                                  className="d-flex justify-content-between align-items-center small"
-                                  key={inv.id}
-                                >
-                                  <span>
-                                    <strong>{inv.invoice_no}</strong>: {inv.title}
-                                  </span>
-                                  <Badge bg="warning" text="dark">
-                                    Due: ₹{Number(inv.due_amount).toLocaleString('en-IN')}
-                                  </Badge>
-                                </ListGroup.Item>
-                              ))}
-                            </ListGroup>
-                          </div>
-                        )}
-                      </>
+          {noDuesResult && (
+            <Card className="shadow-sm">
+              <Card.Header className="bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  No-Dues Clearance Result
+                </Card.Title>
+                <Badge
+                  bg={noDuesResult.isCleared ? 'success' : 'danger'}
+                  style={{ fontSize: '0.8125rem' }}
+                >
+                  {noDuesResult.isCleared
+                    ? 'CLEARED - NO INVENTORY DUES'
+                    : 'HOLD - PENDING ASSETS / DUES'}
+                </Badge>
+              </Card.Header>
+              <Card.Body>
+                {noDuesResult.isCleared ? (
+                  <Alert variant="success" className="mb-0">
+                    <i className="ti ti-circle-check me-2"></i>
+                    All returnable assets have been returned and all inventory fee invoices are
+                    settled. Eligible for Transfer Certificate / Relieving Letter.
+                  </Alert>
+                ) : (
+                  <>
+                    {noDuesResult.unreturnedItems?.length > 0 && (
+                      <div className="mb-3">
+                        <h6 className="fw-bold text-danger small text-uppercase">
+                          Unreturned Custody Assets ({noDuesResult.unreturnedAssetsCount})
+                        </h6>
+                        <ListGroup variant="flush" className="border rounded">
+                          {noDuesResult.unreturnedItems.map((ui) => (
+                            <ListGroup.Item
+                              className="d-flex justify-content-between align-items-center small"
+                              key={ui.issue_item_id}
+                            >
+                              <span>
+                                <strong>{ui.item_name}</strong> ({ui.issue_number})
+                                {ui.asset_tag_code ? ` • Asset Tag: ${ui.asset_tag_code}` : ''}
+                              </span>
+                              <Badge bg="danger">
+                                Pending Qty: {Number(ui.pending_return_qty)}
+                              </Badge>
+                            </ListGroup.Item>
+                          ))}
+                        </ListGroup>
+                      </div>
                     )}
-                  </Card.Body>
-                </Card>
-              )}
-            </Col>
-          </Row>
+
+                    {noDuesResult.unpaidInventoryInvoices?.length > 0 && (
+                      <div>
+                        <h6 className="fw-bold text-danger small text-uppercase">
+                          Unpaid Kit / Fine Invoices ({noDuesResult.unpaidInventoryInvoicesCount})
+                        </h6>
+                        <ListGroup variant="flush" className="border rounded">
+                          {noDuesResult.unpaidInventoryInvoices.map((inv) => (
+                            <ListGroup.Item
+                              className="d-flex justify-content-between align-items-center small"
+                              key={inv.id}
+                            >
+                              <span>
+                                <strong>{inv.invoice_no}</strong>: {inv.title}
+                              </span>
+                              <Badge bg="warning" text="dark">
+                                Due: ₹{Number(inv.due_amount).toLocaleString('en-IN')}
+                              </Badge>
+                            </ListGroup.Item>
+                          ))}
+                        </ListGroup>
+                      </div>
+                    )}
+                  </>
+                )}
+              </Card.Body>
+            </Card>
+          )}
         </Tab>
       </Tabs>
+
+      {/* PROCESS RETURN MODAL */}
+      <Modal
+        show={showReturnModal}
+        onHide={handleCloseReturnModal}
+        size="lg"
+        centered
+        backdrop="static"
+      >
+        <Modal.Header closeButton={!returnSaving}>
+          <Modal.Title as="h5" className="fw-bold">
+            Inspect &amp; Process Stock Return
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleProcessReturn}>
+          <Modal.Body>
+            <Row className="g-3">
+              <Col xs={12}>
+                <Form.Group controlId="modalReturnIssueItem">
+                  <Form.Label className="fw-semibold">
+                    Issued Line Item <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="modalReturnIssueItem"
+                    options={returnableIssueItemOptions}
+                    value={findSelectOption(returnableIssueItemOptions, returnForm.issue_item_id)}
+                    onChange={(opt) => {
+                      const val = opt ? opt.value : '';
+                      const sel = returnableIssueItems.find(
+                        (ri) => String(ri.id) === String(val)
+                      );
+                      setReturnForm((prev) => ({
+                        ...prev,
+                        issue_item_id: val,
+                        return_to_store_id: sel ? String(sel.store_id) : '',
+                        returned_qty: sel ? sel.pending_qty : 1,
+                      }));
+                    }}
+                    placeholder="Select issued line item with pending qty..."
+                    isLoading={loadingReturnableItems}
+                    isDisabled={returnSaving}
+                    isClearable
+                  />
+                  {selectedReturnableItem && (
+                    <Form.Text className="text-muted">
+                      Pending unreturned quantity: <strong>{selectedReturnableItem.pending_qty}</strong>
+                    </Form.Text>
+                  )}
+                </Form.Group>
+              </Col>
+
+              <Col xs={12} md={6}>
+                <Form.Group controlId="modalReturnStore">
+                  <Form.Label className="fw-semibold">
+                    Return-to Store <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="modalReturnStore"
+                    options={storeOptions}
+                    value={findSelectOption(storeOptions, returnForm.return_to_store_id)}
+                    onChange={(opt) =>
+                      setReturnForm((prev) => ({
+                        ...prev,
+                        return_to_store_id: opt ? opt.value : '',
+                      }))
+                    }
+                    placeholder="Select Store"
+                    isDisabled={returnSaving}
+                    isClearable
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col xs={12} md={6}>
+                <Form.Group controlId="modalReturnDisposition">
+                  <Form.Label className="fw-semibold">
+                    Return Disposition <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="modalReturnDisposition"
+                    options={returnDispositionOptions}
+                    value={findSelectOption(
+                      returnDispositionOptions,
+                      returnForm.return_disposition
+                    )}
+                    onChange={(opt) =>
+                      setReturnForm((prev) => ({
+                        ...prev,
+                        return_disposition: opt ? opt.value : 'GOOD_RESTOCK',
+                      }))
+                    }
+                    isSearchable={false}
+                    isClearable={false}
+                    isDisabled={returnSaving}
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col xs={12} md={6}>
+                <Form.Group controlId="modalReturnedQty">
+                  <Form.Label className="fw-semibold">
+                    Returned Qty <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    max={selectedReturnableItem ? selectedReturnableItem.pending_qty : undefined}
+                    value={returnForm.returned_qty}
+                    onChange={(e) =>
+                      setReturnForm((prev) => ({ ...prev, returned_qty: e.target.value }))
+                    }
+                    disabled={returnSaving}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col xs={12} md={6}>
+                <Form.Group controlId="modalReturnPenalty">
+                  <Form.Label className="fw-semibold">
+                    Damage / Loss Penalty Amount (₹)
+                  </Form.Label>
+                  <Form.Control
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={returnForm.penalty_amount}
+                    onChange={(e) =>
+                      setReturnForm((prev) => ({ ...prev, penalty_amount: e.target.value }))
+                    }
+                    disabled={returnSaving}
+                  />
+                  <Form.Text className="text-muted">
+                    Auto-generates a linked Fee Invoice if recipient is a student and amount &gt; 0.
+                  </Form.Text>
+                </Form.Group>
+              </Col>
+
+              <Col xs={12}>
+                <Form.Group controlId="modalReturnRemarks">
+                  <Form.Label className="fw-semibold">Remarks</Form.Label>
+                  <Form.Control
+                    as="textarea"
+                    rows={2}
+                    placeholder="Inspection notes or damage details (optional)"
+                    value={returnForm.remarks}
+                    onChange={(e) =>
+                      setReturnForm((prev) => ({ ...prev, remarks: e.target.value }))
+                    }
+                    disabled={returnSaving}
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              variant="outline-secondary"
+              onClick={handleCloseReturnModal}
+              disabled={returnSaving}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={returnSaving}>
+              {returnSaving ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-2" />
+                  Processing...
+                </>
+              ) : (
+                'Process Return'
+              )}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </div>
   );
 };

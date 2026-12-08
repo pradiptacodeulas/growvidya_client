@@ -19,6 +19,7 @@ import {
 } from '../../../api/adminTransport.api';
 import { decodeParam } from '../../../utils/idHelper';
 import { resolveImageUrl } from '../../../utils/url.util';
+import AppSelect from '../../../components/common/AppSelect';
 
 const MAX_DOC_SIZE_BYTES = 100 * 1024; // 100 KB limit
 const ID_PROOF_TYPES = [
@@ -27,6 +28,11 @@ const ID_PROOF_TYPES = [
   'Voter ID',
   'Passport',
   'Other Government ID',
+];
+const ID_PROOF_TYPE_OPTIONS = ID_PROOF_TYPES.map((type) => ({ value: type, label: type }));
+const STATUS_OPTIONS = [
+  { value: '1', label: 'Active' },
+  { value: '2', label: 'Inactive' },
 ];
 
 /**
@@ -539,16 +545,24 @@ const EditHelper = () => {
                     <Form.Label className="fw-semibold">
                       Status <span className="text-danger">*</span>
                     </Form.Label>
-                    <Form.Select
+                    <AppSelect
+                      inputId="status"
                       name="status"
-                      value={formData.status}
-                      onChange={handleChange}
-                      required
-                      disabled={submitting}
-                    >
-                      <option value="1">Active</option>
-                      <option value="2">Inactive</option>
-                    </Form.Select>
+                      options={STATUS_OPTIONS}
+                      value={
+                        STATUS_OPTIONS.find(
+                          (o) => String(o.value) === String(formData.status)
+                        ) || null
+                      }
+                      onChange={(opt) =>
+                        handleChange({
+                          target: { name: 'status', value: opt ? opt.value : '1' },
+                        })
+                      }
+                      isDisabled={submitting}
+                      isSearchable={false}
+                      isClearable={false}
+                    />
                   </Form.Group>
                 </Col>
               </Row>
@@ -570,20 +584,23 @@ const EditHelper = () => {
                   <Form.Label className="fw-semibold">
                     ID Proof Type <span className="text-danger">*</span>
                   </Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    inputId="id_proof_type"
                     name="id_proof_type"
-                    value={formData.id_proof_type}
-                    onChange={handleChange}
-                    required
-                    disabled={submitting}
-                  >
-                    <option value="">-- Select ID Proof Type --</option>
-                    {ID_PROOF_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </Form.Select>
+                    options={ID_PROOF_TYPE_OPTIONS}
+                    value={
+                      ID_PROOF_TYPE_OPTIONS.find((o) => o.value === formData.id_proof_type) || null
+                    }
+                    onChange={(opt) =>
+                      handleChange({
+                        target: { name: 'id_proof_type', value: opt ? opt.value : '' },
+                      })
+                    }
+                    placeholder="-- Select ID Proof Type --"
+                    isDisabled={submitting}
+                    isSearchable={false}
+                    isClearable={false}
+                  />
                 </Form.Group>
               </Col>
 

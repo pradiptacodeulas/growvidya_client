@@ -690,7 +690,7 @@ const AdminProfile = () => {
               eventKey="documents"
               title={
                 <span>
-                  <i className="ti ti-files me-2"></i>Documents ({documents.length})
+                  <i className="ti ti-files me-2"></i>Documents
                 </span>
               }
             >

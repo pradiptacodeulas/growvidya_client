@@ -17,9 +17,15 @@ import {
   updateCategoryApi,
   deleteCategoryApi,
 } from '../../../api/adminMiscSetting.api';
+import AppSelect from '../../../components/common/AppSelect';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import NoData from '../../../components/common/NoData';
+
+const STATUS_OPTIONS = [
+  { value: 1, label: 'Active' },
+  { value: 2, label: 'Inactive' },
+];
 
 const MiscManagement = () => {
   // ==================== RELIGION STATE ====================
@@ -397,7 +403,7 @@ const MiscManagement = () => {
                   className="d-inline-flex align-items-center"
                   onClick={handleOpenAddReligion}
                 >
-                  <i className="ti ti-square-rounded-plus me-1"></i>Add Religion
+                  <i className="ti ti-plus me-1"></i>Add
                 </Button>
               </div>
             </Card.Header>
@@ -512,7 +518,7 @@ const MiscManagement = () => {
                   className="d-inline-flex align-items-center"
                   onClick={handleOpenAddTongue}
                 >
-                  <i className="ti ti-square-rounded-plus me-1"></i>Add Mother Tongue
+                  <i className="ti ti-plus me-1"></i>Add
                 </Button>
               </div>
             </Card.Header>
@@ -702,7 +708,7 @@ const MiscManagement = () => {
                   className="d-inline-flex align-items-center"
                   onClick={handleOpenAddCategory}
                 >
-                  <i className="ti ti-square-rounded-plus me-1"></i>Add Category
+                  <i className="ti ti-plus me-1"></i>Add
                 </Button>
               </div>
             </Card.Header>
@@ -821,13 +827,20 @@ const MiscManagement = () => {
             </Form.Group>
             <Form.Group className="mb-3" controlId="religionStatus">
               <Form.Label className="text-dark fw-medium small">Status</Form.Label>
-              <Form.Select
-                value={religionFormData.status}
-                onChange={(e) => setReligionFormData({ ...religionFormData, status: Number(e.target.value) })}
-              >
-                <option value={1}>Active</option>
-                <option value={2}>Inactive</option>
-              </Form.Select>
+              <AppSelect
+                inputId="religionStatus"
+                options={STATUS_OPTIONS}
+                value={
+                  STATUS_OPTIONS.find((o) => Number(o.value) === Number(religionFormData.status)) ||
+                  STATUS_OPTIONS[0]
+                }
+                onChange={(opt) =>
+                  setReligionFormData({ ...religionFormData, status: opt ? Number(opt.value) : 1 })
+                }
+                isClearable={false}
+                isSearchable={false}
+                isDisabled={submittingReligion}
+              />
             </Form.Group>
           </Modal.Body>
           <Modal.Footer>
@@ -835,7 +848,7 @@ const MiscManagement = () => {
               Cancel
             </Button>
             <Button type="submit" variant="primary" size="sm" disabled={submittingReligion}>
-              {submittingReligion ? 'Saving...' : religionEditItem ? 'Save Changes' : 'Add Religion'}
+              {submittingReligion ? 'Saving...' : religionEditItem ? 'Update' : 'Create'}
             </Button>
           </Modal.Footer>
         </Form>
@@ -873,13 +886,20 @@ const MiscManagement = () => {
             </Form.Group>
             <Form.Group className="mb-3" controlId="tongueStatus">
               <Form.Label className="text-dark fw-medium small">Status</Form.Label>
-              <Form.Select
-                value={tongueFormData.status}
-                onChange={(e) => setTongueFormData({ ...tongueFormData, status: Number(e.target.value) })}
-              >
-                <option value={1}>Active</option>
-                <option value={2}>Inactive</option>
-              </Form.Select>
+              <AppSelect
+                inputId="tongueStatus"
+                options={STATUS_OPTIONS}
+                value={
+                  STATUS_OPTIONS.find((o) => Number(o.value) === Number(tongueFormData.status)) ||
+                  STATUS_OPTIONS[0]
+                }
+                onChange={(opt) =>
+                  setTongueFormData({ ...tongueFormData, status: opt ? Number(opt.value) : 1 })
+                }
+                isClearable={false}
+                isSearchable={false}
+                isDisabled={submittingTongue}
+              />
             </Form.Group>
           </Modal.Body>
           <Modal.Footer>
@@ -887,7 +907,7 @@ const MiscManagement = () => {
               Cancel
             </Button>
             <Button type="submit" variant="primary" size="sm" disabled={submittingTongue}>
-              {submittingTongue ? 'Saving...' : tongueEditItem ? 'Save Changes' : 'Add Mother Tongue'}
+              {submittingTongue ? 'Saving...' : tongueEditItem ? 'Update' : 'Create'}
             </Button>
           </Modal.Footer>
         </Form>
@@ -925,13 +945,20 @@ const MiscManagement = () => {
             </Form.Group>
             <Form.Group className="mb-3" controlId="categoryStatus">
               <Form.Label className="text-dark fw-medium small">Status</Form.Label>
-              <Form.Select
-                value={categoryFormData.status}
-                onChange={(e) => setCategoryFormData({ ...categoryFormData, status: Number(e.target.value) })}
-              >
-                <option value={1}>Active</option>
-                <option value={2}>Inactive</option>
-              </Form.Select>
+              <AppSelect
+                inputId="categoryStatus"
+                options={STATUS_OPTIONS}
+                value={
+                  STATUS_OPTIONS.find((o) => Number(o.value) === Number(categoryFormData.status)) ||
+                  STATUS_OPTIONS[0]
+                }
+                onChange={(opt) =>
+                  setCategoryFormData({ ...categoryFormData, status: opt ? Number(opt.value) : 1 })
+                }
+                isClearable={false}
+                isSearchable={false}
+                isDisabled={submittingCategory}
+              />
             </Form.Group>
           </Modal.Body>
           <Modal.Footer>
@@ -939,7 +966,7 @@ const MiscManagement = () => {
               Cancel
             </Button>
             <Button type="submit" variant="primary" size="sm" disabled={submittingCategory}>
-              {submittingCategory ? 'Saving...' : categoryEditItem ? 'Save Changes' : 'Add Category'}
+              {submittingCategory ? 'Saving...' : categoryEditItem ? 'Update' : 'Create'}
             </Button>
           </Modal.Footer>
         </Form>

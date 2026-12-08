@@ -232,7 +232,7 @@ const PeriodsList = () => {
             to="/admin/academics/periods/add"
             className="btn btn-primary d-flex align-items-center"
           >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Period
+            <i className="ti ti-plus me-1"></i>Add
           </Link>
         </div>
       </div>

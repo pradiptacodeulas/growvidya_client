@@ -297,9 +297,9 @@ const ViewNotice = () => {
                     <div className="d-flex align-items-center flex-wrap gap-2 mb-1">
                       {isInactive ? (
                         <Badge
-                          bg="warning-subtle"
-                          text="warning-emphasis"
-                          className="border border-warning-subtle d-inline-flex align-items-center gap-1"
+                          bg="danger-subtle"
+                          text="danger-emphasis"
+                          className="border border-danger-subtle d-inline-flex align-items-center gap-1"
                         >
                           <i className="ti ti-circle-filled" style={{ fontSize: '0.5rem' }}></i>
                           <span>Inactive</span>

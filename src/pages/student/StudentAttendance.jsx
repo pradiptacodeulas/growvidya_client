@@ -1,10 +1,11 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { Badge, Button, Card, Col, Form, Row, Spinner, Table } from 'react-bootstrap';
+import { Badge, Button, Card, Col, Row, Spinner, Table } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import bootstrap5Plugin from '@fullcalendar/bootstrap5';
 import { fetchStudentAttendanceApi } from '../../api/studentPortal.api';
+import AppSelect from '../../components/common/AppSelect';
 import NoData from '../../components/common/NoData';
 import StudentPagination from '../../components/student/StudentPagination';
 
@@ -89,6 +90,11 @@ const StudentAttendance = () => {
   const years = useMemo(
     () => [now.getFullYear() - 2, now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1],
     [now]
+  );
+
+  const yearOptions = useMemo(
+    () => years.map((y) => ({ value: y, label: String(y) })),
+    [years]
   );
 
   const loadAttendance = useCallback(
@@ -178,38 +184,39 @@ const StudentAttendance = () => {
           </p>
         </div>
         <div className="d-flex align-items-center gap-2 mt-2 mt-md-0 flex-wrap">
-          <Form.Select
-            size="sm"
-            aria-label="Select month"
-            value={selectedMonth}
-            onChange={(e) => {
-              setSelectedMonth(Number(e.target.value));
-              setPage(1);
-            }}
-            className="w-auto"
-          >
-            {MONTHS.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </Form.Select>
-          <Form.Select
-            size="sm"
-            aria-label="Select year"
-            value={selectedYear}
-            onChange={(e) => {
-              setSelectedYear(Number(e.target.value));
-              setPage(1);
-            }}
-            className="w-auto"
-          >
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </Form.Select>
+          <div style={{ minWidth: '145px' }}>
+            <AppSelect
+              id="student-attendance-month"
+              size="sm"
+              aria-label="Select month"
+              options={MONTHS}
+              value={MONTHS.find((m) => m.value === Number(selectedMonth)) || null}
+              onChange={(opt) => {
+                if (opt) {
+                  setSelectedMonth(Number(opt.value));
+                  setPage(1);
+                }
+              }}
+              isClearable={false}
+            />
+          </div>
+          <div style={{ minWidth: '100px' }}>
+            <AppSelect
+              id="student-attendance-year"
+              size="sm"
+              aria-label="Select year"
+              options={yearOptions}
+              value={yearOptions.find((y) => y.value === Number(selectedYear)) || null}
+              onChange={(opt) => {
+                if (opt) {
+                  setSelectedYear(Number(opt.value));
+                  setPage(1);
+                }
+              }}
+              isSearchable={false}
+              isClearable={false}
+            />
+          </div>
           <Button
             variant="outline-secondary"
             size="sm"

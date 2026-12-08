@@ -19,7 +19,7 @@ import {
 import Tab from 'react-bootstrap/Tab';
 import Tabs from 'react-bootstrap/Tabs';
 import Table from 'react-bootstrap/Table';
-import LibrarySelect from '../../../components/library/LibrarySelect';
+import AppSelect from '../../../components/common/AppSelect';
 import { LIBRARIAN_ROLE_TYPE_OPTIONS, findOptionById } from '../../../constants/libraryEnums';
 import {
   fetchLibraryLookupApi,
@@ -82,8 +82,8 @@ const formatPersonLabel = (person) => {
 const formatLibraryOption = (lib) => ({
   id: String(lib.id),
   label: `${lib.library_name} (${lib.library_code})${
-    lib.branch_name ? ` — ${lib.branch_name}` : ''
-  }${Number(lib.is_default_library) === 1 ? ' ★' : ''}`,
+    Number(lib.is_default_library) === 1 ? ' ★' : ''
+  }`,
   is_default_library: Number(lib.is_default_library) === 1,
 });
 
@@ -165,10 +165,12 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
   const [libraryPickerLoading, setLibraryPickerLoading] = useState(false);
   const [defaultLibraryOption, setDefaultLibraryOption] = useState(null);
 
-  // Forms & edit states
+  // Modal & form states
+  const [showLibModal, setShowLibModal] = useState(false);
   const [libraryForm, setLibraryForm] = useState(EMPTY_LIBRARY_FORM);
   const [editingLibraryId, setEditingLibraryId] = useState(null);
 
+  const [showRackModal, setShowRackModal] = useState(false);
   const [rackForm, setRackForm] = useState(EMPTY_RACK_FORM);
   const [editingRackId, setEditingRackId] = useState(null);
 
@@ -410,9 +412,11 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
       const nextBranch =
         typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') || 'all' : 'all';
       setActiveBranchId(nextBranch);
+      setShowLibModal(false);
       setEditingLibraryId(null);
       setLibraryForm(EMPTY_LIBRARY_FORM);
       setLibrarianOptions([]);
+      setShowRackModal(false);
       setEditingRackId(null);
       setRackForm(EMPTY_RACK_FORM);
       setRackFilterLibrary(null);
@@ -457,6 +461,17 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
   );
 
   // Library handlers
+  const openCreateLibraryModal = () => {
+    resetLibraryForm();
+    setShowLibModal(true);
+  };
+
+  const closeLibraryModal = () => {
+    if (submittingLib) return;
+    setShowLibModal(false);
+    resetLibraryForm();
+  };
+
   const handleEditLibraryClick = (lib) => {
     const selectedLibrarians =
       Array.isArray(lib.librarians) && lib.librarians.length > 0
@@ -496,7 +511,7 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
     } else {
       setLibrarianOptions([]);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setShowLibModal(true);
   };
 
   const handleSubmitLibrary = async (e) => {
@@ -561,6 +576,7 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
         setLibraryPickerOptions([]);
       }
 
+      setShowLibModal(false);
       resetLibraryForm();
       await loadLibraries();
     } catch (err) {
@@ -573,13 +589,27 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
   };
 
   // Rack handlers
+  const openCreateRackModal = () => {
+    resetRackForm(defaultLibraryOption);
+    setShowRackModal(true);
+    if (libraryPickerOptions.length === 0 && !libraryPickerLoading) {
+      loadLibraryPickerOptions({ syncDefault: true });
+    }
+  };
+
+  const closeRackModal = () => {
+    if (submittingRack) return;
+    setShowRackModal(false);
+    resetRackForm(defaultLibraryOption);
+  };
+
   const handleEditRackClick = (rack) => {
     const libOption = rack.library_id
       ? {
           id: String(rack.library_id),
           label: `${rack.library_name || 'Library'}${
             rack.library_code ? ` (${rack.library_code})` : ''
-          }${rack.branch_name ? ` — ${rack.branch_name}` : ''}`,
+          }`,
         }
       : null;
 
@@ -597,7 +627,10 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
       ddc_range_start: rack.ddc_range_start || '',
       ddc_range_end: rack.ddc_range_end || '',
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setShowRackModal(true);
+    if (libraryPickerOptions.length === 0 && !libraryPickerLoading) {
+      loadLibraryPickerOptions({ syncDefault: false });
+    }
   };
 
   const handleSubmitRack = async (e) => {
@@ -650,6 +683,7 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
         toast.success('Rack & shelf created successfully.');
       }
 
+      setShowRackModal(false);
       resetRackForm(defaultLibraryOption || rackForm.selected_library);
       await loadRacks();
     } catch (err) {
@@ -772,8 +806,6 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
     );
   };
 
-  const showLibForm = editingLibraryId ? canEdit : canAdd;
-  const showRackForm = editingRackId ? canEdit : canAdd;
   const isRefreshing = activeTab === 'libraries' ? libLoading : rackLoading;
 
   return (
@@ -816,219 +848,6 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
       >
         {/* TAB 1: LIBRARIES */}
         <Tab eventKey="libraries" title="Libraries">
-          {showLibForm && (
-            <Card className="shadow-sm mb-4">
-              <Card.Header className="bg-white d-flex align-items-center justify-content-between">
-                <Card.Title as="h5" className="mb-0 fw-bold">
-                  {editingLibraryId ? 'Edit Campus Library' : 'Add Campus Library'}
-                </Card.Title>
-                {editingLibraryId && (
-                  <Badge bg="info" text="dark">
-                    Editing
-                  </Badge>
-                )}
-              </Card.Header>
-              <Card.Body>
-                {isAllBranchesView && !editingLibraryId && (
-                  <Alert variant="warning" className="py-2 mb-3 d-flex align-items-start gap-2">
-                    <i className="ti ti-alert-triangle"></i>
-                    <div>
-                      You are viewing <strong>All Branches</strong>. Select a specific campus branch
-                      from the header if you want to create a library under a particular branch.
-                    </div>
-                  </Alert>
-                )}
-                <Form onSubmit={handleSubmitLibrary}>
-                  <Row className="g-3">
-                    <Col md={3}>
-                      <Form.Group controlId="libCode">
-                        <Form.Label className="fw-semibold">
-                          Library Code <span className="text-danger">*</span>
-                        </Form.Label>
-                        <Form.Control
-                          type="text"
-                          placeholder="e.g. MAIN-LIB"
-                          maxLength={50}
-                          required
-                          disabled={submittingLib}
-                          value={libraryForm.library_code}
-                          onChange={(e) =>
-                            setLibraryForm({
-                              ...libraryForm,
-                              library_code: e.target.value.toUpperCase(),
-                            })
-                          }
-                        />
-                      </Form.Group>
-                    </Col>
-
-                    <Col md={4}>
-                      <Form.Group controlId="libName">
-                        <Form.Label className="fw-semibold">
-                          Library Name <span className="text-danger">*</span>
-                        </Form.Label>
-                        <Form.Control
-                          type="text"
-                          placeholder="e.g. Central Academic Library"
-                          maxLength={150}
-                          required
-                          disabled={submittingLib}
-                          value={libraryForm.library_name}
-                          onChange={(e) =>
-                            setLibraryForm({
-                              ...libraryForm,
-                              library_name: e.target.value,
-                            })
-                          }
-                        />
-                      </Form.Group>
-                    </Col>
-
-                    <Col md={3}>
-                      <Form.Group controlId="libLocation">
-                        <Form.Label className="fw-semibold">
-                          Building / Floor Location
-                        </Form.Label>
-                        <Form.Control
-                          type="text"
-                          placeholder="e.g. Main Block - 1st Floor"
-                          maxLength={150}
-                          disabled={submittingLib}
-                          value={libraryForm.location_details}
-                          onChange={(e) =>
-                            setLibraryForm({
-                              ...libraryForm,
-                              location_details: e.target.value,
-                            })
-                          }
-                        />
-                      </Form.Group>
-                    </Col>
-
-                    <Col md={2}>
-                      <Form.Group controlId="libSeats">
-                        <Form.Label className="fw-semibold">Seating Capacity</Form.Label>
-                        <InputGroup>
-                          <Form.Control
-                            type="number"
-                            min={0}
-                            step={1}
-                            placeholder="e.g. 60"
-                            disabled={submittingLib}
-                            value={libraryForm.seating_capacity}
-                            onChange={(e) =>
-                              setLibraryForm({
-                                ...libraryForm,
-                                seating_capacity: e.target.value,
-                              })
-                            }
-                          />
-                          <InputGroup.Text>Seats</InputGroup.Text>
-                        </InputGroup>
-                      </Form.Group>
-                    </Col>
-
-                    <Col md={3}>
-                      <Form.Group controlId="libRoleType">
-                        <Form.Label className="fw-semibold">Librarian Role Type</Form.Label>
-                        <LibrarySelect
-                          id="lib-role-type-select"
-                          disabled={submittingLib}
-                          options={LIBRARIAN_ROLE_TYPE_OPTIONS}
-                          selected={selectedRoleTypeOption}
-                          placeholder="Select Role Type (Optional)"
-                          onChange={(selected) => {
-                            const nextRole = selected[0]?.id || '';
-                            setLibraryForm((prev) => ({
-                              ...prev,
-                              member_role_type: nextRole,
-                              selected_librarians:
-                                nextRole === prev.member_role_type
-                                  ? prev.selected_librarians
-                                  : [],
-                            }));
-                            if (nextRole) {
-                              loadLibrarians(nextRole);
-                            } else {
-                              setLibrarianOptions([]);
-                            }
-                          }}
-                        />
-                      </Form.Group>
-                    </Col>
-
-                    {Boolean(libraryForm.member_role_type) && (
-                      <Col md={5}>
-                        <Form.Group controlId="libLibrarians">
-                          <Form.Label className="fw-semibold">Librarian In-Charge</Form.Label>
-                          <LibrarySelect
-                            id="lib-librarians-select"
-                            multiple
-                            disabled={submittingLib}
-                            isLoading={librarianLoading}
-                            options={librarianOptions}
-                            selected={libraryForm.selected_librarians}
-                            placeholder={`Select ${
-                              libraryForm.member_role_type === 'TEACHER'
-                                ? 'teacher(s)'
-                                : 'staff'
-                            }...`}
-                            onChange={(selected) =>
-                              setLibraryForm((prev) => ({
-                                ...prev,
-                                selected_librarians: selected,
-                              }))
-                            }
-                          />
-                        </Form.Group>
-                      </Col>
-                    )}
-
-                    <Col md={4} className="d-flex align-items-end pb-1">
-                      <Form.Check
-                        type="switch"
-                        id="libDefaultSwitch"
-                        label="Set as Default Campus Library"
-                        disabled={submittingLib}
-                        checked={Boolean(libraryForm.is_default_library)}
-                        onChange={(e) =>
-                          setLibraryForm({
-                            ...libraryForm,
-                            is_default_library: e.target.checked,
-                          })
-                        }
-                      />
-                    </Col>
-
-                    <Col xs={12} className="d-flex justify-content-end gap-2">
-                      {editingLibraryId && (
-                        <Button
-                          variant="outline-secondary"
-                          type="button"
-                          onClick={resetLibraryForm}
-                          disabled={submittingLib}
-                        >
-                          Cancel
-                        </Button>
-                      )}
-                      <Button
-                        variant="primary"
-                        type="submit"
-                        disabled={submittingLib || (isAllBranchesView && !editingLibraryId)}
-                      >
-                        {submittingLib && (
-                          <Spinner animation="border" size="sm" className="me-2" />
-                        )}
-                        {editingLibraryId ? 'Update Campus Library' : 'Add Campus Library'}
-                      </Button>
-                    </Col>
-                  </Row>
-                </Form>
-              </Card.Body>
-            </Card>
-          )}
-
-          {/* Libraries Table Under Form */}
           <Card className="shadow-sm">
             <Card.Header className="bg-white">
               <Row className="align-items-center justify-content-between g-2">
@@ -1037,18 +856,40 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                     Campus Libraries
                   </Card.Title>
                 </Col>
-                <Col sm={5} md={4}>
-                  <InputGroup>
-                    <InputGroup.Text>
-                      <i className="ti ti-search"></i>
-                    </InputGroup.Text>
-                    <Form.Control
-                      type="text"
-                      placeholder="Search libraries..."
-                      value={libSearchInput}
-                      onChange={(e) => setLibSearchInput(e.target.value)}
-                    />
-                  </InputGroup>
+                <Col xs={12} md="auto">
+                  <Stack
+                    direction="horizontal"
+                    gap={2}
+                    className="flex justify-content-md-end"
+                  >
+                    <InputGroup style={{ maxWidth: 280 }}>
+                      <InputGroup.Text>
+                        <i className="ti ti-search"></i>
+                      </InputGroup.Text>
+                      <Form.Control
+                        type="text"
+                        placeholder="Search libraries..."
+                        value={libSearchInput}
+                        onChange={(e) => setLibSearchInput(e.target.value)}
+                      />
+                    </InputGroup>
+                    {canAdd && (
+                      <Button
+                        variant="primary"
+                        style={{ textWrap: 'nowrap' }}
+                        onClick={openCreateLibraryModal}
+                        disabled={isAllBranchesView}
+                        title={
+                          isAllBranchesView
+                            ? 'Select a specific campus branch to add a library'
+                            : undefined
+                        }
+                      >
+                        <i className="ti ti-plus me-1"></i>
+                        Add
+                      </Button>
+                    )}
+                  </Stack>
                 </Col>
               </Row>
             </Card.Header>
@@ -1087,10 +928,9 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                     libraries.map((lib, idx) => {
                       const rowNum =
                         (libPagination.page - 1) * libPagination.limit + idx + 1;
-                      const isEditingRow = Number(editingLibraryId) === Number(lib.id);
                       const isDefault = Number(lib.is_default_library) === 1;
                       return (
-                        <tr key={lib.id} className={isEditingRow ? 'table-primary' : ''}>
+                        <tr key={lib.id}>
                           <td>{rowNum}</td>
                           <td>
                             <div className="fw-bold">{lib.library_code}</div>
@@ -1135,7 +975,7 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                             >
                               {canEdit && (
                                 <Button
-                                  variant={isEditingRow ? 'primary' : 'outline-secondary'}
+                                  variant="outline-secondary"
                                   title="Edit Campus Library"
                                   disabled={submittingLib || deleting}
                                   onClick={() => handleEditLibraryClick(lib)}
@@ -1192,187 +1032,6 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
 
         {/* TAB 2: RACKS & SHELVES */}
         <Tab eventKey="racks" title="Racks & Shelves">
-          {showRackForm && (
-            <Card className="shadow-sm mb-4">
-              <Card.Header className="bg-white d-flex align-items-center justify-content-between">
-                <Card.Title as="h5" className="mb-0 fw-bold">
-                  {editingRackId ? 'Edit Rack & Shelf' : 'Add Rack & Shelf'}
-                </Card.Title>
-                {editingRackId && (
-                  <Badge bg="info" text="dark">
-                    Editing
-                  </Badge>
-                )}
-              </Card.Header>
-              <Card.Body>
-                {isAllBranchesView && !editingRackId && (
-                  <Alert variant="warning" className="py-2 mb-3 d-flex align-items-start gap-2">
-                    <i className="ti ti-alert-triangle"></i>
-                    <div>
-                      You are viewing <strong>All Branches</strong>. Select a specific campus branch
-                      from the header if you want to create a rack &amp; shelf under a particular
-                      branch.
-                    </div>
-                  </Alert>
-                )}
-                <Form onSubmit={handleSubmitRack}>
-                  <Row className="g-3">
-                    <Col md={4}>
-                      <Form.Group controlId="rackLibrary">
-                        <Form.Label className="fw-semibold">
-                          Campus Library <span className="text-danger">*</span>
-                        </Form.Label>
-                        <LibrarySelect
-                          id="rack-library-select"
-                          disabled={submittingRack}
-                          isLoading={libraryPickerLoading}
-                          options={libraryPickerOptions}
-                          selected={rackForm.selected_library ? [rackForm.selected_library] : []}
-                          placeholder="Select campus library..."
-                          onChange={(selected) =>
-                            setRackForm((prev) => ({
-                              ...prev,
-                              selected_library: selected[0] || null,
-                            }))
-                          }
-                        />
-                      </Form.Group>
-                    </Col>
-
-                    <Col md={2}>
-                      <Form.Group controlId="rackCode">
-                        <Form.Label className="fw-semibold">
-                          Rack Code <span className="text-danger">*</span>
-                        </Form.Label>
-                        <Form.Control
-                          type="text"
-                          placeholder="e.g. RACK-A1"
-                          maxLength={50}
-                          required
-                          disabled={submittingRack}
-                          value={rackForm.rack_code}
-                          onChange={(e) =>
-                            setRackForm({
-                              ...rackForm,
-                              rack_code: e.target.value.toUpperCase(),
-                            })
-                          }
-                        />
-                      </Form.Group>
-                    </Col>
-
-                    <Col md={2}>
-                      <Form.Group controlId="shelfCode">
-                        <Form.Label className="fw-semibold">
-                          Shelf Code <span className="text-danger">*</span>
-                        </Form.Label>
-                        <Form.Control
-                          type="text"
-                          placeholder="e.g. SHELF-01"
-                          maxLength={50}
-                          required
-                          disabled={submittingRack}
-                          value={rackForm.shelf_code}
-                          onChange={(e) =>
-                            setRackForm({
-                              ...rackForm,
-                              shelf_code: e.target.value.toUpperCase(),
-                            })
-                          }
-                        />
-                      </Form.Group>
-                    </Col>
-
-                    <Col md={4}>
-                      <Form.Group controlId="rackCapacity">
-                        <Form.Label className="fw-semibold">Shelf Capacity</Form.Label>
-                        <InputGroup>
-                          <Form.Control
-                            type="number"
-                            min={0}
-                            step={1}
-                            placeholder="e.g. 100"
-                            disabled={submittingRack}
-                            value={rackForm.capacity}
-                            onChange={(e) =>
-                              setRackForm({
-                                ...rackForm,
-                                capacity: e.target.value,
-                              })
-                            }
-                          />
-                          <InputGroup.Text>Books</InputGroup.Text>
-                        </InputGroup>
-                      </Form.Group>
-                    </Col>
-
-                    <Col md={2}>
-                      <Form.Group controlId="ddcStart">
-                        <Form.Label className="fw-semibold">DDC Start</Form.Label>
-                        <Form.Control
-                          type="text"
-                          placeholder="500"
-                          maxLength={30}
-                          disabled={submittingRack}
-                          value={rackForm.ddc_range_start}
-                          onChange={(e) =>
-                            setRackForm({
-                              ...rackForm,
-                              ddc_range_start: e.target.value,
-                            })
-                          }
-                        />
-                      </Form.Group>
-                    </Col>
-
-                    <Col md={2}>
-                      <Form.Group controlId="ddcEnd">
-                        <Form.Label className="fw-semibold">DDC End</Form.Label>
-                        <Form.Control
-                          type="text"
-                          placeholder="599"
-                          maxLength={30}
-                          disabled={submittingRack}
-                          value={rackForm.ddc_range_end}
-                          onChange={(e) =>
-                            setRackForm({
-                              ...rackForm,
-                              ddc_range_end: e.target.value,
-                            })
-                          }
-                        />
-                      </Form.Group>
-                    </Col>
-
-                    <Col md={8} className="d-flex justify-content-end align-items-end gap-2">
-                      {editingRackId && (
-                        <Button
-                          variant="outline-secondary"
-                          type="button"
-                          onClick={() => resetRackForm(defaultLibraryOption)}
-                          disabled={submittingRack}
-                        >
-                          Cancel
-                        </Button>
-                      )}
-                      <Button
-                        variant="primary"
-                        type="submit"
-                        disabled={submittingRack || (isAllBranchesView && !editingRackId)}
-                      >
-                        {submittingRack && (
-                          <Spinner animation="border" size="sm" className="me-2" />
-                        )}
-                        {editingRackId ? 'Update Rack & Shelf' : 'Add Rack & Shelf'}
-                      </Button>
-                    </Col>
-                  </Row>
-                </Form>
-              </Card.Body>
-            </Card>
-          )}
-
-          {/* Racks Table Under Form */}
           <Card className="shadow-sm">
             <Card.Header className="bg-white">
               <Row className="align-items-center justify-content-between g-2">
@@ -1381,22 +1040,22 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                     Racks &amp; Shelves
                   </Card.Title>
                 </Col>
-                <Col md={7} lg={6}>
-                  <Row className="g-2 justify-content-end">
-                    <Col sm={6}>
-                      <LibrarySelect
+                <Col xs={12} lg={8}>
+                  <Row className="g-2 align-items-center justify-content-lg-end">
+                    <Col sm={6} md={4}>
+                      <AppSelect
                         id="rack-filter-library"
                         isLoading={libraryPickerLoading}
                         options={libraryPickerOptions}
-                        selected={rackFilterLibrary ? [rackFilterLibrary] : []}
+                        value={rackFilterLibrary || null}
                         placeholder="Filter by library..."
-                        onChange={(selected) => {
-                          setRackFilterLibrary(selected[0] || null);
+                        onChange={(opt) => {
+                          setRackFilterLibrary(opt || null);
                           setRackPage(1);
                         }}
                       />
                     </Col>
-                    <Col sm={6}>
+                    <Col sm={6} md={4}>
                       <InputGroup>
                         <InputGroup.Text>
                           <i className="ti ti-search"></i>
@@ -1409,6 +1068,23 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                         />
                       </InputGroup>
                     </Col>
+                    {canAdd && (
+                      <Col xs="auto">
+                        <Button
+                          variant="primary"
+                          onClick={openCreateRackModal}
+                          disabled={isAllBranchesView}
+                          title={
+                            isAllBranchesView
+                              ? 'Select a specific campus branch to add a rack & shelf'
+                              : undefined
+                          }
+                        >
+                          <i className="ti ti-plus me-1"></i>
+                          Add
+                        </Button>
+                      </Col>
+                    )}
                   </Row>
                 </Col>
               </Row>
@@ -1446,14 +1122,13 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                     racks.map((rack, idx) => {
                       const rowNum =
                         (rackPagination.page - 1) * rackPagination.limit + idx + 1;
-                      const isEditingRow = Number(editingRackId) === Number(rack.id);
                       const capacityVal = rack.capacity_books ?? rack.capacity ?? 0;
                       const ddcRange =
                         rack.ddc_range_start || rack.ddc_range_end
                           ? `${rack.ddc_range_start || '?'} – ${rack.ddc_range_end || '?'}`
                           : '-';
                       return (
-                        <tr key={rack.id} className={isEditingRow ? 'table-primary' : ''}>
+                        <tr key={rack.id}>
                           <td>{rowNum}</td>
                           <td>
                             <div className="fw-semibold">{rack.library_name}</div>
@@ -1485,7 +1160,7 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                             >
                               {canEdit && (
                                 <Button
-                                  variant={isEditingRow ? 'primary' : 'outline-secondary'}
+                                  variant="outline-secondary"
                                   title="Edit Rack & Shelf"
                                   disabled={submittingRack || deleting}
                                   onClick={() => handleEditRackClick(rack)}
@@ -1540,6 +1215,376 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
           </Card>
         </Tab>
       </Tabs>
+
+      {/* Add / Edit Campus Library Modal */}
+      <Modal
+        show={showLibModal}
+        onHide={closeLibraryModal}
+        size="lg"
+        centered
+        backdrop="static"
+      >
+        <Form onSubmit={handleSubmitLibrary}>
+          <Modal.Header closeButton={!submittingLib}>
+            <Modal.Title as="h5">
+              {editingLibraryId ? 'Edit Campus Library' : 'Add Campus Library'}
+            </Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            {isAllBranchesView && !editingLibraryId && (
+              <Alert variant="warning" className="py-2 mb-3">
+                You are viewing <strong>All Branches</strong>. Select a specific campus branch
+                from the header if you want to create a library under a particular branch.
+              </Alert>
+            )}
+            <Row className="g-3">
+              <Col md={5}>
+                <Form.Group controlId="libCode">
+                  <Form.Label className="fw-semibold">
+                    Library Code <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="e.g. MAIN-LIB"
+                    maxLength={50}
+                    required
+                    disabled={submittingLib}
+                    value={libraryForm.library_code}
+                    onChange={(e) =>
+                      setLibraryForm({
+                        ...libraryForm,
+                        library_code: e.target.value.toUpperCase(),
+                      })
+                    }
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={7}>
+                <Form.Group controlId="libName">
+                  <Form.Label className="fw-semibold">
+                    Library Name <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="e.g. Central Academic Library"
+                    maxLength={150}
+                    required
+                    disabled={submittingLib}
+                    value={libraryForm.library_name}
+                    onChange={(e) =>
+                      setLibraryForm({
+                        ...libraryForm,
+                        library_name: e.target.value,
+                      })
+                    }
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={7}>
+                <Form.Group controlId="libLocation">
+                  <Form.Label className="fw-semibold">Building / Floor Location</Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="e.g. Main Block - 1st Floor"
+                    maxLength={150}
+                    disabled={submittingLib}
+                    value={libraryForm.location_details}
+                    onChange={(e) =>
+                      setLibraryForm({
+                        ...libraryForm,
+                        location_details: e.target.value,
+                      })
+                    }
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={5}>
+                <Form.Group controlId="libSeats">
+                  <Form.Label className="fw-semibold">Seating Capacity</Form.Label>
+                  <InputGroup>
+                    <Form.Control
+                      type="number"
+                      min={0}
+                      step={1}
+                      placeholder="e.g. 60"
+                      disabled={submittingLib}
+                      value={libraryForm.seating_capacity}
+                      onChange={(e) =>
+                        setLibraryForm({
+                          ...libraryForm,
+                          seating_capacity: e.target.value,
+                        })
+                      }
+                    />
+                    <InputGroup.Text>Seats</InputGroup.Text>
+                  </InputGroup>
+                </Form.Group>
+              </Col>
+
+              <Col md={5}>
+                <Form.Group controlId="libRoleType">
+                  <Form.Label className="fw-semibold">Librarian Role Type</Form.Label>
+                  <AppSelect
+                    id="lib-role-type-select"
+                    isDisabled={submittingLib}
+                    options={LIBRARIAN_ROLE_TYPE_OPTIONS}
+                    value={selectedRoleTypeOption}
+                    placeholder="Select Role Type (Optional)"
+                    onChange={(opt) => {
+                      const nextRole = opt?.id || '';
+                      setLibraryForm((prev) => ({
+                        ...prev,
+                        member_role_type: nextRole,
+                        selected_librarians:
+                          nextRole === prev.member_role_type ? prev.selected_librarians : [],
+                      }));
+                      if (nextRole) {
+                        loadLibrarians(nextRole);
+                      } else {
+                        setLibrarianOptions([]);
+                      }
+                    }}
+                  />
+                </Form.Group>
+              </Col>
+
+              {Boolean(libraryForm.member_role_type) && (
+                <Col md={7}>
+                  <Form.Group controlId="libLibrarians">
+                    <Form.Label className="fw-semibold">Librarian In-Charge</Form.Label>
+                    <AppSelect
+                      id="lib-librarians-select"
+                      isMulti
+                      isDisabled={submittingLib}
+                      isLoading={librarianLoading}
+                      options={librarianOptions}
+                      value={libraryForm.selected_librarians}
+                      placeholder={`Select ${
+                        libraryForm.member_role_type === 'TEACHER' ? 'teacher(s)' : 'staff'
+                      }...`}
+                      onChange={(selected) =>
+                        setLibraryForm((prev) => ({
+                          ...prev,
+                          selected_librarians: Array.isArray(selected) ? selected : [],
+                        }))
+                      }
+                    />
+                  </Form.Group>
+                </Col>
+              )}
+
+              <Col xs={12}>
+                <Form.Check
+                  type="switch"
+                  id="libDefaultSwitch"
+                  label="Set as Default Campus Library"
+                  disabled={submittingLib}
+                  checked={Boolean(libraryForm.is_default_library)}
+                  onChange={(e) =>
+                    setLibraryForm({
+                      ...libraryForm,
+                      is_default_library: e.target.checked,
+                    })
+                  }
+                />
+              </Col>
+            </Row>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              variant="outline-secondary"
+              type="button"
+              onClick={closeLibraryModal}
+              disabled={submittingLib}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={submittingLib || (isAllBranchesView && !editingLibraryId)}
+            >
+              {submittingLib && <Spinner animation="border" size="sm" className="me-2" />}
+              {editingLibraryId ? 'Update' : 'Create'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
+
+      {/* Add / Edit Rack & Shelf Modal */}
+      <Modal
+        show={showRackModal}
+        onHide={closeRackModal}
+        size="lg"
+        centered
+        backdrop="static"
+      >
+        <Form onSubmit={handleSubmitRack}>
+          <Modal.Header closeButton={!submittingRack}>
+            <Modal.Title as="h5">
+              {editingRackId ? 'Edit Rack & Shelf' : 'Add Rack & Shelf'}
+            </Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            {isAllBranchesView && !editingRackId && (
+              <Alert variant="warning" className="py-2 mb-3">
+                You are viewing <strong>All Branches</strong>. Select a specific campus branch
+                from the header if you want to create a rack &amp; shelf under a particular
+                branch.
+              </Alert>
+            )}
+            <Row className="g-3">
+              <Col xs={12}>
+                <Form.Group controlId="rackLibrary">
+                  <Form.Label className="fw-semibold">
+                    Campus Library <span className="text-danger">*</span>
+                  </Form.Label>
+                  <AppSelect
+                    id="rack-library-select"
+                    isDisabled={submittingRack}
+                    isLoading={libraryPickerLoading}
+                    options={libraryPickerOptions}
+                    value={rackForm.selected_library || null}
+                    placeholder="Select campus library..."
+                    onChange={(opt) =>
+                      setRackForm((prev) => ({
+                        ...prev,
+                        selected_library: opt || null,
+                      }))
+                    }
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={4}>
+                <Form.Group controlId="rackCode">
+                  <Form.Label className="fw-semibold">
+                    Rack Code <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="e.g. RACK-A1"
+                    maxLength={50}
+                    required
+                    disabled={submittingRack}
+                    value={rackForm.rack_code}
+                    onChange={(e) =>
+                      setRackForm({
+                        ...rackForm,
+                        rack_code: e.target.value.toUpperCase(),
+                      })
+                    }
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={4}>
+                <Form.Group controlId="shelfCode">
+                  <Form.Label className="fw-semibold">
+                    Shelf Code <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="e.g. SHELF-01"
+                    maxLength={50}
+                    required
+                    disabled={submittingRack}
+                    value={rackForm.shelf_code}
+                    onChange={(e) =>
+                      setRackForm({
+                        ...rackForm,
+                        shelf_code: e.target.value.toUpperCase(),
+                      })
+                    }
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={4}>
+                <Form.Group controlId="rackCapacity">
+                  <Form.Label className="fw-semibold">Shelf Capacity</Form.Label>
+                  <InputGroup>
+                    <Form.Control
+                      type="number"
+                      min={0}
+                      step={1}
+                      placeholder="e.g. 100"
+                      disabled={submittingRack}
+                      value={rackForm.capacity}
+                      onChange={(e) =>
+                        setRackForm({
+                          ...rackForm,
+                          capacity: e.target.value,
+                        })
+                      }
+                    />
+                    <InputGroup.Text>Books</InputGroup.Text>
+                  </InputGroup>
+                </Form.Group>
+              </Col>
+
+              <Col md={6}>
+                <Form.Group controlId="ddcStart">
+                  <Form.Label className="fw-semibold">DDC Start</Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="500"
+                    maxLength={30}
+                    disabled={submittingRack}
+                    value={rackForm.ddc_range_start}
+                    onChange={(e) =>
+                      setRackForm({
+                        ...rackForm,
+                        ddc_range_start: e.target.value,
+                      })
+                    }
+                  />
+                </Form.Group>
+              </Col>
+
+              <Col md={6}>
+                <Form.Group controlId="ddcEnd">
+                  <Form.Label className="fw-semibold">DDC End</Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="599"
+                    maxLength={30}
+                    disabled={submittingRack}
+                    value={rackForm.ddc_range_end}
+                    onChange={(e) =>
+                      setRackForm({
+                        ...rackForm,
+                        ddc_range_end: e.target.value,
+                      })
+                    }
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              variant="outline-secondary"
+              type="button"
+              onClick={closeRackModal}
+              disabled={submittingRack}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={submittingRack || (isAllBranchesView && !editingRackId)}
+            >
+              {submittingRack && <Spinner animation="border" size="sm" className="me-2" />}
+              {editingRackId ? 'Update' : 'Create'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
 
       {/* Delete Confirmation Modal */}
       <Modal

@@ -336,7 +336,7 @@ const ViewSubjectAssignments = () => {
             to={`${basePath}/academics/assignments/addForm/${encodedSubjectId}/${encodedClassId}/${encodedSectionId}`}
             className="btn btn-primary btn-sm d-flex align-items-center"
           >
-            <i className="ti ti-plus me-1"></i> Add New Assignment
+            <i className="ti ti-plus me-1"></i>Add
           </Link>
         </div>
       </div>

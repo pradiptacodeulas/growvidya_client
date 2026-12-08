@@ -1536,42 +1536,64 @@ const StudentPromotion = () => {
                       <Form.Label className="small fw-semibold text-muted mb-1">
                         Universal Promotion Action
                       </Form.Label>
-                      <Form.Select
-                        size="sm"
-                        value={universalAction}
-                        onChange={(e) => handleUniversalActionChange(Number(e.target.value))}
-                        disabled={promoting}
-                      >
-                        <option value={1}>Promote to Next Class</option>
-                        <option value={2}>Repeat Same Class</option>
-                        <option value={3}>Put On Hold (Assign Roll &amp; Section Later)</option>
-                        {String(fromAcademicYear) === String(toAcademicYear) && (
-                          <option value={5}>
-                            Assign Section &amp; Roll (Held Students)
-                          </option>
-                        )}
-                        <option value={4}>Pass Out / Alumni</option>
-                      </Form.Select>
+                      {(() => {
+                        const actionOptions = [
+                          { value: 1, label: 'Promote to Next Class' },
+                          { value: 2, label: 'Repeat Same Class' },
+                          { value: 3, label: 'Put On Hold (Assign Roll & Section Later)' },
+                          ...(String(fromAcademicYear) === String(toAcademicYear)
+                            ? [{ value: 5, label: 'Assign Section & Roll (Held Students)' }]
+                            : []),
+                          { value: 4, label: 'Pass Out / Alumni' },
+                        ];
+                        return (
+                          <AppSelect
+                            inputId="promotion-universal-action"
+                            size="sm"
+                            options={actionOptions}
+                            value={
+                              actionOptions.find((opt) => opt.value === Number(universalAction)) ||
+                              null
+                            }
+                            onChange={(opt) =>
+                              opt && handleUniversalActionChange(Number(opt.value))
+                            }
+                            isDisabled={promoting}
+                            isSearchable={false}
+                            isClearable={false}
+                          />
+                        );
+                      })()}
                     </div>
 
                     <div style={{ minWidth: '250px' }}>
                       <Form.Label className="small fw-semibold text-muted mb-1">
                         Roll No. &amp; Section Assignment Mode
                       </Form.Label>
-                      <Form.Select
-                        size="sm"
-                        value={rollAssignMode}
-                        onChange={(e) => handleRollAssignModeChange(e.target.value)}
-                        disabled={promoting || [3, 4].includes(universalAction)}
-                      >
-                        <option value="sequential">
-                          Auto-Assign Sequential (Section &amp; Roll Order)
-                        </option>
-                        <option value="merit">
-                          Auto-Assign by Merit (Top Marks Rank)
-                        </option>
-                        <option value="manual">Manual Roll Entry</option>
-                      </Form.Select>
+                      {(() => {
+                        const rollModeOptions = [
+                          {
+                            value: 'sequential',
+                            label: 'Auto-Assign Sequential (Section & Roll Order)',
+                          },
+                          { value: 'merit', label: 'Auto-Assign by Merit (Top Marks Rank)' },
+                          { value: 'manual', label: 'Manual Roll Entry' },
+                        ];
+                        return (
+                          <AppSelect
+                            inputId="promotion-roll-assign-mode"
+                            size="sm"
+                            options={rollModeOptions}
+                            value={
+                              rollModeOptions.find((opt) => opt.value === rollAssignMode) || null
+                            }
+                            onChange={(opt) => opt && handleRollAssignModeChange(opt.value)}
+                            isDisabled={promoting || [3, 4].includes(universalAction)}
+                            isSearchable={false}
+                            isClearable={false}
+                          />
+                        );
+                      })()}
                     </div>
 
                     <Button

@@ -1229,7 +1229,7 @@ const StudentActivitiesManage = () => {
             </Button>
             <Button type="submit" variant="primary" disabled={savingEdit}>
               {savingEdit && <Spinner animation="border" size="sm" className="me-2" />}
-              {savingEdit ? 'Saving...' : 'Save Changes'}
+              {savingEdit ? 'Saving...' : 'Update'}
             </Button>
           </Modal.Footer>
         </Form>

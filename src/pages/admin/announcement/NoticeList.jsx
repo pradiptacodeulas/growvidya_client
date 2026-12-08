@@ -58,6 +58,17 @@ const RECIPIENT_ROLE_OPTIONS = [
   { value: 'Staff', label: 'Staff' },
 ];
 
+const TARGET_SCOPE_OPTIONS = [
+  { value: 'all', label: 'Branch-Wide / Roles' },
+  { value: 'class_section', label: 'Class & Section' },
+  { value: 'specific_users', label: 'Specific People' },
+];
+
+const NOTICE_STATUS_OPTIONS = [
+  { value: '1', label: 'Active' },
+  { value: '2', label: 'Inactive' },
+];
+
 const stripHtml = (html) => {
   if (!html) return '';
   try {
@@ -554,9 +565,9 @@ const NoticeList = () => {
           const isInactive = Number(value) === 2 || Number(value) === 0;
           return isInactive ? (
             <Badge
-              bg="warning-subtle"
-              text="warning-emphasis"
-              className="border border-warning-subtle d-inline-flex align-items-center gap-1"
+              bg="danger-subtle"
+              text="danger-emphasis"
+              className="border border-danger-subtle d-inline-flex align-items-center gap-1"
             >
               <i className="ti ti-circle-filled" style={{ fontSize: '0.5rem' }}></i>
               <span>Inactive</span>
@@ -616,6 +627,16 @@ const NoticeList = () => {
     [recipientFilter]
   );
 
+  const selectedTargetScopeOption = useMemo(
+    () => TARGET_SCOPE_OPTIONS.find((opt) => opt.value === targetTypeFilter) || null,
+    [targetTypeFilter]
+  );
+
+  const selectedStatusOption = useMemo(
+    () => NOTICE_STATUS_OPTIONS.find((opt) => opt.value === String(statusFilter)) || null,
+    [statusFilter]
+  );
+
   const filterToolbarControls = (
     <div className="d-flex align-items-center flex-wrap gap-2">
       {/* Bulk Delete Action when rows selected */}
@@ -633,22 +654,22 @@ const NoticeList = () => {
       )}
 
       {/* Audience Scope Filter */}
-      <Form.Select
-        size="sm"
-        className="w-auto"
-        style={{ minWidth: '150px' }}
-        value={targetTypeFilter}
-        onChange={(e) => {
-          setTargetTypeFilter(e.target.value);
-          setPage(1);
-        }}
-        aria-label="Filter by target scope"
-      >
-        <option value="all_scopes">All Scopes</option>
-        <option value="all">Branch-Wide / Roles</option>
-        <option value="class_section">Class &amp; Section</option>
-        <option value="specific_users">Specific People</option>
-      </Form.Select>
+      <div style={{ minWidth: '175px' }}>
+        <AppSelect
+          id="notice-scope-filter"
+          size="sm"
+          isClearable
+          isSearchable={false}
+          options={TARGET_SCOPE_OPTIONS}
+          value={selectedTargetScopeOption}
+          placeholder="All Scopes"
+          aria-label="Filter by target scope"
+          onChange={(opt) => {
+            setTargetTypeFilter(opt ? opt.value : 'all_scopes');
+            setPage(1);
+          }}
+        />
+      </div>
 
       {/* Target Role Filter */}
       <div style={{ minWidth: '140px' }}>
@@ -669,21 +690,22 @@ const NoticeList = () => {
 
       {/* Status Filter (Admin only) */}
       {!isTeacher && (
-        <Form.Select
-          size="sm"
-          className="w-auto"
-          style={{ minWidth: '115px' }}
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setPage(1);
-          }}
-          aria-label="Filter by status"
-        >
-          <option value="all">All Status</option>
-          <option value="1">Active</option>
-          <option value="2">Inactive</option>
-        </Form.Select>
+        <div style={{ minWidth: '130px' }}>
+          <AppSelect
+            id="notice-status-filter"
+            size="sm"
+            isClearable
+            isSearchable={false}
+            options={NOTICE_STATUS_OPTIONS}
+            value={selectedStatusOption}
+            placeholder="All Status"
+            aria-label="Filter by status"
+            onChange={(opt) => {
+              setStatusFilter(opt ? opt.value : 'all');
+              setPage(1);
+            }}
+          />
+        </div>
       )}
 
       {/* Date Range Picker Dropdown */}
@@ -837,7 +859,7 @@ const NoticeList = () => {
               variant="primary"
               className="d-inline-flex align-items-center"
             >
-              <i className="ti ti-square-rounded-plus me-1"></i>Add Notice
+              <i className="ti ti-plus me-1"></i>Add
             </Button>
           )}
         </Col>

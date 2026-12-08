@@ -2280,6 +2280,40 @@ const AddStudent = () => {
     [documentTypes]
   );
 
+  const statusOptions = useMemo(
+    () => [
+      { value: '1', label: 'Active' },
+      { value: '2', label: 'Inactive' },
+    ],
+    []
+  );
+
+  const yesNoOptions = useMemo(
+    () => [
+      { value: '0', label: 'No' },
+      { value: '1', label: 'Yes' },
+    ],
+    []
+  );
+
+  const genderOptions = useMemo(
+    () =>
+      genders.map((g) => ({
+        value: String(g.id),
+        label: g.gender || g.name,
+      })),
+    [genders]
+  );
+
+  const bloodGroupOptions = useMemo(
+    () =>
+      bloodGroups.map((bg) => ({
+        value: String(bg.id),
+        label: bg.blood_group || bg.name,
+      })),
+    [bloodGroups]
+  );
+
   return (
     <div className="content">
       {/* Page Header */}
@@ -2576,15 +2610,16 @@ const AddStudent = () => {
                     <Col xl={3} md={6}>
                       <Form.Group>
                         <Form.Label className="fw-semibold">Status</Form.Label>
-                        <Form.Select
-                          value={personalInfo.status}
-                          onChange={(e) =>
-                            setPersonalInfo((prev) => ({ ...prev, status: e.target.value }))
+                        <AppSelect
+                          id="student-status-select"
+                          options={statusOptions}
+                          value={findSelectedOption(statusOptions, personalInfo.status)}
+                          isSearchable={false}
+                          isClearable={false}
+                          onChange={(opt) =>
+                            setPersonalInfo((prev) => ({ ...prev, status: opt?.value || '1' }))
                           }
-                        >
-                          <option value="1">Active</option>
-                          <option value="2">Inactive</option>
-                        </Form.Select>
+                        />
                       </Form.Group>
                     </Col>
 
@@ -2705,21 +2740,20 @@ const AddStudent = () => {
                         <Form.Label className="fw-semibold">
                           Gender <span className="text-danger">*</span>
                         </Form.Label>
-                        <Form.Select
+                        <AppSelect
+                          id="student-gender-select"
+                          options={genderOptions}
+                          value={findSelectedOption(genderOptions, personalInfo.gender)}
+                          placeholder="Select Gender"
+                          isSearchable={false}
+                          isLoading={loading}
                           isInvalid={Boolean(errors.gender)}
-                          value={personalInfo.gender}
-                          onChange={(e) => {
-                            setPersonalInfo((prev) => ({ ...prev, gender: e.target.value }));
+                          className={errors.gender ? 'is-invalid' : ''}
+                          onChange={(opt) => {
+                            setPersonalInfo((prev) => ({ ...prev, gender: opt?.value || '' }));
                             clearError('gender');
                           }}
-                        >
-                          <option value="">Select Gender</option>
-                          {genders.map((g) => (
-                            <option key={g.id} value={g.id}>
-                              {g.gender || g.name}
-                            </option>
-                          ))}
-                        </Form.Select>
+                        />
                       </Form.Group>
                     </Col>
 
@@ -2728,21 +2762,19 @@ const AddStudent = () => {
                         <Form.Label className="fw-semibold">
                           Blood Group <span className="text-danger">*</span>
                         </Form.Label>
-                        <Form.Select
+                        <AppSelect
+                          id="student-blood-group-select"
+                          options={bloodGroupOptions}
+                          value={findSelectedOption(bloodGroupOptions, personalInfo.blood_group)}
+                          placeholder="Select Blood Group"
+                          isLoading={loading}
                           isInvalid={Boolean(errors.blood_group)}
-                          value={personalInfo.blood_group}
-                          onChange={(e) => {
-                            setPersonalInfo((prev) => ({ ...prev, blood_group: e.target.value }));
+                          className={errors.blood_group ? 'is-invalid' : ''}
+                          onChange={(opt) => {
+                            setPersonalInfo((prev) => ({ ...prev, blood_group: opt?.value || '' }));
                             clearError('blood_group');
                           }}
-                        >
-                          <option value="">Select Blood Group</option>
-                          {bloodGroups.map((bg) => (
-                            <option key={bg.id} value={bg.id}>
-                              {bg.blood_group || bg.name}
-                            </option>
-                          ))}
-                        </Form.Select>
+                        />
                       </Form.Group>
                     </Col>
 
@@ -4227,13 +4259,14 @@ const AddStudent = () => {
                         <Form.Label className="fw-bold">
                           Transport Required? <span className="text-danger">*</span>
                         </Form.Label>
-                        <Form.Select
-                          value={transportRequired}
-                          onChange={(e) => setTransportRequired(e.target.value)}
-                        >
-                          <option value="0">No</option>
-                          <option value="1">Yes</option>
-                        </Form.Select>
+                        <AppSelect
+                          id="transport-required-select"
+                          options={yesNoOptions}
+                          value={findSelectedOption(yesNoOptions, transportRequired)}
+                          isSearchable={false}
+                          isClearable={false}
+                          onChange={(opt) => setTransportRequired(opt?.value || '0')}
+                        />
                       </Form.Group>
                     </Col>
                   </Row>
@@ -4322,13 +4355,14 @@ const AddStudent = () => {
                         <Form.Label className="fw-bold">
                           Hostel Required? <span className="text-danger">*</span>
                         </Form.Label>
-                        <Form.Select
-                          value={hostelRequired}
-                          onChange={(e) => setHostelRequired(e.target.value)}
-                        >
-                          <option value="0">No</option>
-                          <option value="1">Yes</option>
-                        </Form.Select>
+                        <AppSelect
+                          id="hostel-required-select"
+                          options={yesNoOptions}
+                          value={findSelectedOption(yesNoOptions, hostelRequired)}
+                          isSearchable={false}
+                          isClearable={false}
+                          onChange={(opt) => setHostelRequired(opt?.value || '0')}
+                        />
                       </Form.Group>
                     </Col>
                   </Row>

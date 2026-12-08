@@ -14,7 +14,7 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import LibrarySelect from '../../../components/library/LibrarySelect';
+import AppSelect from '../../../components/common/AppSelect';
 import { RETURN_CONDITION_OPTIONS, findOptionById } from '../../../constants/libraryEnums';
 import {
   fetchLibraryCirculationByIdApi,
@@ -405,17 +405,17 @@ const CirculationDetails = () => {
                     <Form.Label className="fw-semibold">
                       Return Condition <span className="text-danger">*</span>
                     </Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="circulation-return-condition"
-                      clearButton={false}
-                      disabled={submitting}
+                      isClearable={false}
+                      isDisabled={submitting}
                       options={RETURN_CONDITION_OPTIONS}
-                      selected={selectedReturnCondition}
+                      value={selectedReturnCondition}
                       placeholder="Select return condition..."
-                      onChange={(sel) =>
+                      onChange={(opt) =>
                         setReturnForm((prev) => ({
                           ...prev,
-                          return_condition: sel[0]?.id || '',
+                          return_condition: opt?.id || '',
                         }))
                       }
                     />

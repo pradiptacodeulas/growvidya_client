@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { toast } from 'react-toastify';
 import { Alert, Button, Col, Form, Modal, Row, Spinner } from 'react-bootstrap';
-import LibrarySelect from '../../../components/library/LibrarySelect';
+import AppSelect from '../../../components/common/AppSelect';
 import { fetchLibraryLookupApi, createLibraryBookApi } from '../../../api/adminLibrary.api';
 import { fetchClassesApi, fetchSubjectsApi } from '../../../api/adminAcademic.api';
 
@@ -283,17 +283,17 @@ const AddCatalogBookModal = ({
                 <Form.Label>
                   Category <span className="text-danger">*</span>
                 </Form.Label>
-                <LibrarySelect
+                <AppSelect
                   id="acq-modal-book-category"
                   isLoading={lookupsLoading}
                   options={categoryOptions}
-                  selected={bookForm.selected_category ? [bookForm.selected_category] : []}
+                  value={bookForm.selected_category || null}
                   placeholder="Select category..."
-                  disabled={savingBook}
-                  onChange={(selected) =>
+                  isDisabled={savingBook}
+                  onChange={(opt) =>
                     setBookForm((prev) => ({
                       ...prev,
-                      selected_category: selected[0] || null,
+                      selected_category: opt || null,
                     }))
                   }
                 />
@@ -317,16 +317,19 @@ const AddCatalogBookModal = ({
             <Col md={6}>
               <Form.Group controlId="acqModalBookAuthors">
                 <Form.Label>Authors (Optional)</Form.Label>
-                <LibrarySelect
+                <AppSelect
                   id="acq-modal-book-authors"
-                  multiple
+                  isMulti
                   isLoading={lookupsLoading}
                   options={authorOptions}
-                  selected={bookForm.selected_authors}
+                  value={bookForm.selected_authors}
                   placeholder="Select author(s)..."
-                  disabled={savingBook}
+                  isDisabled={savingBook}
                   onChange={(selected) =>
-                    setBookForm((prev) => ({ ...prev, selected_authors: selected }))
+                    setBookForm((prev) => ({
+                      ...prev,
+                      selected_authors: Array.isArray(selected) ? selected : [],
+                    }))
                   }
                 />
               </Form.Group>
@@ -335,17 +338,17 @@ const AddCatalogBookModal = ({
             <Col md={4}>
               <Form.Group controlId="acqModalBookPublisher">
                 <Form.Label>Publisher (Optional)</Form.Label>
-                <LibrarySelect
+                <AppSelect
                   id="acq-modal-book-publisher"
                   isLoading={lookupsLoading}
                   options={publisherOptions}
-                  selected={bookForm.selected_publisher ? [bookForm.selected_publisher] : []}
+                  value={bookForm.selected_publisher || null}
                   placeholder="Select publisher..."
-                  disabled={savingBook}
-                  onChange={(selected) =>
+                  isDisabled={savingBook}
+                  onChange={(opt) =>
                     setBookForm((prev) => ({
                       ...prev,
-                      selected_publisher: selected[0] || null,
+                      selected_publisher: opt || null,
                     }))
                   }
                 />
@@ -355,17 +358,17 @@ const AddCatalogBookModal = ({
             <Col md={4}>
               <Form.Group controlId="acqModalBookClass">
                 <Form.Label>Class (Optional)</Form.Label>
-                <LibrarySelect
+                <AppSelect
                   id="acq-modal-book-class"
                   isLoading={lookupsLoading}
                   options={classOptions}
-                  selected={bookForm.selected_class ? [bookForm.selected_class] : []}
+                  value={bookForm.selected_class || null}
                   placeholder="All Classes"
-                  disabled={savingBook}
-                  onChange={(selected) =>
+                  isDisabled={savingBook}
+                  onChange={(opt) =>
                     setBookForm((prev) => ({
                       ...prev,
-                      selected_class: selected[0] || null,
+                      selected_class: opt || null,
                       selected_subject: null,
                     }))
                   }
@@ -376,11 +379,11 @@ const AddCatalogBookModal = ({
             <Col md={4}>
               <Form.Group controlId="acqModalBookSubject">
                 <Form.Label>Subject (Optional)</Form.Label>
-                <LibrarySelect
+                <AppSelect
                   id="acq-modal-book-subject"
                   isLoading={lookupsLoading}
                   options={filteredSubjectOptions}
-                  selected={bookForm.selected_subject ? [bookForm.selected_subject] : []}
+                  value={bookForm.selected_subject || null}
                   placeholder={
                     bookForm.selected_class
                       ? 'Select subject...'
@@ -388,11 +391,11 @@ const AddCatalogBookModal = ({
                         ? 'Clear subject or select a class first'
                         : 'Select class first'
                   }
-                  disabled={savingBook || (!bookForm.selected_class && !bookForm.selected_subject)}
-                  onChange={(selected) =>
+                  isDisabled={savingBook || (!bookForm.selected_class && !bookForm.selected_subject)}
+                  onChange={(opt) =>
                     setBookForm((prev) => ({
                       ...prev,
-                      selected_subject: selected[0] || null,
+                      selected_subject: opt || null,
                     }))
                   }
                 />
@@ -506,12 +509,12 @@ const AddCatalogBookModal = ({
           </Row>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={handleClose} disabled={savingBook}>
+          <Button variant="outline-secondary" onClick={handleClose} disabled={savingBook}>
             Cancel
           </Button>
           <Button variant="primary" type="submit" disabled={savingBook}>
             {savingBook && <Spinner animation="border" size="sm" className="me-2" />}
-            Add Book
+            Create
           </Button>
         </Modal.Footer>
       </Form>

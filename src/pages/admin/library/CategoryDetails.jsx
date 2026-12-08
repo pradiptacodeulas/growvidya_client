@@ -15,7 +15,7 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import LibrarySelect from '../../../components/library/LibrarySelect';
+import AppSelect from '../../../components/common/AppSelect';
 import { RECORD_STATUS_OPTIONS, findOptionById } from '../../../constants/libraryEnums';
 import {
   fetchLibraryCategoryByIdApi,
@@ -423,7 +423,7 @@ const CategoryDetails = () => {
               <h3 className="mb-0 fw-bold d-inline-flex align-items-center gap-2 flex-wrap">
                 <span>{category.category_name}</span>
                 <Badge bg="secondary">{category.category_code}</Badge>
-                <Badge bg={isActive ? 'success' : 'secondary'}>
+                <Badge bg={isActive ? 'success' : 'danger'}>
                   {isActive ? 'Active' : 'Inactive'}
                 </Badge>
               </h3>
@@ -562,15 +562,15 @@ const CategoryDetails = () => {
                 <Col md={2}>
                   <Form.Group controlId="editCategoryStatus">
                     <Form.Label className="fw-semibold">Status</Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="details-category-status"
-                      clearButton={false}
-                      disabled={saving}
+                      isClearable={false}
+                      isDisabled={saving}
                       options={RECORD_STATUS_OPTIONS}
-                      selected={findOptionById(RECORD_STATUS_OPTIONS, editForm.status)}
+                      value={findOptionById(RECORD_STATUS_OPTIONS, editForm.status)}
                       placeholder="Select status..."
-                      onChange={(sel) =>
-                        setEditForm((prev) => ({ ...prev, status: sel[0]?.id || '1' }))
+                      onChange={(opt) =>
+                        setEditForm((prev) => ({ ...prev, status: opt?.id || '1' }))
                       }
                     />
                   </Form.Group>

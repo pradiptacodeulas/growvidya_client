@@ -165,6 +165,14 @@ const ParentList = () => {
     [sectionOptions, filters.sectionId]
   );
 
+  const statusOptions = useMemo(
+    () => [
+      { value: '1', label: 'Active' },
+      { value: '2', label: 'Inactive' },
+    ],
+    []
+  );
+
   // Fetch Parent List (Server-Level Pagination)
   const fetchParents = async (pageNumber = 1, overrideFilters = null) => {
     try {
@@ -487,15 +495,21 @@ const ParentList = () => {
               <Col md={2}>
                 <Form.Group controlId="filter_parent_status">
                   <Form.Label className="fw-semibold">Status</Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    id="filter_parent_status"
                     name="status"
-                    value={filters.status}
-                    onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-                  >
-                    <option value="">All Status</option>
-                    <option value="1">Active</option>
-                    <option value="2">Inactive</option>
-                  </Form.Select>
+                    options={statusOptions}
+                    value={
+                      statusOptions.find((opt) => String(opt.value) === String(filters.status)) ||
+                      null
+                    }
+                    placeholder="All Status"
+                    isSearchable={false}
+                    isClearable
+                    onChange={(opt) =>
+                      setFilters((prev) => ({ ...prev, status: opt ? opt.value : '' }))
+                    }
+                  />
                 </Form.Group>
               </Col>
               <Col md={2} className="d-flex gap-2">
@@ -805,14 +819,19 @@ const ParentList = () => {
 
             <Form.Group className="mb-0" controlId="parent_modal_status">
               <Form.Label className="fw-semibold">Status</Form.Label>
-              <Form.Select
+              <AppSelect
+                id="parent_modal_status"
                 name="status"
-                value={formData.status}
-                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-              >
-                <option value="1">Active</option>
-                <option value="2">Inactive</option>
-              </Form.Select>
+                options={statusOptions}
+                value={
+                  statusOptions.find((opt) => String(opt.value) === String(formData.status)) || null
+                }
+                isSearchable={false}
+                isClearable={false}
+                onChange={(opt) =>
+                  setFormData({ ...formData, status: opt ? opt.value : '1' })
+                }
+              />
             </Form.Group>
           </Modal.Body>
           <Modal.Footer>
@@ -827,7 +846,7 @@ const ParentList = () => {
               Cancel
             </Button>
             <Button type="submit" variant="primary">
-              Save Changes
+              Update
             </Button>
           </Modal.Footer>
         </Form>

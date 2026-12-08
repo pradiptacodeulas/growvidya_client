@@ -188,7 +188,7 @@ const CertificateTemplate = () => {
               variant="primary"
               className="d-inline-flex align-items-center"
             >
-              <i className="ti ti-square-rounded-plus me-2"></i>Add Template
+              <i className="ti ti-plus me-1"></i>Add
             </Button>
           </Stack>
         </Col>

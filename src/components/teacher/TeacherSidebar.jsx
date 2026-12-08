@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { logoutTeacher } from '../../store/slices/teacherAuthSlice';
+import { confirmLogout } from '../../utils/confirmModal';
 import logoDark from '../../assets/logo_dark.png';
 import logoSmall from '../../assets/logo-small.png';
 import { resolveImageUrl } from '../../utils/url.util';
@@ -64,8 +65,11 @@ const TeacherSidebar = ({
     });
   };
 
-  const handleLogout = (e) => {
+  const handleLogout = async (e) => {
     e.preventDefault();
+    if (onCloseMobileMenu) onCloseMobileMenu();
+    const confirmed = await confirmLogout('Teacher Portal');
+    if (!confirmed) return;
     dispatch(logoutTeacher());
   };
 

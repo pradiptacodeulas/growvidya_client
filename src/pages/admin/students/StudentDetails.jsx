@@ -2329,7 +2329,7 @@ const StudentDetails = () => {
         <Modal.Footer className="bg-white">
           <Button
             type="button"
-            variant="secondary"
+            variant="outline-secondary"
             size="sm"
             className="px-4"
             onClick={() => setShowAnswerSheetModal(false)}
@@ -2391,7 +2391,7 @@ const StudentDetails = () => {
         <Modal.Footer>
           <Button
             type="button"
-            variant="secondary"
+            variant="outline-secondary"
             onClick={() => setShowLoginModal(false)}
           >
             Close

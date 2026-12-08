@@ -8,6 +8,12 @@ import {
   updateHostelApi,
 } from '../../../api/adminHostel.api';
 import { decodeParam } from '../../../utils/idHelper';
+import AppSelect from '../../../components/common/AppSelect';
+
+const STATUS_OPTIONS = [
+  { value: '1', label: 'Active' },
+  { value: '2', label: 'Inactive' },
+];
 
 const EditHostel = () => {
   const navigate = useNavigate();
@@ -170,16 +176,24 @@ const EditHostel = () => {
                         <Form.Label className="fw-semibold">
                           Status <span className="text-danger">*</span>
                         </Form.Label>
-                        <Form.Select
+                        <AppSelect
+                          inputId="status"
                           name="status"
-                          value={formData.status}
-                          onChange={handleChange}
-                          disabled={submitting}
-                          required
-                        >
-                          <option value="1">Active</option>
-                          <option value="2">Inactive</option>
-                        </Form.Select>
+                          options={STATUS_OPTIONS}
+                          value={
+                            STATUS_OPTIONS.find(
+                              (o) => String(o.value) === String(formData.status)
+                            ) || null
+                          }
+                          onChange={(opt) =>
+                            handleChange({
+                              target: { name: 'status', value: opt ? opt.value : '1' },
+                            })
+                          }
+                          isDisabled={submitting}
+                          isSearchable={false}
+                          isClearable={false}
+                        />
                       </Form.Group>
                     </Col>
                   </Row>

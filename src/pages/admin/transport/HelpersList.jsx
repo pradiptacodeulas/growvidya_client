@@ -223,7 +223,7 @@ const HelpersList = () => {
             Refresh
           </Button>
           <Button as={Link} to="/admin/transport/helper/add" variant="primary">
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Helper
+            <i className="ti ti-plus me-1"></i>Add
           </Button>
         </Col>
       </Row>

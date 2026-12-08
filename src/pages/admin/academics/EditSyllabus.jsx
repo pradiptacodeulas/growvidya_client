@@ -11,6 +11,13 @@ import {
   updateTeacherSyllabusApi,
 } from '../../../api/teacherAcademic.api';
 import { decodeParam } from '../../../utils/idHelper';
+import AppSelect from '../../../components/common/AppSelect';
+
+const SYLLABUS_STATUS_OPTIONS = [
+  { value: '1', label: 'Pending' },
+  { value: '2', label: 'Progress' },
+  { value: '3', label: 'Complete' },
+];
 
 const EditSyllabus = () => {
   const isTeacher = typeof window !== 'undefined' && window.location.pathname.startsWith('/teacher');
@@ -158,16 +165,19 @@ const EditSyllabus = () => {
                   <Form.Label className="fw-semibold">
                     Status <span className="text-danger">*</span>
                   </Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    id="status"
                     name="status"
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                    required
-                  >
-                    <option value="1">Pending</option>
-                    <option value="2">Progress</option>
-                    <option value="3">Complete</option>
-                  </Form.Select>
+                    options={SYLLABUS_STATUS_OPTIONS}
+                    value={
+                      SYLLABUS_STATUS_OPTIONS.find((opt) => opt.value === String(status)) ||
+                      SYLLABUS_STATUS_OPTIONS[0]
+                    }
+                    onChange={(opt) => setStatus(opt ? opt.value : '1')}
+                    isSearchable={false}
+                    isClearable={false}
+                    isDisabled={submitting}
+                  />
                 </Form.Group>
               </Col>
 

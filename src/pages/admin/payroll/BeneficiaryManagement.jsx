@@ -13,9 +13,16 @@ import {
 } from 'react-bootstrap';
 import { fetchBeneficiariesApi } from '../../../api/adminPayroll.api';
 import api from '../../../api/axios.config';
+import AppSelect from '../../../components/common/AppSelect';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import { encodeParam } from '../../../utils/idHelper';
+
+const USER_TYPE_FILTER_OPTIONS = [
+  { value: '1', label: 'Staff' },
+  { value: '2', label: 'Teacher' },
+  { value: '3', label: 'Driver' },
+];
 
 const BeneficiaryManagement = () => {
   const [beneficiaries, setBeneficiaries] = useState([]);
@@ -251,18 +258,22 @@ const BeneficiaryManagement = () => {
           </Breadcrumb>
         </Col>
         <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
-          <Form.Select
-            className="w-auto"
-            value={userTypeFilter}
-            onChange={(e) => setUserTypeFilter(e.target.value)}
-            title="Filter by Beneficiary Type"
-            aria-label="Filter by Beneficiary Type"
-          >
-            <option value="">All Beneficiary Types</option>
-            <option value="1">Staff</option>
-            <option value="2">Teacher</option>
-            <option value="3">Driver</option>
-          </Form.Select>
+          <div style={{ minWidth: '210px' }} title="Filter by Beneficiary Type">
+            <AppSelect
+              id="beneficiary_type_filter"
+              options={USER_TYPE_FILTER_OPTIONS}
+              value={
+                USER_TYPE_FILTER_OPTIONS.find(
+                  (opt) => String(opt.value) === String(userTypeFilter)
+                ) || null
+              }
+              onChange={(opt) => setUserTypeFilter(opt ? opt.value : '')}
+              placeholder="All Beneficiary Types"
+              aria-label="Filter by Beneficiary Type"
+              isSearchable={false}
+              isClearable
+            />
+          </div>
           <Button
             type="button"
             variant="outline-primary"
@@ -300,7 +311,7 @@ const BeneficiaryManagement = () => {
             variant="primary"
             className="d-inline-flex align-items-center"
           >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Beneficiary
+            <i className="ti ti-plus me-1"></i>Add
           </Button>
         </Col>
       </Row>

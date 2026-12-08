@@ -33,9 +33,36 @@ import { fetchTeacherSalariesApi } from '../../../api/teacherPayroll.api';
 import { numberToWords } from '../../../utils/numberToWords';
 import { resolveImageUrl } from '../../../utils/url.util';
 import { encodeParam } from '../../../utils/idHelper';
+import AppSelect from '../../../components/common/AppSelect';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import NoData from '../../../components/common/NoData';
+
+const BULK_USER_TYPE_OPTIONS = [
+  { value: '', label: 'All Registered Types' },
+  { value: '1', label: '1 - Staff (user_master)' },
+  { value: '2', label: '2 - Teacher (teacher_master)' },
+  { value: '3', label: '3 - Driver (operator_master)' },
+];
+
+const BULK_PAYMENT_STATUS_OPTIONS = [
+  { value: 1, label: 'Paid (Successful)' },
+  { value: 2, label: 'Pending' },
+];
+
+const HISTORY_ROLE_FILTER_OPTIONS = [
+  { value: '', label: 'All Roles' },
+  { value: '2', label: 'Teacher' },
+  { value: '1', label: 'Staff' },
+  { value: '3', label: 'Driver' },
+];
+
+const HISTORY_STATUS_FILTER_OPTIONS = [
+  { value: '', label: 'All Status' },
+  { value: '1', label: 'Paid (Successful)' },
+  { value: '2', label: 'Pending' },
+  { value: '3', label: 'Failed' },
+];
 
 const SalaryManagement = () => {
   const authUser = useSelector((state) => state.auth?.user);
@@ -965,46 +992,69 @@ const SalaryManagement = () => {
                   </Col>
                   <Col md={2}>
                     <Form.Label className="fw-semibold small mb-1">Beneficiary Type</Form.Label>
-                    <Form.Select
+                    <AppSelect
+                      id="bulk-user-type-filter"
                       size="sm"
-                      value={bulkUserType}
-                      onChange={(e) => setBulkUserType(e.target.value)}
-                    >
-                      <option value="">All Registered Types</option>
-                      <option value="1">1 - Staff (user_master)</option>
-                      <option value="2">2 - Teacher (teacher_master)</option>
-                      <option value="3">3 - Driver (operator_master)</option>
-                    </Form.Select>
+                      options={BULK_USER_TYPE_OPTIONS}
+                      value={
+                        BULK_USER_TYPE_OPTIONS.find(
+                          (opt) => String(opt.value) === String(bulkUserType)
+                        ) || BULK_USER_TYPE_OPTIONS[0]
+                      }
+                      onChange={(opt) => setBulkUserType(opt ? opt.value : '')}
+                      isSearchable={false}
+                      isClearable={false}
+                    />
                   </Col>
                   <Col md={2}>
                     <Form.Label className="fw-semibold small mb-1">Eligibility Filter</Form.Label>
-                    <Form.Select
-                      size="sm"
-                      value={bulkEligibilityFilter}
-                      onChange={(e) => setBulkEligibilityFilter(e.target.value)}
-                    >
-                      <option value="all">All Beneficiaries ({candidates.length})</option>
-                      <option value="eligible">
-                        Eligible &amp; Unpaid ({candidates.filter((c) => c.is_beneficiary_verified && !c.is_already_paid).length})
-                      </option>
-                      <option value="ineligible">
-                        Missing Bank ({candidates.filter((c) => !c.is_beneficiary_verified).length})
-                      </option>
-                      <option value="paid">
-                        Already Paid ({candidates.filter((c) => c.is_already_paid).length})
-                      </option>
-                    </Form.Select>
+                    {(() => {
+                      const eligibilityOptions = [
+                        { value: 'all', label: `All Beneficiaries (${candidates.length})` },
+                        {
+                          value: 'eligible',
+                          label: `Eligible & Unpaid (${candidates.filter((c) => c.is_beneficiary_verified && !c.is_already_paid).length})`,
+                        },
+                        {
+                          value: 'ineligible',
+                          label: `Missing Bank (${candidates.filter((c) => !c.is_beneficiary_verified).length})`,
+                        },
+                        {
+                          value: 'paid',
+                          label: `Already Paid (${candidates.filter((c) => c.is_already_paid).length})`,
+                        },
+                      ];
+                      return (
+                        <AppSelect
+                          id="bulk-eligibility-filter"
+                          size="sm"
+                          options={eligibilityOptions}
+                          value={
+                            eligibilityOptions.find((opt) => opt.value === bulkEligibilityFilter) ||
+                            eligibilityOptions[0]
+                          }
+                          onChange={(opt) => setBulkEligibilityFilter(opt ? opt.value : 'all')}
+                          isSearchable={false}
+                          isClearable={false}
+                        />
+                      );
+                    })()}
                   </Col>
                   <Col md={2}>
                     <Form.Label className="fw-semibold small mb-1">Payment Status</Form.Label>
-                    <Form.Select
+                    <AppSelect
+                      id="bulk-payment-status"
                       size="sm"
-                      value={bulkPaymentStatus}
-                      onChange={(e) => setBulkPaymentStatus(Number(e.target.value))}
-                    >
-                      <option value={1}>Paid (Successful)</option>
-                      <option value={2}>Pending</option>
-                    </Form.Select>
+                      options={BULK_PAYMENT_STATUS_OPTIONS}
+                      value={
+                        BULK_PAYMENT_STATUS_OPTIONS.find(
+                          (opt) => opt.value === Number(bulkPaymentStatus)
+                        ) || BULK_PAYMENT_STATUS_OPTIONS[0]
+                      }
+                      onChange={(opt) => opt && setBulkPaymentStatus(Number(opt.value))}
+                      isSearchable={false}
+                      isClearable={false}
+                    />
                   </Col>
                   <Col md={2}>
                     <Form.Label className="fw-semibold small mb-1">Search Beneficiary</Form.Label>
@@ -1694,36 +1744,44 @@ const SalaryManagement = () => {
               )}
               {!isTeacher && (
                 <>
-                  <Form.Select
-                    size="sm"
-                    style={{ width: '140px' }}
-                    value={typeFilter}
-                    aria-label="Filter by role"
-                    onChange={(e) => {
-                      setTypeFilter(e.target.value);
-                      setCurrentPage(1);
-                    }}
-                  >
-                    <option value="">All Roles</option>
-                    <option value="2">Teacher</option>
-                    <option value="1">Staff</option>
-                    <option value="3">Driver</option>
-                  </Form.Select>
-                  <Form.Select
-                    size="sm"
-                    style={{ width: '160px' }}
-                    value={statusFilter}
-                    aria-label="Filter by status"
-                    onChange={(e) => {
-                      setStatusFilter(e.target.value);
-                      setCurrentPage(1);
-                    }}
-                  >
-                    <option value="">All Status</option>
-                    <option value="1">Paid (Successful)</option>
-                    <option value="2">Pending</option>
-                    <option value="3">Failed</option>
-                  </Form.Select>
+                  <div style={{ width: '140px' }}>
+                    <AppSelect
+                      id="salary-history-role-filter"
+                      size="sm"
+                      options={HISTORY_ROLE_FILTER_OPTIONS}
+                      value={
+                        HISTORY_ROLE_FILTER_OPTIONS.find(
+                          (opt) => String(opt.value) === String(typeFilter)
+                        ) || HISTORY_ROLE_FILTER_OPTIONS[0]
+                      }
+                      aria-label="Filter by role"
+                      onChange={(opt) => {
+                        setTypeFilter(opt ? opt.value : '');
+                        setCurrentPage(1);
+                      }}
+                      isSearchable={false}
+                      isClearable={false}
+                    />
+                  </div>
+                  <div style={{ width: '160px' }}>
+                    <AppSelect
+                      id="salary-history-status-filter"
+                      size="sm"
+                      options={HISTORY_STATUS_FILTER_OPTIONS}
+                      value={
+                        HISTORY_STATUS_FILTER_OPTIONS.find(
+                          (opt) => String(opt.value) === String(statusFilter)
+                        ) || HISTORY_STATUS_FILTER_OPTIONS[0]
+                      }
+                      aria-label="Filter by status"
+                      onChange={(opt) => {
+                        setStatusFilter(opt ? opt.value : '');
+                        setCurrentPage(1);
+                      }}
+                      isSearchable={false}
+                      isClearable={false}
+                    />
+                  </div>
                 </>
               )}
               <InputGroup size="sm" style={{ width: '220px' }}>

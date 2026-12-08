@@ -24,9 +24,21 @@ import {
   updateCertificateBorderApi,
   deleteCertificateBorderApi,
 } from '../../../api/adminCertificate.api';
+import AppSelect from '../../../components/common/AppSelect';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import NoData from '../../../components/common/NoData';
+
+const STATUS_FILTER_OPTIONS = [
+  { value: '', label: 'All Status' },
+  { value: '1', label: 'Active' },
+  { value: '2', label: 'Inactive' },
+];
+
+const STATUS_OPTIONS = [
+  { value: '1', label: 'Active' },
+  { value: '2', label: 'Inactive' },
+];
 
 const CertificateBorder = () => {
   const [borders, setBorders] = useState([]);
@@ -433,7 +445,7 @@ const CertificateBorder = () => {
               className="d-inline-flex align-items-center"
               onClick={handleOpenUpload}
             >
-              <i className="ti ti-square-rounded-plus me-2"></i>Add Border
+              <i className="ti ti-plus me-1"></i>Add
             </Button>
           </Stack>
         </Col>
@@ -452,20 +464,22 @@ const CertificateBorder = () => {
             <Col xs={12} md="auto">
               <Stack direction="horizontal" gap={2} className="flex-wrap">
                 {/* Status Filter */}
-                <Form.Select
+                <AppSelect
                   size="sm"
-                  className="w-auto"
                   aria-label="Filter by status"
-                  value={statusFilter}
-                  onChange={(e) => {
-                    setStatusFilter(e.target.value);
+                  options={STATUS_FILTER_OPTIONS}
+                  value={
+                    STATUS_FILTER_OPTIONS.find((o) => o.value === statusFilter) ||
+                    STATUS_FILTER_OPTIONS[0]
+                  }
+                  onChange={(opt) => {
+                    setStatusFilter(opt ? opt.value : '');
                     setCurrentPage(1);
                   }}
-                >
-                  <option value="">All Status</option>
-                  <option value="1">Active</option>
-                  <option value="2">Inactive</option>
-                </Form.Select>
+                  isClearable={false}
+                  isSearchable={false}
+                  styles={{ container: (base) => ({ ...base, minWidth: 145 }) }}
+                />
 
                 <InputGroup size="sm" style={{ minWidth: '210px', width: 'auto' }}>
                   <InputGroup.Text>
@@ -938,15 +952,20 @@ const CertificateBorder = () => {
             {/* Status */}
             <Form.Group controlId="borderUploadStatus" className="mb-0">
               <Form.Label className="fw-semibold text-dark">Status</Form.Label>
-              <Form.Select
-                value={uploadModal.status}
-                onChange={(e) =>
-                  setUploadModal((prev) => ({ ...prev, status: e.target.value }))
+              <AppSelect
+                inputId="borderUploadStatus"
+                options={STATUS_OPTIONS}
+                value={
+                  STATUS_OPTIONS.find((o) => String(o.value) === String(uploadModal.status)) ||
+                  STATUS_OPTIONS[0]
                 }
-              >
-                <option value="1">Active</option>
-                <option value="2">Inactive</option>
-              </Form.Select>
+                onChange={(opt) =>
+                  setUploadModal((prev) => ({ ...prev, status: opt ? opt.value : '1' }))
+                }
+                isClearable={false}
+                isSearchable={false}
+                isDisabled={uploadModal.uploading}
+              />
             </Form.Group>
           </Modal.Body>
 
@@ -973,9 +992,7 @@ const CertificateBorder = () => {
                   Uploading...
                 </>
               ) : (
-                <>
-                  <i className="ti ti-upload me-2"></i>Upload Border
-                </>
+                'Upload Border'
               )}
             </Button>
           </Modal.Footer>

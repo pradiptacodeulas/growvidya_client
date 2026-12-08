@@ -7,6 +7,11 @@ import { fetchBranchesApi } from '../../../api/branch.api';
 import { decodeParam } from '../../../utils/idHelper';
 import AppSelect from '../../../components/common/AppSelect';
 
+const DAY_STATUS_OPTIONS = [
+  { value: '1', label: 'Working Day (Active)' },
+  { value: '2', label: 'Weekend / Holiday (Inactive)' },
+];
+
 const EditDays = () => {
   const { id: rawId } = useParams();
   const navigate = useNavigate();
@@ -219,14 +224,23 @@ const EditDays = () => {
                 <Col md={4}>
                   <Form.Group controlId="status">
                     <Form.Label className="fw-semibold">Status</Form.Label>
-                    <Form.Select
+                    <AppSelect
+                      id="status"
                       name="status"
-                      value={formData.status}
-                      onChange={handleChange}
-                    >
-                      <option value="1">Working Day (Active)</option>
-                      <option value="2">Weekend / Holiday (Inactive)</option>
-                    </Form.Select>
+                      options={DAY_STATUS_OPTIONS}
+                      value={
+                        DAY_STATUS_OPTIONS.find((opt) => opt.value === String(formData.status)) ||
+                        DAY_STATUS_OPTIONS[0]
+                      }
+                      onChange={(opt) =>
+                        handleChange({
+                          target: { name: 'status', value: opt ? opt.value : '1' },
+                        })
+                      }
+                      isSearchable={false}
+                      isClearable={false}
+                      isDisabled={saving}
+                    />
                   </Form.Group>
                 </Col>
               </Row>

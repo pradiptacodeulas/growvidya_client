@@ -16,6 +16,12 @@ import {
   createTeacherSyllabusApi,
 } from '../../../api/teacherAcademic.api';
 
+const SYLLABUS_STATUS_OPTIONS = [
+  { value: '1', label: 'Pending' },
+  { value: '2', label: 'Progress' },
+  { value: '3', label: 'Complete' },
+];
+
 const formatAcademicYear = (ay) => {
   if (!ay) return '';
   if (ay.start_date && ay.end_date) {
@@ -283,15 +289,25 @@ const AddSyllabus = () => {
                   <Form.Label className="fw-semibold">
                     Status <span className="text-danger">*</span>
                   </Form.Label>
-                  <Form.Select
-                    value={formData.status}
-                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    required
-                  >
-                    <option value="1">Pending</option>
-                    <option value="2">Progress</option>
-                    <option value="3">Complete</option>
-                  </Form.Select>
+                  <AppSelect
+                    id="status"
+                    name="status"
+                    options={SYLLABUS_STATUS_OPTIONS}
+                    value={
+                      SYLLABUS_STATUS_OPTIONS.find(
+                        (opt) => opt.value === String(formData.status)
+                      ) || SYLLABUS_STATUS_OPTIONS[0]
+                    }
+                    onChange={(opt) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        status: opt ? opt.value : '1',
+                      }))
+                    }
+                    isSearchable={false}
+                    isClearable={false}
+                    isDisabled={submitting}
+                  />
                 </Form.Group>
               </Col>
 

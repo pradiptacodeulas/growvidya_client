@@ -178,7 +178,7 @@ const DocumentTypesList = () => {
             to="/admin/academics/document-types/add"
             className="btn btn-primary d-flex align-items-center"
           >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Document Type
+            <i className="ti ti-plus me-1"></i>Add
           </Link>
         </div>
       </div>

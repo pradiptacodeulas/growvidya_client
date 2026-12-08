@@ -40,6 +40,26 @@ const MONTHS_OPTIONS = [
 ];
 
 const DAYS_OF_MONTH = Array.from({ length: 31 }, (_, i) => i + 1);
+const DAY_OPTIONS = DAYS_OF_MONTH.map((d) => ({ value: d, label: String(d) }));
+const STATUS_OPTIONS = [
+  { value: 1, label: 'Active' },
+  { value: 2, label: 'Inactive' },
+];
+const FREQUENCY_OPTIONS = [
+  { value: 'Monthly', label: 'Monthly' },
+  { value: 'Quarterly', label: 'Quarterly' },
+  { value: 'Bi-Annually', label: 'Bi-Annually' },
+  { value: 'Annually', label: 'Annually' },
+  { value: 'One-Time', label: 'One-Time' },
+];
+const PARTIAL_PAYMENT_OPTIONS = [
+  { value: 1, label: 'Yes (Partial Allowed)' },
+  { value: 0, label: 'No (Full Payment Only)' },
+];
+const AUTO_ALLOCATE_OPTIONS = [
+  { value: '1', label: 'Yes (Auto Assign to Students)' },
+  { value: '0', label: 'No (Manual Assignment)' },
+];
 
 const CreateFeeStructure = () => {
   const { id } = useParams();
@@ -648,16 +668,20 @@ const CreateFeeStructure = () => {
                   <Form.Label className="fw-semibold">
                     Operational Status <span className="text-danger">*</span>
                   </Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    inputId="structureStatus"
                     name="status"
-                    value={formData.status}
-                    onChange={(e) =>
-                      setFormData({ ...formData, status: parseInt(e.target.value, 10) })
+                    options={STATUS_OPTIONS}
+                    value={
+                      STATUS_OPTIONS.find((o) => Number(o.value) === Number(formData.status)) ||
+                      null
                     }
-                  >
-                    <option value={1}>Active</option>
-                    <option value={2}>Inactive</option>
-                  </Form.Select>
+                    onChange={(opt) =>
+                      setFormData({ ...formData, status: opt ? Number(opt.value) : 1 })
+                    }
+                    isSearchable={false}
+                    isClearable={false}
+                  />
                   <Form.Text className="text-muted">
                     Inactive structures are excluded from invoice generation
                   </Form.Text>
@@ -727,19 +751,18 @@ const CreateFeeStructure = () => {
                   <Form.Label className="fw-semibold">
                     Billing Frequency <span className="text-danger">*</span>
                   </Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    inputId="structureFrequency"
                     name="frequency"
-                    required
-                    value={formData.frequency}
-                    onChange={(e) => setFormData({ ...formData, frequency: e.target.value })}
-                  >
-                    <option value="">-- Select Frequency --</option>
-                    <option value="Monthly">Monthly</option>
-                    <option value="Quarterly">Quarterly</option>
-                    <option value="Bi-Annually">Bi-Annually</option>
-                    <option value="Annually">Annually</option>
-                    <option value="One-Time">One-Time</option>
-                  </Form.Select>
+                    options={FREQUENCY_OPTIONS}
+                    value={FREQUENCY_OPTIONS.find((o) => o.value === formData.frequency) || null}
+                    onChange={(opt) =>
+                      setFormData({ ...formData, frequency: opt ? opt.value : '' })
+                    }
+                    placeholder="-- Select Frequency --"
+                    isSearchable={false}
+                    isClearable={false}
+                  />
                   <Form.Text className="text-muted">Recurring billing cadence</Form.Text>
                 </Form.Group>
               </Col>
@@ -749,20 +772,20 @@ const CreateFeeStructure = () => {
                   <Form.Label className="fw-semibold">
                     Fee Starting Month <span className="text-danger">*</span>
                   </Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    inputId="structureStartMonth"
                     name="start_month"
-                    required
-                    value={formData.start_month}
-                    onChange={(e) =>
-                      setFormData({ ...formData, start_month: parseInt(e.target.value, 10) })
+                    options={MONTHS_OPTIONS}
+                    value={
+                      MONTHS_OPTIONS.find(
+                        (o) => Number(o.value) === Number(formData.start_month)
+                      ) || null
                     }
-                  >
-                    {MONTHS_OPTIONS.map((m) => (
-                      <option key={m.value} value={m.value}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </Form.Select>
+                    onChange={(opt) =>
+                      setFormData({ ...formData, start_month: opt ? Number(opt.value) : 1 })
+                    }
+                    isClearable={false}
+                  />
                   <Form.Text className="text-muted">Month fee cycle commences</Form.Text>
                 </Form.Group>
               </Col>
@@ -772,20 +795,20 @@ const CreateFeeStructure = () => {
                   <Form.Label className="fw-semibold">
                     Fee Starting Date <span className="text-danger">*</span>
                   </Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    inputId="structureGenerateDay"
                     name="generate_on_day"
-                    required
-                    value={formData.generate_on_day}
-                    onChange={(e) =>
-                      setFormData({ ...formData, generate_on_day: parseInt(e.target.value, 10) })
+                    options={DAY_OPTIONS}
+                    value={
+                      DAY_OPTIONS.find(
+                        (o) => Number(o.value) === Number(formData.generate_on_day)
+                      ) || null
                     }
-                  >
-                    {DAYS_OF_MONTH.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </Form.Select>
+                    onChange={(opt) =>
+                      setFormData({ ...formData, generate_on_day: opt ? Number(opt.value) : 1 })
+                    }
+                    isClearable={false}
+                  />
                   <Form.Text className="text-muted">
                     Day of month (1-31) fees are generated
                   </Form.Text>
@@ -795,19 +818,18 @@ const CreateFeeStructure = () => {
               <Col md={3}>
                 <Form.Group controlId="structureDueDay">
                   <Form.Label className="fw-semibold">Due Day (Day of Month)</Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    inputId="structureDueDay"
                     name="due_day"
-                    value={formData.due_day}
-                    onChange={(e) =>
-                      setFormData({ ...formData, due_day: parseInt(e.target.value, 10) })
+                    options={DAY_OPTIONS}
+                    value={
+                      DAY_OPTIONS.find((o) => Number(o.value) === Number(formData.due_day)) || null
                     }
-                  >
-                    {DAYS_OF_MONTH.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </Form.Select>
+                    onChange={(opt) =>
+                      setFormData({ ...formData, due_day: opt ? Number(opt.value) : 10 })
+                    }
+                    isClearable={false}
+                  />
                   <Form.Text className="text-muted">Day of month payment is due</Form.Text>
                 </Form.Group>
               </Col>
@@ -851,19 +873,24 @@ const CreateFeeStructure = () => {
               <Col md={3}>
                 <Form.Group controlId="structurePartialPay">
                   <Form.Label className="fw-semibold">Allow Partial Payment?</Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    inputId="structurePartialPay"
                     name="allow_partial_payment"
-                    value={formData.allow_partial_payment}
-                    onChange={(e) =>
+                    options={PARTIAL_PAYMENT_OPTIONS}
+                    value={
+                      PARTIAL_PAYMENT_OPTIONS.find(
+                        (o) => Number(o.value) === Number(formData.allow_partial_payment)
+                      ) || null
+                    }
+                    onChange={(opt) =>
                       setFormData({
                         ...formData,
-                        allow_partial_payment: parseInt(e.target.value, 10),
+                        allow_partial_payment: opt ? Number(opt.value) : 1,
                       })
                     }
-                  >
-                    <option value="1">Yes (Partial Allowed)</option>
-                    <option value="0">No (Full Payment Only)</option>
-                  </Form.Select>
+                    isSearchable={false}
+                    isClearable={false}
+                  />
                   <Form.Text className="text-muted">
                     Whether parents can pay in installments
                   </Form.Text>
@@ -873,16 +900,21 @@ const CreateFeeStructure = () => {
               <Col md={3}>
                 <Form.Group controlId="structureAutoAllocate">
                   <Form.Label className="fw-semibold">Auto-Assign on Publish?</Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    inputId="structureAutoAllocate"
                     name="auto_allocate"
-                    value={formData.auto_allocate ? '1' : '0'}
-                    onChange={(e) =>
-                      setFormData({ ...formData, auto_allocate: e.target.value === '1' })
+                    options={AUTO_ALLOCATE_OPTIONS}
+                    value={
+                      AUTO_ALLOCATE_OPTIONS.find(
+                        (o) => o.value === (formData.auto_allocate ? '1' : '0')
+                      ) || null
                     }
-                  >
-                    <option value="1">Yes (Auto Assign to Students)</option>
-                    <option value="0">No (Manual Assignment)</option>
-                  </Form.Select>
+                    onChange={(opt) =>
+                      setFormData({ ...formData, auto_allocate: opt ? opt.value === '1' : true })
+                    }
+                    isSearchable={false}
+                    isClearable={false}
+                  />
                   <Form.Text className="text-muted">Applies when published</Form.Text>
                 </Form.Group>
               </Col>

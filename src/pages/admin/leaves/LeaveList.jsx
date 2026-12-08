@@ -20,6 +20,12 @@ const ROLE_FILTER_OPTIONS = [
   { value: '3', label: 'Driver' },
 ];
 
+const STATUS_FILTER_OPTIONS = [
+  { value: '1', label: 'Pending' },
+  { value: '2', label: 'Approved' },
+  { value: '3', label: 'Rejected' },
+];
+
 const formatLocalDate = (ymd) => {
   if (!ymd) return '—';
   const clean = String(ymd).split('T')[0];
@@ -597,16 +603,25 @@ const LeaveList = () => {
             <Col md={3}>
               <Form.Group controlId="filter_status">
                 <Form.Label className="fw-semibold small mb-1">Status</Form.Label>
-                <Form.Select
+                <AppSelect
+                  id="filter_status"
                   size="sm"
-                  value={filter.status}
-                  onChange={(e) => setFilter((prev) => ({ ...prev, status: e.target.value }))}
-                >
-                  <option value="">All Status</option>
-                  <option value="1">Pending</option>
-                  <option value="2">Approved</option>
-                  <option value="3">Rejected</option>
-                </Form.Select>
+                  options={STATUS_FILTER_OPTIONS}
+                  value={
+                    STATUS_FILTER_OPTIONS.find(
+                      (opt) => String(opt.value) === String(filter.status)
+                    ) || null
+                  }
+                  onChange={(opt) =>
+                    setFilter((prev) => ({
+                      ...prev,
+                      status: opt ? String(opt.value) : '',
+                    }))
+                  }
+                  placeholder="All Status"
+                  isSearchable={false}
+                  isClearable
+                />
               </Form.Group>
             </Col>
 

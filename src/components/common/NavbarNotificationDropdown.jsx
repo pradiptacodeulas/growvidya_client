@@ -199,11 +199,6 @@ const NavbarNotificationDropdown = ({
           >
             <i className="ti ti-message-dots"></i>
             <span>Messages</span>
-            {messageUnreadCount > 0 && (
-              <Badge bg="danger" pill>
-                {messageUnreadCount > 99 ? '99+' : messageUnreadCount}
-              </Badge>
-            )}
           </Button>
           <Button
             size="sm"
@@ -213,11 +208,6 @@ const NavbarNotificationDropdown = ({
           >
             <i className="ti ti-speakerphone"></i>
             <span>Notices</span>
-            {notices.length > 0 && (
-              <Badge bg="secondary" pill>
-                {notices.length}
-              </Badge>
-            )}
           </Button>
         </div>
 

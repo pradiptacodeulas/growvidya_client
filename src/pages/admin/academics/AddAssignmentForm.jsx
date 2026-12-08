@@ -1569,20 +1569,33 @@ const AddAssignmentForm = () => {
                       <div className="d-flex align-items-center gap-2 flex-wrap">
                         {/* Question Type Selector */}
                         <div className="d-flex align-items-center gap-1">
-                          <Form.Label className="small fw-semibold text-muted mb-0">Type:</Form.Label>
-                          <Form.Select
-                            size="sm"
-                            className="bg-white"
-                            style={{ width: '190px' }}
-                            value={qType}
-                            onChange={(e) => handleQuestionFieldChange(qIndex, 'question_type', e.target.value)}
+                          <Form.Label
+                            htmlFor={`question_type_${qIndex}`}
+                            className="small fw-semibold text-muted mb-0"
                           >
-                            {QUESTION_TYPE_OPTIONS.map((opt) => (
-                              <option key={opt.value} value={opt.value}>
-                                {opt.label}
-                              </option>
-                            ))}
-                          </Form.Select>
+                            Type:
+                          </Form.Label>
+                          <div style={{ width: '205px' }}>
+                            <AppSelect
+                              inputId={`question_type_${qIndex}`}
+                              size="sm"
+                              options={QUESTION_TYPE_OPTIONS}
+                              value={
+                                QUESTION_TYPE_OPTIONS.find((opt) => opt.value === qType) ||
+                                QUESTION_TYPE_OPTIONS[0]
+                              }
+                              onChange={(opt) =>
+                                handleQuestionFieldChange(
+                                  qIndex,
+                                  'question_type',
+                                  opt ? opt.value : 'MCQ'
+                                )
+                              }
+                              isSearchable={false}
+                              isClearable={false}
+                              isDisabled={submitting}
+                            />
+                          </div>
                         </div>
 
                         {/* Question Marks Input */}

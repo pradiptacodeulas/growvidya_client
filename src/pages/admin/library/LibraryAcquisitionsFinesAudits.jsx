@@ -19,7 +19,7 @@ import {
 import Tab from 'react-bootstrap/Tab';
 import Tabs from 'react-bootstrap/Tabs';
 import Table from 'react-bootstrap/Table';
-import LibrarySelect from '../../../components/library/LibrarySelect';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   ACQUISITION_TYPE_OPTIONS,
   ACQUISITION_STATUS_OPTIONS,
@@ -1505,8 +1505,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
     }
   };
 
-  const handleNoDuesClassChange = async (sel) => {
-    const picked = sel[0] || null;
+  const handleNoDuesClassChange = async (opt) => {
+    const picked = opt || null;
     const seq = ++noDuesSectionsSeq.current;
     setNoDuesClass(picked);
     setNoDuesSection(null);
@@ -1826,15 +1826,15 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Form.Label className="fw-semibold">
                             Receiving Campus Library <span className="text-danger">*</span>
                           </Form.Label>
-                          <LibrarySelect
+                          <AppSelect
                             id="acq-receiving-library"
-                            disabled={savingAcq}
+                            isDisabled={savingAcq}
                             isLoading={libraryPickerLoading}
                             options={libraryPickerOptions}
-                            selected={acqForm.selected_library ? [acqForm.selected_library] : []}
+                            value={acqForm.selected_library || null}
                             placeholder="Select campus library..."
-                            onChange={(sel) => {
-                              const picked = sel[0] || null;
+                            onChange={(opt) => {
+                              const picked = opt || null;
                               setAcqForm((prev) => ({
                                 ...prev,
                                 selected_library: picked,
@@ -1851,15 +1851,15 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Form.Label className="fw-semibold">
                             Acquisition Type <span className="text-danger">*</span>
                           </Form.Label>
-                          <LibrarySelect
+                          <AppSelect
                             id="acq-type-select"
-                            clearButton={false}
-                            disabled={savingAcq}
+                            isClearable={false}
+                            isDisabled={savingAcq}
                             options={ACQUISITION_TYPE_OPTIONS}
-                            selected={findOptionById(ACQUISITION_TYPE_OPTIONS, acqForm.acq_type)}
+                            value={findOptionById(ACQUISITION_TYPE_OPTIONS, acqForm.acq_type)}
                             placeholder="Select acquisition type..."
-                            onChange={(sel) =>
-                              setAcqForm((prev) => ({ ...prev, acq_type: sel[0]?.id || '' }))
+                            onChange={(opt) =>
+                              setAcqForm((prev) => ({ ...prev, acq_type: opt?.id || '' }))
                             }
                           />
                         </Form.Group>
@@ -1870,18 +1870,18 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Form.Label className="fw-semibold">
                             Batch Status <span className="text-danger">*</span>
                           </Form.Label>
-                          <LibrarySelect
+                          <AppSelect
                             id="acq-status-select"
-                            clearButton={false}
-                            disabled={savingAcq}
+                            isClearable={false}
+                            isDisabled={savingAcq}
                             options={ACQUISITION_STATUS_OPTIONS}
-                            selected={findOptionById(
+                            value={findOptionById(
                               ACQUISITION_STATUS_OPTIONS,
                               acqForm.acq_status
                             )}
                             placeholder="Select status..."
-                            onChange={(sel) =>
-                              setAcqForm((prev) => ({ ...prev, acq_status: sel[0]?.id || '' }))
+                            onChange={(opt) =>
+                              setAcqForm((prev) => ({ ...prev, acq_status: opt?.id || '' }))
                             }
                           />
                           <Form.Text className="text-muted">
@@ -1894,15 +1894,15 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                       <Col md={4}>
                         <Form.Group controlId="acqVendor">
                           <Form.Label className="fw-semibold">Vendor / Supplier</Form.Label>
-                          <LibrarySelect
+                          <AppSelect
                             id="acq-vendor-picker"
-                            disabled={savingAcq}
+                            isDisabled={savingAcq}
                             isLoading={vendorPickerLoading}
                             options={vendorPickerOptions}
-                            selected={acqForm.selected_vendor ? [acqForm.selected_vendor] : []}
+                            value={acqForm.selected_vendor || null}
                             placeholder="Select active vendor (optional)..."
-                            onChange={(sel) =>
-                              setAcqForm((prev) => ({ ...prev, selected_vendor: sel[0] || null }))
+                            onChange={(opt) =>
+                              setAcqForm((prev) => ({ ...prev, selected_vendor: opt || null }))
                             }
                           />
                         </Form.Group>
@@ -2013,15 +2013,15 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                     Book Title <span className="text-danger">*</span>
                                   </Form.Label>
                                   <InputGroup>
-                                    <LibrarySelect
+                                    <AppSelect
                                       id={`acq-book-${item.key}`}
-                                      disabled={savingAcq}
+                                      isDisabled={savingAcq}
                                       isLoading={bookPickerLoading}
                                       options={bookPickerOptions}
-                                      selected={item.selected_book ? [item.selected_book] : []}
+                                      value={item.selected_book || null}
                                       placeholder="Select catalog book..."
-                                      onChange={(sel) => {
-                                        const picked = sel[0] || null;
+                                      onChange={(opt) => {
+                                        const picked = opt || null;
                                         updateAcqLine(item.key, {
                                           selected_book: picked,
                                           unit_price:
@@ -2055,19 +2055,19 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                   <Form.Label className="small fw-semibold mb-1">
                                     Rack / Shelf (Optional)
                                   </Form.Label>
-                                  <LibrarySelect
+                                  <AppSelect
                                     id={`acq-rack-${item.key}`}
-                                    disabled={savingAcq || !acqForm.selected_library?.id}
+                                    isDisabled={savingAcq || !acqForm.selected_library?.id}
                                     isLoading={rackPickerLoading}
                                     options={rackPickerOptions}
-                                    selected={item.selected_rack ? [item.selected_rack] : []}
+                                    value={item.selected_rack || null}
                                     placeholder={
                                       acqForm.selected_library?.id
                                         ? 'Optional shelf...'
                                         : 'Select library first'
                                     }
-                                    onChange={(sel) =>
-                                      updateAcqLine(item.key, { selected_rack: sel[0] || null })
+                                    onChange={(opt) =>
+                                      updateAcqLine(item.key, { selected_rack: opt || null })
                                     }
                                   />
                                 </Form.Group>
@@ -2265,15 +2265,15 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                       <Col md={2}>
                         <Form.Group controlId="newVendorStatus">
                           <Form.Label className="fw-semibold">Status</Form.Label>
-                          <LibrarySelect
+                          <AppSelect
                             id="new-vendor-status"
-                            clearButton={false}
-                            disabled={savingVendor}
+                            isClearable={false}
+                            isDisabled={savingVendor}
                             options={RECORD_STATUS_OPTIONS}
-                            selected={findOptionById(RECORD_STATUS_OPTIONS, vendorForm.status)}
+                            value={findOptionById(RECORD_STATUS_OPTIONS, vendorForm.status)}
                             placeholder="Select status..."
-                            onChange={(sel) =>
-                              setVendorForm((prev) => ({ ...prev, status: sel[0]?.id || '1' }))
+                            onChange={(opt) =>
+                              setVendorForm((prev) => ({ ...prev, status: opt?.id || '1' }))
                             }
                           />
                         </Form.Group>
@@ -2377,25 +2377,25 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                   <Col lg={8}>
                     <Row className="g-2 justify-content-end">
                       <Col sm={3}>
-                        <LibrarySelect
+                        <AppSelect
                           id="acq-filter-type"
                           options={ACQUISITION_TYPE_OPTIONS}
-                          selected={acqTypeFilter ? [acqTypeFilter] : []}
+                          value={acqTypeFilter || null}
                           placeholder="All types..."
-                          onChange={(sel) => {
-                            setAcqTypeFilter(sel[0] || null);
+                          onChange={(opt) => {
+                            setAcqTypeFilter(opt || null);
                             setAcqPage(1);
                           }}
                         />
                       </Col>
                       <Col sm={3}>
-                        <LibrarySelect
+                        <AppSelect
                           id="acq-filter-status"
                           options={ACQUISITION_STATUS_OPTIONS}
-                          selected={acqStatusFilter ? [acqStatusFilter] : []}
+                          value={acqStatusFilter || null}
                           placeholder="All statuses..."
-                          onChange={(sel) => {
-                            setAcqStatusFilter(sel[0] || null);
+                          onChange={(opt) => {
+                            setAcqStatusFilter(opt || null);
                             setAcqPage(1);
                           }}
                         />
@@ -2553,13 +2553,13 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                   <Col md={7} lg={6}>
                     <Row className="g-2 justify-content-end">
                       <Col sm={4}>
-                        <LibrarySelect
+                        <AppSelect
                           id="vendor-status-filter"
                           options={RECORD_STATUS_OPTIONS}
-                          selected={findOptionById(RECORD_STATUS_OPTIONS, vendorStatusFilter)}
+                          value={findOptionById(RECORD_STATUS_OPTIONS, vendorStatusFilter)}
                           placeholder="All statuses..."
-                          onChange={(sel) => {
-                            setVendorStatusFilter(sel[0]?.id || '');
+                          onChange={(opt) => {
+                            setVendorStatusFilter(opt?.id || '');
                             setVendorPage(1);
                           }}
                         />
@@ -2651,7 +2651,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                               </Badge>
                             </td>
                             <td className="text-center">
-                              <Badge bg={isActive ? 'success' : 'secondary'}>
+                              <Badge bg={isActive ? 'success' : 'danger'}>
                                 {isActive ? 'Active' : 'Inactive'}
                               </Badge>
                             </td>
@@ -2724,15 +2724,15 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Form.Label className="fw-semibold">
                             Library Member <span className="text-danger">*</span>
                           </Form.Label>
-                          <LibrarySelect
+                          <AppSelect
                             id="manual-fine-member"
-                            disabled={savingFine}
+                            isDisabled={savingFine}
                             isLoading={memberPickerLoading}
                             options={memberPickerOptions}
-                            selected={fineForm.selected_member ? [fineForm.selected_member] : []}
+                            value={fineForm.selected_member || null}
                             placeholder="Select member name or card no..."
-                            onChange={(sel) => {
-                              const picked = sel[0] || null;
+                            onChange={(opt) => {
+                              const picked = opt || null;
                               loanPreviewSeq.current += 1;
                               setSelectedLoanPreview(null);
                               setLoadingLoanPreview(false);
@@ -2753,12 +2753,12 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Form.Label className="fw-semibold">
                             Related Book Loan (Optional)
                           </Form.Label>
-                          <LibrarySelect
+                          <AppSelect
                             id="manual-fine-loan"
-                            disabled={savingFine || !fineForm.selected_member?.id}
+                            isDisabled={savingFine || !fineForm.selected_member?.id}
                             isLoading={memberLoanLoading || loadingLoanPreview}
                             options={memberLoanOptions}
-                            selected={fineForm.selected_loan ? [fineForm.selected_loan] : []}
+                            value={fineForm.selected_loan || null}
                             placeholder={
                               !fineForm.selected_member?.id
                                 ? 'Select a library member first...'
@@ -2768,8 +2768,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                 ? 'No loans found (leave blank for standalone fine)'
                                 : 'Optional — link to a specific book loan...'
                             }
-                            onChange={(sel) => {
-                              const picked = sel[0] || null;
+                            onChange={(opt) => {
+                              const picked = opt || null;
                               setFineForm((prev) => ({
                                 ...prev,
                                 selected_loan: picked,
@@ -2818,15 +2818,15 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Form.Label className="fw-semibold">
                             Fine Type <span className="text-danger">*</span>
                           </Form.Label>
-                          <LibrarySelect
+                          <AppSelect
                             id="manual-fine-type"
-                            clearButton={false}
-                            disabled={savingFine}
+                            isClearable={false}
+                            isDisabled={savingFine}
                             options={FINE_TYPE_OPTIONS}
-                            selected={findOptionById(FINE_TYPE_OPTIONS, fineForm.fine_type)}
+                            value={findOptionById(FINE_TYPE_OPTIONS, fineForm.fine_type)}
                             placeholder="Select fine type..."
-                            onChange={(sel) => {
-                              const nextType = sel[0]?.id || '';
+                            onChange={(opt) => {
+                              const nextType = opt?.id || '';
                               setFineForm((prev) => ({
                                 ...prev,
                                 fine_type: nextType,
@@ -2927,25 +2927,25 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                       <Col lg={8}>
                         <Row className="g-2 justify-content-end">
                           <Col sm={3}>
-                            <LibrarySelect
+                            <AppSelect
                               id="fine-filter-type"
                               options={FINE_TYPE_OPTIONS}
-                              selected={fineTypeFilter ? [fineTypeFilter] : []}
+                              value={fineTypeFilter || null}
                               placeholder="All types..."
-                              onChange={(sel) => {
-                                setFineTypeFilter(sel[0] || null);
+                              onChange={(opt) => {
+                                setFineTypeFilter(opt || null);
                                 setFinePage(1);
                               }}
                             />
                           </Col>
                           <Col sm={3}>
-                            <LibrarySelect
+                            <AppSelect
                               id="fine-filter-status"
                               options={FINE_STATUS_OPTIONS}
-                              selected={fineStatusFilter ? [fineStatusFilter] : []}
+                              value={fineStatusFilter || null}
                               placeholder="All statuses..."
-                              onChange={(sel) => {
-                                setFineStatusFilter(sel[0] || null);
+                              onChange={(opt) => {
+                                setFineStatusFilter(opt || null);
                                 setFinePage(1);
                               }}
                             />
@@ -3122,13 +3122,13 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Form.Label className="fw-semibold">
                             Person Type <span className="text-danger">*</span>
                           </Form.Label>
-                          <LibrarySelect
+                          <AppSelect
                             id="no-dues-member-type"
                             options={MEMBER_TYPE_OPTIONS}
-                            selected={findOptionById(MEMBER_TYPE_OPTIONS, noDuesType)}
+                            value={findOptionById(MEMBER_TYPE_OPTIONS, noDuesType)}
                             placeholder="Select type..."
-                            onChange={(sel) => {
-                              const nextType = sel[0]?.id || '';
+                            onChange={(opt) => {
+                              const nextType = opt?.id || '';
                               setNoDuesType(nextType);
                               setNoDuesClass(null);
                               setNoDuesSection(null);
@@ -3155,10 +3155,10 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                               <Form.Label className="fw-semibold">
                                 Class <span className="text-danger">*</span>
                               </Form.Label>
-                              <LibrarySelect
+                              <AppSelect
                                 id="no-dues-class"
                                 options={classOptions}
-                                selected={noDuesClass ? [noDuesClass] : []}
+                                value={noDuesClass || null}
                                 placeholder="Select class..."
                                 onChange={handleNoDuesClassChange}
                               />
@@ -3167,14 +3167,14 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                           <Col md={2}>
                             <Form.Group controlId="noDuesSection">
                               <Form.Label className="fw-semibold">Section</Form.Label>
-                              <LibrarySelect
+                              <AppSelect
                                 id="no-dues-section"
-                                disabled={!noDuesClass}
+                                isDisabled={!noDuesClass}
                                 options={sectionOptions}
-                                selected={noDuesSection ? [noDuesSection] : []}
+                                value={noDuesSection || null}
                                 placeholder="All sections"
-                                onChange={(sel) => {
-                                  const sec = sel[0] || null;
+                                onChange={(opt) => {
+                                  const sec = opt || null;
                                   setNoDuesSection(sec);
                                   setNoDuesCandidate(null);
                                   setNoDuesResult(null);
@@ -3192,12 +3192,12 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                             Select {noDuesType ? formatLabel(noDuesType) : 'Person'}{' '}
                             <span className="text-danger">*</span>
                           </Form.Label>
-                          <LibrarySelect
+                          <AppSelect
                             id="no-dues-candidate-picker"
-                            disabled={!noDuesType || (noDuesType === 'STUDENT' && !noDuesClass)}
+                            isDisabled={!noDuesType || (noDuesType === 'STUDENT' && !noDuesClass)}
                             isLoading={noDuesCandidateLoading}
                             options={noDuesCandidateOptions}
-                            selected={noDuesCandidate ? [noDuesCandidate] : []}
+                            value={noDuesCandidate || null}
                             placeholder={
                               !noDuesType
                                 ? 'Select person type first...'
@@ -3205,8 +3205,8 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                 ? 'Select a class first...'
                                 : `Select ${noDuesType.toLowerCase()} by name, ID, or card no...`
                             }
-                            onChange={(sel) => {
-                              setNoDuesCandidate(sel[0] || null);
+                            onChange={(opt) => {
+                              setNoDuesCandidate(opt || null);
                               setNoDuesResult(null);
                             }}
                           />
@@ -3864,13 +3864,13 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                       </Card.Title>
                     </Col>
                     <Col lg={3}>
-                      <LibrarySelect
+                      <AppSelect
                         id="cert-member-type-filter"
                         options={MEMBER_TYPE_OPTIONS}
-                        selected={certTypeFilter ? [certTypeFilter] : []}
+                        value={certTypeFilter || null}
                         placeholder="All member types"
-                        onChange={(sel) => {
-                          setCertTypeFilter(sel[0] || null);
+                        onChange={(opt) => {
+                          setCertTypeFilter(opt || null);
                           setCertPage(1);
                         }}
                       />
@@ -4085,15 +4085,15 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                         <Form.Label className="fw-semibold">
                           Campus Library <span className="text-danger">*</span>
                         </Form.Label>
-                        <LibrarySelect
+                        <AppSelect
                           id="audit-library-picker"
-                          disabled={submittingAudit}
+                          isDisabled={submittingAudit}
                           isLoading={libraryPickerLoading}
                           options={libraryPickerOptions}
-                          selected={auditLibrary ? [auditLibrary] : []}
+                          value={auditLibrary || null}
                           placeholder="Select library to audit..."
-                          onChange={(sel) => {
-                            const picked = sel[0] || null;
+                          onChange={(opt) => {
+                            const picked = opt || null;
                             setAuditLibrary(picked);
                             loadAuditCopiesForLibrary(picked?.id || '');
                           }}
@@ -4366,13 +4366,13 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                   <Col md={7} lg={6}>
                     <Row className="g-2 justify-content-end">
                       <Col sm={5}>
-                        <LibrarySelect
+                        <AppSelect
                           id="audit-filter-status"
                           options={AUDIT_STATUS_OPTIONS}
-                          selected={auditStatusFilter ? [auditStatusFilter] : []}
+                          value={auditStatusFilter || null}
                           placeholder="All statuses..."
-                          onChange={(sel) => {
-                            setAuditStatusFilter(sel[0] || null);
+                          onChange={(opt) => {
+                            setAuditStatusFilter(opt || null);
                             setAuditPage(1);
                           }}
                         />

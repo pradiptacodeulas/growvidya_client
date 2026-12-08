@@ -265,7 +265,7 @@ const FeesComponents = () => {
             </Button>
 
             <Button type="button" variant="primary" onClick={handleOpenAddModal}>
-              <i className="ti ti-square-rounded-plus me-2"></i>Add Fee Head
+              <i className="ti ti-plus me-1"></i>Add
             </Button>
           </Stack>
         </Col>
@@ -372,9 +372,9 @@ const FeesComponents = () => {
                   Saving...
                 </>
               ) : modalMode === 'add' ? (
-                'Create Component'
+                'Create'
               ) : (
-                'Save Changes'
+                'Update'
               )}
             </Button>
           </Modal.Footer>

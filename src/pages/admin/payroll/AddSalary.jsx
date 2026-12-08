@@ -255,6 +255,15 @@ const AddSalary = () => {
     setFormData((prev) => ({ ...prev, slip: null }));
   };
 
+  const userTypeOptions = useMemo(
+    () => [
+      { value: '1', label: 'Staff' },
+      { value: '2', label: 'Teacher' },
+      { value: '3', label: 'Driver' },
+    ],
+    []
+  );
+
   const employeeOptions = useMemo(
     () =>
       employees.map((emp) => ({
@@ -402,17 +411,24 @@ const AddSalary = () => {
                   <Form.Label className="fw-semibold">
                     Type <span className="text-danger">*</span>
                   </Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    id="user_type"
                     name="user_type"
-                    value={formData.user_type}
-                    onChange={handleUserTypeChange}
-                    required
-                  >
-                    <option value="">Select</option>
-                    <option value="1">Staff</option>
-                    <option value="2">Teacher</option>
-                    <option value="3">Driver</option>
-                  </Form.Select>
+                    options={userTypeOptions}
+                    value={
+                      userTypeOptions.find(
+                        (opt) => String(opt.value) === String(formData.user_type)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      handleUserTypeChange({
+                        target: { name: 'user_type', value: opt ? opt.value : '' },
+                      })
+                    }
+                    placeholder="Select"
+                    isSearchable={false}
+                    isClearable
+                  />
                 </Form.Group>
               </Col>
 

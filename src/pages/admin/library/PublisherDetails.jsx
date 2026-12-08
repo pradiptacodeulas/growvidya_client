@@ -15,7 +15,7 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import LibrarySelect from '../../../components/library/LibrarySelect';
+import AppSelect from '../../../components/common/AppSelect';
 import { RECORD_STATUS_OPTIONS, findOptionById } from '../../../constants/libraryEnums';
 import {
   fetchLibraryPublisherByIdApi,
@@ -564,7 +564,7 @@ const PublisherDetails = () => {
             <div>
               <h3 className="mb-0 fw-bold d-inline-flex align-items-center gap-2 flex-wrap">
                 <span>{publisher.publisher_name}</span>
-                <Badge bg={isActive ? 'success' : 'secondary'}>
+                <Badge bg={isActive ? 'success' : 'danger'}>
                   {isActive ? 'Active' : 'Inactive'}
                 </Badge>
               </h3>
@@ -668,15 +668,15 @@ const PublisherDetails = () => {
                 <Col md={4}>
                   <Form.Group controlId="editPublisherStatus">
                     <Form.Label className="fw-semibold">Status</Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="details-publisher-status"
-                      clearButton={false}
-                      disabled={saving}
+                      isClearable={false}
+                      isDisabled={saving}
                       options={RECORD_STATUS_OPTIONS}
-                      selected={findOptionById(RECORD_STATUS_OPTIONS, editForm.status)}
+                      value={findOptionById(RECORD_STATUS_OPTIONS, editForm.status)}
                       placeholder="Select status..."
-                      onChange={(sel) =>
-                        setEditForm((prev) => ({ ...prev, status: sel[0]?.id || '1' }))
+                      onChange={(opt) =>
+                        setEditForm((prev) => ({ ...prev, status: opt?.id || '1' }))
                       }
                     />
                   </Form.Group>
@@ -685,15 +685,15 @@ const PublisherDetails = () => {
                 <Col md={4}>
                   <Form.Group controlId="editPublisherCountry">
                     <Form.Label className="fw-semibold">Country (Optional)</Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="details-publisher-country"
-                      disabled={saving}
+                      isDisabled={saving}
                       isLoading={countryLoading}
                       options={countryOptions}
-                      selected={editForm.selected_country ? [editForm.selected_country] : []}
+                      value={editForm.selected_country || null}
                       placeholder="Select country..."
-                      onChange={(selected) => {
-                        const nextCountry = selected[0] || null;
+                      onChange={(opt) => {
+                        const nextCountry = opt || null;
                         setEditForm((prev) => ({
                           ...prev,
                           selected_country: nextCountry,
@@ -710,17 +710,17 @@ const PublisherDetails = () => {
                 <Col md={4}>
                   <Form.Group controlId="editPublisherState">
                     <Form.Label className="fw-semibold">State (Optional)</Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="details-publisher-state"
-                      disabled={saving || !editForm.selected_country}
+                      isDisabled={saving || !editForm.selected_country}
                       isLoading={stateLoading}
                       options={stateOptions}
-                      selected={editForm.selected_state ? [editForm.selected_state] : []}
+                      value={editForm.selected_state || null}
                       placeholder={
                         editForm.selected_country ? 'Select state...' : 'Select country first'
                       }
-                      onChange={(selected) => {
-                        const nextState = selected[0] || null;
+                      onChange={(opt) => {
+                        const nextState = opt || null;
                         setEditForm((prev) => ({
                           ...prev,
                           selected_state: nextState,
@@ -735,23 +735,27 @@ const PublisherDetails = () => {
                 <Col md={4}>
                   <Form.Group controlId="editPublisherCity">
                     <Form.Label className="fw-semibold">City / Location</Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="details-publisher-city"
-                      allowNew
-                      newSelectionPrefix="Use city: "
-                      disabled={saving}
+                      isCreatable
+                      formatCreateLabel={(inputVal) => `Use city: ${inputVal}`}
+                      isDisabled={saving}
                       isLoading={cityLoading}
                       options={cityOptions}
-                      selected={editForm.selected_city ? [editForm.selected_city] : []}
+                      value={editForm.selected_city || null}
                       placeholder={
                         editForm.selected_state
                           ? 'Select or type city...'
                           : 'Pick Country & State or type city...'
                       }
-                      onChange={(selected) =>
+                      onChange={(opt) =>
                         setEditForm((prev) => ({
                           ...prev,
-                          selected_city: selected[0] || null,
+                          selected_city: opt
+                            ? opt.__isNew__
+                              ? { id: opt.value, label: opt.label, customOption: true }
+                              : opt
+                            : null,
                         }))
                       }
                     />

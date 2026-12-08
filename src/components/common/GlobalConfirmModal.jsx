@@ -74,7 +74,7 @@ const GlobalConfirmModal = () => {
                 className={`d-inline-flex align-items-center justify-content-center rounded-circle ${vConfig.badgeBg}`}
                 style={{ width: '32px', height: '32px' }}
               >
-                <i className={`ti ${vConfig.icon}`}></i>
+                <i className={`ti ${modalState.icon || vConfig.icon}`}></i>
               </span>
               <span>{modalState.title}</span>
             </Modal.Title>

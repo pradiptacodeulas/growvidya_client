@@ -38,6 +38,12 @@ const formatCurrency = (amount) => {
   return `₹${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 
+const STATUS_FILTER_OPTIONS = [
+  { value: 'unpaid', label: 'Unpaid' },
+  { value: 'partial', label: 'Partial' },
+  { value: 'paid', label: 'Paid' },
+];
+
 const FeesInvoices = () => {
   const todayStr = getLocalDateStr();
   const [invoices, setInvoices] = useState([]);
@@ -995,21 +1001,22 @@ const FeesInvoices = () => {
                   <Form.Label className="fw-semibold small mb-1">
                     <i className="ti ti-chart-pie me-1"></i>Status
                   </Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    id="filter_status"
                     name="status"
                     size="sm"
-                    value={filterStatus}
-                    onChange={(e) => {
-                      setFilterStatus(e.target.value);
-                      setActiveTabStatus(e.target.value);
+                    options={STATUS_FILTER_OPTIONS}
+                    value={STATUS_FILTER_OPTIONS.find((o) => o.value === filterStatus) || null}
+                    onChange={(opt) => {
+                      const val = opt ? opt.value : '';
+                      setFilterStatus(val);
+                      setActiveTabStatus(val);
                       setCurrentPage(1);
                     }}
-                  >
-                    <option value="">All Statuses</option>
-                    <option value="unpaid">Unpaid</option>
-                    <option value="partial">Partial</option>
-                    <option value="paid">Paid</option>
-                  </Form.Select>
+                    placeholder="All Statuses"
+                    isSearchable={false}
+                    isClearable
+                  />
                 </Form.Group>
               </Col>
 
@@ -1537,10 +1544,7 @@ const FeesInvoices = () => {
                   Generating...
                 </>
               ) : (
-                <>
-                  <i className="ti ti-check me-1"></i>
-                  Generate Invoices Now
-                </>
+                'Generate Invoices Now'
               )}
             </Button>
           </Modal.Footer>
@@ -1671,10 +1675,7 @@ const FeesInvoices = () => {
                   Processing Bulk Generation...
                 </>
               ) : (
-                <>
-                  <i className="ti ti-bolt me-1"></i>
-                  Start Bulk Generation
-                </>
+                'Start Bulk Generation'
               )}
             </Button>
           </Modal.Footer>

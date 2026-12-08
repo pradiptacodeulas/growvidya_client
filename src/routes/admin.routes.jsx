@@ -166,11 +166,20 @@ const Media = lazy(() => import('../pages/admin/media/Media'));
 const Message = lazy(() => import('../pages/admin/messages/Message'));
 const AdminProfile = lazy(() => import('../pages/admin/profile/AdminProfile'));
 const EditAdminProfile = lazy(() => import('../pages/admin/profile/EditAdminProfile'));
+const InventorySetupAndRules = lazy(() => import('../pages/admin/inventory/InventorySetupAndRules'));
 const InventoryMasters = lazy(() => import('../pages/admin/inventory/InventoryMasters'));
 const InventoryProcurement = lazy(() => import('../pages/admin/inventory/InventoryProcurement'));
 const InventoryStockAndAssets = lazy(() => import('../pages/admin/inventory/InventoryStockAndAssets'));
 const InventoryIssuanceAndReturns = lazy(() => import('../pages/admin/inventory/InventoryIssuanceAndReturns'));
 const InventoryTransfersAuditsReports = lazy(() => import('../pages/admin/inventory/InventoryTransfersAuditsReports'));
+const InventoryItemForm = lazy(() => import('../pages/admin/inventory/forms/InventoryItemForm'));
+const InventoryKitForm = lazy(() => import('../pages/admin/inventory/forms/InventoryKitForm'));
+const InventoryRequisitionForm = lazy(() => import('../pages/admin/inventory/forms/InventoryRequisitionForm'));
+const InventoryPurchaseOrderForm = lazy(() => import('../pages/admin/inventory/forms/InventoryPurchaseOrderForm'));
+const InventoryGrnForm = lazy(() => import('../pages/admin/inventory/forms/InventoryGrnForm'));
+const InventoryIssueForm = lazy(() => import('../pages/admin/inventory/forms/InventoryIssueForm'));
+const InventoryTransferForm = lazy(() => import('../pages/admin/inventory/forms/InventoryTransferForm'));
+const InventoryAuditForm = lazy(() => import('../pages/admin/inventory/forms/InventoryAuditForm'));
 const LibraryLocationsAndRacks = lazy(() => import('../pages/admin/library/LibraryLocationsAndRacks'));
 const LibraryBookStructure = lazy(() => import('../pages/admin/library/LibraryBookStructure'));
 const LibraryDetails = lazy(() => import('../pages/admin/library/LibraryDetails'));
@@ -1100,10 +1109,17 @@ export const adminRoutes = (
 
       {/* Inventory & Asset Management Routes (No separate dashboard - integrated into SMS Dashboard) */}
       <Route path="inventory" element={<Navigate to="/admin/inventory/masters" replace />} />
+      {/* Inventory Setup: Store Types, Item Types, Categories, Units / UOM, Tenant Rules */}
+      <Route path="inventory/store-types" element={<InventorySetupAndRules defaultTab="store_types" />} />
+      <Route path="inventory/item-types" element={<InventorySetupAndRules defaultTab="item_types" />} />
+      <Route path="inventory/categories" element={<InventorySetupAndRules defaultTab="categories" />} />
+      <Route path="inventory/units" element={<InventorySetupAndRules defaultTab="units" />} />
+      <Route path="inventory/settings" element={<InventorySetupAndRules defaultTab="settings" />} />
+      {/* Catalog & Stores: Catalog Items, Campus Stores, Suppliers, Academic Kits */}
       <Route path="inventory/masters" element={<InventoryMasters defaultTab="items" />} />
+      <Route path="inventory/stores" element={<InventoryMasters defaultTab="stores" />} />
       <Route path="inventory/suppliers" element={<InventoryMasters defaultTab="suppliers" />} />
       <Route path="inventory/kits" element={<InventoryMasters defaultTab="kits" />} />
-      <Route path="inventory/settings" element={<InventoryMasters defaultTab="settings" />} />
       <Route path="inventory/requisitions" element={<InventoryProcurement />} />
       <Route path="inventory/purchase-orders" element={<InventoryProcurement />} />
       <Route path="inventory/grn" element={<InventoryProcurement />} />
@@ -1114,6 +1130,17 @@ export const adminRoutes = (
       <Route path="inventory/transfers" element={<InventoryTransfersAuditsReports />} />
       <Route path="inventory/audits" element={<InventoryTransfersAuditsReports />} />
       <Route path="inventory/reports" element={<InventoryTransfersAuditsReports />} />
+      {/* Dedicated Inventory Form Pages */}
+      <Route path="inventory/items/new" element={<InventoryItemForm />} />
+      <Route path="inventory/items/edit/:id" element={<InventoryItemForm />} />
+      <Route path="inventory/kits/new" element={<InventoryKitForm />} />
+      <Route path="inventory/kits/edit/:id" element={<InventoryKitForm />} />
+      <Route path="inventory/requisitions/new" element={<InventoryRequisitionForm />} />
+      <Route path="inventory/purchase-orders/new" element={<InventoryPurchaseOrderForm />} />
+      <Route path="inventory/grn/new" element={<InventoryGrnForm />} />
+      <Route path="inventory/issuance/new" element={<InventoryIssueForm />} />
+      <Route path="inventory/transfers/new" element={<InventoryTransferForm />} />
+      <Route path="inventory/audits/new" element={<InventoryAuditForm />} />
 
       {/* Library Management Routes (No separate dashboard - integrated into SMS Dashboard) */}
       <Route path="library" element={<LibraryIndexRedirect />} />

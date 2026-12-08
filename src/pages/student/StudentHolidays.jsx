@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, Card, Col, Form, Row, Spinner, Table } from 'react-bootstrap';
 import { toast } from 'react-toastify';
@@ -6,9 +6,17 @@ import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import bootstrap5Plugin from '@fullcalendar/bootstrap5';
 import { fetchStudentHolidaysApi } from '../../api/studentPortal.api';
+import AppSelect from '../../components/common/AppSelect';
 import NoData from '../../components/common/NoData';
 import StudentPagination from '../../components/student/StudentPagination';
 import { encodeParam } from '../../utils/idHelper';
+
+const STATUS_OPTIONS = [
+  { value: 'all', label: 'All Status' },
+  { value: 'upcoming', label: 'Upcoming' },
+  { value: 'ongoing', label: 'Ongoing' },
+  { value: 'completed', label: 'Completed' },
+];
 
 const formatYmd = (dateObj) => {
   const y = dateObj.getFullYear();
@@ -273,6 +281,14 @@ const StudentHolidays = () => {
 
   const isBusy = activeTab === 'calendar' ? calendarLoading : loading;
 
+  const yearOptions = useMemo(
+    () => [
+      { value: '', label: 'All Years' },
+      ...years.map((y) => ({ value: String(y), label: String(y) })),
+    ],
+    [years]
+  );
+
   return (
     <div className="content">
       {/* Page Header */}
@@ -347,38 +363,40 @@ const StudentHolidays = () => {
                   />
                 </Col>
                 <Col sm={6} lg={3}>
-                  <Form.Select
+                  <AppSelect
+                    id="student-holidays-status-filter"
                     size="sm"
                     aria-label="Filter by status"
-                    value={statusFilter}
-                    onChange={(e) => {
-                      setStatusFilter(e.target.value);
+                    options={STATUS_OPTIONS}
+                    value={
+                      STATUS_OPTIONS.find((opt) => opt.value === String(statusFilter)) ||
+                      STATUS_OPTIONS[0]
+                    }
+                    onChange={(opt) => {
+                      setStatusFilter(opt ? opt.value : 'all');
                       setPage(1);
                     }}
-                  >
-                    <option value="all">All Status</option>
-                    <option value="upcoming">Upcoming</option>
-                    <option value="ongoing">Ongoing</option>
-                    <option value="completed">Completed</option>
-                  </Form.Select>
+                    isSearchable={false}
+                    isClearable={false}
+                  />
                 </Col>
                 <Col sm={6} lg={3}>
-                  <Form.Select
+                  <AppSelect
+                    id="student-holidays-year-filter"
                     size="sm"
                     aria-label="Filter by year"
-                    value={yearFilter}
-                    onChange={(e) => {
-                      setYearFilter(e.target.value);
+                    options={yearOptions}
+                    value={
+                      yearOptions.find((opt) => opt.value === String(yearFilter)) ||
+                      yearOptions[0]
+                    }
+                    onChange={(opt) => {
+                      setYearFilter(opt ? opt.value : '');
                       setPage(1);
                     }}
-                  >
-                    <option value="">All Years</option>
-                    {years.map((y) => (
-                      <option key={y} value={y}>
-                        {y}
-                      </option>
-                    ))}
-                  </Form.Select>
+                    isSearchable={yearOptions.length > 6}
+                    isClearable={false}
+                  />
                 </Col>
                 <Col lg={2} className="d-flex justify-content-lg-end">
                   {hasFilters && (

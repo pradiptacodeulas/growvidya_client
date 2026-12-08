@@ -413,7 +413,7 @@ const AssignmentSubjectView = () => {
             </Button>
             <Button type="submit" variant="primary" disabled={submitting}>
               {submitting && <Spinner animation="border" size="sm" className="me-1" />}
-              {submitting ? 'Creating...' : 'Create Assignment'}
+              {submitting ? 'Creating...' : 'Create'}
             </Button>
           </Modal.Footer>
         </Form>

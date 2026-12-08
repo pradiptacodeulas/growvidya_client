@@ -1417,6 +1417,59 @@ const AddTeacher = () => {
     [documentTypes]
   );
 
+  const genderOptions = useMemo(
+    () =>
+      genders.map((g) => ({
+        value: String(g.id),
+        label: String(g.gender || g.name || ''),
+      })),
+    [genders]
+  );
+
+  const bloodGroupOptions = useMemo(
+    () =>
+      bloodGroups.map((bg) => ({
+        value: String(bg.id),
+        label: String(bg.blood_group || bg.name || ''),
+      })),
+    [bloodGroups]
+  );
+
+  const maritalStatusOptions = useMemo(
+    () =>
+      maritalStatuses.map((m) => ({
+        value: String(m.id),
+        label: String(m.marital_status || ''),
+      })),
+    [maritalStatuses]
+  );
+
+  const statusOptions = useMemo(
+    () => [
+      { value: '1', label: 'Active' },
+      { value: '2', label: 'Inactive' },
+    ],
+    []
+  );
+
+  const contractTypeOptions = useMemo(
+    () =>
+      contractTypes.map((ct) => ({
+        value: String(ct.id),
+        label: String(ct.contract_type || ''),
+      })),
+    [contractTypes]
+  );
+
+  const workShiftOptions = useMemo(
+    () =>
+      workShifts.map((ws) => ({
+        value: String(ws.id),
+        label: String(ws.shift_name || ''),
+      })),
+    [workShifts]
+  );
+
   if (loading) {
     return (
       <div className="content py-5 text-center">
@@ -1706,24 +1759,26 @@ const AddTeacher = () => {
                     <Form.Label className="fw-semibold">
                       Gender <span className="text-danger">*</span>
                     </Form.Label>
-                    <Form.Select
-                      isInvalid={Boolean(errors.gender)}
-                      value={personalInfo.gender}
-                      onChange={(e) => {
-                        setPersonalInfo({ ...personalInfo, gender: e.target.value });
+                    <AppSelect
+                      inputId="teacherGender"
+                      options={genderOptions}
+                      value={
+                        genderOptions.find(
+                          (o) => String(o.value) === String(personalInfo.gender || '')
+                        ) || null
+                      }
+                      onChange={(opt) => {
+                        setPersonalInfo({ ...personalInfo, gender: opt ? opt.value : '' });
                         clearError('gender');
                       }}
-                    >
-                      <option value="">Select Gender</option>
-                      {genders.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.gender || g.name}
-                        </option>
-                      ))}
-                    </Form.Select>
-                    <Form.Control.Feedback type="invalid">
-                      {errors.gender}
-                    </Form.Control.Feedback>
+                      placeholder="Select Gender"
+                      isSearchable={false}
+                      isInvalid={Boolean(errors.gender)}
+                      className={errors.gender ? 'is-invalid' : ''}
+                    />
+                    {errors.gender && (
+                      <div className="invalid-feedback d-block">{errors.gender}</div>
+                    )}
                   </Form.Group>
                 </Col>
 
@@ -1778,19 +1833,19 @@ const AddTeacher = () => {
                 <Col xl={3} md={6}>
                   <Form.Group controlId="teacherBloodGroup">
                     <Form.Label className="fw-semibold">Blood Group</Form.Label>
-                    <Form.Select
-                      value={personalInfo.blood_group}
-                      onChange={(e) =>
-                        setPersonalInfo({ ...personalInfo, blood_group: e.target.value })
+                    <AppSelect
+                      inputId="teacherBloodGroup"
+                      options={bloodGroupOptions}
+                      value={
+                        bloodGroupOptions.find(
+                          (o) => String(o.value) === String(personalInfo.blood_group || '')
+                        ) || null
                       }
-                    >
-                      <option value="">Select Blood Group</option>
-                      {bloodGroups.map((bg) => (
-                        <option key={bg.id} value={bg.id}>
-                          {bg.blood_group || bg.name}
-                        </option>
-                      ))}
-                    </Form.Select>
+                      onChange={(opt) =>
+                        setPersonalInfo({ ...personalInfo, blood_group: opt ? opt.value : '' })
+                      }
+                      placeholder="Select Blood Group"
+                    />
                   </Form.Group>
                 </Col>
 
@@ -1853,24 +1908,29 @@ const AddTeacher = () => {
                     <Form.Label className="fw-semibold">
                       Marital Status <span className="text-danger">*</span>
                     </Form.Label>
-                    <Form.Select
-                      isInvalid={Boolean(errors.marital_status)}
-                      value={personalInfo.marital_status}
-                      onChange={(e) => {
-                        setPersonalInfo({ ...personalInfo, marital_status: e.target.value });
+                    <AppSelect
+                      inputId="teacherMaritalStatus"
+                      options={maritalStatusOptions}
+                      value={
+                        maritalStatusOptions.find(
+                          (o) => String(o.value) === String(personalInfo.marital_status || '')
+                        ) || null
+                      }
+                      onChange={(opt) => {
+                        setPersonalInfo({
+                          ...personalInfo,
+                          marital_status: opt ? opt.value : '',
+                        });
                         clearError('marital_status');
                       }}
-                    >
-                      <option value="">Select Marital Status</option>
-                      {maritalStatuses.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.marital_status}
-                        </option>
-                      ))}
-                    </Form.Select>
-                    <Form.Control.Feedback type="invalid">
-                      {errors.marital_status}
-                    </Form.Control.Feedback>
+                      placeholder="Select Marital Status"
+                      isSearchable={false}
+                      isInvalid={Boolean(errors.marital_status)}
+                      className={errors.marital_status ? 'is-invalid' : ''}
+                    />
+                    {errors.marital_status && (
+                      <div className="invalid-feedback d-block">{errors.marital_status}</div>
+                    )}
                   </Form.Group>
                 </Col>
 
@@ -1998,15 +2058,20 @@ const AddTeacher = () => {
                 <Col xl={3} md={6}>
                   <Form.Group controlId="teacherStatus">
                     <Form.Label className="fw-semibold">Status</Form.Label>
-                    <Form.Select
-                      value={personalInfo.status}
-                      onChange={(e) =>
-                        setPersonalInfo({ ...personalInfo, status: e.target.value })
+                    <AppSelect
+                      inputId="teacherStatus"
+                      options={statusOptions}
+                      value={
+                        statusOptions.find(
+                          (o) => String(o.value) === String(personalInfo.status || '1')
+                        ) || null
                       }
-                    >
-                      <option value="1">Active</option>
-                      <option value="2">Inactive</option>
-                    </Form.Select>
+                      onChange={(opt) =>
+                        setPersonalInfo({ ...personalInfo, status: opt ? opt.value : '1' })
+                      }
+                      isSearchable={false}
+                      isClearable={false}
+                    />
                   </Form.Group>
                 </Col>
 
@@ -2540,24 +2605,26 @@ const AddTeacher = () => {
                     <Form.Label className="fw-semibold">
                       Contract Type <span className="text-danger">*</span>
                     </Form.Label>
-                    <Form.Select
-                      isInvalid={Boolean(errors.contract_type)}
-                      value={payrollInfo.contract_type}
-                      onChange={(e) => {
-                        setPayrollInfo({ ...payrollInfo, contract_type: e.target.value });
+                    <AppSelect
+                      inputId="payrollContractType"
+                      options={contractTypeOptions}
+                      value={
+                        contractTypeOptions.find(
+                          (o) => String(o.value) === String(payrollInfo.contract_type || '')
+                        ) || null
+                      }
+                      onChange={(opt) => {
+                        setPayrollInfo({ ...payrollInfo, contract_type: opt ? opt.value : '' });
                         clearError('contract_type');
                       }}
-                    >
-                      <option value="">Select Contract Type</option>
-                      {contractTypes.map((ct) => (
-                        <option key={ct.id} value={ct.id}>
-                          {ct.contract_type}
-                        </option>
-                      ))}
-                    </Form.Select>
-                    <Form.Control.Feedback type="invalid">
-                      {errors.contract_type}
-                    </Form.Control.Feedback>
+                      placeholder="Select Contract Type"
+                      isSearchable={false}
+                      isInvalid={Boolean(errors.contract_type)}
+                      className={errors.contract_type ? 'is-invalid' : ''}
+                    />
+                    {errors.contract_type && (
+                      <div className="invalid-feedback d-block">{errors.contract_type}</div>
+                    )}
                   </Form.Group>
                 </Col>
 
@@ -2566,24 +2633,26 @@ const AddTeacher = () => {
                     <Form.Label className="fw-semibold">
                       Work Shift <span className="text-danger">*</span>
                     </Form.Label>
-                    <Form.Select
-                      isInvalid={Boolean(errors.work_shift)}
-                      value={payrollInfo.work_shift}
-                      onChange={(e) => {
-                        setPayrollInfo({ ...payrollInfo, work_shift: e.target.value });
+                    <AppSelect
+                      inputId="payrollWorkShift"
+                      options={workShiftOptions}
+                      value={
+                        workShiftOptions.find(
+                          (o) => String(o.value) === String(payrollInfo.work_shift || '')
+                        ) || null
+                      }
+                      onChange={(opt) => {
+                        setPayrollInfo({ ...payrollInfo, work_shift: opt ? opt.value : '' });
                         clearError('work_shift');
                       }}
-                    >
-                      <option value="">Select Work Shift</option>
-                      {workShifts.map((ws) => (
-                        <option key={ws.id} value={ws.id}>
-                          {ws.shift_name}
-                        </option>
-                      ))}
-                    </Form.Select>
-                    <Form.Control.Feedback type="invalid">
-                      {errors.work_shift}
-                    </Form.Control.Feedback>
+                      placeholder="Select Work Shift"
+                      isSearchable={false}
+                      isInvalid={Boolean(errors.work_shift)}
+                      className={errors.work_shift ? 'is-invalid' : ''}
+                    />
+                    {errors.work_shift && (
+                      <div className="invalid-feedback d-block">{errors.work_shift}</div>
+                    )}
                   </Form.Group>
                 </Col>
 

@@ -258,7 +258,7 @@ const DriversList = () => {
             Refresh
           </Button>
           <Button as={Link} to="/admin/transport/driver/add" variant="primary">
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Driver
+            <i className="ti ti-plus me-1"></i>Add
           </Button>
         </Col>
       </Row>

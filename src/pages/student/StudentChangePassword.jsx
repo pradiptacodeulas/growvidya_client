@@ -383,9 +383,7 @@ const StudentChangePassword = () => {
                   Verifying...
                 </>
               ) : (
-                <>
-                  <i className="ti ti-check me-1"></i>Confirm &amp; Update
-                </>
+                'Confirm & Update'
               )}
             </Button>
           </Modal.Footer>

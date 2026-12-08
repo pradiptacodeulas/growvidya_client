@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { logoutAdmin } from '../../store/slices/authSlice';
+import { confirmLogout } from '../../utils/confirmModal';
 import logoDark from '../../assets/logo_dark.png';
 import logoSmall from '../../assets/logo-small.png';
 import { resolveImageUrl } from '../../utils/url.util';
@@ -299,8 +300,11 @@ const Sidebar = ({
     });
   };
 
-  const handleLogout = (e) => {
+  const handleLogout = async (e) => {
     e.preventDefault();
+    if (onCloseMobileMenu) onCloseMobileMenu();
+    const confirmed = await confirmLogout('Admin Portal');
+    if (!confirmed) return;
     dispatch(logoutAdmin());
   };
 
@@ -1300,39 +1304,56 @@ const Sidebar = ({
                           <span className="menu-arrow"></span>
                         </a>
                         <ul className={`sidebar-submenu-list ${openSubmenu.inventory ? 'submenu-open' : ''}`}>
-                          {(isSuperAdmin || can('inventory/masters', 'view')) && (
+                          {(isSuperAdmin ||
+                            can('inventory/masters', 'view') ||
+                            can('inventory/settings', 'view')) && (
                             <li>
                               <NavLink
-                                to="/admin/inventory/masters"
+                                to={
+                                  isSuperAdmin || can('inventory/masters', 'view')
+                                    ? '/admin/inventory/store-types'
+                                    : '/admin/inventory/settings'
+                                }
                                 className={({ isActive: navActive }) =>
-                                  navActive ? 'active' : ''
+                                  navActive ||
+                                  location.pathname.includes('/inventory/store-types') ||
+                                  location.pathname.includes('/inventory/item-types') ||
+                                  location.pathname.includes('/inventory/categories') ||
+                                  location.pathname.includes('/inventory/units') ||
+                                  location.pathname.includes('/inventory/settings')
+                                    ? 'active'
+                                    : ''
                                 }
                               >
-                                <span>Catalog &amp; Campus Stores</span>
+                                <span>Inventory Setup</span>
                               </NavLink>
                             </li>
                           )}
-                          {(isSuperAdmin || can('inventory/kits', 'view')) && (
+                          {(isSuperAdmin ||
+                            can('inventory/masters', 'view') ||
+                            can('inventory/suppliers', 'view') ||
+                            can('inventory/kits', 'view')) && (
                             <li>
                               <NavLink
-                                to="/admin/inventory/kits"
+                                to={
+                                  isSuperAdmin || can('inventory/masters', 'view')
+                                    ? '/admin/inventory/masters'
+                                    : can('inventory/suppliers', 'view')
+                                    ? '/admin/inventory/suppliers'
+                                    : '/admin/inventory/kits'
+                                }
                                 className={({ isActive: navActive }) =>
-                                  navActive ? 'active' : ''
+                                  navActive ||
+                                  location.pathname.includes('/inventory/masters') ||
+                                  location.pathname.includes('/inventory/items') ||
+                                  location.pathname.includes('/inventory/stores') ||
+                                  location.pathname.includes('/inventory/suppliers') ||
+                                  location.pathname.includes('/inventory/kits')
+                                    ? 'active'
+                                    : ''
                                 }
                               >
-                                <span>Academic Kit Bundles</span>
-                              </NavLink>
-                            </li>
-                          )}
-                          {(isSuperAdmin || can('inventory/suppliers', 'view')) && (
-                            <li>
-                              <NavLink
-                                to="/admin/inventory/suppliers"
-                                className={({ isActive: navActive }) =>
-                                  navActive ? 'active' : ''
-                                }
-                              >
-                                <span>Suppliers &amp; Rate Cards</span>
+                                <span>Catalog &amp; Stores</span>
                               </NavLink>
                             </li>
                           )}
@@ -1341,7 +1362,9 @@ const Sidebar = ({
                               <NavLink
                                 to="/admin/inventory/stock"
                                 className={({ isActive: navActive }) =>
-                                  navActive ? 'active' : ''
+                                  navActive || location.pathname.includes('/inventory/serials')
+                                    ? 'active'
+                                    : ''
                                 }
                               >
                                 <span>Live Stock &amp; Fixed Assets</span>
@@ -1358,6 +1381,7 @@ const Sidebar = ({
                                 className={({ isActive: navActive }) =>
                                   navActive ||
                                   location.pathname.includes('/inventory/requisitions') ||
+                                  location.pathname.includes('/inventory/purchase-orders') ||
                                   location.pathname.includes('/inventory/grn')
                                     ? 'active'
                                     : ''
@@ -1399,18 +1423,6 @@ const Sidebar = ({
                                 }
                               >
                                 <span>Transfers, Audits &amp; Bin Card</span>
-                              </NavLink>
-                            </li>
-                          )}
-                          {(isSuperAdmin || can('inventory/settings', 'view')) && (
-                            <li>
-                              <NavLink
-                                to="/admin/inventory/settings"
-                                className={({ isActive: navActive }) =>
-                                  navActive ? 'active' : ''
-                                }
-                              >
-                                <span>Inventory Governance</span>
                               </NavLink>
                             </li>
                           )}

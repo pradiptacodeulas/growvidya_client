@@ -168,6 +168,15 @@ const EditBeneficiary = () => {
     });
   };
 
+  const userTypeOptions = useMemo(
+    () => [
+      { value: '1', label: 'Staff' },
+      { value: '2', label: 'Teacher' },
+      { value: '3', label: 'Driver' },
+    ],
+    []
+  );
+
   const employeeOptions = useMemo(
     () =>
       employees.map((emp) => ({
@@ -319,18 +328,31 @@ const EditBeneficiary = () => {
                     <Form.Label className="fw-semibold">
                       Type <span className="text-danger">*</span>
                     </Form.Label>
-                    <Form.Select
+                    <AppSelect
+                      id="user_type"
                       name="user_type"
-                      value={formData.user_type}
-                      onChange={handleUserTypeChange}
+                      options={userTypeOptions}
+                      value={
+                        userTypeOptions.find(
+                          (opt) => String(opt.value) === String(formData.user_type)
+                        ) || null
+                      }
+                      onChange={(opt) =>
+                        handleUserTypeChange({
+                          target: { name: 'user_type', value: opt ? opt.value : '' },
+                        })
+                      }
                       isInvalid={Boolean(errors.user_type)}
-                    >
-                      <option value="">Select</option>
-                      <option value="1">Staff</option>
-                      <option value="2">Teacher</option>
-                      <option value="3">Driver</option>
-                    </Form.Select>
-                    <Form.Control.Feedback type="invalid">{errors.user_type}</Form.Control.Feedback>
+                      className={errors.user_type ? 'is-invalid' : ''}
+                      placeholder="Select"
+                      isSearchable={false}
+                      isClearable
+                    />
+                    {errors.user_type && (
+                      <Form.Control.Feedback type="invalid" className="d-block">
+                        {errors.user_type}
+                      </Form.Control.Feedback>
+                    )}
                   </Form.Group>
                 </Col>
 

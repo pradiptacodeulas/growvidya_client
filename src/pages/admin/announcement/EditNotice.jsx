@@ -24,6 +24,11 @@ import AppSelect from '../../../components/common/AppSelect';
 import RichTextEditor from '../../../components/common/RichTextEditor';
 import { decodeParam } from '../../../utils/idHelper';
 
+const STATUS_OPTIONS = [
+  { value: 1, label: 'Active' },
+  { value: 2, label: 'Inactive' },
+];
+
 const CORE_ROLE_PILLS = [
   { id: 'student', label: 'Students', icon: 'ti-school' },
   { id: 'parent', label: 'Parents', icon: 'ti-users' },
@@ -578,10 +583,23 @@ const EditNotice = () => {
               <Col md={3}>
                 <Form.Group controlId="noticeStatus">
                   <Form.Label className="fw-semibold">Status</Form.Label>
-                  <Form.Select name="status" value={formData.status} onChange={handleChange}>
-                    <option value={1}>Active</option>
-                    <option value={2}>Inactive</option>
-                  </Form.Select>
+                  <AppSelect
+                    id="noticeStatus"
+                    name="status"
+                    options={STATUS_OPTIONS}
+                    value={
+                      STATUS_OPTIONS.find((opt) => opt.value === Number(formData.status)) ||
+                      STATUS_OPTIONS[0]
+                    }
+                    onChange={(opt) =>
+                      handleChange({
+                        target: { name: 'status', value: opt ? opt.value : 1 },
+                      })
+                    }
+                    isSearchable={false}
+                    isClearable={false}
+                    isDisabled={submitting}
+                  />
                 </Form.Group>
               </Col>
             </Row>

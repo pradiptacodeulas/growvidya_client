@@ -19,7 +19,7 @@ import {
 import Tab from 'react-bootstrap/Tab';
 import Tabs from 'react-bootstrap/Tabs';
 import Table from 'react-bootstrap/Table';
-import LibrarySelect from '../../../components/library/LibrarySelect';
+import AppSelect from '../../../components/common/AppSelect';
 import { MEMBER_TYPE_OPTIONS, findOptionById } from '../../../constants/libraryEnums';
 import {
   fetchLibraryLookupApi,
@@ -336,28 +336,26 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
   );
 
   const selectedClassOption = useMemo(() => {
-    if (!polForm.class_id) return [];
+    if (!polForm.class_id) return null;
     const idStr = String(polForm.class_id);
     const found = classOptions.find((opt) => opt.id === idStr);
-    if (found) return [found];
-    return [
-      {
-        id: idStr,
-        label: polForm.class_name || `Class #${idStr}`,
-      },
-    ];
+    if (found) return found;
+    return {
+      id: idStr,
+      label: polForm.class_name || `Class #${idStr}`,
+    };
   }, [polForm.class_id, polForm.class_name, classOptions]);
 
   const selectedFeeComponentOption = useMemo(() => {
-    if (!settings?.default_fine_fee_component_id) return [];
+    if (!settings?.default_fine_fee_component_id) return null;
     const idStr = String(settings.default_fine_fee_component_id);
     const found = feeComponentOptions.find((opt) => opt.id === idStr);
-    if (found) return [found];
+    if (found) return found;
     const fallbackLabel =
       settings.default_fine_fee_component_name ||
       settings.fee_component_name ||
       `Fee Component #${idStr}`;
-    return [{ id: idStr, label: fallbackLabel }];
+    return { id: idStr, label: fallbackLabel };
   }, [settings, feeComponentOptions]);
 
   // Request sequence guards
@@ -1446,7 +1444,8 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
                           onClick={openAddCategoryModal}
                           disabled={isAllBranchesView}
                         >
-                          Add Category
+                          <i className="ti ti-plus me-1"></i>
+                          Add
                         </Button>
                       )}
                     </Stack>
@@ -1604,7 +1603,8 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
                           onClick={openAddAuthorModal}
                           disabled={isAllBranchesView}
                         >
-                          Add Author
+                          <i className="ti ti-plus me-1"></i>
+                          Add
                         </Button>
                       )}
                     </Stack>
@@ -1756,7 +1756,8 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
                           onClick={openAddPublisherModal}
                           disabled={isAllBranchesView}
                         >
-                          Add Publisher
+                          <i className="ti ti-plus me-1"></i>
+                          Add
                         </Button>
                       )}
                     </Stack>
@@ -1936,7 +1937,8 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
                             onClick={openAddPolicyModal}
                             disabled={isAllBranchesView}
                           >
-                            Add Policy
+                            <i className="ti ti-plus me-1"></i>
+                            Add
                           </Button>
                         )}
                       </Stack>
@@ -2204,17 +2206,17 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
                         <Col md={4}>
                           <Form.Group controlId="gov-fine-fee-component">
                             <Form.Label>Library Fine Fee Component</Form.Label>
-                            <LibrarySelect
+                            <AppSelect
                               id="gov-fine-fee-component-typeahead"
                               options={feeComponentOptions}
-                              selected={selectedFeeComponentOption}
+                              value={selectedFeeComponentOption}
                               placeholder="Default General Fee Ledger"
-                              disabled={!canEditSettings || savingSettings}
-                              onChange={(selected) =>
+                              isDisabled={!canEditSettings || savingSettings}
+                              onChange={(opt) =>
                                 setSettings((prev) => ({
                                   ...prev,
-                                  default_fine_fee_component_id: selected[0]?.id || null,
-                                  default_fine_fee_component_name: selected[0]?.label || null,
+                                  default_fine_fee_component_id: opt?.id || null,
+                                  default_fine_fee_component_name: opt?.label || null,
                                 }))
                               }
                             />
@@ -2329,12 +2331,12 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
             </Form.Group>
           </Modal.Body>
           <Modal.Footer>
-            <Button variant="secondary" onClick={closeCatModal} disabled={savingCat}>
+            <Button variant="outline-secondary" onClick={closeCatModal} disabled={savingCat}>
               Cancel
             </Button>
             <Button variant="primary" type="submit" disabled={savingCat}>
               {savingCat && <Spinner animation="border" size="sm" className="me-2" />}
-              {editingCatId ? 'Update Category' : 'Save Category'}
+              {editingCatId ? 'Update' : 'Create'}
             </Button>
           </Modal.Footer>
         </Form>
@@ -2371,29 +2373,29 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
 
             <Form.Group controlId="authorCountry">
               <Form.Label>Country / Nationality</Form.Label>
-              <LibrarySelect
+              <AppSelect
                 id="author-country-typeahead"
                 isLoading={countryLoading}
                 options={countryOptions}
-                selected={authForm.selected_country ? [authForm.selected_country] : []}
+                value={authForm.selected_country || null}
                 placeholder="Select country..."
-                disabled={savingAuth}
-                onChange={(selected) =>
+                isDisabled={savingAuth}
+                onChange={(opt) =>
                   setAuthForm((prev) => ({
                     ...prev,
-                    selected_country: selected[0] || null,
+                    selected_country: opt || null,
                   }))
                 }
               />
             </Form.Group>
           </Modal.Body>
           <Modal.Footer>
-            <Button variant="secondary" onClick={closeAuthModal} disabled={savingAuth}>
+            <Button variant="outline-secondary" onClick={closeAuthModal} disabled={savingAuth}>
               Cancel
             </Button>
             <Button variant="primary" type="submit" disabled={savingAuth}>
               {savingAuth && <Spinner animation="border" size="sm" className="me-2" />}
-              {editingAuthId ? 'Update Author' : 'Save Author'}
+              {editingAuthId ? 'Update' : 'Create'}
             </Button>
           </Modal.Footer>
         </Form>
@@ -2432,15 +2434,15 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
               <Col sm={6}>
                 <Form.Group controlId="publisherCountry">
                   <Form.Label>Country (Optional)</Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="publisher-country-typeahead"
                     isLoading={countryLoading}
                     options={countryOptions}
-                    selected={pubForm.selected_country ? [pubForm.selected_country] : []}
+                    value={pubForm.selected_country || null}
                     placeholder="Select country..."
-                    disabled={savingPub}
-                    onChange={(selected) => {
-                      const nextCountry = selected[0] || null;
+                    isDisabled={savingPub}
+                    onChange={(opt) => {
+                      const nextCountry = opt || null;
                       setPubForm((prev) => ({
                         ...prev,
                         selected_country: nextCountry,
@@ -2456,17 +2458,17 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
               <Col sm={6}>
                 <Form.Group controlId="publisherState">
                   <Form.Label>State (Optional)</Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="publisher-state-typeahead"
                     isLoading={stateLoading}
                     options={stateOptions}
-                    selected={pubForm.selected_state ? [pubForm.selected_state] : []}
+                    value={pubForm.selected_state || null}
                     placeholder={
                       pubForm.selected_country ? 'Select state...' : 'Select country first'
                     }
-                    disabled={savingPub || !pubForm.selected_country}
-                    onChange={(selected) => {
-                      const nextState = selected[0] || null;
+                    isDisabled={savingPub || !pubForm.selected_country}
+                    onChange={(opt) => {
+                      const nextState = opt || null;
                       setPubForm((prev) => ({
                         ...prev,
                         selected_state: nextState,
@@ -2481,23 +2483,27 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
 
             <Form.Group className="mb-3" controlId="publisherCity">
               <Form.Label>City</Form.Label>
-              <LibrarySelect
+              <AppSelect
                 id="publisher-city-typeahead"
-                allowNew
-                newSelectionPrefix="Use city: "
+                isCreatable
+                formatCreateLabel={(inputVal) => `Use city: ${inputVal}`}
                 isLoading={cityLoading}
                 options={cityOptions}
-                selected={pubForm.selected_city ? [pubForm.selected_city] : []}
+                value={pubForm.selected_city || null}
                 placeholder={
                   pubForm.selected_state
                     ? 'Select or type city...'
                     : 'Pick Country & State or type city...'
                 }
-                disabled={savingPub}
-                onChange={(selected) =>
+                isDisabled={savingPub}
+                onChange={(opt) =>
                   setPubForm((prev) => ({
                     ...prev,
-                    selected_city: selected[0] || null,
+                    selected_city: opt
+                      ? opt.__isNew__
+                        ? { id: opt.value, label: opt.label, customOption: true }
+                        : opt
+                      : null,
                   }))
                 }
               />
@@ -2538,12 +2544,12 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
             </Form.Group>
           </Modal.Body>
           <Modal.Footer>
-            <Button variant="secondary" onClick={closePubModal} disabled={savingPub}>
+            <Button variant="outline-secondary" onClick={closePubModal} disabled={savingPub}>
               Cancel
             </Button>
             <Button variant="primary" type="submit" disabled={savingPub}>
               {savingPub && <Spinner animation="border" size="sm" className="me-2" />}
-              {editingPubId ? 'Update Publisher' : 'Save Publisher'}
+              {editingPubId ? 'Update' : 'Create'}
             </Button>
           </Modal.Footer>
         </Form>
@@ -2583,15 +2589,15 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
                   <Form.Label>
                     Member Type <span className="text-danger">*</span>
                   </Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="pol-member-type-typeahead"
-                    clearButton={false}
+                    isClearable={false}
                     options={MEMBER_TYPE_OPTIONS}
-                    selected={selectedPolicyMemberType}
+                    value={selectedPolicyMemberType}
                     placeholder="Select member type..."
-                    disabled={savingPol}
-                    onChange={(selected) => {
-                      const nextType = selected[0]?.id || '';
+                    isDisabled={savingPol}
+                    onChange={(opt) => {
+                      const nextType = opt?.id || '';
                       setPolForm((prev) => ({
                         ...prev,
                         member_type: nextType,
@@ -2606,17 +2612,17 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
               <Col md={3}>
                 <Form.Group controlId="polClass">
                   <Form.Label>Class (Optional)</Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="pol-class-typeahead"
                     options={classOptions}
-                    selected={selectedClassOption}
+                    value={selectedClassOption}
                     placeholder="All Classes"
-                    disabled={savingPol || polForm.member_type !== 'STUDENT'}
-                    onChange={(selected) =>
+                    isDisabled={savingPol || polForm.member_type !== 'STUDENT'}
+                    onChange={(opt) =>
                       setPolForm((prev) => ({
                         ...prev,
-                        class_id: selected[0]?.id || '',
-                        class_name: selected[0]?.label || '',
+                        class_id: opt?.id || '',
+                        class_name: opt?.label || '',
                       }))
                     }
                   />
@@ -2778,12 +2784,12 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
             </Row>
           </Modal.Body>
           <Modal.Footer>
-            <Button variant="secondary" onClick={closePolModal} disabled={savingPol}>
+            <Button variant="outline-secondary" onClick={closePolModal} disabled={savingPol}>
               Cancel
             </Button>
             <Button variant="primary" type="submit" disabled={savingPol}>
               {savingPol && <Spinner animation="border" size="sm" className="me-2" />}
-              {editingPolId ? 'Update Policy' : 'Save Policy'}
+              {editingPolId ? 'Update' : 'Create'}
             </Button>
           </Modal.Footer>
         </Form>
@@ -2804,7 +2810,7 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
         </Modal.Body>
         <Modal.Footer>
           <Button
-            variant="secondary"
+            variant="outline-secondary"
             disabled={deleting}
             onClick={() => setDeleteTarget(null)}
           >

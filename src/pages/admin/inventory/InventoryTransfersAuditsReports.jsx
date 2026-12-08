@@ -1,12 +1,15 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
+  Alert,
   Badge,
   Button,
   Card,
   Col,
   Form,
+  InputGroup,
+  Modal,
   Row,
   Spinner,
   Stack,
@@ -15,87 +18,190 @@ import {
   Tabs,
 } from 'react-bootstrap';
 import AppSelect from '../../../components/common/AppSelect';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
+import { confirmAction } from '../../../utils/confirmModal';
+import {
+  EMPTY_PAGINATION,
+  PAGE_SIZE_OPTIONS,
+  parsePaginatedResponse,
+  unwrapListResponse,
+  findSelectOption,
+  getApiErrorMessage,
+} from '../../../utils/inventoryHelpers';
 import {
   fetchInventoryTransfersApi,
-  createInventoryTransferApi,
   dispatchInventoryTransferApi,
   receiveInventoryTransferApi,
   fetchInventoryAuditsApi,
-  createInventoryAuditApi,
   approveInventoryAuditApi,
   fetchInventoryLedgerApi,
   fetchInventoryOverviewApi,
   fetchInventoryStoresApi,
   fetchInventoryItemsApi,
+  fetchInventoryOptionsApi,
 } from '../../../api/adminInventory.api';
 
-const findOption = (options, value) =>
-  value !== '' && value !== null && value !== undefined
-    ? options.find((opt) => String(opt.value) === String(value)) || null
-    : null;
+const TAB_ROUTES = {
+  transfers: '/admin/inventory/transfers',
+  audits: '/admin/inventory/audits',
+  reports: '/admin/inventory/reports',
+};
+
+const TRANSFER_STATUS_OPTIONS = [
+  { value: 'REQUESTED', label: 'Requested' },
+  { value: 'APPROVED', label: 'Approved' },
+  { value: 'IN_TRANSIT', label: 'In Transit' },
+  { value: 'PARTIALLY_RECEIVED', label: 'Partially Received' },
+  { value: 'RECEIVED', label: 'Received' },
+  { value: 'REJECTED', label: 'Rejected' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+];
+
+const AUDIT_STATUS_OPTIONS = [
+  { value: 'COUNTING', label: 'Counting' },
+  { value: 'PENDING_APPROVAL', label: 'Pending Approval' },
+  { value: 'POSTED', label: 'Posted' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+];
+
+const TXN_TYPE_FALLBACK = [
+  { value: 'OPENING_STOCK', label: 'Opening Stock' },
+  { value: 'GRN_IN', label: 'GRN In' },
+  { value: 'GRN_REVERSAL_OUT', label: 'GRN Reversal Out' },
+  { value: 'ISSUE_OUT', label: 'Issue Out' },
+  { value: 'RETURN_RESTOCK_IN', label: 'Return Restock In' },
+  { value: 'TRANSFER_DISPATCH_OUT', label: 'Transfer Dispatch Out' },
+  { value: 'TRANSFER_RECEIPT_IN', label: 'Transfer Receipt In' },
+  { value: 'TRANSIT_LOSS_OUT', label: 'Transit Loss Out' },
+  { value: 'AUDIT_SURPLUS_IN', label: 'Audit Surplus In' },
+  { value: 'AUDIT_SHORTAGE_OUT', label: 'Audit Shortage Out' },
+  { value: 'SCRAP_WRITEOFF_OUT', label: 'Scrap Writeoff Out' },
+];
+
+const resolveTabFromPath = (path) => {
+  if (path.includes('/transfers')) return 'transfers';
+  if (path.includes('/audits')) return 'audits';
+  return 'reports';
+};
+
+const getTransferStatusBadge = (status) => {
+  const s = String(status || '').toUpperCase();
+  if (s === 'RECEIVED') return { bg: 'success', text: undefined };
+  if (s === 'IN_TRANSIT' || s === 'PARTIALLY_RECEIVED') return { bg: 'warning', text: 'dark' };
+  if (s === 'REJECTED' || s === 'CANCELLED') return { bg: 'danger', text: undefined };
+  return { bg: 'info', text: 'dark' };
+};
+
+const getAuditStatusBadge = (status) => {
+  const s = String(status || '').toUpperCase();
+  if (s === 'POSTED') return { bg: 'success', text: undefined };
+  if (s === 'CANCELLED') return { bg: 'danger', text: undefined };
+  if (s === 'COUNTING') return { bg: 'info', text: 'dark' };
+  return { bg: 'warning', text: 'dark' };
+};
 
 const InventoryTransfersAuditsReports = () => {
   const location = useLocation();
-  const resolveTab = (path) => {
-    if (path.includes('/transfers')) return 'transfers';
-    if (path.includes('/audits')) return 'audits';
-    return 'reports';
-  };
+  const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState(() => resolveTab(location.pathname));
-  const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState(() => resolveTabFromPath(location.pathname));
+  const [branchVersion, setBranchVersion] = useState(0);
 
-  const [transfers, setTransfers] = useState([]);
-  const [audits, setAudits] = useState([]);
-  const [ledger, setLedger] = useState([]);
-  const [overview, setOverview] = useState(null);
+  // Shared lookups
   const [stores, setStores] = useState([]);
   const [items, setItems] = useState([]);
+  const [dbOptions, setDbOptions] = useState({ txnTypes: [] });
 
-  const [ledgerFilter, setLedgerFilter] = useState({
-    storeId: '',
-    itemId: '',
-    txnType: '',
-  });
+  // Tab 1: Transfers
+  const [transferRows, setTransferRows] = useState([]);
+  const [transferPagination, setTransferPagination] = useState(EMPTY_PAGINATION);
+  const [transferLoading, setTransferLoading] = useState(false);
+  const [transferPage, setTransferPage] = useState(1);
+  const [transferLimit, setTransferLimit] = useState(10);
+  const [transferSearchInput, setTransferSearchInput] = useState('');
+  const [transferSearch, setTransferSearch] = useState('');
+  const [transferStatusFilter, setTransferStatusFilter] = useState('');
+  const [transferActionId, setTransferActionId] = useState(null);
+  const transferSeqRef = useRef(0);
 
-  const [transferForm, setTransferForm] = useState({
-    from_store_id: '',
-    to_store_id: '',
-    transit_vehicle_ref: '',
-    remarks: '',
-    items: [{ item_id: '', requested_qty: 1 }],
-  });
+  // Receive Goods Modal state
+  const [receiveModalTransfer, setReceiveModalTransfer] = useState(null);
+  const [receiveLines, setReceiveLines] = useState([]);
+  const [receiveSaving, setReceiveSaving] = useState(false);
+  const receiveSubmitLockRef = useRef(false);
 
-  const [auditForm, setAuditForm] = useState({
-    store_id: '',
-    audit_date: new Date().toISOString().slice(0, 10),
-    remarks: '',
-    items: [{ item_id: '', physical_counted_qty: 0, variance_reason: '' }],
-  });
+  // Tab 2: Physical Audits
+  const [auditRows, setAuditRows] = useState([]);
+  const [auditPagination, setAuditPagination] = useState(EMPTY_PAGINATION);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditLimit, setAuditLimit] = useState(10);
+  const [auditSearchInput, setAuditSearchInput] = useState('');
+  const [auditSearch, setAuditSearch] = useState('');
+  const [auditStoreFilter, setAuditStoreFilter] = useState('');
+  const [auditStatusFilter, setAuditStatusFilter] = useState('');
+  const [auditActionId, setAuditActionId] = useState(null);
+  const auditSeqRef = useRef(0);
+
+  // Tab 3: Overview & Bin Card Ledger
+  const [overview, setOverview] = useState(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const overviewSeqRef = useRef(0);
+
+  const [ledgerRows, setLedgerRows] = useState([]);
+  const [ledgerPagination, setLedgerPagination] = useState(EMPTY_PAGINATION);
+  const [ledgerLoading, setLedgerLoading] = useState(false);
+  const [ledgerPage, setLedgerPage] = useState(1);
+  const [ledgerLimit, setLedgerLimit] = useState(10);
+  const [ledgerSearchInput, setLedgerSearchInput] = useState('');
+  const [ledgerSearch, setLedgerSearch] = useState('');
+  const [ledgerStoreFilter, setLedgerStoreFilter] = useState('');
+  const [ledgerItemFilter, setLedgerItemFilter] = useState('');
+  const [ledgerTxnTypeFilter, setLedgerTxnTypeFilter] = useState('');
+  const [ledgerFromDate, setLedgerFromDate] = useState('');
+  const [ledgerToDate, setLedgerToDate] = useState('');
+  const ledgerSeqRef = useRef(0);
+
+  // Sync URL pathname -> tab
+  useEffect(() => {
+    setActiveTab(resolveTabFromPath(location.pathname));
+  }, [location.pathname]);
+
+  // Branch switch handler
+  useEffect(() => {
+    const onBranchChange = () => {
+      setTransferPage(1);
+      setAuditPage(1);
+      setLedgerPage(1);
+      setBranchVersion((v) => v + 1);
+    };
+    window.addEventListener('branch_changed', onBranchChange);
+    return () => window.removeEventListener('branch_changed', onBranchChange);
+  }, []);
+
+  // Load shared lookup dropdowns
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetchInventoryStoresApi({ limit: 500 }).catch(() => ({ data: [] })),
+      fetchInventoryItemsApi({ limit: 500 }).catch(() => ({ data: [] })),
+      fetchInventoryOptionsApi().catch(() => ({ data: null })),
+    ]).then(([stRes, itRes, optRes]) => {
+      if (!active) return;
+      setStores(unwrapListResponse(stRes));
+      setItems(unwrapListResponse(itRes));
+      if (optRes?.data) {
+        setDbOptions(optRes.data);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [branchVersion]);
 
   const storeOptions = useMemo(
     () => stores.map((s) => ({ value: String(s.id), label: s.store_name })),
     [stores]
-  );
-
-  const storeWithBranchOptions = useMemo(
-    () =>
-      stores.map((s) => ({
-        value: String(s.id),
-        label: `${s.store_name} (${s.branch_name || 'Main'})`,
-      })),
-    [stores]
-  );
-
-  const destinationStoreOptions = useMemo(
-    () =>
-      stores
-        .filter((s) => String(s.id) !== String(transferForm.from_store_id))
-        .map((s) => ({
-          value: String(s.id),
-          label: `${s.store_name} (${s.branch_name || 'Main'})`,
-        })),
-    [stores, transferForm.from_store_id]
   );
 
   const itemOptions = useMemo(
@@ -103,78 +209,325 @@ const InventoryTransfersAuditsReports = () => {
     [items]
   );
 
+  const txnTypeOptions = useMemo(() => {
+    const dynamic = (dbOptions.txnTypes || []).map((opt) => ({
+      value: opt.code,
+      label: opt.label,
+    }));
+    return dynamic.length > 0 ? dynamic : TXN_TYPE_FALLBACK;
+  }, [dbOptions.txnTypes]);
+
+  // Debounce searches (350ms)
   useEffect(() => {
-    setActiveTab(resolveTab(location.pathname));
-  }, [location.pathname]);
+    const timer = setTimeout(() => {
+      setTransferSearch(transferSearchInput.trim());
+      setTransferPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [transferSearchInput]);
 
-  const loadData = useCallback(async () => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setAuditSearch(auditSearchInput.trim());
+      setAuditPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [auditSearchInput]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setLedgerSearch(ledgerSearchInput.trim());
+      setLedgerPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [ledgerSearchInput]);
+
+  // Fetch Tab 1: Transfers
+  const loadTransfers = useCallback(async () => {
+    const seq = ++transferSeqRef.current;
     try {
-      setLoading(true);
-      const [trfRes, audRes, ledRes, ovRes, stRes, itRes] = await Promise.all([
-        fetchInventoryTransfersApi().catch(() => ({ data: [] })),
-        fetchInventoryAuditsApi().catch(() => ({ data: [] })),
-        fetchInventoryLedgerApi(ledgerFilter).catch(() => ({ data: [] })),
-        fetchInventoryOverviewApi().catch(() => ({ data: null })),
-        fetchInventoryStoresApi().catch(() => ({ data: [] })),
-        fetchInventoryItemsApi().catch(() => ({ data: [] })),
-      ]);
-
-      setTransfers(Array.isArray(trfRes?.data) ? trfRes.data : []);
-      setAudits(Array.isArray(audRes?.data) ? audRes.data : []);
-      setLedger(Array.isArray(ledRes?.data) ? ledRes.data : []);
-      if (ovRes?.data) setOverview(ovRes.data);
-      setStores(Array.isArray(stRes?.data) ? stRes.data : []);
-      setItems(Array.isArray(itRes?.data) ? itRes.data : []);
+      setTransferLoading(true);
+      const res = await fetchInventoryTransfersApi({
+        page: transferPage,
+        limit: transferLimit,
+        search: transferSearch || undefined,
+        transferStatus: transferStatusFilter || undefined,
+      });
+      if (seq !== transferSeqRef.current) return;
+      const parsed = parsePaginatedResponse(res, transferPage, transferLimit);
+      setTransferRows(parsed.items);
+      setTransferPagination(parsed.pagination);
     } catch (err) {
-      toast.error('Failed to load transfers, audits & ledger reports.');
+      if (seq !== transferSeqRef.current) return;
+      toast.error(getApiErrorMessage(err, 'Failed to load stock transfers.'));
     } finally {
-      setLoading(false);
+      if (seq === transferSeqRef.current) {
+        setTransferLoading(false);
+      }
     }
-  }, [ledgerFilter]);
+  }, [transferPage, transferLimit, transferSearch, transferStatusFilter, branchVersion]);
+
+  // Fetch Tab 2: Audits
+  const loadAudits = useCallback(async () => {
+    const seq = ++auditSeqRef.current;
+    try {
+      setAuditLoading(true);
+      const res = await fetchInventoryAuditsApi({
+        page: auditPage,
+        limit: auditLimit,
+        search: auditSearch || undefined,
+        storeId: auditStoreFilter || undefined,
+        auditStatus: auditStatusFilter || undefined,
+      });
+      if (seq !== auditSeqRef.current) return;
+      const parsed = parsePaginatedResponse(res, auditPage, auditLimit);
+      setAuditRows(parsed.items);
+      setAuditPagination(parsed.pagination);
+    } catch (err) {
+      if (seq !== auditSeqRef.current) return;
+      toast.error(getApiErrorMessage(err, 'Failed to load physical stock audits.'));
+    } finally {
+      if (seq === auditSeqRef.current) {
+        setAuditLoading(false);
+      }
+    }
+  }, [auditPage, auditLimit, auditSearch, auditStoreFilter, auditStatusFilter, branchVersion]);
+
+  // Fetch Tab 3a: Overview Metrics
+  const loadOverview = useCallback(async () => {
+    const seq = ++overviewSeqRef.current;
+    try {
+      setOverviewLoading(true);
+      const res = await fetchInventoryOverviewApi();
+      if (seq !== overviewSeqRef.current) return;
+      setOverview(res?.data || null);
+    } catch (err) {
+      if (seq !== overviewSeqRef.current) return;
+      toast.error(getApiErrorMessage(err, 'Failed to load inventory valuation overview.'));
+    } finally {
+      if (seq === overviewSeqRef.current) {
+        setOverviewLoading(false);
+      }
+    }
+  }, [branchVersion]);
+
+  // Fetch Tab 3b: Bin Card Ledger
+  const loadLedger = useCallback(async () => {
+    const seq = ++ledgerSeqRef.current;
+    try {
+      setLedgerLoading(true);
+      const res = await fetchInventoryLedgerApi({
+        page: ledgerPage,
+        limit: ledgerLimit,
+        search: ledgerSearch || undefined,
+        storeId: ledgerStoreFilter || undefined,
+        itemId: ledgerItemFilter || undefined,
+        txnType: ledgerTxnTypeFilter || undefined,
+        fromDate: ledgerFromDate || undefined,
+        toDate: ledgerToDate || undefined,
+      });
+      if (seq !== ledgerSeqRef.current) return;
+      const parsed = parsePaginatedResponse(res, ledgerPage, ledgerLimit);
+      setLedgerRows(parsed.items);
+      setLedgerPagination(parsed.pagination);
+    } catch (err) {
+      if (seq !== ledgerSeqRef.current) return;
+      toast.error(getApiErrorMessage(err, 'Failed to load bin card stock ledger.'));
+    } finally {
+      if (seq === ledgerSeqRef.current) {
+        setLedgerLoading(false);
+      }
+    }
+  }, [
+    ledgerPage,
+    ledgerLimit,
+    ledgerSearch,
+    ledgerStoreFilter,
+    ledgerItemFilter,
+    ledgerTxnTypeFilter,
+    ledgerFromDate,
+    ledgerToDate,
+    branchVersion,
+  ]);
 
   useEffect(() => {
-    loadData();
-    const onBranchChange = () => loadData();
-    window.addEventListener('branch_changed', onBranchChange);
-    return () => window.removeEventListener('branch_changed', onBranchChange);
-  }, [loadData]);
+    if (activeTab === 'transfers') loadTransfers();
+  }, [activeTab, loadTransfers]);
 
-  const handleCreateTransfer = async (e) => {
-    e.preventDefault();
-    try {
-      const cleanItems = transferForm.items.filter((i) => Number(i.item_id) > 0);
-      await createInventoryTransferApi({ ...transferForm, items: cleanItems });
-      toast.success('Transfer created and stock reserved at source store.');
-      setTransferForm({
-        from_store_id: '',
-        to_store_id: '',
-        transit_vehicle_ref: '',
-        remarks: '',
-        items: [{ item_id: '', requested_qty: 1 }],
-      });
-      loadData();
-    } catch (err) {
-      toast.error(err?.response?.data?.message || 'Failed to create stock transfer.');
+  useEffect(() => {
+    if (activeTab === 'audits') loadAudits();
+  }, [activeTab, loadAudits]);
+
+  useEffect(() => {
+    if (activeTab === 'reports') {
+      loadOverview();
+    }
+  }, [activeTab, loadOverview]);
+
+  useEffect(() => {
+    if (activeTab === 'reports') {
+      loadLedger();
+    }
+  }, [activeTab, loadLedger]);
+
+  const handleTabSelect = (key) => {
+    if (!key) return;
+    setActiveTab(key);
+    const targetPath = TAB_ROUTES[key];
+    if (targetPath && location.pathname !== targetPath) {
+      navigate(targetPath);
     }
   };
 
-  const handleCreateAudit = async (e) => {
-    e.preventDefault();
-    try {
-      const cleanItems = auditForm.items.filter((i) => Number(i.item_id) > 0);
-      await createInventoryAuditApi({ ...auditForm, items: cleanItems });
-      toast.success('Physical stock audit recorded.');
-      setAuditForm({
-        store_id: '',
-        audit_date: new Date().toISOString().slice(0, 10),
-        remarks: '',
-        items: [{ item_id: '', physical_counted_qty: 0, variance_reason: '' }],
-      });
-      loadData();
-    } catch (err) {
-      toast.error(err?.response?.data?.message || 'Failed to record physical audit.');
+  const handleRefreshActive = () => {
+    if (activeTab === 'transfers') loadTransfers();
+    else if (activeTab === 'audits') loadAudits();
+    else {
+      loadOverview();
+      loadLedger();
     }
   };
+
+  const activeLoading =
+    activeTab === 'transfers'
+      ? transferLoading
+      : activeTab === 'audits'
+      ? auditLoading
+      : overviewLoading || ledgerLoading;
+
+  // Dispatch Transfer Action
+  const handleDispatchTransfer = async (transfer) => {
+    const confirmed = await confirmAction({
+      title: 'Dispatch Stock Transfer',
+      message: `Dispatch transfer ${transfer.transfer_number} from ${transfer.from_store_name} to ${transfer.to_store_name}? Stock will be deducted from the source store and moved to IN_TRANSIT.`,
+      confirmText: 'Dispatch Goods',
+      variant: 'warning',
+    });
+    if (!confirmed) return;
+
+    try {
+      setTransferActionId(transfer.id);
+      await dispatchInventoryTransferApi(transfer.id);
+      toast.success(`Transfer ${transfer.transfer_number} dispatched (IN_TRANSIT).`);
+      loadTransfers();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to dispatch stock transfer.'));
+    } finally {
+      setTransferActionId(null);
+    }
+  };
+
+  // Receive Goods Modal handlers
+  const handleOpenReceiveModal = (transfer) => {
+    const lines = (transfer.items || []).map((ti) => {
+      const dispatchedQty = Number(ti.dispatched_qty || ti.requested_qty || 0);
+      return {
+        id: ti.id,
+        item_id: ti.item_id,
+        item_name: ti.item_name,
+        sku_code: ti.sku_code,
+        unit_symbol: ti.unit_symbol,
+        asset_tag_code: ti.asset_tag_code,
+        dispatched_qty: dispatchedQty,
+        received_qty: dispatchedQty,
+        discrepancy_note: ti.discrepancy_note || '',
+      };
+    });
+    setReceiveModalTransfer(transfer);
+    setReceiveLines(lines);
+  };
+
+  const handleCloseReceiveModal = () => {
+    if (receiveSaving) return;
+    setReceiveModalTransfer(null);
+    setReceiveLines([]);
+  };
+
+  const handleSubmitReceiveTransfer = async (e) => {
+    e.preventDefault();
+    if (!receiveModalTransfer || receiveSubmitLockRef.current) return;
+
+    for (const line of receiveLines) {
+      const rec = Number(line.received_qty);
+      if (!Number.isFinite(rec) || rec < 0 || rec > line.dispatched_qty) {
+        toast.warning(
+          `Received qty for "${line.item_name}" must be between 0 and ${line.dispatched_qty}.`
+        );
+        return;
+      }
+    }
+
+    try {
+      receiveSubmitLockRef.current = true;
+      setReceiveSaving(true);
+      await receiveInventoryTransferApi(receiveModalTransfer.id, {
+        items: receiveLines.map((line) => ({
+          id: line.id,
+          item_id: line.item_id,
+          received_qty: Number(line.received_qty),
+          discrepancy_note: line.discrepancy_note?.trim() || null,
+        })),
+      });
+      toast.success(
+        `Transfer ${receiveModalTransfer.transfer_number} received into ${receiveModalTransfer.to_store_name}.`
+      );
+      setReceiveModalTransfer(null);
+      setReceiveLines([]);
+      loadTransfers();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to confirm transfer receipt.'));
+    } finally {
+      setReceiveSaving(false);
+      receiveSubmitLockRef.current = false;
+    }
+  };
+
+  // Approve & Reconcile Audit Action
+  const handleApproveAudit = async (audit) => {
+    const confirmed = await confirmAction({
+      title: 'Approve & Reconcile Stock Audit',
+      message: `Approve audit ${audit.audit_number} for ${audit.store_name}? All counted variances will be permanently posted to the stock balance and immutable bin card ledger.`,
+      confirmText: 'Approve & Reconcile',
+      variant: 'success',
+    });
+    if (!confirmed) return;
+
+    try {
+      setAuditActionId(audit.id);
+      await approveInventoryAuditApi(audit.id);
+      toast.success(`Audit ${audit.audit_number} reconciled and posted to stock ledger.`);
+      loadAudits();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to approve & reconcile audit.'));
+    } finally {
+      setAuditActionId(null);
+    }
+  };
+
+  const hasActiveLedgerFilters = Boolean(
+    ledgerSearchInput ||
+      ledgerStoreFilter ||
+      ledgerItemFilter ||
+      ledgerTxnTypeFilter ||
+      ledgerFromDate ||
+      ledgerToDate
+  );
+
+  const handleClearLedgerFilters = () => {
+    setLedgerSearchInput('');
+    setLedgerSearch('');
+    setLedgerStoreFilter('');
+    setLedgerItemFilter('');
+    setLedgerTxnTypeFilter('');
+    setLedgerFromDate('');
+    setLedgerToDate('');
+    setLedgerPage(1);
+  };
+
+  const hasShortageInModal = useMemo(
+    () => receiveLines.some((l) => Number(l.received_qty) < Number(l.dispatched_qty)),
+    [receiveLines]
+  );
 
   return (
     <div className="content">
@@ -189,8 +542,12 @@ const InventoryTransfersAuditsReports = () => {
           </p>
         </Col>
         <Col xs="auto">
-          <Button variant="outline-primary" size="sm" onClick={loadData} disabled={loading}>
-            {loading ? (
+          <Button
+            variant="outline-primary"
+            onClick={handleRefreshActive}
+            disabled={activeLoading}
+          >
+            {activeLoading ? (
               <Spinner animation="border" size="sm" className="me-2" />
             ) : (
               <i className="ti ti-refresh me-2"></i>
@@ -203,490 +560,456 @@ const InventoryTransfersAuditsReports = () => {
       <Tabs
         id="inventory-transfers-audits-reports-tabs"
         activeKey={activeTab}
-        onSelect={(key) => key && setActiveTab(key)}
+        onSelect={handleTabSelect}
         className="mb-3"
       >
-        {/* TAB 1: TWO-PHASE TRANSFERS */}
-        <Tab
-          eventKey="transfers"
-          title={
-            <>
-              <i className="ti ti-arrows-transfer-up me-1"></i>
-              Two-Phase Stock Transfers ({transfers.length})
-            </>
-          }
-        >
-          <Row className="g-3">
-            <Col lg={4}>
-              <Card className="shadow-sm">
-                <Card.Header className="bg-white">
-                  <Card.Title as="h5" className="mb-0 fw-bold">
-                    Initiate Store / Campus Transfer
-                  </Card.Title>
-                </Card.Header>
-                <Card.Body>
-                  <Form onSubmit={handleCreateTransfer}>
-                    <Form.Group className="mb-2" controlId="transferFromStore">
-                      <Form.Label className="small fw-semibold">
-                        From Source Store <span className="text-danger">*</span>
-                      </Form.Label>
-                      <AppSelect
-                        id="transferFromStore"
-                        size="sm"
-                        options={storeWithBranchOptions}
-                        value={findOption(storeWithBranchOptions, transferForm.from_store_id)}
-                        onChange={(opt) => {
-                          const nextFrom = opt ? opt.value : '';
-                          setTransferForm((prev) => ({
-                            ...prev,
-                            from_store_id: nextFrom,
-                            to_store_id:
-                              String(prev.to_store_id) === String(nextFrom)
-                                ? ''
-                                : prev.to_store_id,
-                          }));
-                        }}
-                        placeholder="Select Source Store"
-                        required
-                      />
-                    </Form.Group>
-
-                    <Form.Group className="mb-2" controlId="transferToStore">
-                      <Form.Label className="small fw-semibold">
-                        To Destination Store <span className="text-danger">*</span>
-                      </Form.Label>
-                      <AppSelect
-                        id="transferToStore"
-                        size="sm"
-                        options={destinationStoreOptions}
-                        value={findOption(destinationStoreOptions, transferForm.to_store_id)}
-                        onChange={(opt) =>
-                          setTransferForm({ ...transferForm, to_store_id: opt ? opt.value : '' })
-                        }
-                        placeholder="Select Destination Store"
-                        required
-                      />
-                    </Form.Group>
-
-                    <Form.Group className="mb-3" controlId="transferVehicleRef">
-                      <Form.Label className="small fw-semibold">Vehicle / Challan Ref</Form.Label>
-                      <Form.Control
-                        type="text"
-                        size="sm"
-                        value={transferForm.transit_vehicle_ref}
-                        onChange={(e) =>
-                          setTransferForm({
-                            ...transferForm,
-                            transit_vehicle_ref: e.target.value,
-                          })
-                        }
-                      />
-                    </Form.Group>
-
-                    <div className="border-top pt-2 mb-2">
-                      <div className="d-flex justify-content-between align-items-center mb-2">
-                        <span className="small fw-bold">Transfer Items</span>
-                        <Button
-                          type="button"
-                          variant="outline-primary"
-                          size="sm"
-                          onClick={() =>
-                            setTransferForm({
-                              ...transferForm,
-                              items: [...transferForm.items, { item_id: '', requested_qty: 1 }],
-                            })
-                          }
-                        >
-                          + Add Line
-                        </Button>
-                      </div>
-                      {transferForm.items.map((row, idx) => (
-                        <Row className="g-1 mb-2 align-items-center" key={idx}>
-                          <Col xs={8}>
-                            <AppSelect
-                              size="sm"
-                              options={itemOptions}
-                              value={findOption(itemOptions, row.item_id)}
-                              onChange={(opt) => {
-                                const next = [...transferForm.items];
-                                next[idx] = { ...next[idx], item_id: opt ? opt.value : '' };
-                                setTransferForm({ ...transferForm, items: next });
-                              }}
-                              placeholder="Select Item"
-                              required
-                            />
-                          </Col>
-                          <Col xs={4}>
-                            <Form.Control
-                              type="number"
-                              size="sm"
-                              min="1"
-                              value={row.requested_qty}
-                              onChange={(e) => {
-                                const next = [...transferForm.items];
-                                next[idx] = { ...next[idx], requested_qty: e.target.value };
-                                setTransferForm({ ...transferForm, items: next });
-                              }}
-                              required
-                            />
-                          </Col>
-                        </Row>
-                      ))}
-                    </div>
-
-                    <Button type="submit" variant="primary" size="sm" className="w-100 mt-2">
-                      Create &amp; Reserve Transfer
-                    </Button>
-                  </Form>
-                </Card.Body>
-              </Card>
-            </Col>
-
-            <Col lg={8}>
-              <Card className="shadow-sm">
-                <Card.Header className="bg-white">
+        {/* TAB 1: TWO-PHASE STOCK TRANSFERS */}
+        <Tab eventKey="transfers" title="Two-Phase Stock Transfers">
+          <Card className="shadow-sm">
+            <Card.Header className="bg-white py-3">
+              <Row className="align-items-center justify-content-between g-2">
+                <Col xs={12} md="auto">
                   <Card.Title as="h5" className="mb-0 fw-bold">
                     Inter-Store &amp; Inter-Branch Transfers
                   </Card.Title>
-                </Card.Header>
-                <Card.Body className="p-0">
-                  <Table striped bordered hover responsive className="align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="small text-muted">
-                        <th>Transfer No</th>
-                        <th>From Store &rarr; To Store</th>
-                        <th>Items</th>
-                        <th>Status</th>
-                        <th className="text-end">Workflow Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {transfers.length === 0 ? (
-                        <tr>
-                          <td colSpan={5} className="text-center py-4 text-muted">
-                            No stock transfers found.
-                          </td>
-                        </tr>
-                      ) : (
-                        transfers.map((t) => (
-                          <tr key={t.id}>
-                            <td className="fw-bold text-primary">{t.transfer_number}</td>
-                            <td>
-                              <span className="fw-semibold">{t.from_store_name}</span> &rarr;{' '}
-                              <span className="fw-bold text-dark">{t.to_store_name}</span>
-                            </td>
-                            <td className="small">
-                              {(t.items || [])
-                                .map((ti) => `${ti.item_name} (${Number(ti.requested_qty)})`)
-                                .join(', ')}
-                            </td>
-                            <td>
-                              <Badge
-                                bg={
-                                  t.transfer_status === 'RECEIVED'
-                                    ? 'success'
-                                    : t.transfer_status === 'IN_TRANSIT'
-                                    ? 'warning'
-                                    : 'info'
-                                }
-                                text={t.transfer_status !== 'RECEIVED' ? 'dark' : undefined}
-                              >
-                                {t.transfer_status}
-                              </Badge>
-                            </td>
-                            <td className="text-end">
-                              {t.transfer_status === 'APPROVED' && (
-                                <Button
-                                  type="button"
-                                  variant="warning"
-                                  size="sm"
-                                  className="text-dark fw-semibold"
-                                  onClick={async () => {
-                                    try {
-                                      await dispatchInventoryTransferApi(t.id);
-                                      toast.success('Dispatched (IN_TRANSIT).');
-                                      loadData();
-                                    } catch (err) {
-                                      toast.error(
-                                        err?.response?.data?.message || 'Dispatch failed.'
-                                      );
-                                    }
-                                  }}
-                                >
-                                  1. Dispatch Goods
-                                </Button>
-                              )}
-                              {t.transfer_status === 'IN_TRANSIT' && (
-                                <Button
-                                  type="button"
-                                  variant="success"
-                                  size="sm"
-                                  onClick={async () => {
-                                    try {
-                                      await receiveInventoryTransferApi(t.id);
-                                      toast.success('Received into destination store.');
-                                      loadData();
-                                    } catch (err) {
-                                      toast.error(
-                                        err?.response?.data?.message || 'Receipt failed.'
-                                      );
-                                    }
-                                  }}
-                                >
-                                  2. Confirm Receipt
-                                </Button>
-                              )}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </Table>
-                </Card.Body>
-              </Card>
-            </Col>
-          </Row>
-        </Tab>
-
-        {/* TAB 2: PHYSICAL AUDITS */}
-        <Tab
-          eventKey="audits"
-          title={
-            <>
-              <i className="ti ti-clipboard-check me-1"></i>
-              Physical Stock Audits ({audits.length})
-            </>
-          }
-        >
-          <Row className="g-3">
-            <Col lg={5}>
-              <Card className="shadow-sm">
-                <Card.Header className="bg-white">
-                  <Card.Title as="h5" className="mb-0 fw-bold">
-                    Record Physical Stock Audit
-                  </Card.Title>
-                </Card.Header>
-                <Card.Body>
-                  <Form onSubmit={handleCreateAudit}>
-                    <Row className="g-2 mb-3">
-                      <Col xs={6}>
-                        <Form.Group controlId="auditStore">
-                          <Form.Label className="small fw-semibold">
-                            Store <span className="text-danger">*</span>
-                          </Form.Label>
-                          <AppSelect
-                            id="auditStore"
-                            size="sm"
-                            options={storeOptions}
-                            value={findOption(storeOptions, auditForm.store_id)}
-                            onChange={(opt) =>
-                              setAuditForm({ ...auditForm, store_id: opt ? opt.value : '' })
-                            }
-                            placeholder="Select Store"
-                            required
-                          />
-                        </Form.Group>
-                      </Col>
-                      <Col xs={6}>
-                        <Form.Group controlId="auditDate">
-                          <Form.Label className="small fw-semibold">Audit Date</Form.Label>
-                          <Form.Control
-                            type="date"
-                            size="sm"
-                            value={auditForm.audit_date}
-                            onChange={(e) =>
-                              setAuditForm({ ...auditForm, audit_date: e.target.value })
-                            }
-                            required
-                          />
-                        </Form.Group>
-                      </Col>
-                    </Row>
-
-                    <div className="border-top pt-2 mb-2">
-                      <div className="d-flex justify-content-between align-items-center mb-2">
-                        <span className="small fw-bold">Physical Counted Quantities</span>
+                </Col>
+                <Col xs={12} md>
+                  <Stack
+                    direction="horizontal"
+                    gap={2}
+                    className="flex-wrap justify-content-md-end"
+                  >
+                    <InputGroup style={{ maxWidth: '260px' }}>
+                      <InputGroup.Text>
+                        <i className="ti ti-search"></i>
+                      </InputGroup.Text>
+                      <Form.Control
+                        type="text"
+                        placeholder="Search transfer no or store..."
+                        value={transferSearchInput}
+                        onChange={(e) => setTransferSearchInput(e.target.value)}
+                      />
+                      {transferSearchInput && (
                         <Button
-                          type="button"
-                          variant="outline-primary"
-                          size="sm"
-                          onClick={() =>
-                            setAuditForm({
-                              ...auditForm,
-                              items: [
-                                ...auditForm.items,
-                                { item_id: '', physical_counted_qty: 0, variance_reason: '' },
-                              ],
-                            })
-                          }
+                          variant="outline-secondary"
+                          onClick={() => setTransferSearchInput('')}
+                          aria-label="Clear search"
                         >
-                          + Add Item
+                          <i className="ti ti-x"></i>
                         </Button>
-                      </div>
-                      {auditForm.items.map((row, idx) => (
-                        <Row className="g-1 mb-2 align-items-center" key={idx}>
-                          <Col xs={5}>
-                            <AppSelect
-                              size="sm"
-                              options={itemOptions}
-                              value={findOption(itemOptions, row.item_id)}
-                              onChange={(opt) => {
-                                const next = [...auditForm.items];
-                                next[idx] = { ...next[idx], item_id: opt ? opt.value : '' };
-                                setAuditForm({ ...auditForm, items: next });
-                              }}
-                              placeholder="Select Item"
-                              required
-                            />
-                          </Col>
-                          <Col xs={3}>
-                            <Form.Control
-                              type="number"
-                              size="sm"
-                              min="0"
-                              step="0.01"
-                              placeholder="Counted"
-                              value={row.physical_counted_qty}
-                              onChange={(e) => {
-                                const next = [...auditForm.items];
-                                next[idx] = { ...next[idx], physical_counted_qty: e.target.value };
-                                setAuditForm({ ...auditForm, items: next });
-                              }}
-                              required
-                            />
-                          </Col>
-                          <Col xs={4}>
-                            <Form.Control
-                              type="text"
-                              size="sm"
-                              placeholder="Reason"
-                              value={row.variance_reason}
-                              onChange={(e) => {
-                                const next = [...auditForm.items];
-                                next[idx] = { ...next[idx], variance_reason: e.target.value };
-                                setAuditForm({ ...auditForm, items: next });
-                              }}
-                            />
-                          </Col>
-                        </Row>
-                      ))}
+                      )}
+                    </InputGroup>
+
+                    <div style={{ minWidth: '195px' }}>
+                      <AppSelect
+                        id="transfer-status-filter"
+                        options={TRANSFER_STATUS_OPTIONS}
+                        value={findSelectOption(TRANSFER_STATUS_OPTIONS, transferStatusFilter)}
+                        onChange={(opt) => {
+                          setTransferStatusFilter(opt ? opt.value : '');
+                          setTransferPage(1);
+                        }}
+                        placeholder="All Statuses"
+                        isClearable
+                        isSearchable={false}
+                      />
                     </div>
 
-                    <Button type="submit" variant="primary" size="sm" className="w-100 mt-2">
-                      Submit Physical Audit
+                    <Button
+                      variant="primary"
+                      onClick={() => navigate('/admin/inventory/transfers/new')}
+                    >
+                      <i className="ti ti-plus me-1"></i>
+                      Add
                     </Button>
-                  </Form>
-                </Card.Body>
-              </Card>
-            </Col>
+                  </Stack>
+                </Col>
+              </Row>
+            </Card.Header>
 
-            <Col lg={7}>
-              <Card className="shadow-sm">
-                <Card.Header className="bg-white">
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr className="small text-muted">
+                    <th>Transfer No</th>
+                    <th>From Store &rarr; To Store</th>
+                    <th>Items</th>
+                    <th>Status</th>
+                    <th className="text-end">Workflow Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {transferLoading ? (
+                    <tr>
+                      <td colSpan={5} className="text-center py-4 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2" />
+                        Loading stock transfers...
+                      </td>
+                    </tr>
+                  ) : transferRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="text-center py-4 text-muted">
+                        No stock transfers found.
+                      </td>
+                    </tr>
+                  ) : (
+                    transferRows.map((t) => {
+                      const badge = getTransferStatusBadge(t.transfer_status);
+                      const isActing = transferActionId === t.id;
+                      const canDispatch = ['REQUESTED', 'APPROVED'].includes(t.transfer_status);
+                      const canReceive = t.transfer_status === 'IN_TRANSIT';
+
+                      return (
+                        <tr key={t.id}>
+                          <td>
+                            <span className="fw-bold text-primary d-block">
+                              {t.transfer_number}
+                            </span>
+                            {t.transit_vehicle_ref && (
+                              <span className="small text-muted">Ref: {t.transit_vehicle_ref}</span>
+                            )}
+                          </td>
+                          <td>
+                            <span className="fw-semibold">{t.from_store_name}</span> &rarr;{' '}
+                            <span className="fw-bold text-dark">{t.to_store_name}</span>
+                            {(t.from_branch_name || t.to_branch_name) && (
+                              <span className="d-block small text-muted">
+                                {t.from_branch_name || '-'} &rarr; {t.to_branch_name || '-'}
+                              </span>
+                            )}
+                          </td>
+                          <td className="small">
+                            {(t.items || [])
+                              .map((ti) => `${ti.item_name} (${Number(ti.requested_qty)})`)
+                              .join(', ')}
+                          </td>
+                          <td>
+                            <Badge bg={badge.bg} text={badge.text}>
+                              {t.transfer_status}
+                            </Badge>
+                          </td>
+                          <td className="text-end">
+                            {canDispatch && (
+                              <Button
+                                type="button"
+                                variant="warning"
+                                size="sm"
+                                className="text-dark fw-semibold"
+                                disabled={isActing}
+                                onClick={() => handleDispatchTransfer(t)}
+                              >
+                                {isActing ? (
+                                  <Spinner animation="border" size="sm" />
+                                ) : (
+                                  '1. Dispatch Goods'
+                                )}
+                              </Button>
+                            )}
+                            {canReceive && (
+                              <Button
+                                type="button"
+                                variant="success"
+                                size="sm"
+                                disabled={isActing}
+                                onClick={() => handleOpenReceiveModal(t)}
+                              >
+                                2. Receive Goods
+                              </Button>
+                            )}
+                            {!canDispatch && !canReceive && (
+                              <span className="text-muted small">-</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </Table>
+            </Card.Body>
+
+            <TablePaginationFooter
+              page={transferPagination.page}
+              limit={transferLimit}
+              total={transferPagination.total}
+              totalPages={transferPagination.totalPages}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+              itemLabel="transfers"
+              loading={transferLoading}
+              onPageChange={setTransferPage}
+              onLimitChange={(sz) => {
+                setTransferLimit(sz);
+                setTransferPage(1);
+              }}
+            />
+          </Card>
+        </Tab>
+
+        {/* TAB 2: PHYSICAL STOCK AUDITS */}
+        <Tab eventKey="audits" title="Physical Stock Audits">
+          <Card className="shadow-sm">
+            <Card.Header className="bg-white py-3">
+              <Row className="align-items-center justify-content-between g-2">
+                <Col xs={12} xl="auto">
                   <Card.Title as="h5" className="mb-0 fw-bold">
                     Physical Audits &amp; Variance Reconciliation
                   </Card.Title>
-                </Card.Header>
-                <Card.Body className="p-0">
-                  <Table striped bordered hover responsive className="align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="small text-muted">
-                        <th>Audit No</th>
-                        <th>Store / Date</th>
-                        <th>Variances</th>
-                        <th>Status</th>
-                        <th className="text-end">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {audits.length === 0 ? (
-                        <tr>
-                          <td colSpan={5} className="text-center py-4 text-muted">
-                            No physical audits recorded yet.
+                </Col>
+                <Col xs={12} xl>
+                  <Stack
+                    direction="horizontal"
+                    gap={2}
+                    className="flex-wrap justify-content-xl-end"
+                  >
+                    <InputGroup style={{ maxWidth: '250px' }}>
+                      <InputGroup.Text>
+                        <i className="ti ti-search"></i>
+                      </InputGroup.Text>
+                      <Form.Control
+                        type="text"
+                        placeholder="Search audit no or store..."
+                        value={auditSearchInput}
+                        onChange={(e) => setAuditSearchInput(e.target.value)}
+                      />
+                      {auditSearchInput && (
+                        <Button
+                          variant="outline-secondary"
+                          onClick={() => setAuditSearchInput('')}
+                          aria-label="Clear search"
+                        >
+                          <i className="ti ti-x"></i>
+                        </Button>
+                      )}
+                    </InputGroup>
+
+                    <div style={{ minWidth: '185px' }}>
+                      <AppSelect
+                        id="audit-store-filter"
+                        options={storeOptions}
+                        value={findSelectOption(storeOptions, auditStoreFilter)}
+                        onChange={(opt) => {
+                          setAuditStoreFilter(opt ? opt.value : '');
+                          setAuditPage(1);
+                        }}
+                        placeholder="All Stores"
+                        isClearable
+                      />
+                    </div>
+
+                    <div style={{ minWidth: '185px' }}>
+                      <AppSelect
+                        id="audit-status-filter"
+                        options={AUDIT_STATUS_OPTIONS}
+                        value={findSelectOption(AUDIT_STATUS_OPTIONS, auditStatusFilter)}
+                        onChange={(opt) => {
+                          setAuditStatusFilter(opt ? opt.value : '');
+                          setAuditPage(1);
+                        }}
+                        placeholder="All Statuses"
+                        isClearable
+                        isSearchable={false}
+                      />
+                    </div>
+
+                    <Button
+                      variant="primary"
+                      onClick={() => navigate('/admin/inventory/audits/new')}
+                    >
+                      <i className="ti ti-plus me-1"></i>
+                      Add
+                    </Button>
+                  </Stack>
+                </Col>
+              </Row>
+            </Card.Header>
+
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr className="small text-muted">
+                    <th>Audit No</th>
+                    <th>Store / Date</th>
+                    <th>Variances</th>
+                    <th>Status</th>
+                    <th className="text-end">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {auditLoading ? (
+                    <tr>
+                      <td colSpan={5} className="text-center py-4 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2" />
+                        Loading physical stock audits...
+                      </td>
+                    </tr>
+                  ) : auditRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="text-center py-4 text-muted">
+                        No physical audits recorded yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    auditRows.map((a) => {
+                      const badge = getAuditStatusBadge(a.audit_status);
+                      const isActing = auditActionId === a.id;
+                      return (
+                        <tr key={a.id}>
+                          <td className="fw-bold text-primary">{a.audit_number}</td>
+                          <td>
+                            <span className="fw-bold d-block">{a.store_name}</span>
+                            <span className="small text-muted">
+                              {a.audit_date
+                                ? new Date(a.audit_date).toLocaleDateString('en-GB')
+                                : ''}
+                            </span>
+                          </td>
+                          <td className="small">
+                            {(a.items || [])
+                              .map(
+                                (ai) =>
+                                  `${ai.item_name}: Sys ${Number(
+                                    ai.system_qty_snapshot
+                                  )} -> Count ${Number(ai.physical_counted_qty)} (Δ ${Number(
+                                    ai.variance_qty
+                                  )})`
+                              )
+                              .join(' | ')}
+                          </td>
+                          <td>
+                            <Badge bg={badge.bg} text={badge.text}>
+                              {a.audit_status}
+                            </Badge>
+                          </td>
+                          <td className="text-end">
+                            {a.audit_status === 'PENDING_APPROVAL' ? (
+                              <Button
+                                type="button"
+                                variant="success"
+                                size="sm"
+                                disabled={isActing}
+                                onClick={() => handleApproveAudit(a)}
+                              >
+                                {isActing ? (
+                                  <Spinner animation="border" size="sm" />
+                                ) : (
+                                  'Approve & Reconcile'
+                                )}
+                              </Button>
+                            ) : (
+                              <span className="text-muted small">-</span>
+                            )}
                           </td>
                         </tr>
-                      ) : (
-                        audits.map((a) => (
-                          <tr key={a.id}>
-                            <td className="fw-bold text-primary">{a.audit_number}</td>
-                            <td>
-                              <span className="fw-bold d-block">{a.store_name}</span>
-                              <span className="small text-muted">
-                                {a.audit_date
-                                  ? new Date(a.audit_date).toLocaleDateString('en-GB')
-                                  : ''}
-                              </span>
-                            </td>
-                            <td className="small">
-                              {(a.items || [])
-                                .map(
-                                  (ai) =>
-                                    `${ai.item_name}: Sys ${Number(
-                                      ai.system_qty_snapshot
-                                    )} -> Count ${Number(ai.physical_counted_qty)} (Δ ${Number(
-                                      ai.variance_qty
-                                    )})`
-                                )
-                                .join(' | ')}
-                            </td>
-                            <td>
-                              <Badge
-                                bg={a.audit_status === 'POSTED' ? 'success' : 'warning'}
-                                text={a.audit_status === 'POSTED' ? undefined : 'dark'}
-                              >
-                                {a.audit_status}
-                              </Badge>
-                            </td>
-                            <td className="text-end">
-                              {a.audit_status !== 'POSTED' && (
-                                <Button
-                                  type="button"
-                                  variant="success"
-                                  size="sm"
-                                  onClick={async () => {
-                                    try {
-                                      await approveInventoryAuditApi(a.id);
-                                      toast.success(
-                                        'Audit reconciled and posted to stock ledger.'
-                                      );
-                                      loadData();
-                                    } catch (err) {
-                                      toast.error(
-                                        err?.response?.data?.message || 'Approval failed.'
-                                      );
-                                    }
-                                  }}
-                                >
-                                  Approve &amp; Reconcile
-                                </Button>
-                              )}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </Table>
-                </Card.Body>
-              </Card>
-            </Col>
-          </Row>
+                      );
+                    })
+                  )}
+                </tbody>
+              </Table>
+            </Card.Body>
+
+            <TablePaginationFooter
+              page={auditPagination.page}
+              limit={auditLimit}
+              total={auditPagination.total}
+              totalPages={auditPagination.totalPages}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+              itemLabel="audits"
+              loading={auditLoading}
+              onPageChange={setAuditPage}
+              onLimitChange={(sz) => {
+                setAuditLimit(sz);
+                setAuditPage(1);
+              }}
+            />
+          </Card>
         </Tab>
 
-        {/* TAB 3: IMMUTABLE BIN CARD LEDGER & CATEGORY VALUATION REPORT */}
-        <Tab
-          eventKey="reports"
-          title={
-            <>
-              <i className="ti ti-report-analytics me-1"></i>
-              Bin Card Ledger &amp; Valuation Reports ({ledger.length})
-            </>
-          }
-        >
+        {/* TAB 3: BIN CARD LEDGER & VALUATION REPORTS */}
+        <Tab eventKey="reports" title="Bin Card Ledger & Valuation Reports">
           <Row className="g-3">
+            {/* KPI OVERVIEW CARDS */}
+            {overview && (
+              <Col xs={12}>
+                <Row className="g-3">
+                  <Col xs={12} sm={6} lg={3}>
+                    <Card className="shadow-sm h-100">
+                      <Card.Body>
+                        <div className="text-muted small fw-semibold mb-1">
+                          Total Stock Valuation
+                        </div>
+                        <h4 className="fw-bold text-primary mb-0">
+                          ₹{Number(overview.totalValuation || 0).toLocaleString('en-IN')}
+                        </h4>
+                        <div className="small text-muted mt-1">
+                          {Number(overview.totalUnitsOnHand || 0).toLocaleString('en-IN')} units on
+                          hand
+                        </div>
+                      </Card.Body>
+                    </Card>
+                  </Col>
+
+                  <Col xs={12} sm={6} lg={3}>
+                    <Card className="shadow-sm h-100">
+                      <Card.Body>
+                        <div className="text-muted small fw-semibold mb-1">
+                          Active Catalog &amp; Stores
+                        </div>
+                        <h4 className="fw-bold text-dark mb-0">
+                          {Number(overview.totalItems || 0)} SKUs
+                        </h4>
+                        <div className="small text-muted mt-1">
+                          Across {Number(overview.totalStores || 0)} active stores
+                        </div>
+                      </Card.Body>
+                    </Card>
+                  </Col>
+
+                  <Col xs={12} sm={6} lg={3}>
+                    <Card className="shadow-sm h-100">
+                      <Card.Body>
+                        <div className="text-muted small fw-semibold mb-1">
+                          Open Purchase Orders
+                        </div>
+                        <h4 className="fw-bold text-info mb-0">
+                          {Number(overview.openPurchaseOrders || 0)} POs
+                        </h4>
+                        <div className="small text-muted mt-1">
+                          Value: ₹{Number(overview.openPoValue || 0).toLocaleString('en-IN')}
+                        </div>
+                      </Card.Body>
+                    </Card>
+                  </Col>
+
+                  <Col xs={12} sm={6} lg={3}>
+                    <Card className="shadow-sm h-100">
+                      <Card.Body>
+                        <div className="text-muted small fw-semibold mb-1">
+                          Low-Stock Reorder Alerts
+                        </div>
+                        <h4
+                          className={`fw-bold mb-0 ${
+                            Number(overview.lowStockCount || 0) > 0
+                              ? 'text-danger'
+                              : 'text-success'
+                          }`}
+                        >
+                          {Number(overview.lowStockCount || 0)} Items
+                        </h4>
+                        <div className="small text-muted mt-1">
+                          {Number(overview.pendingRequisitions || 0)} pending requisitions
+                        </div>
+                      </Card.Body>
+                    </Card>
+                  </Col>
+                </Row>
+              </Col>
+            )}
+
+            {/* CATEGORY VALUATION BREAKDOWN */}
             {overview && Array.isArray(overview.byCategory) && overview.byCategory.length > 0 && (
               <Col xs={12}>
                 <Card className="shadow-sm">
-                  <Card.Header className="bg-white">
+                  <Card.Header className="bg-white py-3">
                     <Card.Title as="h5" className="mb-0 fw-bold">
                       Category-wise Stock Valuation Summary
                     </Card.Title>
@@ -706,7 +1029,7 @@ const InventoryTransfersAuditsReports = () => {
                         {overview.byCategory.map((cat, idx) => (
                           <tr key={idx}>
                             <td className="fw-bold text-dark">{cat.category_name}</td>
-                            <td>{cat.default_item_type}</td>
+                            <td>{cat.default_item_type_name || cat.default_item_type || '—'}</td>
                             <td className="text-center">{cat.items_count}</td>
                             <td className="text-end fw-semibold">{Number(cat.total_qty)}</td>
                             <td className="text-end fw-bold text-primary">
@@ -721,41 +1044,123 @@ const InventoryTransfersAuditsReports = () => {
               </Col>
             )}
 
+            {/* SERVER-PAGINATED BIN CARD LEDGER */}
             <Col xs={12}>
               <Card className="shadow-sm">
-                <Card.Header className="bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-                  <Card.Title as="h5" className="mb-0 fw-bold">
-                    Immutable Append-Only Bin Card Ledger (inv_stock_ledger)
-                  </Card.Title>
-                  <Stack direction="horizontal" gap={2} className="flex-wrap">
-                    <div style={{ minWidth: '185px' }}>
+                <Card.Header className="bg-white py-3">
+                  <Row className="align-items-center justify-content-between g-2 mb-2">
+                    <Col xs={12} md="auto">
+                      <Card.Title as="h5" className="mb-0 fw-bold">
+                        Immutable Append-Only Bin Card Ledger
+                      </Card.Title>
+                    </Col>
+                    {hasActiveLedgerFilters && (
+                      <Col xs="auto">
+                        <Button
+                          variant="outline-secondary"
+                          onClick={handleClearLedgerFilters}
+                        >
+                          <i className="ti ti-filter-off me-1"></i>
+                          Clear Filters
+                        </Button>
+                      </Col>
+                    )}
+                  </Row>
+
+                  <Row className="g-2 align-items-center">
+                    <Col xs={12} md={6} lg={3}>
+                      <InputGroup>
+                        <InputGroup.Text>
+                          <i className="ti ti-search"></i>
+                        </InputGroup.Text>
+                        <Form.Control
+                          type="text"
+                          placeholder="Search voucher, item, SKU..."
+                          value={ledgerSearchInput}
+                          onChange={(e) => setLedgerSearchInput(e.target.value)}
+                        />
+                        {ledgerSearchInput && (
+                          <Button
+                            variant="outline-secondary"
+                            onClick={() => setLedgerSearchInput('')}
+                            aria-label="Clear search"
+                          >
+                            <i className="ti ti-x"></i>
+                          </Button>
+                        )}
+                      </InputGroup>
+                    </Col>
+
+                    <Col xs={12} sm={6} lg={2}>
                       <AppSelect
                         id="ledger-store-filter"
-                        size="sm"
                         options={storeOptions}
-                        value={findOption(storeOptions, ledgerFilter.storeId)}
-                        onChange={(opt) =>
-                          setLedgerFilter({ ...ledgerFilter, storeId: opt ? opt.value : '' })
-                        }
+                        value={findSelectOption(storeOptions, ledgerStoreFilter)}
+                        onChange={(opt) => {
+                          setLedgerStoreFilter(opt ? opt.value : '');
+                          setLedgerPage(1);
+                        }}
                         placeholder="All Stores"
                         isClearable
                       />
-                    </div>
-                    <div style={{ minWidth: '215px' }}>
+                    </Col>
+
+                    <Col xs={12} sm={6} lg={3}>
                       <AppSelect
                         id="ledger-item-filter"
-                        size="sm"
                         options={itemOptions}
-                        value={findOption(itemOptions, ledgerFilter.itemId)}
-                        onChange={(opt) =>
-                          setLedgerFilter({ ...ledgerFilter, itemId: opt ? opt.value : '' })
-                        }
+                        value={findSelectOption(itemOptions, ledgerItemFilter)}
+                        onChange={(opt) => {
+                          setLedgerItemFilter(opt ? opt.value : '');
+                          setLedgerPage(1);
+                        }}
                         placeholder="All Items"
                         isClearable
                       />
-                    </div>
-                  </Stack>
+                    </Col>
+
+                    <Col xs={12} sm={6} lg={2}>
+                      <AppSelect
+                        id="ledger-txn-type-filter"
+                        options={txnTypeOptions}
+                        value={findSelectOption(txnTypeOptions, ledgerTxnTypeFilter)}
+                        onChange={(opt) => {
+                          setLedgerTxnTypeFilter(opt ? opt.value : '');
+                          setLedgerPage(1);
+                        }}
+                        placeholder="All Txn Types"
+                        isClearable
+                      />
+                    </Col>
+
+                    <Col xs={6} sm={3} lg={1}>
+                      <Form.Control
+                        type="date"
+                        aria-label="From Date"
+                        title="From Date"
+                        value={ledgerFromDate}
+                        onChange={(e) => {
+                          setLedgerFromDate(e.target.value);
+                          setLedgerPage(1);
+                        }}
+                      />
+                    </Col>
+
+                    <Col xs={6} sm={3} lg={1}>
+                      <Form.Control
+                        type="date"
+                        aria-label="To Date"
+                        title="To Date"
+                        value={ledgerToDate}
+                        onChange={(e) => {
+                          setLedgerToDate(e.target.value);
+                          setLedgerPage(1);
+                        }}
+                      />
+                    </Col>
+                  </Row>
                 </Card.Header>
+
                 <Card.Body className="p-0">
                   <Table striped bordered hover responsive className="align-middle mb-0">
                     <thead className="table-light">
@@ -772,21 +1177,21 @@ const InventoryTransfersAuditsReports = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {ledger.length === 0 ? (
+                      {ledgerLoading ? (
                         <tr>
                           <td colSpan={9} className="text-center py-4 text-muted">
-                            {loading ? (
-                              <>
-                                <Spinner animation="border" size="sm" className="me-2" />
-                                Loading bin card ledger...
-                              </>
-                            ) : (
-                              'No stock movements recorded yet.'
-                            )}
+                            <Spinner animation="border" size="sm" className="me-2" />
+                            Loading bin card ledger...
+                          </td>
+                        </tr>
+                      ) : ledgerRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={9} className="text-center py-4 text-muted">
+                            No stock movements recorded yet.
                           </td>
                         </tr>
                       ) : (
-                        ledger.map((l) => (
+                        ledgerRows.map((l) => (
                           <tr key={l.id}>
                             <td className="small text-muted">
                               {l.created_at
@@ -824,11 +1229,170 @@ const InventoryTransfersAuditsReports = () => {
                     </tbody>
                   </Table>
                 </Card.Body>
+
+                <TablePaginationFooter
+                  page={ledgerPagination.page}
+                  limit={ledgerLimit}
+                  total={ledgerPagination.total}
+                  totalPages={ledgerPagination.totalPages}
+                  pageSizeOptions={PAGE_SIZE_OPTIONS}
+                  itemLabel="ledger entries"
+                  loading={ledgerLoading}
+                  onPageChange={setLedgerPage}
+                  onLimitChange={(sz) => {
+                    setLedgerLimit(sz);
+                    setLedgerPage(1);
+                  }}
+                />
               </Card>
             </Col>
           </Row>
         </Tab>
       </Tabs>
+
+      {/* RECEIVE GOODS MODAL (FOR IN_TRANSIT TRANSFERS) */}
+      <Modal
+        show={Boolean(receiveModalTransfer)}
+        onHide={handleCloseReceiveModal}
+        size="lg"
+        centered
+        backdrop="static"
+      >
+        <Modal.Header closeButton={!receiveSaving}>
+          <Modal.Title as="h5" className="fw-bold">
+            Receive Transfer Goods
+            {receiveModalTransfer ? ` — ${receiveModalTransfer.transfer_number}` : ''}
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleSubmitReceiveTransfer}>
+          <Modal.Body>
+            {receiveModalTransfer && (
+              <>
+                <div className="bg-light border rounded p-2 mb-3 small">
+                  <Row className="g-2">
+                    <Col sm={6}>
+                      <span className="text-muted d-block">From Source Store</span>
+                      <strong>{receiveModalTransfer.from_store_name}</strong>
+                    </Col>
+                    <Col sm={6}>
+                      <span className="text-muted d-block">To Destination Store</span>
+                      <strong>{receiveModalTransfer.to_store_name}</strong>
+                    </Col>
+                  </Row>
+                </div>
+
+                {hasShortageInModal && (
+                  <Alert variant="warning" className="py-2 small">
+                    One or more items have received quantity less than dispatched quantity. The
+                    transfer will be marked <strong>PARTIALLY_RECEIVED</strong> and the shortage
+                    logged as transit loss.
+                  </Alert>
+                )}
+
+                <Table striped bordered hover responsive size="sm" className="align-middle mb-0">
+                  <thead className="table-light">
+                    <tr className="small text-muted">
+                      <th>Item</th>
+                      <th className="text-end" style={{ width: '110px' }}>
+                        Dispatched
+                      </th>
+                      <th style={{ width: '130px' }}>Received Qty</th>
+                      <th className="text-end" style={{ width: '90px' }}>
+                        Shortage
+                      </th>
+                      <th>Discrepancy Note</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {receiveLines.map((line, idx) => {
+                      const recQty = Number(line.received_qty);
+                      const shortage = Math.max(
+                        0,
+                        Number((line.dispatched_qty - (Number.isFinite(recQty) ? recQty : 0)).toFixed(4))
+                      );
+                      return (
+                        <tr key={line.id || idx}>
+                          <td className="small">
+                            <span className="fw-semibold d-block">{line.item_name}</span>
+                            <span className="text-muted">
+                              {line.sku_code}
+                              {line.asset_tag_code ? ` • Tag: ${line.asset_tag_code}` : ''}
+                            </span>
+                          </td>
+                          <td className="text-end fw-semibold">
+                            {line.dispatched_qty} {line.unit_symbol || ''}
+                          </td>
+                          <td>
+                            <Form.Control
+                              type="number"
+                              min="0"
+                              max={line.dispatched_qty}
+                              step="0.01"
+                              value={line.received_qty}
+                              disabled={receiveSaving}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setReceiveLines((prev) =>
+                                  prev.map((row, i) =>
+                                    i === idx ? { ...row, received_qty: val } : row
+                                  )
+                                );
+                              }}
+                              required
+                            />
+                          </td>
+                          <td
+                            className={`text-end fw-bold ${
+                              shortage > 0 ? 'text-danger' : 'text-muted'
+                            }`}
+                          >
+                            {shortage}
+                          </td>
+                          <td>
+                            <Form.Control
+                              type="text"
+                              placeholder={shortage > 0 ? 'Explain shortage/damage...' : 'Optional'}
+                              value={line.discrepancy_note}
+                              disabled={receiveSaving}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setReceiveLines((prev) =>
+                                  prev.map((row, i) =>
+                                    i === idx ? { ...row, discrepancy_note: val } : row
+                                  )
+                                );
+                              }}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </Table>
+              </>
+            )}
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              variant="outline-secondary"
+              onClick={handleCloseReceiveModal}
+              disabled={receiveSaving}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="success" disabled={receiveSaving}>
+              {receiveSaving ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-2" />
+                  Confirming Receipt...
+                </>
+              ) : (
+                'Confirm Receipt'
+              )}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </div>
   );
 };

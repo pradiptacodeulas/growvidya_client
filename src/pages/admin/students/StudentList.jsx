@@ -406,6 +406,23 @@ const StudentList = () => {
     [filteredSections]
   );
 
+  const statusOptions = useMemo(
+    () => [
+      { value: '1', label: 'Active' },
+      { value: '2', label: 'Inactive' },
+    ],
+    []
+  );
+
+  const genderOptions = useMemo(
+    () => [
+      { value: 'Male', label: 'Male' },
+      { value: 'Female', label: 'Female' },
+      { value: 'Other', label: 'Other' },
+    ],
+    []
+  );
+
   return (
     <div className="content">
       {/* Page Header */}
@@ -451,7 +468,7 @@ const StudentList = () => {
             className="d-inline-flex align-items-center"
             onClick={() => navigate('/admin/students/add')}
           >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Student
+            <i className="ti ti-plus me-1"></i>Add
           </Button>
         </Col>
       </Row>
@@ -549,15 +566,18 @@ const StudentList = () => {
               <Col xs={12} sm={6} md={4} lg={3}>
                 <Form.Group controlId="student-filter-status">
                   <Form.Label className="fw-semibold">Status</Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    inputId="student-filter-status"
                     name="status"
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                  >
-                    <option value="">All</option>
-                    <option value="1">Active</option>
-                    <option value="2">Inactive</option>
-                  </Form.Select>
+                    options={statusOptions}
+                    value={
+                      statusOptions.find((opt) => String(opt.value) === String(status)) || null
+                    }
+                    onChange={(opt) => setStatus(opt ? opt.value : '')}
+                    placeholder="All"
+                    isSearchable={false}
+                    isClearable
+                  />
                 </Form.Group>
               </Col>
 
@@ -841,14 +861,16 @@ const StudentList = () => {
               <Col md={4}>
                 <Form.Group controlId="modal-gender">
                   <Form.Label className="fw-semibold">Gender</Form.Label>
-                  <Form.Select
-                    value={formData.gender}
-                    onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                  >
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Other">Other</option>
-                  </Form.Select>
+                  <AppSelect
+                    inputId="modal-gender"
+                    options={genderOptions}
+                    value={genderOptions.find((opt) => opt.value === formData.gender) || null}
+                    onChange={(opt) =>
+                      setFormData({ ...formData, gender: opt ? opt.value : 'Male' })
+                    }
+                    isSearchable={false}
+                    isClearable={false}
+                  />
                 </Form.Group>
               </Col>
               <Col md={4}>
@@ -904,7 +926,7 @@ const StudentList = () => {
               Cancel
             </Button>
             <Button type="submit" variant="primary" className="px-4">
-              {editingStudent ? 'Save Changes' : 'Create Student'}
+              {editingStudent ? 'Update' : 'Create'}
             </Button>
           </Modal.Footer>
         </Form>

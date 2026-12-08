@@ -14,6 +14,11 @@ import { decodeParam } from '../../../utils/idHelper';
 import AppSelect from '../../../components/common/AppSelect';
 import NoData from '../../../components/common/NoData';
 
+const STATUS_OPTIONS = [
+  { value: '1', label: 'Active' },
+  { value: '2', label: 'Inactive' },
+];
+
 const ENTITIES_LIST = [
   { label: 'Name', key: 'name' },
   { label: 'Date of Birth', key: 'date_of_birth' },
@@ -300,14 +305,21 @@ const EditCertificateTemplate = () => {
                     <Col md={4}>
                       <Form.Group controlId="status">
                         <Form.Label className="fw-semibold">Status</Form.Label>
-                        <Form.Select
+                        <AppSelect
+                          inputId="status"
                           name="status"
-                          value={formData.status}
-                          onChange={handleChange}
-                        >
-                          <option value="1">Active</option>
-                          <option value="2">Inactive</option>
-                        </Form.Select>
+                          options={STATUS_OPTIONS}
+                          value={
+                            STATUS_OPTIONS.find((o) => String(o.value) === String(formData.status)) ||
+                            STATUS_OPTIONS[0]
+                          }
+                          onChange={(opt) =>
+                            handleChange({ target: { name: 'status', value: opt ? opt.value : '1' } })
+                          }
+                          isClearable={false}
+                          isSearchable={false}
+                          isDisabled={submitting}
+                        />
                       </Form.Group>
                     </Col>
 

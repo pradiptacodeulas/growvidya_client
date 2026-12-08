@@ -19,7 +19,7 @@ import {
 import Tab from 'react-bootstrap/Tab';
 import Tabs from 'react-bootstrap/Tabs';
 import Table from 'react-bootstrap/Table';
-import LibrarySelect from '../../../components/library/LibrarySelect';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   MEMBER_TYPE_OPTIONS,
   MEMBERSHIP_STATUS_OPTIONS,
@@ -1371,25 +1371,25 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                     </InputGroup>
                   </Col>
                   <Col md={2}>
-                    <LibrarySelect
+                    <AppSelect
                       id="member-type-filter"
                       options={MEMBER_TYPE_OPTIONS}
                       placeholder="Member type..."
-                      selected={findOptionById(MEMBER_TYPE_OPTIONS, memberTypeFilter)}
-                      onChange={(sel) => {
-                        setMemberTypeFilter(sel[0]?.id || '');
+                      value={findOptionById(MEMBER_TYPE_OPTIONS, memberTypeFilter)}
+                      onChange={(opt) => {
+                        setMemberTypeFilter(opt?.id || '');
                         setMemberPage(1);
                       }}
                     />
                   </Col>
                   <Col md={2}>
-                    <LibrarySelect
+                    <AppSelect
                       id="member-status-filter"
                       options={MEMBERSHIP_STATUS_OPTIONS}
                       placeholder="Status..."
-                      selected={findOptionById(MEMBERSHIP_STATUS_OPTIONS, memberStatusFilter)}
-                      onChange={(sel) => {
-                        setMemberStatusFilter(sel[0]?.id || '');
+                      value={findOptionById(MEMBERSHIP_STATUS_OPTIONS, memberStatusFilter)}
+                      onChange={(opt) => {
+                        setMemberStatusFilter(opt?.id || '');
                         setMemberPage(1);
                       }}
                     />
@@ -1571,13 +1571,13 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                     </InputGroup>
                   </Col>
                   <Col md={3}>
-                    <LibrarySelect
+                    <AppSelect
                       id="circulation-status-filter"
                       options={LOAN_STATUS_OPTIONS}
                       placeholder="Filter by loan status..."
-                      selected={findOptionById(LOAN_STATUS_OPTIONS, circStatusFilter)}
-                      onChange={(sel) => {
-                        setCircStatusFilter(sel[0]?.id || '');
+                      value={findOptionById(LOAN_STATUS_OPTIONS, circStatusFilter)}
+                      onChange={(opt) => {
+                        setCircStatusFilter(opt?.id || '');
                         setCircPage(1);
                       }}
                     />
@@ -1786,13 +1786,13 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                     </InputGroup>
                   </Col>
                   <Col md={3}>
-                    <LibrarySelect
+                    <AppSelect
                       id="reservation-status-filter"
                       options={RESERVATION_STATUS_OPTIONS}
                       placeholder="Filter by status..."
-                      selected={findOptionById(RESERVATION_STATUS_OPTIONS, resvStatusFilter)}
-                      onChange={(sel) => {
-                        setResvStatusFilter(sel[0]?.id || '');
+                      value={findOptionById(RESERVATION_STATUS_OPTIONS, resvStatusFilter)}
+                      onChange={(opt) => {
+                        setResvStatusFilter(opt?.id || '');
                         setResvPage(1);
                       }}
                     />
@@ -1977,12 +1977,12 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
             <Row className="g-3">
               <Col md={issueMemberType === 'STUDENT' ? 4 : 6}>
                 <Form.Label>Member Type</Form.Label>
-                <LibrarySelect
+                <AppSelect
                   id="issue-member-type-filter"
                   options={MEMBER_TYPE_OPTIONS}
-                  selected={findOptionById(MEMBER_TYPE_OPTIONS, issueMemberType)}
-                  onChange={(sel) => {
-                    const nextType = sel[0]?.id || '';
+                  value={findOptionById(MEMBER_TYPE_OPTIONS, issueMemberType)}
+                  onChange={(opt) => {
+                    const nextType = opt?.id || '';
                     issueSectionsSeqRef.current += 1;
                     setIssueMemberType(nextType);
                     setIssueClassId('');
@@ -2002,12 +2002,12 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <>
                   <Col md={issueClassId ? 4 : 8}>
                     <Form.Label>Class (Optional)</Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="issue-class-filter"
                       options={classOptions}
-                      selected={findOptionById(classOptions, issueClassId)}
-                      onChange={async (sel) => {
-                        const nextClass = sel[0]?.id || '';
+                      value={findOptionById(classOptions, issueClassId)}
+                      onChange={async (opt) => {
+                        const nextClass = opt?.id || '';
                         const secReqId = ++issueSectionsSeqRef.current;
                         setIssueClassId(nextClass);
                         setIssueSectionId('');
@@ -2037,21 +2037,23 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                   {issueClassId && (
                     <Col md={4}>
                       <Form.Label>Section (Optional)</Form.Label>
-                      <LibrarySelect
+                      <AppSelect
                         key={`issue-section-${issueClassId}`}
                         id="issue-section-filter"
                         options={issueSectionsList.map((s) => ({
                           id: String(s.id),
                           label: s.section_name || s.name || `Section #${s.id}`,
                         }))}
-                        selected={issueSectionsList
-                          .map((s) => ({
-                            id: String(s.id),
-                            label: s.section_name || s.name || `Section #${s.id}`,
-                          }))
-                          .filter((o) => o.id === issueSectionId)}
-                        onChange={(sel) => {
-                          const nextSec = sel[0]?.id || '';
+                        value={
+                          issueSectionsList
+                            .map((s) => ({
+                              id: String(s.id),
+                              label: s.section_name || s.name || `Section #${s.id}`,
+                            }))
+                            .find((o) => o.id === issueSectionId) || null
+                        }
+                        onChange={(opt) => {
+                          const nextSec = opt?.id || '';
                           setIssueSectionId(nextSec);
                           setIssueSelectedMember([]);
                           loadActiveMembers({
@@ -2071,14 +2073,14 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <Form.Label>
                   Library Member <span className="text-danger">*</span>
                 </Form.Label>
-                <LibrarySelect
+                <AppSelect
                   key={`issue-member-${issueMemberType}-${issueClassId}-${issueSectionId}`}
                   id="issue-member-picker"
                   isLoading={memberPickerLoading}
                   options={memberPickerOptions}
-                  selected={issueSelectedMember}
-                  onChange={setIssueSelectedMember}
-                  emptyLabel="No active members found."
+                  value={issueSelectedMember[0] || null}
+                  onChange={(opt) => setIssueSelectedMember(opt ? [opt] : [])}
+                  noOptionsMessage="No active members found."
                   placeholder="Select active member by name or card number..."
                 />
               </Col>
@@ -2101,14 +2103,14 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
 
               <Col md={6}>
                 <Form.Label>Or Select Available Physical Copy</Form.Label>
-                <LibrarySelect
+                <AppSelect
                   id="issue-copy-picker"
-                  disabled={Boolean(issueScanCode.trim())}
+                  isDisabled={Boolean(issueScanCode.trim())}
                   isLoading={copyPickerLoading}
                   options={copyPickerOptions}
-                  selected={issueSelectedCopy}
-                  onChange={setIssueSelectedCopy}
-                  emptyLabel="No available copies found."
+                  value={issueSelectedCopy[0] || null}
+                  onChange={(opt) => setIssueSelectedCopy(opt ? [opt] : [])}
+                  noOptionsMessage="No available copies found."
                   placeholder="Select available copy by accession, barcode, or title..."
                 />
               </Col>
@@ -2139,7 +2141,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
           </Modal.Body>
           <Modal.Footer>
             <Button
-              variant="secondary"
+              variant="outline-secondary"
               disabled={issuing}
               onClick={() => setIssueModalOpen(false)}
             >
@@ -2190,13 +2192,13 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                   <Form.Label>
                     Return Condition <span className="text-danger">*</span>
                   </Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="return-condition-picker"
-                    clearButton={false}
+                    isClearable={false}
                     options={RETURN_CONDITION_OPTIONS}
-                    selected={findOptionById(RETURN_CONDITION_OPTIONS, returnModal.return_condition)}
-                    onChange={(sel) => {
-                      const nextCond = sel[0]?.id || '';
+                    value={findOptionById(RETURN_CONDITION_OPTIONS, returnModal.return_condition)}
+                    onChange={(opt) => {
+                      const nextCond = opt?.id || '';
                       setReturnModal((prev) => ({
                         ...prev,
                         return_condition: nextCond,
@@ -2253,7 +2255,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
           </Modal.Body>
           <Modal.Footer>
             <Button
-              variant="secondary"
+              variant="outline-secondary"
               disabled={returning}
               onClick={() => setReturnModal((prev) => ({ ...prev, open: false, circulation: null }))}
             >
@@ -2316,7 +2318,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
           </Modal.Body>
           <Modal.Footer>
             <Button
-              variant="secondary"
+              variant="outline-secondary"
               disabled={renewing}
               onClick={() => setRenewModal({ open: false, circulation: null, remarks: '' })}
             >
@@ -2352,12 +2354,12 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <Form.Label>
                   Member Type <span className="text-danger">*</span>
                 </Form.Label>
-                <LibrarySelect
+                <AppSelect
                   id="enroll-member-type"
                   options={MEMBER_TYPE_OPTIONS}
-                  selected={findOptionById(MEMBER_TYPE_OPTIONS, enrollMemberType)}
-                  onChange={(sel) => {
-                    const nextType = sel[0]?.id || '';
+                  value={findOptionById(MEMBER_TYPE_OPTIONS, enrollMemberType)}
+                  onChange={(opt) => {
+                    const nextType = opt?.id || '';
                     setEnrollMemberType(nextType);
                     setEnrollClassId('');
                     setEnrollSectionId('');
@@ -2382,15 +2384,15 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <Form.Label>
                   Borrowing Policy <span className="text-danger">*</span>
                 </Form.Label>
-                <LibrarySelect
+                <AppSelect
                   key={`enroll-policy-${enrollMemberType}`}
                   id="enroll-policy-picker"
-                  disabled={!enrollMemberType}
+                  isDisabled={!enrollMemberType}
                   isLoading={policyLoading}
                   options={policyOptions}
-                  selected={enrollSelectedPolicy}
-                  onChange={setEnrollSelectedPolicy}
-                  emptyLabel="No matching borrowing policies found."
+                  value={enrollSelectedPolicy[0] || null}
+                  onChange={(opt) => setEnrollSelectedPolicy(opt ? [opt] : [])}
+                  noOptionsMessage="No matching borrowing policies found."
                   placeholder="Select borrowing policy..."
                 />
               </Col>
@@ -2401,12 +2403,12 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                     <Form.Label>
                       Class <span className="text-danger">*</span>
                     </Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="enroll-class-filter"
                       options={classOptions}
-                      selected={findOptionById(classOptions, enrollClassId)}
-                      onChange={(sel) => {
-                        const nextClass = sel[0]?.id || '';
+                      value={findOptionById(classOptions, enrollClassId)}
+                      onChange={(opt) => {
+                        const nextClass = opt?.id || '';
                         setEnrollClassId(nextClass);
                         setEnrollSectionId('');
                         setEnrollSelectedCandidate([]);
@@ -2428,13 +2430,13 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                   {enrollClassId && (
                     <Col md={6}>
                       <Form.Label>Section (Optional)</Form.Label>
-                      <LibrarySelect
+                      <AppSelect
                         key={`enroll-section-${enrollClassId}`}
                         id="enroll-section-filter"
                         options={filteredSectionOptions}
-                        selected={findOptionById(filteredSectionOptions, enrollSectionId)}
-                        onChange={(sel) => {
-                          const nextSec = sel[0]?.id || '';
+                        value={findOptionById(filteredSectionOptions, enrollSectionId)}
+                        onChange={(opt) => {
+                          const nextSec = opt?.id || '';
                           setEnrollSectionId(nextSec);
                           setEnrollSelectedCandidate([]);
                           loadCandidates({
@@ -2454,15 +2456,18 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <Form.Label>
                   Select Person <span className="text-danger">*</span>
                 </Form.Label>
-                <LibrarySelect
+                <AppSelect
                   key={`enroll-candidate-${enrollMemberType}-${enrollClassId}-${enrollSectionId}`}
                   id="enroll-candidate-picker"
-                  disabled={!enrollMemberType || (enrollMemberType === 'STUDENT' && !enrollClassId)}
+                  isDisabled={!enrollMemberType || (enrollMemberType === 'STUDENT' && !enrollClassId)}
                   isLoading={candidateLoading}
                   options={candidateOptions}
-                  selected={enrollSelectedCandidate}
-                  onChange={(sel) => setEnrollSelectedCandidate(sel.filter((o) => !o.disabled))}
-                  emptyLabel="No persons found in this branch."
+                  isOptionDisabled={(opt) => Boolean(opt.disabled)}
+                  value={enrollSelectedCandidate[0] || null}
+                  onChange={(opt) =>
+                    setEnrollSelectedCandidate(opt && !opt.disabled ? [opt] : [])
+                  }
+                  noOptionsMessage="No persons found in this branch."
                   placeholder={
                     enrollMemberType === 'STUDENT' && !enrollClassId
                       ? 'Select a class first to load students...'
@@ -2485,7 +2490,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
           </Modal.Body>
           <Modal.Footer>
             <Button
-              variant="secondary"
+              variant="outline-secondary"
               disabled={enrolling}
               onClick={() => setEnrollModalOpen(false)}
             >
@@ -2547,16 +2552,19 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                   <Form.Label>
                     Borrowing Policy <span className="text-danger">*</span>
                   </Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     key={`edit-policy-${editMemberModal.member?.id || ''}`}
                     id="edit-member-policy"
                     isLoading={policyLoading}
                     options={policyOptions}
-                    selected={editMemberModal.selectedPolicy}
-                    onChange={(sel) =>
-                      setEditMemberModal((prev) => ({ ...prev, selectedPolicy: sel }))
+                    value={editMemberModal.selectedPolicy[0] || null}
+                    onChange={(opt) =>
+                      setEditMemberModal((prev) => ({
+                        ...prev,
+                        selectedPolicy: opt ? [opt] : [],
+                      }))
                     }
-                    emptyLabel="No matching borrowing policies found."
+                    noOptionsMessage="No matching borrowing policies found."
                     placeholder="Select borrowing policy..."
                   />
                 </Col>
@@ -2565,18 +2573,18 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                   <Form.Label>
                     Membership Status <span className="text-danger">*</span>
                   </Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="edit-member-status"
-                    clearButton={false}
+                    isClearable={false}
                     options={MEMBERSHIP_STATUS_OPTIONS}
-                    selected={findOptionById(
+                    value={findOptionById(
                       MEMBERSHIP_STATUS_OPTIONS,
                       editMemberModal.membership_status
                     )}
-                    onChange={(sel) =>
+                    onChange={(opt) =>
                       setEditMemberModal((prev) => ({
                         ...prev,
-                        membership_status: sel[0]?.id || 'ACTIVE',
+                        membership_status: opt?.id || 'ACTIVE',
                       }))
                     }
                     placeholder="Select status..."
@@ -2587,14 +2595,14 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
           </Modal.Body>
           <Modal.Footer>
             <Button
-              variant="secondary"
+              variant="outline-secondary"
               disabled={savingMember}
               onClick={() => setEditMemberModal((prev) => ({ ...prev, open: false, member: null }))}
             >
               Cancel
             </Button>
             <Button type="submit" variant="primary" disabled={savingMember}>
-              {savingMember ? 'Saving...' : 'Save Changes'}
+              {savingMember ? 'Saving...' : 'Update'}
             </Button>
           </Modal.Footer>
         </Form>
@@ -2625,7 +2633,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
         </Modal.Body>
         <Modal.Footer>
           <Button
-            variant="secondary"
+            variant="outline-secondary"
             disabled={deletingMember}
             onClick={() => setDeleteMemberModal({ open: false, member: null })}
           >
@@ -2660,13 +2668,13 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <Form.Label>
                   Campus Library <span className="text-danger">*</span>
                 </Form.Label>
-                <LibrarySelect
+                <AppSelect
                   id="resv-library-picker"
                   isLoading={libraryPickerLoading}
                   options={libraryPickerOptions}
-                  selected={resvSelectedLibrary}
-                  onChange={setResvSelectedLibrary}
-                  emptyLabel="No campus libraries found."
+                  value={resvSelectedLibrary[0] || null}
+                  onChange={(opt) => setResvSelectedLibrary(opt ? [opt] : [])}
+                  noOptionsMessage="No campus libraries found."
                   placeholder="Select campus library..."
                 />
               </Col>
@@ -2675,25 +2683,25 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <Form.Label>
                   Book Title <span className="text-danger">*</span>
                 </Form.Label>
-                <LibrarySelect
+                <AppSelect
                   id="resv-book-picker"
                   isLoading={bookPickerLoading}
                   options={bookPickerOptions}
-                  selected={resvSelectedBook}
-                  onChange={setResvSelectedBook}
-                  emptyLabel="No books found."
+                  value={resvSelectedBook[0] || null}
+                  onChange={(opt) => setResvSelectedBook(opt ? [opt] : [])}
+                  noOptionsMessage="No books found."
                   placeholder="Select book by title or ISBN..."
                 />
               </Col>
 
               <Col md={resvMemberType === 'STUDENT' ? 4 : 6}>
                 <Form.Label>Member Type</Form.Label>
-                <LibrarySelect
+                <AppSelect
                   id="resv-member-type-filter"
                   options={MEMBER_TYPE_OPTIONS}
-                  selected={findOptionById(MEMBER_TYPE_OPTIONS, resvMemberType)}
-                  onChange={(sel) => {
-                    const nextType = sel[0]?.id || '';
+                  value={findOptionById(MEMBER_TYPE_OPTIONS, resvMemberType)}
+                  onChange={(opt) => {
+                    const nextType = opt?.id || '';
                     resvSectionsSeqRef.current += 1;
                     setResvMemberType(nextType);
                     setResvClassId('');
@@ -2713,12 +2721,12 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <>
                   <Col md={resvClassId ? 4 : 8}>
                     <Form.Label>Class (Optional)</Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="resv-class-filter"
                       options={classOptions}
-                      selected={findOptionById(classOptions, resvClassId)}
-                      onChange={async (sel) => {
-                        const nextClass = sel[0]?.id || '';
+                      value={findOptionById(classOptions, resvClassId)}
+                      onChange={async (opt) => {
+                        const nextClass = opt?.id || '';
                         const secReqId = ++resvSectionsSeqRef.current;
                         setResvClassId(nextClass);
                         setResvSectionId('');
@@ -2748,21 +2756,23 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                   {resvClassId && (
                     <Col md={4}>
                       <Form.Label>Section (Optional)</Form.Label>
-                      <LibrarySelect
+                      <AppSelect
                         key={`resv-section-${resvClassId}`}
                         id="resv-section-filter"
                         options={resvSectionsList.map((s) => ({
                           id: String(s.id),
                           label: s.section_name || s.name || `Section #${s.id}`,
                         }))}
-                        selected={resvSectionsList
-                          .map((s) => ({
-                            id: String(s.id),
-                            label: s.section_name || s.name || `Section #${s.id}`,
-                          }))
-                          .filter((o) => o.id === resvSectionId)}
-                        onChange={(sel) => {
-                          const nextSec = sel[0]?.id || '';
+                        value={
+                          resvSectionsList
+                            .map((s) => ({
+                              id: String(s.id),
+                              label: s.section_name || s.name || `Section #${s.id}`,
+                            }))
+                            .find((o) => o.id === resvSectionId) || null
+                        }
+                        onChange={(opt) => {
+                          const nextSec = opt?.id || '';
                           setResvSectionId(nextSec);
                           setResvSelectedMember([]);
                           loadActiveMembers({
@@ -2782,14 +2792,14 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                 <Form.Label>
                   Active Member <span className="text-danger">*</span>
                 </Form.Label>
-                <LibrarySelect
+                <AppSelect
                   key={`resv-member-${resvMemberType}-${resvClassId}-${resvSectionId}`}
                   id="resv-member-picker"
                   isLoading={memberPickerLoading}
                   options={memberPickerOptions}
-                  selected={resvSelectedMember}
-                  onChange={setResvSelectedMember}
-                  emptyLabel="No active members found."
+                  value={resvSelectedMember[0] || null}
+                  onChange={(opt) => setResvSelectedMember(opt ? [opt] : [])}
+                  noOptionsMessage="No active members found."
                   placeholder="Select active member by name or card number..."
                 />
               </Col>
@@ -2808,7 +2818,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
           </Modal.Body>
           <Modal.Footer>
             <Button
-              variant="secondary"
+              variant="outline-secondary"
               disabled={creatingResv}
               onClick={() => setResvModalOpen(false)}
             >
@@ -2886,7 +2896,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
           </Modal.Body>
           <Modal.Footer>
             <Button
-              variant="secondary"
+              variant="outline-secondary"
               disabled={fulfilling}
               onClick={() =>
                 setFulfillModal({ open: false, reservation: null, due_date: '', remarks: '' })
@@ -2926,7 +2936,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
         </Modal.Body>
         <Modal.Footer>
           <Button
-            variant="secondary"
+            variant="outline-secondary"
             disabled={cancellingResv}
             onClick={() => setCancelResvModal({ open: false, reservation: null })}
           >

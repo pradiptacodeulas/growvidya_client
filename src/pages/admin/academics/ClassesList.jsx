@@ -187,7 +187,7 @@ const ClassesList = () => {
               to="/admin/academics/classes/add"
               className="btn btn-primary d-flex align-items-center"
             >
-              <i className="ti ti-square-rounded-plus me-2"></i>Add Class
+              <i className="ti ti-plus me-1"></i>Add
             </Link>
           )}
         </div>

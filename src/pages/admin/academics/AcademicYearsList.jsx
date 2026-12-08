@@ -283,7 +283,7 @@ const AcademicYearsList = () => {
             to="/admin/academics/academic-years/add"
             className="btn btn-primary d-flex align-items-center"
           >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Academic Year
+            <i className="ti ti-plus me-1"></i>Add
           </Link>
         </div>
       </div>

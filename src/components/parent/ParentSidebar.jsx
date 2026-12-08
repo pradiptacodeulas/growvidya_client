@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { logoutParent } from '../../store/slices/parentAuthSlice';
+import { confirmLogout } from '../../utils/confirmModal';
 import logoDark from '../../assets/logo_dark.png';
 import logoSmall from '../../assets/logo-small.png';
 import { resolveImageUrl } from '../../utils/url.util';
@@ -28,9 +29,11 @@ const ParentSidebar = ({
   const schoolLogoSrc = !logoError ? rawSchoolLogo : '';
   const schoolName = parent?.schoolName || parent?.school_name || '';
 
-  const handleLogout = (e) => {
+  const handleLogout = async (e) => {
     e.preventDefault();
     if (onCloseMobileMenu) onCloseMobileMenu();
+    const confirmed = await confirmLogout('Parent Portal');
+    if (!confirmed) return;
     dispatch(logoutParent());
     navigate('/parentaccount/parentlogin');
   };

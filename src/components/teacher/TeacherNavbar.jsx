@@ -3,6 +3,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Dropdown } from 'react-bootstrap';
 import { logoutTeacher } from '../../store/slices/teacherAuthSlice';
+import { confirmLogout } from '../../utils/confirmModal';
 import { fetchTeacherAcademicYearsApi } from '../../api/teacherAcademic.api';
 import { fetchTeacherNoticesApi } from '../../api/teacherAnnouncement.api';
 import Avatar from '../common/Avatar';
@@ -56,7 +57,11 @@ const TeacherNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
             (y) => Number(y.is_current) === 1 || String(y.is_current) === '1' || y.isCurrent
           ) || years[0];
         if (activeYear) {
-          setCurrentYearText(activeYear.academic_year || activeYear.name || '');
+          setCurrentYearText(
+            String(activeYear.academic_year || activeYear.name || '')
+              .replace(/\s*\(?current\)?\s*$/i, '')
+              .trim()
+          );
         }
       } catch (err) {
         console.error('Failed to load academic year for teacher navbar:', err);
@@ -66,8 +71,10 @@ const TeacherNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
     loadCurrentAcademicYear();
   }, []);
 
-  const handleLogout = (e) => {
+  const handleLogout = async (e) => {
     e.preventDefault();
+    const confirmed = await confirmLogout('Teacher Portal');
+    if (!confirmed) return;
     dispatch(logoutTeacher());
   };
 
@@ -124,11 +131,11 @@ const TeacherNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
 
           <div className="d-flex align-items-center gap-1">
             {currentYearText && (
-              <div className="me-1 d-none d-sm-flex align-items-center bg-white border rounded px-2 py-1 small">
-                <i className="ti ti-calendar-due me-1 text-primary"></i>
-                <span>
-                  Academic Year: <strong className="text-primary">{currentYearText}</strong>
-                </span>
+              <div
+                className="me-2 d-none d-sm-flex align-items-center text-dark fw-medium"
+                style={{ fontSize: '0.9rem' }}
+              >
+                <span>Academic Year: {currentYearText}</span>
               </div>
             )}
 
@@ -160,10 +167,9 @@ const TeacherNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
 
             <Dropdown align="end" className="ms-1">
               <Dropdown.Toggle
-                as="a"
-                href="#teacher-profile-menu"
-                onClick={(e) => e.preventDefault()}
-                className="no-caret d-flex align-items-center text-decoration-none"
+                variant="link"
+                aria-label="Open profile menu"
+                className="no-caret p-0 border-0 bg-transparent shadow-none d-flex align-items-center text-decoration-none"
               >
                 <Avatar src={teacher?.picture} name={teacherName} size={36} rounded />
               </Dropdown.Toggle>

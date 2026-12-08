@@ -39,8 +39,8 @@ export const deleteInventoryCategoryApi = async (id) => {
 };
 
 // 3. Units of Measure (UOM)
-export const fetchInventoryUnitsApi = async () => {
-  const res = await axiosInstance.get('/admin/inventory/units');
+export const fetchInventoryUnitsApi = async (params = {}) => {
+  const res = await axiosInstance.get('/admin/inventory/units', { params });
   return res.data;
 };
 
@@ -56,6 +56,54 @@ export const updateInventoryUnitApi = async (id, data) => {
 
 export const deleteInventoryUnitApi = async (id) => {
   const res = await axiosInstance.delete(`/admin/inventory/units/${id}`);
+  return res.data;
+};
+
+// 3b. Dynamic Campus Store Types Master
+export const fetchInventoryStoreTypesApi = async (params = {}) => {
+  const res = await axiosInstance.get('/admin/inventory/store-types', { params });
+  return res.data;
+};
+
+export const createInventoryStoreTypeApi = async (data) => {
+  const res = await axiosInstance.post('/admin/inventory/store-types', data);
+  return res.data;
+};
+
+export const updateInventoryStoreTypeApi = async (id, data) => {
+  const res = await axiosInstance.put(`/admin/inventory/store-types/${id}`, data);
+  return res.data;
+};
+
+export const deleteInventoryStoreTypeApi = async (id) => {
+  const res = await axiosInstance.delete(`/admin/inventory/store-types/${id}`);
+  return res.data;
+};
+
+// 3b-ii. Dynamic Item Types Master
+export const fetchInventoryItemTypesApi = async (params = {}) => {
+  const res = await axiosInstance.get('/admin/inventory/item-types', { params });
+  return res.data;
+};
+
+export const createInventoryItemTypeApi = async (data) => {
+  const res = await axiosInstance.post('/admin/inventory/item-types', data);
+  return res.data;
+};
+
+export const updateInventoryItemTypeApi = async (id, data) => {
+  const res = await axiosInstance.put(`/admin/inventory/item-types/${id}`, data);
+  return res.data;
+};
+
+export const deleteInventoryItemTypeApi = async (id) => {
+  const res = await axiosInstance.delete(`/admin/inventory/item-types/${id}`);
+  return res.data;
+};
+
+// 3c. Store Keepers Lookup (Active Staff / Admin Users)
+export const fetchInventoryStoreKeepersApi = async (params = {}) => {
+  const res = await axiosInstance.get('/admin/inventory/store-keepers', { params });
   return res.data;
 };
 
@@ -83,6 +131,11 @@ export const deleteInventoryStoreApi = async (id) => {
 // 5. Catalog Items
 export const fetchInventoryItemsApi = async (params = {}) => {
   const res = await axiosInstance.get('/admin/inventory/items', { params });
+  return res.data;
+};
+
+export const fetchInventoryItemByIdApi = async (id) => {
+  const res = await axiosInstance.get(`/admin/inventory/items/${id}`);
   return res.data;
 };
 
@@ -140,6 +193,11 @@ export const deleteInventoryItemSupplierApi = async (id) => {
 // 7. Academic Kit Bundles
 export const fetchInventoryKitsApi = async (params = {}) => {
   const res = await axiosInstance.get('/admin/inventory/kits', { params });
+  return res.data;
+};
+
+export const fetchInventoryKitByIdApi = async (id) => {
+  const res = await axiosInstance.get(`/admin/inventory/kits/${id}`);
   return res.data;
 };
 

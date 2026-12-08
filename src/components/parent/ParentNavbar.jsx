@@ -3,6 +3,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import { Badge, Button, Dropdown, Spinner } from 'react-bootstrap';
 import { logoutParent, switchStudent } from '../../store/slices/parentAuthSlice';
+import { confirmLogout } from '../../utils/confirmModal';
 import {
   fetchParentAcademicYearsApi,
   fetchParentNoticesApi,
@@ -39,7 +40,11 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
               (y) => Number(y.is_current) === 1 || String(y.is_current) === '1' || y.isCurrent
             ) || years[0];
           if (activeYear) {
-            setSelectedYear(activeYear.academic_year || activeYear.name || '');
+            setSelectedYear(
+              String(activeYear.academic_year || activeYear.name || '')
+                .replace(/\s*\(?current\)?\s*$/i, '')
+                .trim()
+            );
           }
         }
       } catch (err) {
@@ -105,8 +110,10 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
     };
   }, [activeChild?.id]);
 
-  const handleLogout = (e) => {
+  const handleLogout = async (e) => {
     e.preventDefault();
+    const confirmed = await confirmLogout('Parent Portal');
+    if (!confirmed) return;
     dispatch(logoutParent());
     navigate('/parentaccount/parentlogin');
   };
@@ -190,11 +197,11 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
 
           <div className="d-flex align-items-center gap-1">
             {selectedYear && (
-              <div className="me-1 d-none d-sm-flex align-items-center bg-white border rounded px-2 py-1 small">
-                <i className="ti ti-calendar-due me-1 text-primary"></i>
-                <span>
-                  Academic Year: <strong className="text-primary">{selectedYear}</strong>
-                </span>
+              <div
+                className="me-2 d-none d-sm-flex align-items-center text-dark fw-medium"
+                style={{ fontSize: '0.9rem' }}
+              >
+                <span>Academic Year: {selectedYear}</span>
               </div>
             )}
 
@@ -302,10 +309,9 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
 
             <Dropdown align="end" className="ms-1">
               <Dropdown.Toggle
-                as="a"
-                href="#parent-profile-menu"
-                onClick={(e) => e.preventDefault()}
-                className="no-caret d-flex align-items-center text-decoration-none"
+                variant="link"
+                aria-label="Open profile menu"
+                className="no-caret p-0 border-0 bg-transparent shadow-none d-flex align-items-center text-decoration-none"
               >
                 <Avatar src={parent?.picture} name={parentName} size={36} rounded />
               </Dropdown.Toggle>

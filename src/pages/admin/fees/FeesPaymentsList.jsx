@@ -27,6 +27,12 @@ import {
   printFeeReceiptById,
 } from '../../../pdf/feeReceiptPdf';
 
+const VERIFICATION_STATUS_OPTIONS = [
+  { value: 'Pending Verification', label: 'Pending Verification' },
+  { value: 'Success', label: 'Verified / Success' },
+  { value: 'Rejected', label: 'Rejected' },
+];
+
 const FeesPaymentsList = () => {
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -479,25 +485,13 @@ const FeesPaymentsList = () => {
       >
         <Tab
           eventKey="all"
-          title={
-            <span>
-              All Transactions{' '}
-              <Badge bg="secondary" pill className="ms-1">
-                {payments.length}
-              </Badge>
-            </span>
-          }
+          title="All Transactions"
         />
         <Tab
           eventKey="Pending Verification"
           title={
             <span>
               <i className="ti ti-clock me-1"></i>Verification Pending
-              {pendingCount > 0 && (
-                <Badge bg="danger" pill className="ms-1">
-                  {pendingCount}
-                </Badge>
-              )}
             </span>
           }
         />
@@ -505,10 +499,7 @@ const FeesPaymentsList = () => {
           eventKey="Success"
           title={
             <span>
-              <i className="ti ti-circle-check me-1"></i>Verified{' '}
-              <Badge bg="success" pill className="ms-1">
-                {verifiedCount}
-              </Badge>
+              <i className="ti ti-circle-check me-1"></i>Verified
             </span>
           }
         />
@@ -516,10 +507,7 @@ const FeesPaymentsList = () => {
           eventKey="Rejected"
           title={
             <span>
-              <i className="ti ti-circle-x me-1"></i>Rejected{' '}
-              <Badge bg="danger" pill className="ms-1">
-                {rejectedCount}
-              </Badge>
+              <i className="ti ti-circle-x me-1"></i>Rejected
             </span>
           }
         />
@@ -549,16 +537,20 @@ const FeesPaymentsList = () => {
             <Col md={3}>
               <Form.Group controlId="filter_verification_status">
                 <Form.Label className="fw-semibold small mb-1">Verification Status</Form.Label>
-                <Form.Select
+                <AppSelect
+                  id="filter_verification_status"
                   size="sm"
-                  value={selectedStatus}
-                  onChange={(e) => setSelectedStatus(e.target.value)}
-                >
-                  <option value="">All Statuses</option>
-                  <option value="Pending Verification">Pending Verification</option>
-                  <option value="Success">Verified / Success</option>
-                  <option value="Rejected">Rejected</option>
-                </Form.Select>
+                  options={VERIFICATION_STATUS_OPTIONS}
+                  value={
+                    VERIFICATION_STATUS_OPTIONS.find(
+                      (o) => String(o.value) === String(selectedStatus)
+                    ) || null
+                  }
+                  onChange={(opt) => setSelectedStatus(opt ? opt.value : '')}
+                  placeholder="All Statuses"
+                  isSearchable={false}
+                  isClearable
+                />
               </Form.Group>
             </Col>
           </Row>

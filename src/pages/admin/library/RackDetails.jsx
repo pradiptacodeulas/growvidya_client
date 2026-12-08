@@ -17,7 +17,7 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import LibrarySelect from '../../../components/library/LibrarySelect';
+import AppSelect from '../../../components/common/AppSelect';
 import { AVAILABILITY_STATUS_OPTIONS } from '../../../constants/libraryEnums';
 import {
   fetchRackShelfByIdApi,
@@ -577,17 +577,17 @@ const RackDetails = () => {
                     <Form.Label className="fw-semibold">
                       Campus Library <span className="text-danger">*</span>
                     </Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="details-rack-library"
-                      disabled={saving}
+                      isDisabled={saving}
                       isLoading={libraryPickerLoading}
                       options={libraryPickerOptions}
-                      selected={editForm.selected_library ? [editForm.selected_library] : []}
+                      value={editForm.selected_library || null}
                       placeholder="Select campus library..."
-                      onChange={(selected) =>
+                      onChange={(opt) =>
                         setEditForm((prev) => ({
                           ...prev,
-                          selected_library: selected[0] || null,
+                          selected_library: opt || null,
                         }))
                       }
                     />
@@ -780,13 +780,13 @@ const RackDetails = () => {
               <Col md={7} lg={6}>
                 <Row className="g-2 justify-content-end">
                   <Col sm={5}>
-                    <LibrarySelect
+                    <AppSelect
                       id="rack-details-copy-status"
                       options={AVAILABILITY_STATUS_OPTIONS}
-                      selected={copyStatus ? [copyStatus] : []}
+                      value={copyStatus || null}
                       placeholder="Filter by status..."
-                      onChange={(sel) => {
-                        setCopyStatus(sel[0] || null);
+                      onChange={(opt) => {
+                        setCopyStatus(opt || null);
                         setCopyPage(1);
                       }}
                     />

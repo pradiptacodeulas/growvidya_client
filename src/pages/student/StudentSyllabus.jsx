@@ -9,6 +9,13 @@ import NoData from '../../components/common/NoData';
 import StudentPagination from '../../components/student/StudentPagination';
 import { encodeParam } from '../../utils/idHelper';
 
+const STATUS_OPTIONS = [
+  { value: '', label: 'All Status' },
+  { value: '1', label: 'Pending' },
+  { value: '2', label: 'In Progress' },
+  { value: '3', label: 'Complete' },
+];
+
 const getStatusBadge = (status) => {
   const s = Number(status);
   if (s === 3) {
@@ -172,20 +179,22 @@ const StudentSyllabus = () => {
               />
             </Col>
             <Col sm={6} lg={3}>
-              <Form.Select
+              <AppSelect
+                id="student-syllabus-status-filter"
                 size="sm"
                 aria-label="Filter by status"
-                value={selectedStatus}
-                onChange={(e) => {
-                  setSelectedStatus(e.target.value);
+                options={STATUS_OPTIONS}
+                value={
+                  STATUS_OPTIONS.find((opt) => opt.value === String(selectedStatus)) ||
+                  STATUS_OPTIONS[0]
+                }
+                onChange={(opt) => {
+                  setSelectedStatus(opt ? opt.value : '');
                   setPage(1);
                 }}
-              >
-                <option value="">All Status</option>
-                <option value="1">Pending</option>
-                <option value="2">In Progress</option>
-                <option value="3">Complete</option>
-              </Form.Select>
+                isSearchable={false}
+                isClearable={false}
+              />
             </Col>
             <Col lg={2} className="d-flex justify-content-lg-end">
               {hasFilters && (

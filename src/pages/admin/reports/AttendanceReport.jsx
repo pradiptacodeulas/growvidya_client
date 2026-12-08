@@ -374,6 +374,12 @@ const AttendanceReport = () => {
     [sectionOptions, filters.section]
   );
 
+  const selectedMonthOption = useMemo(() => {
+    const activeVal =
+      filters.monthYear || (availableMonths.length > 0 ? availableMonths[0].value : '');
+    return availableMonths.find((m) => m.value === activeVal) || null;
+  }, [availableMonths, filters.monthYear]);
+
   const handleExportExcel = () => {
     const rows = reportResult?.records || [];
     if (!rows.length) return toast.info('No attendance records to export.');
@@ -709,38 +715,27 @@ const AttendanceReport = () => {
                     <Form.Label className="fw-semibold small mb-1">
                       Month <span className="text-danger">*</span>
                     </Form.Label>
-                    <Form.Select
-                      size="sm"
+                    <AppSelect
+                      inputId="month"
                       name="month"
-                      required
-                      value={
-                        filters.monthYear ||
-                        (availableMonths.length > 0 ? availableMonths[0].value : '')
-                      }
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const item = availableMonths.find((m) => m.value === val);
-                        if (item) {
+                      size="sm"
+                      options={availableMonths}
+                      value={selectedMonthOption}
+                      onChange={(opt) => {
+                        if (opt) {
                           setFilters((prev) => ({
                             ...prev,
-                            monthYear: val,
-                            month: String(item.month),
-                            year: String(item.year),
+                            monthYear: opt.value,
+                            month: String(opt.month),
+                            year: String(opt.year),
                           }));
                         }
                       }}
-                      disabled={optionsLoading || availableMonths.length === 0}
-                    >
-                      {availableMonths.length === 0 ? (
-                        <option value="">No months</option>
-                      ) : (
-                        availableMonths.map((m) => (
-                          <option key={m.value} value={m.value}>
-                            {m.label}
-                          </option>
-                        ))
-                      )}
-                    </Form.Select>
+                      placeholder={availableMonths.length === 0 ? 'No months' : 'Select Month'}
+                      isLoading={optionsLoading}
+                      isDisabled={optionsLoading || availableMonths.length === 0}
+                      isClearable={false}
+                    />
                   </Form.Group>
                 </Col>
 

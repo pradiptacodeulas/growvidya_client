@@ -652,7 +652,7 @@ const ParentLibrary = () => {
         {/* Tab 1: Currently Borrowed */}
         <Tab
           eventKey="borrowed"
-          title={`Currently Borrowed (${activeCirculations.length})`}
+          title="Currently Borrowed"
         >
           <Card className="shadow-sm">
             <Card.Body className="p-0">
@@ -738,7 +738,7 @@ const ParentLibrary = () => {
         {/* Tab 2: Past Borrowed History */}
         <Tab
           eventKey="history"
-          title={`Past Borrowed History (${historyCirculations.length})`}
+          title="Past Borrowed History"
         >
           <Card className="shadow-sm">
             <Card.Body className="p-0">
@@ -828,16 +828,7 @@ const ParentLibrary = () => {
         {/* Tab 3: Damages & Fines */}
         <Tab
           eventKey="fines"
-          title={
-            <span>
-              Damages &amp; Fines ({allFines.length})
-              {unpaidFines.length > 0 && (
-                <SoftBadge tone="danger" className="ms-1">
-                  {unpaidFines.length}
-                </SoftBadge>
-              )}
-            </span>
-          }
+          title="Damages & Fines"
         >
           <Card className="shadow-sm">
             <Card.Body className="p-0">

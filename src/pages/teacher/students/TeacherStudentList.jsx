@@ -10,6 +10,12 @@ import { encodeParam } from '../../../utils/idHelper';
 
 const PAGE_SIZE = 12;
 
+const STATUS_OPTIONS = [
+  { value: '', label: 'All Status' },
+  { value: '1', label: 'Active' },
+  { value: '2', label: 'Inactive' },
+];
+
 const TeacherStudentList = () => {
   const [students, setStudents] = useState([]);
   const [classes, setClasses] = useState([]);
@@ -341,15 +347,22 @@ const TeacherStudentList = () => {
               <Col md={2}>
                 <Form.Group controlId="studentFilterStatus">
                   <Form.Label>Status</Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    id="studentFilterStatus"
                     name="status"
-                    value={status}
-                    onChange={handleStatusChange}
-                  >
-                    <option value="">All Status</option>
-                    <option value="1">Active</option>
-                    <option value="2">Inactive</option>
-                  </Form.Select>
+                    options={STATUS_OPTIONS}
+                    value={
+                      STATUS_OPTIONS.find((opt) => opt.value === String(status)) ||
+                      STATUS_OPTIONS[0]
+                    }
+                    onChange={(opt) =>
+                      handleStatusChange({
+                        target: { name: 'status', value: opt ? opt.value : '' },
+                      })
+                    }
+                    isSearchable={false}
+                    isClearable={false}
+                  />
                 </Form.Group>
               </Col>
 

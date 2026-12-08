@@ -3,6 +3,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Dropdown } from 'react-bootstrap';
 import { logoutStudent } from '../../store/slices/studentAuthSlice';
+import { confirmLogout } from '../../utils/confirmModal';
 import { fetchStudentNoticesApi } from '../../api/studentPortal.api';
 import { resolveImageUrl } from '../../utils/url.util';
 import Avatar from '../common/Avatar';
@@ -38,8 +39,10 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
     };
   }, []);
 
-  const handleLogout = (e) => {
+  const handleLogout = async (e) => {
     e.preventDefault();
+    const confirmed = await confirmLogout('Student Portal');
+    if (!confirmed) return;
     dispatch(logoutStudent());
     navigate('/studentaccount/studentlogin');
   };
@@ -117,10 +120,9 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
 
             <Dropdown align="end" className="ms-1">
               <Dropdown.Toggle
-                as="a"
-                href="#student-profile-menu"
-                onClick={(e) => e.preventDefault()}
-                className="no-caret d-flex align-items-center text-decoration-none"
+                variant="link"
+                aria-label="Open profile menu"
+                className="no-caret p-0 border-0 bg-transparent shadow-none d-flex align-items-center text-decoration-none"
               >
                 <Avatar src={studentPhoto} name={studentName} size={36} rounded />
               </Dropdown.Toggle>

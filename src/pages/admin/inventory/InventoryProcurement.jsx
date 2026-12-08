@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
   Badge,
@@ -8,6 +8,7 @@ import {
   Card,
   Col,
   Form,
+  InputGroup,
   Row,
   Spinner,
   Stack,
@@ -16,262 +17,383 @@ import {
   Tabs,
 } from 'react-bootstrap';
 import AppSelect from '../../../components/common/AppSelect';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
+import { confirmAction } from '../../../utils/confirmModal';
+import {
+  EMPTY_PAGINATION,
+  PAGE_SIZE_OPTIONS,
+  parsePaginatedResponse,
+  findSelectOption,
+  getApiErrorMessage,
+} from '../../../utils/inventoryHelpers';
 import {
   fetchInventoryRequisitionsApi,
-  createInventoryRequisitionApi,
   reviewInventoryRequisitionApi,
   fetchInventoryPurchaseOrdersApi,
-  createInventoryPurchaseOrderApi,
   updateInventoryPurchaseOrderStatusApi,
   fetchInventoryGrnsApi,
-  postInventoryGrnApi,
-  fetchInventoryStoresApi,
-  fetchInventoryItemsApi,
-  fetchInventorySuppliersApi,
   fetchInventoryOptionsApi,
 } from '../../../api/adminInventory.api';
 
-const findOption = (options, value) =>
-  value !== '' && value !== null && value !== undefined
-    ? options.find((opt) => String(opt.value) === String(value)) || null
-    : null;
+const TAB_ROUTES = {
+  requisitions: '/admin/inventory/requisitions',
+  po: '/admin/inventory/purchase-orders',
+  grn: '/admin/inventory/grn',
+};
+
+const REQ_STATUS_OPTIONS = [
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'APPROVED', label: 'Approved' },
+  { value: 'PARTIALLY_FULFILLED', label: 'Partially Fulfilled' },
+  { value: 'FULFILLED', label: 'Fulfilled' },
+  { value: 'REJECTED', label: 'Rejected' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+  { value: 'DRAFT', label: 'Draft' },
+];
+
+const PO_STATUS_OPTIONS = [
+  { value: 'DRAFT', label: 'Draft' },
+  { value: 'PENDING_APPROVAL', label: 'Pending Approval' },
+  { value: 'APPROVED', label: 'Approved' },
+  { value: 'SENT_TO_VENDOR', label: 'Sent to Vendor' },
+  { value: 'PARTIALLY_RECEIVED', label: 'Partially Received' },
+  { value: 'FULLY_RECEIVED', label: 'Fully Received' },
+  { value: 'CLOSED', label: 'Closed' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+];
+
+const PAYMENT_STATUS_FALLBACK = [
+  { value: 'UNPAID', label: 'Unpaid' },
+  { value: 'PARTIAL', label: 'Partial' },
+  { value: 'PAID', label: 'Paid' },
+];
+
+const resolveTabFromPath = (path) => {
+  if (path.includes('/requisitions')) return 'requisitions';
+  if (path.includes('/grn')) return 'grn';
+  return 'po';
+};
+
+const getReqStatusBadge = (status) => {
+  const s = String(status || '').toUpperCase();
+  if (s === 'APPROVED' || s === 'FULFILLED') return { bg: 'success', text: undefined };
+  if (s === 'REJECTED' || s === 'CANCELLED') return { bg: 'danger', text: undefined };
+  if (s === 'PARTIALLY_FULFILLED') return { bg: 'info', text: 'dark' };
+  if (s === 'DRAFT') return { bg: 'secondary', text: undefined };
+  return { bg: 'warning', text: 'dark' };
+};
+
+const getPoStatusBadge = (status) => {
+  const s = String(status || '').toUpperCase();
+  if (s === 'FULLY_RECEIVED' || s === 'APPROVED' || s === 'CLOSED') {
+    return { bg: 'success', text: undefined };
+  }
+  if (s === 'CANCELLED') return { bg: 'danger', text: undefined };
+  if (s === 'PENDING_APPROVAL') return { bg: 'warning', text: 'dark' };
+  if (s === 'DRAFT') return { bg: 'secondary', text: undefined };
+  return { bg: 'info', text: 'dark' };
+};
+
+const getPaymentStatusBadge = (status) => {
+  const s = String(status || '').toUpperCase();
+  if (s === 'PAID') return { bg: 'success', text: undefined };
+  if (s === 'PARTIAL') return { bg: 'warning', text: 'dark' };
+  return { bg: 'secondary', text: undefined };
+};
 
 const InventoryProcurement = () => {
   const location = useLocation();
-  const resolveTab = (path) => {
-    if (path.includes('/requisitions')) return 'requisitions';
-    if (path.includes('/grn')) return 'grn';
-    return 'po';
-  };
+  const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState(() => resolveTab(location.pathname));
-  const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState(() => resolveTabFromPath(location.pathname));
+  const [branchVersion, setBranchVersion] = useState(0);
+  const [dbOptions, setDbOptions] = useState({ paymentStatuses: [] });
 
-  const [requisitions, setRequisitions] = useState([]);
-  const [purchaseOrders, setPurchaseOrders] = useState([]);
-  const [grns, setGrns] = useState([]);
-  const [stores, setStores] = useState([]);
-  const [items, setItems] = useState([]);
-  const [suppliers, setSuppliers] = useState([]);
-  const [dbOptions, setDbOptions] = useState({
-    requisitionTypes: [],
-    priorities: [],
-    paymentStatuses: [],
-  });
+  // Tab 1: Requisitions
+  const [reqRows, setReqRows] = useState([]);
+  const [reqPagination, setReqPagination] = useState(EMPTY_PAGINATION);
+  const [reqLoading, setReqLoading] = useState(false);
+  const [reqPage, setReqPage] = useState(1);
+  const [reqLimit, setReqLimit] = useState(10);
+  const [reqSearchInput, setReqSearchInput] = useState('');
+  const [reqSearch, setReqSearch] = useState('');
+  const [reqStatusFilter, setReqStatusFilter] = useState('');
+  const [reqActionId, setReqActionId] = useState(null);
+  const reqSeqRef = useRef(0);
 
-  const [reqForm, setReqForm] = useState({
-    requisition_type: 'PURCHASE_PROCUREMENT',
-    target_store_id: '',
-    priority: 'NORMAL',
-    required_by_date: '',
-    remarks: '',
-    items: [{ item_id: '', requested_qty: 1, remarks: '' }],
-  });
+  // Tab 2: Purchase Orders
+  const [poRows, setPoRows] = useState([]);
+  const [poPagination, setPoPagination] = useState(EMPTY_PAGINATION);
+  const [poLoading, setPoLoading] = useState(false);
+  const [poPage, setPoPage] = useState(1);
+  const [poLimit, setPoLimit] = useState(10);
+  const [poSearchInput, setPoSearchInput] = useState('');
+  const [poSearch, setPoSearch] = useState('');
+  const [poStatusFilter, setPoStatusFilter] = useState('');
+  const [poActionId, setPoActionId] = useState(null);
+  const poSeqRef = useRef(0);
 
-  const [poForm, setPoForm] = useState({
-    supplier_id: '',
-    receiving_store_id: '',
-    requisition_id: '',
-    order_date: new Date().toISOString().slice(0, 10),
-    expected_delivery_date: '',
-    freight_charges: 0,
-    remarks: '',
-    items: [{ item_id: '', ordered_qty: 1, unit_price: 0, discount_pct: 0, tax_pct: 0 }],
-  });
+  // Tab 3: GRNs
+  const [grnRows, setGrnRows] = useState([]);
+  const [grnPagination, setGrnPagination] = useState(EMPTY_PAGINATION);
+  const [grnLoading, setGrnLoading] = useState(false);
+  const [grnPage, setGrnPage] = useState(1);
+  const [grnLimit, setGrnLimit] = useState(10);
+  const [grnSearchInput, setGrnSearchInput] = useState('');
+  const [grnSearch, setGrnSearch] = useState('');
+  const [grnPaymentStatusFilter, setGrnPaymentStatusFilter] = useState('');
+  const grnSeqRef = useRef(0);
 
-  const [grnForm, setGrnForm] = useState({
-    po_id: '',
-    supplier_id: '',
-    store_id: '',
-    delivery_challan_no: '',
-    vendor_invoice_no: '',
-    vendor_invoice_date: new Date().toISOString().slice(0, 10),
-    payment_status: 'UNPAID',
-    remarks: '',
-    items: [
-      {
-        po_item_id: '',
-        item_id: '',
-        challan_qty: 1,
-        accepted_qty: 1,
-        rejected_qty: 0,
-        landed_unit_cost: 0,
-        batch_no: '',
-        expiry_date: '',
-      },
-    ],
-  });
-
-  const storeOptions = useMemo(
-    () => stores.map((s) => ({ value: String(s.id), label: s.store_name })),
-    [stores]
-  );
-
-  const supplierOptions = useMemo(
-    () => suppliers.map((s) => ({ value: String(s.id), label: s.company_name })),
-    [suppliers]
-  );
-
-  const itemOptions = useMemo(
-    () => items.map((it) => ({ value: String(it.id), label: `${it.item_name} (${it.sku_code})` })),
-    [items]
-  );
-
-  const openPoOptions = useMemo(
-    () =>
-      purchaseOrders
-        .filter((p) => ['APPROVED', 'SENT_TO_VENDOR', 'PARTIALLY_RECEIVED'].includes(p.po_status))
-        .map((p) => ({
-          value: String(p.id),
-          label: `${p.po_number} - ${p.supplier_name}`,
-        })),
-    [purchaseOrders]
-  );
-
+  // Sync tab with URL
   useEffect(() => {
-    setActiveTab(resolveTab(location.pathname));
+    setActiveTab(resolveTabFromPath(location.pathname));
   }, [location.pathname]);
 
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-      const [reqRes, poRes, grnRes, stRes, itRes, supRes, optRes] = await Promise.all([
-        fetchInventoryRequisitionsApi().catch(() => ({ data: [] })),
-        fetchInventoryPurchaseOrdersApi().catch(() => ({ data: [] })),
-        fetchInventoryGrnsApi().catch(() => ({ data: [] })),
-        fetchInventoryStoresApi().catch(() => ({ data: [] })),
-        fetchInventoryItemsApi().catch(() => ({ data: [] })),
-        fetchInventorySuppliersApi().catch(() => ({ data: [] })),
-        fetchInventoryOptionsApi().catch(() => ({ data: null })),
-      ]);
-
-      if (optRes?.data) {
-        setDbOptions(optRes.data);
-      }
-
-      setRequisitions(Array.isArray(reqRes?.data) ? reqRes.data : []);
-      setPurchaseOrders(Array.isArray(poRes?.data) ? poRes.data : []);
-      setGrns(Array.isArray(grnRes?.data) ? grnRes.data : []);
-      setStores(Array.isArray(stRes?.data) ? stRes.data : []);
-      setItems(Array.isArray(itRes?.data) ? itRes.data : []);
-      setSuppliers(Array.isArray(supRes?.data) ? supRes.data : []);
-    } catch (err) {
-      toast.error('Failed to load procurement records.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+  // Listen for branch switch
   useEffect(() => {
-    loadData();
-    const onBranchChange = () => loadData();
+    const onBranchChange = () => {
+      setReqPage(1);
+      setPoPage(1);
+      setGrnPage(1);
+      setBranchVersion((v) => v + 1);
+    };
     window.addEventListener('branch_changed', onBranchChange);
     return () => window.removeEventListener('branch_changed', onBranchChange);
-  }, [loadData]);
+  }, []);
 
-  const handleCreateRequisition = async (e) => {
-    e.preventDefault();
+  // Load dynamic dropdown options once / on branch change
+  useEffect(() => {
+    let active = true;
+    fetchInventoryOptionsApi()
+      .then((res) => {
+        if (active && res?.data) {
+          setDbOptions(res.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [branchVersion]);
+
+  const paymentStatusOptions = useMemo(() => {
+    const dynamic = (dbOptions.paymentStatuses || []).map((opt) => ({
+      value: opt.code,
+      label: opt.label,
+    }));
+    return dynamic.length > 0 ? dynamic : PAYMENT_STATUS_FALLBACK;
+  }, [dbOptions.paymentStatuses]);
+
+  // Debounce searches (350ms)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setReqSearch(reqSearchInput.trim());
+      setReqPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [reqSearchInput]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPoSearch(poSearchInput.trim());
+      setPoPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [poSearchInput]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setGrnSearch(grnSearchInput.trim());
+      setGrnPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [grnSearchInput]);
+
+  // Fetch Tab 1: Requisitions
+  const loadRequisitions = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     try {
-      const cleanItems = reqForm.items.filter((i) => Number(i.item_id) > 0);
-      await createInventoryRequisitionApi({ ...reqForm, items: cleanItems });
-      toast.success('Requisition submitted.');
-      setReqForm({
-        requisition_type: 'PURCHASE_PROCUREMENT',
-        target_store_id: '',
-        priority: 'NORMAL',
-        required_by_date: '',
-        remarks: '',
-        items: [{ item_id: '', requested_qty: 1, remarks: '' }],
+      setReqLoading(true);
+      const res = await fetchInventoryRequisitionsApi({
+        page: reqPage,
+        limit: reqLimit,
+        search: reqSearch || undefined,
+        reqStatus: reqStatusFilter || undefined,
       });
-      loadData();
+      if (seq !== reqSeqRef.current) return;
+      const parsed = parsePaginatedResponse(res, reqPage, reqLimit);
+      setReqRows(parsed.items);
+      setReqPagination(parsed.pagination);
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Failed to submit requisition.');
+      if (seq !== reqSeqRef.current) return;
+      toast.error(getApiErrorMessage(err, 'Failed to load requisitions.'));
+    } finally {
+      if (seq === reqSeqRef.current) {
+        setReqLoading(false);
+      }
+    }
+  }, [reqPage, reqLimit, reqSearch, reqStatusFilter, branchVersion]);
+
+  // Fetch Tab 2: Purchase Orders
+  const loadPurchaseOrders = useCallback(async () => {
+    const seq = ++poSeqRef.current;
+    try {
+      setPoLoading(true);
+      const res = await fetchInventoryPurchaseOrdersApi({
+        page: poPage,
+        limit: poLimit,
+        search: poSearch || undefined,
+        poStatus: poStatusFilter || undefined,
+      });
+      if (seq !== poSeqRef.current) return;
+      const parsed = parsePaginatedResponse(res, poPage, poLimit);
+      setPoRows(parsed.items);
+      setPoPagination(parsed.pagination);
+    } catch (err) {
+      if (seq !== poSeqRef.current) return;
+      toast.error(getApiErrorMessage(err, 'Failed to load purchase orders.'));
+    } finally {
+      if (seq === poSeqRef.current) {
+        setPoLoading(false);
+      }
+    }
+  }, [poPage, poLimit, poSearch, poStatusFilter, branchVersion]);
+
+  // Fetch Tab 3: GRNs
+  const loadGrns = useCallback(async () => {
+    const seq = ++grnSeqRef.current;
+    try {
+      setGrnLoading(true);
+      const res = await fetchInventoryGrnsApi({
+        page: grnPage,
+        limit: grnLimit,
+        search: grnSearch || undefined,
+        paymentStatus: grnPaymentStatusFilter || undefined,
+      });
+      if (seq !== grnSeqRef.current) return;
+      const parsed = parsePaginatedResponse(res, grnPage, grnLimit);
+      setGrnRows(parsed.items);
+      setGrnPagination(parsed.pagination);
+    } catch (err) {
+      if (seq !== grnSeqRef.current) return;
+      toast.error(getApiErrorMessage(err, 'Failed to load Goods Receipt Notes.'));
+    } finally {
+      if (seq === grnSeqRef.current) {
+        setGrnLoading(false);
+      }
+    }
+  }, [grnPage, grnLimit, grnSearch, grnPaymentStatusFilter, branchVersion]);
+
+  useEffect(() => {
+    if (activeTab === 'requisitions') loadRequisitions();
+  }, [activeTab, loadRequisitions]);
+
+  useEffect(() => {
+    if (activeTab === 'po') loadPurchaseOrders();
+  }, [activeTab, loadPurchaseOrders]);
+
+  useEffect(() => {
+    if (activeTab === 'grn') loadGrns();
+  }, [activeTab, loadGrns]);
+
+  const handleTabSelect = (key) => {
+    if (!key) return;
+    setActiveTab(key);
+    const targetPath = TAB_ROUTES[key];
+    if (targetPath && location.pathname !== targetPath) {
+      navigate(targetPath);
     }
   };
 
-  const handleCreatePo = async (e) => {
-    e.preventDefault();
-    try {
-      const cleanItems = poForm.items.filter((i) => Number(i.item_id) > 0);
-      await createInventoryPurchaseOrderApi({ ...poForm, items: cleanItems });
-      toast.success('Purchase Order created.');
-      setPoForm({
-        supplier_id: '',
-        receiving_store_id: '',
-        requisition_id: '',
-        order_date: new Date().toISOString().slice(0, 10),
-        expected_delivery_date: '',
-        freight_charges: 0,
-        remarks: '',
-        items: [{ item_id: '', ordered_qty: 1, unit_price: 0, discount_pct: 0, tax_pct: 0 }],
-      });
-      loadData();
-    } catch (err) {
-      toast.error(err?.response?.data?.message || 'Failed to create Purchase Order.');
-    }
+  const handleRefreshActive = () => {
+    if (activeTab === 'requisitions') loadRequisitions();
+    else if (activeTab === 'po') loadPurchaseOrders();
+    else loadGrns();
   };
 
-  const handleSelectPoForGrn = (poId) => {
-    const selectedPo = purchaseOrders.find((p) => Number(p.id) === Number(poId));
-    if (!selectedPo) {
-      setGrnForm({ ...grnForm, po_id: '' });
-      return;
-    }
-    const mappedItems = (selectedPo.items || []).map((pi) => {
-      const rem = Math.max(0, Number(pi.ordered_qty) - Number(pi.received_accepted_qty || 0));
-      return {
-        po_item_id: pi.id,
-        item_id: pi.item_id,
-        challan_qty: rem,
-        accepted_qty: rem,
-        rejected_qty: 0,
-        landed_unit_cost: pi.unit_price,
-        batch_no: '',
-        expiry_date: '',
-      };
+  const activeLoading =
+    activeTab === 'requisitions'
+      ? reqLoading
+      : activeTab === 'po'
+      ? poLoading
+      : grnLoading;
+
+  // Requisition Review Action
+  const handleReviewRequisition = async (reqRow, action) => {
+    const isApprove = action === 'APPROVE';
+    const confirmed = await confirmAction({
+      title: isApprove ? 'Approve Requisition' : 'Reject Requisition',
+      message: isApprove
+        ? `Approve requisition ${reqRow.requisition_no} for ${reqRow.target_store_name || 'this store'}?`
+        : `Reject requisition ${reqRow.requisition_no}? This action cannot be undone.`,
+      confirmText: isApprove ? 'Approve' : 'Reject',
+      variant: isApprove ? 'success' : 'danger',
     });
-    setGrnForm({
-      ...grnForm,
-      po_id: selectedPo.id,
-      supplier_id: selectedPo.supplier_id,
-      store_id: selectedPo.receiving_store_id,
-      items: mappedItems.length > 0 ? mappedItems : grnForm.items,
-    });
+    if (!confirmed) return;
+
+    try {
+      setReqActionId(reqRow.id);
+      await reviewInventoryRequisitionApi(reqRow.id, { action });
+      if (isApprove) {
+        toast.success(`Requisition ${reqRow.requisition_no} approved.`);
+      } else {
+        toast.info(`Requisition ${reqRow.requisition_no} rejected.`);
+      }
+      loadRequisitions();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, `Failed to ${action.toLowerCase()} requisition.`));
+    } finally {
+      setReqActionId(null);
+    }
   };
 
-  const handlePostGrn = async (e) => {
-    e.preventDefault();
+  // PO Status Transition Action
+  const handleUpdatePoStatus = async (po, nextStatus) => {
+    const configMap = {
+      APPROVED: {
+        title: 'Approve Purchase Order',
+        message: `Approve Purchase Order ${po.po_number} (₹${Number(
+          po.grand_total || 0
+        ).toLocaleString('en-IN')}) for ${po.supplier_name || 'supplier'}?`,
+        confirmText: 'Approve PO',
+        variant: 'success',
+        successMsg: `Purchase Order ${po.po_number} approved.`,
+      },
+      SENT_TO_VENDOR: {
+        title: 'Mark Sent to Vendor',
+        message: `Mark Purchase Order ${po.po_number} as Sent to Vendor (${po.supplier_name || 'supplier'})?`,
+        confirmText: 'Mark Sent',
+        variant: 'primary',
+        successMsg: `Purchase Order ${po.po_number} marked as Sent to Vendor.`,
+      },
+      CANCELLED: {
+        title: 'Cancel Purchase Order',
+        message: `Cancel Purchase Order ${po.po_number}? Cancelled POs cannot receive GRNs.`,
+        confirmText: 'Cancel PO',
+        variant: 'danger',
+        successMsg: `Purchase Order ${po.po_number} cancelled.`,
+      },
+    };
+    const cfg = configMap[nextStatus];
+    if (!cfg) return;
+
+    const confirmed = await confirmAction({
+      title: cfg.title,
+      message: cfg.message,
+      confirmText: cfg.confirmText,
+      variant: cfg.variant,
+    });
+    if (!confirmed) return;
+
     try {
-      const cleanItems = grnForm.items.filter(
-        (i) => Number(i.item_id) > 0 && (Number(i.accepted_qty) > 0 || Number(i.rejected_qty) > 0)
-      );
-      await postInventoryGrnApi({ ...grnForm, items: cleanItems });
-      toast.success('GRN posted and stock balances + weighted average cost updated.');
-      setGrnForm({
-        po_id: '',
-        supplier_id: '',
-        store_id: '',
-        delivery_challan_no: '',
-        vendor_invoice_no: '',
-        vendor_invoice_date: new Date().toISOString().slice(0, 10),
-        payment_status: 'UNPAID',
-        remarks: '',
-        items: [
-          {
-            po_item_id: '',
-            item_id: '',
-            challan_qty: 1,
-            accepted_qty: 1,
-            rejected_qty: 0,
-            landed_unit_cost: 0,
-            batch_no: '',
-            expiry_date: '',
-          },
-        ],
-      });
-      loadData();
+      setPoActionId(po.id);
+      await updateInventoryPurchaseOrderStatusApi(po.id, { po_status: nextStatus });
+      toast.success(cfg.successMsg);
+      loadPurchaseOrders();
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Failed to post GRN.');
+      toast.error(getApiErrorMessage(err, 'Failed to update Purchase Order status.'));
+    } finally {
+      setPoActionId(null);
     }
   };
 
@@ -286,8 +408,12 @@ const InventoryProcurement = () => {
           </p>
         </Col>
         <Col xs="auto">
-          <Button variant="outline-primary" size="sm" onClick={loadData} disabled={loading}>
-            {loading ? (
+          <Button
+            variant="outline-primary"
+            onClick={handleRefreshActive}
+            disabled={activeLoading}
+          >
+            {activeLoading ? (
               <Spinner animation="border" size="sm" className="me-2" />
             ) : (
               <i className="ti ti-refresh me-2"></i>
@@ -300,861 +426,550 @@ const InventoryProcurement = () => {
       <Tabs
         id="inventory-procurement-tabs"
         activeKey={activeTab}
-        onSelect={(key) => key && setActiveTab(key)}
+        onSelect={handleTabSelect}
         className="mb-3"
       >
         {/* TAB 1: REQUISITIONS */}
-        <Tab
-          eventKey="requisitions"
-          title={
-            <>
-              <i className="ti ti-file-description me-1"></i>
-              1. Requisitions ({requisitions.length})
-            </>
-          }
-        >
-          <Row className="g-3">
-            <Col lg={4}>
-              <Card className="shadow-sm">
-                <Card.Header className="bg-white">
-                  <Card.Title as="h5" className="mb-0 fw-bold">
-                    New Requisition
-                  </Card.Title>
-                </Card.Header>
-                <Card.Body>
-                  <Form onSubmit={handleCreateRequisition}>
-                    <Form.Group className="mb-2" controlId="reqType">
-                      <Form.Label className="small fw-semibold">Type</Form.Label>
-                      <Form.Select
-                        size="sm"
-                        value={reqForm.requisition_type}
-                        onChange={(e) =>
-                          setReqForm({ ...reqForm, requisition_type: e.target.value })
-                        }
-                      >
-                        {(dbOptions.requisitionTypes || []).map((opt) => (
-                          <option key={opt.code} value={opt.code}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </Form.Select>
-                    </Form.Group>
-
-                    <Form.Group className="mb-2" controlId="reqTargetStore">
-                      <Form.Label className="small fw-semibold">
-                        Target Store <span className="text-danger">*</span>
-                      </Form.Label>
-                      <AppSelect
-                        id="reqTargetStore"
-                        size="sm"
-                        options={storeOptions}
-                        value={findOption(storeOptions, reqForm.target_store_id)}
-                        onChange={(opt) =>
-                          setReqForm({ ...reqForm, target_store_id: opt ? opt.value : '' })
-                        }
-                        placeholder="Select Store"
-                        required
-                      />
-                    </Form.Group>
-
-                    <Row className="g-2 mb-3">
-                      <Col xs={6}>
-                        <Form.Group controlId="reqPriority">
-                          <Form.Label className="small fw-semibold">Priority</Form.Label>
-                          <Form.Select
-                            size="sm"
-                            value={reqForm.priority}
-                            onChange={(e) => setReqForm({ ...reqForm, priority: e.target.value })}
-                          >
-                            {(dbOptions.priorities || []).map((opt) => (
-                              <option key={opt.code} value={opt.code}>
-                                {opt.label}
-                              </option>
-                            ))}
-                          </Form.Select>
-                        </Form.Group>
-                      </Col>
-                      <Col xs={6}>
-                        <Form.Group controlId="reqRequiredBy">
-                          <Form.Label className="small fw-semibold">Required By</Form.Label>
-                          <Form.Control
-                            type="date"
-                            size="sm"
-                            value={reqForm.required_by_date}
-                            onChange={(e) =>
-                              setReqForm({ ...reqForm, required_by_date: e.target.value })
-                            }
-                          />
-                        </Form.Group>
-                      </Col>
-                    </Row>
-
-                    <div className="border-top pt-2 mb-2">
-                      <div className="d-flex justify-content-between align-items-center mb-2">
-                        <span className="small fw-bold">Requested Items</span>
-                        <Button
-                          type="button"
-                          variant="outline-primary"
-                          size="sm"
-                          onClick={() =>
-                            setReqForm({
-                              ...reqForm,
-                              items: [...reqForm.items, { item_id: '', requested_qty: 1 }],
-                            })
-                          }
-                        >
-                          + Add Line
-                        </Button>
-                      </div>
-                      {reqForm.items.map((row, idx) => (
-                        <Row className="g-1 mb-2 align-items-center" key={idx}>
-                          <Col xs={8}>
-                            <AppSelect
-                              size="sm"
-                              options={itemOptions}
-                              value={findOption(itemOptions, row.item_id)}
-                              onChange={(opt) => {
-                                const next = [...reqForm.items];
-                                next[idx] = { ...next[idx], item_id: opt ? opt.value : '' };
-                                setReqForm({ ...reqForm, items: next });
-                              }}
-                              placeholder="Select Item"
-                              required
-                            />
-                          </Col>
-                          <Col xs={4}>
-                            <Form.Control
-                              type="number"
-                              size="sm"
-                              min="1"
-                              value={row.requested_qty}
-                              onChange={(e) => {
-                                const next = [...reqForm.items];
-                                next[idx] = { ...next[idx], requested_qty: e.target.value };
-                                setReqForm({ ...reqForm, items: next });
-                              }}
-                              required
-                            />
-                          </Col>
-                        </Row>
-                      ))}
-                    </div>
-
-                    <Button type="submit" variant="primary" size="sm" className="w-100 mt-2">
-                      Submit Requisition
-                    </Button>
-                  </Form>
-                </Card.Body>
-              </Card>
-            </Col>
-
-            <Col lg={8}>
-              <Card className="shadow-sm">
-                <Card.Header className="bg-white">
+        <Tab eventKey="requisitions" title="1. Requisitions">
+          <Card className="shadow-sm">
+            <Card.Header className="bg-white py-3">
+              <Row className="align-items-center justify-content-between g-2">
+                <Col xs={12} md="auto">
                   <Card.Title as="h5" className="mb-0 fw-bold">
                     Requisitions Queue
                   </Card.Title>
-                </Card.Header>
-                <Card.Body className="p-0">
-                  <Table striped bordered hover responsive className="align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="small text-muted">
-                        <th>Voucher No</th>
-                        <th>Store / Type</th>
-                        <th>Requester</th>
-                        <th>Items</th>
-                        <th>Status</th>
-                        <th className="text-end">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {requisitions.length === 0 ? (
-                        <tr>
-                          <td colSpan={6} className="text-center py-4 text-muted">
-                            No requisitions found.
+                </Col>
+                <Col xs={12} md>
+                  <Stack
+                    direction="horizontal"
+                    gap={2}
+                    className="flex-wrap justify-content-md-end"
+                  >
+                    <InputGroup style={{ maxWidth: '260px' }}>
+                      <InputGroup.Text>
+                        <i className="ti ti-search"></i>
+                      </InputGroup.Text>
+                      <Form.Control
+                        type="text"
+                        placeholder="Search voucher no or store..."
+                        value={reqSearchInput}
+                        onChange={(e) => setReqSearchInput(e.target.value)}
+                      />
+                      {reqSearchInput && (
+                        <Button
+                          variant="outline-secondary"
+                          onClick={() => setReqSearchInput('')}
+                          aria-label="Clear search"
+                        >
+                          <i className="ti ti-x"></i>
+                        </Button>
+                      )}
+                    </InputGroup>
+
+                    <div style={{ minWidth: '185px' }}>
+                      <AppSelect
+                        id="req-status-filter"
+                        options={REQ_STATUS_OPTIONS}
+                        value={findSelectOption(REQ_STATUS_OPTIONS, reqStatusFilter)}
+                        onChange={(opt) => {
+                          setReqStatusFilter(opt ? opt.value : '');
+                          setReqPage(1);
+                        }}
+                        placeholder="All Statuses"
+                        isClearable
+                        isSearchable={false}
+                      />
+                    </div>
+
+                    <Button
+                      variant="primary"
+                      onClick={() => navigate('/admin/inventory/requisitions/new')}
+                    >
+                      <i className="ti ti-plus me-1"></i>
+                      Add
+                    </Button>
+                  </Stack>
+                </Col>
+              </Row>
+            </Card.Header>
+
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr className="small text-muted">
+                    <th>Voucher No</th>
+                    <th>Store / Type</th>
+                    <th>Requester</th>
+                    <th>Items</th>
+                    <th>Status</th>
+                    <th className="text-end">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {reqLoading ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-4 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2" />
+                        Loading requisitions...
+                      </td>
+                    </tr>
+                  ) : reqRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-4 text-muted">
+                        No requisitions found.
+                      </td>
+                    </tr>
+                  ) : (
+                    reqRows.map((r) => {
+                      const badge = getReqStatusBadge(r.req_status);
+                      const isActing = reqActionId === r.id;
+                      return (
+                        <tr key={r.id}>
+                          <td className="fw-bold text-primary">{r.requisition_no}</td>
+                          <td>
+                            <span className="d-block fw-semibold">{r.target_store_name}</span>
+                            <span className="small text-muted">{r.requisition_type}</span>
+                          </td>
+                          <td>
+                            <span>{r.requester_name?.trim() || r.requester_role_type}</span>
+                            <Badge bg="light" text="dark" className="border ms-1">
+                              {r.priority}
+                            </Badge>
+                          </td>
+                          <td className="small">
+                            {(r.items || [])
+                              .map((ri) => `${ri.item_name} (${Number(ri.requested_qty)})`)
+                              .join(', ')}
+                          </td>
+                          <td>
+                            <Badge bg={badge.bg} text={badge.text}>
+                              {r.req_status}
+                            </Badge>
+                          </td>
+                          <td className="text-end">
+                            {r.req_status === 'PENDING' ? (
+                              <ButtonGroup size="sm">
+                                <Button
+                                  type="button"
+                                  variant="outline-success"
+                                  disabled={isActing}
+                                  onClick={() => handleReviewRequisition(r, 'APPROVE')}
+                                >
+                                  {isActing ? (
+                                    <Spinner animation="border" size="sm" />
+                                  ) : (
+                                    'Approve'
+                                  )}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline-danger"
+                                  disabled={isActing}
+                                  onClick={() => handleReviewRequisition(r, 'REJECT')}
+                                >
+                                  Reject
+                                </Button>
+                              </ButtonGroup>
+                            ) : (
+                              <span className="text-muted small">-</span>
+                            )}
                           </td>
                         </tr>
-                      ) : (
-                        requisitions.map((r) => (
-                          <tr key={r.id}>
-                            <td className="fw-bold text-primary">{r.requisition_no}</td>
-                            <td>
-                              <span className="d-block fw-semibold">{r.target_store_name}</span>
-                              <span className="small text-muted">{r.requisition_type}</span>
-                            </td>
-                            <td>
-                              {r.requester_name || r.requester_role_type}
-                              <Badge bg="light" text="dark" className="border ms-1">
-                                {r.priority}
-                              </Badge>
-                            </td>
-                            <td className="small">
-                              {(r.items || [])
-                                .map((ri) => `${ri.item_name} (${Number(ri.requested_qty)})`)
-                                .join(', ')}
-                            </td>
-                            <td>
-                              <Badge
-                                bg={
-                                  r.req_status === 'APPROVED' || r.req_status === 'FULFILLED'
-                                    ? 'success'
-                                    : r.req_status === 'REJECTED'
-                                    ? 'danger'
-                                    : 'warning'
-                                }
-                                text={
-                                  r.req_status !== 'APPROVED' &&
-                                  r.req_status !== 'FULFILLED' &&
-                                  r.req_status !== 'REJECTED'
-                                    ? 'dark'
-                                    : undefined
-                                }
-                              >
-                                {r.req_status}
-                              </Badge>
-                            </td>
-                            <td className="text-end">
-                              {r.req_status === 'PENDING' && (
-                                <ButtonGroup size="sm">
-                                  <Button
-                                    type="button"
-                                    variant="outline-success"
-                                    onClick={async () => {
-                                      await reviewInventoryRequisitionApi(r.id, {
-                                        action: 'APPROVE',
-                                      });
-                                      toast.success('Requisition approved.');
-                                      loadData();
-                                    }}
-                                  >
-                                    Approve
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="outline-danger"
-                                    onClick={async () => {
-                                      await reviewInventoryRequisitionApi(r.id, {
-                                        action: 'REJECT',
-                                      });
-                                      toast.info('Requisition rejected.');
-                                      loadData();
-                                    }}
-                                  >
-                                    Reject
-                                  </Button>
-                                </ButtonGroup>
-                              )}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </Table>
-                </Card.Body>
-              </Card>
-            </Col>
-          </Row>
+                      );
+                    })
+                  )}
+                </tbody>
+              </Table>
+            </Card.Body>
+
+            <TablePaginationFooter
+              page={reqPagination.page}
+              limit={reqLimit}
+              total={reqPagination.total}
+              totalPages={reqPagination.totalPages}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+              itemLabel="requisitions"
+              loading={reqLoading}
+              onPageChange={setReqPage}
+              onLimitChange={(sz) => {
+                setReqLimit(sz);
+                setReqPage(1);
+              }}
+            />
+          </Card>
         </Tab>
 
         {/* TAB 2: PURCHASE ORDERS */}
-        <Tab
-          eventKey="po"
-          title={
-            <>
-              <i className="ti ti-shopping-cart me-1"></i>
-              2. Purchase Orders ({purchaseOrders.length})
-            </>
-          }
-        >
-          <Row className="g-3">
-            <Col lg={5}>
-              <Card className="shadow-sm">
-                <Card.Header className="bg-white">
-                  <Card.Title as="h5" className="mb-0 fw-bold">
-                    Create Purchase Order (PO)
-                  </Card.Title>
-                </Card.Header>
-                <Card.Body>
-                  <Form onSubmit={handleCreatePo}>
-                    <Row className="g-2 mb-2">
-                      <Col xs={6}>
-                        <Form.Group controlId="poSupplier">
-                          <Form.Label className="small fw-semibold">
-                            Supplier <span className="text-danger">*</span>
-                          </Form.Label>
-                          <AppSelect
-                            id="poSupplier"
-                            size="sm"
-                            options={supplierOptions}
-                            value={findOption(supplierOptions, poForm.supplier_id)}
-                            onChange={(opt) =>
-                              setPoForm({ ...poForm, supplier_id: opt ? opt.value : '' })
-                            }
-                            placeholder="Select Supplier"
-                            required
-                          />
-                        </Form.Group>
-                      </Col>
-                      <Col xs={6}>
-                        <Form.Group controlId="poReceivingStore">
-                          <Form.Label className="small fw-semibold">
-                            Receiving Store <span className="text-danger">*</span>
-                          </Form.Label>
-                          <AppSelect
-                            id="poReceivingStore"
-                            size="sm"
-                            options={storeOptions}
-                            value={findOption(storeOptions, poForm.receiving_store_id)}
-                            onChange={(opt) =>
-                              setPoForm({ ...poForm, receiving_store_id: opt ? opt.value : '' })
-                            }
-                            placeholder="Select Store"
-                            required
-                          />
-                        </Form.Group>
-                      </Col>
-                    </Row>
-
-                    <Row className="g-2 mb-3">
-                      <Col xs={6}>
-                        <Form.Group controlId="poOrderDate">
-                          <Form.Label className="small fw-semibold">Order Date</Form.Label>
-                          <Form.Control
-                            type="date"
-                            size="sm"
-                            value={poForm.order_date}
-                            onChange={(e) => setPoForm({ ...poForm, order_date: e.target.value })}
-                            required
-                          />
-                        </Form.Group>
-                      </Col>
-                      <Col xs={6}>
-                        <Form.Group controlId="poFreightCharges">
-                          <Form.Label className="small fw-semibold">
-                            Freight Charges (₹)
-                          </Form.Label>
-                          <Form.Control
-                            type="number"
-                            size="sm"
-                            step="0.01"
-                            value={poForm.freight_charges}
-                            onChange={(e) =>
-                              setPoForm({ ...poForm, freight_charges: e.target.value })
-                            }
-                          />
-                        </Form.Group>
-                      </Col>
-                    </Row>
-
-                    <div className="border-top pt-2 mb-2">
-                      <div className="d-flex justify-content-between align-items-center mb-2">
-                        <span className="small fw-bold">PO Line Items</span>
-                        <Button
-                          type="button"
-                          variant="outline-primary"
-                          size="sm"
-                          onClick={() =>
-                            setPoForm({
-                              ...poForm,
-                              items: [
-                                ...poForm.items,
-                                {
-                                  item_id: '',
-                                  ordered_qty: 1,
-                                  unit_price: 0,
-                                  discount_pct: 0,
-                                  tax_pct: 0,
-                                },
-                              ],
-                            })
-                          }
-                        >
-                          + Add Line
-                        </Button>
-                      </div>
-                      {poForm.items.map((row, idx) => (
-                        <Row className="g-1 mb-2 align-items-center" key={idx}>
-                          <Col xs={6}>
-                            <AppSelect
-                              size="sm"
-                              options={itemOptions}
-                              value={findOption(itemOptions, row.item_id)}
-                              onChange={(opt) => {
-                                const val = opt ? opt.value : '';
-                                const selected = items.find((it) => Number(it.id) === Number(val));
-                                const next = [...poForm.items];
-                                next[idx] = {
-                                  ...next[idx],
-                                  item_id: val,
-                                  ...(selected
-                                    ? {
-                                        unit_price: selected.standard_purchase_price || 0,
-                                        tax_pct: selected.tax_rate_pct || 0,
-                                      }
-                                    : {}),
-                                };
-                                setPoForm({ ...poForm, items: next });
-                              }}
-                              placeholder="Select Item"
-                              required
-                            />
-                          </Col>
-                          <Col xs={3}>
-                            <Form.Control
-                              type="number"
-                              size="sm"
-                              min="1"
-                              placeholder="Qty"
-                              value={row.ordered_qty}
-                              onChange={(e) => {
-                                const next = [...poForm.items];
-                                next[idx] = { ...next[idx], ordered_qty: e.target.value };
-                                setPoForm({ ...poForm, items: next });
-                              }}
-                              required
-                            />
-                          </Col>
-                          <Col xs={3}>
-                            <Form.Control
-                              type="number"
-                              size="sm"
-                              step="0.01"
-                              placeholder="Price"
-                              value={row.unit_price}
-                              onChange={(e) => {
-                                const next = [...poForm.items];
-                                next[idx] = { ...next[idx], unit_price: e.target.value };
-                                setPoForm({ ...poForm, items: next });
-                              }}
-                              required
-                            />
-                          </Col>
-                        </Row>
-                      ))}
-                    </div>
-
-                    <Button type="submit" variant="primary" size="sm" className="w-100 mt-2">
-                      Create Purchase Order
-                    </Button>
-                  </Form>
-                </Card.Body>
-              </Card>
-            </Col>
-
-            <Col lg={7}>
-              <Card className="shadow-sm">
-                <Card.Header className="bg-white">
+        <Tab eventKey="po" title="2. Purchase Orders">
+          <Card className="shadow-sm">
+            <Card.Header className="bg-white py-3">
+              <Row className="align-items-center justify-content-between g-2">
+                <Col xs={12} md="auto">
                   <Card.Title as="h5" className="mb-0 fw-bold">
                     Purchase Orders
                   </Card.Title>
-                </Card.Header>
-                <Card.Body className="p-0">
-                  <Table striped bordered hover responsive className="align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="small text-muted">
-                        <th>PO Number</th>
-                        <th>Supplier / Store</th>
-                        <th>Items</th>
-                        <th className="text-end">Grand Total</th>
-                        <th>Status</th>
-                        <th className="text-end">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {purchaseOrders.length === 0 ? (
-                        <tr>
-                          <td colSpan={6} className="text-center py-4 text-muted">
-                            No purchase orders found.
+                </Col>
+                <Col xs={12} md>
+                  <Stack
+                    direction="horizontal"
+                    gap={2}
+                    className="flex-wrap justify-content-md-end"
+                  >
+                    <InputGroup style={{ maxWidth: '260px' }}>
+                      <InputGroup.Text>
+                        <i className="ti ti-search"></i>
+                      </InputGroup.Text>
+                      <Form.Control
+                        type="text"
+                        placeholder="Search PO no, supplier, store..."
+                        value={poSearchInput}
+                        onChange={(e) => setPoSearchInput(e.target.value)}
+                      />
+                      {poSearchInput && (
+                        <Button
+                          variant="outline-secondary"
+                          onClick={() => setPoSearchInput('')}
+                          aria-label="Clear search"
+                        >
+                          <i className="ti ti-x"></i>
+                        </Button>
+                      )}
+                    </InputGroup>
+
+                    <div style={{ minWidth: '195px' }}>
+                      <AppSelect
+                        id="po-status-filter"
+                        options={PO_STATUS_OPTIONS}
+                        value={findSelectOption(PO_STATUS_OPTIONS, poStatusFilter)}
+                        onChange={(opt) => {
+                          setPoStatusFilter(opt ? opt.value : '');
+                          setPoPage(1);
+                        }}
+                        placeholder="All Statuses"
+                        isClearable
+                        isSearchable={false}
+                      />
+                    </div>
+
+                    <Button
+                      variant="primary"
+                      onClick={() => navigate('/admin/inventory/purchase-orders/new')}
+                    >
+                      <i className="ti ti-plus me-1"></i>
+                      Add
+                    </Button>
+                  </Stack>
+                </Col>
+              </Row>
+            </Card.Header>
+
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr className="small text-muted">
+                    <th>PO Number</th>
+                    <th>Supplier / Store</th>
+                    <th>Items</th>
+                    <th className="text-end">Grand Total</th>
+                    <th>Status</th>
+                    <th className="text-end">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {poLoading ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-4 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2" />
+                        Loading purchase orders...
+                      </td>
+                    </tr>
+                  ) : poRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-4 text-muted">
+                        No purchase orders found.
+                      </td>
+                    </tr>
+                  ) : (
+                    poRows.map((po) => {
+                      const badge = getPoStatusBadge(po.po_status);
+                      const isActing = poActionId === po.id;
+                      const canApprove = ['DRAFT', 'PENDING_APPROVAL'].includes(po.po_status);
+                      const canSendToVendor = po.po_status === 'APPROVED';
+                      const canReceiveGrn = [
+                        'APPROVED',
+                        'SENT_TO_VENDOR',
+                        'PARTIALLY_RECEIVED',
+                      ].includes(po.po_status);
+                      const canCancel = [
+                        'DRAFT',
+                        'PENDING_APPROVAL',
+                        'APPROVED',
+                        'SENT_TO_VENDOR',
+                      ].includes(po.po_status);
+
+                      return (
+                        <tr key={po.id}>
+                          <td>
+                            <span className="fw-bold text-primary d-block">{po.po_number}</span>
+                            {po.order_date && (
+                              <span className="small text-muted">
+                                {new Date(po.order_date).toLocaleDateString('en-GB')}
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            <span className="fw-bold d-block">{po.supplier_name}</span>
+                            <span className="small text-muted">{po.receiving_store_name}</span>
+                          </td>
+                          <td className="small">
+                            {(po.items || [])
+                              .map(
+                                (pi) =>
+                                  `${pi.item_name} (${Number(pi.received_accepted_qty || 0)}/${Number(
+                                    pi.ordered_qty
+                                  )})`
+                              )
+                              .join(', ')}
+                          </td>
+                          <td className="text-end fw-bold">
+                            ₹{Number(po.grand_total || 0).toLocaleString('en-IN')}
+                          </td>
+                          <td>
+                            <Badge bg={badge.bg} text={badge.text}>
+                              {po.po_status}
+                            </Badge>
+                          </td>
+                          <td className="text-end">
+                            <Stack
+                              direction="horizontal"
+                              gap={1}
+                              className="justify-content-end flex-wrap"
+                            >
+                              {canApprove && (
+                                <Button
+                                  type="button"
+                                  variant="outline-success"
+                                  size="sm"
+                                  disabled={isActing}
+                                  onClick={() => handleUpdatePoStatus(po, 'APPROVED')}
+                                >
+                                  Approve
+                                </Button>
+                              )}
+                              {canSendToVendor && (
+                                <Button
+                                  type="button"
+                                  variant="outline-info"
+                                  size="sm"
+                                  disabled={isActing}
+                                  onClick={() => handleUpdatePoStatus(po, 'SENT_TO_VENDOR')}
+                                >
+                                  Send to Vendor
+                                </Button>
+                              )}
+                              {canReceiveGrn && (
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  size="sm"
+                                  disabled={isActing}
+                                  onClick={() =>
+                                    navigate('/admin/inventory/grn/new', {
+                                      state: { poId: po.id },
+                                    })
+                                  }
+                                >
+                                  Receive GRN
+                                </Button>
+                              )}
+                              {canCancel && (
+                                <Button
+                                  type="button"
+                                  variant="outline-danger"
+                                  size="sm"
+                                  disabled={isActing}
+                                  onClick={() => handleUpdatePoStatus(po, 'CANCELLED')}
+                                >
+                                  Cancel
+                                </Button>
+                              )}
+                              {!canApprove && !canSendToVendor && !canReceiveGrn && !canCancel && (
+                                <span className="text-muted small">-</span>
+                              )}
+                            </Stack>
                           </td>
                         </tr>
-                      ) : (
-                        purchaseOrders.map((po) => (
-                          <tr key={po.id}>
-                            <td className="fw-bold text-primary">{po.po_number}</td>
-                            <td>
-                              <span className="fw-bold d-block">{po.supplier_name}</span>
-                              <span className="small text-muted">{po.receiving_store_name}</span>
-                            </td>
-                            <td className="small">
-                              {(po.items || [])
-                                .map(
-                                  (pi) =>
-                                    `${pi.item_name} (${Number(pi.received_accepted_qty)}/${Number(
-                                      pi.ordered_qty
-                                    )})`
-                                )
-                                .join(', ')}
-                            </td>
-                            <td className="text-end fw-bold">
-                              ₹{Number(po.grand_total || 0).toLocaleString('en-IN')}
-                            </td>
-                            <td>
-                              <Badge
-                                bg={
-                                  po.po_status === 'FULLY_RECEIVED' || po.po_status === 'APPROVED'
-                                    ? 'success'
-                                    : po.po_status === 'PENDING_APPROVAL'
-                                    ? 'warning'
-                                    : 'info'
-                                }
-                                text={
-                                  po.po_status !== 'FULLY_RECEIVED' && po.po_status !== 'APPROVED'
-                                    ? 'dark'
-                                    : undefined
-                                }
-                              >
-                                {po.po_status}
-                              </Badge>
-                            </td>
-                            <td className="text-end">
-                              <Stack
-                                direction="horizontal"
-                                gap={1}
-                                className="justify-content-end"
-                              >
-                                {po.po_status === 'PENDING_APPROVAL' && (
-                                  <Button
-                                    type="button"
-                                    variant="outline-success"
-                                    size="sm"
-                                    onClick={async () => {
-                                      try {
-                                        await updateInventoryPurchaseOrderStatusApi(po.id, {
-                                          po_status: 'APPROVED',
-                                        });
-                                        toast.success('PO approved.');
-                                        loadData();
-                                      } catch (err) {
-                                        toast.error(
-                                          err?.response?.data?.message || 'Approval failed.'
-                                        );
-                                      }
-                                    }}
-                                  >
-                                    Approve
-                                  </Button>
-                                )}
-                                {['APPROVED', 'SENT_TO_VENDOR', 'PARTIALLY_RECEIVED'].includes(
-                                  po.po_status
-                                ) && (
-                                  <Button
-                                    type="button"
-                                    variant="primary"
-                                    size="sm"
-                                    onClick={() => {
-                                      handleSelectPoForGrn(po.id);
-                                      setActiveTab('grn');
-                                    }}
-                                  >
-                                    Receive GRN
-                                  </Button>
-                                )}
-                              </Stack>
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </Table>
-                </Card.Body>
-              </Card>
-            </Col>
-          </Row>
+                      );
+                    })
+                  )}
+                </tbody>
+              </Table>
+            </Card.Body>
+
+            <TablePaginationFooter
+              page={poPagination.page}
+              limit={poLimit}
+              total={poPagination.total}
+              totalPages={poPagination.totalPages}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+              itemLabel="purchase orders"
+              loading={poLoading}
+              onPageChange={setPoPage}
+              onLimitChange={(sz) => {
+                setPoLimit(sz);
+                setPoPage(1);
+              }}
+            />
+          </Card>
         </Tab>
 
         {/* TAB 3: GOODS RECEIPT NOTE (GRN) */}
-        <Tab
-          eventKey="grn"
-          title={
-            <>
-              <i className="ti ti-truck-delivery me-1"></i>
-              3. Goods Receipt / GRN ({grns.length})
-            </>
-          }
-        >
-          <Row className="g-3">
-            <Col lg={5}>
-              <Card className="shadow-sm">
-                <Card.Header className="bg-white">
-                  <Card.Title as="h5" className="mb-0 fw-bold">
-                    Post Goods Receipt Note (GRN)
-                  </Card.Title>
-                </Card.Header>
-                <Card.Body>
-                  <Form onSubmit={handlePostGrn}>
-                    <Form.Group className="mb-2" controlId="grnPoId">
-                      <Form.Label className="small fw-semibold">
-                        Link Purchase Order (Optional)
-                      </Form.Label>
-                      <AppSelect
-                        id="grnPoId"
-                        size="sm"
-                        options={openPoOptions}
-                        value={findOption(openPoOptions, grnForm.po_id)}
-                        onChange={(opt) => handleSelectPoForGrn(opt ? opt.value : '')}
-                        placeholder="Direct GRN (Without PO)"
-                        isClearable
-                      />
-                    </Form.Group>
-
-                    <Row className="g-2 mb-2">
-                      <Col xs={6}>
-                        <Form.Group controlId="grnSupplier">
-                          <Form.Label className="small fw-semibold">
-                            Supplier <span className="text-danger">*</span>
-                          </Form.Label>
-                          <AppSelect
-                            id="grnSupplier"
-                            size="sm"
-                            options={supplierOptions}
-                            value={findOption(supplierOptions, grnForm.supplier_id)}
-                            onChange={(opt) =>
-                              setGrnForm({ ...grnForm, supplier_id: opt ? opt.value : '' })
-                            }
-                            placeholder="Select Supplier"
-                            required
-                          />
-                        </Form.Group>
-                      </Col>
-                      <Col xs={6}>
-                        <Form.Group controlId="grnStore">
-                          <Form.Label className="small fw-semibold">
-                            Receiving Store <span className="text-danger">*</span>
-                          </Form.Label>
-                          <AppSelect
-                            id="grnStore"
-                            size="sm"
-                            options={storeOptions}
-                            value={findOption(storeOptions, grnForm.store_id)}
-                            onChange={(opt) =>
-                              setGrnForm({ ...grnForm, store_id: opt ? opt.value : '' })
-                            }
-                            placeholder="Select Store"
-                            required
-                          />
-                        </Form.Group>
-                      </Col>
-                    </Row>
-
-                    <Row className="g-2 mb-3">
-                      <Col xs={6}>
-                        <Form.Group controlId="grnVendorInvoice">
-                          <Form.Label className="small fw-semibold">Vendor Invoice No</Form.Label>
-                          <Form.Control
-                            type="text"
-                            size="sm"
-                            value={grnForm.vendor_invoice_no}
-                            onChange={(e) =>
-                              setGrnForm({ ...grnForm, vendor_invoice_no: e.target.value })
-                            }
-                          />
-                        </Form.Group>
-                      </Col>
-                      <Col xs={6}>
-                        <Form.Group controlId="grnPaymentStatus">
-                          <Form.Label className="small fw-semibold">Payment Status</Form.Label>
-                          <Form.Select
-                            size="sm"
-                            value={grnForm.payment_status}
-                            onChange={(e) =>
-                              setGrnForm({ ...grnForm, payment_status: e.target.value })
-                            }
-                          >
-                            {(dbOptions.paymentStatuses || []).map((opt) => (
-                              <option key={opt.code} value={opt.code}>
-                                {opt.label}
-                              </option>
-                            ))}
-                          </Form.Select>
-                        </Form.Group>
-                      </Col>
-                    </Row>
-
-                    <div className="border-top pt-2 mb-2">
-                      <div className="d-flex justify-content-between align-items-center mb-2">
-                        <span className="small fw-bold">
-                          Received Items (Accepted / Rejected / Cost)
-                        </span>
-                        <Button
-                          type="button"
-                          variant="outline-primary"
-                          size="sm"
-                          onClick={() =>
-                            setGrnForm({
-                              ...grnForm,
-                              items: [
-                                ...grnForm.items,
-                                {
-                                  po_item_id: '',
-                                  item_id: '',
-                                  challan_qty: 1,
-                                  accepted_qty: 1,
-                                  rejected_qty: 0,
-                                  landed_unit_cost: 0,
-                                  batch_no: '',
-                                  expiry_date: '',
-                                },
-                              ],
-                            })
-                          }
-                        >
-                          + Add Line
-                        </Button>
-                      </div>
-                      {grnForm.items.map((row, idx) => (
-                        <div className="border rounded p-2 mb-2 bg-light" key={idx}>
-                          <div className="mb-2">
-                            <AppSelect
-                              size="sm"
-                              options={itemOptions}
-                              value={findOption(itemOptions, row.item_id)}
-                              onChange={(opt) => {
-                                const val = opt ? opt.value : '';
-                                const sel = items.find((it) => Number(it.id) === Number(val));
-                                const next = [...grnForm.items];
-                                next[idx] = {
-                                  ...next[idx],
-                                  item_id: val,
-                                  ...(sel
-                                    ? { landed_unit_cost: sel.standard_purchase_price || 0 }
-                                    : {}),
-                                };
-                                setGrnForm({ ...grnForm, items: next });
-                              }}
-                              placeholder="Select Item"
-                              required
-                            />
-                          </div>
-                          <Row className="g-1">
-                            <Col xs={4}>
-                              <Form.Label
-                                className="small text-muted mb-1"
-                                style={{ fontSize: '0.7rem' }}
-                              >
-                                Accepted Qty
-                              </Form.Label>
-                              <Form.Control
-                                type="number"
-                                size="sm"
-                                min="0"
-                                step="0.01"
-                                value={row.accepted_qty}
-                                onChange={(e) => {
-                                  const next = [...grnForm.items];
-                                  next[idx] = { ...next[idx], accepted_qty: e.target.value };
-                                  setGrnForm({ ...grnForm, items: next });
-                                }}
-                                required
-                              />
-                            </Col>
-                            <Col xs={4}>
-                              <Form.Label
-                                className="small text-muted mb-1"
-                                style={{ fontSize: '0.7rem' }}
-                              >
-                                Rejected Qty
-                              </Form.Label>
-                              <Form.Control
-                                type="number"
-                                size="sm"
-                                min="0"
-                                step="0.01"
-                                value={row.rejected_qty}
-                                onChange={(e) => {
-                                  const next = [...grnForm.items];
-                                  next[idx] = { ...next[idx], rejected_qty: e.target.value };
-                                  setGrnForm({ ...grnForm, items: next });
-                                }}
-                              />
-                            </Col>
-                            <Col xs={4}>
-                              <Form.Label
-                                className="small text-muted mb-1"
-                                style={{ fontSize: '0.7rem' }}
-                              >
-                                Unit Cost (₹)
-                              </Form.Label>
-                              <Form.Control
-                                type="number"
-                                size="sm"
-                                min="0"
-                                step="0.01"
-                                value={row.landed_unit_cost}
-                                onChange={(e) => {
-                                  const next = [...grnForm.items];
-                                  next[idx] = { ...next[idx], landed_unit_cost: e.target.value };
-                                  setGrnForm({ ...grnForm, items: next });
-                                }}
-                                required
-                              />
-                            </Col>
-                          </Row>
-                        </div>
-                      ))}
-                    </div>
-
-                    <Button type="submit" variant="success" size="sm" className="w-100 mt-2">
-                      Post GRN &amp; Update Stock Ledger
-                    </Button>
-                  </Form>
-                </Card.Body>
-              </Card>
-            </Col>
-
-            <Col lg={7}>
-              <Card className="shadow-sm">
-                <Card.Header className="bg-white">
+        <Tab eventKey="grn" title="3. Goods Receipt / GRN">
+          <Card className="shadow-sm">
+            <Card.Header className="bg-white py-3">
+              <Row className="align-items-center justify-content-between g-2">
+                <Col xs={12} md="auto">
                   <Card.Title as="h5" className="mb-0 fw-bold">
                     Posted Goods Receipt Notes (GRN)
                   </Card.Title>
-                </Card.Header>
-                <Card.Body className="p-0">
-                  <Table striped bordered hover responsive className="align-middle mb-0">
-                    <thead className="table-light">
-                      <tr className="small text-muted">
-                        <th>GRN No</th>
-                        <th>Supplier / Store</th>
-                        <th>PO / Invoice</th>
-                        <th>Accepted Items</th>
-                        <th className="text-end">Accepted Value</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {grns.length === 0 ? (
-                        <tr>
-                          <td colSpan={5} className="text-center py-4 text-muted">
-                            No GRN receipts posted yet.
+                </Col>
+                <Col xs={12} md>
+                  <Stack
+                    direction="horizontal"
+                    gap={2}
+                    className="flex-wrap justify-content-md-end"
+                  >
+                    <InputGroup style={{ maxWidth: '260px' }}>
+                      <InputGroup.Text>
+                        <i className="ti ti-search"></i>
+                      </InputGroup.Text>
+                      <Form.Control
+                        type="text"
+                        placeholder="Search GRN, invoice, supplier..."
+                        value={grnSearchInput}
+                        onChange={(e) => setGrnSearchInput(e.target.value)}
+                      />
+                      {grnSearchInput && (
+                        <Button
+                          variant="outline-secondary"
+                          onClick={() => setGrnSearchInput('')}
+                          aria-label="Clear search"
+                        >
+                          <i className="ti ti-x"></i>
+                        </Button>
+                      )}
+                    </InputGroup>
+
+                    <div style={{ minWidth: '190px' }}>
+                      <AppSelect
+                        id="grn-payment-status-filter"
+                        options={paymentStatusOptions}
+                        value={findSelectOption(paymentStatusOptions, grnPaymentStatusFilter)}
+                        onChange={(opt) => {
+                          setGrnPaymentStatusFilter(opt ? opt.value : '');
+                          setGrnPage(1);
+                        }}
+                        placeholder="All Payment Statuses"
+                        isClearable
+                        isSearchable={false}
+                      />
+                    </div>
+
+                    <Button
+                      variant="primary"
+                      onClick={() => navigate('/admin/inventory/grn/new')}
+                    >
+                      <i className="ti ti-plus me-1"></i>
+                      Post GRN
+                    </Button>
+                  </Stack>
+                </Col>
+              </Row>
+            </Card.Header>
+
+            <Card.Body className="p-0">
+              <Table striped bordered hover responsive className="align-middle mb-0">
+                <thead className="table-light">
+                  <tr className="small text-muted">
+                    <th>GRN No</th>
+                    <th>Supplier / Store</th>
+                    <th>PO / Invoice</th>
+                    <th>Accepted Items</th>
+                    <th>Payment Status</th>
+                    <th className="text-end">Accepted Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {grnLoading ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-4 text-muted">
+                        <Spinner animation="border" size="sm" className="me-2" />
+                        Loading Goods Receipt Notes...
+                      </td>
+                    </tr>
+                  ) : grnRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-4 text-muted">
+                        No GRN receipts posted yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    grnRows.map((g) => {
+                      const payBadge = getPaymentStatusBadge(g.payment_status);
+                      return (
+                        <tr key={g.id}>
+                          <td>
+                            <span className="fw-bold text-success d-block">{g.grn_number}</span>
+                            {g.received_at && (
+                              <span className="small text-muted">
+                                {new Date(g.received_at).toLocaleDateString('en-GB')}
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            <span className="fw-bold d-block">{g.supplier_name}</span>
+                            <span className="small text-muted">{g.store_name}</span>
+                          </td>
+                          <td className="small">
+                            {g.po_number ? `PO: ${g.po_number}` : 'Direct'}
+                            {g.vendor_invoice_no ? ` • Inv: ${g.vendor_invoice_no}` : ''}
+                          </td>
+                          <td className="small">
+                            {(g.items || [])
+                              .map((gi) => `${gi.item_name} (+${Number(gi.accepted_qty)})`)
+                              .join(', ')}
+                          </td>
+                          <td>
+                            <Badge bg={payBadge.bg} text={payBadge.text}>
+                              {g.payment_status || 'UNPAID'}
+                            </Badge>
+                          </td>
+                          <td className="text-end fw-bold text-dark">
+                            ₹{Number(g.total_accepted_value || 0).toLocaleString('en-IN')}
                           </td>
                         </tr>
-                      ) : (
-                        grns.map((g) => (
-                          <tr key={g.id}>
-                            <td className="fw-bold text-success">{g.grn_number}</td>
-                            <td>
-                              <span className="fw-bold d-block">{g.supplier_name}</span>
-                              <span className="small text-muted">{g.store_name}</span>
-                            </td>
-                            <td className="small">
-                              {g.po_number ? `PO: ${g.po_number}` : 'Direct'}
-                              {g.vendor_invoice_no ? ` • Inv: ${g.vendor_invoice_no}` : ''}
-                            </td>
-                            <td className="small">
-                              {(g.items || [])
-                                .map((gi) => `${gi.item_name} (+${Number(gi.accepted_qty)})`)
-                                .join(', ')}
-                            </td>
-                            <td className="text-end fw-bold text-dark">
-                              ₹{Number(g.total_accepted_value || 0).toLocaleString('en-IN')}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </Table>
-                </Card.Body>
-              </Card>
-            </Col>
-          </Row>
+                      );
+                    })
+                  )}
+                </tbody>
+              </Table>
+            </Card.Body>
+
+            <TablePaginationFooter
+              page={grnPagination.page}
+              limit={grnLimit}
+              total={grnPagination.total}
+              totalPages={grnPagination.totalPages}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+              itemLabel="GRNs"
+              loading={grnLoading}
+              onPageChange={setGrnPage}
+              onLimitChange={(sz) => {
+                setGrnLimit(sz);
+                setGrnPage(1);
+              }}
+            />
+          </Card>
         </Tab>
       </Tabs>
     </div>

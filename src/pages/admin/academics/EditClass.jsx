@@ -6,6 +6,11 @@ import { fetchClassByIdApi, createClassApi, updateClassApi, fetchShiftsApi } fro
 import { decodeParam } from '../../../utils/idHelper';
 import AppSelect from '../../../components/common/AppSelect';
 
+const STATUS_OPTIONS = [
+  { value: '1', label: 'Active' },
+  { value: '2', label: 'Inactive' },
+];
+
 const EditClass = () => {
   const { id: rawId } = useParams();
   const id = decodeParam(rawId);
@@ -216,15 +221,23 @@ const EditClass = () => {
                     <Form.Label className="fw-semibold">
                       Status <span className="text-danger">*</span>
                     </Form.Label>
-                    <Form.Select
+                    <AppSelect
+                      id="status"
                       name="status"
-                      value={formData.status}
-                      onChange={handleChange}
-                      required
-                    >
-                      <option value="1">Active</option>
-                      <option value="2">Inactive</option>
-                    </Form.Select>
+                      options={STATUS_OPTIONS}
+                      value={
+                        STATUS_OPTIONS.find((opt) => opt.value === String(formData.status)) ||
+                        STATUS_OPTIONS[0]
+                      }
+                      onChange={(opt) =>
+                        handleChange({
+                          target: { name: 'status', value: opt ? opt.value : '1' },
+                        })
+                      }
+                      isSearchable={false}
+                      isClearable={false}
+                      isDisabled={saving}
+                    />
                   </Form.Group>
                 </Col>
               </Row>

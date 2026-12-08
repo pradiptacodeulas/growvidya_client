@@ -9,6 +9,13 @@ import NoData from '../../components/common/NoData';
 import AppSelect from '../../components/common/AppSelect';
 import TablePaginationFooter from '../../components/common/TablePaginationFooter';
 
+const STATUS_OPTIONS = [
+  { value: '', label: 'All Status' },
+  { value: '1', label: 'Pending' },
+  { value: '2', label: 'Progress' },
+  { value: '3', label: 'Complete' },
+];
+
 const getStatusBadge = (status) => {
   const s = Number(status);
   if (s === 3) {
@@ -229,21 +236,23 @@ const ParentSyllabus = () => {
               />
             </div>
 
-            <div style={{ minWidth: '140px' }}>
-              <Form.Select
+            <div style={{ minWidth: '150px' }}>
+              <AppSelect
+                id="parent-syllabus-status-filter"
                 size="sm"
                 aria-label="Filter by status"
-                value={selectedStatus}
-                onChange={(e) => {
-                  setSelectedStatus(e.target.value);
+                options={STATUS_OPTIONS}
+                value={
+                  STATUS_OPTIONS.find((opt) => opt.value === String(selectedStatus)) ||
+                  STATUS_OPTIONS[0]
+                }
+                onChange={(opt) => {
+                  setSelectedStatus(opt ? opt.value : '');
                   setPage(1);
                 }}
-              >
-                <option value="">All Status</option>
-                <option value="1">Pending</option>
-                <option value="2">Progress</option>
-                <option value="3">Complete</option>
-              </Form.Select>
+                isSearchable={false}
+                isClearable={false}
+              />
             </div>
 
             <div style={{ minWidth: '190px' }}>
@@ -411,7 +420,7 @@ const ParentSyllabus = () => {
         <Modal.Footer>
           <Button
             type="button"
-            variant="secondary"
+            variant="outline-secondary"
             size="sm"
             className="px-4"
             onClick={() => setViewLessonModal(null)}

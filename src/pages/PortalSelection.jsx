@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Card, Col, Container, Row } from 'react-bootstrap';
+import { Col, Container, Row } from 'react-bootstrap';
 import logoDark from '../assets/logo_dark.png';
 import { fetchFooterSettingApi } from '../api/schoolConfig.api';
+import '../styles/portalSelection.css';
 
 const PORTAL_CARDS = [
   {
@@ -54,74 +55,74 @@ const PortalSelection = () => {
     };
   }, []);
 
+  const getCardClasses = (cardId) => {
+    if (activeCard === cardId) {
+      return 'portal-card is-active';
+    }
+
+    const activeIndex = PORTAL_CARDS.findIndex((c) => c.id === activeCard);
+    const currentIndex = PORTAL_CARDS.findIndex((c) => c.id === cardId);
+
+    if (currentIndex < activeIndex && currentIndex === 0) {
+      return 'portal-card open-right';
+    }
+    if (currentIndex > activeIndex && currentIndex === activeIndex + 1) {
+      return 'portal-card open-right';
+    }
+    return 'portal-card open-left';
+  };
+
   return (
-    <div className="bg-light min-vh-100 d-flex flex-column justify-content-center py-5">
+    <div className="portal-selection-page d-flex flex-column justify-content-start align-items-center pt-3 pt-md-4 pb-4">
       <Container>
-        <Row className="justify-content-center text-center mb-4">
+        <Row className="justify-content-center text-center mb-3">
           <Col xs={12} md={8} lg={6}>
-            <div className="mb-3">
+            <div className="mb-2 mt-3 mt-md-4 pt-2">
               <img
                 src={logoDark}
                 className="img-fluid"
                 alt="Growvidya Logo"
-                style={{ maxHeight: '120px', objectFit: 'contain' }}
+                style={{
+                  maxHeight: '145px',
+                  maxWidth: '100%',
+                  height: 'auto',
+                  objectFit: 'contain',
+                }}
               />
             </div>
-            <h2 className="fw-bold mb-1">Access Here</h2>
-            <p className="text-muted mb-0">Choose your portal to sign in</p>
+            <h2 className="portal-selection-heading mb-1">Access Here</h2>
           </Col>
         </Row>
 
-        <Row className="g-4 justify-content-center">
-          {PORTAL_CARDS.map((card) => {
-            const isActive = activeCard === card.id;
-            return (
-              <Col key={card.id} xs={12} sm={6} lg={3}>
-                <Link to={card.link} className="text-decoration-none d-block h-100">
-                  <Card
-                    bg={isActive ? 'primary' : 'white'}
-                    text={isActive ? 'white' : 'dark'}
-                    className={`h-100 shadow-sm border ${isActive ? 'border-primary' : ''}`}
+        <div className="portal-selection-wrap">
+          <Row className="g-3 justify-content-center align-items-stretch">
+            {PORTAL_CARDS.map((card) => (
+              <Col key={card.id} xs={12} sm={6} md={6} lg={3} className="d-flex">
+                <Link
+                  to={card.link}
+                  className="portal-card-link"
+                  onFocus={() => setActiveCard(card.id)}
+                >
+                  <div
+                    className={getCardClasses(card.id)}
                     onMouseEnter={() => setActiveCard(card.id)}
-                    style={{ transition: 'all 0.2s ease' }}
                   >
-                    <Card.Body className="d-flex flex-column p-4">
-                      <div
-                        className={`d-inline-flex align-items-center justify-content-center rounded-3 mb-3 ${
-                          isActive
-                            ? 'bg-white bg-opacity-25 text-white'
-                            : 'bg-primary-subtle text-primary'
-                        }`}
-                        style={{ width: '56px', height: '56px' }}
-                      >
-                        <i className={`${card.icon} fs-2`}></i>
-                      </div>
-                      <Card.Title as="h5" className="fw-bold mb-2">
-                        {card.title}
-                      </Card.Title>
-                      <Card.Text className={isActive ? 'text-white-50 mb-4' : 'text-muted mb-4'}>
-                        {card.description}
-                      </Card.Text>
-                      <div
-                        className={`mt-auto fw-semibold small d-inline-flex align-items-center gap-1 ${
-                          isActive ? 'text-white' : 'text-primary'
-                        }`}
-                      >
-                        <span>Continue</span>
-                        <i className="ti ti-arrow-right"></i>
-                      </div>
-                    </Card.Body>
-                  </Card>
+                    <div className="portal-card-ico" aria-hidden="true">
+                      <i className={card.icon}></i>
+                    </div>
+                    <h5 className="portal-card-title">{card.title}</h5>
+                    <p className="portal-card-desc">{card.description}</p>
+                  </div>
                 </Link>
               </Col>
-            );
-          })}
-        </Row>
+            ))}
+          </Row>
+        </div>
 
         {footerText && (
-          <Row className="mt-5">
+          <Row className="mt-4">
             <Col className="text-center">
-              <p className="mb-0 text-muted small">{footerText}</p>
+              <p className="mb-0 text-muted portal-selection-footer">{footerText}</p>
             </Col>
           </Row>
         )}

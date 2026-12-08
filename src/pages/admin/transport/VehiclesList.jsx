@@ -214,7 +214,7 @@ const VehiclesList = () => {
             Refresh
           </Button>
           <Button as={Link} to="/admin/transport/bus/add" variant="primary">
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Bus
+            <i className="ti ti-plus me-1"></i>Add
           </Button>
         </Col>
       </Row>

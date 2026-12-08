@@ -8,9 +8,15 @@ import {
   updateSalaryDateApi,
   deleteSalaryDateApi,
 } from '../../../api/adminMiscSetting.api';
+import AppSelect from '../../../components/common/AppSelect';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import NoData from '../../../components/common/NoData';
+
+const STATUS_OPTIONS = [
+  { value: 1, label: 'Active' },
+  { value: 2, label: 'Inactive' },
+];
 
 const SalaryDate = () => {
   const [salaryDates, setSalaryDates] = useState([]);
@@ -211,7 +217,7 @@ const SalaryDate = () => {
             className="d-flex align-items-center"
             onClick={handleOpenAdd}
           >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add
+            <i className="ti ti-plus me-1"></i>Add
           </Button>
         </Col>
       </Row>
@@ -381,13 +387,20 @@ const SalaryDate = () => {
             </Form.Group>
             <Form.Group className="mb-3" controlId="salaryDateStatus">
               <Form.Label className="text-dark fw-medium small">Status</Form.Label>
-              <Form.Select
-                value={formData.status}
-                onChange={(e) => setFormData({ ...formData, status: Number(e.target.value) })}
-              >
-                <option value={1}>Active</option>
-                <option value={2}>Inactive</option>
-              </Form.Select>
+              <AppSelect
+                inputId="salaryDateStatus"
+                options={STATUS_OPTIONS}
+                value={
+                  STATUS_OPTIONS.find((o) => Number(o.value) === Number(formData.status)) ||
+                  STATUS_OPTIONS[0]
+                }
+                onChange={(opt) =>
+                  setFormData({ ...formData, status: opt ? Number(opt.value) : 1 })
+                }
+                isClearable={false}
+                isSearchable={false}
+                isDisabled={submitting}
+              />
             </Form.Group>
           </Modal.Body>
           <Modal.Footer>
@@ -395,7 +408,7 @@ const SalaryDate = () => {
               Cancel
             </Button>
             <Button type="submit" variant="primary" size="sm" disabled={submitting}>
-              {submitting ? 'Saving...' : editItem ? 'Save Changes' : 'Add Salary Date'}
+              {submitting ? 'Saving...' : editItem ? 'Update' : 'Create'}
             </Button>
           </Modal.Footer>
         </Form>

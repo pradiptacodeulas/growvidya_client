@@ -123,11 +123,10 @@ export const LIBRARIAN_ROLE_TYPE_OPTIONS = Object.freeze([
 ]);
 
 /**
- * Helper to find a static option object by its `id` (or return [] for Typeahead `selected`).
+ * Helper to find a static option object by its `id` (or return null for AppSelect `value`).
  */
 export const findOptionById = (options, value) => {
-  if (value === undefined || value === null || value === '') return [];
+  if (value === undefined || value === null || value === '') return null;
   const target = String(value);
-  const found = (options || []).find((opt) => String(opt.id) === target);
-  return found ? [found] : [];
+  return (options || []).find((opt) => String(opt.id) === target) || null;
 };

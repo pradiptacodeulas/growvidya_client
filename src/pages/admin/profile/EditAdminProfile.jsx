@@ -1460,7 +1460,7 @@ const EditAdminProfile = () => {
                 eventKey="documents"
                 title={
                   <span>
-                    <i className="ti ti-files me-2"></i>Documents ({documents.length})
+                    <i className="ti ti-files me-2"></i>Documents
                   </span>
                 }
               >
@@ -1801,9 +1801,7 @@ const EditAdminProfile = () => {
                   Verifying &amp; Saving...
                 </>
               ) : (
-                <>
-                  <i className="ti ti-check me-1"></i>Confirm &amp; Save
-                </>
+                'Confirm & Save'
               )}
             </Button>
           </Modal.Footer>

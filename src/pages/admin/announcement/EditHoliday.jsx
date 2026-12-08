@@ -10,6 +10,12 @@ import {
 import RichTextEditor from '../../../components/common/RichTextEditor';
 import DateRangePicker from '../../../components/common/DateRangePicker';
 import { decodeParam } from '../../../utils/idHelper';
+import AppSelect from '../../../components/common/AppSelect';
+
+const STATUS_OPTIONS = [
+  { value: 1, label: 'Active' },
+  { value: 2, label: 'Inactive' },
+];
 
 // Timezone-safe local Date parser & formatter (prevents UTC -1 day shift)
 const parseLocalDate = (raw) => {
@@ -248,14 +254,23 @@ const EditHoliday = () => {
                   <Col md={3}>
                     <Form.Group controlId="holidayStatus">
                       <Form.Label className="fw-semibold">Status</Form.Label>
-                      <Form.Select
+                      <AppSelect
+                        id="holidayStatus"
                         name="status"
-                        value={formData.status}
-                        onChange={handleChange}
-                      >
-                        <option value={1}>Active</option>
-                        <option value={2}>Inactive</option>
-                      </Form.Select>
+                        options={STATUS_OPTIONS}
+                        value={
+                          STATUS_OPTIONS.find((opt) => opt.value === Number(formData.status)) ||
+                          STATUS_OPTIONS[0]
+                        }
+                        onChange={(opt) =>
+                          handleChange({
+                            target: { name: 'status', value: opt ? opt.value : 1 },
+                          })
+                        }
+                        isSearchable={false}
+                        isClearable={false}
+                        isDisabled={submitting}
+                      />
                     </Form.Group>
                   </Col>
 

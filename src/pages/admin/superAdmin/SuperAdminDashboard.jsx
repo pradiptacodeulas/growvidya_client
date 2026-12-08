@@ -1258,7 +1258,7 @@ const SuperAdminDashboard = () => {
                               ? 'success'
                               : subscription.status === 'trial'
                               ? 'info'
-                              : 'secondary'
+                              : 'danger'
                           }
                           className="ms-1"
                         >
@@ -1554,7 +1554,7 @@ const SuperAdminDashboard = () => {
                 </div>
               </div>
               <Button as={Link} to="/admin/settings/branches" variant="outline-primary" size="sm">
-                <i className="ti ti-plus me-1"></i> Add Campus / Branch
+                <i className="ti ti-plus me-1"></i>Add
               </Button>
             </Card.Header>
 
@@ -1658,7 +1658,7 @@ const SuperAdminDashboard = () => {
                           </span>
                         </td>
                         <td className="text-center">
-                          <Badge bg={b.statusCode === 1 ? 'success' : 'secondary'}>
+                          <Badge bg={b.statusCode === 1 ? 'success' : 'danger'}>
                             {b.status}
                           </Badge>
                         </td>

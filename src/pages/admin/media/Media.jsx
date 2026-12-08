@@ -339,8 +339,8 @@ const Media = () => {
                 <i className="ti ti-server-bolt text-primary me-2"></i>
                 Active Storage Expansion Packs
               </h6>
-              <Link to="/admin/subscription?tab=addons" className="small fw-semibold text-primary text-decoration-none">
-                + Add Pack
+              <Link to="/admin/subscription?tab=addons" className="small fw-semibold text-primary text-decoration-none d-inline-flex align-items-center">
+                <i className="ti ti-plus me-1"></i>Add
               </Link>
             </Card.Header>
             <Card.Body className="p-3">

@@ -283,7 +283,7 @@ const StudentNotices = () => {
           />
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" size="sm" onClick={() => setSelectedNotice(null)}>
+          <Button variant="outline-secondary" size="sm" onClick={() => setSelectedNotice(null)}>
             Close
           </Button>
         </Modal.Footer>

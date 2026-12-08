@@ -15,7 +15,7 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import LibrarySelect from '../../../components/library/LibrarySelect';
+import AppSelect from '../../../components/common/AppSelect';
 import { RECORD_STATUS_OPTIONS, findOptionById } from '../../../constants/libraryEnums';
 import {
   fetchLibraryAuthorByIdApi,
@@ -459,7 +459,7 @@ const AuthorDetails = () => {
             <div>
               <h3 className="mb-0 fw-bold d-inline-flex align-items-center gap-2 flex-wrap">
                 <span>{author.author_name}</span>
-                <Badge bg={isActive ? 'success' : 'secondary'}>
+                <Badge bg={isActive ? 'success' : 'danger'}>
                   {isActive ? 'Active' : 'Inactive'}
                 </Badge>
               </h3>
@@ -560,17 +560,17 @@ const AuthorDetails = () => {
                 <Col md={4}>
                   <Form.Group controlId="editAuthorCountry">
                     <Form.Label className="fw-semibold">Country / Nationality</Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="details-author-country"
-                      disabled={saving}
+                      isDisabled={saving}
                       isLoading={countryLoading}
                       options={countryOptions}
-                      selected={editForm.selected_country ? [editForm.selected_country] : []}
+                      value={editForm.selected_country || null}
                       placeholder="Select country..."
-                      onChange={(selected) =>
+                      onChange={(opt) =>
                         setEditForm((prev) => ({
                           ...prev,
-                          selected_country: selected[0] || null,
+                          selected_country: opt || null,
                         }))
                       }
                     />
@@ -580,15 +580,15 @@ const AuthorDetails = () => {
                 <Col md={3}>
                   <Form.Group controlId="editAuthorStatus">
                     <Form.Label className="fw-semibold">Status</Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="details-author-status"
-                      clearButton={false}
-                      disabled={saving}
+                      isClearable={false}
+                      isDisabled={saving}
                       options={RECORD_STATUS_OPTIONS}
-                      selected={findOptionById(RECORD_STATUS_OPTIONS, editForm.status)}
+                      value={findOptionById(RECORD_STATUS_OPTIONS, editForm.status)}
                       placeholder="Select status..."
-                      onChange={(sel) =>
-                        setEditForm((prev) => ({ ...prev, status: sel[0]?.id || '1' }))
+                      onChange={(opt) =>
+                        setEditForm((prev) => ({ ...prev, status: opt?.id || '1' }))
                       }
                     />
                   </Form.Group>

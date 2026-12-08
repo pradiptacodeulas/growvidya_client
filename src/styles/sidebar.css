@@ -384,8 +384,69 @@ h6, .h6 { font-size: 0.9rem; }
   }
 }
 
+/* Admin Navbar Branch Switcher */
+.branch-switcher-toggle {
+  background-color: transparent;
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
+}
+
+.branch-switcher-toggle:hover,
+.branch-switcher-toggle.show {
+  background-color: #f3f4f6;
+}
+
+.branch-switcher-label {
+  max-width: 120px;
+}
+
+@media (min-width: 576px) {
+  .branch-switcher-label {
+    max-width: 180px;
+  }
+}
+
+@media (min-width: 992px) {
+  .branch-switcher-label {
+    max-width: 240px;
+    font-size: 0.9rem;
+  }
+}
+
+@media (min-width: 1400px) {
+  .branch-switcher-label {
+    max-width: 360px;
+  }
+}
+
+.branch-dropdown-menu {
+  --bs-dropdown-link-color: #212529;
+  --bs-dropdown-link-hover-color: #111827;
+  --bs-dropdown-link-hover-bg: #f3f4f6;
+  --bs-dropdown-link-active-color: #ffffff;
+  --bs-dropdown-link-active-bg: var(--bs-primary, #0d6efd);
+  min-width: 280px;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 24px));
+}
+
+.branch-dropdown-list {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.branch-dropdown-item {
+  white-space: normal;
+  word-break: break-word;
+}
+
+.branch-dropdown-item.active i {
+  color: #ffffff !important;
+}
+
 @media (max-width: 575.98px) {
-  .header .notification-dropdown {
+  .header .notification-dropdown,
+  .header .branch-dropdown-menu {
     position: fixed !important;
     top: 60px !important;
     left: 10px !important;
@@ -554,7 +615,7 @@ h6, .h6 { font-size: 0.9rem; }
   min-height: 34px;
   padding: 6px 12px 6px 38px;
   margin: 1px 0;
-  font-size: 0.84rem;
+  font-size: 0.91rem;
   font-weight: 400;
   background-color: transparent;
   color: #495057;

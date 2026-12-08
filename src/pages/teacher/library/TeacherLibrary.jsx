@@ -511,7 +511,7 @@ const TeacherLibrary = () => {
             className="mb-3"
           >
             {/* Tab 1: Currently Borrowed */}
-            <Tab eventKey="borrowed" title={`Currently Borrowed (${activeCirculations.length})`}>
+            <Tab eventKey="borrowed" title="Currently Borrowed">
               <Table hover responsive className="align-middle mb-0">
                 <thead className="table-light">
                   <tr className="small text-muted text-uppercase">
@@ -579,7 +579,7 @@ const TeacherLibrary = () => {
             </Tab>
 
             {/* Tab 2: Past Borrowed History */}
-            <Tab eventKey="history" title={`Past Borrowed History (${historyCirculations.length})`}>
+            <Tab eventKey="history" title="Past Borrowed History">
               <Table hover responsive className="align-middle mb-0">
                 <thead className="table-light">
                   <tr className="small text-muted text-uppercase">
@@ -653,7 +653,7 @@ const TeacherLibrary = () => {
             </Tab>
 
             {/* Tab 3: Damages & Fines */}
-            <Tab eventKey="fines" title={`Damages & Fines (${(data.fines || []).length})`}>
+            <Tab eventKey="fines" title="Damages & Fines">
               <Table hover responsive className="align-middle mb-0">
                 <thead className="table-light">
                   <tr className="small text-muted text-uppercase">
@@ -752,7 +752,7 @@ const TeacherLibrary = () => {
 
             {/* Conditional Read-Only Tab 4: Librarian-Queued Reservations (only shown if any exist) */}
             {data.reservations.length > 0 && (
-              <Tab eventKey="reservations" title={`Reservations (${data.reservations.length})`}>
+              <Tab eventKey="reservations" title="Reservations">
                 <Table hover responsive className="align-middle mb-0">
                   <thead className="table-light">
                     <tr className="small text-muted text-uppercase">

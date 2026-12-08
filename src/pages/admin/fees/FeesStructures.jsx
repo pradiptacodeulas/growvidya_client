@@ -47,6 +47,11 @@ const getMonthName = (monthVal) => {
   return found ? found.label : '-';
 };
 
+const STATUS_FILTER_OPTIONS = [
+  { value: '1', label: 'Active' },
+  { value: '2', label: 'Inactive' },
+];
+
 const FeesStructures = () => {
   const { user } = useSelector((state) => state.auth || {});
   const { isSuperAdmin } = usePermission();
@@ -398,7 +403,7 @@ const FeesStructures = () => {
         </Col>
         <Col xs="auto">
           <Button as={Link} to="/admin/fees/structures/create" variant="primary">
-            <i className="ti ti-plus me-1"></i>Create Fee Structure
+            <i className="ti ti-plus me-1"></i>Add
           </Button>
         </Col>
       </Row>
@@ -432,20 +437,24 @@ const FeesStructures = () => {
                   />
                 </Col>
 
-                <Col sm={4} lg="auto">
-                  <Form.Select
+                <Col sm={4} lg="auto" style={{ minWidth: '150px' }}>
+                  <AppSelect
+                    inputId="structures-filter-status"
                     size="sm"
-                    style={{ minWidth: '135px' }}
-                    value={selectedStatus}
-                    onChange={(e) => {
-                      setSelectedStatus(e.target.value);
+                    options={STATUS_FILTER_OPTIONS}
+                    value={
+                      STATUS_FILTER_OPTIONS.find(
+                        (o) => String(o.value) === String(selectedStatus)
+                      ) || null
+                    }
+                    placeholder="All Statuses"
+                    isSearchable={false}
+                    isClearable
+                    onChange={(opt) => {
+                      setSelectedStatus(opt ? opt.value : '');
                       setCurrentPage(1);
                     }}
-                  >
-                    <option value="">All Statuses</option>
-                    <option value="1">Active</option>
-                    <option value="2">Inactive</option>
-                  </Form.Select>
+                  />
                 </Col>
 
                 <Col sm={4} lg="auto">
@@ -1105,7 +1114,7 @@ const FeesStructures = () => {
             <Modal.Footer className="bg-light">
               <Button
                 type="button"
-                variant="secondary"
+                variant="outline-secondary"
                 onClick={() => setShowViewModal(false)}
               >
                 Close

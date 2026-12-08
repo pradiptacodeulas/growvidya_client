@@ -27,6 +27,11 @@ import { uploadFileApi } from '../../../api/upload.api';
 import { decodeParam } from '../../../utils/idHelper';
 import AppSelect from '../../../components/common/AppSelect';
 
+const STATUS_OPTIONS = [
+  { value: 1, label: 'Active' },
+  { value: 2, label: 'Inactive' },
+];
+
 const EditStudyMaterial = () => {
   const { id: rawId } = useParams();
   const id = decodeParam(rawId);
@@ -706,15 +711,23 @@ const EditStudyMaterial = () => {
                   <Form.Label className="fw-semibold">
                     Status <span className="text-danger">*</span>
                   </Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    id="status"
                     name="status"
-                    required
-                    value={formData.status}
-                    onChange={handleInputChange}
-                  >
-                    <option value={1}>Active</option>
-                    <option value={2}>Inactive</option>
-                  </Form.Select>
+                    options={STATUS_OPTIONS}
+                    value={
+                      STATUS_OPTIONS.find((opt) => opt.value === Number(formData.status)) ||
+                      STATUS_OPTIONS[0]
+                    }
+                    onChange={(opt) =>
+                      handleInputChange({
+                        target: { name: 'status', value: opt ? opt.value : 1 },
+                      })
+                    }
+                    isSearchable={false}
+                    isClearable={false}
+                    isDisabled={saving}
+                  />
                 </Form.Group>
               </Col>
             </Row>

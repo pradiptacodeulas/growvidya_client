@@ -28,6 +28,15 @@ import AppSelect from '../../../components/common/AppSelect';
 import NoData from '../../../components/common/NoData';
 import { encodeParam } from '../../../utils/idHelper';
 
+const PAYMENT_METHOD_OPTIONS = [
+  { value: 'Cash', label: 'Cash' },
+  { value: 'Cheque', label: 'Cheque' },
+  { value: 'DD', label: 'Demand Draft (DD)' },
+  { value: 'Bank Transfer', label: 'Bank Transfer (NEFT/RTGS)' },
+  { value: 'UPI', label: 'UPI / GPay / PhonePe' },
+  { value: 'Online', label: 'Online Card' },
+];
+
 const FeesCollectionDashboard = () => {
   const { user } = useSelector((state) => state.auth);
   const [stats, setStats] = useState({
@@ -808,18 +817,24 @@ const FeesCollectionDashboard = () => {
                     <Form.Label className="fw-semibold">
                       Payment Method <span className="text-danger">*</span>
                     </Form.Label>
-                    <Form.Select
-                      value={payFormData.payment_method}
-                      onChange={(e) => setPayFormData({ ...payFormData, payment_method: e.target.value })}
-                      required
-                    >
-                      <option value="Cash">Cash</option>
-                      <option value="Cheque">Cheque</option>
-                      <option value="DD">Demand Draft (DD)</option>
-                      <option value="Bank Transfer">Bank Transfer (NEFT/RTGS)</option>
-                      <option value="UPI">UPI / GPay / PhonePe</option>
-                      <option value="Online">Online Card</option>
-                    </Form.Select>
+                    <AppSelect
+                      id="payMethod"
+                      name="payment_method"
+                      options={PAYMENT_METHOD_OPTIONS}
+                      value={
+                        PAYMENT_METHOD_OPTIONS.find(
+                          (o) => o.value === payFormData.payment_method
+                        ) || null
+                      }
+                      onChange={(opt) =>
+                        setPayFormData({
+                          ...payFormData,
+                          payment_method: opt ? opt.value : 'Cash',
+                        })
+                      }
+                      isSearchable={false}
+                      isClearable={false}
+                    />
                   </Form.Group>
                 </Col>
 
@@ -891,9 +906,7 @@ const FeesCollectionDashboard = () => {
                     Recording...
                   </>
                 ) : (
-                  <>
-                    <i className="ti ti-check me-1"></i> Receive ₹{payFormData.amount_paid || '0'}
-                  </>
+                  `Receive ₹${payFormData.amount_paid || '0'}`
                 )}
               </Button>
             </Modal.Footer>
@@ -1030,7 +1043,7 @@ const FeesCollectionDashboard = () => {
           <Button type="button" variant="outline-secondary" onClick={() => window.print()}>
             <i className="ti ti-printer me-1"></i> Print Invoice
           </Button>
-          <Button type="button" variant="secondary" onClick={() => setShowViewInvoiceModal(false)}>
+          <Button type="button" variant="outline-secondary" onClick={() => setShowViewInvoiceModal(false)}>
             Close
           </Button>
         </Modal.Footer>
@@ -1203,7 +1216,7 @@ const FeesCollectionDashboard = () => {
           >
             <i className="ti ti-download me-1"></i> Download PDF
           </Button>
-          <Button type="button" variant="secondary" onClick={() => setShowReceiptModal(false)}>
+          <Button type="button" variant="outline-secondary" onClick={() => setShowReceiptModal(false)}>
             Close
           </Button>
         </Modal.Footer>

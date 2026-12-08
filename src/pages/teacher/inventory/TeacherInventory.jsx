@@ -56,6 +56,20 @@ const TeacherInventory = () => {
     [storeOptions, reqForm.target_store_id]
   );
 
+  const priorityOptions = useMemo(
+    () =>
+      priorities.map((opt) => ({
+        value: opt.code,
+        label: opt.label,
+      })),
+    [priorities]
+  );
+
+  const selectedPriorityOption = useMemo(
+    () => priorityOptions.find((opt) => String(opt.value) === String(reqForm.priority)) || null,
+    [priorityOptions, reqForm.priority]
+  );
+
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
@@ -182,17 +196,21 @@ const TeacherInventory = () => {
                   <Col xs={6}>
                     <Form.Group controlId="reqPriority">
                       <Form.Label className="small fw-semibold">Priority</Form.Label>
-                      <Form.Select
+                      <AppSelect
+                        id="reqPriority"
                         size="sm"
-                        value={reqForm.priority}
-                        onChange={(e) => setReqForm({ ...reqForm, priority: e.target.value })}
-                      >
-                        {priorities.map((opt) => (
-                          <option key={opt.code} value={opt.code}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </Form.Select>
+                        options={priorityOptions}
+                        value={selectedPriorityOption}
+                        onChange={(opt) =>
+                          setReqForm({
+                            ...reqForm,
+                            priority: opt ? opt.value : '',
+                          })
+                        }
+                        placeholder="Select Priority"
+                        isSearchable={false}
+                        isClearable={false}
+                      />
                     </Form.Group>
                   </Col>
                   <Col xs={6}>

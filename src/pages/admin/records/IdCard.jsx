@@ -21,6 +21,12 @@ import Avatar from '../../../components/common/Avatar';
 import NoData from '../../../components/common/NoData';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 
+const ID_CARD_FOR_OPTIONS = [
+  { value: 'student', label: 'Student' },
+  { value: 'teacher', label: 'Teacher' },
+  { value: 'staff', label: 'Staff' },
+];
+
 // Helper to format academic year with month duration
 const formatYearDuration = (yearObj) => {
   if (!yearObj) return '';
@@ -560,16 +566,18 @@ const IdCard = () => {
                   <Form.Label className="fw-semibold">
                     ID Card For <span className="text-danger">*</span>
                   </Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    inputId="id_card_for"
                     name="id_card_for"
-                    value={idCardFor}
-                    onChange={(e) => switchMode(e.target.value)}
-                    required
-                  >
-                    <option value="student">Student</option>
-                    <option value="teacher">Teacher</option>
-                    <option value="staff">Staff</option>
-                  </Form.Select>
+                    options={ID_CARD_FOR_OPTIONS}
+                    value={
+                      ID_CARD_FOR_OPTIONS.find((o) => o.value === idCardFor) ||
+                      ID_CARD_FOR_OPTIONS[0]
+                    }
+                    onChange={(opt) => opt && switchMode(opt.value)}
+                    isClearable={false}
+                    isSearchable={false}
+                  />
                 </Form.Group>
               </Col>
 

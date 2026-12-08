@@ -442,6 +442,32 @@ const AddUser = () => {
     [documentTypes]
   );
 
+  const genderOptions = useMemo(
+    () =>
+      genders.map((g) => ({
+        value: String(g.id),
+        label: g.gender || g.name,
+      })),
+    [genders]
+  );
+
+  const bloodGroupOptions = useMemo(
+    () =>
+      bloodGroups.map((bg) => ({
+        value: String(bg.id),
+        label: bg.blood_group || bg.name,
+      })),
+    [bloodGroups]
+  );
+
+  const statusOptions = useMemo(
+    () => [
+      { value: '1', label: 'Active' },
+      { value: '2', label: 'Inactive' },
+    ],
+    []
+  );
+
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -1102,22 +1128,24 @@ const AddUser = () => {
                         <Form.Label className="fw-semibold">
                           Gender <span className="text-danger">*</span>
                         </Form.Label>
-                        <Form.Select
+                        <AppSelect
+                          inputId="staffGender"
                           name="gender"
-                          isInvalid={Boolean(errors.gender)}
-                          value={personalInfo.gender || ''}
-                          onChange={(e) => {
-                            setPersonalInfo({ ...personalInfo, gender: e.target.value });
+                          options={genderOptions}
+                          value={
+                            genderOptions.find(
+                              (o) => o.value === String(personalInfo.gender || '')
+                            ) || null
+                          }
+                          onChange={(opt) => {
+                            setPersonalInfo({ ...personalInfo, gender: opt ? opt.value : '' });
                             if (errors.gender) setErrors({ ...errors, gender: null });
                           }}
-                        >
-                          <option value="">Select Gender</option>
-                          {genders.map((g) => (
-                            <option key={g.id} value={String(g.id)}>
-                              {g.gender || g.name}
-                            </option>
-                          ))}
-                        </Form.Select>
+                          placeholder="Select Gender"
+                          isSearchable={false}
+                          isInvalid={Boolean(errors.gender)}
+                          className={errors.gender ? 'is-invalid' : ''}
+                        />
                         {errors.gender && (
                           <Form.Control.Feedback type="invalid" className="d-block">
                             {errors.gender}
@@ -1129,20 +1157,23 @@ const AddUser = () => {
                     <Col lg={4} md={6}>
                       <Form.Group controlId="staffBloodGroup">
                         <Form.Label className="fw-semibold">Blood Group</Form.Label>
-                        <Form.Select
+                        <AppSelect
+                          inputId="staffBloodGroup"
                           name="blood_group"
-                          value={personalInfo.blood_group}
-                          onChange={(e) =>
-                            setPersonalInfo({ ...personalInfo, blood_group: e.target.value })
+                          options={bloodGroupOptions}
+                          value={
+                            bloodGroupOptions.find(
+                              (o) => o.value === String(personalInfo.blood_group || '')
+                            ) || null
                           }
-                        >
-                          <option value="">Select Blood Group</option>
-                          {bloodGroups.map((bg) => (
-                            <option key={bg.id} value={String(bg.id)}>
-                              {bg.blood_group || bg.name}
-                            </option>
-                          ))}
-                        </Form.Select>
+                          onChange={(opt) =>
+                            setPersonalInfo({
+                              ...personalInfo,
+                              blood_group: opt ? opt.value : '',
+                            })
+                          }
+                          placeholder="Select Blood Group"
+                        />
                       </Form.Group>
                     </Col>
 
@@ -1151,17 +1182,26 @@ const AddUser = () => {
                         <Form.Label className="fw-semibold">
                           Status <span className="text-danger">*</span>
                         </Form.Label>
-                        <Form.Select
+                        <AppSelect
+                          inputId="staffStatus"
                           name="status"
-                          isInvalid={Boolean(errors.status)}
-                          value={personalInfo.status}
-                          onChange={(e) =>
-                            setPersonalInfo({ ...personalInfo, status: e.target.value })
+                          options={statusOptions}
+                          value={
+                            statusOptions.find(
+                              (o) => o.value === String(personalInfo.status || '1')
+                            ) || null
                           }
-                        >
-                          <option value="1">Active</option>
-                          <option value="2">Inactive</option>
-                        </Form.Select>
+                          onChange={(opt) =>
+                            setPersonalInfo({
+                              ...personalInfo,
+                              status: opt ? opt.value : '1',
+                            })
+                          }
+                          isSearchable={false}
+                          isClearable={false}
+                          isInvalid={Boolean(errors.status)}
+                          className={errors.status ? 'is-invalid' : ''}
+                        />
                       </Form.Group>
                     </Col>
 

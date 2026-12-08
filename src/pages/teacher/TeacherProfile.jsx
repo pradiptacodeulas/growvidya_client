@@ -27,6 +27,12 @@ import { updateTeacherState } from '../../store/slices/teacherAuthSlice';
 import { resolveImageUrl, maleUserDefault } from '../../utils/url.util';
 import AppSelect from '../../components/common/AppSelect';
 
+const GENDER_OPTIONS = [
+  { value: '1', label: 'Male' },
+  { value: '2', label: 'Female' },
+  { value: '3', label: 'Others' },
+];
+
 const TeacherProfile = () => {
   const dispatch = useDispatch();
   const teacherRedux = useSelector((state) => state.teacherAuth?.teacher || state.teacherAuth?.user);
@@ -931,15 +937,23 @@ const TeacherProfile = () => {
                         <Col md={4}>
                           <Form.Group controlId="teacherGender">
                             <Form.Label>Gender</Form.Label>
-                            <Form.Select
+                            <AppSelect
+                              id="teacherGender"
                               name="gender"
-                              value={formData.gender}
-                              onChange={handleInputChange}
-                            >
-                              <option value="1">Male</option>
-                              <option value="2">Female</option>
-                              <option value="3">Others</option>
-                            </Form.Select>
+                              options={GENDER_OPTIONS}
+                              value={
+                                GENDER_OPTIONS.find(
+                                  (opt) => String(opt.value) === String(formData.gender)
+                                ) || null
+                              }
+                              onChange={(opt) =>
+                                handleInputChange({
+                                  target: { name: 'gender', value: opt ? opt.value : '' },
+                                })
+                              }
+                              isSearchable={false}
+                              isClearable={false}
+                            />
                           </Form.Group>
                         </Col>
 
@@ -1345,9 +1359,7 @@ const TeacherProfile = () => {
                   Verifying &amp; Updating...
                 </>
               ) : (
-                <>
-                  <i className="ti ti-check me-1"></i>Confirm &amp; Update
-                </>
+                'Confirm & Update'
               )}
             </Button>
           </Modal.Footer>

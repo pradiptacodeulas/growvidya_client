@@ -386,7 +386,7 @@ const AssignTransportList = () => {
             Refresh
           </Button>
           <Button type="button" variant="primary" onClick={handleOpenAdd}>
-            <i className="ti ti-square-rounded-plus me-2"></i>Assign Vehicle
+            <i className="ti ti-plus me-1"></i>Add
           </Button>
         </Col>
       </Row>
@@ -552,11 +552,7 @@ const AssignTransportList = () => {
             </Button>
             <Button type="submit" variant="primary" disabled={submitting}>
               {submitting && <Spinner animation="border" size="sm" className="me-2" />}
-              {submitting
-                ? 'Saving...'
-                : isEditing
-                ? 'Update Allocation'
-                : 'Assign Vehicle'}
+              {submitting ? 'Saving...' : isEditing ? 'Update' : 'Create'}
             </Button>
           </Modal.Footer>
         </Form>

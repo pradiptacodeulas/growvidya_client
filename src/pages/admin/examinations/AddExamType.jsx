@@ -7,6 +7,11 @@ import adminExaminationApi from '../../../api/adminExamination.api';
 import { decodeParam } from '../../../utils/idHelper';
 import { sortExamsDesc } from '../../../utils/dropdownSort.util';
 
+const STATUS_OPTIONS = [
+  { value: 1, label: 'Active' },
+  { value: 2, label: 'Inactive' },
+];
+
 const AddExamType = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -295,18 +300,24 @@ const AddExamType = () => {
                         <Col md={4}>
                           <Form.Group controlId="editStatus">
                             <Form.Label className="fw-semibold">Status</Form.Label>
-                            <Form.Select
-                              value={editFormData.status}
-                              onChange={(e) =>
+                            <AppSelect
+                              inputId="editStatus"
+                              options={STATUS_OPTIONS}
+                              value={
+                                STATUS_OPTIONS.find(
+                                  (o) => Number(o.value) === Number(editFormData.status)
+                                ) || STATUS_OPTIONS[0]
+                              }
+                              onChange={(opt) =>
                                 setEditFormData({
                                   ...editFormData,
-                                  status: parseInt(e.target.value, 10),
+                                  status: opt ? opt.value : 1,
                                 })
                               }
-                            >
-                              <option value="1">Active</option>
-                              <option value="2">Inactive</option>
-                            </Form.Select>
+                              isClearable={false}
+                              isSearchable={false}
+                              isDisabled={saving}
+                            />
                           </Form.Group>
                         </Col>
                       </Row>
@@ -354,15 +365,21 @@ const AddExamType = () => {
                             <Col md={3}>
                               <Form.Group controlId={`status-${index}`}>
                                 <Form.Label className="fw-semibold">Status</Form.Label>
-                                <Form.Select
-                                  value={row.status}
-                                  onChange={(e) =>
-                                    handleRowChange(index, 'status', e.target.value)
+                                <AppSelect
+                                  inputId={`status-${index}`}
+                                  options={STATUS_OPTIONS}
+                                  value={
+                                    STATUS_OPTIONS.find(
+                                      (o) => Number(o.value) === Number(row.status)
+                                    ) || STATUS_OPTIONS[0]
                                   }
-                                >
-                                  <option value="1">Active</option>
-                                  <option value="2">Inactive</option>
-                                </Form.Select>
+                                  onChange={(opt) =>
+                                    handleRowChange(index, 'status', opt ? opt.value : 1)
+                                  }
+                                  isClearable={false}
+                                  isSearchable={false}
+                                  isDisabled={saving}
+                                />
                               </Form.Group>
                             </Col>
                             <Col md={2} className="d-flex align-items-end">

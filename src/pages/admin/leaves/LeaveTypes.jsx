@@ -313,7 +313,7 @@ const LeaveTypes = () => {
             variant="primary"
             className="d-inline-flex align-items-center"
           >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Leave Assign
+            <i className="ti ti-plus me-1"></i>Add
           </Button>
         </Col>
       </Row>

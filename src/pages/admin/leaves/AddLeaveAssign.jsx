@@ -17,6 +17,21 @@ const ROLE_OPTIONS = [
   { value: '3', label: 'Driver' },
 ];
 
+const PAY_TYPE_OPTIONS = [
+  { value: '1', label: 'Paid' },
+  { value: '0', label: 'Non-Paid' },
+];
+
+const DOC_REQUIRED_OPTIONS = [
+  { value: '0', label: 'No' },
+  { value: '1', label: 'Yes' },
+];
+
+const STATUS_OPTIONS = [
+  { value: '1', label: 'Active' },
+  { value: '2', label: 'Inactive' },
+];
+
 const AddLeaveAssign = () => {
   const { id: rawId } = useParams();
   const id = decodeParam(rawId);
@@ -337,28 +352,42 @@ const AddLeaveAssign = () => {
                       <Col md={2}>
                         <Form.Group controlId={`is_paid_${idx}`}>
                           <Form.Label className="fw-semibold">Pay Type</Form.Label>
-                          <Form.Select
-                            value={row.is_paid}
-                            onChange={(e) => handleRowChange(idx, 'is_paid', e.target.value)}
-                            disabled={submitting}
-                          >
-                            <option value="1">Paid</option>
-                            <option value="0">Non-Paid</option>
-                          </Form.Select>
+                          <AppSelect
+                            id={`is_paid_${idx}`}
+                            options={PAY_TYPE_OPTIONS}
+                            value={
+                              PAY_TYPE_OPTIONS.find(
+                                (opt) => String(opt.value) === String(row.is_paid)
+                              ) || null
+                            }
+                            onChange={(opt) =>
+                              handleRowChange(idx, 'is_paid', opt ? opt.value : '1')
+                            }
+                            isDisabled={submitting}
+                            isSearchable={false}
+                            isClearable={false}
+                          />
                         </Form.Group>
                       </Col>
 
                       <Col md={2}>
                         <Form.Group controlId={`need_document_${idx}`}>
                           <Form.Label className="fw-semibold">Doc Required</Form.Label>
-                          <Form.Select
-                            value={row.need_document}
-                            onChange={(e) => handleRowChange(idx, 'need_document', e.target.value)}
-                            disabled={submitting}
-                          >
-                            <option value="0">No</option>
-                            <option value="1">Yes</option>
-                          </Form.Select>
+                          <AppSelect
+                            id={`need_document_${idx}`}
+                            options={DOC_REQUIRED_OPTIONS}
+                            value={
+                              DOC_REQUIRED_OPTIONS.find(
+                                (opt) => String(opt.value) === String(row.need_document)
+                              ) || null
+                            }
+                            onChange={(opt) =>
+                              handleRowChange(idx, 'need_document', opt ? opt.value : '0')
+                            }
+                            isDisabled={submitting}
+                            isSearchable={false}
+                            isClearable={false}
+                          />
                         </Form.Group>
                       </Col>
 
@@ -398,14 +427,21 @@ const AddLeaveAssign = () => {
                       <Col md={2}>
                         <Form.Group controlId={`status_${idx}`}>
                           <Form.Label className="fw-semibold">Status</Form.Label>
-                          <Form.Select
-                            value={row.status}
-                            onChange={(e) => handleRowChange(idx, 'status', e.target.value)}
-                            disabled={submitting}
-                          >
-                            <option value="1">Active</option>
-                            <option value="2">Inactive</option>
-                          </Form.Select>
+                          <AppSelect
+                            id={`status_${idx}`}
+                            options={STATUS_OPTIONS}
+                            value={
+                              STATUS_OPTIONS.find(
+                                (opt) => String(opt.value) === String(row.status)
+                              ) || null
+                            }
+                            onChange={(opt) =>
+                              handleRowChange(idx, 'status', opt ? opt.value : '1')
+                            }
+                            isDisabled={submitting}
+                            isSearchable={false}
+                            isClearable={false}
+                          />
                         </Form.Group>
                       </Col>
 

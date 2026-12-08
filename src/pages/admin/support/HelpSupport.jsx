@@ -55,6 +55,22 @@ const PRIORITY_FILTER_OPTIONS = [
   { value: 'urgent', label: 'Urgent Priority' },
 ];
 
+const TICKET_CATEGORY_OPTIONS = [
+  { value: 'technical', label: 'Technical Issue' },
+  { value: 'billing', label: 'Billing & Payments' },
+  { value: 'subscription', label: 'Subscription & Plan' },
+  { value: 'hardware_rfid', label: 'Attendance Machine / RFID' },
+  { value: 'feature_request', label: 'Feature Request' },
+  { value: 'other', label: 'Other Inquiry' },
+];
+
+const TICKET_PRIORITY_OPTIONS = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+  { value: 'urgent', label: 'Urgent' },
+];
+
 const PRIORITY_BADGES = {
   low: { label: 'Low', bg: 'secondary-subtle', text: 'secondary-emphasis', border: 'border-secondary-subtle' },
   medium: { label: 'Medium', bg: 'info-subtle', text: 'info-emphasis', border: 'border-info-subtle' },
@@ -582,17 +598,20 @@ const HelpSupport = () => {
                   <Form.Label className="fw-semibold">
                     Category <span className="text-danger">*</span>
                   </Form.Label>
-                  <Form.Select
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  >
-                    <option value="technical">Technical Issue</option>
-                    <option value="billing">Billing &amp; Payments</option>
-                    <option value="subscription">Subscription &amp; Plan</option>
-                    <option value="hardware_rfid">Attendance Machine / RFID</option>
-                    <option value="feature_request">Feature Request</option>
-                    <option value="other">Other Inquiry</option>
-                  </Form.Select>
+                  <AppSelect
+                    inputId="supportTicketCategory"
+                    options={TICKET_CATEGORY_OPTIONS}
+                    value={
+                      TICKET_CATEGORY_OPTIONS.find((o) => o.value === formData.category) ||
+                      TICKET_CATEGORY_OPTIONS[0]
+                    }
+                    onChange={(opt) =>
+                      setFormData({ ...formData, category: opt ? opt.value : 'technical' })
+                    }
+                    isClearable={false}
+                    isSearchable={false}
+                    isDisabled={submitting}
+                  />
                 </Form.Group>
               </Col>
 
@@ -601,15 +620,20 @@ const HelpSupport = () => {
                   <Form.Label className="fw-semibold">
                     Priority <span className="text-danger">*</span>
                   </Form.Label>
-                  <Form.Select
-                    value={formData.priority}
-                    onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
-                  >
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                    <option value="urgent">Urgent</option>
-                  </Form.Select>
+                  <AppSelect
+                    inputId="supportTicketPriority"
+                    options={TICKET_PRIORITY_OPTIONS}
+                    value={
+                      TICKET_PRIORITY_OPTIONS.find((o) => o.value === formData.priority) ||
+                      TICKET_PRIORITY_OPTIONS[1]
+                    }
+                    onChange={(opt) =>
+                      setFormData({ ...formData, priority: opt ? opt.value : 'medium' })
+                    }
+                    isClearable={false}
+                    isSearchable={false}
+                    isDisabled={submitting}
+                  />
                 </Form.Group>
               </Col>
 
@@ -662,10 +686,7 @@ const HelpSupport = () => {
                   Submitting...
                 </>
               ) : (
-                <>
-                  <i className="ti ti-send me-1"></i>
-                  Submit Ticket
-                </>
+                'Submit Ticket'
               )}
             </Button>
           </Modal.Footer>

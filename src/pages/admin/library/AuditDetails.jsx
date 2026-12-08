@@ -16,7 +16,7 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import LibrarySelect from '../../../components/library/LibrarySelect';
+import AppSelect from '../../../components/common/AppSelect';
 import { LOAN_STATUS_OPTIONS, SCAN_RESULT_OPTIONS } from '../../../constants/libraryEnums';
 import { fetchLibraryAuditDetailsApi } from '../../../api/adminLibrary.api';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
@@ -523,13 +523,13 @@ const AuditDetails = () => {
                   </ButtonGroup>
                 </Col>
                 <Col sm={4} md={3}>
-                  <LibrarySelect
+                  <AppSelect
                     id="audit-circ-status-filter"
                     options={LOAN_STATUS_OPTIONS}
-                    selected={circStatusFilter ? [circStatusFilter] : []}
+                    value={circStatusFilter || null}
                     placeholder="Loan status..."
-                    onChange={(sel) => {
-                      setCircStatusFilter(sel[0] || null);
+                    onChange={(opt) => {
+                      setCircStatusFilter(opt || null);
                       setCircPage(1);
                     }}
                   />
@@ -726,13 +726,13 @@ const AuditDetails = () => {
             <Col md={7} lg={6}>
               <Row className="g-2 justify-content-end">
                 <Col sm={5}>
-                  <LibrarySelect
+                  <AppSelect
                     id="audit-copy-scan-filter"
                     options={SCAN_RESULT_OPTIONS}
-                    selected={copyStatusFilter ? [copyStatusFilter] : []}
+                    value={copyStatusFilter || null}
                     placeholder="Filter scan result..."
-                    onChange={(sel) => {
-                      setCopyStatusFilter(sel[0] || null);
+                    onChange={(opt) => {
+                      setCopyStatusFilter(opt || null);
                       setCopyPage(1);
                     }}
                   />

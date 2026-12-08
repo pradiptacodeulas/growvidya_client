@@ -7,7 +7,13 @@ import {
   createCertificateCategoryApi,
   updateCertificateCategoryApi,
 } from '../../../api/adminCertificate.api';
+import AppSelect from '../../../components/common/AppSelect';
 import { decodeParam } from '../../../utils/idHelper';
+
+const STATUS_OPTIONS = [
+  { value: '1', label: 'Active' },
+  { value: '2', label: 'Inactive' },
+];
 
 const EditCertificateCategory = () => {
   const { id: rawId } = useParams();
@@ -268,16 +274,26 @@ const EditCertificateCategory = () => {
                     <Col md={4}>
                       <Form.Group controlId="status">
                         <Form.Label className="fw-semibold">Status</Form.Label>
-                        <Form.Select
+                        <AppSelect
+                          inputId="status"
                           name="status"
-                          value={formData.status}
-                          onChange={handleChange}
-                          onBlur={handleBlur}
+                          options={STATUS_OPTIONS}
+                          value={
+                            STATUS_OPTIONS.find((o) => String(o.value) === String(formData.status)) ||
+                            STATUS_OPTIONS[0]
+                          }
+                          onChange={(opt) =>
+                            handleChange({ target: { name: 'status', value: opt ? opt.value : '1' } })
+                          }
+                          onBlur={() =>
+                            handleBlur({ target: { name: 'status', value: formData.status } })
+                          }
                           isInvalid={Boolean(touched.status && errors.status)}
-                        >
-                          <option value="1">Active</option>
-                          <option value="2">Inactive</option>
-                        </Form.Select>
+                          className={touched.status && errors.status ? 'is-invalid' : ''}
+                          isClearable={false}
+                          isSearchable={false}
+                          isDisabled={submitting}
+                        />
                         <Form.Control.Feedback type="invalid">
                           {errors.status}
                         </Form.Control.Feedback>

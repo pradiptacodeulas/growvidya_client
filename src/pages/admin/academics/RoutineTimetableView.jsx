@@ -912,9 +912,9 @@ const RoutineTimetableView = () => {
                   Updating...
                 </>
               ) : editingRoutine ? (
-                'Update Class Routine'
+                'Update'
               ) : (
-                'Save Class Routine'
+                'Create'
               )}
             </Button>
           </Modal.Footer>

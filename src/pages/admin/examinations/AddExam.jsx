@@ -3,7 +3,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import adminExaminationApi from '../../../api/adminExamination.api';
+import AppSelect from '../../../components/common/AppSelect';
 import { decodeParam } from '../../../utils/idHelper';
+
+const STATUS_OPTIONS = [
+  { value: 1, label: 'Active' },
+  { value: 2, label: 'Inactive' },
+];
 
 const AddExam = () => {
   const navigate = useNavigate();
@@ -152,14 +158,21 @@ const AddExam = () => {
                         <Form.Label className="fw-semibold">
                           Status <span className="text-danger">*</span>
                         </Form.Label>
-                        <Form.Select
+                        <AppSelect
+                          inputId="status"
                           name="status"
-                          value={formData.status}
-                          onChange={handleChange}
-                        >
-                          <option value="1">Active</option>
-                          <option value="2">Inactive</option>
-                        </Form.Select>
+                          options={STATUS_OPTIONS}
+                          value={
+                            STATUS_OPTIONS.find((o) => Number(o.value) === Number(formData.status)) ||
+                            STATUS_OPTIONS[0]
+                          }
+                          onChange={(opt) =>
+                            handleChange({ target: { name: 'status', value: opt ? opt.value : 1 } })
+                          }
+                          isClearable={false}
+                          isSearchable={false}
+                          isDisabled={saving}
+                        />
                       </Form.Group>
                     </Col>
                   </Row>

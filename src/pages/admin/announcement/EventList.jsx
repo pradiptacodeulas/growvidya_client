@@ -7,7 +7,6 @@ import {
   ButtonGroup,
   Card,
   Col,
-  Form,
   Modal,
   Row,
   Spinner,
@@ -21,7 +20,19 @@ import { fetchTeacherEventsApi } from '../../../api/teacherAnnouncement.api';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import NoData from '../../../components/common/NoData';
+import AppSelect from '../../../components/common/AppSelect';
 import { encodeParam } from '../../../utils/idHelper';
+
+const TIMELINE_FILTER_OPTIONS = [
+  { value: 'upcoming', label: 'Upcoming' },
+  { value: 'ongoing', label: 'Ongoing' },
+  { value: 'completed', label: 'Completed' },
+];
+
+const STATUS_FILTER_OPTIONS = [
+  { value: '1', label: 'Active' },
+  { value: '2', label: 'Inactive' },
+];
 
 // Strip HTML tags and decode entities for CSV export
 const stripHtml = (html) => {
@@ -689,9 +700,9 @@ const EventList = () => {
               </Badge>
               {isInactive && (
                 <Badge
-                  bg="warning-subtle"
-                  text="warning-emphasis"
-                  className="border border-warning-subtle"
+                  bg="danger-subtle"
+                  text="danger-emphasis"
+                  className="border border-danger-subtle"
                 >
                   Inactive
                 </Badge>
@@ -744,82 +755,92 @@ const EventList = () => {
     return cols;
   }, [page, pageSize, hasBranchData, isTeacher, getViewPath]);
 
+  const yearFilterOptions = useMemo(
+    () => availableYears.map((yr) => ({ value: String(yr), label: String(yr) })),
+    [availableYears]
+  );
+
+  const monthFilterOptions = useMemo(
+    () => MONTHS.map((m) => ({ value: String(m.value), label: m.label })),
+    []
+  );
+
   const filterControls = (
     <div className="d-flex align-items-center flex-wrap gap-2">
       {viewMode === 'table' && (
-        <Form.Select
-          size="sm"
-          className="w-auto"
-          style={{ minWidth: '130px' }}
-          value={timelineFilter}
-          onChange={(e) => {
-            setTimelineFilter(e.target.value);
-            setPage(1);
-          }}
-          aria-label="Filter by timeline"
-        >
-          <option value="all">All Timeline</option>
-          <option value="upcoming">Upcoming</option>
-          <option value="ongoing">Ongoing</option>
-          <option value="completed">Completed</option>
-        </Form.Select>
+        <div style={{ minWidth: '145px' }}>
+          <AppSelect
+            id="event-timeline-filter"
+            size="sm"
+            options={TIMELINE_FILTER_OPTIONS}
+            value={
+              TIMELINE_FILTER_OPTIONS.find((opt) => opt.value === String(timelineFilter)) || null
+            }
+            onChange={(opt) => {
+              setTimelineFilter(opt ? opt.value : 'all');
+              setPage(1);
+            }}
+            placeholder="All Timeline"
+            isSearchable={false}
+            isClearable
+            aria-label="Filter by timeline"
+          />
+        </div>
       )}
 
       {viewMode === 'table' && !isTeacher && (
-        <Form.Select
-          size="sm"
-          className="w-auto"
-          style={{ minWidth: '125px' }}
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setPage(1);
-          }}
-          aria-label="Filter by visibility status"
-        >
-          <option value="all">All Status</option>
-          <option value="1">Active</option>
-          <option value="2">Inactive</option>
-        </Form.Select>
+        <div style={{ minWidth: '130px' }}>
+          <AppSelect
+            id="event-status-filter"
+            size="sm"
+            options={STATUS_FILTER_OPTIONS}
+            value={
+              STATUS_FILTER_OPTIONS.find((opt) => opt.value === String(statusFilter)) || null
+            }
+            onChange={(opt) => {
+              setStatusFilter(opt ? opt.value : 'all');
+              setPage(1);
+            }}
+            placeholder="All Status"
+            isSearchable={false}
+            isClearable
+            aria-label="Filter by visibility status"
+          />
+        </div>
       )}
 
       {availableYears.length > 0 && (
-        <Form.Select
-          size="sm"
-          className="w-auto"
-          style={{ minWidth: '115px' }}
-          value={yearFilter}
-          onChange={(e) => handleYearFilterChange(e.target.value)}
-          aria-label="Filter by year"
-        >
-          <option value="all">All Years</option>
-          {availableYears.map((yr) => (
-            <option key={yr} value={yr}>
-              {yr}
-            </option>
-          ))}
-        </Form.Select>
+        <div style={{ minWidth: '125px' }}>
+          <AppSelect
+            id="event-year-filter"
+            size="sm"
+            options={yearFilterOptions}
+            value={yearFilterOptions.find((opt) => opt.value === String(yearFilter)) || null}
+            onChange={(opt) => handleYearFilterChange(opt ? opt.value : 'all')}
+            placeholder="All Years"
+            isSearchable={availableYears.length > 6}
+            isClearable
+            aria-label="Filter by year"
+          />
+        </div>
       )}
 
       {viewMode === 'table' && (
-        <Form.Select
-          size="sm"
-          className="w-auto"
-          style={{ minWidth: '130px' }}
-          value={monthFilter}
-          onChange={(e) => {
-            setMonthFilter(e.target.value);
-            setPage(1);
-          }}
-          aria-label="Filter by month"
-        >
-          <option value="all">All Months</option>
-          {MONTHS.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.label}
-            </option>
-          ))}
-        </Form.Select>
+        <div style={{ minWidth: '140px' }}>
+          <AppSelect
+            id="event-month-filter"
+            size="sm"
+            options={monthFilterOptions}
+            value={monthFilterOptions.find((opt) => opt.value === String(monthFilter)) || null}
+            onChange={(opt) => {
+              setMonthFilter(opt ? opt.value : 'all');
+              setPage(1);
+            }}
+            placeholder="All Months"
+            isClearable
+            aria-label="Filter by month"
+          />
+        </div>
       )}
 
       {hasActiveFilters && (
@@ -934,7 +955,7 @@ const EventList = () => {
               variant="primary"
               className="d-inline-flex align-items-center"
             >
-              <i className="ti ti-square-rounded-plus me-1"></i>Add Event
+              <i className="ti ti-plus me-1"></i>Add
             </Button>
           )}
         </Col>

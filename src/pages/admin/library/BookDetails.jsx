@@ -18,7 +18,7 @@ import {
 import Tab from 'react-bootstrap/Tab';
 import Tabs from 'react-bootstrap/Tabs';
 import Table from 'react-bootstrap/Table';
-import LibrarySelect from '../../../components/library/LibrarySelect';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   COPY_CONDITION_OPTIONS,
   AVAILABILITY_STATUS_OPTIONS,
@@ -1274,13 +1274,13 @@ const BookDetails = () => {
                   </InputGroup>
                 </Col>
                 <Col md={4}>
-                  <LibrarySelect
+                  <AppSelect
                     id="book-copies-status-filter"
                     options={AVAILABILITY_STATUS_OPTIONS}
-                    selected={copyStatusFilter ? [copyStatusFilter] : []}
+                    value={copyStatusFilter || null}
                     placeholder="Filter by Availability..."
-                    onChange={(selected) => {
-                      setCopyStatusFilter(selected[0] || null);
+                    onChange={(opt) => {
+                      setCopyStatusFilter(opt || null);
                       setCopyPage(1);
                     }}
                   />
@@ -1589,17 +1589,17 @@ const BookDetails = () => {
                   <Form.Label>
                     Category <span className="text-danger">*</span>
                   </Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="edit-book-category-typeahead"
                     isLoading={bookModalLookupsLoading}
                     options={categoryOptions}
-                    selected={bookForm.selected_category ? [bookForm.selected_category] : []}
+                    value={bookForm.selected_category || null}
                     placeholder="Select category..."
-                    disabled={savingBook}
-                    onChange={(selected) =>
+                    isDisabled={savingBook}
+                    onChange={(opt) =>
                       setBookForm((prev) => ({
                         ...prev,
-                        selected_category: selected[0] || null,
+                        selected_category: opt || null,
                       }))
                     }
                   />
@@ -1624,16 +1624,19 @@ const BookDetails = () => {
               <Col md={6}>
                 <Form.Group controlId="editBookAuthors">
                   <Form.Label>Authors (Optional)</Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="edit-book-authors-typeahead"
-                    multiple
+                    isMulti
                     isLoading={bookModalLookupsLoading}
                     options={authorOptions}
-                    selected={bookForm.selected_authors}
+                    value={bookForm.selected_authors}
                     placeholder="Select author(s)..."
-                    disabled={savingBook}
+                    isDisabled={savingBook}
                     onChange={(selected) =>
-                      setBookForm((prev) => ({ ...prev, selected_authors: selected }))
+                      setBookForm((prev) => ({
+                        ...prev,
+                        selected_authors: Array.isArray(selected) ? selected : [],
+                      }))
                     }
                   />
                 </Form.Group>
@@ -1642,17 +1645,17 @@ const BookDetails = () => {
               <Col md={4}>
                 <Form.Group controlId="editBookPublisher">
                   <Form.Label>Publisher (Optional)</Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="edit-book-publisher-typeahead"
                     isLoading={bookModalLookupsLoading}
                     options={publisherOptions}
-                    selected={bookForm.selected_publisher ? [bookForm.selected_publisher] : []}
+                    value={bookForm.selected_publisher || null}
                     placeholder="Select publisher..."
-                    disabled={savingBook}
-                    onChange={(selected) =>
+                    isDisabled={savingBook}
+                    onChange={(opt) =>
                       setBookForm((prev) => ({
                         ...prev,
-                        selected_publisher: selected[0] || null,
+                        selected_publisher: opt || null,
                       }))
                     }
                   />
@@ -1662,17 +1665,17 @@ const BookDetails = () => {
               <Col md={4}>
                 <Form.Group controlId="editBookClass">
                   <Form.Label>Class (Optional)</Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="edit-book-class-typeahead"
                     isLoading={bookModalLookupsLoading}
                     options={classOptions}
-                    selected={bookForm.selected_class ? [bookForm.selected_class] : []}
+                    value={bookForm.selected_class || null}
                     placeholder="All Classes"
-                    disabled={savingBook}
-                    onChange={(selected) =>
+                    isDisabled={savingBook}
+                    onChange={(opt) =>
                       setBookForm((prev) => ({
                         ...prev,
-                        selected_class: selected[0] || null,
+                        selected_class: opt || null,
                         selected_subject: null,
                       }))
                     }
@@ -1683,11 +1686,11 @@ const BookDetails = () => {
               <Col md={4}>
                 <Form.Group controlId="editBookSubject">
                   <Form.Label>Subject (Optional)</Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="edit-book-subject-typeahead"
                     isLoading={bookModalLookupsLoading}
                     options={filteredSubjectOptions}
-                    selected={bookForm.selected_subject ? [bookForm.selected_subject] : []}
+                    value={bookForm.selected_subject || null}
                     placeholder={
                       bookForm.selected_class
                         ? 'Select subject...'
@@ -1695,11 +1698,11 @@ const BookDetails = () => {
                           ? 'Clear subject or select a class first'
                           : 'Select class first'
                     }
-                    disabled={savingBook || (!bookForm.selected_class && !bookForm.selected_subject)}
-                    onChange={(selected) =>
+                    isDisabled={savingBook || (!bookForm.selected_class && !bookForm.selected_subject)}
+                    onChange={(opt) =>
                       setBookForm((prev) => ({
                         ...prev,
-                        selected_subject: selected[0] || null,
+                        selected_subject: opt || null,
                       }))
                     }
                   />
@@ -1809,7 +1812,7 @@ const BookDetails = () => {
           </Modal.Body>
           <Modal.Footer>
             <Button
-              variant="secondary"
+              variant="outline-secondary"
               onClick={() => setShowEditBookModal(false)}
               disabled={savingBook}
             >
@@ -1817,7 +1820,7 @@ const BookDetails = () => {
             </Button>
             <Button variant="primary" type="submit" disabled={savingBook}>
               {savingBook && <Spinner animation="border" size="sm" className="me-2" />}
-              Update Book
+              Update
             </Button>
           </Modal.Footer>
         </Form>
@@ -1861,17 +1864,15 @@ const BookDetails = () => {
                   <Form.Label>
                     Campus Library <span className="text-danger">*</span>
                   </Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="det-add-copies-lib"
                     isLoading={libraryLoading}
                     options={libraryOptions}
-                    selected={
-                      addCopiesForm.selected_library ? [addCopiesForm.selected_library] : []
-                    }
+                    value={addCopiesForm.selected_library || null}
                     placeholder="Select campus library..."
-                    disabled={savingCopies}
-                    onChange={(selected) => {
-                      const nextLib = selected[0] || null;
+                    isDisabled={savingCopies}
+                    onChange={(opt) => {
+                      const nextLib = opt || null;
                       setAddCopiesForm((prev) => ({
                         ...prev,
                         selected_library: nextLib,
@@ -1886,21 +1887,21 @@ const BookDetails = () => {
               <Col md={4}>
                 <Form.Group controlId="detAddRack">
                   <Form.Label>Rack / Shelf (Optional)</Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="det-add-copies-rack"
                     isLoading={rackLoading}
                     options={rackOptions}
-                    selected={addCopiesForm.selected_rack ? [addCopiesForm.selected_rack] : []}
+                    value={addCopiesForm.selected_rack || null}
                     placeholder={
                       addCopiesForm.selected_library
                         ? 'Select rack/shelf...'
                         : 'Select library first'
                     }
-                    disabled={savingCopies || !addCopiesForm.selected_library}
-                    onChange={(selected) =>
+                    isDisabled={savingCopies || !addCopiesForm.selected_library}
+                    onChange={(opt) =>
                       setAddCopiesForm((prev) => ({
                         ...prev,
-                        selected_rack: selected[0] || null,
+                        selected_rack: opt || null,
                       }))
                     }
                   />
@@ -1910,17 +1911,17 @@ const BookDetails = () => {
               <Col md={4}>
                 <Form.Group controlId="detAddCondition">
                   <Form.Label>Copy Condition</Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="det-add-copies-cond"
-                    clearButton={false}
+                    isClearable={false}
                     options={COPY_CONDITION_OPTIONS}
-                    selected={findOptionById(COPY_CONDITION_OPTIONS, addCopiesForm.copy_condition)}
+                    value={findOptionById(COPY_CONDITION_OPTIONS, addCopiesForm.copy_condition)}
                     placeholder="Select condition..."
-                    disabled={savingCopies}
-                    onChange={(selected) =>
+                    isDisabled={savingCopies}
+                    onChange={(opt) =>
                       setAddCopiesForm((prev) => ({
                         ...prev,
-                        copy_condition: selected[0]?.id || '',
+                        copy_condition: opt?.id || '',
                       }))
                     }
                   />
@@ -2011,7 +2012,7 @@ const BookDetails = () => {
           </Modal.Body>
           <Modal.Footer>
             <Button
-              variant="secondary"
+              variant="outline-secondary"
               onClick={() => setShowAddCopiesModal(false)}
               disabled={savingCopies}
             >
@@ -2053,18 +2054,16 @@ const BookDetails = () => {
                   <Form.Label>
                     Campus Library <span className="text-danger">*</span>
                   </Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="det-edit-copy-lib"
-                    clearButton={!isEditCopyLocked}
+                    isClearable={!isEditCopyLocked}
                     isLoading={libraryLoading}
                     options={libraryOptions}
-                    selected={
-                      editCopyForm.selected_library ? [editCopyForm.selected_library] : []
-                    }
+                    value={editCopyForm.selected_library || null}
                     placeholder="Select campus library..."
-                    disabled={savingCopyEdit || isEditCopyLocked}
-                    onChange={(selected) => {
-                      const nextLib = selected[0] || null;
+                    isDisabled={savingCopyEdit || isEditCopyLocked}
+                    onChange={(opt) => {
+                      const nextLib = opt || null;
                       setEditCopyForm((prev) => ({
                         ...prev,
                         selected_library: nextLib,
@@ -2079,21 +2078,21 @@ const BookDetails = () => {
               <Col xs={12}>
                 <Form.Group controlId="detEditCopyRack">
                   <Form.Label>Rack / Shelf (Optional)</Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="det-edit-copy-rack"
                     isLoading={rackLoading}
                     options={rackOptions}
-                    selected={editCopyForm.selected_rack ? [editCopyForm.selected_rack] : []}
+                    value={editCopyForm.selected_rack || null}
                     placeholder={
                       editCopyForm.selected_library
                         ? 'Select rack/shelf...'
                         : 'Select library first'
                     }
-                    disabled={savingCopyEdit || !editCopyForm.selected_library}
-                    onChange={(selected) =>
+                    isDisabled={savingCopyEdit || !editCopyForm.selected_library}
+                    onChange={(opt) =>
                       setEditCopyForm((prev) => ({
                         ...prev,
-                        selected_rack: selected[0] || null,
+                        selected_rack: opt || null,
                       }))
                     }
                   />
@@ -2103,17 +2102,17 @@ const BookDetails = () => {
               <Col md={6}>
                 <Form.Group controlId="detEditCopyCond">
                   <Form.Label>Copy Condition</Form.Label>
-                  <LibrarySelect
+                  <AppSelect
                     id="det-edit-copy-cond"
-                    clearButton={false}
+                    isClearable={false}
                     options={COPY_CONDITION_OPTIONS}
-                    selected={findOptionById(COPY_CONDITION_OPTIONS, editCopyForm.copy_condition)}
+                    value={findOptionById(COPY_CONDITION_OPTIONS, editCopyForm.copy_condition)}
                     placeholder="Select condition..."
-                    disabled={savingCopyEdit}
-                    onChange={(selected) =>
+                    isDisabled={savingCopyEdit}
+                    onChange={(opt) =>
                       setEditCopyForm((prev) => ({
                         ...prev,
-                        copy_condition: selected[0]?.id || '',
+                        copy_condition: opt?.id || '',
                       }))
                     }
                   />
@@ -2134,20 +2133,20 @@ const BookDetails = () => {
                       disabled
                     />
                   ) : (
-                    <LibrarySelect
+                    <AppSelect
                       id="det-edit-copy-status"
-                      clearButton={false}
+                      isClearable={false}
                       options={EDITABLE_AVAILABILITY_OPTIONS}
-                      selected={findOptionById(
+                      value={findOptionById(
                         EDITABLE_AVAILABILITY_OPTIONS,
                         editCopyForm.availability_status
                       )}
                       placeholder="Select status..."
-                      disabled={savingCopyEdit}
-                      onChange={(selected) =>
+                      isDisabled={savingCopyEdit}
+                      onChange={(opt) =>
                         setEditCopyForm((prev) => ({
                           ...prev,
-                          availability_status: selected[0]?.id || '',
+                          availability_status: opt?.id || '',
                         }))
                       }
                     />
@@ -2206,7 +2205,7 @@ const BookDetails = () => {
           </Modal.Body>
           <Modal.Footer>
             <Button
-              variant="secondary"
+              variant="outline-secondary"
               onClick={() => setEditCopyTarget(null)}
               disabled={savingCopyEdit}
             >
@@ -2214,7 +2213,7 @@ const BookDetails = () => {
             </Button>
             <Button variant="primary" type="submit" disabled={savingCopyEdit}>
               {savingCopyEdit && <Spinner animation="border" size="sm" className="me-2" />}
-              Update Copy
+              Update
             </Button>
           </Modal.Footer>
         </Form>
@@ -2235,7 +2234,7 @@ const BookDetails = () => {
             ' Deletion is only allowed when no copies are currently issued or on pickup hold and no active reservations exist. All remaining physical copies of this book will also be removed.'}
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" disabled={deleting} onClick={() => setDeleteTarget(null)}>
+          <Button variant="outline-secondary" disabled={deleting} onClick={() => setDeleteTarget(null)}>
             Cancel
           </Button>
           <Button variant="danger" disabled={deleting} onClick={handleConfirmDelete}>

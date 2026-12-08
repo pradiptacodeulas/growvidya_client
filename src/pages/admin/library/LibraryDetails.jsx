@@ -18,7 +18,7 @@ import {
 import Tab from 'react-bootstrap/Tab';
 import Tabs from 'react-bootstrap/Tabs';
 import Table from 'react-bootstrap/Table';
-import LibrarySelect from '../../../components/library/LibrarySelect';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   LIBRARIAN_ROLE_TYPE_OPTIONS,
   AVAILABILITY_STATUS_OPTIONS,
@@ -848,14 +848,14 @@ const LibraryDetails = () => {
                 <Col md={3}>
                   <Form.Group controlId="editLibRoleType">
                     <Form.Label className="fw-semibold">Librarian Role Type</Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="details-lib-role-type"
-                      disabled={saving}
+                      isDisabled={saving}
                       options={LIBRARIAN_ROLE_TYPE_OPTIONS}
-                      selected={selectedRoleTypeOption}
+                      value={selectedRoleTypeOption}
                       placeholder="Select Role Type (Optional)"
-                      onChange={(selected) => {
-                        const nextRole = selected[0]?.id || '';
+                      onChange={(opt) => {
+                        const nextRole = opt?.id || '';
                         setEditForm((prev) => ({
                           ...prev,
                           member_role_type: nextRole,
@@ -873,18 +873,21 @@ const LibraryDetails = () => {
                   <Col md={5}>
                     <Form.Group controlId="editLibLibrarians">
                       <Form.Label className="fw-semibold">Librarian In-Charge</Form.Label>
-                      <LibrarySelect
+                      <AppSelect
                         id="details-lib-librarians"
-                        multiple
-                        disabled={saving}
+                        isMulti
+                        isDisabled={saving}
                         isLoading={librarianLoading}
                         options={librarianOptions}
-                        selected={editForm.selected_librarians}
+                        value={editForm.selected_librarians}
                         placeholder={`Select ${
                           editForm.member_role_type === 'TEACHER' ? 'teacher(s)' : 'staff'
                         }...`}
                         onChange={(selected) =>
-                          setEditForm((prev) => ({ ...prev, selected_librarians: selected }))
+                          setEditForm((prev) => ({
+                            ...prev,
+                            selected_librarians: Array.isArray(selected) ? selected : [],
+                          }))
                         }
                       />
                     </Form.Group>
@@ -1111,13 +1114,13 @@ const LibraryDetails = () => {
                   <Col md={7} lg={6}>
                     <Row className="g-2 justify-content-end">
                       <Col sm={5}>
-                        <LibrarySelect
+                        <AppSelect
                           id="lib-details-copy-status"
                           options={AVAILABILITY_STATUS_OPTIONS}
-                          selected={copyStatus ? [copyStatus] : []}
+                          value={copyStatus || null}
                           placeholder="Filter by status..."
-                          onChange={(sel) => {
-                            setCopyStatus(sel[0] || null);
+                          onChange={(opt) => {
+                            setCopyStatus(opt || null);
                             setCopyPage(1);
                           }}
                         />
@@ -1254,13 +1257,13 @@ const LibraryDetails = () => {
                   <Col md={7} lg={6}>
                     <Row className="g-2 justify-content-end">
                       <Col sm={5}>
-                        <LibrarySelect
+                        <AppSelect
                           id="lib-details-loan-status"
                           options={LOAN_STATUS_OPTIONS}
-                          selected={circStatus ? [circStatus] : []}
+                          value={circStatus || null}
                           placeholder="Filter by status..."
-                          onChange={(sel) => {
-                            setCircStatus(sel[0] || null);
+                          onChange={(opt) => {
+                            setCircStatus(opt || null);
                             setCircPage(1);
                           }}
                         />

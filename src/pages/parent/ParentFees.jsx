@@ -27,7 +27,15 @@ import {
 } from '../../pdf/feeReceiptPdf';
 import Avatar from '../../components/common/Avatar';
 import NoData from '../../components/common/NoData';
+import AppSelect from '../../components/common/AppSelect';
 import TablePaginationFooter from '../../components/common/TablePaginationFooter';
+
+const PAYMENT_MODE_OPTIONS = [
+  { value: 'UPI / QR Code', label: 'UPI / QR Code' },
+  { value: 'Net Banking (NEFT/RTGS/IMPS)', label: 'Net Banking (NEFT/RTGS/IMPS)' },
+  { value: 'Direct Bank Deposit', label: 'Direct Bank Deposit' },
+  { value: 'Debit / Credit Card', label: 'Debit / Credit Card' },
+];
 
 const formatCurrency = (val) => {
   const num = parseFloat(val) || 0;
@@ -697,11 +705,6 @@ const ParentFees = () => {
             title={
               <span>
                 <i className="ti ti-alert-circle me-1 text-warning"></i> Due This Month
-                {dueInvoices.length > 0 && (
-                  <Badge pill bg="warning" text="dark" className="ms-1">
-                    {dueInvoices.length}
-                  </Badge>
-                )}
               </span>
             }
           >
@@ -810,11 +813,6 @@ const ParentFees = () => {
             title={
               <span>
                 <i className="ti ti-list-details me-1 text-danger"></i> All Pending Invoices
-                {dueInvoices.length > 0 && (
-                  <Badge pill bg="danger" className="ms-1">
-                    {dueInvoices.length}
-                  </Badge>
-                )}
               </span>
             }
           >
@@ -1145,7 +1143,7 @@ const ParentFees = () => {
         <Modal.Footer>
           <Button
             type="button"
-            variant="secondary"
+            variant="outline-secondary"
             onClick={() => setShowInvoiceModal(false)}
           >
             Close
@@ -1555,22 +1553,21 @@ const ParentFees = () => {
                       )}
                     </Col>
 
-                    {/* Payment Mode (Tiny static enum -> Form.Select) */}
+                    {/* Payment Mode */}
                     <Col md={4}>
-                      <Form.Label className="fw-bold text-dark small mb-1">
+                      <Form.Label className="fw-bold text-dark small mb-1" htmlFor="parentPayMethod">
                         Payment Mode <span className="text-danger">*</span>
                       </Form.Label>
-                      <Form.Select
-                        value={payMethod}
-                        onChange={(e) => setPayMethod(e.target.value)}
-                      >
-                        <option value="UPI / QR Code">UPI / QR Code</option>
-                        <option value="Net Banking (NEFT/RTGS/IMPS)">
-                          Net Banking (NEFT/RTGS/IMPS)
-                        </option>
-                        <option value="Direct Bank Deposit">Direct Bank Deposit</option>
-                        <option value="Debit / Credit Card">Debit / Credit Card</option>
-                      </Form.Select>
+                      <AppSelect
+                        id="parentPayMethod"
+                        options={PAYMENT_MODE_OPTIONS}
+                        value={
+                          PAYMENT_MODE_OPTIONS.find((opt) => opt.value === payMethod) || null
+                        }
+                        onChange={(opt) => setPayMethod(opt ? opt.value : '')}
+                        isSearchable={false}
+                        isClearable={false}
+                      />
                     </Col>
 
                     {/* Transaction Reference / UTR */}
@@ -1716,7 +1713,7 @@ const ParentFees = () => {
         <Modal.Footer className="bg-light">
           <Button
             type="button"
-            variant="secondary"
+            variant="outline-secondary"
             className="px-3"
             onClick={handleClosePayModal}
             disabled={submittingPayment}
@@ -1736,9 +1733,7 @@ const ParentFees = () => {
                 Uploading &amp; Submitting...
               </>
             ) : (
-              <>
-                <i className="ti ti-circle-check me-2"></i>Submit Payment for Verification
-              </>
+              'Submit Payment for Verification'
             )}
           </Button>
         </Modal.Footer>
@@ -1919,7 +1914,7 @@ const ParentFees = () => {
         <Modal.Footer>
           <Button
             type="button"
-            variant="secondary"
+            variant="outline-secondary"
             onClick={() => setShowReceiptModal(false)}
           >
             Close

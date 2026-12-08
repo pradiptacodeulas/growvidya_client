@@ -30,6 +30,17 @@ import {
 } from '../../../components/branch/branchLocation.util';
 import { resolveImageUrl, maleUserDefault, femaleUserDefault } from '../../../utils/url.util';
 
+const STATUS_FILTER_OPTIONS = [
+  { value: 'all', label: 'All Statuses' },
+  { value: '1', label: 'Active' },
+  { value: '2', label: 'Inactive' },
+];
+
+const BRANCH_STATUS_OPTIONS = [
+  { value: 1, label: 'Active' },
+  { value: 2, label: 'Inactive' },
+];
+
 // Attendance geofence badge (Teacher App self check-in)
 const renderAttendanceLocationBadge = (branch) => {
   const loc = pickBranchLocation(branch);
@@ -762,11 +773,10 @@ const BranchManagement = () => {
             <Button
               type="button"
               variant="primary"
-              className="d-flex align-items-center gap-1"
+              className="d-flex align-items-center"
               onClick={handleOpenAdd}
             >
-              <i className="ti ti-plus"></i>
-              <span>Add New Campus</span>
+              <i className="ti ti-plus me-1"></i>Add
             </Button>
           </Col>
         )}
@@ -868,16 +878,19 @@ const BranchManagement = () => {
 
           <div className="d-flex align-items-center gap-2 flex-wrap">
             {/* Status Filter */}
-            <Form.Select
+            <AppSelect
               size="sm"
-              style={{ width: '160px' }}
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="all">All Statuses</option>
-              <option value="1">Active</option>
-              <option value="2">Inactive</option>
-            </Form.Select>
+              aria-label="Filter by status"
+              options={STATUS_FILTER_OPTIONS}
+              value={
+                STATUS_FILTER_OPTIONS.find((o) => o.value === statusFilter) ||
+                STATUS_FILTER_OPTIONS[0]
+              }
+              onChange={(opt) => setStatusFilter(opt ? opt.value : 'all')}
+              isClearable={false}
+              isSearchable={false}
+              styles={{ container: (base) => ({ ...base, width: 160 }) }}
+            />
 
             {/* Search Input */}
             <InputGroup size="sm" style={{ width: '240px' }}>
@@ -1088,7 +1101,7 @@ const BranchManagement = () => {
                           Active
                         </Badge>
                       ) : (
-                        <Badge bg="warning-subtle" text="warning-emphasis" className="border border-warning-subtle">
+                        <Badge bg="danger-subtle" text="danger-emphasis" className="border border-danger-subtle">
                           Inactive
                         </Badge>
                       )}
@@ -1406,17 +1419,23 @@ const BranchManagement = () => {
                   <Form.Label className="small fw-semibold text-dark">
                     Status <span className="text-danger">*</span>
                   </Form.Label>
-                  <Form.Select
-                    size="sm"
+                  <AppSelect
+                    inputId="status"
                     name="status"
-                    value={Number(formData.status)}
-                    onChange={(e) =>
-                      setFormData((p) => ({ ...p, status: Number(e.target.value) }))
+                    size="sm"
+                    options={BRANCH_STATUS_OPTIONS}
+                    value={
+                      BRANCH_STATUS_OPTIONS.find(
+                        (o) => Number(o.value) === Number(formData.status)
+                      ) || BRANCH_STATUS_OPTIONS[0]
                     }
-                  >
-                    <option value={1}>Active</option>
-                    <option value={2}>Inactive</option>
-                  </Form.Select>
+                    onChange={(opt) =>
+                      setFormData((p) => ({ ...p, status: opt ? Number(opt.value) : 1 }))
+                    }
+                    isClearable={false}
+                    isSearchable={false}
+                    isDisabled={submitting}
+                  />
                 </Form.Group>
               </Col>
 
@@ -1479,7 +1498,7 @@ const BranchManagement = () => {
             className="px-3"
             disabled={submitting}
           >
-            {submitting ? 'Saving...' : modalMode === 'add' ? 'Create Campus' : 'Update Campus'}
+            {submitting ? 'Saving...' : modalMode === 'add' ? 'Create' : 'Update'}
           </Button>
         </Modal.Footer>
       </Modal>
@@ -1540,7 +1559,7 @@ const BranchManagement = () => {
             onClick={handleSaveLocation}
             disabled={savingLocation || loadingLocationModal}
           >
-            {savingLocation ? 'Saving...' : 'Save Location'}
+            {savingLocation ? 'Saving...' : 'Update'}
           </Button>
         </Modal.Footer>
       </Modal>

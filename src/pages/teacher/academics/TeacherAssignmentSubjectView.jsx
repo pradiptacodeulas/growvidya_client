@@ -212,7 +212,7 @@ const TeacherAssignmentSubjectView = () => {
                             to={`/teacher/academics/assignments/addForm/${encodeParam(sub.id)}/${encodedClassId}/${encodedSectionId}`}
                             className="btn btn-sm btn-primary flex-fill rounded-pill fw-semibold"
                           >
-                            <i className="ti ti-plus me-1"></i> Add New
+                            <i className="ti ti-plus me-1"></i>Add
                           </Link>
                           <Link
                             to={`/teacher/academics/assignments/viewAssignment/${encodeParam(sub.id)}/${encodedClassId}/${encodedSectionId}`}

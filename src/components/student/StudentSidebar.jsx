@@ -3,6 +3,7 @@ import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { Badge } from 'react-bootstrap';
 import { logoutStudent } from '../../store/slices/studentAuthSlice';
+import { confirmLogout } from '../../utils/confirmModal';
 import logoDark from '../../assets/logo_dark.png';
 import logoSmall from '../../assets/logo-small.png';
 import maleUserDefault from '../../assets/male-user.png';
@@ -48,9 +49,11 @@ const StudentSidebar = ({
     setAcademicOpen((prev) => !prev);
   };
 
-  const handleLogout = (e) => {
+  const handleLogout = async (e) => {
     e.preventDefault();
     if (onCloseMobileMenu) onCloseMobileMenu();
+    const confirmed = await confirmLogout('Student Portal');
+    if (!confirmed) return;
     dispatch(logoutStudent());
     navigate('/studentaccount/studentlogin', { replace: true });
   };

@@ -78,7 +78,7 @@ const BranchDetailsView = () => {
             {overview.isMainBranch && (
               <Badge bg="primary">Main Campus</Badge>
             )}
-            <Badge bg={overview.statusCode === 1 ? 'success' : 'secondary'}>
+            <Badge bg={overview.statusCode === 1 ? 'success' : 'danger'}>
               {overview.status}
             </Badge>
           </div>
@@ -389,7 +389,7 @@ const BranchDetailsView = () => {
                         </td>
                         <td className="text-muted">{t.phone || t.email || 'N/A'}</td>
                         <td>
-                          <Badge bg={t.status === 'Active' ? 'success' : 'secondary'}>
+                          <Badge bg={t.status === 'Active' ? 'success' : 'danger'}>
                             {t.status}
                           </Badge>
                         </td>

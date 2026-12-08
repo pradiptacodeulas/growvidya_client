@@ -19,6 +19,12 @@ import TableActionMenu from '../../../components/common/TableActionMenu';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import AppSelect from '../../../components/common/AppSelect';
 
+const SYLLABUS_STATUS_OPTIONS = [
+  { value: '1', label: 'Pending' },
+  { value: '2', label: 'Progress' },
+  { value: '3', label: 'Complete' },
+];
+
 const formatAcademicYear = (ay) => {
   if (!ay) return '';
   if (ay.start_date && ay.end_date) {
@@ -420,7 +426,7 @@ const SyllabusList = () => {
             to={`${basePath}/academics/syllabus/add`}
             className="btn btn-primary d-flex align-items-center"
           >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Syllabus
+            <i className="ti ti-plus me-1"></i>Add
           </Link>
         </div>
       </div>
@@ -478,16 +484,22 @@ const SyllabusList = () => {
               <Col md={4} sm={6}>
                 <Form.Group controlId="status">
                   <Form.Label className="fw-semibold">Status</Form.Label>
-                  <Form.Select
+                  <AppSelect
+                    id="status"
                     name="status"
-                    value={selectedStatus}
-                    onChange={handleStatusFilterChange}
-                  >
-                    <option value="">All Status</option>
-                    <option value="1">Pending</option>
-                    <option value="2">Progress</option>
-                    <option value="3">Complete</option>
-                  </Form.Select>
+                    options={SYLLABUS_STATUS_OPTIONS}
+                    value={
+                      SYLLABUS_STATUS_OPTIONS.find(
+                        (opt) => String(opt.value) === String(selectedStatus)
+                      ) || null
+                    }
+                    onChange={(opt) =>
+                      handleStatusFilterChange({ target: { value: opt?.value ?? '' } })
+                    }
+                    placeholder="All Status"
+                    isSearchable={false}
+                    isClearable
+                  />
                 </Form.Group>
               </Col>
             </Row>

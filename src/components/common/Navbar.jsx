@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Badge, Button, Col, Dropdown, Row } from 'react-bootstrap';
+import { Button, Col, Dropdown, Row } from 'react-bootstrap';
 import { logoutAdmin } from '../../store/slices/authSlice';
+import { confirmLogout } from '../../utils/confirmModal';
 import { fetchAcademicYearsApi } from '../../api/adminAcademic.api';
 import { fetchNoticesApi } from '../../api/adminAnnouncement.api';
 import { fetchBranchesApi } from '../../api/branch.api';
@@ -89,7 +90,11 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
             (y) => Number(y.is_current) === 1 || String(y.is_current) === '1' || y.isCurrent
           ) || years[0];
         if (activeYear) {
-          setCurrentYearText(activeYear.academic_year || activeYear.name || '');
+          setCurrentYearText(
+            String(activeYear.academic_year || activeYear.name || '')
+              .replace(/\s*\(?current\)?\s*$/i, '')
+              .trim()
+          );
         }
       } catch (err) {
         console.error('Failed to load current academic year for navbar:', err);
@@ -183,8 +188,10 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
       ? 'All Branches'
       : branches.find((b) => String(b.id) === String(activeBranchId))?.branch_name || 'Campus';
 
-  const handleLogout = (e) => {
+  const handleLogout = async (e) => {
     e.preventDefault();
+    const confirmed = await confirmLogout('Admin Portal');
+    if (!confirmed) return;
     dispatch(logoutAdmin());
   };
 
@@ -212,6 +219,14 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
   const adminDisplayName = user?.firstName
     ? `${user.firstName} ${user.lastName || ''}`.trim()
     : 'Admin';
+
+  const showNonSuperAdminCampus =
+    !isExpired && !isSuperAdmin && Boolean(user?.branchName || user?.branch_name);
+  const showSuperAdminBranchSwitcher =
+    !isExpired &&
+    isSuperAdmin &&
+    String(user?.registrationType || user?.registration_type || '').toLowerCase() === 'multiple' &&
+    branches.length > 0;
 
   return (
     <div className="header">
@@ -254,26 +269,26 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
           <div className="d-flex align-items-center gap-1">
             {isPending && (
               <div
-                className="me-1 d-none d-md-flex align-items-center bg-warning-subtle border border-warning rounded px-2 py-1 text-dark fw-semibold small"
+                className="me-2 d-none d-md-flex align-items-center gap-1 bg-warning-subtle border border-warning rounded px-3 py-1 text-dark fw-semibold small"
                 title={
                   subscription?.end_date
                     ? `Valid until ${subscription.end_date} (${daysLeft} days validity once approved)`
                     : 'Plan approval is pending Super Admin review'
                 }
               >
-                <i className="ti ti-clock-hour-4 text-warning-emphasis me-1"></i>
-                <span className="d-none d-sm-inline">
-                  {subscription?.plan_name ? `${subscription.plan_name}: ` : ''}
-                </span>
-                <strong className="text-warning-emphasis me-1">Pending Approval</strong>
-                {daysLeft > 0 && <span className="text-muted me-2">({daysLeft}d)</span>}
+                <i className="ti ti-clock-hour-4 text-warning-emphasis"></i>
+                {subscription?.plan_name && (
+                  <span className="d-none d-sm-inline">{subscription.plan_name}:</span>
+                )}
+                <strong className="text-warning-emphasis">Pending Approval</strong>
+                {daysLeft > 0 && <span className="text-muted">({daysLeft}d)</span>}
                 {isSuperAdmin && (
                   <Button
                     as={Link}
                     to="/admin/subscription"
                     size="sm"
                     variant="outline-warning"
-                    className="text-dark fw-bold py-0 px-2 rounded-pill"
+                    className="text-dark fw-bold py-0 px-2 ms-1 rounded-pill"
                   >
                     View
                   </Button>
@@ -286,22 +301,22 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
                 <Link
                   to="/admin/subscription"
                   onClick={handleNavigateToSubscription}
-                  className="me-1 d-none d-md-flex align-items-center bg-warning-subtle border border-warning rounded px-2 py-1 text-dark fw-semibold small text-decoration-none"
+                  className="me-2 d-none d-md-flex align-items-center gap-1 bg-warning-subtle border border-warning rounded px-3 py-1 text-dark fw-semibold small text-decoration-none"
                 >
-                  <i className="ti ti-bolt text-warning-emphasis me-1"></i>
-                  <span className="d-none d-sm-inline">
-                    {subscription?.plan_name ? `${subscription.plan_name}: ` : ''}
-                  </span>
+                  <i className="ti ti-bolt text-warning-emphasis"></i>
+                  {subscription?.plan_name && (
+                    <span className="d-none d-sm-inline">{subscription.plan_name}:</span>
+                  )}
                   <strong className="text-danger">
                     {daysLeft <= 0 ? 'Expires today' : `${daysLeft} days remaining`}
                   </strong>
                 </Link>
               ) : (
-                <div className="me-1 d-none d-md-flex align-items-center bg-warning-subtle border border-warning rounded px-2 py-1 text-dark fw-semibold small">
-                  <i className="ti ti-bolt text-warning-emphasis me-1"></i>
-                  <span className="d-none d-sm-inline">
-                    {subscription?.plan_name ? `${subscription.plan_name}: ` : ''}
-                  </span>
+                <div className="me-2 d-none d-md-flex align-items-center gap-1 bg-warning-subtle border border-warning rounded px-3 py-1 text-dark fw-semibold small">
+                  <i className="ti ti-bolt text-warning-emphasis"></i>
+                  {subscription?.plan_name && (
+                    <span className="d-none d-sm-inline">{subscription.plan_name}:</span>
+                  )}
                   <strong className="text-danger">
                     {daysLeft <= 0 ? 'Expires today' : `${daysLeft} days remaining`}
                   </strong>
@@ -314,15 +329,17 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
                 role={isSuperAdmin ? 'button' : undefined}
                 tabIndex={isSuperAdmin ? 0 : undefined}
                 style={isSuperAdmin ? { cursor: 'pointer' } : undefined}
-                className="me-1 d-none d-md-flex align-items-center bg-danger-subtle border border-danger rounded px-2 py-1 text-danger fw-semibold small"
+                className="me-2 d-none d-md-flex align-items-center gap-2 bg-danger-subtle border border-danger rounded px-3 py-1 text-danger fw-semibold small"
               >
-                <i className="ti ti-alert-triangle me-1"></i>
-                <span>
-                  {subscription?.plan_name
-                    ? `${subscription.plan_name} Expired`
-                    : isTrial
-                    ? 'Trial Expired'
-                    : 'Subscription Expired'}
+                <span className="d-inline-flex align-items-center gap-1">
+                  <i className="ti ti-alert-triangle"></i>
+                  <span>
+                    {subscription?.plan_name
+                      ? `${subscription.plan_name} Expired`
+                      : isTrial
+                      ? 'Trial Expired'
+                      : 'Subscription Expired'}
+                  </span>
                 </span>
                 {isSuperAdmin && (
                   <Button
@@ -330,7 +347,7 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
                     to="/admin/subscription"
                     size="sm"
                     variant="danger"
-                    className="py-0 px-2 ms-2 rounded-pill"
+                    className="py-0 px-2 rounded-pill"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <i className="ti ti-refresh me-1"></i>Renew Plan
@@ -345,7 +362,7 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
                 role={isSuperAdmin && daysLeft <= 30 ? 'button' : undefined}
                 tabIndex={isSuperAdmin && daysLeft <= 30 ? 0 : undefined}
                 style={isSuperAdmin && daysLeft <= 30 ? { cursor: 'pointer' } : undefined}
-                className={`me-1 d-none d-md-flex align-items-center rounded px-2 py-1 fw-semibold small border ${
+                className={`me-2 d-none d-md-flex align-items-center gap-1 rounded px-3 py-1 fw-semibold small border ${
                   daysLeft <= 15
                     ? 'bg-danger-subtle border-danger text-danger'
                     : daysLeft <= 30
@@ -360,12 +377,16 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
               >
                 <i
                   className={`ti ${
-                    daysLeft <= 30 ? 'ti-clock-hour-4 text-warning' : 'ti-crown text-warning'
-                  } me-1`}
+                    daysLeft <= 15
+                      ? 'ti-clock-hour-4 text-danger'
+                      : daysLeft <= 30
+                      ? 'ti-clock-hour-4 text-warning-emphasis'
+                      : 'ti-crown text-warning'
+                  }`}
                 ></i>
-                <span className="d-none d-sm-inline">
-                  {subscription?.plan_name ? `${subscription.plan_name}: ` : ''}
-                </span>
+                {subscription?.plan_name && (
+                  <span className="d-none d-sm-inline">{subscription.plan_name}:</span>
+                )}
                 <strong
                   className={
                     daysLeft <= 15
@@ -383,7 +404,7 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
                     to="/admin/subscription"
                     size="sm"
                     variant="warning"
-                    className="text-dark fw-bold py-0 px-2 ms-2 rounded-pill"
+                    className="text-dark fw-bold py-0 px-2 ms-1 rounded-pill"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <i className="ti ti-refresh me-1"></i>Renew
@@ -392,95 +413,84 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
               </div>
             )}
 
-            {!isExpired && !isSuperAdmin && (user?.branchName || user?.branch_name) && (
+            {showNonSuperAdminCampus && (
               <div
-                className="me-1 d-none d-sm-flex align-items-center bg-white border rounded px-2 py-1 small"
-                title="Your assigned campus"
+                className="d-none d-sm-flex align-items-center px-2"
+                title={user?.branchName || user?.branch_name || 'My Campus'}
               >
-                <i className="ti ti-building-community text-primary me-1"></i>
-                <span className="text-muted me-1">Campus:</span>
-                <strong className="text-primary text-truncate" style={{ maxWidth: '160px' }}>
+                <strong className="text-dark text-truncate branch-switcher-label">
                   {user?.branchName || user?.branch_name || 'My Campus'}
                 </strong>
               </div>
             )}
 
-            {!isExpired &&
-              isSuperAdmin &&
-              String(user?.registrationType || user?.registration_type || '').toLowerCase() ===
-                'multiple' &&
-              branches.length > 0 && (
-                <Dropdown align="end" className="me-1">
-                  <Dropdown.Toggle
-                    size="sm"
-                    variant="outline-secondary"
-                    className="d-flex align-items-center gap-1 bg-white text-dark"
-                    title="Switch Branch / Campus"
-                  >
-                    <i className="ti ti-building-community text-primary"></i>
-                    <span className="d-none d-lg-inline text-muted">Branch:</span>
-                    <strong className="text-primary text-truncate" style={{ maxWidth: '140px' }}>
-                      {activeBranchName}
-                    </strong>
-                  </Dropdown.Toggle>
-                  <Dropdown.Menu className="shadow-sm" style={{ minWidth: '220px' }}>
+            {showSuperAdminBranchSwitcher && (
+              <Dropdown align="end">
+                <Dropdown.Toggle
+                  size="sm"
+                  variant="link"
+                  className="branch-switcher-toggle d-flex align-items-center gap-1 border-0 text-dark text-decoration-none shadow-none px-2 py-1"
+                  title={activeBranchName}
+                >
+                  <strong className="text-dark text-truncate branch-switcher-label">
+                    {activeBranchName}
+                  </strong>
+                </Dropdown.Toggle>
+                <Dropdown.Menu className="branch-dropdown-menu border-0 shadow-sm py-1">
+                  <div className="branch-dropdown-list">
                     <Dropdown.Item
                       active={!activeBranchId || activeBranchId === 'all'}
                       onClick={() => handleSelectBranch(null)}
-                      className="d-flex align-items-center justify-content-between small"
+                      className="branch-dropdown-item d-flex align-items-center gap-2 py-2 px-3"
                     >
-                      <span className="d-flex align-items-center gap-2">
-                        <i className="ti ti-world"></i>
-                        <span>All Branches</span>
-                      </span>
-                      {(!activeBranchId || activeBranchId === 'all') && (
-                        <i className="ti ti-check"></i>
-                      )}
+                      <i className="ti ti-world text-muted flex-shrink-0"></i>
+                      <span>All Branches</span>
                     </Dropdown.Item>
-                    <Dropdown.Divider />
-                    {branches.map((b) => (
-                      <Dropdown.Item
-                        key={b.id}
-                        active={String(activeBranchId) === String(b.id)}
-                        onClick={() => handleSelectBranch(b.id)}
-                        className="d-flex align-items-center justify-content-between small"
-                      >
-                        <span
-                          className="d-flex align-items-center gap-2 text-truncate"
-                          style={{ maxWidth: '170px' }}
+                    {branches.map((b) => {
+                      const isSelected = String(activeBranchId) === String(b.id);
+                      return (
+                        <Dropdown.Item
+                          key={b.id}
+                          active={isSelected}
+                          onClick={() => handleSelectBranch(b.id)}
+                          className="branch-dropdown-item d-flex align-items-center gap-2 py-2 px-3"
                         >
-                          <i className="ti ti-map-pin flex-shrink-0"></i>
-                          <span className="text-truncate">{b.branch_name}</span>
-                          {b.is_main_branch === 1 && (
-                            <Badge bg="light" text="primary" className="border">
-                              Main
-                            </Badge>
-                          )}
-                        </span>
-                        {String(activeBranchId) === String(b.id) && (
-                          <i className="ti ti-check flex-shrink-0"></i>
-                        )}
-                      </Dropdown.Item>
-                    ))}
-                    <Dropdown.Divider />
-                    <Dropdown.Item
-                      as={Link}
-                      to="/admin/settings/branches"
-                      className="text-primary d-flex align-items-center gap-2 small"
-                    >
-                      <i className="ti ti-settings"></i>
-                      <span>Manage Campuses</span>
-                    </Dropdown.Item>
-                  </Dropdown.Menu>
-                </Dropdown>
-              )}
+                          <i className="ti ti-map-pin text-muted flex-shrink-0"></i>
+                          <span>
+                            {b.branch_name}
+                            {b.is_main_branch === 1 ? ' (Main)' : ''}
+                          </span>
+                        </Dropdown.Item>
+                      );
+                    })}
+                  </div>
+                  <Dropdown.Divider className="my-1" />
+                  <Dropdown.Item
+                    as={Link}
+                    to="/admin/settings/branches"
+                    className="d-flex align-items-center gap-2 py-2 px-3 text-dark"
+                  >
+                    <i className="ti ti-settings text-muted"></i>
+                    <span>Manage Campuses</span>
+                  </Dropdown.Item>
+                </Dropdown.Menu>
+              </Dropdown>
+            )}
+
+            {(showNonSuperAdminCampus || showSuperAdminBranchSwitcher) && currentYearText && (
+              <span
+                className="vr d-none d-sm-inline-block mx-1 text-secondary opacity-25 align-self-center"
+                style={{ height: '18px' }}
+                aria-hidden="true"
+              />
+            )}
 
             {!isExpired && currentYearText && (
-              <div className="me-1 d-none d-sm-flex align-items-center bg-white border rounded px-2 py-1 small">
-                <i className="ti ti-calendar-due me-1 text-primary"></i>
-                <span>
-                  Academic Year: <strong className="text-primary">{currentYearText}</strong>
-                </span>
+              <div
+                className="me-2 d-none d-sm-flex align-items-center text-dark fw-medium px-1"
+                style={{ fontSize: '0.9rem' }}
+              >
+                <span>Academic Year: {currentYearText}</span>
               </div>
             )}
 
@@ -573,10 +583,9 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
 
             <Dropdown align="end" className="ms-1">
               <Dropdown.Toggle
-                as="a"
-                href="#profile-menu"
-                onClick={(e) => e.preventDefault()}
-                className="no-caret d-flex align-items-center text-decoration-none"
+                variant="link"
+                aria-label="Open profile menu"
+                className="no-caret p-0 border-0 bg-transparent shadow-none d-flex align-items-center text-decoration-none"
               >
                 <Avatar
                   src={user?.picture || user?.profile_image || user?.avatar}

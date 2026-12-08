@@ -16,7 +16,7 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import LibrarySelect from '../../../components/library/LibrarySelect';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   MEMBER_TYPE_OPTIONS,
   MEMBERSHIP_STATUS_OPTIONS,
@@ -341,11 +341,11 @@ const PolicyDetails = () => {
   );
 
   const selectedClassOption = useMemo(() => {
-    if (!editForm.class_id) return [];
+    if (!editForm.class_id) return null;
     const idStr = String(editForm.class_id);
     const found = classOptions.find((o) => o.id === idStr);
-    if (found) return [found];
-    return [{ id: idStr, label: editForm.class_name || `Class #${idStr}` }];
+    if (found) return found;
+    return { id: idStr, label: editForm.class_name || `Class #${idStr}` };
   }, [editForm.class_id, editForm.class_name, classOptions]);
 
   const handleBack = () => {
@@ -543,7 +543,7 @@ const PolicyDetails = () => {
                 <Badge bg={getMemberRoleBadgeVariant(policy.member_type)}>
                   {formatStatusLabel(policy.member_type)}
                 </Badge>
-                <Badge bg={isActive ? 'success' : 'secondary'}>
+                <Badge bg={isActive ? 'success' : 'danger'}>
                   {isActive ? 'Active' : 'Inactive'}
                 </Badge>
               </h3>
@@ -647,15 +647,15 @@ const PolicyDetails = () => {
                     <Form.Label className="fw-semibold">
                       Member Type <span className="text-danger">*</span>
                     </Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="details-policy-member-type"
-                      clearButton={false}
-                      disabled={saving}
+                      isClearable={false}
+                      isDisabled={saving}
                       options={MEMBER_TYPE_OPTIONS}
-                      selected={selectedMemberType}
+                      value={selectedMemberType}
                       placeholder="Select member type..."
-                      onChange={(sel) => {
-                        const nextType = sel[0]?.id || '';
+                      onChange={(opt) => {
+                        const nextType = opt?.id || '';
                         setEditForm((prev) => ({
                           ...prev,
                           member_type: nextType,
@@ -670,21 +670,21 @@ const PolicyDetails = () => {
                 <Col md={3}>
                   <Form.Group controlId="editPolicyClass">
                     <Form.Label className="fw-semibold">Target Class (Students)</Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="details-policy-class"
-                      disabled={saving || editForm.member_type !== 'STUDENT'}
+                      isDisabled={saving || editForm.member_type !== 'STUDENT'}
                       options={classOptions}
-                      selected={editForm.member_type === 'STUDENT' ? selectedClassOption : []}
+                      value={editForm.member_type === 'STUDENT' ? selectedClassOption : null}
                       placeholder={
                         editForm.member_type === 'STUDENT'
                           ? 'All Classes (Optional)'
                           : 'Students only'
                       }
-                      onChange={(sel) =>
+                      onChange={(opt) =>
                         setEditForm((prev) => ({
                           ...prev,
-                          class_id: sel[0]?.id || '',
-                          class_name: sel[0]?.label || '',
+                          class_id: opt?.id || '',
+                          class_name: opt?.label || '',
                         }))
                       }
                     />
@@ -694,15 +694,15 @@ const PolicyDetails = () => {
                 <Col md={2}>
                   <Form.Group controlId="editPolicyStatus">
                     <Form.Label className="fw-semibold">Status</Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="details-policy-status"
-                      clearButton={false}
-                      disabled={saving}
+                      isClearable={false}
+                      isDisabled={saving}
                       options={RECORD_STATUS_OPTIONS}
-                      selected={findOptionById(RECORD_STATUS_OPTIONS, editForm.status)}
+                      value={findOptionById(RECORD_STATUS_OPTIONS, editForm.status)}
                       placeholder="Select status..."
-                      onChange={(sel) =>
-                        setEditForm((prev) => ({ ...prev, status: sel[0]?.id || '1' }))
+                      onChange={(opt) =>
+                        setEditForm((prev) => ({ ...prev, status: opt?.id || '1' }))
                       }
                     />
                   </Form.Group>
@@ -1010,13 +1010,13 @@ const PolicyDetails = () => {
               <Col md={7} lg={6}>
                 <Row className="g-2 justify-content-end">
                   <Col sm={5}>
-                    <LibrarySelect
+                    <AppSelect
                       id="policy-details-member-status"
                       options={MEMBERSHIP_STATUS_OPTIONS}
-                      selected={memberStatusFilter ? [memberStatusFilter] : []}
+                      value={memberStatusFilter || null}
                       placeholder="Filter by status..."
-                      onChange={(sel) => {
-                        setMemberStatusFilter(sel[0] || null);
+                      onChange={(opt) => {
+                        setMemberStatusFilter(opt || null);
                         setMemberPage(1);
                       }}
                     />

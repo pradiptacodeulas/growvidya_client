@@ -988,7 +988,7 @@ const TeacherDashboard = () => {
                 fill
                 className="mb-3"
               >
-                <Tab eventKey="events" title={`Events (${events.length})`}>
+                <Tab eventKey="events" title="Events">
                   <div style={{ maxHeight: '560px', overflowY: 'auto' }}>
                     {events.length === 0 ? (
                       <NoData
@@ -1026,7 +1026,7 @@ const TeacherDashboard = () => {
                   </div>
                 </Tab>
 
-                <Tab eventKey="notices" title={`Notices (${notices.length})`}>
+                <Tab eventKey="notices" title="Notices">
                   <div style={{ maxHeight: '560px', overflowY: 'auto' }}>
                     {notices.length === 0 ? (
                       <NoData
@@ -1066,7 +1066,7 @@ const TeacherDashboard = () => {
                   </div>
                 </Tab>
 
-                <Tab eventKey="holidays" title={`Holidays (${holidays.length})`}>
+                <Tab eventKey="holidays" title="Holidays">
                   <div style={{ maxHeight: '560px', overflowY: 'auto' }}>
                     {holidays.length === 0 ? (
                       <NoData

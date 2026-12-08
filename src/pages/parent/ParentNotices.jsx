@@ -316,7 +316,7 @@ const ParentNotices = () => {
         <Modal.Footer className="bg-light">
           <Button
             type="button"
-            variant="secondary"
+            variant="outline-secondary"
             size="sm"
             className="px-4"
             onClick={() => setSelectedNotice(null)}

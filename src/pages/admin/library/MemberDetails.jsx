@@ -15,7 +15,7 @@ import {
   Stack,
 } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import LibrarySelect from '../../../components/library/LibrarySelect';
+import AppSelect from '../../../components/common/AppSelect';
 import {
   MEMBERSHIP_STATUS_OPTIONS,
   LOAN_STATUS_OPTIONS,
@@ -668,15 +668,15 @@ const MemberDetails = () => {
                     <Form.Label className="fw-semibold">
                       Borrowing Policy <span className="text-danger">*</span>
                     </Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="details-member-policy"
-                      disabled={saving}
+                      isDisabled={saving}
                       isLoading={policyLoading}
                       options={policyOptions}
-                      selected={editForm.selected_policy ? [editForm.selected_policy] : []}
+                      value={editForm.selected_policy || null}
                       placeholder="Select borrowing policy..."
-                      onChange={(sel) =>
-                        setEditForm((prev) => ({ ...prev, selected_policy: sel[0] || null }))
+                      onChange={(opt) =>
+                        setEditForm((prev) => ({ ...prev, selected_policy: opt || null }))
                       }
                     />
                   </Form.Group>
@@ -685,17 +685,17 @@ const MemberDetails = () => {
                 <Col md={3}>
                   <Form.Group controlId="editMemberStatus">
                     <Form.Label className="fw-semibold">Membership Status</Form.Label>
-                    <LibrarySelect
+                    <AppSelect
                       id="details-member-status"
-                      clearButton={false}
-                      disabled={saving}
+                      isClearable={false}
+                      isDisabled={saving}
                       options={MEMBERSHIP_STATUS_OPTIONS}
-                      selected={selectedMembershipStatus}
+                      value={selectedMembershipStatus}
                       placeholder="Select status..."
-                      onChange={(sel) =>
+                      onChange={(opt) =>
                         setEditForm((prev) => ({
                           ...prev,
-                          membership_status: sel[0]?.id || prev.membership_status,
+                          membership_status: opt?.id || prev.membership_status,
                         }))
                       }
                     />
@@ -855,13 +855,13 @@ const MemberDetails = () => {
               <Col md={7} lg={6}>
                 <Row className="g-2 justify-content-end">
                   <Col sm={5}>
-                    <LibrarySelect
+                    <AppSelect
                       id="member-details-loan-status"
                       options={LOAN_STATUS_OPTIONS}
-                      selected={loanStatusFilter ? [loanStatusFilter] : []}
+                      value={loanStatusFilter || null}
                       placeholder="Filter by loan status..."
-                      onChange={(sel) => {
-                        setLoanStatusFilter(sel[0] || null);
+                      onChange={(opt) => {
+                        setLoanStatusFilter(opt || null);
                         setLoanPage(1);
                       }}
                     />

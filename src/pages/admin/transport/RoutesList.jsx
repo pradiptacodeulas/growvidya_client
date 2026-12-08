@@ -194,7 +194,7 @@ const RoutesList = () => {
             Refresh
           </Button>
           <Button as={Link} to="/admin/transport/routes/add" variant="primary">
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Route
+            <i className="ti ti-plus me-1"></i>Add
           </Button>
         </Col>
       </Row>

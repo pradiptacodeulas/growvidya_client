@@ -515,7 +515,7 @@ const StudentProfile = () => {
               Cancel
             </Button>
             <Button type="submit" variant="primary" size="sm" disabled={saving}>
-              {saving ? 'Saving...' : 'Save Changes'}
+              {saving ? 'Saving...' : 'Update'}
             </Button>
           </Modal.Footer>
         </Form>

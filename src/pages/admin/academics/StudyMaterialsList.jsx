@@ -53,6 +53,16 @@ import TableActionMenu from '../../../components/common/TableActionMenu';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import AppSelect from '../../../components/common/AppSelect';
 
+const FILTER_STATUS_OPTIONS = [
+  { value: '1', label: 'Active' },
+  { value: '2', label: 'Inactive' },
+];
+
+const MODAL_STATUS_OPTIONS = [
+  { value: 1, label: 'Active' },
+  { value: 2, label: 'Inactive' },
+];
+
 const formatFileSize = (bytes) => {
   const sz = Number(bytes) || 0;
   if (sz >= 1048576) {
@@ -942,7 +952,7 @@ const StudyMaterialsList = () => {
             to={`${basePath}/academics/study-materials/add`}
             className="btn btn-primary d-flex align-items-center"
           >
-            <i className="ti ti-square-rounded-plus me-2"></i>Add Study Material
+            <i className="ti ti-plus me-1"></i>Add
           </Link>
         </div>
       </div>
@@ -1093,15 +1103,24 @@ const StudyMaterialsList = () => {
                 <Col md={3}>
                   <Form.Group controlId="filter_status">
                     <Form.Label className="fw-semibold">Status</Form.Label>
-                    <Form.Select
+                    <AppSelect
+                      id="filter_status"
                       name="status"
-                      value={filters.status}
-                      onChange={handleFilterChange}
-                    >
-                      <option value="">All Status</option>
-                      <option value="1">Active</option>
-                      <option value="2">Inactive</option>
-                    </Form.Select>
+                      options={FILTER_STATUS_OPTIONS}
+                      value={
+                        FILTER_STATUS_OPTIONS.find(
+                          (opt) => String(opt.value) === String(filters.status)
+                        ) || null
+                      }
+                      onChange={(opt) =>
+                        handleFilterChange({
+                          target: { name: 'status', value: opt ? opt.value : '' },
+                        })
+                      }
+                      placeholder="All Status"
+                      isSearchable={false}
+                      isClearable
+                    />
                   </Form.Group>
                 </Col>
 
@@ -1804,13 +1823,25 @@ const StudyMaterialsList = () => {
               <Col md={4}>
                 <Form.Group controlId="modal_status">
                   <Form.Label className="fw-semibold">Status</Form.Label>
-                  <Form.Select
-                    value={formData.status}
-                    onChange={(e) => setFormData({ ...formData, status: Number(e.target.value) })}
-                  >
-                    <option value={1}>Active</option>
-                    <option value={2}>Inactive</option>
-                  </Form.Select>
+                  <AppSelect
+                    id="modal_status"
+                    name="status"
+                    options={MODAL_STATUS_OPTIONS}
+                    value={
+                      MODAL_STATUS_OPTIONS.find(
+                        (opt) => opt.value === Number(formData.status)
+                      ) || MODAL_STATUS_OPTIONS[0]
+                    }
+                    onChange={(opt) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        status: opt ? Number(opt.value) : 1,
+                      }))
+                    }
+                    isSearchable={false}
+                    isClearable={false}
+                    isDisabled={submitting}
+                  />
                 </Form.Group>
               </Col>
             </Row>
@@ -1827,7 +1858,7 @@ const StudyMaterialsList = () => {
             </Button>
             <Button type="submit" variant="primary" size="sm" disabled={submitting}>
               {submitting && <Spinner animation="border" size="sm" className="me-1" />}
-              {submitting ? 'Saving...' : editingMaterial ? 'Save Changes' : 'Create Material'}
+              {submitting ? 'Saving...' : editingMaterial ? 'Update' : 'Create'}
             </Button>
           </Modal.Footer>
         </Form>
@@ -1893,7 +1924,7 @@ const StudyMaterialsList = () => {
                   </Button>
                 )}
                 <Button type="submit" variant="primary" size="sm">
-                  {editingTypeId ? 'Update Type' : 'Add Type'}
+                  {editingTypeId ? 'Update' : 'Create'}
                 </Button>
               </Col>
             </Row>
