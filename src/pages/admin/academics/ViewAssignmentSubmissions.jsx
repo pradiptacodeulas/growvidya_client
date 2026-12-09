@@ -382,7 +382,6 @@ const ViewAssignmentSubmissions = () => {
             </InputGroup.Text>
             <Form.Control
               type="search"
-              size="sm"
               placeholder="Search student name, roll, adm no..."
               value={search}
               onChange={(e) => {

@@ -4171,7 +4171,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                               </ButtonGroup>
                             </Col>
                             <Col sm={5}>
-                              <InputGroup size="sm">
+                              <InputGroup>
                                 <InputGroup.Text>
                                   <i className="ti ti-search"></i>
                                 </InputGroup.Text>

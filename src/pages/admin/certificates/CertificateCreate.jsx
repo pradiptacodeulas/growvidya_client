@@ -1064,7 +1064,7 @@ const CertificateCreate = () => {
               </Card.Title>
             </Col>
             <Col sm={5} md={4}>
-              <InputGroup size="sm">
+              <InputGroup>
                 <InputGroup.Text>
                   <i className="ti ti-search"></i>
                 </InputGroup.Text>

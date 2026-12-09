@@ -173,12 +173,11 @@ const TeacherInventory = () => {
             <Card.Body>
               <Form onSubmit={handleSubmitRequisition}>
                 <Form.Group className="mb-3" controlId="reqTargetStore">
-                  <Form.Label className="small fw-semibold">
+                  <Form.Label className="fw-semibold">
                     Target Store <span className="text-danger">*</span>
                   </Form.Label>
                   <AppSelect
                     id="reqTargetStore"
-                    size="sm"
                     options={storeOptions}
                     value={selectedStoreOption}
                     onChange={(opt) =>
@@ -195,10 +194,9 @@ const TeacherInventory = () => {
                 <Row className="g-2 mb-3">
                   <Col xs={6}>
                     <Form.Group controlId="reqPriority">
-                      <Form.Label className="small fw-semibold">Priority</Form.Label>
+                      <Form.Label className="fw-semibold">Priority</Form.Label>
                       <AppSelect
                         id="reqPriority"
-                        size="sm"
                         options={priorityOptions}
                         value={selectedPriorityOption}
                         onChange={(opt) =>
@@ -215,10 +213,9 @@ const TeacherInventory = () => {
                   </Col>
                   <Col xs={6}>
                     <Form.Group controlId="reqRequiredBy">
-                      <Form.Label className="small fw-semibold">Required By</Form.Label>
+                      <Form.Label className="fw-semibold">Required By</Form.Label>
                       <Form.Control
                         type="date"
-                        size="sm"
                         value={reqForm.required_by_date}
                         onChange={(e) =>
                           setReqForm({ ...reqForm, required_by_date: e.target.value })
@@ -253,7 +250,6 @@ const TeacherInventory = () => {
                         <Col xs={8}>
                           <AppSelect
                             id={`req-item-${idx}`}
-                            size="sm"
                             options={itemOptions}
                             value={selectedItemOpt}
                             onChange={(opt) => {
@@ -272,7 +268,6 @@ const TeacherInventory = () => {
                           <Form.Control
                             type="number"
                             min="1"
-                            size="sm"
                             value={row.requested_qty}
                             onChange={(e) => {
                               const next = [...reqForm.items];
@@ -290,7 +285,7 @@ const TeacherInventory = () => {
                   })}
                 </div>
 
-                <Button type="submit" variant="primary" size="sm" className="w-100 mt-1">
+                <Button type="submit" variant="primary" className="w-100 mt-1">
                   Submit Requisition
                 </Button>
               </Form>

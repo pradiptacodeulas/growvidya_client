@@ -380,12 +380,11 @@ const ClassReport = () => {
               {/* Academic Year */}
               <Col xs={12} sm={6} md={4} lg={3}>
                 <Form.Group controlId="academic_year">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     Academic Year <span className="text-danger">*</span>
                   </Form.Label>
                   <AppSelect
                     inputId="academic_year"
-                    size="sm"
                     options={academicYearOptions}
                     value={selectedAcademicYearOption}
                     onChange={(opt) =>
@@ -405,12 +404,11 @@ const ClassReport = () => {
               {/* Shift */}
               <Col xs={12} sm={6} md={4} lg={2}>
                 <Form.Group controlId="shift">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     Shift <span className="text-danger">*</span>
                   </Form.Label>
                   <AppSelect
                     inputId="shift"
-                    size="sm"
                     options={shiftOptions}
                     value={selectedShiftOption}
                     onChange={(opt) => handleShiftChange(opt ? opt.value : '')}
@@ -425,12 +423,11 @@ const ClassReport = () => {
               {/* Class */}
               <Col xs={12} sm={6} md={4} lg={3}>
                 <Form.Group controlId="class">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     Class <span className="text-danger">*</span>
                   </Form.Label>
                   <AppSelect
                     inputId="class"
-                    size="sm"
                     options={classOptions}
                     value={selectedClassOption}
                     onChange={(opt) => handleClassChange(opt ? opt.value : '')}
@@ -445,12 +442,11 @@ const ClassReport = () => {
               {/* Section */}
               <Col xs={12} sm={6} md={4} lg={2}>
                 <Form.Group controlId="section">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     Section <span className="text-danger">*</span>
                   </Form.Label>
                   <AppSelect
                     inputId="section"
-                    size="sm"
                     options={sectionOptions}
                     value={selectedSectionOption}
                     onChange={(opt) =>
@@ -471,7 +467,6 @@ const ClassReport = () => {
               <Col xs={12} sm={6} md={4} lg={2}>
                 <Button
                   variant="primary"
-                  size="sm"
                   type="submit"
                   className="w-100"
                   disabled={loading}
@@ -614,7 +609,7 @@ const ClassReport = () => {
                         </Card.Title>
                       </Col>
                       <Col xs={12} sm={6} md={4} lg={3}>
-                        <InputGroup size="sm">
+                        <InputGroup>
                           <InputGroup.Text className="bg-white">
                             <i className="ti ti-search text-muted"></i>
                           </InputGroup.Text>

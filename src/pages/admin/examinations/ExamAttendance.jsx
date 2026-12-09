@@ -484,10 +484,9 @@ const ExamAttendance = () => {
             <Row className="g-3 align-items-end">
               <Col xs={12} sm={6} md={3}>
                 <Form.Group controlId="examAttendanceYearFilter">
-                  <Form.Label className="fw-semibold small mb-1">Academic Year</Form.Label>
+                  <Form.Label className="fw-semibold mb-1">Academic Year</Form.Label>
                   <AppSelect
                     id="exam-attendance-year"
-                    size="sm"
                     isClearable
                     isLoading={initialLoading}
                     options={academicYearOptions}
@@ -503,12 +502,11 @@ const ExamAttendance = () => {
 
               <Col xs={12} sm={6} md={3}>
                 <Form.Group controlId="examAttendanceExamFilter">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     Exam <span className="text-danger">*</span>
                   </Form.Label>
                   <AppSelect
                     id="exam-attendance-exam"
-                    size="sm"
                     isClearable
                     isLoading={initialLoading}
                     options={filteredExamOptions}
@@ -543,12 +541,11 @@ const ExamAttendance = () => {
 
               <Col xs={12} sm={6} md={2}>
                 <Form.Group controlId="examAttendanceClassFilter">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     Class <span className="text-danger">*</span>
                   </Form.Label>
                   <AppSelect
                     id="exam-attendance-class"
-                    size="sm"
                     isClearable
                     isLoading={initialLoading}
                     options={classOptions}
@@ -563,10 +560,9 @@ const ExamAttendance = () => {
 
               <Col xs={12} sm={6} md={2}>
                 <Form.Group controlId="examAttendanceSectionFilter">
-                  <Form.Label className="fw-semibold small mb-1">Section</Form.Label>
+                  <Form.Label className="fw-semibold mb-1">Section</Form.Label>
                   <AppSelect
                     id="exam-attendance-section"
-                    size="sm"
                     isClearable
                     isDisabled={!selectedClass}
                     isLoading={sectionsLoading}
@@ -584,7 +580,6 @@ const ExamAttendance = () => {
               <Col xs={12} sm={12} md={2}>
                 <Button
                   variant="outline-primary"
-                  size="sm"
                   type="submit"
                   className="w-100"
                   disabled={loading}
@@ -620,7 +615,7 @@ const ExamAttendance = () => {
             </Col>
 
             <Col xs={12} md="auto" className="ms-md-auto">
-              <InputGroup size="sm" style={{ minWidth: '220px', maxWidth: '300px' }}>
+              <InputGroup style={{ minWidth: '220px', maxWidth: '300px' }}>
                 <InputGroup.Text>
                   <i className="ti ti-search"></i>
                 </InputGroup.Text>

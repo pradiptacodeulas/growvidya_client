@@ -1298,7 +1298,6 @@ const AddExamResult = () => {
                                 type={isFieldReadOnly && (isAttendanceUnmarked || (isStudentAbsent && isTheoryType)) ? 'text' : 'number'}
                                 min="0"
                                 max={maxAllowed ?? undefined}
-                                size="sm"
                                 className={`text-center ${
                                   isFieldReadOnly ? 'bg-light text-muted fw-semibold' : ''
                                 }`}

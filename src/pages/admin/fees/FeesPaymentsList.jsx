@@ -519,10 +519,9 @@ const FeesPaymentsList = () => {
           <Row className="g-3 align-items-end">
             <Col md={3}>
               <Form.Group controlId="filter_payment_method">
-                <Form.Label className="fw-semibold small mb-1">Payment Method</Form.Label>
+                <Form.Label className="fw-semibold mb-1">Payment Method</Form.Label>
                 <AppSelect
                   id="filter_payment_method"
-                  size="sm"
                   options={paymentMethodOptions}
                   value={
                     paymentMethodOptions.find((o) => String(o.value) === String(selectedMethod)) ||
@@ -536,10 +535,9 @@ const FeesPaymentsList = () => {
             </Col>
             <Col md={3}>
               <Form.Group controlId="filter_verification_status">
-                <Form.Label className="fw-semibold small mb-1">Verification Status</Form.Label>
+                <Form.Label className="fw-semibold mb-1">Verification Status</Form.Label>
                 <AppSelect
                   id="filter_verification_status"
-                  size="sm"
                   options={VERIFICATION_STATUS_OPTIONS}
                   value={
                     VERIFICATION_STATUS_OPTIONS.find(

@@ -382,7 +382,7 @@ const MiscManagement = () => {
                 Religion
               </Card.Title>
               <div className="d-flex align-items-center gap-2 flex-wrap">
-                <InputGroup size="sm" style={{ width: '180px' }}>
+                <InputGroup style={{ width: '200px' }}>
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>
@@ -399,7 +399,6 @@ const MiscManagement = () => {
                 <Button
                   type="button"
                   variant="primary"
-                  size="sm"
                   className="d-inline-flex align-items-center"
                   onClick={handleOpenAddReligion}
                 >
@@ -497,7 +496,7 @@ const MiscManagement = () => {
                 Mother Tongue
               </Card.Title>
               <div className="d-flex align-items-center gap-2 flex-wrap">
-                <InputGroup size="sm" style={{ width: '180px' }}>
+                <InputGroup style={{ width: '200px' }}>
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>
@@ -514,7 +513,6 @@ const MiscManagement = () => {
                 <Button
                   type="button"
                   variant="primary"
-                  size="sm"
                   className="d-inline-flex align-items-center"
                   onClick={handleOpenAddTongue}
                 >
@@ -614,7 +612,7 @@ const MiscManagement = () => {
               <Card.Title as="h5" className="mb-0 fw-bold">
                 Gender
               </Card.Title>
-              <InputGroup size="sm" style={{ width: '180px' }}>
+              <InputGroup style={{ width: '200px' }}>
                 <InputGroup.Text>
                   <i className="ti ti-search"></i>
                 </InputGroup.Text>
@@ -687,7 +685,7 @@ const MiscManagement = () => {
                 Category
               </Card.Title>
               <div className="d-flex align-items-center gap-2 flex-wrap">
-                <InputGroup size="sm" style={{ width: '180px' }}>
+                <InputGroup style={{ width: '200px' }}>
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>
@@ -704,7 +702,6 @@ const MiscManagement = () => {
                 <Button
                   type="button"
                   variant="primary"
-                  size="sm"
                   className="d-inline-flex align-items-center"
                   onClick={handleOpenAddCategory}
                 >

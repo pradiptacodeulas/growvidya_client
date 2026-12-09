@@ -365,7 +365,6 @@ const SupportTicketDetails = () => {
                       <Form.Control
                         ref={fileInputRef}
                         type="file"
-                        size="sm"
                         style={{ maxWidth: '280px' }}
                         accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.txt,.csv,.xls,.xlsx"
                         onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}

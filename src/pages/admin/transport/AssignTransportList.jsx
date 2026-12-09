@@ -396,12 +396,11 @@ const AssignTransportList = () => {
         <Card.Body>
           <Row className="g-3 align-items-end">
             <Col md={3}>
-              <Form.Label htmlFor="filter-route" className="small fw-semibold mb-1">
+              <Form.Label htmlFor="filter-route" className="fw-semibold mb-1">
                 Filter by Route
               </Form.Label>
               <AppSelect
                 id="filter-route"
-                size="sm"
                 options={routeFilterOptions}
                 value={routeFilterOptions.find((o) => String(o.value) === String(filterRoute)) || null}
                 onChange={(opt) => setFilterRoute(opt ? opt.value : '')}
@@ -410,12 +409,11 @@ const AssignTransportList = () => {
               />
             </Col>
             <Col md={3}>
-              <Form.Label htmlFor="filter-class" className="small fw-semibold mb-1">
+              <Form.Label htmlFor="filter-class" className="fw-semibold mb-1">
                 Filter by Class
               </Form.Label>
               <AppSelect
                 id="filter-class"
-                size="sm"
                 options={classFilterOptions}
                 value={classFilterOptions.find((o) => String(o.value) === String(filterClass)) || null}
                 onChange={(opt) => setFilterClass(opt ? opt.value : '')}
@@ -427,7 +425,6 @@ const AssignTransportList = () => {
               <Button
                 type="button"
                 variant="outline-secondary"
-                size="sm"
                 onClick={() => {
                   setFilterRoute('');
                   setFilterClass('');

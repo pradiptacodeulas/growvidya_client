@@ -979,7 +979,7 @@ const SubscriptionConfigurePublic = () => {
                                       type="number"
                                       min={minQty}
                                       step={minQty}
-                                      className="form-control form-control-sm text-center fw-bold"
+                                      className="form-control text-center fw-bold"
                                       style={{ width: '96px' }}
                                       value={qty}
                                       onChange={(e) =>
@@ -1224,7 +1224,7 @@ const SubscriptionConfigurePublic = () => {
                     {(subtotal > 0 || paidSubtotal > 0) && (
                       <div className="border-top pt-3 mt-3">
                         {!appliedCoupon ? (
-                          <form onSubmit={handleApplyCoupon} className="input-group input-group-sm">
+                          <form onSubmit={handleApplyCoupon} className="input-group">
                             <input
                               type="text"
                               className="form-control text-uppercase"

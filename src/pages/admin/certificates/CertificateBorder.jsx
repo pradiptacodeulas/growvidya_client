@@ -465,7 +465,6 @@ const CertificateBorder = () => {
               <Stack direction="horizontal" gap={2} className="flex-wrap">
                 {/* Status Filter */}
                 <AppSelect
-                  size="sm"
                   aria-label="Filter by status"
                   options={STATUS_FILTER_OPTIONS}
                   value={
@@ -481,7 +480,7 @@ const CertificateBorder = () => {
                   styles={{ container: (base) => ({ ...base, minWidth: 145 }) }}
                 />
 
-                <InputGroup size="sm" style={{ minWidth: '210px', width: 'auto' }}>
+                <InputGroup style={{ minWidth: '210px', width: 'auto' }}>
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>

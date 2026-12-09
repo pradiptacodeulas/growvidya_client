@@ -160,7 +160,6 @@ const StudentAssignments = () => {
           <Row className="g-2 align-items-center justify-content-end">
             <Col sm={6} md={4}>
               <Form.Control
-                size="sm"
                 type="search"
                 placeholder="Search assignments or subjects..."
                 value={searchInput}

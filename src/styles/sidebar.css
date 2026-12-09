@@ -16,6 +16,11 @@ body,
   padding: 0;
   width: 100%;
   min-height: 100vh;
+}
+
+/* Keep overflow-x: clip on #root only (not html/body) so Bootstrap modal
+   body scroll-lock propagates to the viewport without squeezing the page. */
+#root {
   overflow-x: clip;
 }
 
@@ -178,13 +183,12 @@ h6, .h6 { font-size: 0.9rem; }
     top: 0;
     right: 0;
     left: 252px;
-    width: calc(100% - 252px);
+    width: auto;
     height: 56px;
     background: var(--bs-body-bg, #ffffff);
     border-bottom: 1px solid var(--bs-border-color, #dee2e6);
     z-index: 1020;
-    transition: left 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-      width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: left 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   .header .mobile_btn {
@@ -248,7 +252,7 @@ h6, .h6 { font-size: 0.9rem; }
 
   body.mini-sidebar:not(.expand-menu) .header {
     left: 80px;
-    width: calc(100% - 80px);
+    width: auto;
   }
 
   body.mini-sidebar:not(.expand-menu) .page-wrapper {
@@ -274,7 +278,7 @@ h6, .h6 { font-size: 0.9rem; }
 
   body.mini-sidebar.expand-menu .header {
     left: 80px;
-    width: calc(100% - 80px);
+    width: auto;
   }
 
   body.mini-sidebar.expand-menu .page-wrapper {
@@ -327,7 +331,7 @@ h6, .h6 { font-size: 0.9rem; }
     top: 0;
     left: 0;
     right: 0;
-    width: 100%;
+    width: auto;
     height: 56px;
     background: var(--bs-body-bg, #ffffff);
     border-bottom: 1px solid var(--bs-border-color, #dee2e6);

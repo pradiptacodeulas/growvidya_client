@@ -236,7 +236,6 @@ const FeesAllocations = () => {
             <Col md={3}>
               <AppSelect
                 inputId="allocation-filter-class"
-                size="sm"
                 options={classOptions}
                 value={
                   classOptions.find((o) => String(o.value) === String(selectedClass)) || null
@@ -267,7 +266,6 @@ const FeesAllocations = () => {
             <Col md={3}>
               <AppSelect
                 inputId="allocation-filter-structure"
-                size="sm"
                 options={structureOptions}
                 value={
                   structureOptions.find((o) => String(o.value) === String(selectedStructure)) ||
@@ -284,7 +282,6 @@ const FeesAllocations = () => {
             <Col md={3}>
               <AppSelect
                 inputId="allocation-filter-year"
-                size="sm"
                 options={academicYearOptions}
                 value={
                   academicYearOptions.find((o) => String(o.value) === String(selectedYear)) || null
@@ -298,7 +295,7 @@ const FeesAllocations = () => {
             </Col>
 
             <Col md={3}>
-              <InputGroup size="sm">
+              <InputGroup>
                 <InputGroup.Text>
                   <i className="ti ti-search"></i>
                 </InputGroup.Text>

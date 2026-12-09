@@ -402,7 +402,6 @@ const RolePermissionForm = () => {
                         <Form.Label className="small mb-1 text-muted">From Date:</Form.Label>
                         <Form.Control
                           type="date"
-                          size="sm"
                           value={customStart}
                           onChange={(e) => setCustomStart(e.target.value)}
                         />
@@ -411,7 +410,6 @@ const RolePermissionForm = () => {
                         <Form.Label className="small mb-1 text-muted">To Date:</Form.Label>
                         <Form.Control
                           type="date"
-                          size="sm"
                           value={customEnd}
                           onChange={(e) => setCustomEnd(e.target.value)}
                         />

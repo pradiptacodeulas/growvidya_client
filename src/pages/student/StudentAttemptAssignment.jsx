@@ -842,7 +842,6 @@ const StudentAttemptAssignment = () => {
                             Additional Note (Optional)
                           </Form.Label>
                           <Form.Control
-                            size="sm"
                             type="text"
                             placeholder="Add an optional note about your handwritten pages..."
                             value={qAns.answer_text}

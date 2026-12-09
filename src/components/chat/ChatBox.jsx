@@ -918,11 +918,11 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
               />
               <input
                 type="text"
-                className="form-control form-control-sm ps-5 bg-white border w-100"
+                className="form-control ps-5 bg-white border w-100"
                 placeholder="Search conversations..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                style={{ borderRadius: '20px', fontSize: '13px', borderColor: '#e2e8f0' }}
+                style={{ borderRadius: '20px', borderColor: '#e2e8f0' }}
               />
               {searchTerm && (
                 <button

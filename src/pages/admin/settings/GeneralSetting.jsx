@@ -474,12 +474,11 @@ const GeneralSetting = () => {
                     {/* School Title */}
                     <Col md={3}>
                       <Form.Group className="mb-3" controlId="school_title">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           School Title <span className="text-danger">*</span>
                         </Form.Label>
                         <Form.Control
                           type="text"
-                          size="sm"
                           name="school_title"
                           placeholder="Enter School Title"
                           value={formData.school_title}
@@ -494,12 +493,11 @@ const GeneralSetting = () => {
                     {/* Phone No. */}
                     <Col md={3}>
                       <Form.Group className="mb-3" controlId="phone">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           Phone No. <span className="text-danger">*</span>
                         </Form.Label>
                         <Form.Control
                           type="text"
-                          size="sm"
                           name="phone"
                           placeholder="9876543210"
                           value={formData.phone}
@@ -514,12 +512,11 @@ const GeneralSetting = () => {
                     {/* System Email */}
                     <Col md={3}>
                       <Form.Group className="mb-3">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           System Email <span className="text-danger">*</span>
                         </Form.Label>
                         <Form.Control
                           type="text"
-                          size="sm"
                           className="bg-light text-muted"
                           value={formData.email || '-'}
                           readOnly
@@ -531,12 +528,11 @@ const GeneralSetting = () => {
                     {/* Address */}
                     <Col md={3}>
                       <Form.Group className="mb-3" controlId="address">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           Address <span className="text-danger">*</span>
                         </Form.Label>
                         <Form.Control
                           as="textarea"
-                          size="sm"
                           name="address"
                           rows={2}
                           placeholder="Enter Address"
@@ -552,12 +548,11 @@ const GeneralSetting = () => {
                     {/* Country */}
                     <Col md={3}>
                       <Form.Group className="mb-3" controlId="country">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           Country <span className="text-danger">*</span>
                         </Form.Label>
                         <AppSelect
                           inputId="country"
-                          size="sm"
                           options={countryOptions}
                           value={
                             countryOptions.find((o) => String(o.value) === String(formData.country)) ||
@@ -572,12 +567,11 @@ const GeneralSetting = () => {
                     {/* State */}
                     <Col md={3}>
                       <Form.Group className="mb-3" controlId="state">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           State <span className="text-danger">*</span>
                         </Form.Label>
                         <AppSelect
                           inputId="state"
-                          size="sm"
                           options={stateOptions}
                           value={
                             stateOptions.find((o) => String(o.value) === String(formData.state)) ||
@@ -593,12 +587,11 @@ const GeneralSetting = () => {
                     {/* City */}
                     <Col md={3}>
                       <Form.Group className="mb-3" controlId="city">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           City <span className="text-danger">*</span>
                         </Form.Label>
                         <AppSelect
                           inputId="city"
-                          size="sm"
                           options={cityOptions}
                           value={
                             cityOptions.find((o) => String(o.value) === String(formData.city)) ||
@@ -616,12 +609,11 @@ const GeneralSetting = () => {
                     {/* Postal Code */}
                     <Col md={3}>
                       <Form.Group className="mb-3" controlId="postal_code">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           Postal Code <span className="text-danger">*</span>
                         </Form.Label>
                         <Form.Control
                           type="text"
-                          size="sm"
                           name="postal_code"
                           placeholder="Enter Postal Code"
                           value={formData.postal_code}
@@ -636,12 +628,11 @@ const GeneralSetting = () => {
                     {/* Weekends Multiple Select */}
                     <Col md={3}>
                       <Form.Group className="mb-3" controlId="weekends_select">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           Weekends <span className="text-danger">*</span>
                         </Form.Label>
                         <AppSelect
                           inputId="weekends_select"
-                          size="sm"
                           isMulti
                           options={WEEKEND_OPTIONS}
                           value={selectedWeekendOptions}
@@ -659,12 +650,11 @@ const GeneralSetting = () => {
                     {/* Establish Year */}
                     <Col md={3}>
                       <Form.Group className="mb-3" controlId="established_year">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           Establish Year <span className="text-danger">*</span>
                         </Form.Label>
                         <Form.Control
                           type="text"
-                          size="sm"
                           name="established_year"
                           placeholder="Enter Establish Year"
                           value={formData.established_year}
@@ -679,12 +669,11 @@ const GeneralSetting = () => {
                     {/* Website */}
                     <Col md={3}>
                       <Form.Group className="mb-3" controlId="website">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           Website <span className="text-danger">*</span>
                         </Form.Label>
                         <Form.Control
                           type="text"
-                          size="sm"
                           name="website"
                           placeholder="Enter Website"
                           value={formData.website}
@@ -699,12 +688,11 @@ const GeneralSetting = () => {
                     {/* Affiliation Board */}
                     <Col md={3}>
                       <Form.Group className="mb-3" controlId="affiliation_board">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           Affiliation Board <span className="text-danger">*</span>
                         </Form.Label>
                         <Form.Control
                           type="text"
-                          size="sm"
                           name="affiliation_board"
                           placeholder="Enter Affiliation Board"
                           value={formData.affiliation_board}
@@ -819,12 +807,11 @@ const GeneralSetting = () => {
                     {/* Bank Name */}
                     <Col md={4}>
                       <Form.Group className="mb-3" controlId="bank_name">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           Bank Name
                         </Form.Label>
                         <Form.Control
                           type="text"
-                          size="sm"
                           name="bank_name"
                           placeholder="e.g. State Bank of India"
                           value={formData.bank_name}
@@ -838,12 +825,11 @@ const GeneralSetting = () => {
                     {/* Account Holder Name */}
                     <Col md={4}>
                       <Form.Group className="mb-3" controlId="account_holder_name">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           Account Holder Name
                         </Form.Label>
                         <Form.Control
                           type="text"
-                          size="sm"
                           name="account_holder_name"
                           placeholder="e.g. St. Xavier's International School"
                           value={formData.account_holder_name}
@@ -857,12 +843,11 @@ const GeneralSetting = () => {
                     {/* Account Number */}
                     <Col md={4}>
                       <Form.Group className="mb-3" controlId="account_number">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           Account Number
                         </Form.Label>
                         <Form.Control
                           type="text"
-                          size="sm"
                           className="font-monospace"
                           name="account_number"
                           placeholder="e.g. 50100123456789"
@@ -877,12 +862,11 @@ const GeneralSetting = () => {
                     {/* IFSC Code */}
                     <Col md={4}>
                       <Form.Group className="mb-3" controlId="ifsc_code">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           IFSC Code
                         </Form.Label>
                         <Form.Control
                           type="text"
-                          size="sm"
                           className="font-monospace text-uppercase"
                           name="ifsc_code"
                           placeholder="e.g. SBIN0001234"
@@ -897,12 +881,11 @@ const GeneralSetting = () => {
                     {/* Branch Name */}
                     <Col md={4}>
                       <Form.Group className="mb-3" controlId="branch_name">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           Branch Name
                         </Form.Label>
                         <Form.Control
                           type="text"
-                          size="sm"
                           name="branch_name"
                           placeholder="e.g. Main Campus Branch, MG Road"
                           value={formData.branch_name}
@@ -916,12 +899,11 @@ const GeneralSetting = () => {
                     {/* UPI ID */}
                     <Col md={4}>
                       <Form.Group className="mb-3" controlId="upi_id">
-                        <Form.Label className="text-dark fw-medium small">
+                        <Form.Label className="text-dark fw-semibold">
                           UPI ID / VPA
                         </Form.Label>
                         <Form.Control
                           type="text"
-                          size="sm"
                           name="upi_id"
                           placeholder="e.g. schoolname@upi"
                           value={formData.upi_id}
@@ -938,7 +920,6 @@ const GeneralSetting = () => {
                     <Button
                       type="button"
                       variant="outline-secondary"
-                      size="sm"
                       onClick={() => navigate(-1)}
                       className="me-3 px-3"
                       disabled={saving}
@@ -948,7 +929,6 @@ const GeneralSetting = () => {
                     <Button
                       type="submit"
                       variant="primary"
-                      size="sm"
                       className="px-4"
                       disabled={saving}
                     >

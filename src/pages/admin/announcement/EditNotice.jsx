@@ -660,7 +660,6 @@ const EditNotice = () => {
                         id="notice-staff-roles"
                         isMulti
                         isClearable
-                        size="sm"
                         isLoading={masterLoading}
                         options={staffRoleOptions}
                         value={selectedStaffRoleOptions}
@@ -827,7 +826,6 @@ const EditNotice = () => {
                     <Col md={7}>
                       <AppSelect
                         id="notice-specific-users"
-                        size="sm"
                         isClearable={false}
                         isLoading={loadingSuggestions}
                         options={userSuggestionOptions}

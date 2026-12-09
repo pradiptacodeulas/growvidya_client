@@ -229,7 +229,7 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
     branches.length > 0;
 
   return (
-    <div className="header">
+    <div className="header is-fixed">
       <a
         id="mobile_btn"
         className={`mobile_btn ${isMobileMenuOpen ? 'menu-opened' : ''}`}

@@ -778,7 +778,6 @@ const HolidayList = () => {
         <div style={{ minWidth: '140px' }}>
           <AppSelect
             id="holiday-status-filter"
-            size="sm"
             options={STATUS_FILTER_OPTIONS}
             value={
               STATUS_FILTER_OPTIONS.find((opt) => opt.value === String(statusFilter)) || null
@@ -796,7 +795,6 @@ const HolidayList = () => {
         <div style={{ minWidth: '125px' }}>
           <AppSelect
             id="holiday-year-filter"
-            size="sm"
             options={yearFilterOptions}
             value={yearFilterOptions.find((opt) => opt.value === String(yearFilter)) || null}
             onChange={(opt) => handleYearFilterChange(opt ? opt.value : 'all')}
@@ -812,7 +810,6 @@ const HolidayList = () => {
         <div style={{ minWidth: '140px' }}>
           <AppSelect
             id="holiday-month-filter"
-            size="sm"
             options={monthFilterOptions}
             value={monthFilterOptions.find((opt) => opt.value === String(monthFilter)) || null}
             onChange={(opt) => setMonthFilter(opt ? opt.value : 'all')}

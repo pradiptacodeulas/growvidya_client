@@ -187,7 +187,6 @@ const StudentStudyMaterial = () => {
           <Row className="g-2 align-items-center">
             <Col lg={4}>
               <Form.Control
-                size="sm"
                 type="search"
                 placeholder="Search title, chapter, subject..."
                 value={searchInput}
@@ -196,7 +195,6 @@ const StudentStudyMaterial = () => {
             </Col>
             <Col sm={6} lg={3}>
               <AppSelect
-                size="sm"
                 aria-label="Filter by subject"
                 placeholder="All Subjects"
                 options={subjectSelectOptions}
@@ -209,7 +207,6 @@ const StudentStudyMaterial = () => {
             </Col>
             <Col sm={6} lg={3}>
               <AppSelect
-                size="sm"
                 aria-label="Filter by material type"
                 placeholder="All Material Types"
                 options={typeSelectOptions}

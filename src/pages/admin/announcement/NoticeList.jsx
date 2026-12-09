@@ -657,7 +657,6 @@ const NoticeList = () => {
       <div style={{ minWidth: '175px' }}>
         <AppSelect
           id="notice-scope-filter"
-          size="sm"
           isClearable
           isSearchable={false}
           options={TARGET_SCOPE_OPTIONS}
@@ -675,7 +674,6 @@ const NoticeList = () => {
       <div style={{ minWidth: '140px' }}>
         <AppSelect
           id="notice-role-filter"
-          size="sm"
           isClearable
           isSearchable={false}
           options={RECIPIENT_ROLE_OPTIONS}
@@ -693,7 +691,6 @@ const NoticeList = () => {
         <div style={{ minWidth: '130px' }}>
           <AppSelect
             id="notice-status-filter"
-            size="sm"
             isClearable
             isSearchable={false}
             options={NOTICE_STATUS_OPTIONS}
@@ -720,7 +717,6 @@ const NoticeList = () => {
       >
         <Dropdown.Toggle
           variant="outline-secondary"
-          size="sm"
           id="notice-date-range-dropdown"
           className="d-inline-flex align-items-center gap-1"
         >
@@ -750,7 +746,6 @@ const NoticeList = () => {
                 <Form.Label className="small mb-1">Start Date</Form.Label>
                 <Form.Control
                   type="date"
-                  size="sm"
                   value={customStart}
                   onChange={(e) => setCustomStart(e.target.value)}
                 />
@@ -759,7 +754,6 @@ const NoticeList = () => {
                 <Form.Label className="small mb-1">End Date</Form.Label>
                 <Form.Control
                   type="date"
-                  size="sm"
                   value={customEnd}
                   onChange={(e) => setCustomEnd(e.target.value)}
                 />

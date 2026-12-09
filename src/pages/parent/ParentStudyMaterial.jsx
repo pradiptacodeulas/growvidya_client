@@ -250,7 +250,6 @@ const ParentStudyMaterial = () => {
             <div style={{ minWidth: '175px' }}>
               <AppSelect
                 id="parent-material-type-filter"
-                size="sm"
                 options={typeSelectOptions}
                 value={typeSelectOptions.find((opt) => opt.value === String(selectedType)) || null}
                 onChange={(opt) => setSelectedType(opt ? opt.value : '')}
@@ -262,7 +261,6 @@ const ParentStudyMaterial = () => {
             <div style={{ minWidth: '185px' }}>
               <AppSelect
                 id="parent-material-subject-filter"
-                size="sm"
                 options={subjectSelectOptions}
                 value={
                   subjectSelectOptions.find((opt) => opt.value === String(selectedSubject)) || null
@@ -274,7 +272,7 @@ const ParentStudyMaterial = () => {
             </div>
 
             <div style={{ minWidth: '190px' }}>
-              <InputGroup size="sm">
+              <InputGroup>
                 <InputGroup.Text className="bg-white">
                   <i className="ti ti-search text-muted"></i>
                 </InputGroup.Text>

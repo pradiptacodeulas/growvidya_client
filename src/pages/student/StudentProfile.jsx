@@ -426,10 +426,9 @@ const StudentProfile = () => {
                 rounded
               />
               <div className="flex-grow-1">
-                <Form.Label className="small fw-semibold mb-1">Profile Picture</Form.Label>
+                <Form.Label className="fw-semibold mb-1">Profile Picture</Form.Label>
                 <Form.Control
                   type="file"
-                  size="sm"
                   accept="image/*"
                   onChange={handleImageChange}
                 />

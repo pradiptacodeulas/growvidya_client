@@ -460,7 +460,6 @@ const AddExamSubject = () => {
                                   <Form.Control
                                     type="number"
                                     min="0"
-                                    size="sm"
                                     className={`text-center ${!cell.isCheck ? 'bg-light text-muted' : ''}`}
                                     style={{ width: '80px' }}
                                     placeholder="Marks"

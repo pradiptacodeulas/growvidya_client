@@ -173,7 +173,6 @@ const StudentNotices = () => {
             </Col>
             <Col md={4}>
               <Form.Control
-                size="sm"
                 type="search"
                 placeholder="Search notices..."
                 value={searchInput}

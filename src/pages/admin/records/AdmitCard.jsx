@@ -657,7 +657,7 @@ const AdmitCard = () => {
             <Col xs={12} md="auto">
               <Stack direction="horizontal" gap={2} className="flex-wrap justify-content-md-end">
                 {hasSearched && (
-                  <InputGroup size="sm" style={{ width: '240px' }}>
+                  <InputGroup style={{ width: '240px' }}>
                     <Form.Control
                       type="search"
                       placeholder="Search..."

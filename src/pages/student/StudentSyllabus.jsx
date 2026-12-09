@@ -158,7 +158,6 @@ const StudentSyllabus = () => {
           <Row className="g-2 align-items-center">
             <Col lg={4}>
               <Form.Control
-                size="sm"
                 type="search"
                 placeholder="Search subject, lesson..."
                 value={searchInput}
@@ -167,7 +166,6 @@ const StudentSyllabus = () => {
             </Col>
             <Col sm={6} lg={3}>
               <AppSelect
-                size="sm"
                 aria-label="Filter by subject"
                 placeholder="All Subjects"
                 options={subjectSelectOptions}
@@ -181,7 +179,6 @@ const StudentSyllabus = () => {
             <Col sm={6} lg={3}>
               <AppSelect
                 id="student-syllabus-status-filter"
-                size="sm"
                 aria-label="Filter by status"
                 options={STATUS_OPTIONS}
                 value={

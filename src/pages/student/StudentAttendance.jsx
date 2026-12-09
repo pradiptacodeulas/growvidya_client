@@ -187,7 +187,6 @@ const StudentAttendance = () => {
           <div style={{ minWidth: '145px' }}>
             <AppSelect
               id="student-attendance-month"
-              size="sm"
               aria-label="Select month"
               options={MONTHS}
               value={MONTHS.find((m) => m.value === Number(selectedMonth)) || null}
@@ -203,7 +202,6 @@ const StudentAttendance = () => {
           <div style={{ minWidth: '100px' }}>
             <AppSelect
               id="student-attendance-year"
-              size="sm"
               aria-label="Select year"
               options={yearOptions}
               value={yearOptions.find((y) => y.value === Number(selectedYear)) || null}
@@ -219,7 +217,6 @@ const StudentAttendance = () => {
           </div>
           <Button
             variant="outline-secondary"
-            size="sm"
             onClick={() => loadAttendance()}
             disabled={loading}
           >

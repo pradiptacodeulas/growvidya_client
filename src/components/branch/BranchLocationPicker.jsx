@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
-import { Alert, Badge, Button, Col, Form, InputGroup, Row, Spinner } from 'react-bootstrap';
+import { Alert, Button, Col, Collapse, Form, InputGroup, Row, Spinner } from 'react-bootstrap';
 import {
   APIProvider,
   Map as GoogleMap,
@@ -184,23 +184,17 @@ const PlaceSearchBox = ({ onPlaceSelected, disabled }) => {
       {useElement ? (
         <div ref={containerRef} />
       ) : (
-        <div className="position-relative">
-          <i
-            className="ti ti-search position-absolute text-muted"
-            style={{ top: '50%', left: '12px', transform: 'translateY(-50%)' }}
-          ></i>
-          <input
-            ref={inputRef}
-            type="text"
-            className="form-control form-control-sm ps-5"
-            placeholder={places ? 'Search campus address or landmark...' : 'Loading search...'}
-            disabled={disabled || !places}
-            onKeyDown={(e) => {
-              // Prevent the enclosing form from submitting while picking a suggestion
-              if (e.key === 'Enter') e.preventDefault();
-            }}
-          />
-        </div>
+        <input
+          ref={inputRef}
+          type="text"
+          className="form-control"
+          placeholder={places ? 'Search campus address or landmark...' : 'Loading search...'}
+          disabled={disabled || !places}
+          onKeyDown={(e) => {
+            // Prevent the enclosing form from submitting while picking a suggestion
+            if (e.key === 'Enter') e.preventDefault();
+          }}
+        />
       )}
     </div>
   );
@@ -316,7 +310,6 @@ const MapSection = ({
         </GoogleMap>
       </div>
       <div className="small text-muted mt-1">
-        <i className="ti ti-hand-click me-1"></i>
         Click on the map or drag the pin to set the exact attendance point.
       </div>
     </>
@@ -452,46 +445,31 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
 
   return (
     <div className="branch-location-picker">
-      <div className="d-flex align-items-start justify-content-between flex-wrap gap-2 p-3 rounded bg-light border mb-3">
-        <div>
-          <Form.Check
-            type="switch"
-            id="geo_attendance_enabled"
-            checked={enabled}
-            disabled={disabled}
-            onChange={(e) => update({ geo_attendance_enabled: e.target.checked ? 1 : 0 })}
-            label={<span className="small fw-semibold">Enable app attendance (Teacher App)</span>}
-          />
-          <div className="small text-muted">
-            Teachers can mark their own attendance from the Teacher App only when they are inside the radius below.
-          </div>
-        </div>
-        {hasPin ? (
-          <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle">
-            <i className="ti ti-map-pin-check me-1"></i>Location pinned
-          </Badge>
-        ) : (
-          <Badge bg="warning-subtle" text="warning-emphasis" className="border border-warning-subtle">
-            <i className="ti ti-map-pin-off me-1"></i>Location not set
-          </Badge>
-        )}
-      </div>
+      <Form.Check
+        type="switch"
+        id="geo_attendance_enabled"
+        aria-controls="branch-location-setup"
+        aria-expanded={enabled}
+        checked={enabled}
+        disabled={disabled}
+        onChange={(e) => update({ geo_attendance_enabled: e.target.checked ? 1 : 0 })}
+        label="Enable attendance location"
+      />
 
-      <Row className="g-3">
+      <Collapse in={enabled} mountOnEnter unmountOnExit>
+        <div id="branch-location-setup">
+          <div className="pt-3">
+            <Row className="g-3">
         <Col xs={12} lg={7}>
           {!GOOGLE_MAPS_API_KEY && (
-            <Alert variant="warning" className="py-2 px-3 small mb-2 d-flex align-items-start gap-2">
-              <i className="ti ti-alert-triangle"></i>
-              <span>
-                Google Maps is not configured (<code>VITE_GOOGLE_MAPS_API_KEY</code> missing). You can still enter
-                latitude / longitude manually or use your current location.
-              </span>
+            <Alert variant="warning" className="py-2 px-3 small mb-2">
+              Google Maps is not configured (<code>VITE_GOOGLE_MAPS_API_KEY</code> missing). You can still enter
+              latitude / longitude manually or use your current location.
             </Alert>
           )}
           {GOOGLE_MAPS_API_KEY && mapsLoadError && (
-            <Alert variant="warning" className="py-2 px-3 small mb-2 d-flex align-items-start gap-2">
-              <i className="ti ti-alert-triangle"></i>
-              <span>Google Maps failed to load. Please enter latitude / longitude manually.</span>
+            <Alert variant="warning" className="py-2 px-3 small mb-2">
+              Google Maps failed to load. Please enter latitude / longitude manually.
             </Alert>
           )}
 
@@ -515,11 +493,11 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
               type="button"
               size="sm"
               variant="outline-primary"
-              className="d-inline-flex align-items-center gap-1"
+              className="d-inline-flex align-items-center gap-2"
               onClick={handleUseCurrentLocation}
               disabled={disabled || locating}
             >
-              {locating ? <Spinner animation="border" size="sm" /> : <i className="ti ti-current-location"></i>}
+              {locating && <Spinner animation="border" size="sm" />}
               <span>{locating ? 'Locating...' : 'Use my current location'}</span>
             </Button>
             {mapsAvailable && (
@@ -538,9 +516,8 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
 
           <Row className="g-2 mt-1">
             <Col xs={6}>
-              <Form.Label className="small fw-semibold mb-1">Latitude</Form.Label>
+              <Form.Label className="fw-semibold mb-1">Latitude</Form.Label>
               <Form.Control
-                size="sm"
                 type="number"
                 step="any"
                 min="-90"
@@ -555,9 +532,8 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
               />
             </Col>
             <Col xs={6}>
-              <Form.Label className="small fw-semibold mb-1">Longitude</Form.Label>
+              <Form.Label className="fw-semibold mb-1">Longitude</Form.Label>
               <Form.Control
-                size="sm"
                 type="number"
                 step="any"
                 min="-180"
@@ -572,7 +548,7 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
               />
             </Col>
             <Col xs={12}>
-              <Form.Label className="small fw-semibold mb-1 d-flex align-items-center justify-content-between">
+              <Form.Label className="fw-semibold mb-1 d-flex align-items-center justify-content-between">
                 <span>Location Address</span>
                 {hasPin && (
                   <a
@@ -581,12 +557,11 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
                     rel="noopener noreferrer"
                     className="small fw-normal"
                   >
-                    <i className="ti ti-external-link me-1"></i>Open in Google Maps
+                    Open in Google Maps
                   </a>
                 )}
               </Form.Label>
               <Form.Control
-                size="sm"
                 type="text"
                 placeholder="Auto-filled from the map pin"
                 maxLength={500}
@@ -600,7 +575,7 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
 
         <Col xs={12} lg={5}>
           <div className="mb-3">
-            <Form.Label className="small fw-semibold d-flex align-items-center justify-content-between">
+            <Form.Label className="fw-semibold d-flex align-items-center justify-content-between">
               <span>
                 Attendance Radius <span className="text-danger">*</span>
               </span>
@@ -618,7 +593,7 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
                 disabled={disabled}
                 onChange={(e) => update({ attendance_radius_m: Number(e.target.value) })}
               />
-              <InputGroup size="sm" style={{ width: '120px' }}>
+              <InputGroup style={{ width: '125px' }}>
                 <Form.Control
                   type="number"
                   min={RADIUS_MIN}
@@ -638,7 +613,7 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
           </div>
 
           <div className="mb-3">
-            <Form.Label className="small fw-semibold d-flex align-items-center justify-content-between">
+            <Form.Label className="fw-semibold d-flex align-items-center justify-content-between">
               <span>
                 GPS Max Accuracy <span className="text-danger">*</span>
               </span>
@@ -646,7 +621,7 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
                 {ACCURACY_MIN}–{ACCURACY_MAX} m
               </span>
             </Form.Label>
-            <InputGroup size="sm">
+            <InputGroup>
               <Form.Control
                 type="number"
                 min={ACCURACY_MIN}
@@ -665,11 +640,10 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
           </div>
 
           <div className="mb-3">
-            <Form.Label className="small fw-semibold">
+            <Form.Label className="fw-semibold">
               Mark as Late After <span className="text-danger">*</span>
             </Form.Label>
             <Form.Control
-              size="sm"
               type="time"
               value={String(current.late_after || '').slice(0, 5)}
               disabled={disabled}
@@ -679,7 +653,7 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
           </div>
 
           <div className="mb-1">
-            <Form.Label className="small fw-semibold">
+            <Form.Label className="fw-semibold">
               Working Days <span className="text-danger">*</span>
             </Form.Label>
             <div className="d-flex flex-wrap gap-1">
@@ -704,7 +678,10 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
             <div className="small text-muted mt-1">Self check-in is blocked on non-working days and holidays.</div>
           </div>
         </Col>
-      </Row>
+            </Row>
+          </div>
+        </div>
+      </Collapse>
     </div>
   );
 };

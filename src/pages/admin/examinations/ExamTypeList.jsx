@@ -255,7 +255,7 @@ const ExamTypeList = () => {
             </Col>
 
             <Col xs={12} md="auto" className="ms-md-auto">
-              <InputGroup size="sm" style={{ minWidth: '220px', maxWidth: '300px' }}>
+              <InputGroup style={{ minWidth: '220px', maxWidth: '300px' }}>
                 <InputGroup.Text>
                   <i className="ti ti-search"></i>
                 </InputGroup.Text>

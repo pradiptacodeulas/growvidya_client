@@ -1549,7 +1549,6 @@ const StudentPromotion = () => {
                         return (
                           <AppSelect
                             inputId="promotion-universal-action"
-                            size="sm"
                             options={actionOptions}
                             value={
                               actionOptions.find((opt) => opt.value === Number(universalAction)) ||
@@ -1582,7 +1581,6 @@ const StudentPromotion = () => {
                         return (
                           <AppSelect
                             inputId="promotion-roll-assign-mode"
-                            size="sm"
                             options={rollModeOptions}
                             value={
                               rollModeOptions.find((opt) => opt.value === rollAssignMode) || null
@@ -1804,7 +1802,6 @@ const StudentPromotion = () => {
                             </Badge>
                           ) : (
                             <AppSelect
-                              size="sm"
                               options={toSectionOptions}
                               value={
                                 toSectionOptions.find(
@@ -1830,7 +1827,6 @@ const StudentPromotion = () => {
                           ) : (
                             <Form.Control
                               type="text"
-                              size="sm"
                               value={edit.roll_number || ''}
                               onChange={(e) =>
                                 handleRowEditChange(student.id, 'roll_number', e.target.value)

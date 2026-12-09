@@ -1578,7 +1578,6 @@ const AddAssignmentForm = () => {
                           <div style={{ width: '205px' }}>
                             <AppSelect
                               inputId={`question_type_${qIndex}`}
-                              size="sm"
                               options={QUESTION_TYPE_OPTIONS}
                               value={
                                 QUESTION_TYPE_OPTIONS.find((opt) => opt.value === qType) ||
@@ -1603,7 +1602,6 @@ const AddAssignmentForm = () => {
                           <Form.Label className="small fw-semibold text-muted mb-0">Marks:</Form.Label>
                           <Form.Control
                             type="number"
-                            size="sm"
                             min="0.25"
                             step="0.01"
                             className="bg-white text-center fw-bold"

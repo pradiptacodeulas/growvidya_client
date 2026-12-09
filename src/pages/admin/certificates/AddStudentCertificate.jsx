@@ -1395,12 +1395,11 @@ const AddStudentCertificate = () => {
               {/* Certificate Category */}
               <Col md={2}>
                 <Form.Group controlId="certificate_category">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     Certificate Category <span className="text-danger">*</span>
                   </Form.Label>
                   <AppSelect
                     inputId="certificate_category"
-                    size="sm"
                     options={categoryOptions}
                     value={selectedCategoryOption}
                     onChange={(opt) => handleCategoryChange(opt ? String(opt.value) : '')}
@@ -1414,12 +1413,11 @@ const AddStudentCertificate = () => {
               {/* Academic Year */}
               <Col md={2}>
                 <Form.Group controlId="academic_year">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     Academic Year <span className="text-danger">*</span>
                   </Form.Label>
                   <AppSelect
                     inputId="academic_year"
-                    size="sm"
                     options={yearOptions}
                     value={selectedYearOption}
                     onChange={(opt) => setSelectedYear(opt ? String(opt.value) : '')}
@@ -1433,12 +1431,11 @@ const AddStudentCertificate = () => {
               {/* Shift */}
               <Col md={2}>
                 <Form.Group controlId="shift_id">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     Shift <span className="text-danger">*</span>
                   </Form.Label>
                   <AppSelect
                     inputId="shift_id"
-                    size="sm"
                     options={shiftOptions}
                     value={selectedShiftOption}
                     onChange={(opt) => setSelectedShift(opt ? String(opt.value) : '')}
@@ -1452,12 +1449,11 @@ const AddStudentCertificate = () => {
               {/* Class */}
               <Col md={2}>
                 <Form.Group controlId="class_id">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     Class <span className="text-danger">*</span>
                   </Form.Label>
                   <AppSelect
                     inputId="class_id"
-                    size="sm"
                     options={classOptions}
                     value={selectedClassOption}
                     onChange={(opt) => handleClassChange(opt ? String(opt.value) : '')}
@@ -1471,12 +1467,11 @@ const AddStudentCertificate = () => {
               {/* Section */}
               <Col md={2}>
                 <Form.Group controlId="section_id">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     Section <span className="text-danger">*</span>
                   </Form.Label>
                   <AppSelect
                     inputId="section_id"
-                    size="sm"
                     options={sectionOptions}
                     value={selectedSectionOption}
                     onChange={(opt) => setSelectedSection(opt ? String(opt.value) : '')}
@@ -1493,7 +1488,6 @@ const AddStudentCertificate = () => {
                 <Button
                   type="submit"
                   variant="outline-primary"
-                  size="sm"
                   className="w-100"
                   disabled={loadingStudents}
                 >

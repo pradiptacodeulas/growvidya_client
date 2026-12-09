@@ -65,7 +65,7 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
   const admissionNo = student?.admission_number || student?.roll_number || 'N/A';
 
   return (
-    <div className="header">
+    <div className="header is-fixed">
       <a
         id="mobile_btn"
         className={`mobile_btn ${isMobileMenuOpen ? 'menu-opened' : ''}`}

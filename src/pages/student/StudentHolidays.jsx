@@ -355,7 +355,6 @@ const StudentHolidays = () => {
               <Row className="g-2 align-items-center">
                 <Col lg={4}>
                   <Form.Control
-                    size="sm"
                     type="search"
                     placeholder="Search holiday title or details..."
                     value={searchInput}
@@ -365,7 +364,6 @@ const StudentHolidays = () => {
                 <Col sm={6} lg={3}>
                   <AppSelect
                     id="student-holidays-status-filter"
-                    size="sm"
                     aria-label="Filter by status"
                     options={STATUS_OPTIONS}
                     value={
@@ -383,7 +381,6 @@ const StudentHolidays = () => {
                 <Col sm={6} lg={3}>
                   <AppSelect
                     id="student-holidays-year-filter"
-                    size="sm"
                     aria-label="Filter by year"
                     options={yearOptions}
                     value={

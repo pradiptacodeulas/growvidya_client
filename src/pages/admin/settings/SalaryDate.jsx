@@ -251,7 +251,7 @@ const SalaryDate = () => {
           </Row>
           <Row className="mt-3 justify-content-end">
             <Col sm={6} md={4}>
-              <InputGroup size="sm">
+              <InputGroup>
                 <InputGroup.Text>
                   <i className="ti ti-search"></i>
                 </InputGroup.Text>

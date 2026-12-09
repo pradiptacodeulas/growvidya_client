@@ -379,7 +379,6 @@ const ViewSubjectAssignments = () => {
               </InputGroup.Text>
               <Form.Control
                 type="search"
-                size="sm"
                 placeholder="Search assignments..."
                 value={search}
                 onChange={(e) => {
@@ -727,7 +726,7 @@ const ViewSubjectAssignments = () => {
               )}
             </div>
 
-            <InputGroup size="sm" style={{ width: '250px' }}>
+            <InputGroup style={{ width: '250px' }}>
               <InputGroup.Text className="bg-white">
                 <i className="ti ti-search text-muted"></i>
               </InputGroup.Text>

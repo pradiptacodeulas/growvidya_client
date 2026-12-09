@@ -1891,7 +1891,6 @@ const StudyMaterialsList = () => {
               <Col md={6}>
                 <Form.Control
                   type="text"
-                  size="sm"
                   placeholder="Material Type Name (e.g. Syllabus)"
                   value={newTypeName}
                   onChange={(e) => setNewTypeName(e.target.value)}
@@ -1901,7 +1900,6 @@ const StudyMaterialsList = () => {
               <Col md={6}>
                 <Form.Control
                   type="text"
-                  size="sm"
                   placeholder="Description (optional)"
                   value={newTypeDesc}
                   onChange={(e) => setNewTypeDesc(e.target.value)}

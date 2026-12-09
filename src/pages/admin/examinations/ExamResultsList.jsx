@@ -542,12 +542,11 @@ const ExamResultsList = () => {
             <Row className="g-3 align-items-end">
               <Col xs={12} sm={6} md={3}>
                 <Form.Group controlId="examResultsYearFilter">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     Academic Year <span className="text-danger">*</span>
                   </Form.Label>
                   <AppSelect
                     id="exam-results-year"
-                    size="sm"
                     isClearable
                     isLoading={initialLoading}
                     options={academicYearOptions}
@@ -563,12 +562,11 @@ const ExamResultsList = () => {
 
               <Col xs={12} sm={6} md={3}>
                 <Form.Group controlId="examResultsExamFilter">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     Exam <span className="text-danger">*</span>
                   </Form.Label>
                   <AppSelect
                     id="exam-results-exam"
-                    size="sm"
                     isClearable
                     isDisabled={!selectedYear}
                     isLoading={initialLoading}
@@ -588,10 +586,9 @@ const ExamResultsList = () => {
 
               <Col xs={12} sm={6} md={2}>
                 <Form.Group controlId="examResultsClassFilter">
-                  <Form.Label className="fw-semibold small mb-1">Class</Form.Label>
+                  <Form.Label className="fw-semibold mb-1">Class</Form.Label>
                   <AppSelect
                     id="exam-results-class"
-                    size="sm"
                     isClearable
                     isLoading={initialLoading}
                     options={classOptions}
@@ -606,10 +603,9 @@ const ExamResultsList = () => {
 
               <Col xs={12} sm={6} md={2}>
                 <Form.Group controlId="examResultsSectionFilter">
-                  <Form.Label className="fw-semibold small mb-1">Section</Form.Label>
+                  <Form.Label className="fw-semibold mb-1">Section</Form.Label>
                   <AppSelect
                     id="exam-results-section"
-                    size="sm"
                     isClearable
                     isDisabled={!selectedClass}
                     isLoading={sectionsLoading}
@@ -627,7 +623,6 @@ const ExamResultsList = () => {
               <Col xs={12} sm={12} md={2}>
                 <Button
                   variant="outline-primary"
-                  size="sm"
                   type="submit"
                   className="w-100"
                   disabled={loading}
@@ -662,7 +657,7 @@ const ExamResultsList = () => {
               </div>
             </Col>
             <Col xs={12} md="auto" className="ms-md-auto">
-              <InputGroup size="sm" style={{ minWidth: '220px', maxWidth: '300px' }}>
+              <InputGroup style={{ minWidth: '220px', maxWidth: '300px' }}>
                 <InputGroup.Text>
                   <i className="ti ti-search"></i>
                 </InputGroup.Text>

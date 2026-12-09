@@ -146,7 +146,7 @@ const BranchDetailsView = () => {
                   }
                   const radius = overview.attendanceRadiusM ?? overview.attendance_radius_m;
                   const geoAddress = overview.geoAddress ?? overview.geo_address;
-                  const geoEnabled = Number(overview.geoAttendanceEnabled ?? overview.geo_attendance_enabled ?? 1) === 1;
+                  const geoEnabled = Number(overview.geoAttendanceEnabled ?? overview.geo_attendance_enabled ?? 0) === 1;
                   return (
                     <Col xs={12}>
                       <span className="text-muted small d-block mb-1">Attendance Location (Teacher App)</span>

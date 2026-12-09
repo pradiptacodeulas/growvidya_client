@@ -172,7 +172,7 @@ const ParentActivities = () => {
           </Card.Title>
 
           <div style={{ minWidth: '240px' }}>
-            <InputGroup size="sm">
+            <InputGroup>
               <InputGroup.Text className="bg-white">
                 <i className="ti ti-search text-muted"></i>
               </InputGroup.Text>

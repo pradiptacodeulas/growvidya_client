@@ -582,10 +582,9 @@ const LeaveList = () => {
           <Row className="g-3 align-items-end">
             <Col md={3}>
               <Form.Group controlId="filter_role">
-                <Form.Label className="fw-semibold small mb-1">Type</Form.Label>
+                <Form.Label className="fw-semibold mb-1">Type</Form.Label>
                 <AppSelect
                   id="filter_role"
-                  size="sm"
                   options={ROLE_FILTER_OPTIONS}
                   value={selectedRoleFilterOption}
                   onChange={(opt) =>
@@ -602,10 +601,9 @@ const LeaveList = () => {
 
             <Col md={3}>
               <Form.Group controlId="filter_status">
-                <Form.Label className="fw-semibold small mb-1">Status</Form.Label>
+                <Form.Label className="fw-semibold mb-1">Status</Form.Label>
                 <AppSelect
                   id="filter_status"
-                  size="sm"
                   options={STATUS_FILTER_OPTIONS}
                   value={
                     STATUS_FILTER_OPTIONS.find(
@@ -627,10 +625,9 @@ const LeaveList = () => {
 
             <Col md={3}>
               <Form.Group controlId="filter_date">
-                <Form.Label className="fw-semibold small mb-1">Leave Date</Form.Label>
+                <Form.Label className="fw-semibold mb-1">Leave Date</Form.Label>
                 <Form.Control
                   type="date"
-                  size="sm"
                   value={filter.date}
                   onChange={(e) => setFilter((prev) => ({ ...prev, date: e.target.value }))}
                 />
@@ -641,7 +638,6 @@ const LeaveList = () => {
               <Button
                 type="button"
                 variant="outline-secondary"
-                size="sm"
                 className="w-100"
                 onClick={() => setFilter({ role: '', status: '', date: '' })}
               >

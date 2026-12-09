@@ -8,7 +8,6 @@ import {
   fetchBranchesSummaryApi,
   createBranchApi,
   updateBranchApi,
-  setMainBranchApi,
   requestDeleteBranchOtpApi,
   deleteBranchApi,
   fetchCountriesApi,
@@ -16,7 +15,6 @@ import {
   fetchCitiesByStateApi,
   fetchBranchHeadCandidatesApi,
   fetchBranchByIdApi,
-  updateBranchLocationApi,
 } from '../../../api/branch.api';
 import NoData from '../../../components/common/NoData';
 import TableActionMenu from '../../../components/common/TableActionMenu';
@@ -44,17 +42,17 @@ const BRANCH_STATUS_OPTIONS = [
 // Attendance geofence badge (Teacher App self check-in)
 const renderAttendanceLocationBadge = (branch) => {
   const loc = pickBranchLocation(branch);
+  if (Number(loc.geo_attendance_enabled) !== 1) {
+    return (
+      <Badge bg="light" text="dark" className="border">
+        <i className="ti ti-map-pin-off me-1"></i>Disabled
+      </Badge>
+    );
+  }
   if (!hasCoordinates(loc)) {
     return (
       <Badge bg="warning-subtle" text="warning-emphasis" className="border border-warning-subtle">
         <i className="ti ti-map-pin-off me-1"></i>Not set
-      </Badge>
-    );
-  }
-  if (Number(loc.geo_attendance_enabled) !== 1) {
-    return (
-      <Badge bg="light" text="dark" className="border">
-        <i className="ti ti-map-pin me-1"></i>Disabled
       </Badge>
     );
   }
@@ -114,13 +112,6 @@ const BranchManagement = () => {
   // Attendance Location (Teacher App geofence) for the Add/Edit modal
   const [locationData, setLocationData] = useState(DEFAULT_BRANCH_LOCATION);
   const [loadingBranchLocation, setLoadingBranchLocation] = useState(false);
-
-  // Manage Location Modal
-  const [showLocationModal, setShowLocationModal] = useState(false);
-  const [locationBranch, setLocationBranch] = useState(null);
-  const [locationModalData, setLocationModalData] = useState(DEFAULT_BRANCH_LOCATION);
-  const [loadingLocationModal, setLoadingLocationModal] = useState(false);
-  const [savingLocation, setSavingLocation] = useState(false);
 
   // Delete Modal (3-Step Super Admin Verification: 'warning' -> 'password' -> 'otp')
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -444,41 +435,6 @@ const BranchManagement = () => {
     formData.pincode,
   ]);
 
-  // Open Manage Location Modal
-  const handleOpenLocation = (branch) => {
-    setLocationBranch(branch);
-    setLocationModalData(pickBranchLocation(branch));
-    setShowLocationModal(true);
-    loadBranchLocation(branch, setLocationModalData, setLoadingLocationModal);
-  };
-
-  // Save Attendance Location
-  const handleSaveLocation = async () => {
-    if (!locationBranch) return;
-    const locError = validateBranchLocation(locationModalData);
-    if (locError) {
-      toast.warning(locError);
-      return;
-    }
-    try {
-      setSavingLocation(true);
-      const res = await updateBranchLocationApi(locationBranch.id, toBranchLocationPayload(locationModalData));
-      if (res?.success) {
-        toast.success('Attendance location updated successfully!');
-        setShowLocationModal(false);
-        setLocationBranch(null);
-        loadBranches();
-        window.dispatchEvent(new CustomEvent('branch_list_updated'));
-      } else {
-        toast.error(res?.message || 'Failed to update attendance location.');
-      }
-    } catch (err) {
-      toast.error(err.message || 'Failed to update attendance location.');
-    } finally {
-      setSavingLocation(false);
-    }
-  };
-
   // Handle Form Input Change
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -538,23 +494,6 @@ const BranchManagement = () => {
       toast.error(err.message || 'Operation failed');
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  // Set Main Branch
-  const handleSetMain = async (branch) => {
-    if (branch.is_main_branch === 1) return;
-    try {
-      const res = await setMainBranchApi(branch.id);
-      if (res?.success) {
-        toast.success(`"${branch.branch_name}" is now the primary main campus.`);
-        loadBranches();
-        window.dispatchEvent(new CustomEvent('branch_list_updated'));
-      } else {
-        toast.error(res?.message || 'Failed to set main branch.');
-      }
-    } catch (err) {
-      toast.error(err.message || 'Operation failed.');
     }
   };
 
@@ -683,9 +622,10 @@ const BranchManagement = () => {
     (acc, b) => acc + Number(b.teacher_count || 0),
     0
   );
-  const branchesWithoutLocation = displayableBranches.filter(
-    (b) => !hasCoordinates(pickBranchLocation(b))
-  ).length;
+  const branchesWithoutLocation = displayableBranches.filter((b) => {
+    const loc = pickBranchLocation(b);
+    return Number(loc.geo_attendance_enabled) === 1 && !hasCoordinates(loc);
+  }).length;
 
   // Filtered branches: status 1 or 2 are displayed; status 4 (soft-deleted) is NOT displayed
   const filteredBranches = branches.filter((b) => {
@@ -879,7 +819,6 @@ const BranchManagement = () => {
           <div className="d-flex align-items-center gap-2 flex-wrap">
             {/* Status Filter */}
             <AppSelect
-              size="sm"
               aria-label="Filter by status"
               options={STATUS_FILTER_OPTIONS}
               value={
@@ -893,7 +832,7 @@ const BranchManagement = () => {
             />
 
             {/* Search Input */}
-            <InputGroup size="sm" style={{ width: '240px' }}>
+            <InputGroup style={{ width: '240px' }}>
               <InputGroup.Text>
                 <i className="ti ti-search"></i>
               </InputGroup.Text>
@@ -949,11 +888,11 @@ const BranchManagement = () => {
                           <i className="ti ti-building fs-5"></i>
                         </div>
                         <div>
-                          <span className="fw-bold text-dark d-block small">
+                          <span className="fw-semibold text-dark d-block">
                             {branch.branch_name}
                           </span>
                           {branch.is_main_branch === 1 && (
-                            <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle">
+                            <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle mt-1">
                               Primary Campus
                             </Badge>
                           )}
@@ -963,37 +902,30 @@ const BranchManagement = () => {
 
                     {/* Code */}
                     <td>
-                      <Badge bg="light" text="dark" className="border font-monospace">
+                      <Badge
+                        bg="light"
+                        text="dark"
+                        className="border font-monospace fw-semibold px-2 py-1"
+                        style={{ fontSize: '0.8125rem' }}
+                      >
                         {branch.branch_code}
                       </Badge>
                     </td>
 
                     {/* Location */}
                     <td>
-                      <span className="small text-secondary">
-                        {branch.city || branch.state || branch.country ? (
-                          <>
-                            <i className="ti ti-map-pin text-muted me-1"></i>
-                            {[branch.city, branch.state, branch.country].filter(Boolean).join(', ')}
-                          </>
-                        ) : (
-                          <span className="text-muted fst-italic">Not specified</span>
-                        )}
-                      </span>
+                      {branch.city || branch.state || branch.country ? (
+                        <span className="text-dark fw-medium">
+                          <i className="ti ti-map-pin text-primary me-1"></i>
+                          {[branch.city, branch.state, branch.country].filter(Boolean).join(', ')}
+                        </span>
+                      ) : (
+                        <span className="text-secondary">Not specified</span>
+                      )}
                     </td>
 
                     {/* Attendance Location (Teacher App geofence) */}
-                    <td>
-                      <Button
-                        type="button"
-                        variant="link"
-                        className="p-0 text-decoration-none"
-                        onClick={() => handleOpenLocation(branch)}
-                        title="Manage attendance location"
-                      >
-                        {renderAttendanceLocationBadge(branch)}
-                      </Button>
-                    </td>
+                    <td>{renderAttendanceLocationBadge(branch)}</td>
 
                     {/* Principal / Campus Head */}
                     <td>
@@ -1009,9 +941,9 @@ const BranchManagement = () => {
                                 src={defaultAvatar}
                                 alt="Default Avatar"
                                 className="rounded-circle border"
-                                style={{ width: '32px', height: '32px', objectFit: 'cover', opacity: 0.6 }}
+                                style={{ width: '32px', height: '32px', objectFit: 'cover', opacity: 0.8 }}
                               />
-                              <span className="text-muted fst-italic small">Unassigned</span>
+                              <span className="text-secondary fw-medium">Unassigned</span>
                             </div>
                           );
                         }
@@ -1031,7 +963,7 @@ const BranchManagement = () => {
                               }}
                             />
                             <div>
-                              <div className="small text-dark fw-semibold">
+                              <div className="text-dark fw-semibold">
                                 {headName}
                               </div>
                               {branch.head_role && (
@@ -1049,23 +981,23 @@ const BranchManagement = () => {
 
                     {/* Contact */}
                     <td>
-                      <div className="small text-muted">
+                      <div className="d-flex flex-column gap-1">
                         {branch.phone && (
-                          <div className="d-flex align-items-center gap-1">
-                            <i className="ti ti-phone text-muted"></i>
+                          <div className="d-flex align-items-center gap-1 text-dark fw-medium">
+                            <i className="ti ti-phone text-secondary"></i>
                             <span>{branch.phone}</span>
                           </div>
                         )}
                         {branch.email && (
-                          <div className="d-flex align-items-center gap-1">
-                            <i className="ti ti-mail text-muted"></i>
-                            <span className="text-truncate" style={{ maxWidth: '140px' }}>
+                          <div className="d-flex align-items-center gap-1 text-dark" title={branch.email}>
+                            <i className="ti ti-mail text-secondary"></i>
+                            <span className="text-truncate" style={{ maxWidth: '210px' }}>
                               {branch.email}
                             </span>
                           </div>
                         )}
                         {!branch.phone && !branch.email && (
-                          <span className="text-muted fst-italic">—</span>
+                          <span className="text-secondary">—</span>
                         )}
                       </div>
                     </td>
@@ -1110,28 +1042,13 @@ const BranchManagement = () => {
                     {/* Actions */}
                     <td className="text-end pe-3">
                       <TableActionMenu
-                        menuWidth="205px"
+                        menuWidth="185px"
                         items={[
-                          isMultiBranchSchool &&
-                            branch.is_main_branch !== 1 && {
-                              key: 'set-main',
-                              label: 'Set as Main Campus',
-                              icon: 'ti ti-crown',
-                              variant: 'success',
-                              onClick: () => handleSetMain(branch),
-                            },
                           {
                             key: 'edit',
                             label: 'Edit Campus',
                             icon: 'ti ti-edit',
                             onClick: () => handleOpenEdit(branch),
-                          },
-                          {
-                            key: 'location',
-                            label: 'Manage Location',
-                            icon: 'ti ti-map-pin',
-                            variant: 'primary',
-                            onClick: () => handleOpenLocation(branch),
                           },
                           isSuperAdminUser &&
                             isMultiBranchSchool &&
@@ -1162,9 +1079,8 @@ const BranchManagement = () => {
         scrollable
       >
         <Modal.Header closeButton className="border-bottom py-3 px-4 flex-shrink-0">
-          <Modal.Title as="h5" className="fw-bold text-dark d-flex align-items-center gap-2">
-            <i className="ti ti-building-community text-primary fs-5"></i>
-            <span>{modalMode === 'add' ? 'Add New School Campus' : 'Edit Campus Details'}</span>
+          <Modal.Title as="h5" className="fw-bold text-dark">
+            {modalMode === 'add' ? 'Add New School Campus' : 'Edit Campus Details'}
           </Modal.Title>
         </Modal.Header>
         <Modal.Body className="p-4" style={{ overflowY: 'auto', minHeight: 0 }}>
@@ -1173,12 +1089,11 @@ const BranchManagement = () => {
               {/* Branch Name */}
               <Col xs={12} md={8}>
                 <Form.Group controlId="branchNameInput">
-                  <Form.Label className="small fw-semibold text-dark">
+                  <Form.Label className="fw-semibold text-dark">
                     Campus / Branch Name <span className="text-danger">*</span>
                   </Form.Label>
                   <Form.Control
                     type="text"
-                    size="sm"
                     name="branch_name"
                     placeholder="e.g. St. Xavier's North Campus"
                     value={formData.branch_name}
@@ -1191,12 +1106,11 @@ const BranchManagement = () => {
               {/* Branch Code */}
               <Col xs={12} md={4}>
                 <Form.Group controlId="branchCodeInput">
-                  <Form.Label className="small fw-semibold text-dark">
+                  <Form.Label className="fw-semibold text-dark">
                     Branch Code <span className="text-danger">*</span>
                   </Form.Label>
                   <Form.Control
                     type="text"
-                    size="sm"
                     name="branch_code"
                     className="font-monospace text-uppercase"
                     placeholder="e.g. NC-01"
@@ -1210,12 +1124,11 @@ const BranchManagement = () => {
               {/* Principal / Campus Head */}
               <Col xs={12} md={6}>
                 <Form.Group controlId="branchHeadSelect">
-                  <Form.Label className="small fw-semibold text-dark">
+                  <Form.Label className="fw-semibold text-dark">
                     Principal / Campus Head
                   </Form.Label>
                   <AppSelect
                     inputId="branchHeadSelect"
-                    size="sm"
                     options={headCandidateOptions}
                     value={
                       headCandidateOptions.find(
@@ -1274,10 +1187,6 @@ const BranchManagement = () => {
                       </div>
                     );
                   })()}
-                  <div className="small text-muted mt-1">
-                    <i className="ti ti-shield-check text-primary me-1"></i>
-                    Assigning a staff member as Campus Head automatically grants them the <strong>Branch Head</strong> role with full operational administrative access scoped strictly to this campus.
-                  </div>
                 </Form.Group>
               </Col>
 
@@ -1285,17 +1194,14 @@ const BranchManagement = () => {
               <Col xs={12} md={6}>
                 <div className="d-flex flex-column gap-3">
                   <Form.Group controlId="branchPhoneInput">
-                    <Form.Label className="small fw-semibold text-dark d-flex align-items-center justify-content-between">
+                    <Form.Label className="fw-semibold text-dark d-flex align-items-center justify-content-between">
                       <span>Contact Phone</span>
                       {formData.head_user_id && formData.phone && (
-                        <span className="text-muted fw-normal small">
-                          <i className="ti ti-check text-success me-1"></i>From Principal
-                        </span>
+                        <span className="text-muted fw-normal small">From Principal</span>
                       )}
                     </Form.Label>
                     <Form.Control
                       type="tel"
-                      size="sm"
                       name="phone"
                       placeholder="e.g. +91 98765 43210"
                       value={formData.phone}
@@ -1304,17 +1210,14 @@ const BranchManagement = () => {
                   </Form.Group>
 
                   <Form.Group controlId="branchEmailInput">
-                    <Form.Label className="small fw-semibold text-dark d-flex align-items-center justify-content-between">
+                    <Form.Label className="fw-semibold text-dark d-flex align-items-center justify-content-between">
                       <span>Campus Email</span>
                       {formData.head_user_id && formData.email && (
-                        <span className="text-muted fw-normal small">
-                          <i className="ti ti-check text-success me-1"></i>From Principal
-                        </span>
+                        <span className="text-muted fw-normal small">From Principal</span>
                       )}
                     </Form.Label>
                     <Form.Control
                       type="email"
-                      size="sm"
                       name="email"
                       placeholder="e.g. north@school.edu"
                       value={formData.email}
@@ -1327,10 +1230,9 @@ const BranchManagement = () => {
               {/* Street Address */}
               <Col xs={12} md={8}>
                 <Form.Group controlId="branchAddressInput">
-                  <Form.Label className="small fw-semibold text-dark">Street Address</Form.Label>
+                  <Form.Label className="fw-semibold text-dark">Street Address</Form.Label>
                   <Form.Control
                     type="text"
-                    size="sm"
                     name="address"
                     placeholder="Plot 45, Sector 5, Block B"
                     value={formData.address}
@@ -1342,10 +1244,9 @@ const BranchManagement = () => {
               {/* Pincode */}
               <Col xs={12} md={4}>
                 <Form.Group controlId="branchPincodeInput">
-                  <Form.Label className="small fw-semibold text-dark">Pincode / Postal Code</Form.Label>
+                  <Form.Label className="fw-semibold text-dark">Pincode / Postal Code</Form.Label>
                   <Form.Control
                     type="text"
-                    size="sm"
                     name="pincode"
                     placeholder="e.g. 110001"
                     value={formData.pincode}
@@ -1357,10 +1258,9 @@ const BranchManagement = () => {
               {/* Country */}
               <Col xs={12} md={4}>
                 <Form.Group controlId="branchCountrySelect">
-                  <Form.Label className="small fw-semibold text-dark">Country</Form.Label>
+                  <Form.Label className="fw-semibold text-dark">Country</Form.Label>
                   <AppSelect
                     inputId="branchCountrySelect"
-                    size="sm"
                     options={countryOptions}
                     value={
                       countryOptions.find((o) => String(o.value) === String(selectedCountryId)) ||
@@ -1377,10 +1277,9 @@ const BranchManagement = () => {
               {/* State (Dependent on Country) */}
               <Col xs={12} md={4}>
                 <Form.Group controlId="branchStateSelect">
-                  <Form.Label className="small fw-semibold text-dark">State</Form.Label>
+                  <Form.Label className="fw-semibold text-dark">State</Form.Label>
                   <AppSelect
                     inputId="branchStateSelect"
-                    size="sm"
                     options={stateOptions}
                     value={
                       stateOptions.find((o) => String(o.value) === String(selectedStateId)) ||
@@ -1397,10 +1296,9 @@ const BranchManagement = () => {
               {/* City (Dependent on State) */}
               <Col xs={12} md={4}>
                 <Form.Group controlId="branchCitySelect">
-                  <Form.Label className="small fw-semibold text-dark">City</Form.Label>
+                  <Form.Label className="fw-semibold text-dark">City</Form.Label>
                   <AppSelect
                     inputId="branchCitySelect"
-                    size="sm"
                     options={cityOptions}
                     value={
                       cityOptions.find((o) => String(o.value) === String(selectedCityId)) || null
@@ -1416,13 +1314,12 @@ const BranchManagement = () => {
               {/* Status */}
               <Col xs={12} md={6}>
                 <Form.Group controlId="status">
-                  <Form.Label className="small fw-semibold text-dark">
+                  <Form.Label className="fw-semibold text-dark">
                     Status <span className="text-danger">*</span>
                   </Form.Label>
                   <AppSelect
                     inputId="status"
                     name="status"
-                    size="sm"
                     options={BRANCH_STATUS_OPTIONS}
                     value={
                       BRANCH_STATUS_OPTIONS.find(
@@ -1445,7 +1342,7 @@ const BranchManagement = () => {
                   type="switch"
                   id="is_main_branch"
                   name="is_main_branch"
-                  label={<span className="small fw-medium text-dark">Designate as Primary Campus</span>}
+                  label="Designate as Primary Campus"
                   checked={formData.is_main_branch === 1}
                   onChange={handleChange}
                 />
@@ -1454,13 +1351,7 @@ const BranchManagement = () => {
               {/* Attendance Location (Teacher App) */}
               <Col xs={12}>
                 <div className="border-top pt-3 mt-1">
-                  <h6 className="fw-bold text-dark mb-1 d-flex align-items-center gap-2">
-                    <i className="ti ti-map-pin text-primary"></i>
-                    <span>Attendance Location (Teacher App)</span>
-                  </h6>
-                  <p className="small text-muted mb-3">
-                    Pin the campus on the map and set the radius within which teachers can mark their own attendance.
-                  </p>
+                  <h6 className="fw-bold text-dark mb-2">Attendance Location (Teacher App)</h6>
                   {loadingBranchLocation ? (
                     <div className="text-center py-4 text-muted small">
                       <Spinner animation="border" variant="primary" size="sm" className="me-2" />
@@ -1482,7 +1373,6 @@ const BranchManagement = () => {
         <Modal.Footer className="border-top py-3 px-4 bg-white d-flex align-items-center justify-content-end gap-2 flex-shrink-0">
           <Button
             type="button"
-            size="sm"
             variant="outline-secondary"
             className="px-3"
             onClick={() => setShowModal(false)}
@@ -1493,73 +1383,11 @@ const BranchManagement = () => {
           <Button
             type="submit"
             form="branch-campus-form"
-            size="sm"
             variant="primary"
             className="px-3"
             disabled={submitting}
           >
             {submitting ? 'Saving...' : modalMode === 'add' ? 'Create' : 'Update'}
-          </Button>
-        </Modal.Footer>
-      </Modal>
-
-      {/* Manage Attendance Location Modal */}
-      <Modal
-        show={showLocationModal}
-        onHide={() => !savingLocation && setShowLocationModal(false)}
-        centered
-        size="xl"
-        scrollable
-      >
-        <Modal.Header closeButton className="border-bottom py-3 px-4 flex-shrink-0">
-          <Modal.Title as="h5" className="fw-bold text-dark d-flex align-items-center gap-2">
-            <i className="ti ti-map-pin text-primary fs-5"></i>
-            <span>Attendance Location{locationBranch ? ` – ${locationBranch.branch_name}` : ''}</span>
-          </Modal.Title>
-        </Modal.Header>
-        <Modal.Body className="p-4" style={{ overflowY: 'auto', minHeight: 0 }}>
-          {loadingLocationModal ? (
-            <div className="text-center py-5 text-muted small">
-              <Spinner animation="border" variant="primary" size="sm" className="me-2" />
-              Loading attendance location...
-            </div>
-          ) : (
-            showLocationModal && (
-              <BranchLocationPicker
-                value={locationModalData}
-                onChange={setLocationModalData}
-                disabled={savingLocation}
-                initialAddressHint={buildAddressHint([
-                  locationBranch?.address,
-                  locationBranch?.city,
-                  locationBranch?.state,
-                  locationBranch?.country,
-                  locationBranch?.pincode,
-                ])}
-              />
-            )
-          )}
-        </Modal.Body>
-        <Modal.Footer className="border-top py-3 px-4 bg-white d-flex align-items-center justify-content-end gap-2 flex-shrink-0">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline-secondary"
-            className="px-3"
-            onClick={() => setShowLocationModal(false)}
-            disabled={savingLocation}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="primary"
-            className="px-3"
-            onClick={handleSaveLocation}
-            disabled={savingLocation || loadingLocationModal}
-          >
-            {savingLocation ? 'Saving...' : 'Update'}
           </Button>
         </Modal.Footer>
       </Modal>

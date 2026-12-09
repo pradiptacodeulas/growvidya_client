@@ -1828,7 +1828,6 @@ const SubscriptionBilling = () => {
                                         </Button>
                                         <Form.Control
                                           type="number"
-                                          size="sm"
                                           min={minQty}
                                           step={minQty}
                                           className="text-center fw-bold"
@@ -2029,7 +2028,6 @@ const SubscriptionBilling = () => {
                                           </Button>
                                           <Form.Control
                                             type="number"
-                                            size="sm"
                                             min={minQty}
                                             className="text-center fw-bold px-1"
                                             style={{ width: '64px' }}
@@ -2141,7 +2139,7 @@ const SubscriptionBilling = () => {
                           <div className="border-top pt-3 mt-3">
                             {!addonAppliedCoupon ? (
                               <Form onSubmit={handleApplyAddonCoupon}>
-                                <InputGroup size="sm">
+                                <InputGroup>
                                   <Form.Control
                                     type="text"
                                     className="text-uppercase"
@@ -2305,7 +2303,6 @@ const SubscriptionBilling = () => {
                                     </div>
                                     <Form.Control
                                       type="text"
-                                      size="sm"
                                       placeholder="Enter Bank UTR / Reference Number *"
                                       value={addonUtr}
                                       onChange={(e) => setAddonUtr(e.target.value)}

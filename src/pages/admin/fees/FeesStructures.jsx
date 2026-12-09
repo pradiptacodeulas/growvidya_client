@@ -423,7 +423,6 @@ const FeesStructures = () => {
                 <Col sm={4} lg="auto" style={{ minWidth: '185px' }}>
                   <AppSelect
                     inputId="structures-filter-year"
-                    size="sm"
                     options={academicYearOptions}
                     value={
                       academicYearOptions.find((o) => String(o.value) === String(selectedYear)) ||
@@ -440,7 +439,6 @@ const FeesStructures = () => {
                 <Col sm={4} lg="auto" style={{ minWidth: '150px' }}>
                   <AppSelect
                     inputId="structures-filter-status"
-                    size="sm"
                     options={STATUS_FILTER_OPTIONS}
                     value={
                       STATUS_FILTER_OPTIONS.find(
@@ -458,7 +456,7 @@ const FeesStructures = () => {
                 </Col>
 
                 <Col sm={4} lg="auto">
-                  <InputGroup size="sm" style={{ minWidth: '190px' }}>
+                  <InputGroup style={{ minWidth: '190px' }}>
                     <InputGroup.Text>
                       <i className="ti ti-search"></i>
                     </InputGroup.Text>

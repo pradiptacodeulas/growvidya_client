@@ -917,12 +917,11 @@ const FeesInvoices = () => {
             <Row className="g-3 align-items-end">
               <Col xs={12} sm={6} md={4} xl={2}>
                 <Form.Group controlId="filter_year">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     <i className="ti ti-calendar me-1"></i>Academic Year
                   </Form.Label>
                   <AppSelect
                     id="filter_year"
-                    size="sm"
                     options={academicYearOptions}
                     value={academicYearOptions.find((o) => String(o.value) === String(filterYear)) || null}
                     onChange={(opt) => {
@@ -937,12 +936,11 @@ const FeesInvoices = () => {
 
               <Col xs={12} sm={6} md={4} xl={2}>
                 <Form.Group controlId="filter_class">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     <i className="ti ti-school me-1"></i>Class
                   </Form.Label>
                   <AppSelect
                     id="filter_class"
-                    size="sm"
                     options={classOptions}
                     value={classOptions.find((o) => String(o.value) === String(filterClass)) || null}
                     onChange={(opt) => handleClassChange(opt ? opt.value : '')}
@@ -954,12 +952,11 @@ const FeesInvoices = () => {
 
               <Col xs={12} sm={6} md={4} xl={2}>
                 <Form.Group controlId="filter_section">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     <i className="ti ti-layout-grid me-1"></i>Section
                   </Form.Label>
                   <AppSelect
                     id="filter_section"
-                    size="sm"
                     options={filterSectionOptions}
                     value={filterSectionOptions.find((o) => String(o.value) === String(filterSection)) || null}
                     onChange={(opt) => {
@@ -976,12 +973,11 @@ const FeesInvoices = () => {
 
               <Col xs={12} sm={6} md={4} xl={2}>
                 <Form.Group controlId="filter_structure">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     <i className="ti ti-layers-difference me-1"></i>Fee Structure
                   </Form.Label>
                   <AppSelect
                     id="filter_structure"
-                    size="sm"
                     options={filterStructureOptions}
                     value={
                       filterStructureOptions.find((o) => String(o.value) === String(filterStructure)) || null
@@ -998,13 +994,12 @@ const FeesInvoices = () => {
 
               <Col xs={12} sm={6} md={4} xl={2}>
                 <Form.Group controlId="filter_status">
-                  <Form.Label className="fw-semibold small mb-1">
+                  <Form.Label className="fw-semibold mb-1">
                     <i className="ti ti-chart-pie me-1"></i>Status
                   </Form.Label>
                   <AppSelect
                     id="filter_status"
                     name="status"
-                    size="sm"
                     options={STATUS_FILTER_OPTIONS}
                     value={STATUS_FILTER_OPTIONS.find((o) => o.value === filterStatus) || null}
                     onChange={(opt) => {
@@ -1021,12 +1016,11 @@ const FeesInvoices = () => {
               </Col>
 
               <Col xs={12} sm={6} md={4} xl={2} className="d-flex gap-2">
-                <Button type="submit" size="sm" variant="primary" className="w-100">
+                <Button type="submit" variant="primary" className="w-100">
                   <i className="ti ti-search me-1"></i>Filter
                 </Button>
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline-secondary"
                   onClick={handleResetFilters}
                   className="w-100"

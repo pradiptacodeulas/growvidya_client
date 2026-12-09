@@ -1510,11 +1510,10 @@ const SubscriptionConfigure = () => {
                                         </Button>
                                         <Form.Control
                                           type="number"
-                                          size="sm"
                                           min={minQty}
                                           step={minQty}
-                                          className="text-center fw-bold small px-1"
-                                          style={{ width: '88px', height: '30px' }}
+                                          className="text-center fw-bold px-1"
+                                          style={{ width: '88px' }}
                                           value={currentQty}
                                           onChange={(e) => handleSetNotificationQty(record, e.target.value)}
                                           onBlur={() => {
@@ -1897,10 +1896,9 @@ const SubscriptionConfigure = () => {
                                     </Button>
                                     <Form.Control
                                       type="number"
-                                      size="sm"
                                       min={minQty}
                                       className="text-center fw-bold px-1"
-                                      style={{ width: '64px', height: '30px' }}
+                                      style={{ width: '64px' }}
                                       value={currentQty}
                                       onChange={(e) => handleSetCardQty(card, e.target.value)}
                                     />
@@ -2166,12 +2164,11 @@ const SubscriptionConfigure = () => {
                       </Row>
 
                       <div>
-                        <Form.Label className="small fw-semibold text-dark mb-1">
+                        <Form.Label className="fw-semibold text-dark mb-1">
                           Bank Transfer Reference / UTR Number <span className="text-danger">*</span>
                         </Form.Label>
                         <Form.Control
                           type="text"
-                          size="sm"
                           placeholder="e.g. UTR202610299876 or IMPS Reference ID"
                           value={utrNumber}
                           onChange={(e) => setUtrNumber(e.target.value)}
@@ -2292,7 +2289,7 @@ const SubscriptionConfigure = () => {
                 {!appliedCoupon ? (
                   <div>
                     <Form onSubmit={handleApplyCoupon}>
-                      <InputGroup size="sm">
+                      <InputGroup>
                         <Form.Control
                           type="text"
                           className="text-uppercase fw-semibold"

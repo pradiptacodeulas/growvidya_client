@@ -278,12 +278,11 @@ const ExamSubjectList = () => {
           <Row className="g-3">
             <Col md={3}>
               <Form.Group controlId="examSubjectExamFilter">
-                <Form.Label className="fw-semibold small mb-1">
+                <Form.Label className="fw-semibold mb-1">
                   Exam <span className="text-danger">*</span>
                 </Form.Label>
                 <AppSelect
                   id="exam-subject-exam"
-                  size="sm"
                   isClearable
                   isLoading={filtersLoading}
                   options={examOptions}
@@ -298,12 +297,11 @@ const ExamSubjectList = () => {
 
             <Col md={3}>
               <Form.Group controlId="examSubjectClassFilter">
-                <Form.Label className="fw-semibold small mb-1">
+                <Form.Label className="fw-semibold mb-1">
                   Class <span className="text-danger">*</span>
                 </Form.Label>
                 <AppSelect
                   id="exam-subject-class"
-                  size="sm"
                   isClearable
                   isLoading={filtersLoading}
                   options={classOptions}

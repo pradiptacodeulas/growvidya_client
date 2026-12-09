@@ -953,7 +953,6 @@ const SalaryManagement = () => {
                     <Form.Label className="fw-semibold small mb-1">Salary Month</Form.Label>
                     <Form.Control
                       type="month"
-                      size="sm"
                       value={bulkMonth}
                       onChange={(e) => {
                         const m = e.target.value;
@@ -979,7 +978,6 @@ const SalaryManagement = () => {
                     </Form.Label>
                     <Form.Control
                       type="date"
-                      size="sm"
                       value={bulkPaymentDate}
                       onChange={(e) => {
                         const dt = e.target.value;
@@ -994,7 +992,6 @@ const SalaryManagement = () => {
                     <Form.Label className="fw-semibold small mb-1">Beneficiary Type</Form.Label>
                     <AppSelect
                       id="bulk-user-type-filter"
-                      size="sm"
                       options={BULK_USER_TYPE_OPTIONS}
                       value={
                         BULK_USER_TYPE_OPTIONS.find(
@@ -1027,7 +1024,6 @@ const SalaryManagement = () => {
                       return (
                         <AppSelect
                           id="bulk-eligibility-filter"
-                          size="sm"
                           options={eligibilityOptions}
                           value={
                             eligibilityOptions.find((opt) => opt.value === bulkEligibilityFilter) ||
@@ -1044,7 +1040,6 @@ const SalaryManagement = () => {
                     <Form.Label className="fw-semibold small mb-1">Payment Status</Form.Label>
                     <AppSelect
                       id="bulk-payment-status"
-                      size="sm"
                       options={BULK_PAYMENT_STATUS_OPTIONS}
                       value={
                         BULK_PAYMENT_STATUS_OPTIONS.find(
@@ -1060,7 +1055,6 @@ const SalaryManagement = () => {
                     <Form.Label className="fw-semibold small mb-1">Search Beneficiary</Form.Label>
                     <Form.Control
                       type="search"
-                      size="sm"
                       placeholder="Name, ID, Bank..."
                       value={bulkSearch}
                       onChange={(e) => setBulkSearch(e.target.value)}
@@ -1312,7 +1306,6 @@ const SalaryManagement = () => {
                                   type="number"
                                   min="0"
                                   step="0.01"
-                                  size="sm"
                                   disabled={!isSelectable}
                                   className="text-end fw-semibold"
                                   placeholder="0.00"
@@ -1331,7 +1324,6 @@ const SalaryManagement = () => {
                                   type="number"
                                   min="0"
                                   step="0.01"
-                                  size="sm"
                                   disabled={!isSelectable}
                                   className="text-end"
                                   placeholder="0.00"
@@ -1466,7 +1458,6 @@ const SalaryManagement = () => {
                     </Form.Label>
                     <Form.Control
                       type="text"
-                      size="sm"
                       style={{ width: '170px' }}
                       placeholder={`SAL-${bulkPaymentDate.replace(/-/g, '')}`}
                       value={bulkTxPrefix}
@@ -1537,7 +1528,6 @@ const SalaryManagement = () => {
                             <td>
                               <Form.Control
                                 type="text"
-                                size="sm"
                                 placeholder="Auto-generated"
                                 value={nums.customTxId}
                                 onChange={(e) =>
@@ -1747,7 +1737,6 @@ const SalaryManagement = () => {
                   <div style={{ width: '140px' }}>
                     <AppSelect
                       id="salary-history-role-filter"
-                      size="sm"
                       options={HISTORY_ROLE_FILTER_OPTIONS}
                       value={
                         HISTORY_ROLE_FILTER_OPTIONS.find(
@@ -1766,7 +1755,6 @@ const SalaryManagement = () => {
                   <div style={{ width: '160px' }}>
                     <AppSelect
                       id="salary-history-status-filter"
-                      size="sm"
                       options={HISTORY_STATUS_FILTER_OPTIONS}
                       value={
                         HISTORY_STATUS_FILTER_OPTIONS.find(
@@ -1784,7 +1772,7 @@ const SalaryManagement = () => {
                   </div>
                 </>
               )}
-              <InputGroup size="sm" style={{ width: '220px' }}>
+              <InputGroup style={{ width: '220px' }}>
                 <InputGroup.Text>
                   <i className="ti ti-search"></i>
                 </InputGroup.Text>

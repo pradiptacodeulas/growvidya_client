@@ -558,7 +558,6 @@ const ViewStudentAssignmentSubmission = () => {
           <div style={{ minWidth: '240px' }}>
             <Form.Control
               type="search"
-              size="sm"
               className="rounded-pill px-3"
               placeholder="Search questions or answers..."
               value={questionSearch}
@@ -839,7 +838,6 @@ const ViewStudentAssignmentSubmission = () => {
                             </Form.Label>
                             <Form.Control
                               type="number"
-                              size="sm"
                               min="0"
                               max={qMarks}
                               step="0.25"
@@ -869,7 +867,6 @@ const ViewStudentAssignmentSubmission = () => {
                           <div className="flex-grow-1" style={{ maxWidth: '420px' }}>
                             <Form.Control
                               type="text"
-                              size="sm"
                               placeholder="Optional teacher remarks / feedback for this question..."
                               value={draft.teacher_remarks}
                               onChange={(e) => handleDraftChange(q.id, 'teacher_remarks', e.target.value)}

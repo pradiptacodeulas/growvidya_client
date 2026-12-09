@@ -771,7 +771,6 @@ const EventList = () => {
         <div style={{ minWidth: '145px' }}>
           <AppSelect
             id="event-timeline-filter"
-            size="sm"
             options={TIMELINE_FILTER_OPTIONS}
             value={
               TIMELINE_FILTER_OPTIONS.find((opt) => opt.value === String(timelineFilter)) || null
@@ -792,7 +791,6 @@ const EventList = () => {
         <div style={{ minWidth: '130px' }}>
           <AppSelect
             id="event-status-filter"
-            size="sm"
             options={STATUS_FILTER_OPTIONS}
             value={
               STATUS_FILTER_OPTIONS.find((opt) => opt.value === String(statusFilter)) || null
@@ -813,7 +811,6 @@ const EventList = () => {
         <div style={{ minWidth: '125px' }}>
           <AppSelect
             id="event-year-filter"
-            size="sm"
             options={yearFilterOptions}
             value={yearFilterOptions.find((opt) => opt.value === String(yearFilter)) || null}
             onChange={(opt) => handleYearFilterChange(opt ? opt.value : 'all')}
@@ -829,7 +826,6 @@ const EventList = () => {
         <div style={{ minWidth: '140px' }}>
           <AppSelect
             id="event-month-filter"
-            size="sm"
             options={monthFilterOptions}
             value={monthFilterOptions.find((opt) => opt.value === String(monthFilter)) || null}
             onChange={(opt) => {

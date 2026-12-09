@@ -392,10 +392,9 @@ const ExamScheduleList = () => {
           <Row className="g-3">
             <Col md={3}>
               <Form.Group controlId="examScheduleYearFilter">
-                <Form.Label className="fw-semibold small mb-1">Academic Year</Form.Label>
+                <Form.Label className="fw-semibold mb-1">Academic Year</Form.Label>
                 <AppSelect
                   id="exam-schedule-year"
-                  size="sm"
                   isClearable
                   isLoading={initialLoading}
                   options={academicYearOptions}
@@ -412,10 +411,9 @@ const ExamScheduleList = () => {
 
             <Col md={3}>
               <Form.Group controlId="examScheduleExamFilter">
-                <Form.Label className="fw-semibold small mb-1">Exam</Form.Label>
+                <Form.Label className="fw-semibold mb-1">Exam</Form.Label>
                 <AppSelect
                   id="exam-schedule-exam"
-                  size="sm"
                   isClearable
                   isLoading={initialLoading || examsLoading}
                   options={examOptions}
@@ -430,10 +428,9 @@ const ExamScheduleList = () => {
 
             <Col md={3}>
               <Form.Group controlId="examScheduleClassFilter">
-                <Form.Label className="fw-semibold small mb-1">Class</Form.Label>
+                <Form.Label className="fw-semibold mb-1">Class</Form.Label>
                 <AppSelect
                   id="exam-schedule-class"
-                  size="sm"
                   isClearable
                   isLoading={initialLoading}
                   options={classOptions}

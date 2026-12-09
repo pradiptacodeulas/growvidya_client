@@ -10,14 +10,14 @@ export const ACCURACY_MIN = 10;
 export const ACCURACY_MAX = 500;
 
 export const DEFAULT_BRANCH_LOCATION = {
-  latitude: 22.4793,
-  longitude: 88.3639,
+  latitude: null,
+  longitude: null,
   geo_address: '',
   attendance_radius_m: 150,
   gps_max_accuracy_m: 100,
   late_after: '09:30',
   working_days: '1,2,3,4,5,6',
-  geo_attendance_enabled: 1,
+  geo_attendance_enabled: 0,
 };
 
 const toNullableNumber = (v) => {
@@ -72,20 +72,23 @@ export const parseWorkingDays = (str) =>
  */
 export const validateBranchLocation = (value) => {
   const v = value || {};
-  const lat = toNullableNumber(v.latitude);
-  const lng = toNullableNumber(v.longitude);
   const enabled = Number(v.geo_attendance_enabled) === 1;
 
-  if (enabled && (lat === null || lng === null)) {
-    return 'Please pin the campus location on the map (or turn off app attendance).';
+  // When Teacher App attendance is switched off, geofence setup is optional and hidden
+  if (!enabled) {
+    return null;
   }
-  if ((lat === null) !== (lng === null)) {
-    return 'Both latitude and longitude are required for the campus location.';
+
+  const lat = toNullableNumber(v.latitude);
+  const lng = toNullableNumber(v.longitude);
+
+  if (lat === null || lng === null) {
+    return 'Please pin the campus location on the map (or turn off Attendance Location).';
   }
-  if (lat !== null && (lat < -90 || lat > 90)) {
+  if (lat < -90 || lat > 90) {
     return 'Latitude must be between -90 and 90.';
   }
-  if (lng !== null && (lng < -180 || lng > 180)) {
+  if (lng < -180 || lng > 180) {
     return 'Longitude must be between -180 and 180.';
   }
   const radius = toNullableNumber(v.attendance_radius_m);
@@ -110,17 +113,49 @@ export const validateBranchLocation = (value) => {
 
 /**
  * Normalizes the picker value into the API payload shape (numbers parsed, time trimmed).
+ * When app attendance is disabled, falls back any cleared/invalid geofence values to safe
+ * server defaults so saving basic campus edits is never blocked.
  */
 export const toBranchLocationPayload = (value) => {
   const v = value || {};
+  const enabled = Number(v.geo_attendance_enabled) === 1 ? 1 : 0;
+
+  let lat = toNullableNumber(v.latitude);
+  let lng = toNullableNumber(v.longitude);
+  if (lat === null || lng === null || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    lat = null;
+    lng = null;
+  }
+
+  const rawRadius = toNullableNumber(v.attendance_radius_m);
+  const safeRadius =
+    rawRadius !== null && rawRadius >= RADIUS_MIN && rawRadius <= RADIUS_MAX
+      ? Math.round(rawRadius)
+      : DEFAULT_BRANCH_LOCATION.attendance_radius_m;
+
+  const rawAccuracy = toNullableNumber(v.gps_max_accuracy_m);
+  const safeAccuracy =
+    rawAccuracy !== null && rawAccuracy >= ACCURACY_MIN && rawAccuracy <= ACCURACY_MAX
+      ? Math.round(rawAccuracy)
+      : DEFAULT_BRANCH_LOCATION.gps_max_accuracy_m;
+
+  const rawLateAfter = String(v.late_after || '').slice(0, 5);
+  const safeLateAfter = /^([01]\d|2[0-3]):[0-5]\d$/.test(rawLateAfter)
+    ? rawLateAfter
+    : DEFAULT_BRANCH_LOCATION.late_after;
+
+  const parsedDays = parseWorkingDays(v.working_days);
+  const safeWorkingDays =
+    parsedDays.length > 0 ? parsedDays.join(',') : DEFAULT_BRANCH_LOCATION.working_days;
+
   return {
-    latitude: toNullableNumber(v.latitude),
-    longitude: toNullableNumber(v.longitude),
-    geo_address: v.geo_address ? String(v.geo_address).trim() : null,
-    attendance_radius_m: Math.round(Number(v.attendance_radius_m)),
-    gps_max_accuracy_m: Math.round(Number(v.gps_max_accuracy_m)),
-    late_after: String(v.late_after || '').slice(0, 5),
-    working_days: parseWorkingDays(v.working_days).join(','),
-    geo_attendance_enabled: Number(v.geo_attendance_enabled) === 1 ? 1 : 0,
+    latitude: lat,
+    longitude: lng,
+    geo_address: v.geo_address ? String(v.geo_address).trim().slice(0, 500) : null,
+    attendance_radius_m: safeRadius,
+    gps_max_accuracy_m: safeAccuracy,
+    late_after: safeLateAfter,
+    working_days: safeWorkingDays,
+    geo_attendance_enabled: enabled,
   };
 };

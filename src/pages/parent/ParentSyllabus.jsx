@@ -222,7 +222,6 @@ const ParentSyllabus = () => {
             <div style={{ minWidth: '180px' }}>
               <AppSelect
                 id="parent-syllabus-subject-filter"
-                size="sm"
                 options={subjectSelectOptions}
                 value={
                   subjectSelectOptions.find((opt) => opt.value === String(selectedSubject)) || null
@@ -239,7 +238,6 @@ const ParentSyllabus = () => {
             <div style={{ minWidth: '150px' }}>
               <AppSelect
                 id="parent-syllabus-status-filter"
-                size="sm"
                 aria-label="Filter by status"
                 options={STATUS_OPTIONS}
                 value={
@@ -256,7 +254,7 @@ const ParentSyllabus = () => {
             </div>
 
             <div style={{ minWidth: '190px' }}>
-              <InputGroup size="sm">
+              <InputGroup>
                 <InputGroup.Text className="bg-white">
                   <i className="ti ti-search text-muted"></i>
                 </InputGroup.Text>
