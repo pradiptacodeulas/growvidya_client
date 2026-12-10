@@ -15,7 +15,11 @@ import {
 import { fetchStaffAttendanceListApi } from '../../../api/adminAttendance.api';
 import Avatar from '../../../components/common/Avatar';
 import DataTable from '../../../components/common/DataTable';
-import { formatCheckInTime } from '../../../utils/attendanceTime.util';
+import ManualCheckOutModal from '../../../components/attendance/ManualCheckOutModal';
+import {
+  formatAttendanceTime,
+  formatWorkingDuration,
+} from '../../../utils/attendanceTime.util';
 
 const getAttendanceBadge = (status) => {
   const s = String(status !== null && status !== undefined ? status : '').toLowerCase().trim();
@@ -140,6 +144,7 @@ const StaffAttendanceList = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
   const [search, setSearch] = useState('');
+  const [checkOutTarget, setCheckOutTarget] = useState(null);
 
   const loadAttendance = useCallback(
     async (targetPage = currentPage, targetLimit = pageSize, targetSearch = search) => {
@@ -257,12 +262,55 @@ const StaffAttendanceList = () => {
       {
         accessorKey: 'check_in_time',
         header: 'Check-in Time',
-        width: '130px',
+        width: '125px',
         align: 'center',
         sortable: true,
         cell: ({ value }) => (
-          <span className="text-dark small">{formatCheckInTime(value) || '—'}</span>
+          <span className="text-dark small">{formatAttendanceTime(value) || '—'}</span>
         ),
+      },
+      {
+        accessorKey: 'check_out_time',
+        header: 'Check-out Time',
+        width: '130px',
+        align: 'center',
+        sortable: true,
+        cell: ({ value, row }) => {
+          const isPresentLike = [1, 2, 3].includes(Number(row.attendance));
+          if (!value) {
+            return isPresentLike ? (
+              <Button
+                variant="outline-warning"
+                size="sm"
+                className="py-0 px-2"
+                onClick={() => setCheckOutTarget(row)}
+                title="Record manual check-out"
+              >
+                <i className="ti ti-logout me-1"></i>Check Out
+              </Button>
+            ) : (
+              <span className="text-muted small">—</span>
+            );
+          }
+          return (
+            <span
+              className="text-dark small"
+              title={row.check_out_source ? `Check-out via ${row.check_out_source}` : undefined}
+            >
+              {formatAttendanceTime(value)}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: 'working_minutes',
+        header: 'Duration',
+        width: '95px',
+        align: 'center',
+        cell: ({ value, row }) => {
+          const formatted = formatWorkingDuration(row.check_in_time, row.check_out_time, value);
+          return <span className="text-dark small fw-medium">{formatted || '—'}</span>;
+        },
       },
       {
         accessorKey: 'source',
@@ -354,6 +402,15 @@ const StaffAttendanceList = () => {
         onSearchChange={handleSearchChange}
         searchPlaceholder="Search staff by name or code..."
         emptyMessage={`No staff attendance records found for ${targetDate}.`}
+      />
+
+      <ManualCheckOutModal
+        show={Boolean(checkOutTarget)}
+        onHide={() => setCheckOutTarget(null)}
+        entityType="staff"
+        record={checkOutTarget}
+        date={targetDate}
+        onSuccess={() => loadAttendance(currentPage, pageSize, search)}
       />
     </div>
   );

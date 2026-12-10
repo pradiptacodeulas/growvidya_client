@@ -24,7 +24,59 @@ import {
 import Avatar from '../../../components/common/Avatar';
 import AppSelect from '../../../components/common/AppSelect';
 import DataTable from '../../../components/common/DataTable';
+import ManualCheckOutModal from '../../../components/attendance/ManualCheckOutModal';
 import { encodeParam } from '../../../utils/idHelper';
+import {
+  formatAttendanceTime,
+  formatWorkingDuration,
+} from '../../../utils/attendanceTime.util';
+
+const getSourceBadge = (source) => {
+  const s = String(source || '').toLowerCase();
+  if (s === 'qr') {
+    return (
+      <Badge
+        bg="primary-subtle"
+        text="primary"
+        className="border border-primary-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-qrcode"></i>QR
+      </Badge>
+    );
+  }
+  if (s === 'machine') {
+    return (
+      <Badge
+        bg="info-subtle"
+        className="text-info-emphasis border border-info-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-fingerprint"></i>Machine
+      </Badge>
+    );
+  }
+  if (s === 'app') {
+    return (
+      <Badge
+        bg="success-subtle"
+        text="success"
+        className="border border-success-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-device-mobile"></i>App
+      </Badge>
+    );
+  }
+  if (s === 'admin') {
+    return (
+      <Badge
+        bg="secondary-subtle"
+        className="text-secondary-emphasis border border-secondary-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-user-shield"></i>Admin
+      </Badge>
+    );
+  }
+  return <span className="text-muted">—</span>;
+};
 
 const getAttendanceBadge = (status) => {
   const s = String(status !== null && status !== undefined ? status : '').toLowerCase().trim();
@@ -99,6 +151,7 @@ const StudentAttendanceList = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
   const [search, setSearch] = useState('');
+  const [checkOutTarget, setCheckOutTarget] = useState(null);
 
   // Load Meta Options
   useEffect(() => {
@@ -319,10 +372,68 @@ const StudentAttendanceList = () => {
       {
         accessorKey: 'attendance',
         header: 'Attendance',
-        width: '140px',
+        width: '130px',
         align: 'center',
         sortable: true,
         cell: ({ value }) => getAttendanceBadge(value),
+      },
+      {
+        accessorKey: 'source',
+        header: 'Source',
+        width: '100px',
+        align: 'center',
+        cell: ({ value }) => getSourceBadge(value),
+      },
+      {
+        accessorKey: 'check_in_time',
+        header: 'Check-in',
+        width: '110px',
+        align: 'center',
+        cell: ({ value }) => (
+          <span className="text-dark small">{formatAttendanceTime(value) || '—'}</span>
+        ),
+      },
+      {
+        accessorKey: 'check_out_time',
+        header: 'Check-out',
+        width: '125px',
+        align: 'center',
+        cell: ({ value, row }) => {
+          const isPresentLike = [1, 2, 3].includes(Number(row.attendance));
+          if (!value) {
+            return !isTeacher && isPresentLike ? (
+              <Button
+                variant="outline-warning"
+                size="sm"
+                className="py-0 px-2"
+                onClick={() => setCheckOutTarget(row)}
+                title="Record manual check-out"
+              >
+                <i className="ti ti-logout me-1"></i>Check Out
+              </Button>
+            ) : (
+              <span className="text-muted small">—</span>
+            );
+          }
+          return (
+            <span
+              className="text-dark small"
+              title={row.check_out_source ? `Check-out via ${row.check_out_source}` : undefined}
+            >
+              {formatAttendanceTime(value)}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: 'working_minutes',
+        header: 'Duration',
+        width: '95px',
+        align: 'center',
+        cell: ({ value, row }) => {
+          const formatted = formatWorkingDuration(row.check_in_time, row.check_out_time, value);
+          return <span className="text-dark small fw-medium">{formatted || '—'}</span>;
+        },
       },
       {
         accessorKey: 'notes',
@@ -330,7 +441,7 @@ const StudentAttendanceList = () => {
         cell: ({ value }) => <span className="text-muted small">{value || '—'}</span>,
       },
     ],
-    [basePath]
+    [basePath, isTeacher]
   );
 
   const classOptions = useMemo(
@@ -507,6 +618,27 @@ const StudentAttendanceList = () => {
         searchPlaceholder="Search student by name or admission no..."
         emptyMessage="No student attendance records found for the selected criteria."
       />
+
+      {!isTeacher && (
+        <ManualCheckOutModal
+          show={Boolean(checkOutTarget)}
+          onHide={() => setCheckOutTarget(null)}
+          entityType="student"
+          record={checkOutTarget}
+          date={filter.date}
+          onSuccess={() =>
+            loadAttendance(
+              filter.class_id,
+              filter.section_id,
+              filter.academic_year,
+              filter.date,
+              currentPage,
+              pageSize,
+              search
+            )
+          }
+        />
+      )}
     </div>
   );
 };

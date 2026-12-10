@@ -14,16 +14,11 @@ import {
   Circle,
   ArrowLeft,
   Users,
-  Shield,
-  Briefcase,
-  GraduationCap,
-  HeartHandshake,
   Download,
   Loader2,
   AlertCircle,
   RefreshCw,
   MessageSquare,
-  Sparkles,
   Trash2,
   Ban,
 } from 'lucide-react';
@@ -101,22 +96,22 @@ const getRoleBadge = (contactOrRole) => {
     case 'admin': {
       const label = dynamicRoleName || 'Admin';
       if (isAdminDisplayRole(label, adminType)) {
-        return { label, bg: '#fef2f2', text: '#dc2626', border: '#fecaca', icon: Shield };
+        return { label, bg: '#fef2f2', text: '#dc2626', border: '#fecaca' };
       }
-      return { label, bg: '#fffbeb', text: '#b45309', border: '#fde68a', icon: Briefcase };
+      return { label, bg: '#fffbeb', text: '#b45309', border: '#fde68a' };
     }
     case 'teacher':
-      return { label: dynamicRoleName || 'Teacher', bg: '#eff6ff', text: '#2563eb', border: '#bfdbfe', icon: GraduationCap };
+      return { label: dynamicRoleName || 'Teacher', bg: '#eff6ff', text: '#2563eb', border: '#bfdbfe' };
     case 'parent':
-      return { label: dynamicRoleName || 'Parent', bg: '#fdf2f8', text: '#db2777', border: '#fbcfe8', icon: HeartHandshake };
+      return { label: dynamicRoleName || 'Parent', bg: '#fdf2f8', text: '#db2777', border: '#fbcfe8' };
     case 'student':
-      return { label: dynamicRoleName || 'Student', bg: '#f0fdf4', text: '#16a34a', border: '#bbf7d0', icon: Users };
+      return { label: dynamicRoleName || 'Student', bg: '#f0fdf4', text: '#16a34a', border: '#bbf7d0' };
     default:
-      return { label: dynamicRoleName || role || 'Staff', bg: '#f3f4f6', text: '#4b5563', border: '#e5e7eb', icon: Users };
+      return { label: dynamicRoleName || role || 'Staff', bg: '#f3f4f6', text: '#4b5563', border: '#e5e7eb' };
   }
 };
 
-const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Messages' }) => {
+const ChatBox = ({ currentUserRole = 'admin', currentUserId = null }) => {
   const [contacts, setContacts] = useState([]);
   const [contactsError, setContactsError] = useState(null);
   const [conversationError, setConversationError] = useState(null);
@@ -138,6 +133,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
 
   const messagesEndRef = useRef(null);
   const chatScrollContainerRef = useRef(null);
+  const filterBarRef = useRef(null);
   const fileInputRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const selectedContactRef = useRef(selectedContact);
@@ -752,6 +748,15 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
   // Build dynamic user-type filter tabs from the live contacts returned by the server
   const filterTabs = useMemo(() => buildDynamicChatFilterTabs(contacts), [contacts]);
 
+  const handleFilterWheel = useCallback((e) => {
+    const el = filterBarRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    }
+  }, []);
+
   // If the currently selected category no longer exists after a refresh, safely fall back to 'all'
   useEffect(() => {
     if (activeTab === 'all' || activeTab === 'unread') return;
@@ -835,6 +840,13 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
           color: #1d4ed8 !important;
           transform: translateY(-1px);
         }
+        .chat-contact-item {
+          padding: 3px 0;
+          border-bottom: 1px solid #eef2f7;
+        }
+        .chat-contact-item:last-child {
+          border-bottom: none;
+        }
         .chat-contact-btn {
           transition: all 0.15s ease;
         }
@@ -855,20 +867,43 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
         }
         .chat-filter-bar {
           display: flex;
-          flex-wrap: wrap;
+          flex-wrap: nowrap;
+          align-items: center;
           gap: 6px;
+          overflow-x: auto;
+          overflow-y: hidden;
+          -webkit-overflow-scrolling: touch;
+          scrollbar-width: thin;
+          scrollbar-color: #cbd5e1 transparent;
+          padding: 2px 1px 6px;
+          width: 100%;
+        }
+        .chat-filter-bar::-webkit-scrollbar {
+          height: 5px;
+        }
+        .chat-filter-bar::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .chat-filter-bar::-webkit-scrollbar-thumb {
+          background-color: #cbd5e1;
+          border-radius: 999px;
+        }
+        .chat-filter-bar::-webkit-scrollbar-thumb:hover {
+          background-color: #94a3b8;
         }
         .chat-filter-pill {
+          flex: 0 0 auto;
+          white-space: nowrap;
           display: inline-flex;
           align-items: center;
-          gap: 5px;
-          padding: 4px 10px;
-          font-size: 12px;
+          gap: 6px;
+          padding: 5px 12px;
+          font-size: 13px;
           font-weight: 600;
           border-radius: 999px;
           border: 1px solid #e2e8f0;
           background-color: #ffffff;
-          color: #475569;
+          color: #334155;
           cursor: pointer;
           transition: all 0.15s ease;
           line-height: 1.3;
@@ -876,7 +911,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
         .chat-filter-pill:hover {
           background-color: #f1f5f9;
           border-color: #cbd5e1;
-          color: #1e293b;
+          color: #0f172a;
         }
         .chat-filter-pill.is-active {
           background-color: #2563eb;
@@ -885,12 +920,12 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
           box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22);
         }
         .chat-filter-count {
-          font-size: 11px;
+          font-size: 12px;
           font-weight: 600;
-          padding: 0 5px;
+          padding: 0 6px;
           border-radius: 999px;
           background-color: #f1f5f9;
-          color: #64748b;
+          color: #475569;
         }
         .chat-filter-pill.is-active .chat-filter-count {
           background-color: rgba(255, 255, 255, 0.22);
@@ -910,33 +945,31 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
         >
           {/* Header & Search */}
           <div className="p-3 border-bottom bg-light bg-opacity-40" style={{ borderColor: '#f1f5f9' }}>
-            <div className="d-flex align-items-center justify-content-between mb-2">
-              <h5 className="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
-                <i className="ti ti-message-dots text-primary fs-5"></i>
-                {title}
-              </h5>
-              <div className="d-flex align-items-center gap-2">
-                <span className="badge bg-white text-secondary border px-2 py-1 small fw-normal">
-                  {isFiltered
-                    ? `${filteredContacts.length} of ${contacts.length}`
-                    : `${contacts.length} Contacts`}
+            <div className="d-flex align-items-center justify-content-end gap-2 mb-2">
+              {totalUnreadCount > 0 && (
+                <span
+                  className="badge rounded-pill bg-primary text-white px-2 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-sm"
+                  style={{ fontSize: '12.5px' }}
+                  title={`${totalUnreadCount} total unread message${totalUnreadCount > 1 ? 's' : ''}`}
+                >
+                  <span className="bg-white rounded-circle d-inline-block" style={{ width: 5, height: 5 }}></span>
+                  {totalUnreadCount > 99 ? '99+' : totalUnreadCount} new
                 </span>
-                {totalUnreadCount > 0 && (
-                  <span
-                    className="badge rounded-pill bg-primary text-white px-2 py-1 small fw-bold d-inline-flex align-items-center gap-1 shadow-sm"
-                    title={`${totalUnreadCount} total unread message${totalUnreadCount > 1 ? 's' : ''}`}
-                  >
-                    <span className="bg-white rounded-circle d-inline-block" style={{ width: 5, height: 5 }}></span>
-                    {totalUnreadCount > 99 ? '99+' : totalUnreadCount} new
-                  </span>
-                )}
-              </div>
+              )}
+              <span
+                className="badge bg-white text-secondary border px-2 py-1 fw-semibold"
+                style={{ fontSize: '12.5px' }}
+              >
+                {isFiltered
+                  ? `${filteredContacts.length} of ${contacts.length}`
+                  : `${contacts.length} Contacts`}
+              </span>
             </div>
 
             {/* Search Input */}
             <div className="position-relative mt-2">
               <Search
-                size={15}
+                size={16}
                 className="position-absolute text-muted"
                 style={{ top: '50%', left: '12px', transform: 'translateY(-50%)' }}
               />
@@ -946,7 +979,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                 placeholder="Search conversations..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                style={{ borderRadius: '20px', borderColor: '#e2e8f0' }}
+                style={{ borderRadius: '20px', borderColor: '#e2e8f0', fontSize: '14px', fontWeight: 500 }}
               />
               {searchTerm && (
                 <button
@@ -959,9 +992,15 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
               )}
             </div>
 
-            {/* Dynamic User-Type & Unread Filter Bar (available across all portals) */}
+            {/* Dynamic User-Type & Unread Filter Bar (single-row horizontally scrollable across all portals) */}
             {filterTabs.length > 1 && (
-              <div className="chat-filter-bar mt-2 pt-1" role="tablist" aria-label="Filter contacts by user type">
+              <div
+                ref={filterBarRef}
+                className="chat-filter-bar mt-2 pt-1"
+                role="tablist"
+                aria-label="Filter contacts by user type"
+                onWheel={handleFilterWheel}
+              >
                 {filterTabs.map((tab) => {
                   const isActive = activeTab === tab.key;
                   const showUnreadDot =
@@ -974,7 +1013,14 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                       role="tab"
                       aria-selected={isActive}
                       className={`chat-filter-pill ${isActive ? 'is-active' : ''}`}
-                      onClick={() => setActiveTab(tab.key)}
+                      onClick={(e) => {
+                        setActiveTab(tab.key);
+                        e.currentTarget.scrollIntoView({
+                          behavior: 'smooth',
+                          inline: 'nearest',
+                          block: 'nearest',
+                        });
+                      }}
                     >
                       <span>{tab.label}</span>
                       <span className="chat-filter-count">{tab.count}</span>
@@ -997,16 +1043,16 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
             {loadingContacts ? (
               <div className="text-center py-5 text-muted">
                 <Loader2 size={24} className="animate-spin mb-2 d-inline-block text-primary" />
-                <p className="small mb-0">Loading contacts...</p>
+                <p className="mb-0 fw-medium" style={{ fontSize: '14px' }}>Loading contacts...</p>
               </div>
             ) : contactsError ? (
               <div className="text-center py-5 px-3">
                 <AlertCircle size={32} className="text-danger mb-2 d-inline-block" />
-                <p className="small fw-semibold text-danger mb-1">Database / Server Error</p>
-                <small className="small text-muted d-block mb-3">{contactsError}</small>
+                <p className="fw-semibold text-danger mb-1" style={{ fontSize: '14.5px' }}>Database / Server Error</p>
+                <p className="text-muted d-block mb-3" style={{ fontSize: '13.5px', fontWeight: 500 }}>{contactsError}</p>
                 <button
                   type="button"
-                  className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                  className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 fw-medium"
                   onClick={loadContacts}
                 >
                   <RefreshCw size={12} />
@@ -1016,10 +1062,10 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
             ) : filteredContacts.length === 0 ? (
               <div className="text-center py-5 text-muted px-3">
                 <Users size={32} className="text-muted opacity-50 mb-2" />
-                <p className="small fw-medium mb-1">
+                <p className="fw-semibold mb-1 text-dark" style={{ fontSize: '14.5px' }}>
                   {activeTab === 'unread' ? 'All caught up!' : 'No contacts found'}
                 </p>
-                <small className="small text-muted d-block mb-2">
+                <p className="text-muted d-block mb-3" style={{ fontSize: '13.5px', fontWeight: 500 }}>
                   {searchTerm.trim()
                     ? 'No contacts match your current search and filter.'
                     : activeTab === 'unread'
@@ -1027,7 +1073,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                       : activeTab !== 'all'
                         ? 'No contacts found in this user category.'
                         : 'No registered contacts found in the school database.'}
-                </small>
+                </p>
                 {isFiltered && (
                   <button
                     type="button"
@@ -1050,7 +1096,6 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                     String(selectedContact.role).toLowerCase() === String(contact.role).toLowerCase();
                   const isOnline = checkContactOnline(contact);
                   const roleBadge = getRoleBadge(contact);
-                  const RoleIcon = roleBadge.icon;
                   const extraDesignation =
                     contact.designation &&
                     String(contact.designation).trim().toLowerCase() !==
@@ -1059,19 +1104,19 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                       : '';
 
                   return (
-                    <button
-                      key={`${contact.role}_${contact.id}`}
-                      type="button"
-                      className={`list-group-item list-group-item-action border-0 mb-1 w-100 text-start d-flex align-items-center gap-3 chat-contact-btn ${
-                        isSelected ? 'active-contact' : 'bg-transparent'
-                      }`}
-                      style={{
-                        borderRadius: '10px',
-                        padding: '9px 12px',
-                        borderLeft: isSelected ? '3px solid #2563eb' : '3px solid transparent',
-                      }}
-                      onClick={() => handleSelectContact(contact)}
-                    >
+                    <div key={`${contact.role}_${contact.id}`} className="chat-contact-item">
+                      <button
+                        type="button"
+                        className={`list-group-item list-group-item-action border-0 w-100 text-start d-flex align-items-center gap-3 chat-contact-btn ${
+                          isSelected ? 'active-contact' : 'bg-transparent'
+                        }`}
+                        style={{
+                          borderRadius: '10px',
+                          padding: '9px 12px',
+                          borderLeft: isSelected ? '3px solid #2563eb' : '3px solid transparent',
+                        }}
+                        onClick={() => handleSelectContact(contact)}
+                      >
                       {/* Avatar with Online Indicator */}
                       <div className="position-relative flex-shrink-0">
                         <Avatar
@@ -1096,98 +1141,106 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
 
                       {/* Contact Info */}
                       <div className="flex-grow-1 overflow-hidden" style={{ minWidth: 0 }}>
-                        <div className="d-flex align-items-center justify-content-between mb-1" style={{ minWidth: 0 }}>
-                          <h6
-                            className={`mb-0 text-truncate small ${
-                              contact.unread_count > 0 ? 'fw-bold text-dark' : 'fw-semibold text-dark'
-                            }`}
-                            style={{ minWidth: 0 }}
-                          >
-                            {contact.name}
-                          </h6>
+                        <div className="d-flex align-items-center justify-content-between gap-2" style={{ minWidth: 0 }}>
+                          <div className="d-flex align-items-center gap-2 overflow-hidden" style={{ minWidth: 0 }}>
+                            <h6
+                              className={`mb-0 text-truncate ${
+                                contact.unread_count > 0 ? 'fw-bold text-dark' : 'fw-semibold text-dark'
+                              }`}
+                              style={{ minWidth: 0, fontSize: '14.5px', lineHeight: 1.3 }}
+                            >
+                              {contact.name}
+                            </h6>
+                            <span
+                              className="badge d-inline-flex align-items-center py-1 px-2 fw-semibold flex-shrink-0"
+                              style={{
+                                backgroundColor: roleBadge.bg,
+                                color: roleBadge.text,
+                                border: `1px solid ${roleBadge.border}`,
+                                borderRadius: '10px',
+                                fontSize: '11.5px',
+                                lineHeight: 1.15,
+                              }}
+                            >
+                              {roleBadge.label}
+                            </span>
+                          </div>
                           {contact.last_message_time && (
-                            <span className={`small flex-shrink-0 ms-2 ${contact.unread_count > 0 ? 'text-primary fw-semibold' : 'text-muted'}`}>
+                            <span
+                              className={`flex-shrink-0 ${contact.unread_count > 0 ? 'text-primary fw-semibold' : 'text-muted fw-medium'}`}
+                              style={{ fontSize: '12px' }}
+                            >
                               {formatMessageTime(contact.last_message_time)}
                             </span>
                           )}
                         </div>
 
-                        {/* Role & Secondary Meta */}
-                        <div className="d-flex align-items-center gap-1 mb-1 overflow-hidden" style={{ minWidth: 0 }}>
-                          <span
-                            className="badge d-inline-flex align-items-center gap-1 py-1 px-2 small fw-normal flex-shrink-0"
-                            style={{
-                              backgroundColor: roleBadge.bg,
-                              color: roleBadge.text,
-                              border: `1px solid ${roleBadge.border}`,
-                              borderRadius: '10px',
-                            }}
-                          >
-                            <RoleIcon size={9} />
-                            {roleBadge.label}
-                          </span>
-                          {contact.subject_name && (
-                            <span className="small text-muted text-truncate" style={{ minWidth: 0 }}>
-                              • {contact.subject_name}
-                            </span>
-                          )}
-                          {contact.class_name && (
-                            <span className="small text-muted text-truncate" style={{ minWidth: 0 }}>
-                              • Cls: {contact.class_name} {contact.section_name ? `(${contact.section_name})` : ''}
-                            </span>
-                          )}
-                          {contact.child_name && (
-                            <span className="small text-muted text-truncate" style={{ minWidth: 0 }} title={`Child: ${contact.child_name}`}>
-                              • Child: {contact.child_name}
-                            </span>
-                          )}
-                          {extraDesignation && (
-                            <span className="small text-muted text-truncate" style={{ minWidth: 0 }}>
-                              • {extraDesignation}
-                            </span>
-                          )}
-                        </div>
+                        {/* Secondary Meta (only when present) */}
+                        {(() => {
+                          const metaParts = [
+                            contact.subject_name ? contact.subject_name : null,
+                            contact.class_name
+                              ? `Cls: ${contact.class_name}${contact.section_name ? ` (${contact.section_name})` : ''}`
+                              : null,
+                            contact.child_name ? `Child: ${contact.child_name}` : null,
+                            extraDesignation || null,
+                          ].filter(Boolean);
+                          if (metaParts.length === 0) return null;
+                          const metaText = metaParts.join(' • ');
+                          return (
+                            <div
+                              className="text-muted text-truncate mt-1 fw-medium"
+                              style={{ minWidth: 0, fontSize: '12.5px' }}
+                              title={metaText}
+                            >
+                              {metaText}
+                            </div>
+                          );
+                        })()}
 
-                        {/* Last Message Snippet */}
-                        <div className="d-flex align-items-center justify-content-between overflow-hidden" style={{ minWidth: 0 }}>
-                          <p
-                            className={`mb-0 small text-truncate pe-2 ${
-                              contact.unread_count > 0 ? 'fw-bold text-primary' : 'text-muted'
-                            }`}
-                            style={{ minWidth: 0, flex: 1 }}
-                          >
-                            {contact.last_message_is_outgoing && (
-                              <span className="me-1 text-muted flex-shrink-0">
-                                {contact.last_message_seen === 1 ? (
-                                  <CheckCheck size={12} className="text-primary d-inline" />
-                                ) : (
-                                  <Check size={12} className="d-inline" />
-                                )}
+                        {/* Last Message Snippet (only when a message or unread badge exists) */}
+                        {(contact.last_message || contact.unread_count > 0) && (
+                          <div className="d-flex align-items-center justify-content-between overflow-hidden mt-1" style={{ minWidth: 0 }}>
+                            <p
+                              className={`mb-0 text-truncate pe-2 ${
+                                contact.unread_count > 0 ? 'fw-semibold text-primary' : 'text-muted fw-medium'
+                              }`}
+                              style={{ minWidth: 0, flex: 1, fontSize: '13.5px' }}
+                            >
+                              {contact.last_message && contact.last_message_is_outgoing && (
+                                <span className="me-1 text-muted flex-shrink-0">
+                                  {contact.last_message_seen === 1 ? (
+                                    <CheckCheck size={13} className="text-primary d-inline" />
+                                  ) : (
+                                    <Check size={13} className="d-inline" />
+                                  )}
+                                </span>
+                              )}
+                              {contact.last_message || ''}
+                            </p>
+
+                            {contact.unread_count > 0 && (
+                              <span
+                                className="badge rounded-pill bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold shadow-sm flex-shrink-0 ms-2"
+                                style={{
+                                  minWidth: '22px',
+                                  height: '22px',
+                                  fontSize: '11.5px',
+                                  padding: contact.unread_count > 9 ? '0 6px' : '0',
+                                  lineHeight: 1,
+                                  boxShadow: '0 2px 5px rgba(13, 110, 253, 0.35)',
+                                  letterSpacing: '-0.2px',
+                                }}
+                                title={`${contact.unread_count} unread message${contact.unread_count > 1 ? 's' : ''}`}
+                              >
+                                {contact.unread_count > 99 ? '99+' : contact.unread_count}
                               </span>
                             )}
-                            {contact.last_message || <span className="fst-italic opacity-75">Click to chat</span>}
-                          </p>
-
-                          {contact.unread_count > 0 && (
-                            <span
-                              className="badge rounded-pill bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold shadow-sm flex-shrink-0 ms-2"
-                              style={{
-                                minWidth: '20px',
-                                height: '20px',
-                                fontSize: '10.5px',
-                                padding: contact.unread_count > 9 ? '0 6px' : '0',
-                                lineHeight: 1,
-                                boxShadow: '0 2px 5px rgba(13, 110, 253, 0.35)',
-                                letterSpacing: '-0.2px',
-                              }}
-                              title={`${contact.unread_count} unread message${contact.unread_count > 1 ? 's' : ''}`}
-                            >
-                              {contact.unread_count > 99 ? '99+' : contact.unread_count}
-                            </span>
-                          )}
-                        </div>
+                          </div>
+                        )}
                       </div>
-                    </button>
+                      </button>
+                    </div>
                   );
                 })}
               </div>
@@ -1247,27 +1300,29 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
 
                   <div>
                     <div className="d-flex align-items-center gap-2">
-                      <h6 className="mb-0 fw-bold text-dark">{selectedContact.name}</h6>
+                      <h6 className="mb-0 fw-bold text-dark" style={{ fontSize: '16px' }}>{selectedContact.name}</h6>
                       {(() => {
                         const b = getRoleBadge(selectedContact);
-                        const BIcon = b.icon;
                         return (
                           <span
-                            className="badge d-inline-flex align-items-center gap-1 py-1 px-2 small fw-medium"
+                            className="badge d-inline-flex align-items-center py-1 px-2 fw-semibold"
                             style={{
                               backgroundColor: b.bg,
                               color: b.text,
                               border: `1px solid ${b.border}`,
                               borderRadius: '12px',
+                              fontSize: '12px',
                             }}
                           >
-                            <BIcon size={10} />
                             {b.label}
                           </span>
                         );
                       })()}
                     </div>
-                    <div className="small text-muted d-flex align-items-center gap-2 mt-1 flex-wrap">
+                    <div
+                      className="text-muted d-flex align-items-center gap-2 mt-1 flex-wrap fw-medium"
+                      style={{ fontSize: '13px' }}
+                    >
                       {isTyping ? (
                         <span className="text-primary fw-medium d-inline-flex align-items-center gap-1">
                           <span className="spinner-grow spinner-grow-sm text-primary" style={{ width: '6px', height: '6px' }} />
@@ -1344,16 +1399,16 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                 {loadingMessages ? (
                   <div className="my-auto text-center py-5 text-muted">
                     <Loader2 size={24} className="animate-spin mb-2 d-inline-block text-primary" />
-                    <p className="small mb-0">Loading conversation...</p>
+                    <p className="mb-0 fw-medium" style={{ fontSize: '14px' }}>Loading conversation...</p>
                   </div>
                 ) : conversationError ? (
                   <div className="my-auto text-center py-5 px-4">
                     <AlertCircle size={36} className="text-danger mb-2 d-inline-block" />
-                    <h6 className="fw-bold text-danger mb-1">Failed to load conversation</h6>
-                    <p className="small text-muted mb-3">{conversationError}</p>
+                    <h6 className="fw-bold text-danger mb-1" style={{ fontSize: '15px' }}>Failed to load conversation</h6>
+                    <p className="text-muted mb-3 fw-medium" style={{ fontSize: '13.5px' }}>{conversationError}</p>
                     <button
                       type="button"
-                      className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                      className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 fw-medium"
                       onClick={loadConversation}
                     >
                       <RefreshCw size={12} />
@@ -1373,11 +1428,11 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                     >
                       <MessageSquare size={32} />
                     </div>
-                    <h6 className="fw-bold text-dark mb-1">No messages yet</h6>
-                    <p className="small text-muted mb-3" style={{ maxWidth: '340px', margin: '0 auto' }}>
+                    <h6 className="fw-bold text-dark mb-1" style={{ fontSize: '16px' }}>No messages yet</h6>
+                    <p className="text-muted mb-3 fw-medium" style={{ maxWidth: '360px', margin: '0 auto', fontSize: '14px' }}>
                       Start the conversation with <strong className="text-dark">{selectedContact.name}</strong>. Send a quick message below!
                     </p>
-                    <div className="d-flex flex-wrap gap-2 justify-content-center" style={{ maxWidth: '420px', margin: '0 auto' }}>
+                    <div className="d-flex flex-wrap gap-2 justify-content-center" style={{ maxWidth: '440px', margin: '0 auto' }}>
                       {[
                         '👋 Hi, hope you are doing well!',
                         'Good morning!',
@@ -1386,8 +1441,8 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                         <button
                           key={i}
                           type="button"
-                          className="btn btn-sm btn-light border bg-white shadow-sm starter-chip small text-dark px-3 py-1"
-                          style={{ borderRadius: '16px' }}
+                          className="btn btn-sm btn-light border bg-white shadow-sm starter-chip text-dark px-3 py-1 fw-medium"
+                          style={{ borderRadius: '16px', fontSize: '13.5px' }}
                           onClick={() => setMessageInput(starter)}
                         >
                           {starter}
@@ -1404,7 +1459,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                             className="badge bg-white text-secondary border px-3 py-1 shadow-sm"
                             style={{
                               borderRadius: '16px',
-                              fontSize: '12px',
+                              fontSize: '12.5px',
                               fontWeight: '600',
                               borderColor: '#e2e8f0',
                               color: '#495057',
@@ -1607,7 +1662,8 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                                   <span
                                     className="d-inline-flex align-items-center gap-1"
                                     style={{
-                                      fontSize: '13px',
+                                      fontSize: '14px',
+                                      fontWeight: 500,
                                       lineHeight: '1.45',
                                       fontStyle: 'italic',
                                       color: '#64748b',
@@ -1621,8 +1677,9 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                                   msg.message && (
                                     <span
                                       style={{
-                                        fontSize: '13.5px',
-                                        lineHeight: '1.45',
+                                        fontSize: '14.5px',
+                                        fontWeight: 500,
+                                        lineHeight: '1.48',
                                         whiteSpace: 'pre-wrap',
                                         wordBreak: 'break-word',
                                         flex: '1 1 auto',
@@ -1636,7 +1693,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                                 <span
                                   className="d-inline-flex align-items-center gap-1 ms-auto"
                                   style={{
-                                    fontSize: '11.5px',
+                                    fontSize: '12px',
                                     fontWeight: 500,
                                     lineHeight: '1',
                                     color: isDeleted
@@ -1794,7 +1851,8 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                       disabled={sending}
                       style={{
                         borderRadius: '24px',
-                        fontSize: '13.5px',
+                        fontSize: '14.5px',
+                        fontWeight: 500,
                         backgroundColor: '#f8fafc',
                         border: '1px solid #e2e8f0',
                         height: '44px',
@@ -1855,20 +1913,9 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                 <MessageSquare size={38} />
               </div>
               <h5 className="fw-bold text-dark mb-2 fs-5">Your Messages</h5>
-              <p className="small text-muted mb-4" style={{ maxWidth: '360px' }}>
+              <p className="text-muted mb-0 fw-medium" style={{ maxWidth: '380px', fontSize: '14px' }}>
                 Select a conversation from the left to view messages, send replies, share attachments, and see active presence.
               </p>
-              <div className="d-flex align-items-center gap-2 flex-wrap justify-content-center">
-                <span className="badge bg-white text-secondary border px-3 py-1 shadow-sm small d-inline-flex align-items-center gap-1">
-                  <Sparkles size={13} className="text-primary" /> Real-time sync
-                </span>
-                <span className="badge bg-white text-secondary border px-3 py-1 shadow-sm small d-inline-flex align-items-center gap-1">
-                  <Paperclip size={13} className="text-primary" /> File sharing
-                </span>
-                <span className="badge bg-white text-secondary border px-3 py-1 shadow-sm small d-inline-flex align-items-center gap-1">
-                  <Shield size={13} className="text-primary" /> Secure portal
-                </span>
-              </div>
             </div>
           )}
         </div>

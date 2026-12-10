@@ -15,8 +15,12 @@ import {
 import { fetchTeacherAttendanceListApi } from '../../../api/adminAttendance.api';
 import Avatar from '../../../components/common/Avatar';
 import DataTable from '../../../components/common/DataTable';
+import ManualCheckOutModal from '../../../components/attendance/ManualCheckOutModal';
 import { encodeParam } from '../../../utils/idHelper';
-import { formatCheckInTime } from '../../../utils/attendanceTime.util';
+import {
+  formatAttendanceTime,
+  formatWorkingDuration,
+} from '../../../utils/attendanceTime.util';
 
 const getAttendanceBadge = (status) => {
   const s = String(status !== null && status !== undefined ? status : '').toLowerCase().trim();
@@ -120,6 +124,7 @@ const TeacherAttendanceList = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
   const [search, setSearch] = useState('');
+  const [checkOutTarget, setCheckOutTarget] = useState(null);
 
   const loadAttendance = useCallback(
     async (targetPage = currentPage, targetLimit = pageSize, targetSearch = search) => {
@@ -252,8 +257,68 @@ const TeacherAttendanceList = () => {
         width: '110px',
         align: 'center',
         cell: ({ value }) => (
-          <span className="text-dark small">{formatCheckInTime(value) || '-'}</span>
+          <span className="text-dark small">{formatAttendanceTime(value) || '-'}</span>
         ),
+      },
+      {
+        accessorKey: 'check_out_time',
+        header: 'Check-out',
+        width: '130px',
+        align: 'center',
+        cell: ({ value, row }) => {
+          const isPresentLike = [1, 2, 3].includes(Number(row.attendance));
+          if (!value) {
+            return isPresentLike ? (
+              <Button
+                variant="outline-warning"
+                size="sm"
+                className="py-0 px-2"
+                onClick={() => setCheckOutTarget(row)}
+                title="Record manual check-out"
+              >
+                <i className="ti ti-logout me-1"></i>Check Out
+              </Button>
+            ) : (
+              <span className="text-muted small">-</span>
+            );
+          }
+          const hasOutCoords =
+            row.check_out_latitude !== null &&
+            row.check_out_latitude !== undefined &&
+            row.check_out_latitude !== '' &&
+            row.check_out_longitude !== null &&
+            row.check_out_longitude !== undefined &&
+            row.check_out_longitude !== '';
+          return (
+            <span
+              className="d-inline-flex align-items-center gap-1 text-dark small"
+              title={row.check_out_source ? `Check-out via ${row.check_out_source}` : undefined}
+            >
+              {formatAttendanceTime(value)}
+              {hasOutCoords && (
+                <a
+                  href={`https://www.google.com/maps?q=${row.check_out_latitude},${row.check_out_longitude}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-warning"
+                  title="View check-out location on map"
+                >
+                  <i className="ti ti-map-pin"></i>
+                </a>
+              )}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: 'working_minutes',
+        header: 'Duration',
+        width: '95px',
+        align: 'center',
+        cell: ({ value, row }) => {
+          const formatted = formatWorkingDuration(row.check_in_time, row.check_out_time, value);
+          return <span className="text-dark small fw-medium">{formatted || '—'}</span>;
+        },
       },
       {
         accessorKey: 'distance_m',
@@ -374,6 +439,15 @@ const TeacherAttendanceList = () => {
         onSearchChange={handleSearchChange}
         searchPlaceholder="Search teacher by name or code..."
         emptyMessage={`No teacher attendance records found for ${targetDate}.`}
+      />
+
+      <ManualCheckOutModal
+        show={Boolean(checkOutTarget)}
+        onHide={() => setCheckOutTarget(null)}
+        entityType="teacher"
+        record={checkOutTarget}
+        date={targetDate}
+        onSuccess={() => loadAttendance(currentPage, pageSize, search)}
       />
     </div>
   );

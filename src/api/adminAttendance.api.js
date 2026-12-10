@@ -108,3 +108,16 @@ export const saveStaffAttendanceApi = async (data) => {
   const response = await apiClient.post('/admin/attendance/staff/save', data);
   return response.data;
 };
+
+/* =========================================================================
+ * 4. MANUAL CHECK-OUT (Teacher / Staff / Student)
+ * ========================================================================= */
+
+/**
+ * Record manual check-out time for a teacher, staff member, or student
+ * @param {'teacher'|'staff'|'student'} entityType
+ */
+export const recordManualCheckOutApi = async (entityType, data) => {
+  const response = await apiClient.post(`/admin/attendance/${entityType}/check-out`, data);
+  return response.data;
+};

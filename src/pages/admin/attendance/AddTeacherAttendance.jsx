@@ -275,6 +275,7 @@ const AddTeacherAttendance = () => {
                                   {t.distance_m !== null && t.distance_m !== undefined && t.distance_m !== ''
                                     ? ` · ${Math.round(Number(t.distance_m))} m`
                                     : ''}
+                                  {t.check_out_time ? ` · Out ${formatCheckInTime(t.check_out_time)}` : ''}
                                 </small>
                               )}
                             </div>
