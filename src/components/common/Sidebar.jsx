@@ -124,7 +124,6 @@ const Sidebar = ({
     isLockedOut,
     isActive,
     isActivePaid,
-    isActiveTrial,
     daysLeft,
   } = useSubscription();
 
@@ -451,28 +450,6 @@ const Sidebar = ({
                         className="btn btn-danger btn-sm w-100 fw-semibold text-center d-block"
                       >
                         Review Billing
-                      </Link>
-                    </div>
-                  </li>
-                )}
-
-                {isActiveTrial && isBillingAdmin && showFullLogo && (
-                  <li className="p-2 mb-2">
-                    <div className="bg-warning-subtle border border-warning rounded p-2 text-dark small">
-                      <div className="d-flex align-items-center mb-1">
-                        <i className="ti ti-bolt text-warning-emphasis me-1"></i>
-                        <span className="fw-bold text-uppercase">
-                          {subscription?.plan_name || 'Trial'}
-                        </span>
-                      </div>
-                      <p className="mb-2 text-muted" style={{ lineHeight: '1.3' }}>
-                        Full evaluation access ({daysLeft === 0 ? 'Expires today' : `${daysLeft} days left`}).
-                      </p>
-                      <Link
-                        to="/admin/subscription"
-                        className="btn btn-warning btn-sm w-100 fw-semibold text-dark text-center d-block"
-                      >
-                        Upgrade Plan
                       </Link>
                     </div>
                   </li>
