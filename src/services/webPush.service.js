@@ -78,79 +78,100 @@ function notifyPermissionChanged(permission) {
   } catch (_) {}
 }
 
+let inFlightSubscribePromise = null;
+
 /**
  * Subscribe to Web Push notifications and register token with Growvidya backend
  * @param {boolean} userInitiated - true if triggered by clicking a button (allows permission prompt)
  */
-export const subscribeToWebPush = async (userInitiated = false) => {
+export const subscribeToWebPush = (userInitiated = false) => {
   if (!isWebPushSupported()) {
-    return { success: false, reason: 'unsupported' };
+    return Promise.resolve({ success: false, reason: 'unsupported' });
   }
 
-  try {
-    // 1. Check or request permission
-    let permission = Notification.permission;
-    if (userInitiated && permission !== 'granted') {
-      permission = await Notification.requestPermission();
-      notifyPermissionChanged(permission);
-    }
+  if (inFlightSubscribePromise && !userInitiated) {
+    return inFlightSubscribePromise;
+  }
 
-    if (permission !== 'granted') {
-      return { success: false, reason: 'permission_denied' };
-    }
+  const subscribePromise = (async () => {
+    try {
+      // 1. Check or request permission
+      let permission = Notification.permission;
+      if (userInitiated && permission !== 'granted') {
+        permission = await Notification.requestPermission();
+        notifyPermissionChanged(permission);
+      }
 
-    // 2. Ensure Service Worker is registered and active
-    let registration = await navigator.serviceWorker.getRegistration();
-    if (!registration) {
-      registration = await registerServiceWorker();
-    }
-    if (!registration) {
-      throw new Error('Service Worker could not be registered in this browser.');
-    }
-    await navigator.serviceWorker.ready;
+      if (permission !== 'granted') {
+        return { success: false, reason: 'permission_denied' };
+      }
 
-    // 3. Fetch public VAPID key from backend
-    const vapidRes = await fetch(`${getApiBaseUrl()}/notifications/vapid-public-key`);
-    if (!vapidRes.ok) {
-      throw new Error(`VAPID key request failed (${vapidRes.status})`);
-    }
-    const vapidJson = await vapidRes.json();
-    if (!vapidJson.success || !vapidJson.vapidPublicKey) {
-      throw new Error('Failed to retrieve VAPID public key from server');
-    }
+      // 2. Ensure Service Worker is registered and active
+      let registration = await navigator.serviceWorker.getRegistration();
+      if (!registration) {
+        registration = await registerServiceWorker();
+      }
+      if (!registration) {
+        throw new Error('Service Worker could not be registered in this browser.');
+      }
+      await navigator.serviceWorker.ready;
 
-    // 4. Retrieve existing or create new push subscription (re-subscribing if VAPID key rotated)
-    const convertedVapidKey = urlBase64ToUint8Array(vapidJson.vapidPublicKey);
-    let subscription = await registration.pushManager.getSubscription();
-    if (subscription && !subscriptionMatchesVapidKey(subscription, convertedVapidKey)) {
-      await subscription.unsubscribe().catch(() => {});
-      subscription = null;
-    }
-    if (!subscription) {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: convertedVapidKey,
+      // 3. Fetch public VAPID key from backend
+      const vapidRes = await fetch(`${getApiBaseUrl()}/notifications/vapid-public-key`);
+      if (!vapidRes.ok) {
+        throw new Error(`VAPID key request failed (${vapidRes.status})`);
+      }
+      const vapidJson = await vapidRes.json();
+      if (!vapidJson.success || !vapidJson.vapidPublicKey) {
+        throw new Error('Failed to retrieve VAPID public key from server');
+      }
+
+      // 4. Retrieve existing or create new push subscription (re-subscribing if VAPID key rotated)
+      const convertedVapidKey = urlBase64ToUint8Array(vapidJson.vapidPublicKey);
+      let subscription = await registration.pushManager.getSubscription();
+      if (subscription && !subscriptionMatchesVapidKey(subscription, convertedVapidKey)) {
+        await apiFetch('/notifications/device-token', {
+          method: 'DELETE',
+          body: JSON.stringify({ token: subscription }),
+        }).catch(() => {});
+        await subscription.unsubscribe().catch(() => {});
+        subscription = null;
+      }
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: convertedVapidKey,
+        });
+      }
+
+      // 5. Send subscription to Growvidya backend (apiFetch throws on non-2xx)
+      const browserName = getBrowserName();
+      await apiFetch('/notifications/device-token', {
+        method: 'POST',
+        body: JSON.stringify({
+          token: subscription,
+          device_type: 'web',
+          device_name: browserName,
+        }),
       });
+
+      localStorage.setItem('web_push_subscribed', 'true');
+      notifyPermissionChanged('granted');
+      return { success: true, subscription };
+    } catch (err) {
+      console.error('[subscribeToWebPush Error]:', err);
+      return { success: false, error: err.message };
     }
+  })();
 
-    // 5. Send subscription to Growvidya backend (apiFetch throws on non-2xx)
-    const browserName = getBrowserName();
-    await apiFetch('/notifications/device-token', {
-      method: 'POST',
-      body: JSON.stringify({
-        token: subscription,
-        device_type: 'web',
-        device_name: browserName,
-      }),
-    });
+  inFlightSubscribePromise = subscribePromise;
+  subscribePromise.finally(() => {
+    if (inFlightSubscribePromise === subscribePromise) {
+      inFlightSubscribePromise = null;
+    }
+  });
 
-    localStorage.setItem('web_push_subscribed', 'true');
-    notifyPermissionChanged('granted');
-    return { success: true, subscription };
-  } catch (err) {
-    console.error('[subscribeToWebPush Error]:', err);
-    return { success: false, error: err.message };
-  }
+  return subscribePromise;
 };
 
 /**
