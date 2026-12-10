@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
@@ -66,7 +66,9 @@ const AddStudentAttendance = () => {
   const [attendanceData, setAttendanceData] = useState({});
   const [notesData, setNotesData] = useState({});
   const [loading, setLoading] = useState(false);
+  const [metaReady, setMetaReady] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const requestIdRef = useRef(0);
 
   // Server-level Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -78,6 +80,12 @@ const AddStudentAttendance = () => {
   useEffect(() => {
     const loadMeta = async () => {
       try {
+        setMetaReady(false);
+        setStudents([]);
+        setAttendanceData({});
+        setNotesData({});
+        setCurrentPage(1);
+
         const fetchMeta = isTeacher ? fetchTeacherAttendanceMetaApi : fetchAttendanceMetaApi;
         const res = await fetchMeta();
         if (res?.data) {
@@ -90,7 +98,9 @@ const AddStudentAttendance = () => {
           setAcademicYears(acYears);
           setFilteredSections([]);
 
-          const currentYrObj = acYears.find((y) => y.is_current === 1 || y.is_current === '1' || y.isCurrent) || acYears[0];
+          const currentYrObj =
+            acYears.find((y) => Number(y.is_current) === 1 || String(y.is_current) === '1' || y.isCurrent) ||
+            acYears[0];
           const defaultYear = currentYrObj ? String(currentYrObj.id) : '';
 
           setFilter((prev) => ({
@@ -102,6 +112,8 @@ const AddStudentAttendance = () => {
         }
       } catch (err) {
         console.error('Error loading attendance meta:', err);
+      } finally {
+        setMetaReady(true);
       }
     };
 
@@ -151,6 +163,10 @@ const AddStudentAttendance = () => {
   // Fetch Student Roster with Server Pagination
   const loadStudents = useCallback(
     async (targetPage = 1) => {
+      if (!filter.academic_year && academicYears.length > 0) {
+        return;
+      }
+      const reqId = ++requestIdRef.current;
       try {
         setLoading(true);
         const fetchRoster = isTeacher ? fetchTeacherStudentsForAttendanceApi : fetchStudentsForAttendanceApi;
@@ -162,6 +178,9 @@ const AddStudentAttendance = () => {
           page: targetPage,
           limit: pageSize,
         });
+
+        // Ignore stale out-of-order responses from previous filter selections
+        if (reqId !== requestIdRef.current) return;
 
         const list = res?.data?.students || [];
         setStudents(list);
@@ -199,19 +218,23 @@ const AddStudentAttendance = () => {
           return next;
         });
       } catch (err) {
+        if (reqId !== requestIdRef.current) return;
         console.error('Error fetching students for attendance:', err);
         toast.error('Failed to load students roster.');
       } finally {
-        setLoading(false);
+        if (reqId === requestIdRef.current) {
+          setLoading(false);
+        }
       }
     },
-    [filter.class_id, filter.section_id, filter.academic_year, filter.date, pageSize, isTeacher]
+    [filter.class_id, filter.section_id, filter.academic_year, filter.date, pageSize, isTeacher, academicYears.length]
   );
 
-  // Automatically fetch students when filter criteria change
+  // Automatically fetch students once academic year meta is loaded and whenever filter criteria change
   useEffect(() => {
+    if (!metaReady) return;
     loadStudents(1);
-  }, [filter.class_id, filter.section_id, filter.academic_year, filter.date, loadStudents]);
+  }, [metaReady, filter.class_id, filter.section_id, filter.academic_year, filter.date, loadStudents]);
 
   const handleSearch = (e) => {
     if (e) e.preventDefault();
@@ -421,8 +444,8 @@ const AddStudentAttendance = () => {
                     options={academicYearOptions}
                     value={selectedAcademicYearOption}
                     onChange={(opt) => handleAcademicYearChange(opt ? opt.value : '')}
-                    placeholder="All Academic Years"
-                    isClearable
+                    placeholder="Select Academic Year"
+                    isClearable={false}
                   />
                 </Form.Group>
               </Col>
