@@ -1,5 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { studentLoginApi, verifyStudentPasscodeApi, getStudentProfileApi, studentLogoutApi } from '../../api/studentAuth.api';
+import { unsubscribeFromWebPush } from '../../services/webPush.service';
+import { disconnectSocket } from '../../services/socket.service';
 
 // Async Thunks
 export const loginStudent = createAsyncThunk(
@@ -74,6 +76,11 @@ export const checkStudentAuth = createAsyncThunk(
 );
 
 export const logoutStudent = createAsyncThunk('studentAuth/logoutStudent', async () => {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('student_token') : null;
+  // Unregister web push & disconnect socket BEFORE clearing auth credentials
+  await unsubscribeFromWebPush(token).catch(() => {});
+  disconnectSocket();
+
   try {
     await studentLogoutApi();
   } catch (e) {
@@ -96,6 +103,13 @@ const studentAuthSlice = createSlice({
   },
   reducers: {
     clearStudentAuthError: (state) => {
+      state.error = null;
+    },
+    resetStudentAuthState: (state) => {
+      state.student = null;
+      state.isAuthenticated = false;
+      state.loading = false;
+      state.checkingAuth = false;
       state.error = null;
     },
     updateStudentState: (state, action) => {
@@ -163,5 +177,5 @@ const studentAuthSlice = createSlice({
   },
 });
 
-export const { clearStudentAuthError, updateStudentState } = studentAuthSlice.actions;
+export const { clearStudentAuthError, resetStudentAuthState, updateStudentState } = studentAuthSlice.actions;
 export default studentAuthSlice.reducer;

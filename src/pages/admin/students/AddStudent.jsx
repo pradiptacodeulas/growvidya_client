@@ -18,7 +18,7 @@ import {
 } from 'react-bootstrap';
 import AppSelect from '../../../components/common/AppSelect';
 import apiClient from '../../../api/axios.config';
-import { decodeParam } from '../../../utils/idHelper';
+import { decodeParam, encodeParam } from '../../../utils/idHelper';
 import { useSubscription } from '../../../context/SubscriptionContext';
 
 const SERVER_BASE_URL = getServerBaseUrl();
@@ -224,6 +224,8 @@ const AddStudent = () => {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
+  const [archivedMeta, setArchivedMeta] = useState(null);
+  const isArchivedStudent = Boolean(isEditMode && archivedMeta);
 
   const clearError = (field) => {
     setErrors((prev) => {
@@ -461,13 +463,25 @@ const AddStudent = () => {
       const categoryId = resolveId(masters.categories || categories, s.category_id ?? s.category, 'category');
       const motherTongueId = resolveId(masters.motherTongues || motherTongues, s.mother_tongue_id ?? s.mother_tongue, 'mother_tongue');
 
+      const studentStatusCode = Number(s.status);
+      if (studentStatusCode === 3 || studentStatusCode === 5) {
+        setArchivedMeta({
+          status: studentStatusCode,
+          promotedToStudentId: s.promoted_to_student_id || null,
+          promotedToClassName: s.promoted_to_class_name || null,
+          promotedToAcademicYear: s.promoted_to_academic_year || null,
+        });
+      } else {
+        setArchivedMeta(null);
+      }
+
       setPersonalInfo({
         branch_id: s.branch_id ? String(s.branch_id) : '',
         academic_year: academicYearId,
         admission_number: s.admission_number || '',
         admission_date: s.admission_date ? s.admission_date.slice(0, 10) : '',
         date_of_birth: s.date_of_birth ? s.date_of_birth.slice(0, 10) : '',
-        status: String(Number(s.status) === 2 ? 2 : 1),
+        status: [1, 2, 3, 5].includes(studentStatusCode) ? String(studentStatusCode) : '1',
         first_name: s.first_name || '',
         last_name: s.last_name || '',
         class_student: classId,
@@ -1933,6 +1947,13 @@ const AddStudent = () => {
   // Final Submit Handler
   const handleSubmitAll = async (e) => {
     if (e) e.preventDefault();
+    if (isArchivedStudent) {
+      const label = archivedMeta?.status === 5 ? 'Graduated' : 'Promoted';
+      toast.error(
+        `This ${label.toLowerCase()} student record is archived and read-only. Please edit their active session record instead.`
+      );
+      return;
+    }
     if (!validateAllTabs()) return;
 
     if (personalImgFile && personalImgFile.size > MAX_IMAGE_SIZE) {
@@ -2280,13 +2301,20 @@ const AddStudent = () => {
     [documentTypes]
   );
 
-  const statusOptions = useMemo(
-    () => [
+  const statusOptions = useMemo(() => {
+    const base = [
       { value: '1', label: 'Active' },
       { value: '2', label: 'Inactive' },
-    ],
-    []
-  );
+    ];
+    if (isArchivedStudent) {
+      if (archivedMeta?.status === 3) {
+        base.push({ value: '3', label: 'Promoted (Archived)' });
+      } else if (archivedMeta?.status === 5) {
+        base.push({ value: '5', label: 'Graduated (Archived)' });
+      }
+    }
+    return base;
+  }, [isArchivedStudent, archivedMeta]);
 
   const yesNoOptions = useMemo(
     () => [
@@ -2333,6 +2361,55 @@ const AddStudent = () => {
           </Breadcrumb>
         </Col>
       </Row>
+
+      {isArchivedStudent && (
+        <Alert
+          variant="warning"
+          className="border-warning d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 shadow-sm"
+        >
+          <div className="d-flex align-items-center gap-2">
+            <i className="ti ti-lock fs-4 text-warning"></i>
+            <div>
+              <strong className="d-block">
+                {archivedMeta?.status === 5
+                  ? 'Graduated Student Record — Read-Only'
+                  : 'Archived Promoted Student Record — Read-Only'}
+              </strong>
+              <span className="small">
+                {archivedMeta?.status === 5
+                  ? 'Graduated student records are archived to preserve academic history and cannot be edited or re-activated.'
+                  : `This student was promoted${
+                      archivedMeta?.promotedToClassName ? ` to ${archivedMeta.promotedToClassName}` : ''
+                    }${
+                      archivedMeta?.promotedToAcademicYear ? ` (${archivedMeta.promotedToAcademicYear})` : ''
+                    }. Past session records cannot be edited or re-activated.`}
+              </span>
+            </div>
+          </div>
+          <div className="d-flex align-items-center gap-2">
+            {archivedMeta?.promotedToStudentId && (
+              <Button
+                as={Link}
+                to={`/admin/students/${encodeParam(archivedMeta.promotedToStudentId)}`}
+                variant="primary"
+                size="sm"
+                className="fw-semibold"
+              >
+                <i className="ti ti-arrow-up-right me-1"></i>Open Active Profile
+              </Button>
+            )}
+            <Button
+              as={Link}
+              to={`/admin/students/${encodeParam(id)}`}
+              variant="outline-secondary"
+              size="sm"
+              className="fw-semibold bg-white"
+            >
+              Back to Profile
+            </Button>
+          </div>
+        </Alert>
+      )}
 
       {isStudentSeatQuotaFull && (
         <Alert
@@ -2616,6 +2693,7 @@ const AddStudent = () => {
                           value={findSelectedOption(statusOptions, personalInfo.status)}
                           isSearchable={false}
                           isClearable={false}
+                          isDisabled={isArchivedStudent}
                           onChange={(opt) =>
                             setPersonalInfo((prev) => ({ ...prev, status: opt?.value || '1' }))
                           }
@@ -4932,7 +5010,7 @@ const AddStudent = () => {
                     type="submit"
                     variant="success"
                     className="d-inline-flex align-items-center"
-                    disabled={submitting}
+                    disabled={submitting || isArchivedStudent}
                   >
                     {submitting ? (
                       <>

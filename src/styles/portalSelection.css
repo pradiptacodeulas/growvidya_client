@@ -107,6 +107,7 @@
 
 .portal-card-desc {
   font-size: 14px;
+  font-weight: 500;
   line-height: 1.45;
   margin: 0;
   color: var(--portal-text-inactive);
@@ -147,7 +148,8 @@
 }
 
 .portal-selection-footer {
-  font-size: 13px;
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
 /* Responsive adjustments */

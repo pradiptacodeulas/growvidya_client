@@ -28,7 +28,7 @@ const StudentMessages = () => {
       <ChatBox
         currentUserRole="student"
         currentUserId={student?.id}
-        title="Chat with Teachers"
+        title="Messages"
       />
     </div>
   );

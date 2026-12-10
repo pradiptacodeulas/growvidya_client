@@ -549,33 +549,47 @@ const ParentList = () => {
           parents.map((p, idx) => (
             <Col
               key={`parent-card-${p.id || idx}-${idx}`}
-              xl={3}
+              xxl={3}
+              xl={4}
               md={6}
               className="d-flex"
             >
               <input type="hidden" name="parent" className="parentId" value={p.id} />
               <Card className="flex-fill shadow-sm">
                 <Card.Header className="bg-white d-flex align-items-center justify-content-between gap-2">
-                  <a
-                    href="#"
-                    className="link-primary fw-semibold text-decoration-none"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      handleViewDetails(p.id);
-                    }}
-                  >
-                    {p.relation ||
-                      (p.parent_type === 2 ? 'Mother' : p.parent_type === 1 ? 'Father' : 'Guardian')}
-                  </a>
-                  <div className="d-flex align-items-center gap-1">
+                  <div className="overflow-hidden">
+                    <div
+                      className="text-uppercase fw-semibold text-muted lh-1 mb-1"
+                      style={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}
+                    >
+                      RELATION
+                    </div>
+                    <a
+                      href="#"
+                      className="text-dark fw-semibold text-decoration-none text-truncate d-block"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleViewDetails(p.id);
+                      }}
+                    >
+                      {p.relation ||
+                        (p.parent_type === 2 ? 'Mother' : p.parent_type === 1 ? 'Father' : 'Guardian')}
+                    </a>
+                  </div>
+                  <div className="d-flex align-items-center gap-2 flex-shrink-0">
                     <Badge
+                      pill
                       bg={Number(p.status) === 1 ? 'success-subtle' : 'danger-subtle'}
                       text={Number(p.status) === 1 ? 'success' : 'danger'}
-                      className="d-inline-flex align-items-center"
+                      className={`border ${
+                        Number(p.status) === 1
+                          ? 'border-success-subtle'
+                          : 'border-danger-subtle'
+                      } d-inline-flex align-items-center px-2 py-1`}
                     >
                       <i
                         className="ti ti-circle-filled me-1"
-                        style={{ fontSize: '6px' }}
+                        style={{ fontSize: '0.45rem' }}
                       ></i>
                       {Number(p.status) === 1 ? 'Active' : 'Inactive'}
                     </Badge>
@@ -583,13 +597,8 @@ const ParentList = () => {
                       inline={false}
                       items={[
                         {
-                          label: 'View Details',
-                          icon: 'ti ti-eye text-info',
-                          onClick: () => handleViewDetails(p.id),
-                        },
-                        {
                           label: 'Edit',
-                          icon: 'ti ti-edit-circle text-primary',
+                          icon: 'ti ti-edit-circle',
                           onClick: () => handleEditParent(p),
                         },
                         {
@@ -602,65 +611,91 @@ const ParentList = () => {
                     />
                   </div>
                 </Card.Header>
-                <Card.Body>
-                  <div className="bg-light rounded-2 p-3 mb-3">
-                    <div className="d-flex align-items-center">
-                      <a
-                        href="#"
-                        className="text-decoration-none flex-shrink-0"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          handleViewDetails(p.id);
-                        }}
-                      >
-                        <Avatar
-                          src={p.picture}
-                          name={p.full_name || `${p.first_name || ''} ${p.last_name || ''}`.trim()}
-                          size={48}
-                          alt="parent picture"
-                        />
-                      </a>
-                      <div className="ms-2 overflow-hidden">
-                        <h6 className="text-dark text-truncate mb-0">
-                          <a
-                            href="#"
-                            className="text-dark text-decoration-none"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              handleViewDetails(p.id);
-                            }}
-                          >
-                            {p.full_name || 'N/A'}
-                          </a>
-                        </h6>
-                        <p className="mb-0 text-muted small">Added on {formatDate(p.created_at)}</p>
-                      </div>
+                <Card.Body className="py-3">
+                  <div className="d-flex align-items-center mb-3 pb-1">
+                    <a
+                      href="#"
+                      className="text-decoration-none flex-shrink-0 me-3"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleViewDetails(p.id);
+                      }}
+                    >
+                      <Avatar
+                        src={p.picture}
+                        name={p.full_name || `${p.first_name || ''} ${p.last_name || ''}`.trim()}
+                        size={50}
+                        rounded={true}
+                        alt="parent picture"
+                      />
+                    </a>
+                    <div className="overflow-hidden">
+                      <h5 className="mb-1 fs-6 fw-bold text-truncate">
+                        <a
+                          href="#"
+                          className="text-dark text-decoration-none"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleViewDetails(p.id);
+                          }}
+                        >
+                          {p.full_name || 'N/A'}
+                        </a>
+                      </h5>
+                      <p className="mb-0 text-muted small text-truncate d-flex align-items-center">
+                        <i className="ti ti-calendar me-1 flex-shrink-0" style={{ fontSize: '0.85rem' }}></i>
+                        <span className="text-truncate">Added on {formatDate(p.created_at)}</span>
+                      </p>
                     </div>
                   </div>
-                  <div className="d-flex align-items-center justify-content-between gap-2">
-                    <div className="flex-grow-1 overflow-hidden">
-                      <p className="mb-0 small text-muted">Email</p>
-                      <p
-                        className="text-dark mb-0 small text-break fw-medium"
+                  <div className="d-flex flex-column gap-1 pt-1 small">
+                    <div className="d-flex align-items-center gap-1 overflow-hidden">
+                      <span
+                        className="text-muted text-uppercase fw-semibold flex-shrink-0"
+                        style={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}
+                      >
+                        EMAIL:
+                      </span>
+                      <span
+                        className="text-dark fw-semibold text-truncate"
                         title={p.email || 'N/A'}
                       >
                         {p.email || 'N/A'}
-                      </p>
+                      </span>
                     </div>
-                    <div className="text-end flex-shrink-0">
-                      <p className="mb-0 small text-muted">Phone</p>
-                      <p className="text-dark mb-0 small fw-medium">{p.phone || 'N/A'}</p>
+                    <div className="d-flex align-items-center gap-1">
+                      <span
+                        className="text-muted text-uppercase fw-semibold flex-shrink-0"
+                        style={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}
+                      >
+                        PHONE:
+                      </span>
+                      <span className="text-dark fw-semibold">{p.phone || 'N/A'}</span>
                     </div>
                   </div>
                 </Card.Body>
-                <Card.Footer className="bg-white d-flex align-items-center justify-content-between">
+                <Card.Footer className="bg-white d-flex align-items-center justify-content-between gap-2">
+                  {p.branch_name ? (
+                    <span
+                      className="text-muted small text-truncate d-inline-flex align-items-center flex-grow-1"
+                      style={{ minWidth: 0 }}
+                      title={`Campus: ${p.branch_name}`}
+                    >
+                      <i className="ti ti-building me-1 text-primary flex-shrink-0"></i>
+                      <span className="text-truncate">{p.branch_name}</span>
+                    </span>
+                  ) : (
+                    <span></span>
+                  )}
                   <Button
                     type="button"
-                    variant="outline-primary"
+                    variant="link"
                     size="sm"
+                    className="p-0 text-decoration-none fw-semibold flex-shrink-0 d-inline-flex align-items-center gap-1"
                     onClick={() => handleViewDetails(p.id)}
                   >
-                    View Details
+                    View Profile
+                    <i className="ti ti-arrow-right" style={{ fontSize: '0.9rem' }}></i>
                   </Button>
                 </Card.Footer>
               </Card>

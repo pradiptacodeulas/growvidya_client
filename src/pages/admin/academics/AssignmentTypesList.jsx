@@ -196,7 +196,6 @@ const AssignmentTypesList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Assignment Types"
-        subtitle="Manage assignment classifications and project types."
         columns={columns}
         data={types}
         loading={loading}

@@ -6,10 +6,11 @@ import 'react-toastify/dist/ReactToastify.css';
 import './styles/custom-toast.css';
 
 import { store } from './store/store';
-import { checkAdminAuth } from './store/slices/authSlice';
-import { checkTeacherAuth } from './store/slices/teacherAuthSlice';
-import { checkParentAuth } from './store/slices/parentAuthSlice';
-import { checkStudentAuth } from './store/slices/studentAuthSlice';
+import { checkAdminAuth, resetAdminAuthState } from './store/slices/authSlice';
+import { checkTeacherAuth, resetTeacherAuthState } from './store/slices/teacherAuthSlice';
+import { checkParentAuth, resetParentAuthState } from './store/slices/parentAuthSlice';
+import { checkStudentAuth, resetStudentAuthState } from './store/slices/studentAuthSlice';
+import { disconnectSocket } from './services/socket.service';
 import { SubscriptionProvider } from './context/SubscriptionContext';
 import LoadingScreen from './components/common/LoadingScreen';
 import GlobalConfirmModal from './components/common/GlobalConfirmModal';
@@ -86,6 +87,61 @@ function AppContent() {
     if (localStorage.getItem('student_token')) {
       dispatch(checkStudentAuth());
     }
+  }, [dispatch]);
+
+  // Synchronize forced 401 session expiry (axios + apiFetch) and cross-tab logouts into Redux
+  useEffect(() => {
+    const resetPortalAuth = (portal) => {
+      if (portal === 'parent') {
+        dispatch(resetParentAuthState());
+      } else if (portal === 'teacher') {
+        dispatch(resetTeacherAuthState());
+      } else if (portal === 'student') {
+        dispatch(resetStudentAuthState());
+      } else {
+        dispatch(resetAdminAuthState());
+      }
+      disconnectSocket();
+    };
+
+    const handleUnauthorized = (event) => {
+      const detail = event?.detail || {};
+      const pathname = detail.pathname || window.location.pathname || '';
+      const portal =
+        detail.portal ||
+        (pathname.startsWith('/parent')
+          ? 'parent'
+          : pathname.startsWith('/teacher')
+          ? 'teacher'
+          : pathname.startsWith('/student')
+          ? 'student'
+          : 'admin');
+      resetPortalAuth(portal);
+    };
+
+    const handleStorageSync = (event) => {
+      // Only react when a portal token is removed (logged out in another tab) or storage is cleared
+      if (event.newValue !== null) return;
+      if (event.key === null) {
+        dispatch(resetAdminAuthState());
+        dispatch(resetTeacherAuthState());
+        dispatch(resetParentAuthState());
+        dispatch(resetStudentAuthState());
+        disconnectSocket();
+        return;
+      }
+      if (event.key === 'admin_token' || event.key === 'token') resetPortalAuth('admin');
+      else if (event.key === 'teacher_token') resetPortalAuth('teacher');
+      else if (event.key === 'parent_token') resetPortalAuth('parent');
+      else if (event.key === 'student_token') resetPortalAuth('student');
+    };
+
+    window.addEventListener('auth_unauthorized', handleUnauthorized);
+    window.addEventListener('storage', handleStorageSync);
+    return () => {
+      window.removeEventListener('auth_unauthorized', handleUnauthorized);
+      window.removeEventListener('storage', handleStorageSync);
+    };
   }, [dispatch]);
 
   return (

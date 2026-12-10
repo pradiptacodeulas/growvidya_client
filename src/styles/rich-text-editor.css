@@ -1,0 +1,330 @@
+/* ==========================================================================
+   Growvidya Tiptap Rich Text Editor & Read-Only Content Styles
+   Shared between <RichTextEditor /> and <RichTextViewer /> so edited content
+   looks identical across Admin, Teacher, Parent, and Student portals.
+   ========================================================================== */
+
+.tiptap-wrapper {
+  border: 1px solid #dee2e6;
+  border-radius: 0.5rem;
+  background-color: #ffffff;
+  overflow: hidden;
+  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.tiptap-wrapper:focus-within {
+  border-color: #86b7fe;
+  box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.15);
+}
+
+.tiptap-wrapper.tiptap-disabled {
+  background-color: #f8f9fa;
+  opacity: 0.78;
+}
+
+/* Primary Toolbar */
+.tiptap-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.5rem 0.625rem;
+  background-color: #f8f9fa;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.tiptap-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 0.45rem;
+  font-size: 0.875rem;
+  border-radius: 0.375rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #495057;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.tiptap-toolbar-btn:hover:not(:disabled) {
+  background-color: #e9ecef;
+  color: #212529;
+}
+
+.tiptap-toolbar-btn.is-active {
+  background-color: #e7f1ff;
+  border-color: #b6d4fe;
+  color: #0d6efd;
+  font-weight: 600;
+}
+
+.tiptap-toolbar-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tiptap-toolbar-divider {
+  width: 1px;
+  height: 20px;
+  background-color: #dee2e6;
+  margin: 0 0.25rem;
+}
+
+/* Contextual Table Controls Sub-Bar */
+.tiptap-table-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.35rem 0.625rem;
+  background-color: #f1f5f9;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 0.78rem;
+}
+
+.tiptap-table-toolbar .tiptap-toolbar-btn {
+  height: 26px;
+  font-size: 0.75rem;
+  gap: 0.25rem;
+  padding: 0 0.5rem;
+  border-color: #dee2e6;
+  background-color: #ffffff;
+}
+
+.tiptap-table-toolbar .tiptap-toolbar-btn:hover:not(:disabled) {
+  background-color: #e9ecef;
+}
+
+/* Floating Selection BubbleMenu */
+.tiptap-bubble-menu {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.25rem 0.35rem;
+  background-color: #212529;
+  border-radius: 0.5rem;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+}
+
+.tiptap-bubble-menu .tiptap-bubble-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 0.4rem;
+  border: none;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: #f8f9fa;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.tiptap-bubble-menu .tiptap-bubble-btn:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.tiptap-bubble-menu .tiptap-bubble-btn.is-active {
+  background-color: #0d6efd;
+  color: #ffffff;
+}
+
+/* Draft Restored Notice Bar */
+.tiptap-draft-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  background-color: #eff6ff;
+  border-bottom: 1px solid #bfdbfe;
+  font-size: 0.8rem;
+  color: #1e40af;
+}
+
+/* Editable ProseMirror Canvas */
+.tiptap-editor-content .ProseMirror {
+  padding: 0.9rem 1rem;
+  outline: none;
+  min-height: inherit;
+  line-height: 1.65;
+  font-size: 0.9375rem;
+  color: #212529;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+/* Placeholder rendered by @tiptap/extensions Placeholder */
+.tiptap-editor-content .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #94a3b8;
+  pointer-events: none;
+  height: 0;
+}
+
+/* Footer Status Bar */
+.tiptap-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.35rem 0.75rem;
+  background-color: #f8f9fa;
+  border-top: 1px solid #e9ecef;
+  font-size: 0.75rem;
+  color: #6c757d;
+}
+
+/* ==========================================================================
+   Shared Typography & Content Rules (Editor + Read-Only Viewers)
+   ========================================================================== */
+
+.tiptap-editor-content .ProseMirror > *:first-child,
+.rich-text-content > *:first-child {
+  margin-top: 0;
+}
+
+.tiptap-editor-content .ProseMirror > *:last-child,
+.rich-text-content > *:last-child {
+  margin-bottom: 0;
+}
+
+.tiptap-editor-content .ProseMirror p,
+.rich-text-content p {
+  margin-bottom: 0.65rem;
+}
+
+.tiptap-editor-content .ProseMirror h2,
+.rich-text-content h2 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+  color: #111827;
+}
+
+.tiptap-editor-content .ProseMirror h3,
+.rich-text-content h3 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-top: 0.85rem;
+  margin-bottom: 0.45rem;
+  color: #1f2937;
+}
+
+.tiptap-editor-content .ProseMirror h4,
+.rich-text-content h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-top: 0.75rem;
+  margin-bottom: 0.4rem;
+  color: #374151;
+}
+
+.tiptap-editor-content .ProseMirror ul,
+.tiptap-editor-content .ProseMirror ol,
+.rich-text-content ul,
+.rich-text-content ol {
+  padding-left: 1.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.tiptap-editor-content .ProseMirror li,
+.rich-text-content li {
+  margin-bottom: 0.25rem;
+}
+
+.tiptap-editor-content .ProseMirror li > p,
+.rich-text-content li > p {
+  margin-bottom: 0.2rem;
+}
+
+.tiptap-editor-content .ProseMirror blockquote,
+.rich-text-content blockquote {
+  border-left: 3px solid #0d6efd;
+  background-color: #f8fafc;
+  padding: 0.5rem 0.9rem;
+  margin: 0.75rem 0;
+  border-radius: 0 0.375rem 0.375rem 0;
+  color: #475569;
+  font-style: italic;
+}
+
+.tiptap-editor-content .ProseMirror hr,
+.rich-text-content hr {
+  border: none;
+  border-top: 1px solid #dee2e6;
+  margin: 1rem 0;
+}
+
+.tiptap-editor-content .ProseMirror a,
+.rich-text-content a {
+  color: #0d6efd;
+  text-decoration: underline;
+  word-break: break-word;
+}
+
+.tiptap-editor-content .ProseMirror code,
+.rich-text-content code {
+  background-color: #f1f5f9;
+  color: #be123c;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.25rem;
+  font-size: 0.875em;
+}
+
+/* Tables inside Editor & Read-Only Viewers */
+.tiptap-editor-content .ProseMirror table,
+.rich-text-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  table-layout: auto;
+  overflow-x: auto;
+}
+
+.tiptap-editor-content .ProseMirror th,
+.tiptap-editor-content .ProseMirror td,
+.rich-text-content th,
+.rich-text-content td {
+  border: 1px solid #dee2e6;
+  padding: 0.5rem 0.65rem;
+  vertical-align: top;
+  min-width: 72px;
+  position: relative;
+}
+
+.tiptap-editor-content .ProseMirror th,
+.rich-text-content th {
+  background-color: #f8f9fa;
+  font-weight: 600;
+  text-align: left;
+  color: #1f2937;
+}
+
+.tiptap-editor-content .ProseMirror th p,
+.tiptap-editor-content .ProseMirror td p,
+.rich-text-content th p,
+.rich-text-content td p {
+  margin-bottom: 0;
+}
+
+/* Selected table cell highlight during editing */
+.tiptap-editor-content .ProseMirror .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(13, 110, 253, 0.12);
+  pointer-events: none;
+}
+
+.rich-text-content {
+  word-break: break-word;
+  overflow-wrap: break-word;
+}

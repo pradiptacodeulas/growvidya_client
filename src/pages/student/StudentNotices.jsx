@@ -14,6 +14,7 @@ import {
 import { toast } from 'react-toastify';
 import { fetchStudentNoticesApi } from '../../api/studentPortal.api';
 import NoData from '../../components/common/NoData';
+import RichTextViewer from '../../components/common/RichTextViewer';
 import StudentPagination from '../../components/student/StudentPagination';
 
 const stripHtml = (html) => {
@@ -273,12 +274,10 @@ const StudentNotices = () => {
           </div>
         </Modal.Header>
         <Modal.Body>
-          <div
+          <RichTextViewer
+            html={selectedNotice?.message}
+            emptyText="No details provided."
             className="p-3 bg-light rounded border text-dark"
-            dangerouslySetInnerHTML={{
-              __html:
-                selectedNotice?.message || '<p class="text-muted mb-0">No details provided.</p>',
-            }}
           />
         </Modal.Body>
         <Modal.Footer>

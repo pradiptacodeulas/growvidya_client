@@ -238,7 +238,6 @@ const GradeSettingsList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Grade Scales"
-        subtitle="Manage performance evaluation scales and percentage boundaries."
         columns={columns}
         data={grades}
         loading={loading}

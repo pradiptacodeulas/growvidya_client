@@ -50,17 +50,22 @@ const toYmd = (val) => {
 
 const getAttendanceStatusMeta = (raw) => {
   const val = String(raw ?? '').trim().toLowerCase();
-  if (val === '1' || val === 'present' || val === 'p') {
-    return { label: 'Present', bg: 'success', color: '#198754' };
-  }
   if (val === '0' || val === 'absent' || val === 'a') {
     return { label: 'Absent', bg: 'danger', color: '#dc3545' };
   }
-  if (val === '2' || val === 'late' || val === 'l') {
-    return { label: 'Late', bg: 'warning', text: 'dark', color: '#ffc107' };
-  }
-  if (val === '3' || val === 'halfday' || val === 'half_day' || val === 'hd') {
-    return { label: 'Half Day', bg: 'info', color: '#0dcaf0' };
+  if (
+    val === '1' ||
+    val === 'present' ||
+    val === 'p' ||
+    val === '2' ||
+    val === 'late' ||
+    val === 'l' ||
+    val === '3' ||
+    val === 'halfday' ||
+    val === 'half_day' ||
+    val === 'hd'
+  ) {
+    return { label: 'Present', bg: 'success', color: '#198754' };
   }
   if (val === '4' || val === 'holiday' || val === 'h') {
     return { label: 'Holiday', bg: 'primary', color: '#0d6efd' };
@@ -110,14 +115,20 @@ const StudentAttendance = () => {
           ? payload
           : [];
         const rawSummary = payload?.summary || {};
+        const presentCount =
+          Number(rawSummary.present ?? 0) +
+          Number(rawSummary.late ?? 0) +
+          Number(rawSummary.halfday ?? 0);
+        const absentCount = Number(rawSummary.absent ?? 0);
+        const totalCount = presentCount + absentCount;
         setRecords(list);
         setSummary({
-          total: Number(rawSummary.total ?? list.length),
-          present: Number(rawSummary.present ?? 0),
-          absent: Number(rawSummary.absent ?? 0),
-          late: Number(rawSummary.late ?? 0),
-          halfday: Number(rawSummary.halfday ?? 0),
-          percentage: Number(rawSummary.total ?? list.length) > 0 ? Number(rawSummary.percentage ?? 0) : 0,
+          total: totalCount,
+          present: presentCount,
+          absent: absentCount,
+          late: 0,
+          halfday: 0,
+          percentage: totalCount > 0 ? Math.round((presentCount / totalCount) * 100) : 0,
         });
         if (payload?.pagination) {
           setPagination(payload.pagination);
@@ -162,7 +173,7 @@ const StudentAttendance = () => {
             allDay: true,
             backgroundColor: meta.color,
             borderColor: meta.color,
-            textColor: meta.label === 'Late' ? '#212529' : '#ffffff',
+            textColor: '#ffffff',
           };
         })
         .filter(Boolean),
@@ -234,21 +245,15 @@ const StudentAttendance = () => {
       <Card className="border-0 shadow-sm">
         <div className="bg-light border-bottom p-3">
           <Row className="g-3 text-center text-md-start">
-            <Col xs={6} md={3}>
+            <Col xs={4}>
               <div className="text-muted small">Present Days</div>
               <div className="fs-4 fw-bold text-success">{summary.present}</div>
             </Col>
-            <Col xs={6} md={3}>
+            <Col xs={4}>
               <div className="text-muted small">Absent Days</div>
               <div className="fs-4 fw-bold text-danger">{summary.absent}</div>
             </Col>
-            <Col xs={6} md={3}>
-              <div className="text-muted small">Late / Half Day</div>
-              <div className="fs-4 fw-bold text-warning">
-                {summary.late + summary.halfday}
-              </div>
-            </Col>
-            <Col xs={6} md={3}>
+            <Col xs={4}>
               <div className="text-muted small">Monthly Percentage</div>
               <div
                 className={`fs-4 fw-bold ${
@@ -379,12 +384,6 @@ const StudentAttendance = () => {
                 </Badge>
                 <Badge bg="danger" className="px-3 py-2">
                   Absent
-                </Badge>
-                <Badge bg="warning" text="dark" className="px-3 py-2">
-                  Late
-                </Badge>
-                <Badge bg="info" className="px-3 py-2">
-                  Half Day
                 </Badge>
                 <Badge bg="primary" className="px-3 py-2">
                   Holiday

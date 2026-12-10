@@ -703,7 +703,7 @@ const IdCard = () => {
 
             <Col xs={12} md="auto">
               <Stack direction="horizontal" gap={2} className="flex-wrap justify-content-md-end">
-                <InputGroup style={{ width: '240px' }}>
+                <InputGroup className="datatable-search-input">
                   <InputGroup.Text className="bg-white">
                     <i className="ti ti-search text-muted"></i>
                   </InputGroup.Text>

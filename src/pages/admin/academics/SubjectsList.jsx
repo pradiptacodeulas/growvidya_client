@@ -224,7 +224,6 @@ const SubjectsList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Subjects"
-        subtitle="Manage academic curriculum and subject masters."
         columns={columns}
         data={subjects}
         loading={loading}

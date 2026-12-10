@@ -176,13 +176,14 @@ const AddStudentAttendance = () => {
           setCurrentPage(1);
         }
 
-        // Initialize / preserve attendance records (Default to Present = 1)
+        // Initialize / preserve attendance records (Students: strictly Present = 1 or Absent = 0)
         setAttendanceData((prev) => {
           const next = { ...prev };
           list.forEach((st) => {
             if (next[st.id] === undefined) {
-              next[st.id] =
+              const raw =
                 st.attendance !== null && st.attendance !== undefined ? Number(st.attendance) : 1;
+              next[st.id] = raw === 0 ? 0 : 1;
             }
           });
           return next;
@@ -549,36 +550,12 @@ const AddStudentAttendance = () => {
                             <Form.Check
                               inline
                               type="radio"
-                              id={`student-att-${st.id}-2`}
-                              name={`student[${st.id}]`}
-                              value="2"
-                              label="Late"
-                              checked={attendanceData[st.id] === 2}
-                              onChange={() => handleStatusChange(st.id, 2)}
-                              disabled={isLockedForTeacher || submitting}
-                              className="mb-0"
-                            />
-                            <Form.Check
-                              inline
-                              type="radio"
                               id={`student-att-${st.id}-0`}
                               name={`student[${st.id}]`}
                               value="0"
                               label="Absent"
                               checked={attendanceData[st.id] === 0}
                               onChange={() => handleStatusChange(st.id, 0)}
-                              disabled={isLockedForTeacher || submitting}
-                              className="mb-0"
-                            />
-                            <Form.Check
-                              inline
-                              type="radio"
-                              id={`student-att-${st.id}-3`}
-                              name={`student[${st.id}]`}
-                              value="3"
-                              label="Halfday"
-                              checked={attendanceData[st.id] === 3}
-                              onChange={() => handleStatusChange(st.id, 3)}
                               disabled={isLockedForTeacher || submitting}
                               className="mb-0"
                             />

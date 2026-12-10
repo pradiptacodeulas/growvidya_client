@@ -110,17 +110,28 @@ const htmlToParagraphs = (rawHtml) => {
   if (!rawHtml) return ['No notice content provided.'];
   const plain = String(rawHtml)
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n\n')
+    .replace(/<hr\s*\/?>/gi, '\n\n────────────────────────\n\n')
+    .replace(/<\/(p|div|h[1-6]|blockquote|table)>/gi, '\n\n')
+    .replace(/<\/tr>/gi, '\n')
+    .replace(/<\/(td|th)>/gi, ' | ')
     .replace(/<\/li>/gi, '\n')
     .replace(/<li[^>]*>/gi, '• ')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
     .replace(/<[^>]+>/g, '');
   const list = plain
     .split(/\n\s*\n+/)
-    .map((p) => p.replace(/[ \t]+/g, ' ').trim())
+    .map((p) =>
+      p
+        .split('\n')
+        .map((line) => line.replace(/\s*\|\s*$/, '').replace(/[ \t]+/g, ' ').trim())
+        .filter(Boolean)
+        .join('\n')
+    )
     .filter(Boolean);
   return list.length > 0 ? list : ['No notice content provided.'];
 };

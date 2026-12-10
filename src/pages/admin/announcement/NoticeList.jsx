@@ -31,12 +31,6 @@ const RECIPIENT_NAMES = {
   admin: 'Admin',
   super_admin: 'Super Admin',
   'super admin': 'Super Admin',
-  1: 'Student',
-  2: 'Parent',
-  3: 'Teacher',
-  4: 'Admin',
-  5: 'Super Admin',
-  6: 'Staff',
   '1': 'Student',
   '2': 'Parent',
   '3': 'Teacher',
@@ -66,6 +60,7 @@ const TARGET_SCOPE_OPTIONS = [
 
 const NOTICE_STATUS_OPTIONS = [
   { value: '1', label: 'Active' },
+  { value: '3', label: 'Scheduled' },
   { value: '2', label: 'Inactive' },
 ];
 
@@ -110,6 +105,7 @@ const NoticeList = () => {
   const [summary, setSummary] = useState({
     totalNotices: 0,
     activeCount: 0,
+    scheduledCount: 0,
     inactiveCount: 0,
     classTargetedCount: 0,
     specificUsersCount: 0,
@@ -191,6 +187,7 @@ const NoticeList = () => {
         setSummary({
           totalNotices: Number(res.summary.totalNotices || 0),
           activeCount: Number(res.summary.activeCount || 0),
+          scheduledCount: Number(res.summary.scheduledCount || 0),
           inactiveCount: Number(res.summary.inactiveCount || 0),
           classTargetedCount: Number(res.summary.classTargetedCount || 0),
           specificUsersCount: Number(res.summary.specificUsersCount || 0),
@@ -421,7 +418,9 @@ const NoticeList = () => {
     const seen = new Set();
     const result = [];
     for (const r of rawList) {
-      const label = RECIPIENT_NAMES[r] || String(r);
+      const raw = String(r ?? '').trim();
+      if (!raw || raw === '0') continue;
+      const label = RECIPIENT_NAMES[raw] || RECIPIENT_NAMES[raw.toLowerCase()] || raw;
       const key = label.toLowerCase();
       if (!seen.has(key)) {
         seen.add(key);
@@ -461,8 +460,13 @@ const NoticeList = () => {
           ? 'Specific People'
           : 'Branch-Wide / Roles';
       const roleLabels = getRoleLabels(n).join('; ');
+      const statusNum = Number(n.status);
       const statusLabel =
-        Number(n.status) === 2 || Number(n.status) === 0 ? 'Inactive' : 'Active';
+        statusNum === 3
+          ? 'Scheduled'
+          : statusNum === 2 || statusNum === 0
+          ? 'Inactive'
+          : 'Active';
       const cleanMsg = stripHtml(n.message || '');
 
       const cells = [
@@ -562,7 +566,20 @@ const NoticeList = () => {
         align: 'center',
         sortable: true,
         cell: ({ value }) => {
-          const isInactive = Number(value) === 2 || Number(value) === 0;
+          const statusNum = Number(value);
+          if (statusNum === 3) {
+            return (
+              <Badge
+                bg="info-subtle"
+                text="info-emphasis"
+                className="border border-info-subtle d-inline-flex align-items-center gap-1"
+              >
+                <i className="ti ti-clock-hour-4" style={{ fontSize: '0.75rem' }}></i>
+                <span>Scheduled</span>
+              </Badge>
+            );
+          }
+          const isInactive = statusNum === 2 || statusNum === 0;
           return isInactive ? (
             <Badge
               bg="danger-subtle"
@@ -889,7 +906,19 @@ const NoticeList = () => {
               </span>
               <div>
                 <div className="text-muted small fw-medium">Active Published</div>
-                <h4 className="fw-bold text-dark mb-0">{summary.activeCount}</h4>
+                <div className="d-flex align-items-center gap-2">
+                  <h4 className="fw-bold text-dark mb-0">{summary.activeCount}</h4>
+                  {!isTeacher && summary.scheduledCount > 0 && (
+                    <Badge
+                      bg="info-subtle"
+                      text="info-emphasis"
+                      className="border border-info-subtle fw-medium"
+                    >
+                      <i className="ti ti-clock-hour-4 me-1"></i>
+                      {summary.scheduledCount} Scheduled
+                    </Badge>
+                  )}
+                </div>
               </div>
             </Card.Body>
           </Card>
@@ -933,7 +962,6 @@ const NoticeList = () => {
       {/* DATATABLE VIEW (WITH SERVER-SIDE PAGINATION) */}
       <DataTable
         title="All School Notices"
-        subtitle="Broadcast announcements across the branch, specific classes, or targeted individuals."
         columns={columns}
         data={notices}
         loading={loading}

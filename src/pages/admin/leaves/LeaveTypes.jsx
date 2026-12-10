@@ -321,7 +321,6 @@ const LeaveTypes = () => {
       {/* Main DataTable */}
       <DataTable
         title="Leave Types & Quotas"
-        subtitle="Manage leave categories and annual day allocations per category."
         columns={columns}
         data={types}
         loading={loading}

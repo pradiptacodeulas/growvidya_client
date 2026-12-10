@@ -44,6 +44,11 @@ import {
   emitMarkRead,
 } from '../../services/socket.service';
 import { resolveImageUrl } from '../../utils/url.util';
+import {
+  buildDynamicChatFilterTabs,
+  isAdminDisplayRole,
+  matchesChatFilter,
+} from '../../utils/chatFilter.util';
 
 /**
  * Format message date separators (Today, Yesterday, or DD/MM/YYYY)
@@ -79,16 +84,6 @@ const formatMessageTime = (dateString) => {
   const date = new Date(dateString);
   if (isNaN(date.getTime())) return '';
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-};
-
-/**
- * Check if a staff display role represents a true administrative role
- */
-const isAdminDisplayRole = (label, adminType) => {
-  if (Number(adminType) === 1) return true;
-  const text = String(label || '').trim();
-  if (!text) return true;
-  return /\b(super\s*admin|admin|administrator|principal|branch\s*head|director)\b/i.test(text);
 };
 
 /**
@@ -133,7 +128,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
   const [attachment, setAttachment] = useState(null);
   const [attachmentUploading, setAttachmentUploading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [activeTab, setActiveTab] = useState('all'); // for teacher: 'all' | 'admin' | 'parent' | 'student'
+  const [activeTab, setActiveTab] = useState('all'); // 'all' | 'admin' | 'staff' | 'teacher' | 'parent' | 'student' | 'unread'
   const [onlineUsersMap, setOnlineUsersMap] = useState(new Set());
   const [isTyping, setIsTyping] = useState(false);
   const [sending, setSending] = useState(false);
@@ -754,40 +749,24 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
     });
   };
 
-  // Filter contacts by search and tab
-  const filteredContacts = useMemo(() => {
-    return contacts.filter((c) => {
-      // Tab filter
-      if (activeTab !== 'all' && c.role !== activeTab) {
-        return false;
-      }
-      // Search filter
-      if (searchTerm.trim()) {
-        const q = searchTerm.toLowerCase();
-        const matchName = (c.name || '').toLowerCase().includes(q);
-        const matchEmail = (c.email || '').toLowerCase().includes(q);
-        const matchPhone = (c.phone || '').toLowerCase().includes(q);
-        const matchCode = (c.code || '').toLowerCase().includes(q);
-        const matchChild = (c.child_name || '').toLowerCase().includes(q);
-        const matchClass = (c.class_name || '').toLowerCase().includes(q);
-        const matchRoleName = (c.role_name || '').toLowerCase().includes(q);
-        const matchDesignation = (c.designation || '').toLowerCase().includes(q);
-        const matchSubject = (c.subject_name || '').toLowerCase().includes(q);
-        return (
-          matchName ||
-          matchEmail ||
-          matchPhone ||
-          matchCode ||
-          matchChild ||
-          matchClass ||
-          matchRoleName ||
-          matchDesignation ||
-          matchSubject
-        );
-      }
-      return true;
-    });
-  }, [contacts, activeTab, searchTerm]);
+  // Build dynamic user-type filter tabs from the live contacts returned by the server
+  const filterTabs = useMemo(() => buildDynamicChatFilterTabs(contacts), [contacts]);
+
+  // If the currently selected category no longer exists after a refresh, safely fall back to 'all'
+  useEffect(() => {
+    if (activeTab === 'all' || activeTab === 'unread') return;
+    if (filterTabs.length > 0 && !filterTabs.some((t) => t.key === activeTab)) {
+      setActiveTab('all');
+    }
+  }, [activeTab, filterTabs]);
+
+  // Filter contacts by active user-type / unread filter and search query
+  const filteredContacts = useMemo(
+    () => contacts.filter((c) => matchesChatFilter(c, activeTab, searchTerm)),
+    [contacts, activeTab, searchTerm]
+  );
+
+  const isFiltered = activeTab !== 'all' || Boolean(searchTerm.trim());
 
   // Group messages by date with duplicate protection
   const groupedMessages = useMemo(() => {
@@ -874,6 +853,49 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
           color: #ef4444 !important;
           background-color: #fee2e2 !important;
         }
+        .chat-filter-bar {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .chat-filter-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 4px 10px;
+          font-size: 12px;
+          font-weight: 600;
+          border-radius: 999px;
+          border: 1px solid #e2e8f0;
+          background-color: #ffffff;
+          color: #475569;
+          cursor: pointer;
+          transition: all 0.15s ease;
+          line-height: 1.3;
+        }
+        .chat-filter-pill:hover {
+          background-color: #f1f5f9;
+          border-color: #cbd5e1;
+          color: #1e293b;
+        }
+        .chat-filter-pill.is-active {
+          background-color: #2563eb;
+          border-color: #2563eb;
+          color: #ffffff;
+          box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22);
+        }
+        .chat-filter-count {
+          font-size: 11px;
+          font-weight: 600;
+          padding: 0 5px;
+          border-radius: 999px;
+          background-color: #f1f5f9;
+          color: #64748b;
+        }
+        .chat-filter-pill.is-active .chat-filter-count {
+          background-color: rgba(255, 255, 255, 0.22);
+          color: #ffffff;
+        }
       `}</style>
 
       <div className="row g-0 flex-grow-1" style={{ height: '100%', overflow: 'hidden' }}>
@@ -895,7 +917,9 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
               </h5>
               <div className="d-flex align-items-center gap-2">
                 <span className="badge bg-white text-secondary border px-2 py-1 small fw-normal">
-                  {contacts.length} Contacts
+                  {isFiltered
+                    ? `${filteredContacts.length} of ${contacts.length}`
+                    : `${contacts.length} Contacts`}
                 </span>
                 {totalUnreadCount > 0 && (
                   <span
@@ -935,29 +959,35 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
               )}
             </div>
 
-            {/* Role Filter Tabs (Only shown if current user is Teacher, since teachers can talk to all 3) */}
-            {currentUserRole === 'teacher' && (
-              <div className="d-flex gap-1 mt-2 pt-1">
-                {[
-                  { key: 'all', label: 'All' },
-                  { key: 'admin', label: 'Staff / Admin' },
-                  { key: 'parent', label: 'Parents' },
-                  { key: 'student', label: 'Students' },
-                ].map((tab) => (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    className={`btn btn-sm py-1 px-2 flex-grow-1 small fw-semibold ${
-                      activeTab === tab.key
-                        ? 'btn-primary text-white shadow-sm'
-                        : 'btn-light text-secondary border'
-                    }`}
-                    style={{ borderRadius: '15px' }}
-                    onClick={() => setActiveTab(tab.key)}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+            {/* Dynamic User-Type & Unread Filter Bar (available across all portals) */}
+            {filterTabs.length > 1 && (
+              <div className="chat-filter-bar mt-2 pt-1" role="tablist" aria-label="Filter contacts by user type">
+                {filterTabs.map((tab) => {
+                  const isActive = activeTab === tab.key;
+                  const showUnreadDot =
+                    tab.key !== 'all' && tab.key !== 'unread' && tab.unreadCount > 0 && !isActive;
+
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      className={`chat-filter-pill ${isActive ? 'is-active' : ''}`}
+                      onClick={() => setActiveTab(tab.key)}
+                    >
+                      <span>{tab.label}</span>
+                      <span className="chat-filter-count">{tab.count}</span>
+                      {showUnreadDot && (
+                        <span
+                          className="rounded-circle bg-primary d-inline-block"
+                          style={{ width: 6, height: 6 }}
+                          title={`${tab.unreadCount} unread`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -986,12 +1016,30 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
             ) : filteredContacts.length === 0 ? (
               <div className="text-center py-5 text-muted px-3">
                 <Users size={32} className="text-muted opacity-50 mb-2" />
-                <p className="small fw-medium mb-1">No contacts found</p>
-                <small className="small text-muted">
-                  {searchTerm
-                    ? 'No contacts match your search query.'
-                    : 'No registered contacts found in the school database.'}
+                <p className="small fw-medium mb-1">
+                  {activeTab === 'unread' ? 'All caught up!' : 'No contacts found'}
+                </p>
+                <small className="small text-muted d-block mb-2">
+                  {searchTerm.trim()
+                    ? 'No contacts match your current search and filter.'
+                    : activeTab === 'unread'
+                      ? 'You have no unread conversations right now.'
+                      : activeTab !== 'all'
+                        ? 'No contacts found in this user category.'
+                        : 'No registered contacts found in the school database.'}
                 </small>
+                {isFiltered && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-primary rounded-pill px-3"
+                    onClick={() => {
+                      setActiveTab('all');
+                      setSearchTerm('');
+                    }}
+                  >
+                    Show All Contacts
+                  </button>
+                )}
               </div>
             ) : (
               <div className="list-group list-group-flush border-0 px-2">
@@ -1356,10 +1404,10 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                             className="badge bg-white text-secondary border px-3 py-1 shadow-sm"
                             style={{
                               borderRadius: '16px',
-                              fontSize: '10.5px',
-                              fontWeight: '500',
+                              fontSize: '12px',
+                              fontWeight: '600',
                               borderColor: '#e2e8f0',
-                              color: '#64748b',
+                              color: '#495057',
                               letterSpacing: '0.2px',
                             }}
                           >
@@ -1588,13 +1636,14 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null, title = 'Mes
                                 <span
                                   className="d-inline-flex align-items-center gap-1 ms-auto"
                                   style={{
-                                    fontSize: '10px',
+                                    fontSize: '11.5px',
+                                    fontWeight: 500,
                                     lineHeight: '1',
                                     color: isDeleted
-                                      ? '#94a3b8'
+                                      ? '#64748b'
                                       : isOutgoing
-                                      ? 'rgba(255, 255, 255, 0.78)'
-                                      : '#94a3b8',
+                                      ? 'rgba(255, 255, 255, 0.88)'
+                                      : '#64748b',
                                     whiteSpace: 'nowrap',
                                     userSelect: 'none',
                                     marginBottom: '1px',

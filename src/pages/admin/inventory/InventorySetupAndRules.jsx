@@ -805,7 +805,7 @@ const InventorySetupAndRules = ({ defaultTab = 'store_types' }) => {
                 Campus Store Types
               </Card.Title>
               <Stack direction="horizontal" gap={2} className="flex-wrap">
-                <InputGroup style={{ width: '260px' }}>
+                <InputGroup className="datatable-search-input">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>
@@ -930,7 +930,7 @@ const InventorySetupAndRules = ({ defaultTab = 'store_types' }) => {
                 Inventory Item Types
               </Card.Title>
               <Stack direction="horizontal" gap={2} className="flex-wrap">
-                <InputGroup style={{ width: '260px' }}>
+                <InputGroup className="datatable-search-input">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>
@@ -1067,7 +1067,7 @@ const InventorySetupAndRules = ({ defaultTab = 'store_types' }) => {
                 Item Categories
               </Card.Title>
               <Stack direction="horizontal" gap={2} className="flex-wrap">
-                <InputGroup style={{ width: '260px' }}>
+                <InputGroup className="datatable-search-input">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>
@@ -1202,7 +1202,7 @@ const InventorySetupAndRules = ({ defaultTab = 'store_types' }) => {
                 Units of Measure (UOM)
               </Card.Title>
               <Stack direction="horizontal" gap={2} className="flex-wrap">
-                <InputGroup style={{ width: '260px' }}>
+                <InputGroup className="datatable-search-input">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>

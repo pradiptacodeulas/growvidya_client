@@ -16,6 +16,7 @@ import { toast } from 'react-toastify';
 import { fetchStudentDashboardApi } from '../../api/studentPortal.api';
 import Avatar from '../../components/common/Avatar';
 import NoData from '../../components/common/NoData';
+import RichTextViewer from '../../components/common/RichTextViewer';
 import StudentChartCanvas from '../../components/student/StudentChartCanvas';
 import { resolveImageUrl } from '../../utils/url.util';
 
@@ -132,11 +133,16 @@ const StudentDashboard = () => {
   const className = student.class_name || student.class || '-';
   const sectionName = student.section_name || student.section || '';
 
-  const attendancePct = Number(metrics.attendancePercentage ?? 0);
-  const presentDays = Number(metrics.presentDays ?? 0);
+  const presentDays =
+    Number(metrics.presentDays ?? 0) +
+    Number(metrics.lateDays ?? 0) +
+    Number(metrics.halfDays ?? 0);
   const absentDays = Number(metrics.absentDays ?? 0);
-  const lateHalfDays = Number(metrics.lateDays ?? 0) + Number(metrics.halfDays ?? 0);
-  const totalDays = Number(metrics.totalDays ?? 0);
+  const totalDays = presentDays + absentDays;
+  const attendancePct =
+    totalDays > 0
+      ? Math.round((presentDays / totalDays) * 100)
+      : Number(metrics.attendancePercentage ?? 0);
 
   const totalAssignments = Number(metrics.totalAssignments ?? 0);
   const attemptedAssignments = Number(metrics.attemptedAssignments ?? 0);
@@ -232,21 +238,21 @@ const StudentDashboard = () => {
     [todayClasses.length, totalDays, attendancePct, pendingAssignments, materialsCount]
   );
 
-  // Chart.js Doughnut Data: Attendance
+  // Chart.js Doughnut Data: Attendance (Students: Present / Absent only)
   const attendanceChartData = useMemo(
     () => ({
-      labels: ['Present', 'Absent', 'Late / Half-Day'],
+      labels: ['Present', 'Absent'],
       datasets: [
         {
-          data: [presentDays, absentDays, lateHalfDays],
-          backgroundColor: ['#198754', '#dc3545', '#ffc107'],
+          data: [presentDays, absentDays],
+          backgroundColor: ['#198754', '#dc3545'],
           borderWidth: 2,
           borderColor: '#ffffff',
           hoverOffset: 4,
         },
       ],
     }),
-    [presentDays, absentDays, lateHalfDays]
+    [presentDays, absentDays]
   );
 
   const attendanceChartOptions = useMemo(
@@ -528,10 +534,6 @@ const StudentDashboard = () => {
                             <span className="text-dark fs-6 fw-medium">Absent</span>
                             <span className="fs-5 fw-bold text-danger">{absentDays}</span>
                           </div>
-                          <div className="d-flex align-items-center justify-content-between">
-                            <span className="text-dark fs-6 fw-medium">Late / Half</span>
-                            <span className="fs-5 fw-bold text-warning">{lateHalfDays}</span>
-                          </div>
                         </div>
                       </Col>
                     </Row>
@@ -673,12 +675,10 @@ const StudentDashboard = () => {
           </div>
         </Modal.Header>
         <Modal.Body>
-          <div
+          <RichTextViewer
+            html={selectedNotice?.message}
+            emptyText="No details provided."
             className="p-3 bg-light rounded border text-dark"
-            dangerouslySetInnerHTML={{
-              __html:
-                selectedNotice?.message || '<p class="text-muted mb-0">No details provided.</p>',
-            }}
           />
         </Modal.Body>
         <Modal.Footer>

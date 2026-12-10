@@ -223,7 +223,6 @@ const HostelList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Hostels"
-        subtitle="Manage student residential buildings and hostel blocks."
         columns={columns}
         data={hostels}
         loading={loading}

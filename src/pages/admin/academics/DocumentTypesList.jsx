@@ -186,7 +186,6 @@ const DocumentTypesList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Document Types"
-        subtitle="Manage student and staff mandatory document categories."
         columns={columns}
         data={documentTypes}
         loading={loading}

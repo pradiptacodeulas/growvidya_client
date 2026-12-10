@@ -120,7 +120,9 @@ const SubscriptionConfigurePublic = () => {
           storage_plans: fetchedCatalog.storage_plans || [],
           attendance_machines: fetchedCatalog.attendance_machines || [],
           rfid_cards: fetchedCatalog.rfid_cards || [],
-          notification_records: fetchedCatalog.notification_records || [],
+          notification_records: (fetchedCatalog.notification_records || []).filter(
+            (rec) => String(rec.type || rec.channel || '').toLowerCase() === 'sms'
+          ),
           gst_settings: fetchedCatalog.gst_settings || null,
         });
 
@@ -751,7 +753,6 @@ const SubscriptionConfigurePublic = () => {
 
   const includedStorageGb = Math.max(0, parseInt(selectedPlan?.included_storage_gb, 10) || 0);
   const includedSmsCredits = Math.max(0, parseInt(selectedPlan?.included_sms_credits, 10) || 0);
-  const includedPushCredits = Math.max(0, parseInt(selectedPlan?.included_push_credits, 10) || 0);
 
   return (
     <div className="bg-light min-vh-100 d-flex flex-column">
@@ -862,12 +863,6 @@ const SubscriptionConfigurePublic = () => {
                         <strong>{includedSmsCredits.toLocaleString('en-IN')}</strong> SMS Credits Included
                       </span>
                     )}
-                    {includedPushCredits > 0 && (
-                      <span>
-                        <i className="ti ti-bell text-warning me-1"></i>
-                        <strong>{includedPushCredits.toLocaleString('en-IN')}</strong> Push Credits Included
-                      </span>
-                    )}
                   </div>
                 </div>
 
@@ -923,7 +918,7 @@ const SubscriptionConfigurePublic = () => {
                   )}
                 </div>
 
-                {/* 2. Prepaid Notification Credits */}
+                {/* 2. Prepaid SMS Credits */}
                 <div className="card border-0 shadow-sm rounded-3 mb-4">
                   <div
                     className="card-header bg-white p-3 p-md-4 d-flex justify-content-between align-items-center"
@@ -932,10 +927,10 @@ const SubscriptionConfigurePublic = () => {
                   >
                     <div>
                       <h5 className="fw-bold text-dark mb-0">
-                        <i className="ti ti-bell-ringing text-warning me-2"></i>
-                        Prepaid SMS &amp; Push Notification Credits
+                        <i className="ti ti-message-dots text-warning me-2"></i>
+                        Prepaid SMS Credits
                       </h5>
-                      <p className="text-muted small mb-0">Optional metered credits added to your school wallet.</p>
+                      <p className="text-muted small mb-0">Optional metered SMS credits added to your school wallet.</p>
                     </div>
                     <i className={`ti ${collapsedSections.notifications ? 'ti-chevron-down' : 'ti-chevron-up'} fs-5`}></i>
                   </div>

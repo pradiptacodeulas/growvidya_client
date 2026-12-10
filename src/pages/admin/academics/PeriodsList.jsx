@@ -240,7 +240,6 @@ const PeriodsList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Periods"
-        subtitle="Manage routine class periods and session timings."
         columns={columns}
         data={periods}
         loading={loading}

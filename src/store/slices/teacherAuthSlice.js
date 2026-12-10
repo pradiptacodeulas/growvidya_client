@@ -1,5 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { teacherLoginApi, verifyTeacherPasscodeApi, getTeacherProfileApi, teacherLogoutApi } from '../../api/teacherAuth.api';
+import { unsubscribeFromWebPush } from '../../services/webPush.service';
+import { disconnectSocket } from '../../services/socket.service';
 
 // Async Thunks
 export const loginTeacher = createAsyncThunk(
@@ -71,6 +73,11 @@ export const checkTeacherAuth = createAsyncThunk(
 );
 
 export const logoutTeacher = createAsyncThunk('teacherAuth/logoutTeacher', async () => {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('teacher_token') : null;
+  // Unregister web push & disconnect socket BEFORE clearing auth credentials
+  await unsubscribeFromWebPush(token).catch(() => {});
+  disconnectSocket();
+
   try {
     await teacherLogoutApi();
   } catch (e) {
@@ -93,6 +100,13 @@ const teacherAuthSlice = createSlice({
   },
   reducers: {
     clearTeacherAuthError: (state) => {
+      state.error = null;
+    },
+    resetTeacherAuthState: (state) => {
+      state.teacher = null;
+      state.isAuthenticated = false;
+      state.loading = false;
+      state.checkingAuth = false;
       state.error = null;
     },
     updateTeacherState: (state, action) => {
@@ -161,5 +175,5 @@ const teacherAuthSlice = createSlice({
   },
 });
 
-export const { clearTeacherAuthError, updateTeacherState } = teacherAuthSlice.actions;
+export const { clearTeacherAuthError, resetTeacherAuthState, updateTeacherState } = teacherAuthSlice.actions;
 export default teacherAuthSlice.reducer;

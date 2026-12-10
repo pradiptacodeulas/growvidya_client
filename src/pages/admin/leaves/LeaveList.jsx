@@ -126,10 +126,6 @@ const LeaveList = () => {
         toast.success(
           `Leave ${isApprove ? 'approved' : 'rejected'} and push notification sent to applicant.`
         );
-      } else if (notif?.quotaExhausted) {
-        toast.success(
-          `Leave ${isApprove ? 'approved' : 'rejected'}. (Push quota exhausted — notice saved for user on reload).`
-        );
       } else {
         toast.success(`Leave ${isApprove ? 'approved' : 'rejected'} successfully.`);
       }
@@ -651,7 +647,6 @@ const LeaveList = () => {
       {/* Main DataTable */}
       <DataTable
         title="Applied Leaves"
-        subtitle="Review, approve, or reject leave requests submitted by teachers and staff."
         columns={columns}
         data={leaves}
         loading={loading}

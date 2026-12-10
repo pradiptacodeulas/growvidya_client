@@ -6,6 +6,7 @@ import { fetchParentNoticesApi } from '../../api/parentChild.api';
 import { resolveImageUrl } from '../../utils/url.util';
 import Avatar from '../../components/common/Avatar';
 import NoData from '../../components/common/NoData';
+import RichTextViewer from '../../components/common/RichTextViewer';
 
 const ParentNotices = () => {
   const { activeChild } = useSelector((state) => state.parentAuth);
@@ -298,17 +299,13 @@ const ParentNotices = () => {
         </Modal.Header>
 
         <Modal.Body className="p-4" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
-          <div
+          <RichTextViewer
+            html={selectedNotice?.message}
+            emptyText="No details provided."
             className="notice-html-content p-3 bg-light rounded-3 border text-dark"
             style={{
               minHeight: '100px',
               lineHeight: '1.65',
-              wordBreak: 'break-word',
-              overflowWrap: 'break-word',
-            }}
-            dangerouslySetInnerHTML={{
-              __html:
-                selectedNotice?.message || '<p class="text-muted mb-0">No details provided.</p>',
             }}
           />
         </Modal.Body>

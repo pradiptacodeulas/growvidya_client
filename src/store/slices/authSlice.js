@@ -1,5 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { adminLoginApi, verifyAdminOtpApi, getAdminProfileApi, adminLogoutApi, exchangeHandoverTokenApi } from '../../api/adminAuth.api';
+import { unsubscribeFromWebPush } from '../../services/webPush.service';
+import { disconnectSocket } from '../../services/socket.service';
 
 export const clearAdminSessionStorage = () => {
   if (typeof window === 'undefined') return;
@@ -178,6 +180,11 @@ export const checkAdminAuth = createAsyncThunk(
 );
 
 export const logoutAdmin = createAsyncThunk('auth/logoutAdmin', async () => {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('admin_token') || localStorage.getItem('token') : null;
+  // Unregister web push & disconnect real-time socket BEFORE clearing auth tokens/cookies
+  await unsubscribeFromWebPush(token).catch(() => {});
+  disconnectSocket();
+
   try {
     await adminLogoutApi();
   } catch (e) {

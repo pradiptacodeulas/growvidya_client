@@ -64,6 +64,33 @@ const TeacherList = () => {
 
   // Dropdown state for card menus
   const [activeDropdown, setActiveDropdown] = useState(null);
+  const [copiedTeacherId, setCopiedTeacherId] = useState(null);
+
+  const handleCopyTeacherId = async (teacherRowId, displayCode) => {
+    const text = String(displayCode || '').trim();
+    if (!text || text === 'N/A') return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = text;
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      setCopiedTeacherId(teacherRowId);
+      toast.success('Teacher ID copied!');
+      setTimeout(() => {
+        setCopiedTeacherId((prev) => (prev === teacherRowId ? null : prev));
+      }, 1800);
+    } catch {
+      toast.error('Failed to copy Teacher ID.');
+    }
+  };
 
   // Modal States
   const [showModal, setShowModal] = useState(false);
@@ -670,7 +697,9 @@ const TeacherList = () => {
             </Card>
           </Col>
         ) : (
-          teachers.map((teacher) => (
+          teachers.map((teacher) => {
+            const teacherCode = teacher.teacher_id || (teacher.id ? `T-${teacher.id}` : 'N/A');
+            return (
             <Col
               key={teacher.id}
               xxl={3}
@@ -681,23 +710,51 @@ const TeacherList = () => {
             >
               <Card className="flex-fill shadow-sm">
                 {/* Card Header */}
-                <Card.Header className="bg-white d-flex align-items-center justify-content-between">
-                  <Link
-                    to={`/admin/teachers/${encodeParam(teacher.id)}`}
-                    className="link-primary fw-bold text-truncate text-decoration-none"
-                    style={{ maxWidth: '140px' }}
-                    title={teacher.teacher_id || (teacher.id ? `T-${teacher.id}` : 'N/A')}
-                  >
-                    {teacher.teacher_id || (teacher.id ? `T-${teacher.id}` : 'N/A')}
-                  </Link>
+                <Card.Header className="bg-white d-flex align-items-center justify-content-between gap-2">
+                  <div className="overflow-hidden">
+                    <div
+                      className="text-uppercase fw-semibold text-muted lh-1 mb-1"
+                      style={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}
+                    >
+                      TEACHER ID
+                    </div>
+                    <div className="d-flex align-items-center gap-1">
+                      <Link
+                        to={`/admin/teachers/${encodeParam(teacher.id)}`}
+                        className="text-dark fw-semibold text-truncate text-decoration-none"
+                        title={teacherCode}
+                      >
+                        {teacherCode}
+                      </Link>
+                      {teacherCode !== 'N/A' && (
+                        <button
+                          type="button"
+                          className="btn btn-link p-0 border-0 text-muted d-inline-flex align-items-center flex-shrink-0"
+                          onClick={() => handleCopyTeacherId(teacher.id, teacherCode)}
+                          title="Copy Teacher ID"
+                          aria-label="Copy Teacher ID"
+                        >
+                          <i
+                            className={
+                              copiedTeacherId === teacher.id
+                                ? 'ti ti-check text-success'
+                                : 'ti ti-copy'
+                            }
+                            style={{ fontSize: '0.9rem' }}
+                          ></i>
+                        </button>
+                      )}
+                    </div>
+                  </div>
 
-                  <div className="d-flex align-items-center">
+                  <div className="d-flex align-items-center gap-2 flex-shrink-0">
                     <Badge
+                      pill
                       bg={teacher.status === 1 ? 'success-subtle' : 'danger-subtle'}
                       text={teacher.status === 1 ? 'success' : 'danger'}
                       className={`border ${
                         teacher.status === 1 ? 'border-success-subtle' : 'border-danger-subtle'
-                      } d-inline-flex align-items-center me-2 px-2 py-1`}
+                      } d-inline-flex align-items-center px-2 py-1`}
                       style={{ cursor: 'pointer' }}
                       onClick={() =>
                         toggleTeacherStatus(
@@ -718,30 +775,10 @@ const TeacherList = () => {
                       inline={false}
                       items={[
                         {
-                          label: 'View Details',
-                          icon: 'ti ti-eye text-info',
-                          to: `/admin/teachers/${encodeParam(teacher.id)}`,
-                        },
-                        {
-                          label: 'Edit Full Details',
-                          icon: 'ti ti-edit-circle text-primary',
+                          label: 'Edit',
+                          icon: 'ti ti-edit-circle',
                           to: `/admin/teachers/edit/${encodeParam(teacher.id)}`,
                         },
-                        {
-                          label: 'Quick Edit',
-                          icon: 'ti ti-pencil text-warning',
-                          onClick: () => handleOpenEditModal(teacher),
-                        },
-                        {
-                          label: teacher.status === 1 ? 'Mark Inactive' : 'Mark Active',
-                          icon:
-                            teacher.status === 1
-                              ? 'ti ti-toggle-right text-warning'
-                              : 'ti ti-toggle-left text-success',
-                          onClick: () =>
-                            toggleTeacherStatus(teacher.id, teacher.status === 1 ? 2 : 1),
-                        },
-                        { divider: true },
                         {
                           label: 'Delete',
                           icon: 'ti ti-trash-x',
@@ -758,54 +795,64 @@ const TeacherList = () => {
                 </Card.Header>
 
                 {/* Card Body */}
-                <Card.Body>
-                  <div className="bg-light border rounded-2 p-3 mb-3">
-                    <div className="d-flex align-items-center">
-                      <Link
-                        to={`/admin/teachers/${encodeParam(teacher.id)}`}
-                        className="text-decoration-none flex-shrink-0"
-                      >
-                        <Avatar
-                          src={teacher.picture}
-                          name={`${teacher.first_name} ${teacher.last_name || ''}`}
-                          size={48}
-                          rounded={true}
-                        />
-                      </Link>
-                      <div className="ms-2 overflow-hidden">
-                        <h6 className="text-dark text-truncate mb-0 fw-bold">
-                          <Link
-                            to={`/admin/teachers/${encodeParam(teacher.id)}`}
-                            className="text-dark text-decoration-none"
-                          >
-                            {teacher.first_name} {teacher.last_name}
-                          </Link>
-                        </h6>
-                        <p
-                          className="text-muted small mb-0 text-truncate"
-                          title={
-                            teacher.assigned_classes
+                <Card.Body className="py-3">
+                  <div className="d-flex align-items-center mb-3 pb-1">
+                    <Link
+                      to={`/admin/teachers/${encodeParam(teacher.id)}`}
+                      className="text-decoration-none flex-shrink-0 me-3"
+                    >
+                      <Avatar
+                        src={teacher.picture}
+                        name={`${teacher.first_name} ${teacher.last_name || ''}`}
+                        size={50}
+                        rounded={true}
+                      />
+                    </Link>
+                    <div className="overflow-hidden">
+                      <h5 className="mb-1 fs-6 fw-bold text-truncate">
+                        <Link
+                          to={`/admin/teachers/${encodeParam(teacher.id)}`}
+                          className="text-dark text-decoration-none"
+                        >
+                          {teacher.first_name} {teacher.last_name}
+                        </Link>
+                      </h5>
+                      <p
+                        className="text-muted small mb-0 text-truncate d-flex align-items-center"
+                        title={
+                          teacher.subject_name
+                            ? teacher.subject_name
+                            : teacher.assigned_classes
                               ? `Classes: ${teacher.assigned_classes}`
                               : teacher.class_name
-                              ? `Class: ${teacher.class_name}`
-                              : teacher.subject_name || 'Faculty'
-                          }
-                        >
-                          {teacher.assigned_classes
-                            ? `Class: ${teacher.assigned_classes}`
-                            : teacher.class_name
-                            ? `${teacher.class_name}${
-                                teacher.section_name ? `, ${teacher.section_name}` : ''
-                              }`
-                            : teacher.subject_name || 'Faculty'}
-                        </p>
-                      </div>
+                                ? `Class: ${teacher.class_name}`
+                                : 'Faculty'
+                        }
+                      >
+                        <i className="ti ti-book me-1 flex-shrink-0" style={{ fontSize: '0.85rem' }}></i>
+                        <span className="text-truncate">
+                          {teacher.subject_name
+                            ? teacher.subject_name
+                            : teacher.assigned_classes
+                              ? `Class: ${teacher.assigned_classes}`
+                              : teacher.class_name
+                                ? `${teacher.class_name}${
+                                    teacher.section_name ? ` • Sec ${teacher.section_name}` : ''
+                                  }`
+                                : 'Faculty'}
+                        </span>
+                      </p>
                     </div>
                   </div>
 
                   <div>
                     <div className="mb-2">
-                      <p className="mb-0 text-muted small">Classes</p>
+                      <p
+                        className="mb-1 text-muted text-uppercase fw-semibold lh-1"
+                        style={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}
+                      >
+                        CLASSES
+                      </p>
                       <div className="d-flex flex-wrap gap-1 mt-1">
                         {teacher.assigned_classes_list && teacher.assigned_classes_list.length > 0 ? (
                           teacher.assigned_classes_list.map((cls, cIdx) => (
@@ -832,45 +879,65 @@ const TeacherList = () => {
                         )}
                       </div>
                     </div>
-                    <div className="mb-2">
-                      <p className="mb-0 text-muted small">Email</p>
-                      <p className="text-dark fw-semibold text-truncate mb-0">
-                        {teacher.email_address || 'N/A'}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="mb-0 text-muted small">Phone</p>
-                      <p className="text-dark fw-semibold mb-0">
-                        {teacher.primary_contact_number || 'N/A'}
-                      </p>
+                    <div className="d-flex flex-column gap-1 pt-1 small">
+                      <div className="d-flex align-items-center gap-1 overflow-hidden">
+                        <span
+                          className="text-muted text-uppercase fw-semibold flex-shrink-0"
+                          style={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}
+                        >
+                          EMAIL:
+                        </span>
+                        <span
+                          className="text-dark fw-semibold text-truncate"
+                          title={teacher.email_address || 'N/A'}
+                        >
+                          {teacher.email_address || 'N/A'}
+                        </span>
+                      </div>
+                      <div className="d-flex align-items-center gap-1">
+                        <span
+                          className="text-muted text-uppercase fw-semibold flex-shrink-0"
+                          style={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}
+                        >
+                          PHONE:
+                        </span>
+                        <span className="text-dark fw-semibold">
+                          {teacher.primary_contact_number || 'N/A'}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </Card.Body>
 
                 {/* Card Footer */}
-                <Card.Footer className="d-flex align-items-center justify-content-between bg-transparent border-top-0 pt-0 pb-3">
-                  <Button
-                    type="button"
-                    variant="outline-primary"
-                    size="sm"
-                    className="fw-semibold"
-                    onClick={() => handleOpenDetails(teacher)}
-                  >
-                    Quick View
-                  </Button>
+                <Card.Footer className="bg-white d-flex align-items-center justify-content-between gap-2">
+                  {teacher.branch_name ? (
+                    <span
+                      className="text-muted small text-truncate d-inline-flex align-items-center flex-grow-1"
+                      style={{ minWidth: 0 }}
+                      title={`Campus: ${teacher.branch_name}`}
+                    >
+                      <i className="ti ti-building me-1 text-primary flex-shrink-0"></i>
+                      <span className="text-truncate">{teacher.branch_name}</span>
+                    </span>
+                  ) : (
+                    <span></span>
+                  )}
                   <Button
                     as={Link}
                     to={`/admin/teachers/${encodeParam(teacher.id)}`}
-                    variant="outline-success"
+                    variant="link"
                     size="sm"
-                    className="fw-semibold"
+                    className="p-0 text-decoration-none fw-semibold flex-shrink-0 d-inline-flex align-items-center gap-1"
                   >
-                    Full Details
+                    View Profile
+                    <i className="ti ti-arrow-right" style={{ fontSize: '0.9rem' }}></i>
                   </Button>
                 </Card.Footer>
               </Card>
             </Col>
-          ))
+            );
+          })
         )}
       </Row>
 

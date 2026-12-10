@@ -218,7 +218,6 @@ const SectionsList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Sections"
-        subtitle="Manage section distributions across all classes."
         columns={columns}
         data={sections}
         loading={loading}

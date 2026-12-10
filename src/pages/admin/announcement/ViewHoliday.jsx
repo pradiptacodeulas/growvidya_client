@@ -8,6 +8,7 @@ import { fetchTeacherHolidayByIdApi } from '../../../api/teacherAnnouncement.api
 import { fetchStudentHolidaysApi } from '../../../api/studentPortal.api';
 import { fetchParentHolidaysApi } from '../../../api/parentChild.api';
 import NoData from '../../../components/common/NoData';
+import RichTextViewer from '../../../components/common/RichTextViewer';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
 
 const formatYmd = (dateObj) => {
@@ -356,14 +357,11 @@ const ViewHoliday = () => {
               >
                 Holiday Description &amp; Details
               </h6>
-              <div
+              <RichTextViewer
+                html={holiday.details}
+                emptyText="No additional holiday details provided."
                 className="p-4 bg-light-subtle rounded-3 border text-dark"
                 style={{ lineHeight: '1.8', fontSize: '14.5px', minHeight: '220px' }}
-                dangerouslySetInnerHTML={{
-                  __html:
-                    holiday.details ||
-                    '<p class="text-muted mb-0">No additional holiday details provided.</p>',
-                }}
               />
             </Card.Body>
           </Card>

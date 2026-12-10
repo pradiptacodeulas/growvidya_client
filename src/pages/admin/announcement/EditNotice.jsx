@@ -19,10 +19,15 @@ import {
   searchAnnouncementUsersApi,
 } from '../../../api/adminAnnouncement.api';
 import { fetchClassesApi, fetchSectionsApi } from '../../../api/adminAcademic.api';
+import { fetchBranchesApi } from '../../../api/branch.api';
 import adminPermissionApi from '../../../api/adminPermission.api';
+import usePermission from '../../../hooks/usePermission';
 import AppSelect from '../../../components/common/AppSelect';
 import RichTextEditor from '../../../components/common/RichTextEditor';
+import { clearRichTextDraft, isRichTextEmpty } from '../../../utils/richText.util';
 import { decodeParam } from '../../../utils/idHelper';
+
+const NOTICE_DRAFT_KEY = 'growvidya_draft_notice';
 
 const STATUS_OPTIONS = [
   { value: 1, label: 'Active' },
@@ -47,17 +52,27 @@ const getCurrentDateTimeLocal = (dateInput) => {
   return `${year}-${month}-${day}T${hours}:${minutes}`;
 };
 
+const getInitialActiveBranchId = () => {
+  if (typeof window === 'undefined') return null;
+  const raw = localStorage.getItem('active_branch_id');
+  if (!raw || raw === 'all') return null;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+};
+
 const EditNotice = () => {
   const navigate = useNavigate();
   const { id: rawId } = useParams();
   const id = decodeParam(rawId);
   const isEdit = Boolean(id);
+  const { isSuperAdmin } = usePermission();
 
   const [formData, setFormData] = useState({
     title: '',
     publish_on: getCurrentDateTimeLocal(),
     message: '',
     status: 1,
+    branch_id: getInitialActiveBranchId(),
     target_type: 'all', // 'all' | 'class_section' | 'specific_users'
     target_classes: [],
     target_sections: [],
@@ -70,6 +85,7 @@ const EditNotice = () => {
   const [classList, setClassList] = useState([]);
   const [sectionList, setSectionList] = useState([]);
   const [staffRoleList, setStaffRoleList] = useState([]);
+  const [branchList, setBranchList] = useState([]);
   const [masterLoading, setMasterLoading] = useState(false);
 
   const [userSearchQuery, setUserSearchQuery] = useState('');
@@ -79,16 +95,23 @@ const EditNotice = () => {
 
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
-  // 1. Load Classes, Sections & Dynamic Staff Roles from role_master
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // 1. Load Classes, Sections, Dynamic Staff Roles & Active Branches (for Super Admin)
   useEffect(() => {
     const loadMasterData = async () => {
       try {
         setMasterLoading(true);
-        const [cRes, sRes, rRes] = await Promise.allSettled([
+        const [cRes, sRes, rRes, bRes] = await Promise.allSettled([
           fetchClassesApi(),
           fetchSectionsApi(),
           adminPermissionApi.getAllRoles(),
+          isSuperAdmin ? fetchBranchesApi({ status: 1 }) : Promise.resolve(null),
         ]);
         if (cRes.status === 'fulfilled') {
           const raw =
@@ -115,6 +138,14 @@ const EditNotice = () => {
             );
           }
         }
+        if (bRes.status === 'fulfilled' && bRes.value) {
+          const rawBranches = Array.isArray(bRes.value?.data)
+            ? bRes.value.data
+            : Array.isArray(bRes.value)
+            ? bRes.value
+            : [];
+          setBranchList(rawBranches.filter((b) => b && Number(b.status ?? 1) === 1));
+        }
       } catch (err) {
         console.error('Error loading master data:', err);
       } finally {
@@ -122,7 +153,7 @@ const EditNotice = () => {
       }
     };
     loadMasterData();
-  }, []);
+  }, [isSuperAdmin]);
 
   // 2. Load Notice if editing
   useEffect(() => {
@@ -133,35 +164,41 @@ const EditNotice = () => {
         const res = await fetchNoticeByIdApi(id);
         const notice = res?.data || res;
         if (notice) {
-          const rawMsgTo =
-            Array.isArray(notice.message_to) && notice.message_to.length > 0
-              ? notice.message_to
-              : Array.isArray(notice.target_roles)
+          // Authoritative source is `target_roles` (JSON). Fall back to `message_to` only
+          // for pre-JSON legacy rows, and always strip corrupt `'0'` / `0` values.
+          const primaryRoles =
+            Array.isArray(notice.target_roles) && notice.target_roles.length > 0
               ? notice.target_roles
+              : Array.isArray(notice.message_to)
+              ? notice.message_to
               : [];
+
+          const rawRoleTokens = primaryRoles
+            .map((item) => String(item ?? '').trim())
+            .filter((val) => val !== '' && val !== '0');
 
           const coreSet = new Set();
           const customStaffRoles = [];
 
-          if (rawMsgTo.length === 0) {
+          if (rawRoleTokens.length === 0) {
             coreSet.add('student');
             coreSet.add('parent');
             coreSet.add('teacher');
             coreSet.add('staff');
           } else {
-            rawMsgTo.forEach((item) => {
-              const str = String(item).toLowerCase().trim();
-              if (str === '1' || str === 'student') coreSet.add('student');
-              else if (str === '2' || str === 'parent') coreSet.add('parent');
-              else if (str === '3' || str === 'teacher') coreSet.add('teacher');
-              else if (str === '4' || str === '6' || str === 'staff' || str === 'admin') {
+            rawRoleTokens.forEach((rawToken) => {
+              const lower = rawToken.toLowerCase();
+              if (lower === '1' || lower === 'student') coreSet.add('student');
+              else if (lower === '2' || lower === 'parent') coreSet.add('parent');
+              else if (lower === '3' || lower === 'teacher') coreSet.add('teacher');
+              else if (lower === '4' || lower === '6' || lower === 'staff' || lower === 'admin') {
                 coreSet.add('staff');
-              } else if (str === '5' || str === 'super admin' || str === 'super_admin') {
+              } else if (lower === '5' || lower === 'super admin' || lower === 'super_admin') {
                 coreSet.add('staff');
                 customStaffRoles.push('Super Admin');
-              } else if (str) {
+              } else {
                 coreSet.add('staff');
-                customStaffRoles.push(String(item).trim());
+                customStaffRoles.push(rawToken);
               }
             });
           }
@@ -174,17 +211,35 @@ const EditNotice = () => {
               )
             : [];
 
+          // Status 3 = Scheduled -> maps to Active (1) in the form because Active + future publish_on
+          // automatically resolves to Scheduled on save.
           const parsedStatus =
             notice.status !== undefined &&
             (Number(notice.status) === 2 || Number(notice.status) === 0)
               ? 2
               : 1;
 
+          const parsedClassRoles = Array.isArray(notice.target_roles)
+            ? Array.from(
+                new Set(
+                  notice.target_roles
+                    .map((r) => String(r ?? '').trim().toLowerCase())
+                    .filter((r) => ['student', 'parent', 'teacher'].includes(r))
+                )
+              )
+            : [];
+
           setFormData({
             title: notice.title || '',
             publish_on: getCurrentDateTimeLocal(notice.publish_on || notice.notice_date),
             message: notice.message || '',
             status: parsedStatus,
+            branch_id:
+              notice.branch_id !== null &&
+              notice.branch_id !== undefined &&
+              Number(notice.branch_id) > 0
+                ? Number(notice.branch_id)
+                : null,
             target_type: notice.target_type || 'all',
             target_classes: Array.isArray(notice.target_classes)
               ? notice.target_classes.map(Number)
@@ -193,11 +248,7 @@ const EditNotice = () => {
               ? notice.target_sections.map(Number)
               : [],
             target_roles:
-              Array.isArray(notice.target_roles) && notice.target_roles.length > 0
-                ? notice.target_roles.filter((r) =>
-                    ['student', 'parent', 'teacher'].includes(String(r).toLowerCase())
-                  )
-                : ['student', 'parent', 'teacher'],
+              parsedClassRoles.length > 0 ? parsedClassRoles : ['student', 'parent', 'teacher'],
             target_user_ids: parsedTargetUsers,
             selected_core_roles: Array.from(coreSet),
             selected_staff_roles: Array.from(new Set(customStaffRoles)),
@@ -297,6 +348,35 @@ const EditNotice = () => {
     () => sectionOptions.filter((opt) => formData.target_sections.includes(opt.value)),
     [sectionOptions, formData.target_sections]
   );
+
+  const showCampusSelector = isSuperAdmin && branchList.length > 1;
+
+  const branchOptions = useMemo(
+    () => [
+      { value: 'all', label: 'All Campuses (School-Wide)' },
+      ...branchList.map((b) => ({
+        value: Number(b.id),
+        label: b.is_main_branch ? `${b.branch_name} (Main)` : b.branch_name,
+      })),
+    ],
+    [branchList]
+  );
+
+  const selectedBranchOption = useMemo(() => {
+    if (!formData.branch_id) return branchOptions[0];
+    return (
+      branchOptions.find((opt) => Number(opt.value) === Number(formData.branch_id)) ||
+      branchOptions[0]
+    );
+  }, [branchOptions, formData.branch_id]);
+
+  // Active status + publish_on > 60 seconds in the future -> auto-scheduled on backend
+  const isScheduledFuture = useMemo(() => {
+    if (Number(formData.status) !== 1 || !formData.publish_on) return false;
+    const parsed = new Date(formData.publish_on);
+    if (Number.isNaN(parsed.getTime())) return false;
+    return parsed.getTime() > nowMs + 60 * 1000;
+  }, [formData.status, formData.publish_on, nowMs]);
 
   const userSuggestionOptions = useMemo(
     () =>
@@ -435,6 +515,10 @@ const EditNotice = () => {
       toast.error('Please select a publish date and time.');
       return;
     }
+    if (isRichTextEmpty(formData.message)) {
+      toast.error('Please enter the notice content.');
+      return;
+    }
 
     let finalMessageTo = [];
     let finalTargetRoles = [];
@@ -488,19 +572,26 @@ const EditNotice = () => {
         message: formData.message,
         status: Number(formData.status) === 2 ? 2 : 1,
         target_type: formData.target_type,
-        target_classes: formData.target_classes,
-        target_sections: formData.target_sections,
-        target_roles: finalTargetRoles,
-        target_user_ids: formData.target_user_ids,
-        message_to: finalMessageTo,
+        // Strip stale fields from inactive audience modes so DB stays clean
+        target_classes: formData.target_type === 'class_section' ? formData.target_classes : [],
+        target_sections: formData.target_type === 'class_section' ? formData.target_sections : [],
+        target_roles: formData.target_type === 'specific_users' ? [] : finalTargetRoles,
+        target_user_ids: formData.target_type === 'specific_users' ? formData.target_user_ids : [],
+        message_to: formData.target_type === 'specific_users' ? [] : finalMessageTo,
       };
 
+      // Multi-branch Super Admins explicitly control whether the notice targets one campus or All Campuses
+      if (showCampusSelector) {
+        payload.branch_id = formData.branch_id ? Number(formData.branch_id) : null;
+      }
+
       if (isEdit) {
-        await updateNoticeApi(id, payload);
-        toast.success('Notice updated successfully.');
+        const res = await updateNoticeApi(id, payload);
+        toast.success(res?.message || 'Notice updated successfully.');
       } else {
-        await createNoticeApi(payload);
-        toast.success('Notice published successfully.');
+        const res = await createNoticeApi(payload);
+        clearRichTextDraft(NOTICE_DRAFT_KEY);
+        toast.success(res?.message || 'Notice published successfully.');
       }
       navigate('/admin/announcement/notice');
     } catch (err) {
@@ -547,9 +638,9 @@ const EditNotice = () => {
       <Form onSubmit={handleSubmit}>
         <Card className="shadow-sm">
           <Card.Body className="p-4">
-            {/* Row 1: Title, Publish Date, Status */}
+            {/* Row 1: Title, Publish Date, Status (+ Target Campus for multi-branch Super Admin) */}
             <Row className="g-3 mb-4">
-              <Col md={6}>
+              <Col md={showCampusSelector ? 4 : 6}>
                 <Form.Group controlId="noticeTitle">
                   <Form.Label className="fw-semibold">
                     Title <span className="text-danger">*</span>
@@ -565,6 +656,29 @@ const EditNotice = () => {
                 </Form.Group>
               </Col>
 
+              {showCampusSelector && (
+                <Col md={3}>
+                  <Form.Group controlId="noticeTargetCampus">
+                    <Form.Label className="fw-semibold">Target Campus</Form.Label>
+                    <AppSelect
+                      id="noticeTargetCampus"
+                      name="branch_id"
+                      options={branchOptions}
+                      value={selectedBranchOption}
+                      onChange={(opt) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          branch_id: opt && opt.value !== 'all' ? Number(opt.value) : null,
+                        }))
+                      }
+                      isSearchable={false}
+                      isClearable={false}
+                      isDisabled={submitting || masterLoading}
+                    />
+                  </Form.Group>
+                </Col>
+              )}
+
               <Col md={3}>
                 <Form.Group controlId="noticePublishOn">
                   <Form.Label className="fw-semibold">
@@ -577,10 +691,16 @@ const EditNotice = () => {
                     value={formData.publish_on}
                     onChange={handleChange}
                   />
+                  {isScheduledFuture && (
+                    <Form.Text className="text-info d-flex align-items-center gap-1 mt-1">
+                      <i className="ti ti-clock-hour-4"></i>
+                      <span>Will be scheduled and auto-published at this time.</span>
+                    </Form.Text>
+                  )}
                 </Form.Group>
               </Col>
 
-              <Col md={3}>
+              <Col md={showCampusSelector ? 2 : 3}>
                 <Form.Group controlId="noticeStatus">
                   <Form.Label className="fw-semibold">Status</Form.Label>
                   <AppSelect
@@ -925,6 +1045,8 @@ const EditNotice = () => {
                 value={formData.message}
                 onChange={(html) => setFormData((prev) => ({ ...prev, message: html }))}
                 placeholder="Write notice details..."
+                disabled={submitting}
+                draftKey={!isEdit ? NOTICE_DRAFT_KEY : null}
               />
             </Form.Group>
           </Card.Body>
@@ -946,7 +1068,15 @@ const EditNotice = () => {
               disabled={submitting}
             >
               {submitting && <Spinner animation="border" size="sm" className="me-2" />}
-              {submitting ? 'Saving...' : isEdit ? 'Update Notice' : 'Publish Notice'}
+              {submitting
+                ? 'Saving...'
+                : isEdit
+                ? isScheduledFuture
+                  ? 'Update Schedule'
+                  : 'Update Notice'
+                : isScheduledFuture
+                ? 'Schedule Notice'
+                : 'Publish Notice'}
             </Button>
           </Card.Footer>
         </Card>

@@ -274,7 +274,6 @@ const FeesComponents = () => {
       {/* Main DataTable */}
       <DataTable
         title="Fee Heads & Components"
-        subtitle="Manage master fee line items (Tuition, Library, Exam, Sports, etc.)."
         columns={columns}
         data={components}
         loading={loading}

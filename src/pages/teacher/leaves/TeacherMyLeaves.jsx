@@ -390,7 +390,6 @@ const TeacherMyLeaves = () => {
       {/* Main DataTable */}
       <DataTable
         title="Leave History & Applications"
-        subtitle="Track your submitted leave requests, approval statuses, and dates."
         columns={columns}
         data={leaves}
         loading={loading}

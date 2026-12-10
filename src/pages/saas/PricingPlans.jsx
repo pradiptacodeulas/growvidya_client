@@ -279,14 +279,6 @@ const PricingPlans = () => {
                                 </span>
                               </li>
                             )}
-                            {Math.max(0, parseInt(trialPlan.included_push_credits, 10) || 0) > 0 && (
-                              <li className="d-flex align-items-center">
-                                <i className="ti ti-bell text-warning me-2"></i>
-                                <span>
-                                  <strong>{Number(trialPlan.included_push_credits).toLocaleString('en-IN')}</strong> Push Credits Included
-                                </span>
-                              </li>
-                            )}
                             {(trialPlan.items || []).map((it) => (
                               <li key={it.id} className="d-flex align-items-center">
                                 <i className="ti ti-check text-success me-2"></i>
@@ -324,7 +316,6 @@ const PricingPlans = () => {
                   const cMeta = plan.cycle_meta || activeCycleMeta;
                   const includedStorage = Math.max(0, parseInt(plan.included_storage_gb, 10) || 0);
                   const includedSms = Math.max(0, parseInt(plan.included_sms_credits, 10) || 0);
-                  const includedPush = Math.max(0, parseInt(plan.included_push_credits, 10) || 0);
                   const planTrialDays = Math.max(0, parseInt(plan.free_trial_days, 10) || 0);
                   const customItems = plan.items || [];
 
@@ -451,14 +442,6 @@ const PricingPlans = () => {
                                   <i className="ti ti-message text-warning me-2"></i>
                                   <span>
                                     <strong>{includedSms.toLocaleString('en-IN')}</strong> SMS Credits Included
-                                  </span>
-                                </li>
-                              )}
-                              {includedPush > 0 && (
-                                <li className="d-flex align-items-center">
-                                  <i className="ti ti-bell text-warning me-2"></i>
-                                  <span>
-                                    <strong>{includedPush.toLocaleString('en-IN')}</strong> Push Credits Included
                                   </span>
                                 </li>
                               )}

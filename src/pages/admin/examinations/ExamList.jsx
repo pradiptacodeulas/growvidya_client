@@ -227,7 +227,6 @@ const ExamList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Examinations"
-        subtitle="Manage term exams, unit tests, and semester evaluations."
         columns={columns}
         data={exams}
         loading={loading}

@@ -74,22 +74,17 @@ const ParentAttendance = () => {
         const dateStr = extractDateOnly(r.date);
         if (!dateStr) return null;
 
-        let title = 'Present';
-        let color = '#10b981'; // Green
+        let title;
+        let color;
 
         if (val === '0' || val === 'absent' || val === 'a') {
           title = 'Absent';
           color = '#ef4444'; // Red
-        } else if (val === '2' || val === 'late' || val === 'l') {
-          title = 'Late';
-          color = '#f59e0b'; // Amber
-        } else if (val === '3' || val === 'halfday' || val === 'half_day' || val === 'hd') {
-          title = 'Half Day';
-          color = '#06b6d4'; // Cyan
         } else if (val === '4' || val === 'holiday' || val === 'f' || val === 'h') {
           title = 'Holiday';
           color = '#6366f1'; // Indigo
         } else {
+          // Students only have Present or Absent (coalesce any legacy 2/3 to Present)
           title = 'Present';
           color = '#10b981'; // Green
         }
@@ -189,26 +184,6 @@ const ParentAttendance = () => {
                 <span className="rounded-circle bg-danger d-inline-block" style={{ width: '10px', height: '10px' }}></span>
                 <span>
                   <i className="ti ti-circle-x me-1"></i>Absent
-                </span>
-              </Badge>
-              <Badge
-                bg="warning-subtle"
-                text="warning-emphasis"
-                className="border border-warning-subtle px-3 py-2 rounded-pill d-inline-flex align-items-center gap-2"
-              >
-                <span className="rounded-circle bg-warning d-inline-block" style={{ width: '10px', height: '10px' }}></span>
-                <span>
-                  <i className="ti ti-clock me-1"></i>Late
-                </span>
-              </Badge>
-              <Badge
-                bg="info-subtle"
-                text="info-emphasis"
-                className="border border-info-subtle px-3 py-2 rounded-pill d-inline-flex align-items-center gap-2"
-              >
-                <span className="rounded-circle bg-info d-inline-block" style={{ width: '10px', height: '10px' }}></span>
-                <span>
-                  <i className="ti ti-hourglass-low me-1"></i>Half Day
                 </span>
               </Badge>
             </div>

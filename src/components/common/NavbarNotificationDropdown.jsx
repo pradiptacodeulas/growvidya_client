@@ -12,6 +12,25 @@ import {
   subscribeToWebPush,
 } from '../../services/webPush.service';
 
+const READ_NOTICES_STORAGE_PREFIX = 'growvidya_read_notices_';
+
+function loadReadNoticeIds(storageKey) {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveReadNoticeIds(storageKey, idSet) {
+  try {
+    const capped = Array.from(idSet).slice(-200);
+    localStorage.setItem(storageKey, JSON.stringify(capped));
+  } catch (_) {}
+}
+
 const NavbarNotificationDropdown = ({
   messagesPath = '/admin/message',
   noticesPath = '/admin/announcement/notice',
@@ -20,8 +39,11 @@ const NavbarNotificationDropdown = ({
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
+  const portalKey = noticesPath.split('/')[1] || 'admin';
+  const readStorageKey = `${READ_NOTICES_STORAGE_PREFIX}${portalKey}`;
+
   const [isOpen, setIsOpen] = useState(false);
-  const [hasNoticeUnread, setHasNoticeUnread] = useState(true);
+  const [readNoticeIds, setReadNoticeIds] = useState(() => loadReadNoticeIds(readStorageKey));
   const [pushPerm, setPushPerm] = useState(() => getNotificationPermission());
   const [subscribingPush, setSubscribingPush] = useState(false);
 
@@ -33,16 +55,24 @@ const NavbarNotificationDropdown = ({
     messageUnreadCount > 0 ? 'messages' : 'notices'
   );
 
+  // Sync browser push permission when updated from NotificationPermissionBanner
   useEffect(() => {
-    if (notices.length > 0) {
-      setHasNoticeUnread(true);
-    }
-  }, [notices.length]);
+    const handlePermSync = (event) => {
+      setPushPerm(event?.detail?.permission || getNotificationPermission());
+    };
+    window.addEventListener('growvidya:push_permission_changed', handlePermSync);
+    return () => window.removeEventListener('growvidya:push_permission_changed', handlePermSync);
+  }, []);
+
+  const hasNoticeUnread = notices.some(
+    (n) => n?.id !== undefined && n?.id !== null && !readNoticeIds.has(String(n.id))
+  );
 
   const handleEnablePush = async () => {
     setSubscribingPush(true);
     try {
       const res = await subscribeToWebPush(true);
+      setPushPerm(getNotificationPermission());
       if (res?.success) {
         setPushPerm('granted');
       }
@@ -53,6 +83,7 @@ const NavbarNotificationDropdown = ({
 
   const handleToggle = (nextShow) => {
     setIsOpen(nextShow);
+    setPushPerm(getNotificationPermission());
     if (nextShow && messageUnreadCount > 0) {
       setActiveTab('messages');
     }
@@ -69,7 +100,14 @@ const NavbarNotificationDropdown = ({
 
   const handleOpenNotice = (notice) => {
     setIsOpen(false);
-    setHasNoticeUnread(false);
+    if (notice?.id !== undefined && notice?.id !== null) {
+      setReadNoticeIds((prev) => {
+        const next = new Set(prev);
+        next.add(String(notice.id));
+        saveReadNoticeIds(readStorageKey, next);
+        return next;
+      });
+    }
     const supportsViewRoute =
       noticesPath.startsWith('/admin/') || noticesPath.startsWith('/teacher/');
     if (notice?.url && notice.url.startsWith('/')) {
@@ -92,7 +130,16 @@ const NavbarNotificationDropdown = ({
     if (activeTab === 'messages') {
       dispatch(clearAllUnread());
     } else {
-      setHasNoticeUnread(false);
+      setReadNoticeIds((prev) => {
+        const next = new Set(prev);
+        for (const n of notices) {
+          if (n?.id !== undefined && n?.id !== null) {
+            next.add(String(n.id));
+          }
+        }
+        saveReadNoticeIds(readStorageKey, next);
+        return next;
+      });
     }
   };
 
@@ -190,6 +237,13 @@ const NavbarNotificationDropdown = ({
           </div>
         )}
 
+        {isWebPushSupported() && pushPerm === 'denied' && (
+          <div className="bg-light border rounded py-1 px-2 d-flex align-items-center mb-2 small text-muted">
+            <i className="ti ti-bell-off me-1"></i>
+            <span>Alerts blocked — allow notifications from the browser address bar lock icon.</span>
+          </div>
+        )}
+
         <div className="p-1 bg-light rounded d-flex mb-3 gap-1">
           <Button
             size="sm"
@@ -231,7 +285,7 @@ const NavbarNotificationDropdown = ({
                     <div className="overflow-hidden flex-fill">
                       <div className="d-flex align-items-center justify-content-between">
                         <span className="small fw-bold text-truncate">{contact.name}</span>
-                        <span className="text-muted flex-shrink-0 ms-1" style={{ fontSize: '0.75rem' }}>
+                        <span className="text-muted flex-shrink-0 ms-1" style={{ fontSize: '0.8125rem' }}>
                           {formatMessageTime(contact.last_message_time)}
                         </span>
                       </div>

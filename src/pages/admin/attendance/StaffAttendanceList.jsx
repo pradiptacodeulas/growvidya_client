@@ -15,6 +15,7 @@ import {
 import { fetchStaffAttendanceListApi } from '../../../api/adminAttendance.api';
 import Avatar from '../../../components/common/Avatar';
 import DataTable from '../../../components/common/DataTable';
+import { formatCheckInTime } from '../../../utils/attendanceTime.util';
 
 const getAttendanceBadge = (status) => {
   const s = String(status !== null && status !== undefined ? status : '').toLowerCase().trim();
@@ -68,6 +69,63 @@ const getAttendanceBadge = (status) => {
       <i className="ti ti-minus"></i>Not Marked
     </Badge>
   );
+};
+
+const getSourceBadge = (source) => {
+  const s = String(source || '').toLowerCase().trim();
+  if (s === 'app') {
+    return (
+      <Badge
+        bg="success-subtle"
+        text="success"
+        className="border border-success-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-device-mobile"></i>App
+      </Badge>
+    );
+  }
+  if (s === 'machine') {
+    return (
+      <Badge
+        bg="info-subtle"
+        className="text-info-emphasis border border-info-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-fingerprint"></i>Machine
+      </Badge>
+    );
+  }
+  if (s === 'admin') {
+    return (
+      <Badge
+        bg="secondary-subtle"
+        className="text-secondary-emphasis border border-secondary-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-user-shield"></i>Admin
+      </Badge>
+    );
+  }
+  if (s === 'qr') {
+    return (
+      <Badge
+        bg="primary-subtle"
+        text="primary"
+        className="border border-primary-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-qrcode"></i>QR
+      </Badge>
+    );
+  }
+  if (s) {
+    return (
+      <Badge
+        bg="secondary-subtle"
+        className="text-secondary-emphasis border border-secondary-subtle text-capitalize fw-medium"
+      >
+        {s}
+      </Badge>
+    );
+  }
+  return <span className="text-muted">—</span>;
 };
 
 const StaffAttendanceList = () => {
@@ -157,7 +215,7 @@ const StaffAttendanceList = () => {
         sortable: true,
         cell: ({ value, row }) => (
           <span className="fw-semibold text-primary">
-            {value || `STF${row.staff_id}`}
+            {value || `STF${row.staff_id || row.user_id || ''}`}
           </span>
         ),
       },
@@ -179,20 +237,14 @@ const StaffAttendanceList = () => {
         ),
       },
       {
-        accessorKey: 'department_name',
-        header: 'Department / Role',
+        accessorKey: 'role_name',
+        header: 'Role',
         sortable: true,
         cell: ({ value }) => (
           <Badge bg="light" text="dark" className="border fw-medium">
-            {value || 'Staff'}
+            {value || '—'}
           </Badge>
         ),
-      },
-      {
-        accessorKey: 'phone_number',
-        header: 'Phone Number',
-        sortable: true,
-        cell: ({ value }) => <span className="text-dark">{value || '—'}</span>,
       },
       {
         accessorKey: 'attendance',
@@ -203,9 +255,22 @@ const StaffAttendanceList = () => {
         cell: ({ value }) => getAttendanceBadge(value),
       },
       {
-        accessorKey: 'notes',
-        header: 'Note',
-        cell: ({ value }) => <span className="text-muted small">{value || '—'}</span>,
+        accessorKey: 'check_in_time',
+        header: 'Check-in Time',
+        width: '130px',
+        align: 'center',
+        sortable: true,
+        cell: ({ value }) => (
+          <span className="text-dark small">{formatCheckInTime(value) || '—'}</span>
+        ),
+      },
+      {
+        accessorKey: 'source',
+        header: 'Source',
+        width: '110px',
+        align: 'center',
+        sortable: true,
+        cell: ({ value }) => getSourceBadge(value),
       },
     ],
     []
@@ -274,7 +339,6 @@ const StaffAttendanceList = () => {
       {/* Main DataTable */}
       <DataTable
         title="Staff Attendance Sheet"
-        subtitle={`Showing daily rollcall logs for ${targetDate}.`}
         columns={columns}
         data={staffList}
         loading={loading}

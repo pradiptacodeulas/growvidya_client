@@ -3,6 +3,7 @@ import { confirmAction } from '../../../utils/confirmModal';
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
+  Alert,
   Badge,
   Breadcrumb,
   Button,
@@ -38,6 +39,44 @@ import {
 
 const SERVER_BASE_URL = getServerBaseUrl();
 const ICON_BOX_STYLE = { width: '40px', height: '40px' };
+
+const getStudentStatusMeta = (statusCode) => {
+  const code = Number(statusCode);
+  if (code === 1) {
+    return {
+      label: 'Active',
+      bg: 'success-subtle',
+      text: 'success',
+      border: 'border-success-subtle',
+      loginLabel: 'Active & Allowed to Login',
+    };
+  }
+  if (code === 3) {
+    return {
+      label: 'Promoted',
+      bg: 'primary-subtle',
+      text: 'primary',
+      border: 'border-primary-subtle',
+      loginLabel: 'Archived (Promoted to Newer Session)',
+    };
+  }
+  if (code === 5) {
+    return {
+      label: 'Graduated',
+      bg: 'info-subtle',
+      text: 'info',
+      border: 'border-info-subtle',
+      loginLabel: 'Graduated (Alumni — Read-Only)',
+    };
+  }
+  return {
+    label: 'Inactive',
+    bg: 'danger-subtle',
+    text: 'danger',
+    border: 'border-danger-subtle',
+    loginLabel: 'Inactive / Suspended',
+  };
+};
 
 const StudentDetails = () => {
   const { id: rawId } = useParams();
@@ -367,14 +406,25 @@ const StudentDetails = () => {
                 >
                   <i className="ti ti-lock me-2"></i>Login Details
                 </Button>
-                <Button
-                  as={Link}
-                  to={`/admin/students/edit/${encodeParam(id)}`}
-                  variant="primary"
-                  className="d-inline-flex align-items-center"
-                >
-                  <i className="ti ti-edit-circle me-2"></i>Edit Student
-                </Button>
+                {![3, 5].includes(Number(student.status)) ? (
+                  <Button
+                    as={Link}
+                    to={`/admin/students/edit/${encodeParam(id)}`}
+                    variant="primary"
+                    className="d-inline-flex align-items-center"
+                  >
+                    <i className="ti ti-edit-circle me-2"></i>Edit Student
+                  </Button>
+                ) : student.promoted_to_student_id ? (
+                  <Button
+                    as={Link}
+                    to={`/admin/students/${encodeParam(student.promoted_to_student_id)}`}
+                    variant="primary"
+                    className="d-inline-flex align-items-center"
+                  >
+                    <i className="ti ti-arrow-up-right me-2"></i>Go to Active Profile
+                  </Button>
+                ) : null}
               </>
             ) : (
               <Button
@@ -391,6 +441,44 @@ const StudentDetails = () => {
       </Row>
       {/* /Page Header */}
 
+      {[3, 5].includes(Number(student.status)) && (
+        <Alert
+          variant="info"
+          className="border-info-subtle d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 shadow-sm"
+        >
+          <div className="d-flex align-items-center gap-2">
+            <i className="ti ti-archive fs-4 text-info"></i>
+            <div>
+              <strong className="d-block">
+                {Number(student.status) === 5
+                  ? 'Graduated Student Record (Read-Only)'
+                  : 'Archived Promoted Record (Read-Only)'}
+              </strong>
+              <span className="small">
+                {Number(student.status) === 5
+                  ? 'This student has graduated. Historical academic records are preserved here and cannot be edited or re-activated.'
+                  : `This student was moved${
+                      student.promoted_to_class_name ? ` to ${student.promoted_to_class_name}` : ''
+                    }${
+                      student.promoted_to_academic_year ? ` (${student.promoted_to_academic_year})` : ''
+                    }. This past session record is read-only and cannot be edited or re-activated.`}
+              </span>
+            </div>
+          </div>
+          {student.promoted_to_student_id && (
+            <Button
+              as={Link}
+              to={`${basePath}/students/${encodeParam(student.promoted_to_student_id)}`}
+              variant="primary"
+              size="sm"
+              className="fw-semibold d-inline-flex align-items-center flex-shrink-0"
+            >
+              <i className="ti ti-arrow-up-right me-1"></i>Go to Active Profile
+            </Button>
+          )}
+        </Alert>
+      )}
+
       <Row className="g-3">
         {/* Student Information Sidebar */}
         <Col xxl={3} xl={4}>
@@ -406,23 +494,19 @@ const StudentDetails = () => {
                   style={{ borderRadius: '10px' }}
                 />
                 <div className="overflow-hidden">
-                  {Number(student.status) === 1 ? (
-                    <Badge
-                      bg="success-subtle"
-                      text="success"
-                      className="border border-success-subtle d-inline-flex align-items-center mb-1"
-                    >
-                      <i className="ti ti-circle-filled me-1" style={{ fontSize: '0.5rem' }}></i>Active
-                    </Badge>
-                  ) : (
-                    <Badge
-                      bg="danger-subtle"
-                      text="danger"
-                      className="border border-danger-subtle d-inline-flex align-items-center mb-1"
-                    >
-                      <i className="ti ti-circle-filled me-1" style={{ fontSize: '0.5rem' }}></i>Inactive
-                    </Badge>
-                  )}
+                  {(() => {
+                    const statusMeta = getStudentStatusMeta(student.status);
+                    return (
+                      <Badge
+                        bg={statusMeta.bg}
+                        text={statusMeta.text}
+                        className={`border ${statusMeta.border} d-inline-flex align-items-center mb-1`}
+                      >
+                        <i className="ti ti-circle-filled me-1" style={{ fontSize: '0.5rem' }}></i>
+                        {statusMeta.label}
+                      </Badge>
+                    );
+                  })()}
                   <h5 className="mb-1 text-truncate fw-bold">{student.full_name}</h5>
                   <p className="text-primary mb-0">{student.admission_number || 'N/A'}</p>
                 </div>
@@ -2374,17 +2458,18 @@ const StudentDetails = () => {
             </div>
             <div>
               <small className="text-muted d-block">Account Status</small>
-              <Badge
-                bg={Number(student.status) === 1 ? 'success-subtle' : 'danger-subtle'}
-                text={Number(student.status) === 1 ? 'success' : 'danger'}
-                className={
-                  Number(student.status) === 1
-                    ? 'border border-success-subtle'
-                    : 'border border-danger-subtle'
-                }
-              >
-                {Number(student.status) === 1 ? 'Active & Allowed to Login' : 'Inactive / Suspended'}
-              </Badge>
+              {(() => {
+                const statusMeta = getStudentStatusMeta(student.status);
+                return (
+                  <Badge
+                    bg={statusMeta.bg}
+                    text={statusMeta.text}
+                    className={`border ${statusMeta.border}`}
+                  >
+                    {statusMeta.loginLabel}
+                  </Badge>
+                );
+              })()}
             </div>
           </div>
         </Modal.Body>

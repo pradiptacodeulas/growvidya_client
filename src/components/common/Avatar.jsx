@@ -3,14 +3,14 @@ import { getServerBaseUrl, appendAuthToken } from '../../utils/url.util';
 
 const getAvatarColors = (name) => {
   const palette = [
-    { bg: '#e8f0fe', color: '#1a73e8', border: '#d2e3fc' }, // Blue
-    { bg: '#e6f4ea', color: '#137333', border: '#ceead6' }, // Green
-    { bg: '#fef7e0', color: '#b06000', border: '#feefc3' }, // Amber
-    { bg: '#fce8e6', color: '#c5221f', border: '#fad2cf' }, // Red
-    { bg: '#f3e8fd', color: '#8430ce', border: '#e8d0fb' }, // Purple
-    { bg: '#e0f2fe', color: '#0284c7', border: '#bae6fd' }, // Cyan
-    { bg: '#ffedd5', color: '#c2410c', border: '#fed7aa' }, // Orange
-    { bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' }, // Slate
+    { bg: '#bfdbfe', color: '#1d4ed8', border: '#93c5fd' }, // Blue
+    { bg: '#bbf7d0', color: '#15803d', border: '#86efac' }, // Green
+    { bg: '#fde68a', color: '#92400e', border: '#fcd34d' }, // Amber
+    { bg: '#fecaca', color: '#b91c1c', border: '#fca5a5' }, // Red
+    { bg: '#e9d5ff', color: '#6b21a8', border: '#d8b4fe' }, // Purple
+    { bg: '#bae6fd', color: '#0369a1', border: '#7dd3fc' }, // Cyan
+    { bg: '#fed7aa', color: '#9a3412', border: '#fdba74' }, // Orange
+    { bg: '#cbd5e1', color: '#1e293b', border: '#94a3b8' }, // Slate
   ];
   if (!name || typeof name !== 'string') return palette[0];
   let hash = 0;

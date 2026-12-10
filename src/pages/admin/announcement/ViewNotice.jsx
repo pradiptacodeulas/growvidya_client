@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import { fetchNoticeByIdApi, deleteNoticeApi } from '../../../api/adminAnnouncement.api';
 import { fetchTeacherNoticeByIdApi } from '../../../api/teacherAnnouncement.api';
 import NoData from '../../../components/common/NoData';
+import RichTextViewer from '../../../components/common/RichTextViewer';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
 import { openNoticeCircularPdfInTab } from '../../../pdf/academicAndNoticePdf';
 
@@ -16,12 +17,6 @@ const RECIPIENT_NAMES = {
   admin: 'Admin',
   super_admin: 'Super Admin',
   'super admin': 'Super Admin',
-  1: 'Student',
-  2: 'Parent',
-  3: 'Teacher',
-  4: 'Admin',
-  5: 'Super Admin',
-  6: 'Staff',
   '1': 'Student',
   '2': 'Parent',
   '3': 'Teacher',
@@ -119,7 +114,9 @@ const ViewNotice = () => {
     const seen = new Set();
     const result = [];
     for (const r of rawList) {
-      const label = RECIPIENT_NAMES[r] || String(r);
+      const raw = String(r ?? '').trim();
+      if (!raw || raw === '0') continue;
+      const label = RECIPIENT_NAMES[raw] || RECIPIENT_NAMES[raw.toLowerCase()] || raw;
       const key = label.toLowerCase();
       if (!seen.has(key)) {
         seen.add(key);
@@ -184,6 +181,7 @@ const ViewNotice = () => {
     );
   }
 
+  const isScheduled = Number(notice.status) === 3;
   const isInactive = Number(notice.status) === 2 || Number(notice.status) === 0;
   const roleLabels = getRoleLabels(notice);
   const scopeLabel =
@@ -295,7 +293,16 @@ const ViewNotice = () => {
                   </span>
                   <div>
                     <div className="d-flex align-items-center flex-wrap gap-2 mb-1">
-                      {isInactive ? (
+                      {isScheduled ? (
+                        <Badge
+                          bg="info-subtle"
+                          text="info-emphasis"
+                          className="border border-info-subtle d-inline-flex align-items-center gap-1"
+                        >
+                          <i className="ti ti-clock-hour-4" style={{ fontSize: '0.75rem' }}></i>
+                          <span>Scheduled</span>
+                        </Badge>
+                      ) : isInactive ? (
                         <Badge
                           bg="danger-subtle"
                           text="danger-emphasis"
@@ -316,7 +323,7 @@ const ViewNotice = () => {
                       )}
                       <Badge bg="light" text="secondary" className="border fw-medium">
                         <i className="ti ti-calendar-time me-1 text-primary"></i>
-                        Published:{' '}
+                        {isScheduled ? 'Scheduled For:' : 'Published:'}{' '}
                         {formatDateTime(notice.publish_on || notice.notice_date || notice.created_at)}
                       </Badge>
                     </div>
@@ -335,14 +342,11 @@ const ViewNotice = () => {
               >
                 Announcement Content
               </h6>
-              <div
+              <RichTextViewer
+                html={notice.message}
+                emptyText="No additional message details provided."
                 className="p-4 bg-light-subtle rounded-3 border text-dark"
                 style={{ lineHeight: '1.8', fontSize: '14.5px', minHeight: '220px' }}
-                dangerouslySetInnerHTML={{
-                  __html:
-                    notice.message ||
-                    '<p class="text-muted mb-0">No additional message details provided.</p>',
-                }}
               />
             </Card.Body>
           </Card>

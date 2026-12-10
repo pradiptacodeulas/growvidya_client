@@ -266,7 +266,6 @@ const DriversList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Drivers"
-        subtitle="Manage licensed vehicle drivers and transport staff."
         columns={columns}
         data={drivers}
         loading={loading}

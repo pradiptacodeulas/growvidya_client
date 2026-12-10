@@ -238,7 +238,7 @@ const PaymentSuccess = () => {
                 {isPendingOffline
                   ? 'Your offline bank transfer reference has been queued for Super Admin verification. Your receipt details are shown below.'
                   : isAddonOnly
-                  ? 'Your cloud storage capacity, notification credits, and hardware dispatch orders have been provisioned immediately.'
+                  ? 'Your cloud storage capacity, SMS credits, and hardware dispatch orders have been provisioned immediately.'
                   : 'Your school portal, modules, student quotas, and cloud storage allocations are live immediately with zero downtime.'}
               </p>
             </Col>

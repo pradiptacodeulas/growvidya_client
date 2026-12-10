@@ -184,7 +184,6 @@ const DaysList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Days"
-        subtitle="Manage routine and timetable working days."
         columns={columns}
         data={days}
         loading={loading}

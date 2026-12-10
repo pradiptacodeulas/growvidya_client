@@ -231,7 +231,6 @@ const HelpersList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Helpers"
-        subtitle="Manage transport bus attendants and helper staff."
         columns={columns}
         data={helpers}
         loading={loading}

@@ -360,7 +360,6 @@ const TeacherLeaveDetails = () => {
       {/* Requested Leave Dates DataTable */}
       <DataTable
         title="Applied Leave Dates"
-        subtitle="Status breakdown for each requested leave date."
         columns={dateColumns}
         data={datesList}
         loading={false}

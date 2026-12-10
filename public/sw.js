@@ -55,17 +55,26 @@ self.addEventListener('push', (event) => {
   };
 
   event.waitUntil(
-    Promise.all([
-      self.registration.showNotification(notificationData.title, options),
-      clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-        for (const client of clientList) {
-          client.postMessage({
-            type: 'GROWVIDYA_PUSH_RECEIVED',
-            payload: notificationData,
-          });
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      // Forward payload to all open portal windows so in-app UI stays synchronized
+      let hasFocusedVisibleClient = false;
+      for (const client of clientList) {
+        if (client.focused && client.visibilityState === 'visible') {
+          hasFocusedVisibleClient = true;
         }
-      }),
-    ])
+        client.postMessage({
+          type: 'GROWVIDYA_PUSH_RECEIVED',
+          payload: notificationData,
+        });
+      }
+
+      // Suppress redundant OS desktop banners when the user is actively looking at the portal tab
+      if (hasFocusedVisibleClient) {
+        return;
+      }
+
+      return self.registration.showNotification(notificationData.title, options);
+    })
   );
 });
 
@@ -74,25 +83,36 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
   const targetUrl = event.notification.data?.url || '/';
+  const resolvedTarget = new URL(targetUrl, self.location.origin);
+  const targetFullPath = `${resolvedTarget.pathname}${resolvedTarget.search}`;
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      // If a Growvidya window is already open, focus it and navigate
+      // 1. Prefer an existing tab already showing the exact target path + query string
       for (const client of clientList) {
         if ('focus' in client) {
-          if (targetUrl && client.url.includes(targetUrl)) {
-            return client.focus();
-          }
-          if ('navigate' in client && targetUrl) {
-            client.focus();
-            return client.navigate(targetUrl);
+          try {
+            const clientUrl = new URL(client.url);
+            if (`${clientUrl.pathname}${clientUrl.search}` === targetFullPath) {
+              return client.focus();
+            }
+          } catch (_) {}
+        }
+      }
+
+      // 2. Otherwise focus the first open Growvidya tab and navigate it to the target route
+      for (const client of clientList) {
+        if ('focus' in client) {
+          if ('navigate' in client) {
+            return client.focus().then(() => client.navigate(resolvedTarget.href));
           }
           return client.focus();
         }
       }
-      // Otherwise open a new window
+
+      // 3. No open tab: open a new window
       if (clients.openWindow) {
-        return clients.openWindow(targetUrl);
+        return clients.openWindow(resolvedTarget.href);
       }
     })
   );

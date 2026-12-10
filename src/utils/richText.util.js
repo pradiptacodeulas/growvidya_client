@@ -1,0 +1,165 @@
+import DOMPurify from 'dompurify';
+
+/**
+ * Shared rich-text utilities for Tiptap editor output and read-only announcement views.
+ *
+ * Persistence architecture:
+ * - Database stores clean semantic HTML (`editor.getHTML()`) so web portals, mobile apps,
+ *   push notification previews, CSV exports, and PDF circulars all stay 100% compatible.
+ * - Unsaved browser drafts (Create forms) are stored as ProseMirror JSON (`editor.getJSON()`)
+ *   in localStorage so formatting round-trips losslessly across accidental page refreshes.
+ */
+
+const ALLOWED_TAGS = [
+  'p',
+  'br',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'strong',
+  'b',
+  'em',
+  'i',
+  'u',
+  's',
+  'del',
+  'mark',
+  'span',
+  'a',
+  'ul',
+  'ol',
+  'li',
+  'blockquote',
+  'hr',
+  'code',
+  'pre',
+  'table',
+  'thead',
+  'tbody',
+  'tfoot',
+  'tr',
+  'th',
+  'td',
+  'colgroup',
+  'col',
+  'div',
+];
+
+const ALLOWED_ATTR = [
+  'href',
+  'target',
+  'rel',
+  'style',
+  'class',
+  'colspan',
+  'rowspan',
+];
+
+let purifyHookRegistered = false;
+
+function ensureDomPurifyHooks() {
+  if (purifyHookRegistered || typeof window === 'undefined') return;
+  if (typeof DOMPurify?.addHook === 'function') {
+    DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+      if (node.tagName === 'A') {
+        const href = node.getAttribute('href') || '';
+        // Only allow http(s), mailto, tel, or relative links
+        if (href && !/^(https?:|mailto:|tel:|\/|#)/i.test(href.trim())) {
+          node.removeAttribute('href');
+        }
+        node.setAttribute('target', '_blank');
+        node.setAttribute('rel', 'noopener noreferrer');
+      }
+    });
+    purifyHookRegistered = true;
+  }
+}
+
+/**
+ * Sanitize rich HTML before rendering via dangerouslySetInnerHTML.
+ * Strips scripts, inline event handlers, and unsafe URL schemes while preserving
+ * all Tiptap formatting (headings, lists, links, alignment, blockquotes, and tables).
+ */
+export function sanitizeRichTextHtml(rawHtml) {
+  if (!rawHtml || typeof rawHtml !== 'string') return '';
+  ensureDomPurifyHooks();
+  return DOMPurify.sanitize(rawHtml, {
+    ALLOWED_TAGS,
+    ALLOWED_ATTR,
+    ALLOW_DATA_ATTR: false,
+  });
+}
+
+/**
+ * Determine whether an HTML string has no meaningful visible content
+ * (e.g. '', '<p></p>', '<p><br></p>', or whitespace-only paragraphs).
+ */
+export function isRichTextEmpty(rawHtml) {
+  if (!rawHtml || typeof rawHtml !== 'string') return true;
+  const textOnly = rawHtml
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\u200B/g, '')
+    .trim();
+  return textOnly.length === 0;
+}
+
+/**
+ * Read clean HTML from a Tiptap editor instance.
+ * Uses Tiptap's native `editor.isEmpty` so blank editors emit '' instead of '<p></p>'.
+ */
+export function getNormalizedEditorHtml(editor) {
+  if (!editor) return '';
+  if (editor.isEmpty) return '';
+  const html = editor.getHTML();
+  return isRichTextEmpty(html) ? '' : html;
+}
+
+/**
+ * Save an unsaved ProseMirror JSON draft to localStorage (used on Create forms).
+ */
+export function saveRichTextDraft(draftKey, jsonDoc) {
+  if (!draftKey || typeof window === 'undefined') return;
+  try {
+    if (!jsonDoc) {
+      localStorage.removeItem(draftKey);
+      return;
+    }
+    localStorage.setItem(draftKey, JSON.stringify(jsonDoc));
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
+/**
+ * Load a previously saved ProseMirror JSON draft from localStorage.
+ */
+export function loadRichTextDraft(draftKey) {
+  if (!draftKey || typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(draftKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.type === 'doc' && Array.isArray(parsed.content)) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Remove a saved draft from localStorage (call on form submit or explicit discard).
+ */
+export function clearRichTextDraft(draftKey) {
+  if (!draftKey || typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(draftKey);
+  } catch {
+    // Ignore storage errors
+  }
+}

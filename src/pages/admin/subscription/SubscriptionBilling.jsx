@@ -558,7 +558,7 @@ const SubscriptionBilling = () => {
     }
 
     if (addonSubtotal <= 0) {
-      toast.warning('Please select at least one Cloud Storage pack, Hardware item, or Notification credit pack.');
+      toast.warning('Please select at least one Cloud Storage pack, Hardware item, or SMS credit pack.');
       return;
     }
 
@@ -617,7 +617,7 @@ const SubscriptionBilling = () => {
           amount: orderData.amount,
           currency: orderData.currency || 'INR',
           name: 'GrowVidya School ERP',
-          description: 'Add-on Expansion (Storage / Hardware / Notification Credits)',
+          description: 'Add-on Expansion (Storage / Hardware / SMS Credits)',
           order_id: orderData.order_id,
           prefill: {
             name: adminDisplayName || user?.schoolName || user?.school_name || 'School Administrator',
@@ -754,9 +754,11 @@ const SubscriptionBilling = () => {
   const usedStorageFormatted = storageQuota?.usedFormatted || '0 MB';
   const storageUsagePercent = Number(storageQuota?.usagePercent) || 0;
 
-  // Dynamic SMS & Push Wallet Balances
+  // Dynamic SMS Wallet Balance
   const smsBalance = Number(notificationWallet?.sms_balance || 0);
-  const pushBalance = Number(notificationWallet?.push_balance || 0);
+  const smsCatalogRecords = (catalog?.notification_records || []).filter(
+    (rec) => String(rec.type || rec.channel || '').toLowerCase() === 'sms'
+  );
 
   // Plans filtered by selected billing cycle
   const filteredPlans = (upgradePlans || []).filter(
@@ -809,7 +811,7 @@ const SubscriptionBilling = () => {
         <div>
           <h3 className="mb-1 fw-bold text-dark">Subscription, Add-ons &amp; Billing</h3>
           <p className="text-muted small mb-0">
-            Manage your institutional software tier, cloud storage capacity, hardware &amp; SMS/Push credits, and payment invoices.
+            Manage your institutional software tier, cloud storage capacity, hardware &amp; SMS credits, and payment invoices.
           </p>
         </div>
         <div className="mt-3 mt-md-0 d-flex flex-wrap gap-2">
@@ -1231,28 +1233,23 @@ const SubscriptionBilling = () => {
               </div>
             </Col>
 
-            {/* 4. SMS & Push Notification Wallet */}
+            {/* 4. SMS Wallet */}
             <Col xs={12} sm={6} xl={3}>
               <div className="p-3 rounded-3 bg-light border h-100 d-flex flex-column justify-content-between">
                 <div>
                   <div className="d-flex align-items-center justify-content-between mb-1">
-                    <span className="text-muted small fw-bold text-uppercase">Notification Wallet</span>
-                    <i className="ti ti-bell-ringing fs-5 text-warning"></i>
+                    <span className="text-muted small fw-bold text-uppercase">SMS Wallet</span>
+                    <i className="ti ti-message-dots fs-5 text-warning"></i>
                   </div>
                   <div className="d-flex align-items-center gap-3 mb-1">
                     <div>
                       <span className="fw-bold text-dark fs-5">{smsBalance.toLocaleString('en-IN')}</span>
                       <span className="text-muted small ms-1">SMS</span>
                     </div>
-                    <div className="vr"></div>
-                    <div>
-                      <span className="fw-bold text-dark fs-5">{pushBalance.toLocaleString('en-IN')}</span>
-                      <span className="text-muted small ms-1">Push</span>
-                    </div>
                   </div>
                 </div>
                 <div className="d-flex align-items-center justify-content-between small">
-                  <span className="text-muted">Prepaid Credit Balance</span>
+                  <span className="text-muted">Prepaid SMS Balance</span>
                   {isActive && (
                     <Button
                       type="button"
@@ -1378,7 +1375,7 @@ const SubscriptionBilling = () => {
                                 left: '50%',
                                 transform: 'translateX(-50%)',
                                 padding: '5px 14px',
-                                fontSize: '11px',
+                                fontSize: '12px',
                                 lineHeight: 1.2,
                                 borderRadius: '999px',
                                 backgroundColor: plan.is_quota_locked
@@ -1418,7 +1415,7 @@ const SubscriptionBilling = () => {
                                 left: '50%',
                                 transform: 'translateX(-50%)',
                                 padding: '5px 14px',
-                                fontSize: '11px',
+                                fontSize: '12px',
                                 lineHeight: 1.2,
                                 borderRadius: '999px',
                                 whiteSpace: 'nowrap',
@@ -1437,7 +1434,7 @@ const SubscriptionBilling = () => {
                                 left: '50%',
                                 transform: 'translateX(-50%)',
                                 padding: '5px 14px',
-                                fontSize: '11px',
+                                fontSize: '12px',
                                 lineHeight: 1.2,
                                 borderRadius: '999px',
                                 whiteSpace: 'nowrap',
@@ -1543,7 +1540,7 @@ const SubscriptionBilling = () => {
                                     <i className="ti ti-calendar-plus flex-shrink-0"></i>
                                     <span>Early Renewal — Remaining Days Preserved</span>
                                   </div>
-                                  <div className="ps-4" style={{ color: '#334155', fontSize: '12px' }}>
+                                  <div className="ps-4 fw-medium" style={{ color: '#334155', fontSize: '0.84375rem' }}>
                                     Extends {formatDateDisplay(subscription.end_date)} →{' '}
                                     <strong style={{ color: '#064e3b' }}>
                                       {formatDateDisplay(plan.projected_end_date)}
@@ -1746,22 +1743,21 @@ const SubscriptionBilling = () => {
                     </Card.Body>
                   </Card>
 
-                  {/* 2. SMS & Push Notification Credits */}
+                  {/* 2. Prepaid SMS Credits */}
                   <Card className="border-0 shadow-sm rounded-3 mb-4">
                     <Card.Header className="bg-white border-bottom p-3 p-md-4">
                       <h5 className="fw-bold text-dark mb-1">
-                        <i className="ti ti-bell-ringing text-warning me-2"></i>
-                        2. Prepaid SMS &amp; Push Notification Credits
+                        <i className="ti ti-message-dots text-warning me-2"></i>
+                        2. Prepaid SMS Credits
                       </h5>
                       <p className="text-muted small mb-0">
-                        Instantly credited to your school wallet (Current balance: {smsBalance.toLocaleString('en-IN')} SMS • {pushBalance.toLocaleString('en-IN')} Push). Credits never expire.
+                        Instantly credited to your school SMS wallet (Current balance: {smsBalance.toLocaleString('en-IN')} SMS). Credits never expire.
                       </p>
                     </Card.Header>
                     <Card.Body className="p-3 p-md-4 bg-white">
                       <Row className="g-3">
-                        {catalog?.notification_records?.length > 0 ? (
-                          catalog.notification_records.map((rec) => {
-                            const isSms = String(rec.type || rec.channel).toLowerCase() === 'sms';
+                        {smsCatalogRecords.length > 0 ? (
+                          smsCatalogRecords.map((rec) => {
                             const unitRate = parseFloat(rec.cost || rec.unit_price || 0);
                             const minQty = Math.max(1, parseInt(rec.min_qty, 10) || 1);
                             const cfg = addonNotifications[rec.id] || { selected: false, quantity: minQty };
@@ -1778,7 +1774,7 @@ const SubscriptionBilling = () => {
                                   <div className="d-flex align-items-center justify-content-between mb-2">
                                     <div>
                                       <h6 className="fw-bold text-dark mb-0">
-                                        {rec.pack_name || rec.name || (isSms ? 'SMS Credits' : 'Push Credits')}
+                                        {rec.pack_name || rec.name || 'SMS Credits'}
                                       </h6>
                                       <span className="text-muted small">Min. {minQty.toLocaleString('en-IN')} credits</span>
                                     </div>
@@ -1880,7 +1876,7 @@ const SubscriptionBilling = () => {
                           })
                         ) : (
                           <Col xs={12} className="text-muted small text-center py-2">
-                            No notification credit packs configured.
+                            No SMS credit packs configured.
                           </Col>
                         )}
                       </Row>
@@ -2094,7 +2090,7 @@ const SubscriptionBilling = () => {
                       {addonSubtotal <= 0 ? (
                         <div className="text-center py-4 text-muted small">
                           <i className="ti ti-box fs-2 d-block mb-2 opacity-50"></i>
-                          Select Cloud Storage, SMS/Push Credits, or Hardware items on the left to build your add-on order.
+                          Select Cloud Storage, SMS Credits, or Hardware items on the left to build your add-on order.
                         </div>
                       ) : (
                         <>

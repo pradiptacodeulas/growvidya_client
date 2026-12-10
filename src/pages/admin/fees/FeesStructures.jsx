@@ -456,7 +456,7 @@ const FeesStructures = () => {
                 </Col>
 
                 <Col sm={4} lg="auto">
-                  <InputGroup style={{ minWidth: '190px' }}>
+                  <InputGroup className="datatable-search-input">
                     <InputGroup.Text>
                       <i className="ti ti-search"></i>
                     </InputGroup.Text>

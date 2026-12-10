@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import ChatBox from '../../../components/chat/ChatBox';
@@ -29,7 +28,7 @@ const Message = () => {
       <ChatBox
         currentUserRole="admin"
         currentUserId={user?.id}
-        title="Admin & Teacher Chat"
+        title="School Messages"
       />
     </div>
   );

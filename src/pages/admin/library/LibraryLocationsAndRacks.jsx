@@ -862,7 +862,7 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                     gap={2}
                     className="flex justify-content-md-end"
                   >
-                    <InputGroup style={{ maxWidth: 280 }}>
+                    <InputGroup className="datatable-search-input">
                       <InputGroup.Text>
                         <i className="ti ti-search"></i>
                       </InputGroup.Text>

@@ -445,7 +445,7 @@ const InventoryProcurement = () => {
                     gap={2}
                     className="flex-wrap justify-content-md-end"
                   >
-                    <InputGroup style={{ maxWidth: '260px' }}>
+                    <InputGroup className="datatable-search-input">
                       <InputGroup.Text>
                         <i className="ti ti-search"></i>
                       </InputGroup.Text>
@@ -615,7 +615,7 @@ const InventoryProcurement = () => {
                     gap={2}
                     className="flex-wrap justify-content-md-end"
                   >
-                    <InputGroup style={{ maxWidth: '260px' }}>
+                    <InputGroup className="datatable-search-input">
                       <InputGroup.Text>
                         <i className="ti ti-search"></i>
                       </InputGroup.Text>
@@ -839,7 +839,7 @@ const InventoryProcurement = () => {
                     gap={2}
                     className="flex-wrap justify-content-md-end"
                   >
-                    <InputGroup style={{ maxWidth: '260px' }}>
+                    <InputGroup className="datatable-search-input">
                       <InputGroup.Text>
                         <i className="ti ti-search"></i>
                       </InputGroup.Text>

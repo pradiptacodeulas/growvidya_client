@@ -1405,13 +1405,13 @@ const StudentPromotion = () => {
                                   {/* Clear 4-Metric Breakdown */}
                                   <div className="d-flex align-items-center justify-content-between text-center pt-1 small">
                                     <div>
-                                      <div className="text-muted" style={{ fontSize: '11px' }}>
+                                      <div className="text-muted">
                                         Max Seats
                                       </div>
                                       <div className="fw-bold text-dark">{maxCap}</div>
                                     </div>
                                     <div className="border-start ps-2">
-                                      <div className="text-muted" style={{ fontSize: '11px' }}>
+                                      <div className="text-muted">
                                         Enrolled
                                       </div>
                                       <div className="fw-semibold text-secondary">
@@ -1419,7 +1419,7 @@ const StudentPromotion = () => {
                                       </div>
                                     </div>
                                     <div className="border-start ps-2">
-                                      <div className="text-muted" style={{ fontSize: '11px' }}>
+                                      <div className="text-muted">
                                         Promoting Now
                                       </div>
                                       <div
@@ -1435,7 +1435,7 @@ const StudentPromotion = () => {
                                       </div>
                                     </div>
                                     <div className="border-start ps-2">
-                                      <div className="text-muted" style={{ fontSize: '11px' }}>
+                                      <div className="text-muted">
                                         Seats Left
                                       </div>
                                       <div

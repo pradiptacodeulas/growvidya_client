@@ -252,7 +252,6 @@ const CertificateCategory = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Certificate Categories"
-        subtitle="Manage classification groups for school certificates and awards."
         columns={columns}
         data={categories}
         loading={loading}

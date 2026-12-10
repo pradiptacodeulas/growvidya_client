@@ -17,8 +17,8 @@ const centerTextPlugin = {
     ctx.font = '700 20px system-ui, -apple-system, sans-serif';
     ctx.fillText(String(cfg.text), centerX, cfg.subtext ? centerY - 8 : centerY);
     if (cfg.subtext) {
-      ctx.fillStyle = cfg.subtextColor || '#6c757d';
-      ctx.font = '500 11px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = cfg.subtextColor || '#495057';
+      ctx.font = '600 12.5px system-ui, -apple-system, sans-serif';
       ctx.fillText(String(cfg.subtext), centerX, centerY + 12);
     }
     ctx.restore();

@@ -9,8 +9,11 @@ import {
 } from '../../../api/adminAnnouncement.api';
 import RichTextEditor from '../../../components/common/RichTextEditor';
 import DateRangePicker from '../../../components/common/DateRangePicker';
+import { clearRichTextDraft } from '../../../utils/richText.util';
 import { decodeParam } from '../../../utils/idHelper';
 import AppSelect from '../../../components/common/AppSelect';
+
+const EVENT_DRAFT_KEY = 'growvidya_draft_event';
 
 const STATUS_OPTIONS = [
   { value: 1, label: 'Active' },
@@ -163,6 +166,7 @@ const EditEvent = () => {
         toast.success('Event updated successfully.');
       } else {
         await createEventApi(payload);
+        clearRichTextDraft(EVENT_DRAFT_KEY);
         toast.success('Event added successfully.');
       }
       navigate('/admin/announcement/event');
@@ -282,6 +286,8 @@ const EditEvent = () => {
                         value={formData.details}
                         onChange={handleDetailsChange}
                         placeholder="Write detailed event information, schedule, guidelines, etc..."
+                        disabled={submitting}
+                        draftKey={!isEdit ? EVENT_DRAFT_KEY : null}
                       />
                     </Form.Group>
                   </Col>

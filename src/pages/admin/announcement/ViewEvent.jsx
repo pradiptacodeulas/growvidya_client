@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import { fetchEventByIdApi, deleteEventApi } from '../../../api/adminAnnouncement.api';
 import { fetchTeacherEventByIdApi } from '../../../api/teacherAnnouncement.api';
 import NoData from '../../../components/common/NoData';
+import RichTextViewer from '../../../components/common/RichTextViewer';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
 
 const formatYmd = (dateObj) => {
@@ -322,14 +323,11 @@ const ViewEvent = () => {
               >
                 Event Description &amp; Details
               </h6>
-              <div
+              <RichTextViewer
+                html={event.details}
+                emptyText="No additional event details provided."
                 className="p-4 bg-light-subtle rounded-3 border text-dark"
                 style={{ lineHeight: '1.8', fontSize: '14.5px', minHeight: '220px' }}
-                dangerouslySetInnerHTML={{
-                  __html:
-                    event.details ||
-                    '<p class="text-muted mb-0">No additional event details provided.</p>',
-                }}
               />
             </Card.Body>
           </Card>

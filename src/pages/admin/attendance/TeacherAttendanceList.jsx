@@ -359,7 +359,6 @@ const TeacherAttendanceList = () => {
       {/* Main DataTable */}
       <DataTable
         title="Teachers Attendance Sheet"
-        subtitle={`Showing daily rollcall logs for ${targetDate}.`}
         columns={columns}
         data={teacherList}
         loading={loading}

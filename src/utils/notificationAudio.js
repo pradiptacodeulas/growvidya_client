@@ -1,6 +1,8 @@
+let sharedAudioContext = null;
+
 /**
- * Synthesizes a soft, pleasant notification chime using the Web Audio API.
- * Does not depend on external audio asset files.
+ * Synthesizes a soft, pleasant notification chime using a single reused Web Audio API context.
+ * Reusing one AudioContext prevents hitting browser hardware limits (~6 contexts per tab).
  */
 export const playNotificationChime = () => {
   if (typeof window === 'undefined') return;
@@ -9,7 +11,11 @@ export const playNotificationChime = () => {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
 
-    const ctx = new AudioContextClass();
+    if (!sharedAudioContext || sharedAudioContext.state === 'closed') {
+      sharedAudioContext = new AudioContextClass();
+    }
+
+    const ctx = sharedAudioContext;
 
     // Browser autoplay policy check: resume if suspended
     if (ctx.state === 'suspended') {
@@ -34,6 +40,12 @@ export const playNotificationChime = () => {
 
     osc.start(now);
     osc.stop(now + 0.35);
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        gain.disconnect();
+      } catch (_) {}
+    };
   } catch (_) {
     // Graceful fallback if audio is restricted
   }

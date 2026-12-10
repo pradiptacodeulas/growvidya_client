@@ -157,7 +157,9 @@ const SubscriptionConfigure = () => {
             attendance_machines: data.attendance_machines || [],
             rfid_cards: data.rfid_cards || [],
             bank_accounts: eligibleAccounts,
-            notification_records: data.notification_records || [],
+            notification_records: (data.notification_records || []).filter(
+              (rec) => String(rec.type || rec.channel || '').toLowerCase() === 'sms'
+            ),
             gst_settings: data.gst_settings || null,
           });
         }
@@ -366,7 +368,7 @@ const SubscriptionConfigure = () => {
 
   const handleClearAllCards = () => setSelectedCards({});
 
-  // SMS & Push Notifications Handlers (enforces min_qty from notification_pricing_master!)
+  // SMS Credits Handlers (enforces min_qty from notification_pricing_master!)
   const handleToggleNotification = (record) => {
     const recordId = record.id;
     const minQty = Math.max(1, parseInt(record.min_qty, 10) || 1);
@@ -965,7 +967,7 @@ const SubscriptionConfigure = () => {
           </nav>
           <h3 className="mb-1 fw-bold text-dark">Configure Your Subscription &amp; Add-ons</h3>
           <p className="text-muted small mb-0">
-            Review your selected package, add optional cloud storage, hardware, or notification credits, and complete checkout.
+            Review your selected package, add optional cloud storage, hardware, or SMS credits, and complete checkout.
           </p>
         </div>
 
@@ -1304,7 +1306,7 @@ const SubscriptionConfigure = () => {
                                   bg="primary"
                                   text="white"
                                   className="position-absolute"
-                                  style={{ top: '-8px', right: '8px', fontSize: '10px', borderRadius: '10px' }}
+                                  style={{ top: '-8px', right: '8px', fontSize: '12px', borderRadius: '10px' }}
                                 >
                                   <i className="ti ti-check"></i> Selected
                                 </Badge>
@@ -1346,7 +1348,7 @@ const SubscriptionConfigure = () => {
             )}
           </Card>
 
-          {/* Card 3: Prepaid SMS & Push Notification Credits (notification_pricing_master) */}
+          {/* Card 3: Prepaid SMS Credits (notification_pricing_master) */}
           <Card className="border-0 shadow-sm rounded-3 mb-4 overflow-hidden">
             <Card.Header
               className={`bg-white p-3 p-md-4 d-flex align-items-center justify-content-between flex-wrap gap-2 ${
@@ -1362,11 +1364,11 @@ const SubscriptionConfigure = () => {
                   }`}
                   style={{ width: '40px', height: '40px' }}
                 >
-                  <i className="ti ti-bell-ringing fs-5"></i>
+                  <i className="ti ti-message-dots fs-5"></i>
                 </div>
                 <div>
                   <div className="d-flex align-items-center gap-2 flex-wrap">
-                    <h5 className="fw-bold text-dark mb-0">Prepaid SMS &amp; Push Notification Credits</h5>
+                    <h5 className="fw-bold text-dark mb-0">Prepaid SMS Credits</h5>
                     {selectedNotificationsList.length > 0 && (
                       <Badge
                         pill
@@ -1380,7 +1382,7 @@ const SubscriptionConfigure = () => {
                     )}
                   </div>
                   <p className="text-muted small mb-0 mt-1">
-                    Add metered SMS and Push Notification credits to your institutional wallet.
+                    Add metered SMS credits to your institutional SMS wallet.
                   </p>
                 </div>
               </div>
@@ -1398,7 +1400,7 @@ const SubscriptionConfigure = () => {
                   </Button>
                 )}
                 <Badge bg="light" text="primary" className="border px-3 py-2 fw-semibold">
-                  Prepaid Wallet
+                  SMS Wallet
                 </Badge>
                 <Button
                   type="button"
@@ -1418,12 +1420,11 @@ const SubscriptionConfigure = () => {
                 {catalogLoading ? (
                   <div className="text-center py-4 text-muted">
                     <Spinner animation="border" size="sm" variant="primary" className="me-2" />
-                    Loading notification credit rates...
+                    Loading SMS credit rates...
                   </div>
                 ) : catalog.notification_records?.length > 0 ? (
                   <Row className="g-3">
                     {catalog.notification_records.map((record) => {
-                      const isSms = String(record.type || record.channel).toLowerCase() === 'sms';
                       const unitRate = parseFloat(record.cost || record.unit_price || 0);
                       const minQty = Math.max(1, parseInt(record.min_qty, 10) || 1);
                       const cfg = selectedNotifications[record.id] || { selected: false, quantity: minQty };
@@ -1443,16 +1444,14 @@ const SubscriptionConfigure = () => {
                                 <div className="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom">
                                   <div className="d-flex align-items-center gap-2">
                                     <div
-                                      className={`rounded-3 d-inline-flex align-items-center justify-content-center flex-shrink-0 ${
-                                        isSms ? 'bg-success-subtle text-success' : 'bg-info-subtle text-info'
-                                      }`}
+                                      className="rounded-3 d-inline-flex align-items-center justify-content-center flex-shrink-0 bg-success-subtle text-success"
                                       style={{ width: '40px', height: '40px' }}
                                     >
-                                      <i className={`ti ${isSms ? 'ti-message-dots' : 'ti-bell'} fs-5`}></i>
+                                      <i className="ti ti-message-dots fs-5"></i>
                                     </div>
                                     <div>
                                       <h6 className="fw-bold text-dark mb-0">
-                                        {record.pack_name || record.name || (isSms ? 'SMS Credits' : 'Push Credits')}
+                                        {record.pack_name || record.name || 'SMS Credits'}
                                       </h6>
                                       <span className="text-muted small">
                                         Min. {minQty.toLocaleString('en-IN')} credits
@@ -1468,7 +1467,7 @@ const SubscriptionConfigure = () => {
 
                                 <p className="text-muted small mb-3">
                                   {record.message ||
-                                    `Prepaid ${isSms ? 'SMS' : 'Push Notification'} credits added to your school wallet.`}
+                                    'Prepaid SMS credits added to your school SMS wallet.'}
                                 </p>
                               </div>
 
@@ -1544,7 +1543,7 @@ const SubscriptionConfigure = () => {
                   </Row>
                 ) : (
                   <div className="py-3 text-center text-muted small">
-                    No notification credit packs configured.
+                    No SMS credit packs configured.
                   </div>
                 )}
               </Card.Body>
@@ -1653,7 +1652,7 @@ const SubscriptionConfigure = () => {
                                   bg="primary"
                                   text="white"
                                   className="position-absolute shadow-sm"
-                                  style={{ top: '10px', right: '10px', fontSize: '11px', borderRadius: '12px' }}
+                                  style={{ top: '10px', right: '10px', fontSize: '12px', borderRadius: '12px' }}
                                 >
                                   Selected ({currentQty})
                                 </Badge>
@@ -2233,10 +2232,10 @@ const SubscriptionConfigure = () => {
                 </div>
               )}
 
-              {/* 3. Notification Credits */}
+              {/* 3. SMS Credits */}
               {selectedNotificationsList.length > 0 && (
                 <div className="border-top pt-2 mt-2">
-                  <div className="text-muted small fw-bold text-uppercase mb-1">Notification Credits:</div>
+                  <div className="text-muted small fw-bold text-uppercase mb-1">SMS Credits:</div>
                   {selectedNotificationsList.map((item) => (
                     <div className="d-flex align-items-center justify-content-between mb-1 small" key={item.id}>
                       <span className="text-muted">

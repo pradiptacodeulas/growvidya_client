@@ -233,7 +233,6 @@ const RolesList = () => {
       {/* Main DataTable */}
       <DataTable
         title="Role Access Profiles"
-        subtitle="Manage access level definitions, feature permissions, and user role groups."
         columns={columns}
         data={roles}
         loading={loading}

@@ -376,7 +376,7 @@ const ViewAssignmentSubmissions = () => {
             ))}
           </div>
 
-          <InputGroup style={{ minWidth: '230px', maxWidth: '300px' }}>
+          <InputGroup className="datatable-search-input">
             <InputGroup.Text>
               <i className="ti ti-search"></i>
             </InputGroup.Text>

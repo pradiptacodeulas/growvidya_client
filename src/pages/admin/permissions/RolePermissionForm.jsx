@@ -320,7 +320,7 @@ const RolePermissionForm = () => {
           </Card.Title>
           <div className="d-flex align-items-center flex-wrap gap-2">
             {/* Quick Filter Search */}
-            <InputGroup style={{ width: 'auto', minWidth: '210px' }}>
+            <InputGroup className="datatable-search-input">
               <InputGroup.Text>
                 <i className="ti ti-search"></i>
               </InputGroup.Text>

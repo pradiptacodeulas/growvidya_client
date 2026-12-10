@@ -716,7 +716,7 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
                 Catalog Items
               </Card.Title>
               <Stack direction="horizontal" gap={2} className="flex-wrap">
-                <InputGroup style={{ width: '240px' }}>
+                <InputGroup className="datatable-search-input">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>
@@ -918,7 +918,7 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
                 Campus Stores &amp; Warehouses
               </Card.Title>
               <Stack direction="horizontal" gap={2} className="flex-wrap">
-                <InputGroup style={{ width: '260px' }}>
+                <InputGroup className="datatable-search-input">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>
@@ -1058,7 +1058,7 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
                 Registered Suppliers &amp; Quality Ratings
               </Card.Title>
               <Stack direction="horizontal" gap={2} className="flex-wrap">
-                <InputGroup style={{ width: '260px' }}>
+                <InputGroup className="datatable-search-input">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>
@@ -1187,7 +1187,7 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
                 Configured Academic Kit Bundles
               </Card.Title>
               <Stack direction="horizontal" gap={2} className="flex-wrap">
-                <InputGroup style={{ width: '240px' }}>
+                <InputGroup className="datatable-search-input">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>

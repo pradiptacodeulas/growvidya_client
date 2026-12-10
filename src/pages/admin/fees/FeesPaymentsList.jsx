@@ -558,7 +558,6 @@ const FeesPaymentsList = () => {
       {/* Main DataTable */}
       <DataTable
         title="Fee Payment Logs"
-        subtitle="Complete ledger of student fee receipts and collection transactions."
         columns={columns}
         data={filteredPayments}
         loading={loading}
@@ -611,7 +610,7 @@ const FeesPaymentsList = () => {
                 <div className="text-end bg-white p-2 px-3 rounded-2 border shadow-sm">
                   <span
                     className="text-muted text-uppercase fw-bold d-block"
-                    style={{ fontSize: '0.7rem' }}
+                    style={{ fontSize: '0.8rem' }}
                   >
                     Submitted Payment
                   </span>
@@ -710,7 +709,7 @@ const FeesPaymentsList = () => {
                         <div>
                           <span
                             className="text-muted text-uppercase fw-bold d-block"
-                            style={{ fontSize: '0.7rem' }}
+                            style={{ fontSize: '0.8rem' }}
                           >
                             Transaction Ref / UTR No.
                           </span>

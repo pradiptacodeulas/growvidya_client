@@ -381,18 +381,23 @@ const AttendanceReport = () => {
   }, [availableMonths, filters.monthYear]);
 
   const handleExportExcel = () => {
-    const rows = reportResult?.records || [];
+    const rows = reportResult?.entities || reportResult?.records || [];
     if (!rows.length) return toast.info('No attendance records to export.');
-    let csv = 'Sl No,Name,Admission/ID,Class/Role,Present,Late,Absent,Halfday,Holiday,Percentage\n';
+    const isStudentTab = activeTab === 'student';
+    let csv = isStudentTab
+      ? 'Sl No,Name,Admission/ID,Class/Role,Present,Absent,Holiday,Percentage\n'
+      : 'Sl No,Name,Admission/ID,Class/Role,Present,Late,Absent,Halfday,Holiday,Percentage\n';
     rows.forEach((r, i) => {
       const name = (r.full_name || r.name || '').replace(/"/g, '""');
-      const code = (r.admission_number || r.teacher_id || r.entity_id || '').replace(/"/g, '""');
+      const code = (r.admissionNumber || r.admission_number || r.teacher_id || r.entity_id || '').replace(/"/g, '""');
       const cls = (
-        r.class_name
-          ? `${r.class_name}${r.section_name ? ' (' + r.section_name + ')' : ''}`
+        r.className || r.class_name
+          ? `${r.className || r.class_name}${r.sectionName || r.section_name ? ' (' + (r.sectionName || r.section_name) + ')' : ''}`
           : r.role_name || ''
       ).replace(/"/g, '""');
-      csv += `"${i + 1}","${name}","${code}","${cls}","${r.p || 0}","${r.l || 0}","${r.a || 0}","${r.h || 0}","${r.f || 0}","${r.percentage || 0}%"\n`;
+      csv += isStudentTab
+        ? `"${i + 1}","${name}","${code}","${cls}","${r.p || 0}","${r.a || 0}","${r.f || 0}","${r.percentage || 0}%"\n`
+        : `"${i + 1}","${name}","${code}","${cls}","${r.p || 0}","${r.l || 0}","${r.a || 0}","${r.h || 0}","${r.f || 0}","${r.percentage || 0}%"\n`;
     });
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -570,24 +575,28 @@ const AttendanceReport = () => {
           </span>
           <span className="small text-dark fw-medium">Absent</span>
         </div>
-        <div className="d-flex align-items-center gap-2">
-          <span
-            className="bg-warning text-dark rounded-circle d-inline-flex align-items-center justify-content-center"
-            style={legendIconStyle}
-          >
-            <i className="ti ti-clock-x"></i>
-          </span>
-          <span className="small text-dark fw-medium">Late</span>
-        </div>
-        <div className="d-flex align-items-center gap-2">
-          <span
-            className="bg-dark text-white rounded-circle d-inline-flex align-items-center justify-content-center"
-            style={legendIconStyle}
-          >
-            <i className="ti ti-calendar-event"></i>
-          </span>
-          <span className="small text-dark fw-medium">Halfday</span>
-        </div>
+        {activeTab !== 'student' && (
+          <>
+            <div className="d-flex align-items-center gap-2">
+              <span
+                className="bg-warning text-dark rounded-circle d-inline-flex align-items-center justify-content-center"
+                style={legendIconStyle}
+              >
+                <i className="ti ti-clock-x"></i>
+              </span>
+              <span className="small text-dark fw-medium">Late</span>
+            </div>
+            <div className="d-flex align-items-center gap-2">
+              <span
+                className="bg-dark text-white rounded-circle d-inline-flex align-items-center justify-content-center"
+                style={legendIconStyle}
+              >
+                <i className="ti ti-calendar-event"></i>
+              </span>
+              <span className="small text-dark fw-medium">Halfday</span>
+            </div>
+          </>
+        )}
         <div className="d-flex align-items-center gap-2">
           <span
             className="bg-info text-white rounded-circle d-inline-flex align-items-center justify-content-center"
@@ -805,15 +814,19 @@ const AttendanceReport = () => {
                     <th className="text-center" style={{ width: '45px' }}>
                       P
                     </th>
-                    <th className="text-center" style={{ width: '45px' }}>
-                      L
-                    </th>
+                    {activeTab !== 'student' && (
+                      <th className="text-center" style={{ width: '45px' }}>
+                        L
+                      </th>
+                    )}
                     <th className="text-center" style={{ width: '45px' }}>
                       A
                     </th>
-                    <th className="text-center" style={{ width: '45px' }}>
-                      H
-                    </th>
+                    {activeTab !== 'student' && (
+                      <th className="text-center" style={{ width: '45px' }}>
+                        H
+                      </th>
+                    )}
                     <th className="text-center" style={{ width: '45px' }}>
                       F
                     </th>
@@ -825,7 +838,7 @@ const AttendanceReport = () => {
                       >
                         <div className="text-center">
                           <span className="d-block small fw-bold">{day.dayString}</span>
-                          <small className="text-muted" style={{ fontSize: '0.7rem' }}>
+                          <small className="text-muted" style={{ fontSize: '0.78rem' }}>
                             {day.dayOfWeek}
                           </small>
                         </div>
@@ -837,7 +850,7 @@ const AttendanceReport = () => {
                   {loading ? (
                     <tr>
                       <td
-                        colSpan={7 + reportResult.daysMeta.length}
+                        colSpan={(activeTab === 'student' ? 5 : 7) + reportResult.daysMeta.length}
                         className="text-center py-5 text-muted"
                       >
                         <Spinner animation="border" size="sm" variant="primary" className="me-2" />
@@ -846,7 +859,7 @@ const AttendanceReport = () => {
                     </tr>
                   ) : reportResult.entities.length === 0 ? (
                     <tr>
-                      <td colSpan={7 + reportResult.daysMeta.length} className="text-center py-4">
+                      <td colSpan={(activeTab === 'student' ? 5 : 7) + reportResult.daysMeta.length} className="text-center py-4">
                         <NoData
                           title="No Attendance Records Found"
                           message="No records found for the selected criteria."
@@ -895,9 +908,13 @@ const AttendanceReport = () => {
                           </Badge>
                         </td>
                         <td className="text-center text-success fw-semibold">{item.p}</td>
-                        <td className="text-center text-warning fw-semibold">{item.l}</td>
+                        {activeTab !== 'student' && (
+                          <td className="text-center text-warning fw-semibold">{item.l}</td>
+                        )}
                         <td className="text-center text-danger fw-semibold">{item.a}</td>
-                        <td className="text-center text-dark fw-semibold">{item.h}</td>
+                        {activeTab !== 'student' && (
+                          <td className="text-center text-dark fw-semibold">{item.h}</td>
+                        )}
                         <td className="text-center text-info fw-semibold">{item.f}</td>
                         {reportResult.daysMeta.map((day) => (
                           <td key={day.dayNumber} className="text-center px-1">

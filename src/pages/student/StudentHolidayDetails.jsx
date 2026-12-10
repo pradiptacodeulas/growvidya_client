@@ -4,6 +4,7 @@ import { Badge, Button, Card, Col, Row, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import { fetchStudentHolidayByIdApi } from '../../api/studentPortal.api';
 import NoData from '../../components/common/NoData';
+import RichTextViewer from '../../components/common/RichTextViewer';
 import { decodeParam } from '../../utils/idHelper';
 
 const formatYmd = (dateObj) => {
@@ -247,14 +248,11 @@ const StudentHolidayDetails = () => {
             </Row>
 
             <h6 className="fw-bold text-dark mb-2">Holiday Description &amp; Details</h6>
-            <div
+            <RichTextViewer
+              html={holiday.details}
+              emptyText="No additional details provided for this holiday."
               className="p-3 bg-light rounded border text-dark"
               style={{ lineHeight: 1.75 }}
-              dangerouslySetInnerHTML={{
-                __html:
-                  holiday.details ||
-                  '<p class="text-muted mb-0">No additional details provided for this holiday.</p>',
-              }}
             />
           </Card.Body>
         </Card>

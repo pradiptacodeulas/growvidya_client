@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Col, Container, Row } from 'react-bootstrap';
 import logoDark from '../assets/logo_dark.png';
-import { fetchFooterSettingApi } from '../api/schoolConfig.api';
+import PublicFooter from '../components/common/PublicFooter';
 import '../styles/portalSelection.css';
 
 const PORTAL_CARDS = [
@@ -38,22 +38,6 @@ const PORTAL_CARDS = [
 
 const PortalSelection = () => {
   const [activeCard, setActiveCard] = useState('admin');
-  const [footerText, setFooterText] = useState('');
-
-  useEffect(() => {
-    let isMounted = true;
-    fetchFooterSettingApi()
-      .then((res) => {
-        const data = res?.data || res;
-        if (isMounted) {
-          setFooterText(data?.footer_text ? String(data.footer_text).trim() : '');
-        }
-      })
-      .catch(() => {});
-    return () => {
-      isMounted = false;
-    };
-  }, []);
 
   const getCardClasses = (cardId) => {
     if (activeCard === cardId) {
@@ -73,8 +57,8 @@ const PortalSelection = () => {
   };
 
   return (
-    <div className="portal-selection-page d-flex flex-column justify-content-start align-items-center pt-3 pt-md-4 pb-4">
-      <Container>
+    <div className="portal-selection-page d-flex flex-column min-vh-100 pt-3 pt-md-4 pb-4">
+      <Container className="my-auto">
         <Row className="justify-content-center text-center mb-3">
           <Col xs={12} md={8} lg={6}>
             <div className="mb-2 mt-3 mt-md-4 pt-2">
@@ -118,15 +102,9 @@ const PortalSelection = () => {
             ))}
           </Row>
         </div>
-
-        {footerText && (
-          <Row className="mt-4">
-            <Col className="text-center">
-              <p className="mb-0 text-muted portal-selection-footer">{footerText}</p>
-            </Col>
-          </Row>
-        )}
       </Container>
+
+      <PublicFooter className="mt-auto pt-4 px-3 portal-selection-footer" />
     </div>
   );
 };

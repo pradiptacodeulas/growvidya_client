@@ -1218,7 +1218,6 @@ const EventList = () => {
       {viewMode === 'table' && (
         <DataTable
           title="All Events & Programs"
-          subtitle="Manage upcoming school gatherings, sports days, celebrations, and extracurriculars."
           columns={columns}
           data={normalizedTableEvents}
           loading={loading}

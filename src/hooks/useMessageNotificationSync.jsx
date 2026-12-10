@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import { useDispatch } from 'react';
 import { useDispatch as useReduxDispatch } from 'react-redux';
 import { toast } from 'react-toastify';
 import {
@@ -15,13 +14,17 @@ import {
 } from '../services/webPush.service';
 import { playNotificationChime } from '../utils/notificationAudio';
 
+const DEDUP_WINDOW_MS = 15000;
+
 /**
  * Custom hook to keep global unread message counts & notifications
- * synchronized via Socket.IO and REST API across all portals.
+ * synchronized via Socket.IO, Service Worker Web Push, and REST API across all portals.
+ * Deduplicates events that arrive over both Socket.IO and Web Push so users never get double toasts/chimes.
  */
 export const useMessageNotificationSync = () => {
   const dispatch = useReduxDispatch();
   const socketRef = useRef(null);
+  const recentEventKeysRef = useRef(new Set());
 
   useEffect(() => {
     const token = getActiveAuthToken();
@@ -29,6 +32,21 @@ export const useMessageNotificationSync = () => {
     const isAdminPath = currentPath.startsWith('/admin');
 
     if (!token && !isAdminPath) return;
+
+    const markEventHandled = (keys = []) => {
+      const validKeys = keys.filter(Boolean).map(String);
+      if (validKeys.length === 0) return true;
+      if (validKeys.some((k) => recentEventKeysRef.current.has(k))) {
+        return false;
+      }
+      for (const k of validKeys) {
+        recentEventKeysRef.current.add(k);
+        setTimeout(() => {
+          recentEventKeysRef.current.delete(k);
+        }, DEDUP_WINDOW_MS);
+      }
+      return true;
+    };
 
     // Background registration of Service Worker and Web Push Sync
     try {
@@ -39,47 +57,75 @@ export const useMessageNotificationSync = () => {
       }
     } catch (_) {}
 
-    // Listen for Web Push notifications forwarded by sw.js (e.g. Support Ticket or Leave updates)
+    // Listen for Web Push notifications forwarded by sw.js
     const handleSwPushMessage = (event) => {
-      if (event.data?.type === 'GROWVIDYA_PUSH_RECEIVED') {
-        const payload = event.data.payload || {};
-        const category = payload.data?.category || payload.data?.type;
-        if (category === 'support_ticket') {
-          playNotificationChime();
-          const msg = payload.body
-            ? `${payload.title || 'Support Update'}: ${payload.body}`
-            : payload.title || 'New Support Ticket Update';
+      if (event.data?.type !== 'GROWVIDYA_PUSH_RECEIVED') return;
+
+      const payload = event.data.payload || {};
+      const data = payload.data || {};
+      const category = String(data.category || data.type || '').toLowerCase();
+
+      const dedupKeys = [
+        data.eventKey,
+        data.messageId ? `chat_msg_${data.messageId}` : null,
+        data.noticeId ? `notice_${data.noticeId}` : null,
+        data.eventId ? `event_${data.eventId}` : null,
+        data.holidayId ? `holiday_${data.holidayId}` : null,
+        data.leaveId && data.status ? `leave_${data.leaveId}_${data.status}` : null,
+      ];
+
+      if (!markEventHandled(dedupKeys)) {
+        return; // Already processed via real-time Socket.IO
+      }
+
+      if (category === 'support_ticket') {
+        playNotificationChime();
+        const msg = payload.body
+          ? `${payload.title || 'Support Update'}: ${payload.body}`
+          : payload.title || 'New Support Ticket Update';
+        toast.info(msg);
+      } else if (category === 'leave') {
+        playNotificationChime();
+        const statusNum = Number(data.status);
+        const msg = payload.body || payload.title || 'Leave application status updated';
+        if (statusNum === 2) {
+          toast.success(msg);
+        } else if (statusNum === 3) {
+          toast.error(msg);
+        } else {
           toast.info(msg);
-        } else if (category === 'leave') {
-          playNotificationChime();
-          const statusNum = Number(payload.data?.status);
-          const msg = payload.body || payload.title || 'Leave application status updated';
-          if (statusNum === 2) {
-            toast.success(msg);
-          } else if (statusNum === 3) {
-            toast.error(msg);
-          } else {
-            toast.info(msg);
-          }
-          try {
-            window.dispatchEvent(new CustomEvent('growvidya:new_notice', { detail: payload }));
-            window.dispatchEvent(new CustomEvent('growvidya:leave_status_updated', { detail: payload.data }));
-          } catch (_) {}
-        } else if (category === 'activity') {
-          const activePath = typeof window !== 'undefined' ? window.location.pathname || '' : '';
-          if (activePath.startsWith('/student')) return;
-          playNotificationChime();
-          const msg = payload.body
-            ? `${payload.title || 'New Student Activity'}: ${payload.body}`
-            : payload.title || 'New student activity recorded';
-          toast.info(msg);
-          try {
-            window.dispatchEvent(new CustomEvent('growvidya:new_activity', { detail: payload.data || payload }));
-            window.dispatchEvent(new CustomEvent('growvidya:new_notice', { detail: payload }));
-          } catch (_) {}
         }
+        try {
+          window.dispatchEvent(new CustomEvent('growvidya:new_notice', { detail: payload }));
+          window.dispatchEvent(new CustomEvent('growvidya:leave_status_updated', { detail: data }));
+        } catch (_) {}
+      } else if (category === 'activity') {
+        const activePath = typeof window !== 'undefined' ? window.location.pathname || '' : '';
+        if (activePath.startsWith('/student')) return;
+        playNotificationChime();
+        const msg = payload.body
+          ? `${payload.title || 'New Student Activity'}: ${payload.body}`
+          : payload.title || 'New student activity recorded';
+        toast.info(msg);
+        try {
+          window.dispatchEvent(new CustomEvent('growvidya:new_activity', { detail: data || payload }));
+          window.dispatchEvent(new CustomEvent('growvidya:new_notice', { detail: payload }));
+        } catch (_) {}
+      } else if (category === 'notice' || category === 'event' || category === 'holiday') {
+        playNotificationChime();
+        const msg = payload.body
+          ? `${payload.title || 'Announcement'}: ${payload.body}`
+          : payload.title || 'New school announcement';
+        toast.info(msg);
+        try {
+          window.dispatchEvent(new CustomEvent('growvidya:new_notice', { detail: payload }));
+        } catch (_) {}
+      } else if (category === 'system_test') {
+        playNotificationChime();
+        toast.success(payload.body || payload.title || 'Push notifications are active!');
       }
     };
+
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('message', handleSwPushMessage);
     }
@@ -102,6 +148,10 @@ export const useMessageNotificationSync = () => {
     // 3. Socket event handler for incoming messages
     const handleReceiveMessage = (incomingMsg) => {
       if (!incomingMsg) return;
+
+      if (incomingMsg.id) {
+        markEventHandled([`chat_msg_${incomingMsg.id}`]);
+      }
 
       const activeChat = window.__GROWVIDYA_ACTIVE_CHAT__;
       const senderId = Number(incomingMsg.sender);
@@ -156,25 +206,58 @@ export const useMessageNotificationSync = () => {
       }
     };
 
-    // 6. Socket event handler for real-time notice / announcement broadcast
+    // 6. Socket event handler for real-time notice / event / holiday broadcast
     const handleNewNotice = (notice) => {
       if (!notice) return;
-      playNotificationChime();
+      const keys = [notice.eventKey, notice.id ? `notice_${notice.id}` : null];
+      if (!markEventHandled(keys)) return;
 
+      playNotificationChime();
       try {
-        window.dispatchEvent(
-          new CustomEvent('growvidya:new_notice', { detail: notice })
-        );
+        window.dispatchEvent(new CustomEvent('growvidya:new_notice', { detail: notice }));
       } catch (_) {}
     };
 
-    // 7. Socket event handler for real-time leave approval/rejection (when push quota allows)
+    const handleNewEvent = (evt) => {
+      if (!evt) return;
+      const keys = [evt.eventKey, evt.id ? `event_${evt.id}` : null];
+      if (!markEventHandled(keys)) return;
+
+      playNotificationChime();
+      toast.info(`Event: ${evt.title || 'New school event'}`);
+      try {
+        window.dispatchEvent(new CustomEvent('growvidya:new_notice', { detail: evt }));
+      } catch (_) {}
+    };
+
+    const handleNewHoliday = (holiday) => {
+      if (!holiday) return;
+      const keys = [holiday.eventKey, holiday.id ? `holiday_${holiday.id}` : null];
+      if (!markEventHandled(keys)) return;
+
+      playNotificationChime();
+      toast.info(`Holiday: ${holiday.title || 'New school holiday'}`);
+      try {
+        window.dispatchEvent(new CustomEvent('growvidya:new_notice', { detail: holiday }));
+      } catch (_) {}
+    };
+
+    // 7. Socket event handler for real-time leave approval/rejection
     const handleLeaveStatusUpdated = (leaveEvent) => {
       if (!leaveEvent) return;
+      const keys = [
+        leaveEvent.eventKey,
+        leaveEvent.leaveId && leaveEvent.status
+          ? `leave_${leaveEvent.leaveId}_${leaveEvent.status}`
+          : null,
+      ];
+      if (!markEventHandled(keys)) return;
+
       playNotificationChime();
 
       const statusNum = Number(leaveEvent.status);
-      const msg = leaveEvent.message || leaveEvent.title || 'Your leave application status has been updated.';
+      const msg =
+        leaveEvent.message || leaveEvent.title || 'Your leave application status has been updated.';
       if (statusNum === 2) {
         toast.success(msg);
       } else if (statusNum === 3) {
@@ -198,6 +281,10 @@ export const useMessageNotificationSync = () => {
       if (!activityEvent) return;
       const activePath = typeof window !== 'undefined' ? window.location.pathname || '' : '';
       if (activePath.startsWith('/student')) return;
+
+      const keys = [activityEvent.eventKey, activityEvent.id ? String(activityEvent.id) : null];
+      if (!markEventHandled(keys)) return;
+
       playNotificationChime();
 
       const msg =
@@ -220,6 +307,8 @@ export const useMessageNotificationSync = () => {
     socket.on('receive_message', handleReceiveMessage);
     socket.on('unread_count_updated', handleUnreadCountUpdated);
     socket.on('new_notice', handleNewNotice);
+    socket.on('new_event', handleNewEvent);
+    socket.on('new_holiday', handleNewHoliday);
     socket.on('leave_status_updated', handleLeaveStatusUpdated);
     socket.on('student_activity_added', handleStudentActivityAdded);
     window.addEventListener('chat_messages_marked_read', handleLocalMessagesRead);
@@ -231,6 +320,8 @@ export const useMessageNotificationSync = () => {
       socket.off('receive_message', handleReceiveMessage);
       socket.off('unread_count_updated', handleUnreadCountUpdated);
       socket.off('new_notice', handleNewNotice);
+      socket.off('new_event', handleNewEvent);
+      socket.off('new_holiday', handleNewHoliday);
       socket.off('leave_status_updated', handleLeaveStatusUpdated);
       socket.off('student_activity_added', handleStudentActivityAdded);
       window.removeEventListener('chat_messages_marked_read', handleLocalMessagesRead);

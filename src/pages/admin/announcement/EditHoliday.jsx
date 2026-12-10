@@ -9,8 +9,11 @@ import {
 } from '../../../api/adminAnnouncement.api';
 import RichTextEditor from '../../../components/common/RichTextEditor';
 import DateRangePicker from '../../../components/common/DateRangePicker';
+import { clearRichTextDraft } from '../../../utils/richText.util';
 import { decodeParam } from '../../../utils/idHelper';
 import AppSelect from '../../../components/common/AppSelect';
+
+const HOLIDAY_DRAFT_KEY = 'growvidya_draft_holiday';
 
 const STATUS_OPTIONS = [
   { value: 1, label: 'Active' },
@@ -163,6 +166,7 @@ const EditHoliday = () => {
         toast.success('Holiday updated successfully.');
       } else {
         await createHolidayApi(payload);
+        clearRichTextDraft(HOLIDAY_DRAFT_KEY);
         toast.success('Holiday added successfully.');
       }
       navigate('/admin/announcement/holiday');
@@ -282,6 +286,8 @@ const EditHoliday = () => {
                         value={formData.details}
                         onChange={handleDetailsChange}
                         placeholder="Write detailed holiday notes, campus closure notices, re-opening dates, etc..."
+                        disabled={submitting}
+                        draftKey={!isEdit ? HOLIDAY_DRAFT_KEY : null}
                       />
                     </Form.Group>
                   </Col>

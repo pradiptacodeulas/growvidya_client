@@ -579,7 +579,7 @@ const InventoryTransfersAuditsReports = () => {
                     gap={2}
                     className="flex-wrap justify-content-md-end"
                   >
-                    <InputGroup style={{ maxWidth: '260px' }}>
+                    <InputGroup className="datatable-search-input">
                       <InputGroup.Text>
                         <i className="ti ti-search"></i>
                       </InputGroup.Text>
@@ -761,7 +761,7 @@ const InventoryTransfersAuditsReports = () => {
                     gap={2}
                     className="flex-wrap justify-content-xl-end"
                   >
-                    <InputGroup style={{ maxWidth: '250px' }}>
+                    <InputGroup className="datatable-search-input">
                       <InputGroup.Text>
                         <i className="ti ti-search"></i>
                       </InputGroup.Text>

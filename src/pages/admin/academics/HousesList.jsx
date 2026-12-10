@@ -193,7 +193,6 @@ const HousesList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Houses"
-        subtitle="Manage student house groups and designations."
         columns={columns}
         data={houses}
         loading={loading}

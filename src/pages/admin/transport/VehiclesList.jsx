@@ -222,7 +222,6 @@ const VehiclesList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Buses"
-        subtitle="Manage fleet of buses and transport vehicles."
         columns={columns}
         data={vehicles}
         loading={loading}

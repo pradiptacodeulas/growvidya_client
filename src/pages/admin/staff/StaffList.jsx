@@ -421,7 +421,6 @@ const StaffList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Users"
-        subtitle="Manage administrative accounts, role allocations, and staff permissions."
         columns={columns}
         data={staffList}
         loading={loading}

@@ -449,7 +449,6 @@ const ExamScheduleList = () => {
       {/* Main DataTable */}
       <DataTable
         title="Timetable Schedule"
-        subtitle="Subject exam dates, timings, and slot allocation."
         columns={columns}
         data={schedules}
         loading={initialLoading || loading}

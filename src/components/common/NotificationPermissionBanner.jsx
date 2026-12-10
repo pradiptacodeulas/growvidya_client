@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Alert, Button, Spinner } from 'react-bootstrap';
 import {
   isWebPushSupported,
@@ -18,6 +18,15 @@ const NotificationPermissionBanner = () => {
   });
   const [loading, setLoading] = useState(false);
 
+  // Sync permission state if enabled/denied via the Navbar notification dropdown
+  useEffect(() => {
+    const handlePermissionSync = (event) => {
+      setPermission(event?.detail?.permission || getNotificationPermission());
+    };
+    window.addEventListener('growvidya:push_permission_changed', handlePermissionSync);
+    return () => window.removeEventListener('growvidya:push_permission_changed', handlePermissionSync);
+  }, []);
+
   if (!isWebPushSupported() || permission !== 'default' || dismissed) {
     return null;
   }
@@ -29,12 +38,14 @@ const NotificationPermissionBanner = () => {
       const newPerm = getNotificationPermission();
       setPermission(newPerm);
 
-      if (res?.success || newPerm === 'granted') {
+      if (res?.success) {
         toast.success('Desktop notifications enabled! You will now receive instant alerts.');
       } else if (newPerm === 'denied' || res?.reason === 'permission_denied') {
         toast.info(
           'Notifications were not allowed. You can enable them anytime from the lock icon in your address bar.'
         );
+      } else {
+        toast.error(res?.error || 'Permission granted, but server push registration failed. Please try again.');
       }
     } catch (err) {
       console.warn('[NotificationPermissionBanner Enable Error]:', err);

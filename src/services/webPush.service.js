@@ -53,6 +53,32 @@ export const registerServiceWorker = async () => {
 };
 
 /**
+ * Compare an existing browser PushSubscription's applicationServerKey against the
+ * server's current VAPID key so key rotation automatically re-subscribes cleanly.
+ */
+function subscriptionMatchesVapidKey(subscription, expectedKeyBytes) {
+  const existingKeyBuffer = subscription?.options?.applicationServerKey;
+  if (!existingKeyBuffer || !expectedKeyBytes) return true;
+  const existingBytes = new Uint8Array(existingKeyBuffer);
+  if (existingBytes.length !== expectedKeyBytes.length) return false;
+  for (let i = 0; i < existingBytes.length; i += 1) {
+    if (existingBytes[i] !== expectedKeyBytes[i]) return false;
+  }
+  return true;
+}
+
+function notifyPermissionChanged(permission) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(
+      new CustomEvent('growvidya:push_permission_changed', {
+        detail: { permission: permission || getNotificationPermission() },
+      })
+    );
+  } catch (_) {}
+}
+
+/**
  * Subscribe to Web Push notifications and register token with Growvidya backend
  * @param {boolean} userInitiated - true if triggered by clicking a button (allows permission prompt)
  */
@@ -66,6 +92,7 @@ export const subscribeToWebPush = async (userInitiated = false) => {
     let permission = Notification.permission;
     if (userInitiated && permission !== 'granted') {
       permission = await Notification.requestPermission();
+      notifyPermissionChanged(permission);
     }
 
     if (permission !== 'granted') {
@@ -77,26 +104,36 @@ export const subscribeToWebPush = async (userInitiated = false) => {
     if (!registration) {
       registration = await registerServiceWorker();
     }
+    if (!registration) {
+      throw new Error('Service Worker could not be registered in this browser.');
+    }
     await navigator.serviceWorker.ready;
 
     // 3. Fetch public VAPID key from backend
     const vapidRes = await fetch(`${getApiBaseUrl()}/notifications/vapid-public-key`);
+    if (!vapidRes.ok) {
+      throw new Error(`VAPID key request failed (${vapidRes.status})`);
+    }
     const vapidJson = await vapidRes.json();
     if (!vapidJson.success || !vapidJson.vapidPublicKey) {
       throw new Error('Failed to retrieve VAPID public key from server');
     }
 
-    // 4. Retrieve existing or create new push subscription
+    // 4. Retrieve existing or create new push subscription (re-subscribing if VAPID key rotated)
+    const convertedVapidKey = urlBase64ToUint8Array(vapidJson.vapidPublicKey);
     let subscription = await registration.pushManager.getSubscription();
+    if (subscription && !subscriptionMatchesVapidKey(subscription, convertedVapidKey)) {
+      await subscription.unsubscribe().catch(() => {});
+      subscription = null;
+    }
     if (!subscription) {
-      const convertedVapidKey = urlBase64ToUint8Array(vapidJson.vapidPublicKey);
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: convertedVapidKey,
       });
     }
 
-    // 5. Send subscription to Growvidya backend
+    // 5. Send subscription to Growvidya backend (apiFetch throws on non-2xx)
     const browserName = getBrowserName();
     await apiFetch('/notifications/device-token', {
       method: 'POST',
@@ -108,6 +145,7 @@ export const subscribeToWebPush = async (userInitiated = false) => {
     });
 
     localStorage.setItem('web_push_subscribed', 'true');
+    notifyPermissionChanged('granted');
     return { success: true, subscription };
   } catch (err) {
     console.error('[subscribeToWebPush Error]:', err);
@@ -116,9 +154,11 @@ export const subscribeToWebPush = async (userInitiated = false) => {
 };
 
 /**
- * Unregister Web Push token on logout
+ * Unregister Web Push token on logout (call BEFORE clearing auth tokens).
+ * @param {string|null} [explicitAuthToken] Optional JWT of the portal being logged out, ensuring
+ * the backend deactivates the right user's subscription even if called off-route.
  */
-export const unsubscribeFromWebPush = async () => {
+export const unsubscribeFromWebPush = async (explicitAuthToken = null) => {
   if (!isWebPushSupported()) return;
 
   try {
@@ -127,9 +167,11 @@ export const unsubscribeFromWebPush = async () => {
 
     const subscription = await registration.pushManager.getSubscription();
     if (subscription) {
-      // Notify backend to deactivate token
+      // Notify backend to deactivate token (keepalive ensures request survives navigation)
       await apiFetch('/notifications/device-token', {
         method: 'DELETE',
+        keepalive: true,
+        ...(explicitAuthToken ? { headers: { Authorization: `Bearer ${explicitAuthToken}` } } : {}),
         body: JSON.stringify({
           token: subscription,
         }),

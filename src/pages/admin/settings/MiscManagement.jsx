@@ -382,7 +382,7 @@ const MiscManagement = () => {
                 Religion
               </Card.Title>
               <div className="d-flex align-items-center gap-2 flex-wrap">
-                <InputGroup style={{ width: '200px' }}>
+                <InputGroup className="datatable-search-input-compact">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>
@@ -496,7 +496,7 @@ const MiscManagement = () => {
                 Mother Tongue
               </Card.Title>
               <div className="d-flex align-items-center gap-2 flex-wrap">
-                <InputGroup style={{ width: '200px' }}>
+                <InputGroup className="datatable-search-input-compact">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>
@@ -612,7 +612,7 @@ const MiscManagement = () => {
               <Card.Title as="h5" className="mb-0 fw-bold">
                 Gender
               </Card.Title>
-              <InputGroup style={{ width: '200px' }}>
+              <InputGroup className="datatable-search-input-compact">
                 <InputGroup.Text>
                   <i className="ti ti-search"></i>
                 </InputGroup.Text>
@@ -685,7 +685,7 @@ const MiscManagement = () => {
                 Category
               </Card.Title>
               <div className="d-flex align-items-center gap-2 flex-wrap">
-                <InputGroup style={{ width: '200px' }}>
+                <InputGroup className="datatable-search-input-compact">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>

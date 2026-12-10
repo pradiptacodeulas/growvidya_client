@@ -176,6 +176,51 @@ export const apiFetch = async (endpoint, options = {}) => {
       );
     }
 
+    // Mirror axios.config.js 401 session-expiry handling so fetch-based callers also force clean logout
+    if (response.status === 401 && typeof window !== 'undefined') {
+      const reqUrl = String(endpoint || '');
+      if (
+        !reqUrl.includes('/login') &&
+        !reqUrl.includes('/logout') &&
+        !reqUrl.includes('/auth/check') &&
+        !reqUrl.includes('/general-setting')
+      ) {
+        let portal = 'admin';
+        if (currentPath.startsWith('/parent')) {
+          portal = 'parent';
+        } else if (currentPath.startsWith('/teacher')) {
+          portal = 'teacher';
+        } else if (currentPath.startsWith('/student')) {
+          portal = 'student';
+        } else if (currentPath.startsWith('/admin')) {
+          portal = 'admin';
+        } else if (reqUrl.includes('/v1/parent') || reqUrl.includes('/parent/')) {
+          portal = 'parent';
+        } else if (reqUrl.includes('/v1/teacher') || reqUrl.includes('/teacher/')) {
+          portal = 'teacher';
+        } else if (reqUrl.includes('/v1/student') || reqUrl.includes('/student/')) {
+          portal = 'student';
+        }
+
+        if (portal === 'parent') {
+          localStorage.removeItem('parent_token');
+        } else if (portal === 'teacher') {
+          localStorage.removeItem('teacher_token');
+        } else if (portal === 'student') {
+          localStorage.removeItem('student_token');
+        } else {
+          localStorage.removeItem('admin_token');
+          localStorage.removeItem('token');
+        }
+
+        window.dispatchEvent(
+          new CustomEvent('auth_unauthorized', {
+            detail: { url: reqUrl, pathname: currentPath, portal },
+          })
+        );
+      }
+    }
+
     const err = new Error(errorMsg);
     err.isFeatureNotInPlan = isFeatureNotInPlan;
     err.isFeatureWarning = isFeatureNotInPlan;

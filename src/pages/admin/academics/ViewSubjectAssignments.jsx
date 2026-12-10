@@ -373,7 +373,7 @@ const ViewSubjectAssignments = () => {
             <i className="ti ti-list me-2 text-primary"></i> Subject Assignments List
           </Card.Title>
           <div className="d-flex align-items-center gap-2 flex-wrap">
-            <InputGroup style={{ minWidth: '220px', maxWidth: '280px' }}>
+            <InputGroup className="datatable-search-input">
               <InputGroup.Text>
                 <i className="ti ti-search"></i>
               </InputGroup.Text>
@@ -726,7 +726,7 @@ const ViewSubjectAssignments = () => {
               )}
             </div>
 
-            <InputGroup style={{ width: '250px' }}>
+            <InputGroup className="datatable-search-input">
               <InputGroup.Text className="bg-white">
                 <i className="ti ti-search text-muted"></i>
               </InputGroup.Text>

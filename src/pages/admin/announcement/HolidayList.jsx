@@ -1224,7 +1224,6 @@ const HolidayList = () => {
       {viewMode === 'table' && (
         <DataTable
           title="All Scheduled Holidays"
-          subtitle="Official school vacation calendar, festival breaks, and gazetted holidays."
           columns={columns}
           data={filteredHolidays}
           loading={loading}

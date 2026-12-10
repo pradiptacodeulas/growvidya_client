@@ -55,6 +55,7 @@ const TableActionMenu = ({
   inline = true,
   className = '',
   buttonClassName = '',
+  buttonStyle = {},
   iconClassName = 'ti ti-dots-vertical',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -284,12 +285,9 @@ const TableActionMenu = ({
           {...getReferenceProps()}
           type="button"
           variant="light"
-          className={`border-0 text-dark d-inline-flex align-items-center justify-content-center p-0 ${buttonClassName}`.trim()}
-          style={{
-            width: '32px',
-            height: '32px',
-            backgroundColor: 'var(--bs-secondary-bg, #e9ecef)',
-          }}
+          className={`table-action-trigger-btn rounded-circle d-inline-flex align-items-center justify-content-center p-0 ${buttonClassName}`.trim()}
+          style={buttonStyle}
+          aria-expanded={isOpen}
           title="Actions"
           aria-label="Actions menu"
         >

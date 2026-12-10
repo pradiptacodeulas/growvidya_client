@@ -55,8 +55,8 @@ const ChartCanvas = ({ type, data, options, centerText, centerSubtext, height = 
         c.fillText(centerText, centerX, centerSubtext ? centerY - 7 : centerY);
 
         if (centerSubtext) {
-          c.font = '500 11px Inter, system-ui, sans-serif';
-          c.fillStyle = '#64748b';
+          c.font = '600 12.5px Inter, system-ui, sans-serif';
+          c.fillStyle = '#495057';
           c.fillText(centerSubtext, centerX, centerY + 11);
         }
         c.restore();
@@ -315,15 +315,24 @@ const TeacherDashboard = () => {
   const attendanceDoughnutData = useMemo(() => {
     const { present, late, halfday, absent, total } = activeAttendance;
     const hasData = total > 0;
+    const isStudentMode = attendanceMode === 'students';
     return {
       labels: hasData
-        ? ['Present', 'Late', 'Half Day', 'Absent']
+        ? isStudentMode
+          ? ['Present', 'Absent']
+          : ['Present', 'Late', 'Half Day', 'Absent']
         : ['No Attendance Recorded'],
       datasets: [
         {
-          data: hasData ? [present, late, halfday, absent] : [1],
+          data: hasData
+            ? isStudentMode
+              ? [present + late + halfday, absent]
+              : [present, late, halfday, absent]
+            : [1],
           backgroundColor: hasData
-            ? ['#10b981', '#f59e0b', '#06b6d4', '#ef4444']
+            ? isStudentMode
+              ? ['#10b981', '#ef4444']
+              : ['#10b981', '#f59e0b', '#06b6d4', '#ef4444']
             : ['#e2e8f0'],
           borderWidth: 2,
           borderColor: '#ffffff',
@@ -332,14 +341,14 @@ const TeacherDashboard = () => {
         },
       ],
     };
-  }, [activeAttendance]);
+  }, [activeAttendance, attendanceMode]);
 
   const attendanceDoughnutOptions = useMemo(
     () => ({
       plugins: {
         legend: {
           position: 'right',
-          labels: { usePointStyle: true, padding: 12, font: { size: 11 } },
+          labels: { usePointStyle: true, padding: 12, color: '#495057', font: { size: 12.5, weight: '500' } },
         },
         tooltip: {
           callbacks: {
@@ -682,7 +691,7 @@ const TeacherDashboard = () => {
                             size="sm"
                             variant={teacherAttPeriod === p.key ? 'dark' : 'outline-secondary'}
                             className="py-1 px-2"
-                            style={{ fontSize: '0.75rem' }}
+                            style={{ fontSize: '0.8125rem' }}
                             onClick={() => setTeacherAttPeriod(p.key)}
                           >
                             {p.label}
@@ -722,7 +731,7 @@ const TeacherDashboard = () => {
                               >
                                 <span
                                   className="text-muted d-block mb-1"
-                                  style={{ fontSize: '0.65rem' }}
+                                  style={{ fontSize: '0.78rem' }}
                                 >
                                   {d.day_name}
                                 </span>
@@ -769,44 +778,50 @@ const TeacherDashboard = () => {
                     />
                   </div>
 
-                  {/* 4 Summary Metric Boxes */}
+                  {/* Summary Metric Boxes (Students: Present/Absent only; Teacher: 4 states) */}
                   <Row className="g-2 mt-2 pt-2 border-top text-center">
-                    <Col xs={3}>
+                    <Col xs={attendanceMode === 'students' ? 6 : 3}>
                       <div className="p-2 rounded bg-success-subtle border border-success-subtle">
                         <h6 className="mb-0 fw-bold text-success">
-                          {activeAttendance.present}
+                          {attendanceMode === 'students'
+                            ? activeAttendance.present + activeAttendance.late + activeAttendance.halfday
+                            : activeAttendance.present}
                         </h6>
-                        <span className="text-muted d-block" style={{ fontSize: '0.68rem' }}>
+                        <span className="text-muted small d-block">
                           Present
                         </span>
                       </div>
                     </Col>
-                    <Col xs={3}>
-                      <div className="p-2 rounded bg-warning-subtle border border-warning-subtle">
-                        <h6 className="mb-0 fw-bold text-warning-emphasis">
-                          {activeAttendance.late}
-                        </h6>
-                        <span className="text-muted d-block" style={{ fontSize: '0.68rem' }}>
-                          Late
-                        </span>
-                      </div>
-                    </Col>
-                    <Col xs={3}>
-                      <div className="p-2 rounded bg-info-subtle border border-info-subtle">
-                        <h6 className="mb-0 fw-bold text-info-emphasis">
-                          {activeAttendance.halfday}
-                        </h6>
-                        <span className="text-muted d-block" style={{ fontSize: '0.68rem' }}>
-                          Half Day
-                        </span>
-                      </div>
-                    </Col>
-                    <Col xs={3}>
+                    {attendanceMode !== 'students' && (
+                      <>
+                        <Col xs={3}>
+                          <div className="p-2 rounded bg-warning-subtle border border-warning-subtle">
+                            <h6 className="mb-0 fw-bold text-warning-emphasis">
+                              {activeAttendance.late}
+                            </h6>
+                            <span className="text-muted small d-block">
+                              Late
+                            </span>
+                          </div>
+                        </Col>
+                        <Col xs={3}>
+                          <div className="p-2 rounded bg-info-subtle border border-info-subtle">
+                            <h6 className="mb-0 fw-bold text-info-emphasis">
+                              {activeAttendance.halfday}
+                            </h6>
+                            <span className="text-muted small d-block">
+                              Half Day
+                            </span>
+                          </div>
+                        </Col>
+                      </>
+                    )}
+                    <Col xs={attendanceMode === 'students' ? 6 : 3}>
                       <div className="p-2 rounded bg-danger-subtle border border-danger-subtle">
                         <h6 className="mb-0 fw-bold text-danger">
                           {activeAttendance.absent}
                         </h6>
-                        <span className="text-muted d-block" style={{ fontSize: '0.68rem' }}>
+                        <span className="text-muted small d-block">
                           Absent
                         </span>
                       </div>
@@ -926,7 +941,7 @@ const TeacherDashboard = () => {
                   <Row className="g-2 mt-2 pt-2 border-top text-center small">
                     <Col xs={4}>
                       <div className="p-2 rounded bg-light">
-                        <span className="text-muted d-block" style={{ fontSize: '0.72rem' }}>
+                        <span className="text-muted small d-block">
                           Approved
                         </span>
                         <span className="fw-bold text-success">{leaveStats.approved}</span>
@@ -934,7 +949,7 @@ const TeacherDashboard = () => {
                     </Col>
                     <Col xs={4}>
                       <div className="p-2 rounded bg-light">
-                        <span className="text-muted d-block" style={{ fontSize: '0.72rem' }}>
+                        <span className="text-muted small d-block">
                           Pending
                         </span>
                         <span className="fw-bold text-warning-emphasis">{leaveStats.pending}</span>
@@ -942,7 +957,7 @@ const TeacherDashboard = () => {
                     </Col>
                     <Col xs={4}>
                       <div className="p-2 rounded bg-light">
-                        <span className="text-muted d-block" style={{ fontSize: '0.72rem' }}>
+                        <span className="text-muted small d-block">
                           Rejected
                         </span>
                         <span className="fw-bold text-danger">{leaveStats.rejected}</span>

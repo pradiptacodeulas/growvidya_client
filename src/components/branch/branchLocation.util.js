@@ -1,7 +1,8 @@
 /**
- * Helpers for the branch attendance geofence fields (Teacher App self check-in).
+ * Helpers for the branch attendance timing, working days, and geofence fields.
  * Field contract: latitude, longitude, geo_address, attendance_radius_m,
- * gps_max_accuracy_m, late_after ("HH:mm"), working_days ("1,2,..."), geo_attendance_enabled (0|1).
+ * gps_max_accuracy_m, late_after ("HH:mm"|null), staff_late_after ("HH:mm"|null),
+ * working_days ("1,2,..."), geo_attendance_enabled (0|1).
  */
 
 export const RADIUS_MIN = 20;
@@ -15,7 +16,8 @@ export const DEFAULT_BRANCH_LOCATION = {
   geo_address: '',
   attendance_radius_m: 150,
   gps_max_accuracy_m: 100,
-  late_after: '09:30',
+  late_after: '',
+  staff_late_after: '',
   working_days: '1,2,3,4,5,6',
   geo_attendance_enabled: 0,
 };
@@ -48,7 +50,8 @@ export const pickBranchLocation = (branch = {}) => {
     geo_address: b.geo_address || '',
     attendance_radius_m: radius ?? DEFAULT_BRANCH_LOCATION.attendance_radius_m,
     gps_max_accuracy_m: accuracy ?? DEFAULT_BRANCH_LOCATION.gps_max_accuracy_m,
-    late_after: b.late_after ? String(b.late_after).slice(0, 5) : DEFAULT_BRANCH_LOCATION.late_after,
+    late_after: b.late_after ? String(b.late_after).slice(0, 5) : '',
+    staff_late_after: b.staff_late_after ? String(b.staff_late_after).slice(0, 5) : '',
     working_days: b.working_days ? String(b.working_days) : DEFAULT_BRANCH_LOCATION.working_days,
     geo_attendance_enabled: enabled,
   };
@@ -72,9 +75,23 @@ export const parseWorkingDays = (str) =>
  */
 export const validateBranchLocation = (value) => {
   const v = value || {};
+
+  // Always validate optional late cutoffs (when provided) and working days
+  const teacherLate = String(v.late_after || '').trim().slice(0, 5);
+  if (teacherLate && !/^([01]\d|2[0-3]):[0-5]\d$/.test(teacherLate)) {
+    return 'Please enter a valid "Teacher Late After" time (HH:mm).';
+  }
+  const staffLate = String(v.staff_late_after || '').trim().slice(0, 5);
+  if (staffLate && !/^([01]\d|2[0-3]):[0-5]\d$/.test(staffLate)) {
+    return 'Please enter a valid "Staff Late After" time (HH:mm).';
+  }
+  if (parseWorkingDays(v.working_days).length === 0) {
+    return 'Please select at least one working day.';
+  }
+
   const enabled = Number(v.geo_attendance_enabled) === 1;
 
-  // When Teacher App attendance is switched off, geofence setup is optional and hidden
+  // When Teacher App GPS attendance is switched off, geofence coordinates/radius are optional
   if (!enabled) {
     return null;
   }
@@ -98,12 +115,6 @@ export const validateBranchLocation = (value) => {
   const accuracy = toNullableNumber(v.gps_max_accuracy_m);
   if (accuracy === null || accuracy < ACCURACY_MIN || accuracy > ACCURACY_MAX) {
     return `GPS max accuracy must be between ${ACCURACY_MIN} and ${ACCURACY_MAX} meters.`;
-  }
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v.late_after || '').slice(0, 5))) {
-    return 'Please enter a valid "Late after" time (HH:mm).';
-  }
-  if (parseWorkingDays(v.working_days).length === 0) {
-    return 'Please select at least one working day.';
   }
   if (v.geo_address && String(v.geo_address).length > 500) {
     return 'Location address must be at most 500 characters.';
@@ -139,10 +150,11 @@ export const toBranchLocationPayload = (value) => {
       ? Math.round(rawAccuracy)
       : DEFAULT_BRANCH_LOCATION.gps_max_accuracy_m;
 
-  const rawLateAfter = String(v.late_after || '').slice(0, 5);
-  const safeLateAfter = /^([01]\d|2[0-3]):[0-5]\d$/.test(rawLateAfter)
-    ? rawLateAfter
-    : DEFAULT_BRANCH_LOCATION.late_after;
+  const rawLateAfter = String(v.late_after || '').trim().slice(0, 5);
+  const safeLateAfter = /^([01]\d|2[0-3]):[0-5]\d$/.test(rawLateAfter) ? rawLateAfter : null;
+
+  const rawStaffLateAfter = String(v.staff_late_after || '').trim().slice(0, 5);
+  const safeStaffLateAfter = /^([01]\d|2[0-3]):[0-5]\d$/.test(rawStaffLateAfter) ? rawStaffLateAfter : null;
 
   const parsedDays = parseWorkingDays(v.working_days);
   const safeWorkingDays =
@@ -155,6 +167,7 @@ export const toBranchLocationPayload = (value) => {
     attendance_radius_m: safeRadius,
     gps_max_accuracy_m: safeAccuracy,
     late_after: safeLateAfter,
+    staff_late_after: safeStaffLateAfter,
     working_days: safeWorkingDays,
     geo_attendance_enabled: enabled,
   };

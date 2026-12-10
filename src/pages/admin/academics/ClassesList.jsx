@@ -196,7 +196,6 @@ const ClassesList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Classes"
-        subtitle="Manage all active and inactive classes and assignments."
         columns={columns}
         data={classes}
         loading={loading}

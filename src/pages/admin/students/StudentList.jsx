@@ -55,6 +55,33 @@ const StudentList = () => {
 
   // Active Dropdown for Cards
   const [activeDropdown, setActiveDropdown] = useState(null);
+  const [copiedStudentId, setCopiedStudentId] = useState(null);
+
+  const handleCopyAdmissionNo = async (studentId, admissionNo) => {
+    const text = String(admissionNo || '').trim();
+    if (!text) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = text;
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      setCopiedStudentId(studentId);
+      toast.success('Student ID copied!');
+      setTimeout(() => {
+        setCopiedStudentId((prev) => (prev === studentId ? null : prev));
+      }, 1800);
+    } catch {
+      toast.error('Failed to copy Student ID.');
+    }
+  };
 
   // Modal State
   const [showModal, setShowModal] = useState(false);
@@ -410,9 +437,40 @@ const StudentList = () => {
     () => [
       { value: '1', label: 'Active' },
       { value: '2', label: 'Inactive' },
+      { value: '3', label: 'Promoted' },
+      { value: '5', label: 'Graduated' },
     ],
     []
   );
+
+  const formatGradeLabel = (className) => {
+    const raw = String(className || '').trim();
+    if (!raw) return 'N/A';
+    if (/^grade\b/i.test(raw)) return raw;
+    if (/^class\s+/i.test(raw)) return `Grade ${raw.replace(/^class\s+/i, '')}`;
+    return `Grade ${raw}`;
+  };
+
+  const formatSectionLabel = (sectionName) => {
+    const raw = String(sectionName || '').trim();
+    if (!raw) return '';
+    if (/^sec(tion)?\b/i.test(raw)) return raw.replace(/^section\b/i, 'Sec');
+    return `Sec ${raw}`;
+  };
+
+  const getStudentStatusMeta = (statusCode) => {
+    const code = Number(statusCode);
+    if (code === 1) {
+      return { label: 'Active', bg: 'success-subtle', text: 'success', border: 'border-success-subtle' };
+    }
+    if (code === 3) {
+      return { label: 'Promoted', bg: 'primary-subtle', text: 'primary', border: 'border-primary-subtle' };
+    }
+    if (code === 5) {
+      return { label: 'Graduated', bg: 'info-subtle', text: 'info', border: 'border-info-subtle' };
+    }
+    return { label: 'Inactive', bg: 'danger-subtle', text: 'danger', border: 'border-danger-subtle' };
+  };
 
   const genderOptions = useMemo(
     () => [
@@ -628,63 +686,103 @@ const StudentList = () => {
             />
           </Col>
         ) : (
-          students.map((student) => (
-            <Col xxl={3} xl={4} md={6} className="d-flex" key={student.id}>
-              <input type="hidden" name="student" className="studentId" value={student.id} />
-              <Card className="shadow-sm flex-fill">
-                <Card.Header className="bg-white d-flex align-items-center justify-content-between">
-                  <Link
-                    to={`/admin/students/${encodeParam(student.id)}`}
-                    className="link-primary fw-semibold text-decoration-none"
-                  >
-                    {student.admission_number}
-                  </Link>
-                  <Stack direction="horizontal" gap={2}>
-                    <Badge
-                      bg={Number(student.status) === 1 ? 'success-subtle' : 'danger-subtle'}
-                      text={Number(student.status) === 1 ? 'success' : 'danger'}
-                      className={`border ${
-                        Number(student.status) === 1
-                          ? 'border-success-subtle'
-                          : 'border-danger-subtle'
-                      } d-inline-flex align-items-center`}
-                    >
-                      <i
-                        className="ti ti-circle-filled me-1"
-                        style={{ fontSize: '0.45rem' }}
-                      ></i>
-                      {Number(student.status) === 1 ? 'Active' : 'Inactive'}
-                    </Badge>
-                    <TableActionMenu
-                      inline={false}
-                      items={[
-                        {
-                          label: 'Edit',
-                          icon: 'ti ti-edit-circle',
-                          to: `/admin/students/edit/${encodeParam(student.id)}`,
-                        },
-                        {
-                          label: 'Delete',
-                          icon: 'ti ti-trash-x',
-                          variant: 'danger',
-                          onClick: () => handleDelete(student.id),
-                        },
-                      ]}
-                    />
-                  </Stack>
-                </Card.Header>
-                <Card.Body>
-                  <div className="bg-light border rounded-2 p-3 mb-3">
-                    <div className="d-flex align-items-center">
+          students.map((student) => {
+            const statusCode = Number(student.status);
+            const isArchived = statusCode === 3 || statusCode === 5;
+            const statusMeta = getStudentStatusMeta(statusCode);
+            const actionItems = isArchived
+              ? student.promoted_to_student_id
+                ? [
+                    {
+                      label: 'View Active Profile',
+                      icon: 'ti ti-arrow-up-right',
+                      to: `/admin/students/${encodeParam(student.promoted_to_student_id)}`,
+                    },
+                  ]
+                : []
+              : [
+                  {
+                    label: 'Edit',
+                    icon: 'ti ti-edit-circle',
+                    to: `/admin/students/edit/${encodeParam(student.id)}`,
+                  },
+                  {
+                    label: 'Delete',
+                    icon: 'ti ti-trash-x',
+                    variant: 'danger',
+                    onClick: () => handleDelete(student.id),
+                  },
+                ];
+
+            return (
+              <Col xxl={3} xl={4} md={6} className="d-flex" key={student.id}>
+                <input type="hidden" name="student" className="studentId" value={student.id} />
+                <Card className="shadow-sm flex-fill">
+                  <Card.Header className="bg-white d-flex align-items-center justify-content-between gap-2">
+                    <div className="overflow-hidden">
+                      <div
+                        className="text-uppercase fw-semibold text-muted lh-1 mb-1"
+                        style={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}
+                      >
+                        STUDENT ID
+                      </div>
+                      <div className="d-flex align-items-center gap-1">
+                        <Link
+                          to={`/admin/students/${encodeParam(student.id)}`}
+                          className="text-dark fw-semibold text-decoration-none text-truncate"
+                          title={student.admission_number || 'N/A'}
+                        >
+                          {student.admission_number || 'N/A'}
+                        </Link>
+                        {student.admission_number && (
+                          <button
+                            type="button"
+                            className="btn btn-link p-0 border-0 text-muted d-inline-flex align-items-center flex-shrink-0"
+                            onClick={() => handleCopyAdmissionNo(student.id, student.admission_number)}
+                            title="Copy Student ID"
+                            aria-label="Copy Student ID"
+                          >
+                            <i
+                              className={
+                                copiedStudentId === student.id
+                                  ? 'ti ti-check text-success'
+                                  : 'ti ti-copy'
+                              }
+                              style={{ fontSize: '0.9rem' }}
+                            ></i>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <Stack direction="horizontal" gap={2} className="flex-shrink-0">
+                      <Badge
+                        pill
+                        bg={statusMeta.bg}
+                        text={statusMeta.text}
+                        className={`border ${statusMeta.border} d-inline-flex align-items-center px-2 py-1`}
+                      >
+                        <i
+                          className="ti ti-circle-filled me-1"
+                          style={{ fontSize: '0.45rem' }}
+                        ></i>
+                        {statusMeta.label}
+                      </Badge>
+                      {actionItems.length > 0 && (
+                        <TableActionMenu inline={false} items={actionItems} />
+                      )}
+                    </Stack>
+                  </Card.Header>
+                  <Card.Body className="py-3">
+                    <div className="d-flex align-items-center mb-3 pb-1">
                       <Avatar
                         src={student.picture}
                         name={student.full_name}
-                        size={45}
+                        size={50}
                         rounded={true}
-                        className="me-2 shrink-0"
+                        className="me-3 shrink-0"
                       />
-                      <div className="ms-2 overflow-hidden">
-                        <h5 className="mb-0 fs-6 fw-bold text-truncate">
+                      <div className="overflow-hidden">
+                        <h5 className="mb-1 fs-6 fw-bold text-truncate">
                           <Link
                             to={`/admin/students/${encodeParam(student.id)}`}
                             className="text-dark text-decoration-none"
@@ -692,56 +790,114 @@ const StudentList = () => {
                             {student.full_name}
                           </Link>
                         </h5>
-                        <p className="text-muted mb-0 small text-truncate">
-                          {student.class_name || 'N/A'}
-                          {student.section_name ? `, ${student.section_name}` : ''}
+                        <p className="text-muted mb-0 small text-truncate d-flex align-items-center">
+                          <i className="ti ti-calendar me-1 flex-shrink-0" style={{ fontSize: '0.85rem' }}></i>
+                          <span className="text-truncate">
+                            {formatGradeLabel(student.class_name)}
+                            {student.section_name ? ` • ${formatSectionLabel(student.section_name)}` : ''}
+                          </span>
                         </p>
                       </div>
                     </div>
-                  </div>
-                  <div className="d-flex align-items-center justify-content-between gap-2 small">
-                    <div>
-                      <p className="mb-0 text-muted">Roll No</p>
-                      <p className="text-dark fw-medium mb-0">{student.roll_number || 'N/A'}</p>
+                    <div className="d-flex align-items-stretch justify-content-between gap-2 pt-1">
+                      <div className="text-start">
+                        <p
+                          className="mb-1 text-muted text-uppercase fw-semibold lh-1"
+                          style={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}
+                        >
+                          ROLL NO
+                        </p>
+                        <p className="text-dark fw-semibold mb-0 small">
+                          {student.roll_number || 'N/A'}
+                        </p>
+                      </div>
+                      <div
+                        className="align-self-stretch my-1 flex-shrink-0"
+                        style={{ width: '1px', backgroundColor: '#e5e7eb' }}
+                      ></div>
+                      <div className="text-start">
+                        <p
+                          className="mb-1 text-muted text-uppercase fw-semibold lh-1"
+                          style={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}
+                        >
+                          GENDER
+                        </p>
+                        <p className="text-dark fw-semibold mb-0 small">
+                          {student.gender || 'N/A'}
+                        </p>
+                      </div>
+                      <div
+                        className="align-self-stretch my-1 flex-shrink-0"
+                        style={{ width: '1px', backgroundColor: '#e5e7eb' }}
+                      ></div>
+                      <div className="text-start">
+                        <p
+                          className="mb-1 text-muted text-uppercase fw-semibold lh-1"
+                          style={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}
+                        >
+                          JOINED ON
+                        </p>
+                        <p className="text-dark fw-semibold mb-0 small text-nowrap">
+                          {formatDate(student.admission_date)}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="mb-0 text-muted">Gender</p>
-                      <p className="text-dark fw-medium mb-0">{student.gender || 'N/A'}</p>
-                    </div>
-                    <div>
-                      <p className="mb-0 text-muted">Joined On</p>
-                      <p className="text-dark fw-medium mb-0">
-                        {formatDate(student.admission_date)}
-                      </p>
-                    </div>
-                  </div>
-                </Card.Body>
-                <Card.Footer className="bg-white d-flex align-items-center justify-content-between">
-                  {student.branch_name ? (
-                    <span
-                      className="text-muted small text-truncate me-2 d-inline-flex align-items-center"
-                      title={`Campus: ${student.branch_name}`}
-                      style={{ maxWidth: '160px' }}
+                    {statusCode === 3 &&
+                      (student.promoted_to_class_name ||
+                        student.promoted_to_academic_year ||
+                        student.promoted_to_student_id) && (
+                        <div className="mt-3 pt-2 border-top d-flex align-items-center justify-content-between gap-2 small">
+                          <span className="text-primary fw-medium text-truncate">
+                            <i className="ti ti-arrow-up-right me-1"></i>
+                            {student.promoted_to_class_name
+                              ? `Moved to ${student.promoted_to_class_name}${
+                                  student.promoted_to_academic_year
+                                    ? ` (${student.promoted_to_academic_year})`
+                                    : ''
+                                }`
+                              : student.promoted_to_academic_year
+                                ? `Moved to ${student.promoted_to_academic_year}`
+                                : 'Promoted to newer session'}
+                          </span>
+                          {student.promoted_to_student_id && (
+                            <Link
+                              to={`/admin/students/${encodeParam(student.promoted_to_student_id)}`}
+                              className="link-primary fw-semibold text-decoration-none flex-shrink-0"
+                            >
+                              Active Profile
+                            </Link>
+                          )}
+                        </div>
+                      )}
+                  </Card.Body>
+                  <Card.Footer className="bg-white d-flex align-items-center justify-content-between gap-2">
+                    {student.branch_name ? (
+                      <span
+                        className="text-muted small text-truncate d-inline-flex align-items-center flex-grow-1"
+                        style={{ minWidth: 0 }}
+                        title={`Campus: ${student.branch_name}`}
+                      >
+                        <i className="ti ti-building me-1 text-primary flex-shrink-0"></i>
+                        <span className="text-truncate">{student.branch_name}</span>
+                      </span>
+                    ) : (
+                      <span></span>
+                    )}
+                    <Button
+                      as={Link}
+                      to={`/admin/students/${encodeParam(student.id)}`}
+                      variant="link"
+                      size="sm"
+                      className="p-0 text-decoration-none fw-semibold flex-shrink-0 d-inline-flex align-items-center gap-1"
                     >
-                      <i className="ti ti-building me-1 text-primary flex-shrink-0"></i>
-                      <span className="text-truncate">{student.branch_name}</span>
-                    </span>
-                  ) : (
-                    <span></span>
-                  )}
-                  <Button
-                    as={Link}
-                    to={`/admin/students/${encodeParam(student.id)}`}
-                    variant="outline-success"
-                    size="sm"
-                    className="fw-semibold flex-shrink-0"
-                  >
-                    View Details
-                  </Button>
-                </Card.Footer>
-              </Card>
-            </Col>
-          ))
+                      View Profile
+                      <i className="ti ti-arrow-right" style={{ fontSize: '0.9rem' }}></i>
+                    </Button>
+                  </Card.Footer>
+                </Card>
+              </Col>
+            );
+          })
         )}
       </Row>
 

@@ -832,7 +832,7 @@ const BranchManagement = () => {
             />
 
             {/* Search Input */}
-            <InputGroup style={{ width: '240px' }}>
+            <InputGroup className="datatable-search-input">
               <InputGroup.Text>
                 <i className="ti ti-search"></i>
               </InputGroup.Text>
@@ -1348,10 +1348,10 @@ const BranchManagement = () => {
                 />
               </Col>
 
-              {/* Attendance Location (Teacher App) */}
+              {/* Attendance Settings (Timing, Working Days & Geo-Location) */}
               <Col xs={12}>
                 <div className="border-top pt-3 mt-1">
-                  <h6 className="fw-bold text-dark mb-2">Attendance Location (Teacher App)</h6>
+                  <h6 className="fw-bold text-dark mb-2">Attendance Settings (Timing, Working Days &amp; Geo-Location)</h6>
                   {loadingBranchLocation ? (
                     <div className="text-center py-4 text-muted small">
                       <Spinner animation="border" variant="primary" size="sm" className="me-2" />

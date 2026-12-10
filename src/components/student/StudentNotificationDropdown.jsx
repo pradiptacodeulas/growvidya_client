@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { Badge, Button, Dropdown, ListGroup } from 'react-bootstrap';
@@ -51,14 +51,40 @@ const formatMessageTime = (timeStr) => {
   return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
 };
 
+const STUDENT_READ_NOTICES_KEY = 'growvidya_read_notices_student';
+
+function loadStudentReadNoticeIds() {
+  try {
+    const raw = localStorage.getItem(STUDENT_READ_NOTICES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveStudentReadNoticeIds(idSet) {
+  try {
+    localStorage.setItem(STUDENT_READ_NOTICES_KEY, JSON.stringify(Array.from(idSet).slice(-200)));
+  } catch (_) {}
+}
+
 const StudentNotificationDropdown = ({ notices = [] }) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
   const [isOpen, setIsOpen] = useState(false);
-  const [readNoticeIds, setReadNoticeIds] = useState(() => new Set());
+  const [readNoticeIds, setReadNoticeIds] = useState(() => loadStudentReadNoticeIds());
   const [pushPerm, setPushPerm] = useState(() => getNotificationPermission());
   const [subscribingPush, setSubscribingPush] = useState(false);
+
+  useEffect(() => {
+    const handlePermSync = (event) => {
+      setPushPerm(event?.detail?.permission || getNotificationPermission());
+    };
+    window.addEventListener('growvidya:push_permission_changed', handlePermSync);
+    return () => window.removeEventListener('growvidya:push_permission_changed', handlePermSync);
+  }, []);
 
   const { unreadCount: messageUnreadCount, unreadConversations } = useSelector(
     (state) => state.messageNotification || { unreadCount: 0, unreadConversations: [] }
@@ -73,6 +99,7 @@ const StudentNotificationDropdown = ({ notices = [] }) => {
 
   const handleToggle = (nextShow) => {
     setIsOpen(nextShow);
+    setPushPerm(getNotificationPermission());
     if (nextShow) {
       setActiveTab(messageUnreadCount > 0 ? 'messages' : 'notices');
     }
@@ -82,6 +109,7 @@ const StudentNotificationDropdown = ({ notices = [] }) => {
     setSubscribingPush(true);
     try {
       const res = await subscribeToWebPush(true);
+      setPushPerm(getNotificationPermission());
       if (res?.success) {
         setPushPerm('granted');
       }
@@ -105,6 +133,7 @@ const StudentNotificationDropdown = ({ notices = [] }) => {
       setReadNoticeIds((prev) => {
         const next = new Set(prev);
         next.add(String(notice.id));
+        saveStudentReadNoticeIds(next);
         return next;
       });
     }
@@ -117,7 +146,16 @@ const StudentNotificationDropdown = ({ notices = [] }) => {
     if (activeTab === 'messages') {
       dispatch(clearAllUnread());
     } else {
-      setReadNoticeIds(new Set(notices.map((n) => String(n.id))));
+      setReadNoticeIds((prev) => {
+        const next = new Set(prev);
+        for (const n of notices) {
+          if (n?.id !== undefined && n?.id !== null) {
+            next.add(String(n.id));
+          }
+        }
+        saveStudentReadNoticeIds(next);
+        return next;
+      });
     }
   };
 
@@ -185,6 +223,13 @@ const StudentNotificationDropdown = ({ notices = [] }) => {
             >
               {subscribingPush ? 'Enabling...' : 'Enable'}
             </Button>
+          </div>
+        )}
+
+        {isWebPushSupported() && pushPerm === 'denied' && (
+          <div className="px-3 py-2 bg-light border-bottom small text-muted">
+            <i className="ti ti-bell-off me-1"></i>
+            Alerts blocked — allow notifications from your browser address bar lock icon.
           </div>
         )}
 

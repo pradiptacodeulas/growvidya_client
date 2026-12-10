@@ -202,7 +202,6 @@ const RoutesList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Transport Routes"
-        subtitle="Manage bus transit routes, stops, and monthly fares."
         columns={columns}
         data={routes}
         loading={loading}

@@ -1187,7 +1187,7 @@ const StudyMaterialsList = () => {
             )}
           </div>
           <div className="d-flex align-items-center gap-2 flex-wrap">
-            <InputGroup style={{ minWidth: '220px', maxWidth: '280px' }}>
+            <InputGroup className="datatable-search-input">
               <InputGroup.Text>
                 <i className="ti ti-search"></i>
               </InputGroup.Text>

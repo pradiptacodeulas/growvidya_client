@@ -10,6 +10,7 @@ import {
 } from '../../api/teacherAuth.api';
 import { toast } from 'react-toastify';
 import LoadingScreen from '../../components/common/LoadingScreen';
+import PublicFooter from '../../components/common/PublicFooter';
 import logoDark from '../../assets/logo_dark.png';
 
 const TeacherLogin = () => {
@@ -250,10 +251,7 @@ const TeacherLogin = () => {
               <div className="card shadow-sm border-0 rounded-4 w-100">
                 <div className="card-body p-4 p-md-5">
                   <div className="text-center mb-4">
-                    <span className="badge bg-primary-subtle text-primary mb-2 px-3 py-1 small fw-bold">
-                      <i className="ti ti-user-star me-1"></i>Teacher Portal
-                    </span>
-                    <h3 className="fw-bold mb-1" >
+                    <h3 className="fw-bold mb-1">
                       {authMethod === 'forgot' ? 'Reset Teacher Password' : 'Teacher Login'}
                     </h3>
                     <p className="text-muted small mb-0">
@@ -340,9 +338,7 @@ const TeacherLogin = () => {
                                   Sending OTP to Email...
                                 </>
                               ) : (
-                                <>
-                                  <i className="ti ti-key me-2"></i>Send 6-Digit OTP
-                                </>
+                                'Submit'
                               )}
                             </button>
                           </div>
@@ -416,14 +412,14 @@ const TeacherLogin = () => {
                       <div className="text-center pt-2">
                         <button
                           type="button"
-                          className="btn btn-link text-decoration-none text-muted small"
+                          className="btn btn-link text-decoration-none text-primary small fw-semibold"
                           onClick={() => {
                             setAuthMethod('password');
                             setStep(1);
                             setMissingEmailWarning(null);
                           }}
                         >
-                          <i className="ti ti-lock me-1"></i>Sign in with Password instead
+                          <i className="ti ti-lock me-1"></i>Sign in with Email and Password
                         </button>
                       </div>
                     </>
@@ -512,9 +508,7 @@ const TeacherLogin = () => {
                               Signing In...
                             </>
                           ) : (
-                            <>
-                              <i className="ti ti-login me-2"></i>Sign In with Password
-                            </>
+                            'Submit'
                           )}
                         </button>
                       </div>
@@ -529,7 +523,7 @@ const TeacherLogin = () => {
                             setMissingEmailWarning(null);
                           }}
                         >
-                          <i className="ti ti-key me-1"></i>Sign in with 6-Digit Email OTP instead
+                          <i className="ti ti-key me-1"></i>Sign in with OTP
                         </button>
                       </div>
                     </form>
@@ -577,9 +571,7 @@ const TeacherLogin = () => {
                                   Sending Reset OTP...
                                 </>
                               ) : (
-                                <>
-                                  <i className="ti ti-mail-forward me-2"></i>Send Reset OTP
-                                </>
+                                'Send'
                               )}
                             </button>
                           </div>
@@ -643,9 +635,7 @@ const TeacherLogin = () => {
                                   Verifying OTP...
                                 </>
                               ) : (
-                                <>
-                                  <i className="ti ti-shield-check me-2"></i>Verify OTP
-                                </>
+                                'Submit'
                               )}
                             </button>
                           </div>
@@ -756,11 +746,7 @@ const TeacherLogin = () => {
                 </div>
               </div>
 
-              <div className="p-3 text-center">
-                <p className="mb-0 text-muted small">
-                  Copyright &copy; {new Date().getFullYear()} Growvidya ERP. All rights reserved.
-                </p>
-              </div>
+              <PublicFooter className="p-3" />
             </div>
           </div>
         </div>

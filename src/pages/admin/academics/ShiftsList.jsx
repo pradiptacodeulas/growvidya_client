@@ -192,7 +192,6 @@ const ShiftsList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Shifts"
-        subtitle="Manage daily shifts and timing schedules."
         columns={columns}
         data={shifts}
         loading={loading}

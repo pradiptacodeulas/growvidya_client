@@ -291,7 +291,6 @@ const AcademicYearsList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Academic Years"
-        subtitle="Manage academic calendar years and active session markers."
         columns={columns}
         data={years}
         loading={loading}

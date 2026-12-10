@@ -29,7 +29,6 @@ const DataTable = ({
   idKey = 'id',
   // Custom headers & actions
   title = null,
-  subtitle = null,
   headerActions = null,
   // Empty state
   emptyMessage = 'No records found matching your criteria.',
@@ -165,17 +164,14 @@ const DataTable = ({
 
   return (
     <Card className={`shadow-sm mb-4 ${className}`.trim()}>
-      {(title || subtitle || searchable || headerActions) && (
+      {(title || searchable || headerActions) && (
         <Card.Header className="bg-white py-3 ">
           <Row className="align-items-center justify-content-between g-2">
-            {(title || subtitle) && (
+            {title && (
               <Col xs="auto">
-                {title && (
-                  <Card.Title as="h5" className="mb-0 fw-bold">
-                    {title}
-                  </Card.Title>
-                )}
-                {subtitle && <div className="text-muted small mt-1">{subtitle}</div>}
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  {title}
+                </Card.Title>
               </Col>
             )}
 
@@ -185,7 +181,7 @@ const DataTable = ({
               className="d-flex align-items-center flex-wrap gap-2 ms-md-auto"
             >
               {searchable && (
-                <InputGroup style={{ minWidth: '220px', maxWidth: '320px' }}>
+                <InputGroup className="datatable-search-input">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>

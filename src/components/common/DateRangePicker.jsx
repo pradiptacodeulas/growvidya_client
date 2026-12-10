@@ -262,8 +262,8 @@ const DateRangePicker = ({
             display: 'grid',
             gridTemplateColumns: 'repeat(7, 1fr)',
             textAlign: 'center',
-            fontSize: '12px',
-            color: '#6c757d',
+            fontSize: '0.8125rem',
+            color: '#495057',
             marginBottom: '4px',
           }}
         >

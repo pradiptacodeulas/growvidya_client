@@ -1772,7 +1772,7 @@ const SalaryManagement = () => {
                   </div>
                 </>
               )}
-              <InputGroup style={{ width: '220px' }}>
+              <InputGroup className="datatable-search-input">
                 <InputGroup.Text>
                   <i className="ti ti-search"></i>
                 </InputGroup.Text>

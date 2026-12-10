@@ -440,7 +440,6 @@ const AssignTransportList = () => {
       {/* Main DataTable */}
       <DataTable
         title="All Transport Allocations"
-        subtitle="Manage student vehicle assignments and transit stops."
         columns={columns}
         data={filteredAllocations}
         loading={loading}

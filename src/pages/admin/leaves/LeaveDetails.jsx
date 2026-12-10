@@ -81,10 +81,6 @@ const LeaveDetails = () => {
         toast.success(
           `Leave application ${isApprove ? 'approved' : 'rejected'} and push notification sent to applicant.`
         );
-      } else if (notif?.quotaExhausted) {
-        toast.success(
-          `Leave application ${isApprove ? 'approved' : 'rejected'}. (Push quota exhausted — notice saved for user on reload).`
-        );
       } else {
         toast.success(`Leave application ${isApprove ? 'approved' : 'rejected'} successfully.`);
       }
@@ -114,10 +110,6 @@ const LeaveDetails = () => {
       if (notif?.pushSent) {
         toast.success(
           `Leave date ${isApprove ? 'approved' : 'rejected'} and push notification sent to applicant.`
-        );
-      } else if (notif?.quotaExhausted) {
-        toast.success(
-          `Leave date ${isApprove ? 'approved' : 'rejected'}. (Push quota exhausted — notice saved for user on reload).`
         );
       } else {
         toast.success(`Leave date ${isApprove ? 'approved' : 'rejected'} successfully.`);
@@ -501,7 +493,6 @@ const LeaveDetails = () => {
       {/* Requested Leave Dates DataTable */}
       <DataTable
         title="Requested Leave Dates"
-        subtitle="Approve or reject individual leave dates or use the top buttons to decide all dates at once."
         columns={dateColumns}
         data={datesList}
         loading={false}

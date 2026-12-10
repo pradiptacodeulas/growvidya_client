@@ -15,6 +15,7 @@ import {
 import { toast } from 'react-toastify';
 import { getCalendarEventsApi } from '../../../api/adminReport.api';
 import NoData from '../../../components/common/NoData';
+import RichTextViewer from '../../../components/common/RichTextViewer';
 
 const normalizeEventClasses = (cls) =>
   cls ? String(cls).replace(/-transparent\b/g, '-subtle') : '';
@@ -399,7 +400,7 @@ const CalendarReport = () => {
                                     <Badge
                                       bg="secondary-subtle"
                                       text="secondary"
-                                      style={{ fontSize: '0.65rem' }}
+                                      style={{ fontSize: '0.78rem' }}
                                     >
                                       {dayEvents.length}{' '}
                                       {dayEvents.length === 1 ? 'event' : 'events'}
@@ -418,7 +419,7 @@ const CalendarReport = () => {
                                         normalizeEventClasses(ev.className) ||
                                         'bg-primary-subtle border-primary text-primary'
                                       }`}
-                                      style={{ fontSize: '0.7rem', cursor: 'pointer' }}
+                                      style={{ fontSize: '0.78rem', cursor: 'pointer' }}
                                       onClick={() => handleEventClick(ev)}
                                       title={ev.title}
                                     >
@@ -493,7 +494,7 @@ const CalendarReport = () => {
                                         bg="light"
                                         text="dark"
                                         className="border"
-                                        style={{ fontSize: '0.65rem' }}
+                                        style={{ fontSize: '0.78rem' }}
                                       >
                                         {ev.type}
                                       </Badge>
@@ -555,9 +556,10 @@ const CalendarReport = () => {
                             {ev.end && ` - ${new Date(ev.end).toLocaleDateString('en-GB')}`}
                           </div>
                           {ev.details && (
-                            <div
+                            <RichTextViewer
+                              html={ev.details}
+                              emptyText=""
                               className="small text-dark mt-2"
-                              dangerouslySetInnerHTML={{ __html: ev.details }}
                             />
                           )}
                         </div>
@@ -606,10 +608,11 @@ const CalendarReport = () => {
               {selectedEvent.details && (
                 <div>
                   <span className="text-muted small d-block mb-1">Details &amp; Description:</span>
-                  <div
+                  <RichTextViewer
+                    html={selectedEvent.details}
+                    emptyText="No additional details provided."
                     className="p-3 border rounded text-dark small"
                     style={{ maxHeight: '200px', overflowY: 'auto' }}
-                    dangerouslySetInnerHTML={{ __html: selectedEvent.details }}
                   />
                 </div>
               )}

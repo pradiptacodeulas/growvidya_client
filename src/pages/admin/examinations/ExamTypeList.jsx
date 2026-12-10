@@ -249,13 +249,10 @@ const ExamTypeList = () => {
               <Card.Title as="h5" className="mb-0 fw-bold">
                 All Exam Types
               </Card.Title>
-              <div className="text-muted small mt-1">
-                Exam types grouped by examination with sort order and active status.
-              </div>
             </Col>
 
             <Col xs={12} md="auto" className="ms-md-auto">
-              <InputGroup style={{ minWidth: '220px', maxWidth: '300px' }}>
+              <InputGroup className="datatable-search-input">
                 <InputGroup.Text>
                   <i className="ti ti-search"></i>
                 </InputGroup.Text>

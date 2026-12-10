@@ -28,17 +28,6 @@ import { encodeParam } from '../../../utils/idHelper';
 
 const getAttendanceBadge = (status) => {
   const s = String(status !== null && status !== undefined ? status : '').toLowerCase().trim();
-  if (s === 'present' || s === '1') {
-    return (
-      <Badge
-        bg="success-subtle"
-        text="success"
-        className="border border-success-subtle d-inline-flex align-items-center gap-1 fw-medium"
-      >
-        <i className="ti ti-circle-check"></i>Present
-      </Badge>
-    );
-  }
   if (s === 'absent' || s === '0') {
     return (
       <Badge
@@ -50,23 +39,22 @@ const getAttendanceBadge = (status) => {
       </Badge>
     );
   }
-  if (s === 'late' || s === '2') {
+  if (
+    s === 'present' ||
+    s === '1' ||
+    s === 'late' ||
+    s === '2' ||
+    s === 'halfday' ||
+    s === 'half_day' ||
+    s === '3'
+  ) {
     return (
       <Badge
-        bg="warning-subtle"
-        className="text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1 fw-medium"
+        bg="success-subtle"
+        text="success"
+        className="border border-success-subtle d-inline-flex align-items-center gap-1 fw-medium"
       >
-        <i className="ti ti-clock"></i>Late
-      </Badge>
-    );
-  }
-  if (s === 'halfday' || s === 'half_day' || s === '3') {
-    return (
-      <Badge
-        bg="info-subtle"
-        className="text-info-emphasis border border-info-subtle d-inline-flex align-items-center gap-1 fw-medium"
-      >
-        <i className="ti ti-hourglass-empty"></i>Half Day
+        <i className="ti ti-circle-check"></i>Present
       </Badge>
     );
   }
@@ -503,7 +491,6 @@ const StudentAttendanceList = () => {
       {/* Main DataTable */}
       <DataTable
         title="Student Attendance Records"
-        subtitle={`Viewing daily rollcall for class on ${filter.date}.`}
         columns={columns}
         data={studentList}
         loading={loading}

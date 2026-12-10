@@ -79,8 +79,8 @@ const ChartCanvas = ({ type, data, options, centerText, centerSubtext, height = 
         c.fillText(centerText, centerX, centerSubtext ? centerY - 8 : centerY);
 
         if (centerSubtext) {
-          c.font = '500 11px Inter, system-ui, sans-serif';
-          c.fillStyle = '#64748b';
+          c.font = '600 12.5px Inter, system-ui, sans-serif';
+          c.fillStyle = '#495057';
           c.fillText(centerSubtext, centerX, centerY + 12);
         }
         c.restore();
@@ -314,7 +314,7 @@ const SuperAdminDashboard = () => {
       plugins: {
         legend: {
           position: 'bottom',
-          labels: { usePointStyle: true, padding: 16, font: { size: 12 } },
+          labels: { usePointStyle: true, padding: 16, color: '#495057', font: { size: 12.5, weight: '500' } },
         },
         tooltip: {
           callbacks: {
@@ -379,7 +379,7 @@ const SuperAdminDashboard = () => {
         legend: {
           display: financeBarMode === 'classwise',
           position: 'top',
-          labels: { usePointStyle: true, font: { size: 12 } },
+          labels: { usePointStyle: true, color: '#495057', font: { size: 12.5, weight: '500' } },
         },
         tooltip: {
           callbacks: {
@@ -453,7 +453,7 @@ const SuperAdminDashboard = () => {
       plugins: {
         legend: {
           position: 'bottom',
-          labels: { usePointStyle: true, padding: 12, font: { size: 11 } },
+          labels: { usePointStyle: true, padding: 12, color: '#495057', font: { size: 12.5, weight: '500' } },
         },
         tooltip: {
           callbacks: {
@@ -958,19 +958,19 @@ const SuperAdminDashboard = () => {
               <Row className="g-2 mt-2 pt-2 border-top text-center">
                 <Col xs={4}>
                   <div className="p-2 rounded bg-light">
-                    <span className="text-muted d-block" style={{ fontSize: '11px' }}>Invoiced</span>
+                    <span className="text-muted small d-block">Invoiced</span>
                     <span className="fw-bold text-primary small">{formatINR(fees.totalInvoiced)}</span>
                   </div>
                 </Col>
                 <Col xs={4}>
                   <div className="p-2 rounded bg-light">
-                    <span className="text-muted d-block" style={{ fontSize: '11px' }}>Collected</span>
+                    <span className="text-muted small d-block">Collected</span>
                     <span className="fw-bold text-success small">{formatINR(fees.collected)}</span>
                   </div>
                 </Col>
                 <Col xs={4}>
                   <div className="p-2 rounded bg-light">
-                    <span className="text-muted d-block" style={{ fontSize: '11px' }}>Pending</span>
+                    <span className="text-muted small d-block">Pending</span>
                     <span className="fw-bold text-danger small">{formatINR(fees.outstanding)}</span>
                   </div>
                 </Col>
@@ -1084,7 +1084,7 @@ const SuperAdminDashboard = () => {
                   <div className="text-center p-2 border rounded bg-light h-100">
                     <span className="text-muted small d-block">Total Allocation</span>
                     <h5 className="fw-bold text-dark mb-0">{allocatedMBStr}</h5>
-                    <span className="text-muted" style={{ fontSize: '11px' }}>
+                    <span className="text-muted small">
                       ({storage.allocatedFormatted})
                     </span>
                   </div>
@@ -1093,7 +1093,7 @@ const SuperAdminDashboard = () => {
                   <div className="text-center p-2 border rounded bg-primary-subtle h-100">
                     <span className="text-muted small d-block">Total Used</span>
                     <h5 className="fw-bold text-primary mb-0">{usedMBStr}</h5>
-                    <span className="text-primary" style={{ fontSize: '11px' }}>
+                    <span className="text-primary small">
                       ({formatExactBytes(storage.usedBytes)})
                     </span>
                   </div>
@@ -1102,7 +1102,7 @@ const SuperAdminDashboard = () => {
                   <div className="text-center p-2 border rounded bg-success-subtle h-100">
                     <span className="text-muted small d-block">Remaining Space</span>
                     <h5 className="fw-bold text-success mb-0">{remainingMBStr}</h5>
-                    <span className="text-success" style={{ fontSize: '11px' }}>
+                    <span className="text-success small">
                       ({(100 - Number(storage.percentage || 0)).toFixed(2)}% Free)
                     </span>
                   </div>
@@ -1149,7 +1149,7 @@ const SuperAdminDashboard = () => {
                             <span className="fw-bold text-dark">
                               {cat.mbFormatted || formatStorageMB(cat.bytes)}
                             </span>
-                            <span className="text-muted ms-1" style={{ fontSize: '11px' }}>
+                            <span className="text-muted small ms-1">
                               ({cat.fileCount})
                             </span>
                           </div>
@@ -1219,7 +1219,7 @@ const SuperAdminDashboard = () => {
                       size="sm"
                       variant={attendanceFilter === tabKey ? 'dark' : 'light'}
                       className={`${attendanceFilter === tabKey ? '' : 'border'} text-capitalize py-1 px-2`}
-                      style={{ fontSize: '11px' }}
+                      style={{ fontSize: '0.8125rem' }}
                       onClick={() => setAttendanceFilter(tabKey)}
                     >
                       {tabKey === 'all' ? 'All Members' : tabKey}
@@ -1235,7 +1235,7 @@ const SuperAdminDashboard = () => {
                   plugins: {
                     legend: {
                       position: 'right',
-                      labels: { usePointStyle: true, padding: 14, font: { size: 12 } },
+                      labels: { usePointStyle: true, padding: 14, color: '#495057', font: { size: 12.5, weight: '500' } },
                     },
                   },
                 }}
@@ -1265,7 +1265,7 @@ const SuperAdminDashboard = () => {
                           {String(subscription.status || 'inactive').toUpperCase()}
                         </Badge>
                       </span>
-                      <span className="text-muted" style={{ fontSize: '11px' }}>
+                      <span className="text-muted small">
                         Cycle: <strong className="text-capitalize">{subscription.billingCycle}</strong>
                         {subscription.endDate ? ` • Ends: ${subscription.endDate}` : ''}
                       </span>
@@ -1275,7 +1275,7 @@ const SuperAdminDashboard = () => {
                     <Badge bg="warning" text="dark" className="fw-semibold">
                       {subscription.daysLeft} Days Left
                     </Badge>
-                    <span className="d-block text-muted mt-1" style={{ fontSize: '11px' }}>
+                    <span className="d-block text-muted small mt-1">
                       Seats: {students.total} / {subscription.allowedStudents > 0 ? subscription.allowedStudents : 'Unlimited'}
                     </span>
                   </div>
@@ -1653,7 +1653,7 @@ const SuperAdminDashboard = () => {
                           <Badge bg="light" text="dark" className="border">
                             {formatStorageMB(b.storageBytes)}
                           </Badge>
-                          <span className="d-block text-muted" style={{ fontSize: '10px' }}>
+                          <span className="d-block text-muted small mt-1">
                             ({b.storageFormatted})
                           </span>
                         </td>

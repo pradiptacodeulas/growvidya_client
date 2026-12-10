@@ -445,16 +445,107 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
 
   return (
     <div className="branch-location-picker">
-      <Form.Check
-        type="switch"
-        id="geo_attendance_enabled"
-        aria-controls="branch-location-setup"
-        aria-expanded={enabled}
-        checked={enabled}
-        disabled={disabled}
-        onChange={(e) => update({ geo_attendance_enabled: e.target.checked ? 1 : 0 })}
-        label="Enable attendance location"
-      />
+      {/* Always-visible Attendance Timing & Working Days (applies to Machine, App & Auto-Absent) */}
+      <Row className="g-3 mb-3">
+        <Col xs={12} md={6}>
+          <Form.Label className="fw-semibold d-flex align-items-center justify-content-between">
+            <span>Teacher Late After</span>
+            <span className="text-muted small">Optional</span>
+          </Form.Label>
+          <InputGroup>
+            <Form.Control
+              type="time"
+              value={String(current.late_after || '').slice(0, 5)}
+              disabled={disabled}
+              onChange={(e) => update({ late_after: e.target.value })}
+            />
+            {current.late_after && (
+              <Button
+                type="button"
+                variant="outline-secondary"
+                disabled={disabled}
+                onClick={() => update({ late_after: '' })}
+                title="Clear teacher late cutoff"
+              >
+                Clear
+              </Button>
+            )}
+          </InputGroup>
+          <div className="small text-muted mt-1">
+            Leave blank to disable late marking for teachers (all check-ins will be Present).
+          </div>
+        </Col>
+
+        <Col xs={12} md={6}>
+          <Form.Label className="fw-semibold d-flex align-items-center justify-content-between">
+            <span>Staff Late After</span>
+            <span className="text-muted small">Optional</span>
+          </Form.Label>
+          <InputGroup>
+            <Form.Control
+              type="time"
+              value={String(current.staff_late_after || '').slice(0, 5)}
+              disabled={disabled}
+              onChange={(e) => update({ staff_late_after: e.target.value })}
+            />
+            {current.staff_late_after && (
+              <Button
+                type="button"
+                variant="outline-secondary"
+                disabled={disabled}
+                onClick={() => update({ staff_late_after: '' })}
+                title="Clear staff late cutoff"
+              >
+                Clear
+              </Button>
+            )}
+          </InputGroup>
+          <div className="small text-muted mt-1">
+            Leave blank to disable late marking for staff. Students are always Present or Absent.
+          </div>
+        </Col>
+
+        <Col xs={12}>
+          <Form.Label className="fw-semibold">
+            Working Days <span className="text-danger">*</span>
+          </Form.Label>
+          <div className="d-flex flex-wrap gap-1">
+            {WEEK_DAYS.map((d) => {
+              const active = selectedDays.includes(d.id);
+              return (
+                <Button
+                  key={d.id}
+                  type="button"
+                  size="sm"
+                  variant={active ? 'primary' : 'outline-secondary'}
+                  className="branch-loc-day-chip"
+                  disabled={disabled}
+                  aria-pressed={active}
+                  onClick={() => toggleDay(d.id)}
+                >
+                  {d.label}
+                </Button>
+              );
+            })}
+          </div>
+          <div className="small text-muted mt-1">
+            Used for Teacher App self check-in and automatic end-of-day absent marking (holidays &amp; off-days are skipped).
+          </div>
+        </Col>
+      </Row>
+
+      <div className="border-top pt-3">
+        <Form.Check
+          type="switch"
+          id="geo_attendance_enabled"
+          aria-controls="branch-location-setup"
+          aria-expanded={enabled}
+          checked={enabled}
+          disabled={disabled}
+          onChange={(e) => update({ geo_attendance_enabled: e.target.checked ? 1 : 0 })}
+          label="Enable attendance location (Teacher App GPS)"
+        />
+      </div>
 
       <Collapse in={enabled} mountOnEnter unmountOnExit>
         <div id="branch-location-setup">
@@ -637,45 +728,6 @@ const BranchLocationPicker = ({ value, onChange, disabled = false, initialAddres
             <div className="small text-muted mt-1">
               Check-ins with a weaker GPS fix than this are rejected.
             </div>
-          </div>
-
-          <div className="mb-3">
-            <Form.Label className="fw-semibold">
-              Mark as Late After <span className="text-danger">*</span>
-            </Form.Label>
-            <Form.Control
-              type="time"
-              value={String(current.late_after || '').slice(0, 5)}
-              disabled={disabled}
-              onChange={(e) => update({ late_after: e.target.value })}
-            />
-            <div className="small text-muted mt-1">Check-ins after this time are recorded as Late.</div>
-          </div>
-
-          <div className="mb-1">
-            <Form.Label className="fw-semibold">
-              Working Days <span className="text-danger">*</span>
-            </Form.Label>
-            <div className="d-flex flex-wrap gap-1">
-              {WEEK_DAYS.map((d) => {
-                const active = selectedDays.includes(d.id);
-                return (
-                  <Button
-                    key={d.id}
-                    type="button"
-                    size="sm"
-                    variant={active ? 'primary' : 'outline-secondary'}
-                    className="branch-loc-day-chip"
-                    disabled={disabled}
-                    aria-pressed={active}
-                    onClick={() => toggleDay(d.id)}
-                  >
-                    {d.label}
-                  </Button>
-                );
-              })}
-            </div>
-            <div className="small text-muted mt-1">Self check-in is blocked on non-working days and holidays.</div>
           </div>
         </Col>
             </Row>

@@ -480,7 +480,7 @@ const CertificateBorder = () => {
                   styles={{ container: (base) => ({ ...base, minWidth: 145 }) }}
                 />
 
-                <InputGroup style={{ minWidth: '210px', width: 'auto' }}>
+                <InputGroup className="datatable-search-input">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>

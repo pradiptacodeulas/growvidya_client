@@ -52,13 +52,13 @@ const buildBootstrapStyles = ({ size, isInvalid, customStyles }) => {
     }),
     placeholder: (base) => ({
       ...base,
-      color: '#6c757d',
+      color: '#5c636a',
       marginLeft: 0,
       marginRight: 0,
     }),
     singleValue: (base, state) => ({
       ...base,
-      color: state.isDisabled ? '#6c757d' : '#212529',
+      color: state.isDisabled ? '#495057' : '#212529',
       marginLeft: 0,
       marginRight: 0,
     }),
@@ -136,14 +136,16 @@ const buildBootstrapStyles = ({ size, isInvalid, customStyles }) => {
     }),
     noOptionsMessage: (base) => ({
       ...base,
-      color: '#6c757d',
+      color: '#495057',
       fontSize: '0.875rem',
+      fontWeight: 500,
       padding: '0.5rem 0.75rem',
     }),
     loadingMessage: (base) => ({
       ...base,
-      color: '#6c757d',
+      color: '#495057',
       fontSize: '0.875rem',
+      fontWeight: 500,
       padding: '0.5rem 0.75rem',
     }),
   };

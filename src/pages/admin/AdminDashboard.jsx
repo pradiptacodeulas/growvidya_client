@@ -91,8 +91,8 @@ const ChartCanvas = ({ type, data, options, centerText, centerSubtext, height = 
         c.fillText(centerText, centerX, centerSubtext ? centerY - 8 : centerY);
 
         if (centerSubtext) {
-          c.font = '500 11px Inter, system-ui, sans-serif';
-          c.fillStyle = '#64748b';
+          c.font = '600 12.5px Inter, system-ui, sans-serif';
+          c.fillStyle = '#495057';
           c.fillText(centerSubtext, centerX, centerY + 12);
         }
         c.restore();
@@ -292,15 +292,24 @@ const AdminDashboard = () => {
   const attendanceDoughnutData = useMemo(() => {
     const { present, late, halfday, absent } = currentAttendance;
     const hasMarked = totalAtt > 0;
+    const isStudentOnly = attendanceTab === 'students';
     return {
       labels: hasMarked
-        ? ['Present', 'Late', 'Half Day', 'Absent']
+        ? isStudentOnly
+          ? ['Present', 'Absent']
+          : ['Present', 'Late', 'Half Day', 'Absent']
         : ['No Attendance Marked Today'],
       datasets: [
         {
-          data: hasMarked ? [present, late, halfday, absent] : [1],
+          data: hasMarked
+            ? isStudentOnly
+              ? [present + late + halfday, absent]
+              : [present, late, halfday, absent]
+            : [1],
           backgroundColor: hasMarked
-            ? ['#10b981', '#f59e0b', '#06b6d4', '#ef4444']
+            ? isStudentOnly
+              ? ['#10b981', '#ef4444']
+              : ['#10b981', '#f59e0b', '#06b6d4', '#ef4444']
             : ['#e2e8f0'],
           borderWidth: 2,
           borderColor: '#ffffff',
@@ -309,14 +318,14 @@ const AdminDashboard = () => {
         },
       ],
     };
-  }, [currentAttendance, totalAtt]);
+  }, [currentAttendance, totalAtt, attendanceTab]);
 
   const attendanceDoughnutOptions = useMemo(
     () => ({
       plugins: {
         legend: {
           position: 'bottom',
-          labels: { usePointStyle: true, padding: 12, font: { size: 11 } },
+          labels: { usePointStyle: true, padding: 12, color: '#495057', font: { size: 12.5, weight: '500' } },
         },
         tooltip: {
           callbacks: {
@@ -364,7 +373,7 @@ const AdminDashboard = () => {
       plugins: {
         legend: {
           position: 'bottom',
-          labels: { usePointStyle: true, padding: 12, font: { size: 11 } },
+          labels: { usePointStyle: true, padding: 12, color: '#495057', font: { size: 12.5, weight: '500' } },
         },
         tooltip: {
           callbacks: {
@@ -421,7 +430,7 @@ const AdminDashboard = () => {
         legend: {
           display: Array.isArray(feesByClass) && feesByClass.length > 0,
           position: 'top',
-          labels: { usePointStyle: true, font: { size: 11 } },
+          labels: { usePointStyle: true, color: '#495057', font: { size: 12.5, weight: '500' } },
         },
         tooltip: {
           callbacks: {
@@ -859,7 +868,6 @@ const AdminDashboard = () => {
                     size="sm"
                     variant={attendanceTab === item.key ? 'primary' : 'light'}
                     className={`${attendanceTab === item.key ? '' : 'border'} py-1 px-3 fw-medium`}
-                    style={{ fontSize: '12px' }}
                     onClick={() => setAttendanceTab(item.key)}
                   >
                     {item.label}
@@ -879,44 +887,50 @@ const AdminDashboard = () => {
                 />
               </div>
 
-              {/* 4 Attendance Metric Boxes (Present, Late, Half Day, Absent) */}
+              {/* Attendance Metric Boxes (Students: Present/Absent only; Teachers/Staff/All: 4 states) */}
               <Row className="g-2 mt-2 pt-2 border-top text-center">
-                <Col xs={3}>
+                <Col xs={attendanceTab === 'students' ? 6 : 3}>
                   <div className="p-2 rounded bg-success-subtle border border-success-subtle">
                     <h6 className="mb-0 fw-bold text-success">
-                      {currentAttendance.present}
+                      {attendanceTab === 'students'
+                        ? currentAttendance.present + currentAttendance.late + currentAttendance.halfday
+                        : currentAttendance.present}
                     </h6>
-                    <span className="text-muted d-block" style={{ fontSize: '11px' }}>
+                    <span className="text-muted small d-block">
                       Present
                     </span>
                   </div>
                 </Col>
-                <Col xs={3}>
-                  <div className="p-2 rounded bg-warning-subtle border border-warning-subtle">
-                    <h6 className="mb-0 fw-bold text-warning">
-                      {currentAttendance.late}
-                    </h6>
-                    <span className="text-muted d-block" style={{ fontSize: '11px' }}>
-                      Late
-                    </span>
-                  </div>
-                </Col>
-                <Col xs={3}>
-                  <div className="p-2 rounded bg-info-subtle border border-info-subtle">
-                    <h6 className="mb-0 fw-bold text-info">
-                      {currentAttendance.halfday}
-                    </h6>
-                    <span className="text-muted d-block" style={{ fontSize: '11px' }}>
-                      Half Day
-                    </span>
-                  </div>
-                </Col>
-                <Col xs={3}>
+                {attendanceTab !== 'students' && (
+                  <>
+                    <Col xs={3}>
+                      <div className="p-2 rounded bg-warning-subtle border border-warning-subtle">
+                        <h6 className="mb-0 fw-bold text-warning">
+                          {currentAttendance.late}
+                        </h6>
+                        <span className="text-muted small d-block">
+                          Late
+                        </span>
+                      </div>
+                    </Col>
+                    <Col xs={3}>
+                      <div className="p-2 rounded bg-info-subtle border border-info-subtle">
+                        <h6 className="mb-0 fw-bold text-info">
+                          {currentAttendance.halfday}
+                        </h6>
+                        <span className="text-muted small d-block">
+                          Half Day
+                        </span>
+                      </div>
+                    </Col>
+                  </>
+                )}
+                <Col xs={attendanceTab === 'students' ? 6 : 3}>
                   <div className="p-2 rounded bg-danger-subtle border border-danger-subtle">
                     <h6 className="mb-0 fw-bold text-danger">
                       {currentAttendance.absent}
                     </h6>
-                    <span className="text-muted d-block" style={{ fontSize: '11px' }}>
+                    <span className="text-muted small d-block">
                       Absent
                     </span>
                   </div>
@@ -1115,7 +1129,7 @@ const AdminDashboard = () => {
                                 </span>
                               )}
                             </div>
-                            <span className="text-muted d-block" style={{ fontSize: '11px' }}>
+                            <span className="text-muted small d-block">
                               {stats.recentAlert.invoiceTitle || 'Fee Payment'}
                               {stats.recentAlert.receiptNo
                                 ? ` • Receipt: ${stats.recentAlert.receiptNo}`
@@ -1276,7 +1290,7 @@ const AdminDashboard = () => {
                             <span className="fw-bold text-dark d-block small text-truncate">
                               {al.item_name}
                             </span>
-                            <span className="text-muted" style={{ fontSize: '11px' }}>
+                            <span className="text-muted small">
                               {al.store_name} ({al.sku_code})
                             </span>
                           </div>

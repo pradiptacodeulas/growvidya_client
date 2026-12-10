@@ -10,6 +10,7 @@ import {
 } from '../../api/parentAuth.api';
 import { toast } from 'react-toastify';
 import LoadingScreen from '../../components/common/LoadingScreen';
+import PublicFooter from '../../components/common/PublicFooter';
 import logoDark from '../../assets/logo_dark.png';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -251,10 +252,7 @@ const ParentLogin = () => {
               <div className="card shadow-sm border-0 w-100 rounded-4">
                 <div className="card-body p-4 p-md-5">
                   <div className="text-center mb-4">
-                    <span className="badge bg-primary-subtle text-primary mb-2 px-3 py-1 small fw-bold">
-                      <i className="ti ti-users me-1"></i>Parent &amp; Guardian Portal
-                    </span>
-                    <h3 className="fw-bold mb-1" >
+                    <h3 className="fw-bold mb-1">
                       {authMethod === 'forgot' ? 'Reset Parent Password' : 'Welcome Back!'}
                     </h3>
                     <p className="text-muted small mb-0">
@@ -311,9 +309,7 @@ const ParentLogin = () => {
                                   Sending OTP to Email...
                                 </>
                               ) : (
-                                <>
-                                  <i className="ti ti-key me-2"></i>Send 6-Digit OTP
-                                </>
+                                'Submit'
                               )}
                             </button>
                           </div>
@@ -387,13 +383,13 @@ const ParentLogin = () => {
                       <div className="text-center pt-2">
                         <button
                           type="button"
-                          className="btn btn-link text-decoration-none text-muted small"
+                          className="btn btn-link text-decoration-none text-primary small fw-semibold"
                           onClick={() => {
                             setAuthMethod('password');
                             setStep(1);
                           }}
                         >
-                          <i className="ti ti-lock me-1"></i>Sign in with Password instead
+                          <i className="ti ti-lock me-1"></i>Sign in with Email and Password
                         </button>
                       </div>
                     </>
@@ -477,9 +473,7 @@ const ParentLogin = () => {
                               Signing in...
                             </>
                           ) : (
-                            <>
-                              <i className="ti ti-login me-2"></i>Sign In with Password
-                            </>
+                            'Submit'
                           )}
                         </button>
                       </div>
@@ -493,7 +487,7 @@ const ParentLogin = () => {
                             setStep(1);
                           }}
                         >
-                          <i className="ti ti-key me-1"></i>Sign in with 6-Digit Email OTP instead
+                          <i className="ti ti-key me-1"></i>Sign in with OTP
                         </button>
                       </div>
                     </form>
@@ -538,9 +532,7 @@ const ParentLogin = () => {
                                   Sending Reset OTP...
                                 </>
                               ) : (
-                                <>
-                                  <i className="ti ti-mail-forward me-2"></i>Send Reset OTP
-                                </>
+                                'Send'
                               )}
                             </button>
                           </div>
@@ -604,9 +596,7 @@ const ParentLogin = () => {
                                   Verifying OTP...
                                 </>
                               ) : (
-                                <>
-                                  <i className="ti ti-shield-check me-2"></i>Verify OTP
-                                </>
+                                'Submit'
                               )}
                             </button>
                           </div>
@@ -719,9 +709,7 @@ const ParentLogin = () => {
                 </div>
               </div>
 
-              <div className="text-center mt-3 text-muted small">
-                &copy; {new Date().getFullYear()} Growvidya ERP. All rights reserved.
-              </div>
+              <PublicFooter className="p-3" />
             </div>
           </div>
         </div>

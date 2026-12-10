@@ -427,7 +427,7 @@ const InventoryStockAndAssets = () => {
                 Store-wise Live Stock Snapshot
               </Card.Title>
               <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center">
-                <InputGroup style={{ width: '240px' }}>
+                <InputGroup className="datatable-search-input">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>
@@ -577,7 +577,7 @@ const InventoryStockAndAssets = () => {
                 Serialized Fixed Assets &amp; Custody Register
               </Card.Title>
               <Stack direction="horizontal" gap={2} className="flex-wrap">
-                <InputGroup style={{ width: '240px' }}>
+                <InputGroup className="datatable-search-input">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>
@@ -753,7 +753,7 @@ const InventoryStockAndAssets = () => {
                 Batch &amp; Expiry Layers (FEFO Picking Queue)
               </Card.Title>
               <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center">
-                <InputGroup style={{ width: '240px' }}>
+                <InputGroup className="datatable-search-input">
                   <InputGroup.Text>
                     <i className="ti ti-search"></i>
                   </InputGroup.Text>

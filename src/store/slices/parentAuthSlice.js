@@ -1,5 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { parentLoginApi, verifyParentPasscodeApi, getParentProfileApi, switchActiveStudentApi, parentLogoutApi } from '../../api/parentAuth.api';
+import { unsubscribeFromWebPush } from '../../services/webPush.service';
+import { disconnectSocket } from '../../services/socket.service';
 
 // Async Thunks
 export const loginParent = createAsyncThunk(
@@ -88,6 +90,11 @@ export const switchStudent = createAsyncThunk(
 );
 
 export const logoutParent = createAsyncThunk('parentAuth/logoutParent', async () => {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('parent_token') : null;
+  // Unregister web push & disconnect socket BEFORE clearing auth credentials
+  await unsubscribeFromWebPush(token).catch(() => {});
+  disconnectSocket();
+
   try {
     await parentLogoutApi();
   } catch (e) {
@@ -112,6 +119,15 @@ const parentAuthSlice = createSlice({
   },
   reducers: {
     clearParentAuthError: (state) => {
+      state.error = null;
+    },
+    resetParentAuthState: (state) => {
+      state.parent = null;
+      state.children = [];
+      state.activeChild = null;
+      state.isAuthenticated = false;
+      state.loading = false;
+      state.checkingAuth = false;
       state.error = null;
     },
     updateParentState: (state, action) => {
@@ -197,5 +213,5 @@ const parentAuthSlice = createSlice({
   },
 });
 
-export const { clearParentAuthError, updateParentState, setActiveChild } = parentAuthSlice.actions;
+export const { clearParentAuthError, resetParentAuthState, updateParentState, setActiveChild } = parentAuthSlice.actions;
 export default parentAuthSlice.reducer;

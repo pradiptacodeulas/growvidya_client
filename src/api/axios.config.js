@@ -207,24 +207,46 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401) {
       if (typeof window !== 'undefined') {
         const reqUrl = error.config?.url || '';
-        if (!reqUrl.includes('/login') && !reqUrl.includes('/auth/check') && !reqUrl.includes('/general-setting')) {
+        if (
+          !reqUrl.includes('/login') &&
+          !reqUrl.includes('/logout') &&
+          !reqUrl.includes('/auth/check') &&
+          !reqUrl.includes('/general-setting')
+        ) {
           const pathname = window.location.pathname || '';
-          if (pathname.startsWith('/admin') || reqUrl.includes('/admin')) {
-            localStorage.removeItem('admin_token');
-            localStorage.removeItem('token');
-          } else if (pathname.startsWith('/parent') || reqUrl.includes('/v1/parent') || reqUrl.includes('/parent/')) {
+          // Prioritize the active portal path so shared endpoints (e.g. /admin/announcement/*)
+          // only invalidate the portal currently being used.
+          let portal = 'admin';
+          if (pathname.startsWith('/parent')) {
+            portal = 'parent';
+          } else if (pathname.startsWith('/teacher')) {
+            portal = 'teacher';
+          } else if (pathname.startsWith('/student')) {
+            portal = 'student';
+          } else if (pathname.startsWith('/admin')) {
+            portal = 'admin';
+          } else if (reqUrl.includes('/v1/parent') || reqUrl.includes('/parent/')) {
+            portal = 'parent';
+          } else if (reqUrl.includes('/v1/teacher') || reqUrl.includes('/teacher/')) {
+            portal = 'teacher';
+          } else if (reqUrl.includes('/v1/student') || reqUrl.includes('/student/')) {
+            portal = 'student';
+          }
+
+          if (portal === 'parent') {
             localStorage.removeItem('parent_token');
-          } else if (pathname.startsWith('/teacher') || reqUrl.includes('/v1/teacher') || reqUrl.includes('/teacher/')) {
+          } else if (portal === 'teacher') {
             localStorage.removeItem('teacher_token');
-          } else if (pathname.startsWith('/student') || reqUrl.includes('/v1/student') || reqUrl.includes('/student/')) {
+          } else if (portal === 'student') {
             localStorage.removeItem('student_token');
           } else {
             localStorage.removeItem('admin_token');
             localStorage.removeItem('token');
           }
+
           window.dispatchEvent(
             new CustomEvent('auth_unauthorized', {
-              detail: { url: reqUrl, pathname },
+              detail: { url: reqUrl, pathname, portal },
             })
           );
         }
