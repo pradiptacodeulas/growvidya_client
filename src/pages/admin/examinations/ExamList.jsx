@@ -1,30 +1,31 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { Badge, Button, Col, Modal, Row, Spinner, Stack } from 'react-bootstrap';
+import { Badge, Button, Card, Col, Form, Modal, Row, Spinner, Stack } from 'react-bootstrap';
 import adminExaminationApi from '../../../api/adminExamination.api';
+import adminAcademicApi from '../../../api/adminAcademic.api';
+import AppSelect from '../../../components/common/AppSelect';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import { encodeParam } from '../../../utils/idHelper';
+import { sortAcademicYearsDesc } from '../../../utils/dropdownSort.util';
 
 const ExamList = () => {
   const [exams, setExams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedIds, setSelectedIds] = useState([]);
 
+  // Academic Year Filter State (defaults to current academic year)
+  const [academicYears, setAcademicYears] = useState([]);
+  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState('');
+  const [yearsLoading, setYearsLoading] = useState(true);
+
   // Delete Modal State
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deletingExam, setDeletingExam] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  useEffect(() => {
-    fetchExams();
-    const handleBranchChange = () => fetchExams();
-    window.addEventListener('branch_changed', handleBranchChange);
-    return () => window.removeEventListener('branch_changed', handleBranchChange);
-  }, []);
-
-  const fetchExams = async () => {
+  const fetchExams = useCallback(async (yearId) => {
     try {
       setLoading(true);
       const activeBranchId = localStorage.getItem('active_branch_id');
@@ -32,15 +33,77 @@ const ExamList = () => {
       if (activeBranchId && activeBranchId !== 'all') {
         params.branch_id = activeBranchId;
       }
-      const res = await adminExaminationApi.getAllExams(params);
-      if (res?.data?.exams) {
-        setExams(res.data.exams);
+      if (yearId) {
+        params.academic_year_id = yearId;
       }
+      const res = await adminExaminationApi.getAllExams(params);
+      setExams(Array.isArray(res?.data?.exams) ? res.data.exams : []);
+      setSelectedIds([]);
     } catch (err) {
       toast.error(err.message || 'Failed to load exams list');
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  const initializeAndFetch = useCallback(
+    async ({ skipInitialState = false } = {}) => {
+      try {
+        if (!skipInitialState) {
+          setYearsLoading(true);
+          setLoading(true);
+        }
+        const activeBranchId = localStorage.getItem('active_branch_id');
+        const branchParam =
+          activeBranchId && activeBranchId !== 'all' ? { branch_id: activeBranchId } : {};
+
+        const ayRes = await adminAcademicApi.getAllAcademicYears(branchParam).catch(() => ({ data: [] }));
+        const ayList = Array.isArray(ayRes?.data)
+          ? ayRes.data
+          : Array.isArray(ayRes?.data?.academic_years)
+          ? ayRes.data.academic_years
+          : Array.isArray(ayRes?.data?.academicYears)
+          ? ayRes.data.academicYears
+          : Array.isArray(ayRes)
+          ? ayRes
+          : [];
+
+        const sortedYears = sortAcademicYearsDesc(ayList);
+        setAcademicYears(sortedYears);
+
+        const currentYear =
+          sortedYears.find(
+            (ay) => Number(ay.is_current) === 1 || String(ay.is_current) === '1' || ay.isCurrent
+          ) || sortedYears[0];
+        const defaultYearId = currentYear ? String(currentYear.id) : '';
+        setSelectedAcademicYearId(defaultYearId);
+
+        await fetchExams(defaultYearId);
+      } catch (err) {
+        toast.error(err.message || 'Failed to load exams list');
+        setLoading(false);
+      } finally {
+        setYearsLoading(false);
+      }
+    },
+    [fetchExams]
+  );
+
+  useEffect(() => {
+    const runInitialLoad = async () => {
+      await initializeAndFetch({ skipInitialState: true });
+    };
+    runInitialLoad();
+    const handleBranchChange = () => {
+      initializeAndFetch();
+    };
+    window.addEventListener('branch_changed', handleBranchChange);
+    return () => window.removeEventListener('branch_changed', handleBranchChange);
+  }, [initializeAndFetch]);
+
+  const handleAcademicYearChange = (val) => {
+    setSelectedAcademicYearId(val);
+    fetchExams(val);
   };
 
   const handleDeleteClick = (exam) => {
@@ -56,7 +119,7 @@ const ExamList = () => {
       toast.success('Exam deleted successfully');
       setShowDeleteModal(false);
       setDeletingExam(null);
-      fetchExams();
+      fetchExams(selectedAcademicYearId);
     } catch (err) {
       toast.error(err.message || 'Failed to delete exam');
     } finally {
@@ -78,12 +141,35 @@ const ExamList = () => {
     );
   };
 
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((ay) => ({
+        value: String(ay.id),
+        label: ay.academic_year || ay.academic_year_name || ay.name || ay.year || `Year ${ay.id}`,
+      })),
+    [academicYears]
+  );
+
+  const academicYearLabelMap = useMemo(() => {
+    const map = new Map();
+    academicYears.forEach((ay) => {
+      map.set(
+        String(ay.id),
+        ay.raw_academic_year || ay.academic_year || ay.academic_year_name || ay.name || `Year ${ay.id}`
+      );
+    });
+    return map;
+  }, [academicYears]);
 
   const handleExportCSV = () => {
     if (exams.length === 0) return toast.info('No exams to export');
-    let csv = 'Sl No.,Exam Name,Status\n';
+    let csv = 'Sl No.,Exam Name,Academic Year,Status\n';
     exams.forEach((e, idx) => {
-      csv += `"${idx + 1}","${e.exam_name || ''}","${e.status === 1 ? 'Active' : 'Inactive'}"\n`;
+      const yearLabel =
+        e.academic_year_name ||
+        (e.academic_year ? academicYearLabelMap.get(String(e.academic_year)) : '') ||
+        '';
+      csv += `"${idx + 1}","${e.exam_name || ''}","${yearLabel}","${e.status === 1 ? 'Active' : 'Inactive'}"\n`;
     });
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -115,6 +201,19 @@ const ExamList = () => {
             {value}
           </Link>
         ),
+      },
+      {
+        accessorKey: 'academic_year_name',
+        header: 'Academic Year',
+        width: '180px',
+        sortable: true,
+        cell: ({ value, row }) => {
+          const label =
+            value ||
+            (row.academic_year ? academicYearLabelMap.get(String(row.academic_year)) : '') ||
+            '-';
+          return <span className="text-dark fw-medium">{label}</span>;
+        },
       },
       {
         accessorKey: 'status',
@@ -161,7 +260,7 @@ const ExamList = () => {
         ),
       },
     ],
-    []
+    [academicYearLabelMap]
   );
 
   return (
@@ -186,7 +285,7 @@ const ExamList = () => {
           <Stack direction="horizontal" gap={2} className="flex-wrap">
             <Button
               variant="outline-secondary"
-              onClick={fetchExams}
+              onClick={() => fetchExams(selectedAcademicYearId)}
               disabled={loading}
               title="Refresh"
             >
@@ -224,6 +323,32 @@ const ExamList = () => {
         </Col>
       </Row>
 
+      {/* Filter Bar */}
+      <Card className="shadow-sm mb-4">
+        <Card.Body>
+          <Row className="g-3">
+            <Col md={4} lg={3}>
+              <Form.Group controlId="examListAcademicYearFilter">
+                <Form.Label className="fw-semibold mb-1">Academic Year</Form.Label>
+                <AppSelect
+                  id="exam-list-academic-year"
+                  isClearable
+                  isLoading={yearsLoading}
+                  options={academicYearOptions}
+                  value={
+                    academicYearOptions.find(
+                      (o) => String(o.value) === String(selectedAcademicYearId)
+                    ) || null
+                  }
+                  placeholder="All Academic Years"
+                  onChange={(opt) => handleAcademicYearChange(opt ? opt.value : '')}
+                />
+              </Form.Group>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
+
       {/* Main DataTable */}
       <DataTable
         title="All Examinations"
@@ -235,7 +360,7 @@ const ExamList = () => {
         onSelectRow={handleSelectRow}
         onSelectAll={handleSelectAll}
         searchPlaceholder="Search exams..."
-        emptyMessage="No examinations configured in the system."
+        emptyMessage="No examinations configured for the selected academic year."
       />
 
       {/* Delete Modal */}
