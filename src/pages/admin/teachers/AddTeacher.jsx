@@ -163,10 +163,10 @@ const AddTeacher = () => {
     address2: '',
   });
 
-  // TAB 3: Class Assign State
+  // TAB 3: Class Assign State (supports multiple subjects per class)
   const initialClassAssignsRef = useRef([]);
   const [classAssignRows, setClassAssignRows] = useState([
-    { id: 1, class_id: '', subject_id: '', availableSubjects: [] },
+    { id: 1, class_id: '', subject_ids: [], availableSubjects: [], loadingSubjects: false },
   ]);
 
   // TAB 4: Payroll State
@@ -283,7 +283,9 @@ const AddTeacher = () => {
       section_student: '',
     }));
     setClassTeacherSections([]);
-    setClassAssignRows([{ id: Date.now(), class_id: '', subject_id: '', availableSubjects: [] }]);
+    setClassAssignRows([
+      { id: Date.now(), class_id: '', subject_ids: [], availableSubjects: [], loadingSubjects: false },
+    ]);
     setPayrollInfo((prev) => ({ ...prev, work_shift: '' }));
     setTransportInfo((prev) => ({ ...prev, route: '' }));
     setHostelInfo({ hostel_name: '', room_no: '' });
@@ -533,40 +535,89 @@ const AddTeacher = () => {
         );
       }
 
-      // Class Assignments
-      if (t.class_assignments && t.class_assignments.length > 0) {
-        const seenLoaded = new Set();
-        const uniqueAssignments = t.class_assignments.filter((ca) => {
-          const key = `${ca.class_id}-${ca.subject_id || 0}`;
-          if (seenLoaded.has(key)) return false;
-          seenLoaded.add(key);
-          return true;
-        });
+      // Class Assignments (group multiple subjects under each class row)
+      const groupedSource = [];
+      const classGroupMap = new Map();
 
+      if (Array.isArray(t.class_subject_assignments) && t.class_subject_assignments.length > 0) {
+        t.class_subject_assignments.forEach((grp) => {
+          const cid = grp.class_id ? String(grp.class_id) : '';
+          if (!cid) return;
+          const subIds = (grp.subject_ids || [])
+            .map((sid) => String(sid))
+            .filter((sid) => sid && sid !== '0');
+          const fallbackSubjects = (grp.subjects || []).map((s) => ({
+            id: Number(s.subject_id || s.id),
+            subject_name: s.subject_name || '',
+          }));
+          if (!classGroupMap.has(cid)) {
+            const entry = {
+              class_id: cid,
+              subject_ids: [...new Set(subIds)],
+              fallbackSubjects,
+            };
+            classGroupMap.set(cid, entry);
+            groupedSource.push(entry);
+          }
+        });
+      } else if (Array.isArray(t.class_assignments) && t.class_assignments.length > 0) {
+        t.class_assignments.forEach((ca) => {
+          const cid = ca.class_id ? String(ca.class_id) : '';
+          if (!cid) return;
+          if (!classGroupMap.has(cid)) {
+            const entry = { class_id: cid, subject_ids: [], fallbackSubjects: [] };
+            classGroupMap.set(cid, entry);
+            groupedSource.push(entry);
+          }
+          const sid = ca.subject_id ? String(ca.subject_id) : '';
+          if (sid && sid !== '0') {
+            const entry = classGroupMap.get(cid);
+            if (!entry.subject_ids.includes(sid)) {
+              entry.subject_ids.push(sid);
+              entry.fallbackSubjects.push({
+                id: Number(sid),
+                subject_name: ca.subject_name || `Subject ${sid}`,
+              });
+            }
+          }
+        });
+      }
+
+      if (groupedSource.length > 0) {
         const loadedRows = await Promise.all(
-          uniqueAssignments.map(async (ca, idx) => {
+          groupedSource.map(async (grp, idx) => {
             let availableSubjects = [];
-            if (ca.class_id) {
+            if (grp.class_id) {
               try {
                 const subRes = await apiClient.get(
-                  `/admin/academics/subjects?classId=${ca.class_id}${teacherBranchStr ? `&branch_id=${teacherBranchStr}` : ''}`
+                  `/admin/academics/subjects?classId=${grp.class_id}&activeOnly=true${teacherBranchStr ? `&branch_id=${teacherBranchStr}` : ''}`
                 );
                 availableSubjects = subRes.data?.data || [];
               } catch {}
             }
+            // Preserve any assigned subject not returned by activeOnly so it stays visible during edit
+            const existingSubIds = new Set(availableSubjects.map((s) => String(s.id)));
+            (grp.fallbackSubjects || []).forEach((fs) => {
+              if (fs.id && !existingSubIds.has(String(fs.id))) {
+                availableSubjects.push({ id: fs.id, subject_name: fs.subject_name || `Subject ${fs.id}` });
+                existingSubIds.add(String(fs.id));
+              }
+            });
             return {
-              id: ca.id || idx + 1,
-              class_id: ca.class_id ? String(ca.class_id) : '',
-              subject_id: ca.subject_id ? String(ca.subject_id) : '',
+              id: `class-${grp.class_id}-${idx + 1}`,
+              class_id: grp.class_id,
+              subject_ids: grp.subject_ids,
               availableSubjects,
+              loadingSubjects: false,
             };
           })
         );
         setClassAssignRows(loadedRows);
-        initialClassAssignsRef.current = loadedRows.map((r) => ({
-          class_id: String(r.class_id || ''),
-          subject_id: String(r.subject_id || ''),
-        }));
+        initialClassAssignsRef.current = loadedRows.flatMap((r) =>
+          r.subject_ids.length > 0
+            ? r.subject_ids.map((sid) => ({ class_id: String(r.class_id), subject_id: String(sid) }))
+            : [{ class_id: String(r.class_id), subject_id: '0' }]
+        );
       }
     } catch (err) {
       console.error('Error loading teacher for edit:', err);
@@ -709,29 +760,60 @@ const AddTeacher = () => {
     } catch {}
   };
 
-  // Class Assign Dynamic Rows
+  // Class Assign Dynamic Rows (multiple subjects per class)
   const applyClassAssignClassChange = async (rowIndex, classId) => {
-    const updated = [...classAssignRows];
-    updated[rowIndex].class_id = classId;
-    updated[rowIndex].subject_id = '';
-    updated[rowIndex].availableSubjects = [];
+    const targetRowId = classAssignRows[rowIndex]?.id;
     clearError(`class_assign_${rowIndex}`);
 
+    setClassAssignRows((prev) =>
+      prev.map((row, idx) =>
+        idx === rowIndex
+          ? {
+              ...row,
+              class_id: classId,
+              subject_ids: [],
+              availableSubjects: [],
+              loadingSubjects: Boolean(classId),
+            }
+          : row
+      )
+    );
+
     if (classId) {
+      let fetchedSubjects = [];
       try {
         const effBranch = getEffectiveBranchId();
         const bQuery = effBranch ? `&branch_id=${effBranch}` : '';
-        const res = await apiClient.get(`/admin/academics/subjects?classId=${classId}${bQuery}`);
-        updated[rowIndex].availableSubjects = res.data?.data || [];
+        const res = await apiClient.get(
+          `/admin/academics/subjects?classId=${classId}&activeOnly=true${bQuery}`
+        );
+        fetchedSubjects = res.data?.data || [];
       } catch {
-        updated[rowIndex].availableSubjects = [];
+        fetchedSubjects = [];
       }
+      setClassAssignRows((prev) =>
+        prev.map((row) =>
+          row.id === targetRowId && String(row.class_id) === String(classId)
+            ? { ...row, availableSubjects: fetchedSubjects, loadingSubjects: false }
+            : row
+        )
+      );
     }
-    setClassAssignRows(updated);
   };
 
   const handleClassAssignClassChange = async (rowIndex, classId) => {
     const prevRow = classAssignRows[rowIndex];
+
+    // Prevent selecting a class that is already configured in another row
+    if (
+      classId &&
+      classAssignRows.some(
+        (r, idx) => idx !== rowIndex && String(r.class_id) === String(classId)
+      )
+    ) {
+      toast.warning('This class is already added. Assign multiple subjects directly under that class row.');
+      return;
+    }
 
     // If editing and changing an already assigned class that has active routines, warn admin
     if (
@@ -773,23 +855,61 @@ const AddTeacher = () => {
     applyClassAssignClassChange(rowIndex, classId);
   };
 
-  const handleClassAssignSubjectChange = (rowIndex, subjectId) => {
-    const updated = [...classAssignRows];
-    updated[rowIndex].subject_id = subjectId;
-    setClassAssignRows(updated);
+  const handleClassAssignSubjectsChange = (rowIndex, selectedOptions) => {
+    const nextSubjectIds = Array.isArray(selectedOptions)
+      ? [...new Set(selectedOptions.map((opt) => String(opt.value)).filter(Boolean))]
+      : [];
+    setClassAssignRows((prev) =>
+      prev.map((row, idx) =>
+        idx === rowIndex ? { ...row, subject_ids: nextSubjectIds } : row
+      )
+    );
+  };
+
+  const handleSelectAllSubjectsForRow = (rowIndex) => {
+    setClassAssignRows((prev) =>
+      prev.map((row, idx) =>
+        idx === rowIndex
+          ? {
+              ...row,
+              subject_ids: (row.availableSubjects || []).map((sub) => String(sub.id)),
+            }
+          : row
+      )
+    );
+  };
+
+  const handleClearSubjectsForRow = (rowIndex) => {
+    setClassAssignRows((prev) =>
+      prev.map((row, idx) =>
+        idx === rowIndex ? { ...row, subject_ids: [] } : row
+      )
+    );
   };
 
   const addClassAssignRow = () => {
     setClassAssignRows((prev) => [
       ...prev,
-      { id: Date.now(), class_id: '', subject_id: '', availableSubjects: [] },
+      {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        class_id: '',
+        subject_ids: [],
+        availableSubjects: [],
+        loadingSubjects: false,
+      },
     ]);
   };
 
   const executeRemoveClassAssignRow = (rowIndex) => {
     if (classAssignRows.length === 1) {
       setClassAssignRows([
-        { id: Date.now(), class_id: '', subject_id: '', availableSubjects: [] },
+        {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          class_id: '',
+          subject_ids: [],
+          availableSubjects: [],
+          loadingSubjects: false,
+        },
       ]);
       clearError(`class_assign_${rowIndex}`);
       return;
@@ -963,9 +1083,14 @@ const AddTeacher = () => {
     }
 
     if (tabId === 'class_assign') {
+      const seenClasses = new Set();
       classAssignRows.forEach((row, idx) => {
         if (!row.class_id) {
           newErrors[`class_assign_${idx}`] = 'Please select a class.';
+        } else if (seenClasses.has(String(row.class_id))) {
+          newErrors[`class_assign_${idx}`] = 'Duplicate class selected. Assign all subjects under one class row.';
+        } else {
+          seenClasses.add(String(row.class_id));
         }
       });
     }
@@ -1130,21 +1255,46 @@ const AddTeacher = () => {
               address2: String(permanentAddress.address2 || '').trim(),
             },
 
-        // Class Assignments
-        class_assignments: (() => {
-          const seen = new Set();
-          return classAssignRows
-            .filter((r) => r.class_id)
-            .filter((r) => {
-              const key = `${r.class_id}-${r.subject_id || 0}`;
-              if (seen.has(key)) return false;
-              seen.add(key);
-              return true;
-            })
-            .map((r) => ({
-              class_id: r.class_id,
-              subject_id: r.subject_id || 0,
-            }));
+        // Class Assignments (multi-subject per class — send both flattened & grouped payloads)
+        ...(() => {
+          const flatList = [];
+          const groupedList = [];
+          const seenPairs = new Set();
+          const seenClassIds = new Set();
+
+          classAssignRows.forEach((r) => {
+            if (!r.class_id) return;
+            const cid = Number(r.class_id);
+            if (!cid || seenClassIds.has(cid)) return;
+            seenClassIds.add(cid);
+
+            const subIds = [...new Set((r.subject_ids || []).map((sid) => Number(sid)).filter((sid) => sid > 0))];
+            groupedList.push({
+              class_id: cid,
+              subject_ids: subIds,
+            });
+
+            if (subIds.length > 0) {
+              subIds.forEach((sid) => {
+                const key = `${cid}-${sid}`;
+                if (!seenPairs.has(key)) {
+                  seenPairs.add(key);
+                  flatList.push({ class_id: cid, subject_id: sid });
+                }
+              });
+            } else {
+              const key = `${cid}-0`;
+              if (!seenPairs.has(key)) {
+                seenPairs.add(key);
+                flatList.push({ class_id: cid, subject_id: 0 });
+              }
+            }
+          });
+
+          return {
+            class_assignments: flatList,
+            class_subject_assignments: groupedList,
+          };
         })(),
 
         // Payroll
@@ -1211,44 +1361,78 @@ const AddTeacher = () => {
           }
         };
 
-        // Safety check: verify if any removed assigned class has active routine slots
+        // Safety check: verify if any removed assigned class or subject has active routine slots
         if (initialClassAssignsRef.current.length > 0) {
           const submittedClassIds = new Set(
             (payload.class_assignments || []).map((c) => String(c.class_id))
           );
+          const submittedPairKeys = new Set(
+            (payload.class_assignments || []).map((c) => `${c.class_id}-${c.subject_id || 0}`)
+          );
           const removedClassIds = [
             ...new Set(
               initialClassAssignsRef.current
-                .map((c) => c.class_id)
+                .map((c) => String(c.class_id))
                 .filter((cId) => Boolean(cId) && !submittedClassIds.has(cId))
             ),
           ];
+          const removedSubjectPairs = initialClassAssignsRef.current.filter((c) => {
+            const cId = String(c.class_id || '');
+            const sId = String(c.subject_id || '0');
+            return (
+              Boolean(cId) &&
+              sId !== '0' &&
+              submittedClassIds.has(cId) &&
+              !submittedPairKeys.has(`${cId}-${sId}`)
+            );
+          });
 
-          const conflictingClasses = [];
+          const conflictingItems = [];
+          const bQuery = effBranch ? `&branch_id=${effBranch}` : '';
+
           for (const remClassId of removedClassIds) {
             try {
               const res = await apiClient.get(
-                `/admin/academics/routines?teacher_id=${id}&class_id=${remClassId}`
+                `/admin/academics/routines?teacher_id=${id}&class_id=${remClassId}${bQuery}`
               );
               const routines = res.data?.data || [];
               if (routines.length > 0) {
                 const className =
                   classes.find((c) => String(c.id) === String(remClassId))?.class_name ||
                   `Class ${remClassId}`;
-                conflictingClasses.push({ className, count: routines.length });
+                conflictingItems.push(`${className} (${routines.length} period(s))`);
               }
             } catch (checkErr) {
               console.warn('Routine check error:', checkErr);
             }
           }
 
-          if (conflictingClasses.length > 0) {
+          for (const pair of removedSubjectPairs) {
+            try {
+              const res = await apiClient.get(
+                `/admin/academics/routines?teacher_id=${id}&class_id=${pair.class_id}&subject_id=${pair.subject_id}${bQuery}`
+              );
+              const routines = res.data?.data || [];
+              if (routines.length > 0) {
+                const className =
+                  classes.find((c) => String(c.id) === String(pair.class_id))?.class_name ||
+                  `Class ${pair.class_id}`;
+                const matchedRow = classAssignRows.find((r) => String(r.class_id) === String(pair.class_id));
+                const subjectName =
+                  matchedRow?.availableSubjects?.find((s) => String(s.id) === String(pair.subject_id))
+                    ?.subject_name || `Subject ${pair.subject_id}`;
+                conflictingItems.push(`${className} - ${subjectName} (${routines.length} period(s))`);
+              }
+            } catch (checkErr) {
+              console.warn('Routine subject check error:', checkErr);
+            }
+          }
+
+          if (conflictingItems.length > 0) {
             const teacherName =
               `${personalInfo.first_name || ''} ${personalInfo.last_name || ''}`.trim() ||
               'This teacher';
-            const classSummary = conflictingClasses
-              .map((c) => `${c.className} (${c.count} period(s))`)
-              .join(', ');
+            const classSummary = conflictingItems.join(', ');
 
             setSubmitting(false);
             showWarningConfirm({
@@ -2445,29 +2629,52 @@ const AddTeacher = () => {
         {/* TAB 3: CLASS ASSIGN */}
         {activeTab === 'class_assign' && (
           <Card className="shadow-sm mb-4" id="class_assign">
-            <Card.Header className="bg-white">
-              <Card.Title as="h5" className="mb-0 fw-bold">
-                Class Assign
-              </Card.Title>
+            <Card.Header className="bg-white d-flex align-items-center justify-content-between">
+              <div>
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  Class Assign
+                </Card.Title>
+                <small className="text-muted">
+                  Select a class and assign one or more subjects linked to that class.
+                </small>
+              </div>
             </Card.Header>
             <Card.Body>
               {classAssignRows.map((row, idx) => {
+                const otherSelectedClassIds = new Set(
+                  classAssignRows
+                    .filter((_, rIdx) => rIdx !== idx)
+                    .map((r) => String(r.class_id || ''))
+                    .filter(Boolean)
+                );
+                const rowClassOptions = classOptions.filter(
+                  (opt) =>
+                    String(opt.value) === String(row.class_id || '') ||
+                    !otherSelectedClassIds.has(String(opt.value))
+                );
                 const subjectOptions = (row.availableSubjects || []).map((sub) => ({
                   value: String(sub.id),
                   label: String(sub.subject_name ?? ''),
                 }));
+                const selectedSubjectOptions = subjectOptions.filter((opt) =>
+                  (row.subject_ids || []).includes(String(opt.value))
+                );
+                const allSubjectsSelected =
+                  subjectOptions.length > 0 &&
+                  selectedSubjectOptions.length === subjectOptions.length;
+
                 return (
-                  <Row key={row.id || idx} className="g-3 align-items-start mb-3">
-                    <Col md={5}>
+                  <Row key={row.id || idx} className="g-3 align-items-start mb-3 pb-3 border-bottom">
+                    <Col md={4}>
                       <Form.Group controlId={`classAssignClass_${idx}`}>
                         <Form.Label className="fw-semibold">
                           Class <span className="text-danger">*</span>
                         </Form.Label>
                         <AppSelect
                           inputId={`classAssignClass_${idx}`}
-                          options={classOptions}
+                          options={rowClassOptions}
                           value={
-                            classOptions.find(
+                            rowClassOptions.find(
                               (o) => String(o.value) === String(row.class_id || '')
                             ) || null
                           }
@@ -2486,27 +2693,67 @@ const AddTeacher = () => {
                       </Form.Group>
                     </Col>
 
-                    <Col md={5}>
+                    <Col md={7}>
                       <Form.Group controlId={`classAssignSubject_${idx}`}>
-                        <Form.Label className="fw-semibold">Subject</Form.Label>
+                        <div className="d-flex align-items-center justify-content-between mb-1">
+                          <Form.Label className="fw-semibold mb-0">
+                            Subjects
+                            {selectedSubjectOptions.length > 0 && (
+                              <span className="badge bg-primary-subtle text-primary ms-2 fw-medium">
+                                {selectedSubjectOptions.length} selected
+                              </span>
+                            )}
+                          </Form.Label>
+                          {row.class_id && subjectOptions.length > 0 && !row.loadingSubjects && (
+                            <div className="d-flex align-items-center gap-2">
+                              {!allSubjectsSelected && (
+                                <Button
+                                  type="button"
+                                  variant="link"
+                                  size="sm"
+                                  className="p-0 text-decoration-none small"
+                                  onClick={() => handleSelectAllSubjectsForRow(idx)}
+                                >
+                                  Select All
+                                </Button>
+                              )}
+                              {selectedSubjectOptions.length > 0 && (
+                                <Button
+                                  type="button"
+                                  variant="link"
+                                  size="sm"
+                                  className="p-0 text-danger text-decoration-none small"
+                                  onClick={() => handleClearSubjectsForRow(idx)}
+                                >
+                                  Clear
+                                </Button>
+                              )}
+                            </div>
+                          )}
+                        </div>
                         <AppSelect
                           inputId={`classAssignSubject_${idx}`}
+                          isMulti={true}
                           options={subjectOptions}
-                          value={
-                            subjectOptions.find(
-                              (o) => String(o.value) === String(row.subject_id || '')
-                            ) || null
+                          value={selectedSubjectOptions}
+                          onChange={(opts) => handleClassAssignSubjectsChange(idx, opts)}
+                          placeholder={
+                            !row.class_id
+                              ? 'Select a class first'
+                              : row.loadingSubjects
+                              ? 'Loading subjects...'
+                              : subjectOptions.length === 0
+                              ? 'No subjects available for this class'
+                              : 'Select one or more subjects'
                           }
-                          onChange={(opt) =>
-                            handleClassAssignSubjectChange(idx, opt ? opt.value : '')
-                          }
-                          placeholder="Select Subject"
-                          isDisabled={!row.class_id}
+                          noOptionsMessage="No subjects found for this class"
+                          isLoading={Boolean(row.loadingSubjects)}
+                          isDisabled={!row.class_id || Boolean(row.loadingSubjects)}
                         />
                       </Form.Group>
                     </Col>
 
-                    <Col md={2}>
+                    <Col md={1} className="d-flex flex-column align-items-md-end">
                       <Form.Label className="d-none d-md-block">&nbsp;</Form.Label>
                       {(classAssignRows.length > 1 || Boolean(row.class_id)) && (
                         <div>
@@ -2530,9 +2777,13 @@ const AddTeacher = () => {
                   type="button"
                   variant="outline-primary"
                   onClick={addClassAssignRow}
+                  disabled={
+                    classOptions.length > 0 &&
+                    classAssignRows.filter((r) => Boolean(r.class_id)).length >= classOptions.length
+                  }
                 >
                   <i className="ti ti-circle-plus me-2"></i>
-                  Add New
+                  Add Another Class
                 </Button>
               </div>
             </Card.Body>

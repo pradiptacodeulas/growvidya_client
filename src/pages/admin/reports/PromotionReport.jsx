@@ -18,31 +18,14 @@ import {
   getPromotionReportApi,
 } from '../../../api/adminReport.api';
 import AppSelect from '../../../components/common/AppSelect';
-import Avatar from '../../../components/common/Avatar';
 import NoData from '../../../components/common/NoData';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import { encodeParam } from '../../../utils/idHelper';
 
 const PROMOTION_STATUS_OPTIONS = [
-  { value: 'all', label: 'All (Promoted & Graduated)' },
   { value: '3', label: 'Promoted' },
   { value: '5', label: 'Graduated' },
 ];
-
-const formatDate = (dateStr) => {
-  if (!dateStr || String(dateStr).startsWith('0000')) return '—';
-  try {
-    const d = new Date(dateStr);
-    if (Number.isNaN(d.getTime())) return String(dateStr);
-    return d.toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-  } catch {
-    return String(dateStr);
-  }
-};
 
 const escapeCsvCell = (value) => {
   const str = value === null || value === undefined ? '' : String(value);
@@ -75,7 +58,7 @@ const PromotionReport = () => {
     academicYear: '',
     classId: '',
     sectionId: '',
-    promotionStatus: 'all',
+    promotionStatus: '',
   });
 
   // Default current academic year id (for Reset)
@@ -86,7 +69,6 @@ const PromotionReport = () => {
 
   // Report data state
   const [students, setStudents] = useState([]);
-  const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(false);
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
@@ -129,7 +111,7 @@ const PromotionReport = () => {
           ...(params.academicYearId ? { academicYearId: params.academicYearId } : {}),
           ...(params.classId ? { classId: params.classId } : {}),
           ...(params.sectionId ? { sectionId: params.sectionId } : {}),
-          promotionStatus: params.promotionStatus || 'all',
+          ...(params.promotionStatus ? { promotionStatus: params.promotionStatus } : {}),
           ...(resolvedBranchId ? { branch_id: resolvedBranchId } : {}),
           page,
           limit,
@@ -141,7 +123,6 @@ const PromotionReport = () => {
 
         if (res && res.data) {
           setStudents(res.data.students || []);
-          setSummary(res.data.summary || null);
           setTotalRecords(res.data.pagination?.total || 0);
           setTotalPages(res.data.pagination?.totalPages || 1);
           setCurrentPage(res.data.pagination?.page || page);
@@ -224,7 +205,7 @@ const PromotionReport = () => {
           academicYear: initialYearId,
           classId: '',
           sectionId: '',
-          promotionStatus: 'all',
+          promotionStatus: '',
         };
         setFilters(initialFilters);
 
@@ -232,7 +213,7 @@ const PromotionReport = () => {
           academicYearId: initialYearId,
           classId: '',
           sectionId: '',
-          promotionStatus: 'all',
+          promotionStatus: '',
         };
         setActiveParams(initialParams);
         fetchReport(initialParams, 1, pageSize, '');
@@ -283,7 +264,7 @@ const PromotionReport = () => {
       academicYearId: filters.academicYear,
       classId: filters.classId,
       sectionId: filters.sectionId,
-      promotionStatus: filters.promotionStatus || 'all',
+      promotionStatus: filters.promotionStatus,
     };
     setActiveParams(params);
     fetchReport(params, 1, pageSize, searchTerm);
@@ -295,7 +276,7 @@ const PromotionReport = () => {
       academicYear: defaultAcademicYearId,
       classId: '',
       sectionId: '',
-      promotionStatus: 'all',
+      promotionStatus: '',
     };
     setFilters(resetFilters);
     setSearchTerm('');
@@ -304,7 +285,7 @@ const PromotionReport = () => {
       academicYearId: defaultAcademicYearId,
       classId: '',
       sectionId: '',
-      promotionStatus: 'all',
+      promotionStatus: '',
     };
     setActiveParams(params);
     fetchReport(params, 1, pageSize, '');
@@ -351,7 +332,7 @@ const PromotionReport = () => {
         ...(activeParams.academicYearId ? { academicYearId: activeParams.academicYearId } : {}),
         ...(activeParams.classId ? { classId: activeParams.classId } : {}),
         ...(activeParams.sectionId ? { sectionId: activeParams.sectionId } : {}),
-        promotionStatus: activeParams.promotionStatus || 'all',
+        ...(activeParams.promotionStatus ? { promotionStatus: activeParams.promotionStatus } : {}),
         ...(resolvedBranchId ? { branch_id: resolvedBranchId } : {}),
         ...(searchTerm && searchTerm.trim() ? { search: searchTerm.trim() } : {}),
         page: 1,
@@ -379,7 +360,6 @@ const PromotionReport = () => {
         'Email',
         'Promotion Status',
         'Promoted To',
-        'Action Date',
       ];
 
       const lines = [headers.map(escapeCsvCell).join(',')];
@@ -413,7 +393,6 @@ const PromotionReport = () => {
             st.email || '',
             isGraduated ? 'Graduated' : 'Promoted',
             transitionText,
-            formatDate(st.promoted_at),
           ]
             .map(escapeCsvCell)
             .join(',')
@@ -470,8 +449,7 @@ const PromotionReport = () => {
 
   const selectedPromotionStatusOption = useMemo(
     () =>
-      PROMOTION_STATUS_OPTIONS.find((o) => o.value === String(filters.promotionStatus)) ||
-      PROMOTION_STATUS_OPTIONS[0],
+      PROMOTION_STATUS_OPTIONS.find((o) => o.value === String(filters.promotionStatus)) || null,
     [filters.promotionStatus]
   );
 
@@ -590,12 +568,12 @@ const PromotionReport = () => {
                     onChange={(opt) =>
                       setFilters((prev) => ({
                         ...prev,
-                        promotionStatus: opt ? opt.value : 'all',
+                        promotionStatus: opt ? opt.value : '',
                       }))
                     }
-                    placeholder="All (Promoted & Graduated)"
+                    placeholder="Select Status"
                     isDisabled={optionsLoading}
-                    isClearable={false}
+                    isClearable
                   />
                 </Form.Group>
               </Col>
@@ -645,60 +623,6 @@ const PromotionReport = () => {
       ) : (
         <Row>
           <Col xs={12}>
-            {/* Summary Card */}
-            {summary && (
-              <Card className="shadow-sm mb-4">
-                <Card.Body>
-                  <dl className="row mb-0 g-2">
-                    <dt className="col-6 col-sm-4 col-md-2 fw-medium text-dark mb-2">
-                      Academic Year
-                    </dt>
-                    <dd className="col-6 col-sm-8 col-md-4 text-dark mb-2">
-                      {summary.academicYear || 'All Academic Years'}
-                    </dd>
-                    <dt className="col-6 col-sm-4 col-md-2 fw-medium text-dark mb-2">
-                      Promotion Status
-                    </dt>
-                    <dd className="col-6 col-sm-8 col-md-4 text-dark mb-2">
-                      {summary.promotionStatus || 'All (Promoted & Graduated)'}
-                    </dd>
-                    <dt className="col-6 col-sm-4 col-md-2 fw-medium text-dark mb-2">Class</dt>
-                    <dd className="col-6 col-sm-8 col-md-4 text-dark mb-2">
-                      {summary.className || 'All Classes'}
-                    </dd>
-                    <dt className="col-6 col-sm-4 col-md-2 fw-medium text-dark mb-2">Section</dt>
-                    <dd className="col-6 col-sm-8 col-md-4 text-dark mb-2">
-                      {summary.sectionName || 'All Sections'}
-                    </dd>
-                    {summary.branchName && (
-                      <>
-                        <dt className="col-6 col-sm-4 col-md-2 fw-medium text-dark mb-2">
-                          Branch
-                        </dt>
-                        <dd className="col-6 col-sm-8 col-md-4 text-dark mb-2">
-                          {summary.branchName}
-                        </dd>
-                      </>
-                    )}
-                    <dt className="col-6 col-sm-4 col-md-2 fw-medium text-dark mb-0">
-                      Total Students
-                    </dt>
-                    <dd className="col-6 col-sm-8 col-md-4 mb-0">
-                      <div className="d-flex align-items-center flex-wrap gap-2">
-                        <span className="fw-bold text-dark">{summary.totalStudents ?? 0}</span>
-                        <Badge bg="primary-subtle" text="primary" className="border border-primary-subtle">
-                          Promoted: {summary.promotedCount ?? 0}
-                        </Badge>
-                        <Badge bg="info-subtle" text="info" className="border border-info-subtle">
-                          Graduated: {summary.graduatedCount ?? 0}
-                        </Badge>
-                      </div>
-                    </dd>
-                  </dl>
-                </Card.Body>
-              </Card>
-            )}
-
             {/* Students Table Card */}
             <Card className="shadow-sm mb-4">
               <Card.Header className="bg-white">
@@ -762,22 +686,19 @@ const PromotionReport = () => {
                         Promotion Status
                       </th>
                       <th style={{ minWidth: '200px' }}>Promoted To / Details</th>
-                      <th className="text-center" style={{ width: '125px' }}>
-                        Action Date
-                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {loading ? (
                       <tr>
-                        <td colSpan={13} className="text-center py-5 text-muted">
+                        <td colSpan={12} className="text-center py-5 text-muted">
                           <Spinner animation="border" size="sm" variant="primary" className="me-2" />
                           Loading promotion report data...
                         </td>
                       </tr>
                     ) : students.length === 0 ? (
                       <tr>
-                        <td colSpan={13} className="text-center py-4">
+                        <td colSpan={12} className="text-center py-4">
                           <NoData
                             title="No Records Found"
                             message="No promoted or graduated student records match the selected filters."
@@ -801,21 +722,13 @@ const PromotionReport = () => {
                             </td>
                             <td className="text-center text-dark">{student.roll_number || '—'}</td>
                             <td>
-                              <div className="d-flex align-items-center gap-2">
-                                <Avatar
-                                  src={student.picture}
-                                  name={student.full_name}
-                                  size={36}
-                                  rounded={true}
-                                />
-                                <div className="fw-semibold">
-                                  <Link
-                                    to={`/admin/students/${encodeParam(student.student_id)}`}
-                                    className="text-dark text-decoration-none"
-                                  >
-                                    {student.full_name}
-                                  </Link>
-                                </div>
+                              <div className="fw-semibold">
+                                <Link
+                                  to={`/admin/students/${encodeParam(student.student_id)}`}
+                                  className="text-dark text-decoration-none"
+                                >
+                                  {student.full_name}
+                                </Link>
                               </div>
                             </td>
                             <td className="text-center text-dark">
@@ -905,9 +818,6 @@ const PromotionReport = () => {
                               ) : (
                                 <span className="text-muted small">Promoted to newer session</span>
                               )}
-                            </td>
-                            <td className="text-center text-dark">
-                              {formatDate(student.promoted_at)}
                             </td>
                           </tr>
                         );
