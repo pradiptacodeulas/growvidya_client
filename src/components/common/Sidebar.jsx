@@ -60,6 +60,7 @@ const CERTIFICATE_MODULES = [
 const REPORT_MODULES = [
   'report/classReport',
   'report/studentReport',
+  'report/promotionReport',
   'report/attendanceReport',
   'report/calendarReport',
 ];
@@ -1759,6 +1760,20 @@ const Sidebar = ({
                                 }
                               >
                                 <span>Student Report</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {hasAny(['report/promotionReport', 'report/studentReport'], 'view') && (
+                            <li>
+                              <NavLink
+                                to="/admin/reports/promotion-report"
+                                className={({ isActive: navActive }) =>
+                                  navActive || location.pathname.startsWith('/admin/reports/promotion')
+                                    ? 'active'
+                                    : ''
+                                }
+                              >
+                                <span>Promotion Report</span>
                               </NavLink>
                             </li>
                           )}

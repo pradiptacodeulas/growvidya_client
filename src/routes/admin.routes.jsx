@@ -155,6 +155,7 @@ const CertificateCreate = lazy(() => import('../pages/admin/certificates/Certifi
 const AddStudentCertificate = lazy(() => import('../pages/admin/certificates/AddStudentCertificate'));
 const ClassReport = lazy(() => import('../pages/admin/reports/ClassReport'));
 const StudentReport = lazy(() => import('../pages/admin/reports/StudentReport'));
+const PromotionReport = lazy(() => import('../pages/admin/reports/PromotionReport'));
 const AttendanceReport = lazy(() => import('../pages/admin/reports/AttendanceReport'));
 const CalendarReport = lazy(() => import('../pages/admin/reports/CalendarReport'));
 const MiscManagement = lazy(() => import('../pages/admin/settings/MiscManagement'));
@@ -1075,6 +1076,12 @@ export const adminRoutes = (
         <Route path="reports/student-report" element={<StudentReport />} />
         <Route path="reports/student" element={<StudentReport />} />
         <Route path="reports/studentreport" element={<StudentReport />} />
+      </Route>
+
+      <Route element={<ProtectedRoute module={['report/promotionReport', 'report/studentReport']} action="view" />}>
+        <Route path="reports/promotion-report" element={<PromotionReport />} />
+        <Route path="reports/promotion" element={<PromotionReport />} />
+        <Route path="reports/promotionreport" element={<PromotionReport />} />
       </Route>
 
       <Route element={<ProtectedRoute module="report/attendanceReport" action="view" />}>

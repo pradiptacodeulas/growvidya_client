@@ -51,6 +51,43 @@ export const getStudentReportApi = async (params = {}) => {
 };
 
 /**
+ * Fetches filter options (academic years, classes, sections, promotion statuses) for Promotion Report
+ */
+export const getPromotionReportOptionsApi = async (params = {}) => {
+  const activeBranchId = typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null;
+  const finalParams = {
+    ...(activeBranchId && activeBranchId !== 'all' ? { branch_id: Number(activeBranchId) } : {}),
+    ...params,
+  };
+  const response = await apiClient.get('/admin/reports/promotion-report/options', { params: finalParams });
+  if (response?.data?.data) {
+    if (Array.isArray(response.data.data.academicYears)) {
+      response.data.data.academicYears = sortAcademicYearsDesc(response.data.data.academicYears);
+    }
+    if (Array.isArray(response.data.data.classes)) {
+      response.data.data.classes = sortClassesDesc(response.data.data.classes);
+    }
+    if (Array.isArray(response.data.data.sections)) {
+      response.data.data.sections = sortSectionsDesc(response.data.data.sections);
+    }
+  }
+  return response.data;
+};
+
+/**
+ * Fetches Promoted & Graduated Students Report records and summary metadata
+ */
+export const getPromotionReportApi = async (params = {}) => {
+  const activeBranchId = typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null;
+  const finalParams = {
+    ...(activeBranchId && activeBranchId !== 'all' ? { branch_id: Number(activeBranchId) } : {}),
+    ...params,
+  };
+  const response = await apiClient.get('/admin/reports/promotion-report', { params: finalParams });
+  return response.data;
+};
+
+/**
  * Fetches Monthly Attendance Report for Students, Teachers, or Staff
  */
 export const getAttendanceReportApi = async (params = {}) => {
