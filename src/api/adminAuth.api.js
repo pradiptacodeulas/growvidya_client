@@ -49,6 +49,23 @@ export const requestAdminProfileOtpApi = async (data = {}) => {
   return response.data;
 };
 
+export const requestAdminEmailChangeOtpApi = async (newEmail) => {
+  const response = await apiClient.post('/admin/auth/profile/email-change/request-otp', {
+    new_email: newEmail,
+    email: newEmail,
+  });
+  return response.data;
+};
+
+export const verifyAdminEmailChangeOtpApi = async (newEmail, otp) => {
+  const response = await apiClient.post('/admin/auth/profile/email-change/verify-otp', {
+    new_email: newEmail,
+    email: newEmail,
+    otp,
+  });
+  return response.data;
+};
+
 export const updateAdminProfileApi = async (data) => {
   const response = await apiClient.put('/admin/auth/profile', data);
   return response.data;

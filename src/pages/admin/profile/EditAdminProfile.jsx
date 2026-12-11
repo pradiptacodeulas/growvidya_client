@@ -21,6 +21,8 @@ import AppSelect from '../../../components/common/AppSelect';
 import {
   getAdminFullProfileApi,
   requestAdminProfileOtpApi,
+  requestAdminEmailChangeOtpApi,
+  verifyAdminEmailChangeOtpApi,
   updateAdminProfileApi,
 } from '../../../api/adminAuth.api';
 import {
@@ -128,13 +130,27 @@ const EditAdminProfile = () => {
     confirm: false,
   });
 
-  // OTP Verification Modal state
+  // OTP Verification Modal state (Password Change)
   const [otpModalOpen, setOtpModalOpen] = useState(false);
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [otpMaskedEmail, setOtpMaskedEmail] = useState('');
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [otpError, setOtpError] = useState('');
   const otpInputRefs = useRef([]);
+
+  // Email Change OTP Verification state
+  const [originalEmail, setOriginalEmail] = useState('');
+  const [verifiedNewEmail, setVerifiedNewEmail] = useState('');
+  const [emailChangeToken, setEmailChangeToken] = useState('');
+  const [emailOtpModalOpen, setEmailOtpModalOpen] = useState(false);
+  const [emailOtpDigits, setEmailOtpDigits] = useState(['', '', '', '', '', '']);
+  const [emailOtpMasked, setEmailOtpMasked] = useState('');
+  const [emailOtpCooldown, setEmailOtpCooldown] = useState(0);
+  const [emailOtpError, setEmailOtpError] = useState('');
+  const [requestingEmailOtp, setRequestingEmailOtp] = useState(false);
+  const [verifyingEmailOtp, setVerifyingEmailOtp] = useState(false);
+  const [pendingSaveAfterEmailVerify, setPendingSaveAfterEmailVerify] = useState(false);
+  const emailOtpInputRefs = useRef([]);
 
   useEffect(() => {
     if (otpCooldown <= 0) return undefined;
@@ -143,6 +159,14 @@ const EditAdminProfile = () => {
     }, 1000);
     return () => clearInterval(timer);
   }, [otpCooldown]);
+
+  useEffect(() => {
+    if (emailOtpCooldown <= 0) return undefined;
+    const timer = setInterval(() => {
+      setEmailOtpCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [emailOtpCooldown]);
 
   useEffect(() => {
     const loadData = async () => {
@@ -253,6 +277,9 @@ const EditAdminProfile = () => {
           school_name: u.school_name || '',
           picture: u.picture || '',
         });
+        setOriginalEmail(String(u.email || '').trim());
+        setVerifiedNewEmail('');
+        setEmailChangeToken('');
 
         if (u.picture) {
           setPicturePreview(resolveImageUrl(u.picture, ''));
@@ -333,6 +360,13 @@ const EditAdminProfile = () => {
   const handlePersonalChange = (e) => {
     const { name, value } = e.target;
     setPersonalInfo((prev) => ({ ...prev, [name]: value }));
+    if (name === 'email') {
+      const cleanVal = String(value || '').trim().toLowerCase();
+      if (verifiedNewEmail && cleanVal !== verifiedNewEmail.toLowerCase()) {
+        setVerifiedNewEmail('');
+        setEmailChangeToken('');
+      }
+    }
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
@@ -617,7 +651,19 @@ const EditAdminProfile = () => {
     };
   };
 
-  const saveProfilePayload = async (otpValue = undefined) => {
+  const trimmedCurrentInputEmail = String(personalInfo.email || '').trim();
+  const isEmailChanged = Boolean(
+    trimmedCurrentInputEmail &&
+      trimmedCurrentInputEmail.toLowerCase() !== String(originalEmail || '').trim().toLowerCase()
+  );
+  const isNewEmailVerified = Boolean(
+    isEmailChanged &&
+      emailChangeToken &&
+      verifiedNewEmail &&
+      verifiedNewEmail.toLowerCase() === trimmedCurrentInputEmail.toLowerCase()
+  );
+
+  const saveProfilePayload = async ({ otpValue = undefined, emailChangeTokenOverride = undefined } = {}) => {
     try {
       setSubmitting(true);
       setOtpError('');
@@ -640,6 +686,8 @@ const EditAdminProfile = () => {
           attachments: d.attachments,
           file_name: d.file_name,
         }));
+
+      const activeEmailToken = emailChangeTokenOverride || emailChangeToken;
 
       const payload = {
         first_name: String(personalInfo.first_name || '').trim(),
@@ -667,6 +715,10 @@ const EditAdminProfile = () => {
         deleted_documents: deletedDocuments,
       };
 
+      if (isEmailChanged && activeEmailToken) {
+        payload.email_change_token = activeEmailToken;
+      }
+
       if (passwordData.new_password) {
         payload.current_password = passwordData.current_password;
         payload.new_password = passwordData.new_password;
@@ -677,8 +729,13 @@ const EditAdminProfile = () => {
       const updatedUser = res?.data?.user || res?.user;
       if (updatedUser) {
         dispatch(updateUserState(updatedUser));
+        if (updatedUser.email) {
+          setOriginalEmail(String(updatedUser.email).trim());
+        }
       }
 
+      setVerifiedNewEmail('');
+      setEmailChangeToken('');
       setOtpModalOpen(false);
       toast.success('Profile updated successfully!');
       navigate('/admin/profile');
@@ -687,9 +744,123 @@ const EditAdminProfile = () => {
       if (otpValue) {
         setOtpError(msg);
       }
+      if (err.response?.data?.errors?.emailVerificationRequired) {
+        setVerifiedNewEmail('');
+        setEmailChangeToken('');
+      }
       toast.error(msg);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const triggerEmailChangeOtpRequest = async (saveAfterVerify = false) => {
+    const newEmail = String(personalInfo.email || '').trim();
+    if (!newEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+      setErrors((prev) => ({ ...prev, email: 'Please enter a valid new email address.' }));
+      setActiveTab('personal');
+      return;
+    }
+    if (newEmail.toLowerCase() === String(originalEmail || '').trim().toLowerCase()) {
+      toast.info('Email address has not changed.');
+      return;
+    }
+
+    try {
+      setRequestingEmailOtp(true);
+      setEmailOtpError('');
+      setPendingSaveAfterEmailVerify(Boolean(saveAfterVerify));
+
+      const res = await requestAdminEmailChangeOtpApi(newEmail);
+      const masked = res?.data?.maskedEmail || res?.maskedEmail || newEmail;
+      setEmailOtpMasked(masked);
+      setEmailOtpDigits(['', '', '', '', '', '']);
+      setEmailOtpCooldown(30);
+      setEmailOtpModalOpen(true);
+      toast.info(res?.message || `Verification OTP sent to ${masked}`);
+      setTimeout(() => emailOtpInputRefs.current[0]?.focus(), 100);
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Failed to send verification OTP to the new email address.';
+      if (err.response?.status === 409) {
+        setErrors((prev) => ({ ...prev, email: msg }));
+        setActiveTab('personal');
+      }
+      toast.error(msg);
+    } finally {
+      setRequestingEmailOtp(false);
+    }
+  };
+
+  const handleEmailOtpDigitChange = (index, value) => {
+    const digit = value.replace(/\D/g, '').slice(-1);
+    const updated = [...emailOtpDigits];
+    updated[index] = digit;
+    setEmailOtpDigits(updated);
+    if (emailOtpError) setEmailOtpError('');
+    if (digit && index < 5) {
+      emailOtpInputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleEmailOtpKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !emailOtpDigits[index] && index > 0) {
+      emailOtpInputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleEmailOtpPaste = (e) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+    const updated = ['', '', '', '', '', ''];
+    for (let i = 0; i < pasted.length; i += 1) {
+      updated[i] = pasted[i];
+    }
+    setEmailOtpDigits(updated);
+    if (emailOtpError) setEmailOtpError('');
+    const nextIdx = Math.min(pasted.length, 5);
+    emailOtpInputRefs.current[nextIdx]?.focus();
+  };
+
+  const handleVerifyEmailChangeOtp = async (e) => {
+    if (e) e.preventDefault();
+    const otpValue = emailOtpDigits.join('');
+    if (otpValue.length !== 6) {
+      setEmailOtpError('Please enter the complete 6-digit verification code.');
+      return;
+    }
+
+    const newEmail = String(personalInfo.email || '').trim();
+    try {
+      setVerifyingEmailOtp(true);
+      setEmailOtpError('');
+
+      const res = await verifyAdminEmailChangeOtpApi(newEmail, otpValue);
+      const token = res?.data?.emailChangeToken || res?.emailChangeToken;
+      if (!token) {
+        throw new Error('Verification token missing from server response.');
+      }
+
+      setVerifiedNewEmail(newEmail);
+      setEmailChangeToken(token);
+      setEmailOtpModalOpen(false);
+      toast.success('New email address verified successfully!');
+
+      if (pendingSaveAfterEmailVerify) {
+        setPendingSaveAfterEmailVerify(false);
+        const isPasswordChange = Boolean(passwordData.new_password && passwordData.new_password.trim());
+        if (isPasswordChange) {
+          await triggerOtpRequest();
+        } else {
+          await saveProfilePayload({ emailChangeTokenOverride: token });
+        }
+      }
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message || 'Invalid or expired verification code.';
+      setEmailOtpError(msg);
+      toast.error(msg);
+    } finally {
+      setVerifyingEmailOtp(false);
     }
   };
 
@@ -703,7 +874,7 @@ const EditAdminProfile = () => {
         new_password: passwordData.new_password,
       });
 
-      const masked = res?.data?.maskedEmail || res?.maskedEmail || personalInfo.email;
+      const masked = res?.data?.maskedEmail || res?.maskedEmail || originalEmail || personalInfo.email;
       setOtpMaskedEmail(masked);
       setOtpDigits(['', '', '', '', '', '']);
       setOtpCooldown(30);
@@ -727,6 +898,12 @@ const EditAdminProfile = () => {
       } else {
         setActiveTab('personal');
       }
+      return;
+    }
+
+    // Require OTP verification on the new email address before saving email changes
+    if (isEmailChanged && !isNewEmailVerified) {
+      await triggerEmailChangeOtpRequest(true);
       return;
     }
 
@@ -776,7 +953,7 @@ const EditAdminProfile = () => {
       setOtpError('Please enter the complete 6-digit verification code.');
       return;
     }
-    await saveProfilePayload(otpValue);
+    await saveProfilePayload({ otpValue });
   };
 
   const genderOptions = useMemo(
@@ -1040,21 +1217,59 @@ const EditAdminProfile = () => {
 
                       <Col md={6}>
                         <Form.Group controlId="editProfileEmail">
-                          <Form.Label className="fw-medium">
-                            Email Address <span className="text-danger">*</span>
-                          </Form.Label>
-                          <Form.Control
-                            type="email"
-                            name="email"
-                            value={personalInfo.email}
-                            onChange={handlePersonalChange}
-                            onBlur={handleEmailBlur}
-                            isInvalid={Boolean(errors.email)}
-                            placeholder="Enter email address"
-                          />
-                          <Form.Control.Feedback type="invalid">
-                            {errors.email}
-                          </Form.Control.Feedback>
+                          <div className="d-flex align-items-center justify-content-between mb-1">
+                            <Form.Label className="fw-medium mb-0">
+                              Email Address <span className="text-danger">*</span>
+                            </Form.Label>
+                            {isNewEmailVerified && (
+                              <Badge bg="success-subtle" text="success" className="border border-success-subtle">
+                                <i className="ti ti-circle-check me-1"></i>
+                                Verified
+                              </Badge>
+                            )}
+                            {isEmailChanged && !isNewEmailVerified && (
+                              <Badge bg="warning-subtle" text="warning" className="border border-warning-subtle">
+                                <i className="ti ti-shield-lock me-1"></i>
+                                OTP Required
+                              </Badge>
+                            )}
+                          </div>
+                          <InputGroup hasValidation>
+                            <Form.Control
+                              type="email"
+                              name="email"
+                              value={personalInfo.email}
+                              onChange={handlePersonalChange}
+                              onBlur={handleEmailBlur}
+                              isInvalid={Boolean(errors.email)}
+                              placeholder="Enter email address"
+                            />
+                            {isEmailChanged && !isNewEmailVerified && (
+                              <Button
+                                type="button"
+                                variant="outline-primary"
+                                disabled={requestingEmailOtp || submitting || Boolean(errors.email)}
+                                onClick={() => triggerEmailChangeOtpRequest(false)}
+                              >
+                                {requestingEmailOtp ? (
+                                  <>
+                                    <Spinner animation="border" size="sm" className="me-1" />
+                                    Sending...
+                                  </>
+                                ) : (
+                                  'Verify Email'
+                                )}
+                              </Button>
+                            )}
+                            <Form.Control.Feedback type="invalid">
+                              {errors.email}
+                            </Form.Control.Feedback>
+                          </InputGroup>
+                          {isEmailChanged && !isNewEmailVerified && !errors.email && (
+                            <Form.Text className="text-muted">
+                              A 6-digit OTP will be sent to this new email address to verify before saving.
+                            </Form.Text>
+                          )}
                         </Form.Group>
                       </Col>
 
@@ -1691,15 +1906,15 @@ const EditAdminProfile = () => {
               <Button
                 type="submit"
                 variant="primary"
-                disabled={requestingOtp || submitting}
+                disabled={requestingOtp || requestingEmailOtp || verifyingEmailOtp || submitting}
                 className="d-flex align-items-center"
               >
-                {requestingOtp ? (
+                {requestingOtp || requestingEmailOtp ? (
                   <>
                     <Spinner animation="border" size="sm" className="me-2" />
                     Sending OTP...
                   </>
-                ) : submitting && !otpModalOpen ? (
+                ) : submitting && !otpModalOpen && !emailOtpModalOpen ? (
                   <>
                     <Spinner animation="border" size="sm" className="me-2" />
                     Saving Changes...
@@ -1715,6 +1930,107 @@ const EditAdminProfile = () => {
           </Col>
         </Row>
       </Form>
+
+      {/* 6-Digit Email Change OTP Verification Modal */}
+      <Modal
+        show={emailOtpModalOpen}
+        onHide={() => {
+          if (!verifyingEmailOtp && !submitting) {
+            setEmailOtpModalOpen(false);
+            setPendingSaveAfterEmailVerify(false);
+          }
+        }}
+        centered
+      >
+        <Modal.Header closeButton={!verifyingEmailOtp && !submitting} className="border-bottom py-3">
+          <Modal.Title as="h5" className="fw-bold d-flex align-items-center">
+            <i className="ti ti-mail-check text-primary fs-5 me-2"></i>
+            Verify New Email Address
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleVerifyEmailChangeOtp}>
+          <Modal.Body className="p-4">
+            <p className="text-muted small mb-3">
+              Enter the 6-digit verification code sent to your new email address{' '}
+              <strong className="text-dark">{emailOtpMasked}</strong>. Your email will not be updated
+              until verification succeeds.
+            </p>
+
+            {emailOtpError && (
+              <Alert variant="danger" className="py-2 px-3 small mb-3">
+                <i className="ti ti-alert-circle me-1"></i>
+                {emailOtpError}
+              </Alert>
+            )}
+
+            <div
+              className="d-flex justify-content-between gap-2 mb-3"
+              onPaste={handleEmailOtpPaste}
+            >
+              {emailOtpDigits.map((digit, idx) => (
+                <Form.Control
+                  key={idx}
+                  ref={(el) => {
+                    emailOtpInputRefs.current[idx] = el;
+                  }}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={digit}
+                  onChange={(e) => handleEmailOtpDigitChange(idx, e.target.value)}
+                  onKeyDown={(e) => handleEmailOtpKeyDown(idx, e)}
+                  className="text-center fw-bold fs-5"
+                  style={{ height: '48px' }}
+                  disabled={verifyingEmailOtp || submitting}
+                />
+              ))}
+            </div>
+
+            <div className="d-flex align-items-center justify-content-between small">
+              <span className="text-muted">Didn&apos;t receive the code?</span>
+              <Button
+                type="button"
+                variant="link"
+                className="p-0 text-primary fw-semibold text-decoration-none"
+                disabled={emailOtpCooldown > 0 || requestingEmailOtp || verifyingEmailOtp || submitting}
+                onClick={() => triggerEmailChangeOtpRequest(pendingSaveAfterEmailVerify)}
+              >
+                {emailOtpCooldown > 0 ? `Resend in ${emailOtpCooldown}s` : 'Resend OTP'}
+              </Button>
+            </div>
+          </Modal.Body>
+          <Modal.Footer className="border-top py-3 px-4">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              disabled={verifyingEmailOtp || submitting}
+              onClick={() => {
+                setEmailOtpModalOpen(false);
+                setPendingSaveAfterEmailVerify(false);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              className="d-flex align-items-center"
+              disabled={verifyingEmailOtp || submitting || emailOtpDigits.join('').length !== 6}
+            >
+              {verifyingEmailOtp || submitting ? (
+                <>
+                  <Spinner animation="border" size="sm" className="me-2" />
+                  {pendingSaveAfterEmailVerify ? 'Verifying & Saving...' : 'Verifying...'}
+                </>
+              ) : pendingSaveAfterEmailVerify ? (
+                'Verify & Save'
+              ) : (
+                'Verify OTP'
+              )}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
 
       {/* 6-Digit Email OTP Confirmation Modal (for Password Change) */}
       <Modal
