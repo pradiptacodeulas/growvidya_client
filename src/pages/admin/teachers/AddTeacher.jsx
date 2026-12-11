@@ -2698,11 +2698,6 @@ const AddTeacher = () => {
                         <div className="d-flex align-items-center justify-content-between mb-1">
                           <Form.Label className="fw-semibold mb-0">
                             Subjects
-                            {selectedSubjectOptions.length > 0 && (
-                              <span className="badge bg-primary-subtle text-primary ms-2 fw-medium">
-                                {selectedSubjectOptions.length} selected
-                              </span>
-                            )}
                           </Form.Label>
                           {row.class_id && subjectOptions.length > 0 && !row.loadingSubjects && (
                             <div className="d-flex align-items-center gap-2">
