@@ -38,6 +38,12 @@ const BULK_PAYMENT_STATUS_OPTIONS = [
   { value: 2, label: 'Pending' },
 ];
 
+const SALARY_PAYMENT_STEPS = [
+  { key: 'select', title: 'Select & Calculate' },
+  { key: 'review', title: 'Review & Confirm' },
+  { key: 'result', title: 'Payment Status' },
+];
+
 const SalaryManagement = () => {
   const authUser = useSelector((state) => state.auth?.user);
   const teacherUser = useSelector((state) => state.teacherAuth?.teacher || state.teacherAuth?.user);
@@ -538,6 +544,27 @@ const SalaryManagement = () => {
     };
   }, [salaries]);
 
+  const handleStepNavigate = (targetKey) => {
+    if (processingBulk || targetKey === bulkStep) return;
+    if (targetKey === 'select') {
+      if (bulkStep === 'result') {
+        setSelectedCandidateKeys([]);
+        setBulkResult(null);
+      }
+      setBulkStep('select');
+      return;
+    }
+    if (targetKey === 'review' && bulkStep === 'select') {
+      handleProceedToReview();
+      return;
+    }
+    if (targetKey === 'result' && bulkResult) {
+      setBulkStep('result');
+    }
+  };
+
+  const activeStepIndex = SALARY_PAYMENT_STEPS.findIndex((s) => s.key === bulkStep);
+
   return (
     <div className="content">
       {/* Page Header */}
@@ -689,43 +716,146 @@ const SalaryManagement = () => {
       )}
 
       {/* ===================================================================== */}
-      {/* BULK SALARY PAYMENT WORKSPACE (Admin Only - Always Visible)           */}
+      {/* SALARY PAYMENT STEPPER NAVIGATION (Top-level, outside main form card) */}
       {/* ===================================================================== */}
       {!isTeacher && (
-        <Card border="primary" className="mb-4 shadow-sm">
-          <Card.Header className="bg-primary-subtle d-flex align-items-center flex-wrap gap-2 py-3">
-            <div className="d-flex align-items-center gap-2 flex-wrap">
-              <Badge
-                bg={bulkStep === 'select' ? 'primary' : 'light'}
-                text={bulkStep === 'select' ? undefined : 'dark'}
-                className={bulkStep === 'select' ? 'px-2 py-1' : 'border px-2 py-1'}
-              >
-                1. Select &amp; Calculate
-              </Badge>
-              <i className="ti ti-chevron-right text-muted"></i>
-              <Badge
-                bg={bulkStep === 'review' ? 'primary' : 'light'}
-                text={bulkStep === 'review' ? undefined : 'dark'}
-                className={bulkStep === 'review' ? 'px-2 py-1' : 'border px-2 py-1'}
-              >
-                2. Review &amp; Confirm
-              </Badge>
-              <i className="ti ti-chevron-right text-muted"></i>
-              <Badge
-                bg={bulkStep === 'result' ? 'success' : 'light'}
-                text={bulkStep === 'result' ? undefined : 'dark'}
-                className={bulkStep === 'result' ? 'px-2 py-1' : 'border px-2 py-1'}
-              >
-                3. Payment Status
-              </Badge>
-            </div>
-          </Card.Header>
+        <nav aria-label="Salary payment steps" className="mb-3 py-2 overflow-x-auto">
+          <div
+            className="d-flex align-items-start mx-auto"
+            style={{ maxWidth: '720px', minWidth: '460px' }}
+          >
+            {SALARY_PAYMENT_STEPS.map((step, index) => {
+              const isLast = index === SALARY_PAYMENT_STEPS.length - 1;
+              const isCompleted =
+                index < activeStepIndex || (bulkStep === 'result' && index === activeStepIndex);
+              const isInProgress = !isCompleted && index === activeStepIndex;
 
+              const canNavigate =
+                !processingBulk &&
+                step.key !== bulkStep &&
+                (step.key === 'select' ||
+                  (step.key === 'review' && bulkStep === 'select') ||
+                  (step.key === 'result' && Boolean(bulkResult)));
+
+              return (
+                <div
+                  key={step.key}
+                  className="position-relative d-flex flex-column align-items-center text-center"
+                  style={{ flex: '1 1 0' }}
+                >
+                  {/* Connecting line to next step circle */}
+                  {!isLast && (
+                    <div
+                      className="position-absolute rounded-pill overflow-hidden d-flex"
+                      style={{
+                        top: '14px',
+                        left: 'calc(50% + 22px)',
+                        right: 'calc(-50% + 22px)',
+                        height: '2px',
+                        backgroundColor: '#9ec5fe',
+                        zIndex: 0,
+                      }}
+                      aria-hidden="true"
+                    >
+                      {isCompleted ? (
+                        <div className="w-100 h-100" style={{ backgroundColor: '#0f8b6d' }} />
+                      ) : isInProgress ? (
+                        <div
+                          className="h-100"
+                          style={{ width: '50%', backgroundColor: '#0d5bd9' }}
+                        />
+                      ) : null}
+                    </div>
+                  )}
+
+                  {/* Circle indicator */}
+                  <button
+                    type="button"
+                    onClick={() => canNavigate && handleStepNavigate(step.key)}
+                    disabled={!canNavigate}
+                    aria-current={isInProgress ? 'step' : undefined}
+                    aria-label={step.title}
+                    className="position-relative p-0 border-0 bg-transparent d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                    style={{
+                      width: '30px',
+                      height: '30px',
+                      zIndex: 1,
+                      cursor: canNavigate ? 'pointer' : 'default',
+                    }}
+                  >
+                    {isCompleted ? (
+                      <span
+                        className="rounded-circle d-inline-flex align-items-center justify-content-center text-white"
+                        style={{
+                          width: '28px',
+                          height: '28px',
+                          backgroundColor: '#0f8b6d',
+                          fontSize: '0.875rem',
+                        }}
+                      >
+                        <i className="ti ti-check fw-bold"></i>
+                      </span>
+                    ) : isInProgress ? (
+                      <span
+                        className="rounded-circle d-inline-flex align-items-center justify-content-center bg-white"
+                        style={{
+                          width: '28px',
+                          height: '28px',
+                          border: '2px solid #0d5bd9',
+                        }}
+                      >
+                        <span
+                          className="rounded-circle d-inline-block"
+                          style={{
+                            width: '16px',
+                            height: '16px',
+                            backgroundColor: '#0d5bd9',
+                          }}
+                        />
+                      </span>
+                    ) : (
+                      <span
+                        className="rounded-circle d-inline-block"
+                        style={{
+                          width: '28px',
+                          height: '28px',
+                          backgroundColor: '#9ec5fe',
+                        }}
+                      />
+                    )}
+                  </button>
+
+                  {/* Centered step title */}
+                  <div
+                    className="mt-2 fw-semibold text-center px-2"
+                    onClick={() => canNavigate && handleStepNavigate(step.key)}
+                    style={{
+                      fontSize: '0.875rem',
+                      lineHeight: 1.3,
+                      color: isCompleted || isInProgress ? '#0f172a' : '#64748b',
+                      cursor: canNavigate ? 'pointer' : 'default',
+                    }}
+                  >
+                    {step.title}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
+      {/* ===================================================================== */}
+      {/* SALARY PAYMENT WORKSPACE (Admin Only - Always Visible)                */}
+      {/* ===================================================================== */}
+      {!isTeacher && (
+        <Card className="mb-0 shadow-sm">
           <Card.Body>
             {/* STEP 1: SELECT EMPLOYEES & CALCULATE LEAVE DEDUCTIONS */}
             {bulkStep === 'select' && (
               <>
-                <Row className="g-3 mb-3 align-items-end bg-light p-3 rounded-2 border mx-0">
+                <div className="bg-light p-3 rounded-2 border mb-3">
+                  <Row className="g-3 align-items-end">
                   <Col md={2}>
                     <Form.Label className="fw-semibold small mb-1">Salary Month</Form.Label>
                     <Form.Control
@@ -838,6 +968,7 @@ const SalaryManagement = () => {
                     />
                   </Col>
                 </Row>
+                </div>
 
                 {/* Quick Selection Toolbar */}
                 <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
