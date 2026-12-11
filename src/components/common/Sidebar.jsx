@@ -973,13 +973,29 @@ const Sidebar = ({
                           <li>
                             <NavLink
                               to="/admin/payroll/salary"
+                              end
                               className={({ isActive: navActive }) =>
-                                navActive || location.pathname.startsWith('/admin/payroll/salar')
+                                navActive ||
+                                location.pathname === '/admin/payroll/salary' ||
+                                location.pathname === '/admin/payroll/salaries'
                                   ? 'active'
                                   : ''
                               }
                             >
-                              <span>Salary</span>
+                              <span>Bulk Salary Payment</span>
+                            </NavLink>
+                          </li>
+                          <li>
+                            <NavLink
+                              to="/admin/payroll/salary-history"
+                              className={({ isActive: navActive }) =>
+                                navActive ||
+                                location.pathname.startsWith('/admin/payroll/salary-history')
+                                  ? 'active'
+                                  : ''
+                              }
+                            >
+                              <span>Salary Payment History</span>
                             </NavLink>
                           </li>
                         </ul>

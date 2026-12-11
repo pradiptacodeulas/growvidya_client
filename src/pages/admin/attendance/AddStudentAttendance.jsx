@@ -669,7 +669,10 @@ const AddStudentAttendance = () => {
                 </Table>
 
                 {/* Infinite scroll sentinel & status */}
-                <div ref={sentinelRef} className="text-center py-2 text-muted small">
+                <div
+                  ref={sentinelRef}
+                  className={loadingMore || hasMore ? 'text-center py-2 text-muted small' : ''}
+                >
                   {loadingMore ? (
                     <span className="d-inline-flex align-items-center gap-2">
                       <Spinner animation="border" size="sm" variant="primary" />
@@ -677,12 +680,7 @@ const AddStudentAttendance = () => {
                     </span>
                   ) : hasMore ? (
                     <span>Scroll down to load more students...</span>
-                  ) : (
-                    <span>
-                      All {totalRecords || students.length}{' '}
-                      {(totalRecords || students.length) === 1 ? 'student' : 'students'} loaded
-                    </span>
-                  )}
+                  ) : null}
                 </div>
               </div>
             </Card.Body>

@@ -31,7 +31,7 @@ const ExamResultsList = lazy(() => import('../pages/admin/examinations/ExamResul
 const AddExamResult = lazy(() => import('../pages/admin/examinations/AddExamResult'));
 const GenerateMarksheet = lazy(() => import('../pages/admin/examinations/GenerateMarksheet'));
 const TeacherProfile = lazy(() => import('../pages/teacher/TeacherProfile'));
-const SalaryManagement = lazy(() => import('../pages/admin/payroll/SalaryManagement'));
+const SalaryPaymentHistory = lazy(() => import('../pages/admin/payroll/SalaryPaymentHistory'));
 const TeacherMyLeaves = lazy(() => import('../pages/teacher/leaves/TeacherMyLeaves'));
 const TeacherLeaveDetails = lazy(() => import('../pages/teacher/leaves/TeacherLeaveDetails'));
 const ApplyLeave = lazy(() => import('../pages/admin/leaves/ApplyLeave'));
@@ -103,7 +103,7 @@ export const teacherRoutes = (
       <Route path="profile" element={<TeacherProfile />} />
       <Route path="edit-profile" element={<TeacherProfile />} />
       <Route path="profile-settings" element={<TeacherProfile />} />
-      <Route path="payroll/salary" element={<SalaryManagement />} />
+      <Route path="payroll/salary" element={<SalaryPaymentHistory />} />
       <Route path="leaves" element={<Navigate to="/teacher/leaves/my-leaves" replace />} />
       <Route path="leaves/my-leaves" element={<TeacherMyLeaves />} />
       <Route path="leaves/my-leaves/:id" element={<TeacherLeaveDetails />} />

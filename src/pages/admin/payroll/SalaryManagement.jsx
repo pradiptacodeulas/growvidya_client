@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { confirmAction } from '../../../utils/confirmModal';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -11,32 +11,20 @@ import {
   Card,
   Col,
   Form,
-  InputGroup,
   Row,
   Spinner,
   Table,
 } from 'react-bootstrap';
-import { openSalarySlipPdfInTab } from '../../../pdf/libraryAndPayrollPdf';
 import {
   fetchSalariesApi,
-  updateSalaryStatusApi,
   fetchBulkSalaryCandidatesApi,
   processBulkSalaryApi,
   retryFailedSalariesApi,
 } from '../../../api/adminPayroll.api';
-import {
-  getSalaryDatesApi,
-  createSalaryDateApi,
-  updateSalaryDateApi,
-} from '../../../api/adminMiscSetting.api';
 import { fetchTeacherSalariesApi } from '../../../api/teacherPayroll.api';
-import { numberToWords } from '../../../utils/numberToWords';
-import { resolveImageUrl } from '../../../utils/url.util';
 import { encodeParam } from '../../../utils/idHelper';
 import AppSelect from '../../../components/common/AppSelect';
 import TableActionMenu from '../../../components/common/TableActionMenu';
-import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
-import NoData from '../../../components/common/NoData';
 
 const BULK_USER_TYPE_OPTIONS = [
   { value: '', label: 'All Registered Types' },
@@ -50,20 +38,6 @@ const BULK_PAYMENT_STATUS_OPTIONS = [
   { value: 2, label: 'Pending' },
 ];
 
-const HISTORY_ROLE_FILTER_OPTIONS = [
-  { value: '', label: 'All Roles' },
-  { value: '2', label: 'Teacher' },
-  { value: '1', label: 'Staff' },
-  { value: '3', label: 'Driver' },
-];
-
-const HISTORY_STATUS_FILTER_OPTIONS = [
-  { value: '', label: 'All Status' },
-  { value: '1', label: 'Paid (Successful)' },
-  { value: '2', label: 'Pending' },
-  { value: '3', label: 'Failed' },
-];
-
 const SalaryManagement = () => {
   const authUser = useSelector((state) => state.auth?.user);
   const teacherUser = useSelector((state) => state.teacherAuth?.teacher || state.teacherAuth?.user);
@@ -73,25 +47,13 @@ const SalaryManagement = () => {
   const basePath = isTeacher ? '/teacher' : '/admin';
   const currentUser = isTeacher ? teacherUser : authUser;
 
-  // Salary History state
+  // Salary KPI & retry state
   const [salaries, setSalaries] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [tableSearch, setTableSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [typeFilter, setTypeFilter] = useState('');
-  const [pageSize, setPageSize] = useState(10);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [downloadingId, setDownloadingId] = useState(null);
-
-  // Selection state in Salary Payment History Table
-  const [selectedHistoryIds, setSelectedHistoryIds] = useState([]);
   const [retrying, setRetrying] = useState(false);
 
   // Admin-configured salary payment date state (from settings_salary_date table)
   const [salaryDateSetting, setSalaryDateSetting] = useState(null);
-  const [showSalaryDateModal, setShowSalaryDateModal] = useState(false);
-  const [salaryDateForm, setSalaryDateForm] = useState({ salary_date: '', status: 1 });
-  const [savingSalaryDate, setSavingSalaryDate] = useState(false);
 
   // Bulk Salary Payment Workspace state (Bulk-only mode: always active for Admin)
   const [bulkStep, setBulkStep] = useState('select'); // 'select' | 'review' | 'result'
@@ -229,89 +191,6 @@ const SalaryManagement = () => {
     }
   }, [bulkMonth, bulkUserType, isTeacher, loadBulkCandidates]);
 
-  const handleOpenSalaryDateModal = async () => {
-    try {
-      const res = await getSalaryDatesApi({ limit: 5, salary_month: bulkMonth }).catch(() => null);
-      const active = res?.data?.activeSalaryDate || salaryDateSetting;
-      if (active) {
-        setSalaryDateSetting(active);
-        setSalaryDateForm({
-          salary_date: active.configured_salary_date || active.salary_date || bulkPaymentDate,
-          status: Number(active.status) === 2 ? 2 : 1,
-        });
-      } else {
-        setSalaryDateForm({
-          salary_date: bulkPaymentDate || new Date().toISOString().split('T')[0],
-          status: 1,
-        });
-      }
-    } catch {
-      setSalaryDateForm({
-        salary_date: salaryDateSetting?.configured_salary_date || bulkPaymentDate || new Date().toISOString().split('T')[0],
-        status: 1,
-      });
-    }
-    setShowSalaryDateModal(true);
-  };
-
-  const handleSaveSalaryDateSetting = async (e) => {
-    e.preventDefault();
-    if (!salaryDateForm.salary_date) {
-      toast.warning('Please select a salary payment date.');
-      return;
-    }
-    try {
-      setSavingSalaryDate(true);
-      let res;
-      if (salaryDateSetting?.id) {
-        res = await updateSalaryDateApi(salaryDateSetting.id, {
-          salary_date: salaryDateForm.salary_date,
-          status: Number(salaryDateForm.status) || 1,
-        });
-      } else {
-        res = await createSalaryDateApi({
-          salary_date: salaryDateForm.salary_date,
-          status: Number(salaryDateForm.status) || 1,
-        });
-      }
-      const updatedActive = res?.data?.activeSalaryDate || null;
-      const newDate = res?.data?.configured_salary_date || salaryDateForm.salary_date;
-      if (updatedActive) {
-        setSalaryDateSetting(updatedActive);
-      }
-      setBulkPaymentDate(newDate);
-      if (newDate && newDate.slice(0, 7) !== bulkMonth) {
-        setBulkMonth(newDate.slice(0, 7));
-      }
-      setShowSalaryDateModal(false);
-      toast.success('Salary payment date configured in settings_salary_date.');
-      window.dispatchEvent(new Event('salary_date_updated'));
-      await loadBulkCandidates(newDate ? newDate.slice(0, 7) : bulkMonth, bulkUserType);
-    } catch (err) {
-      console.error('Error saving salary date setting:', err);
-      toast.error(err?.response?.data?.message || 'Failed to save salary date configuration.');
-    } finally {
-      setSavingSalaryDate(false);
-    }
-  };
-
-  const handleStatusChange = async (id, newStatus) => {
-    if (isTeacher) return;
-    const statusLabel = Number(newStatus) === 1 ? 'Paid' : Number(newStatus) === 2 ? 'Failed' : 'Pending';
-    if (!(await confirmAction({ title: 'Update Salary Payment Status', message: `Are you sure you want to mark this salary payment as ${statusLabel}?`, confirmText: 'Yes, Update', variant: 'primary' }))) return;
-    try {
-      await updateSalaryStatusApi(id, newStatus);
-      toast.success('Payment status updated successfully.');
-      setSalaries((prev) =>
-        prev.map((s) => (s.id === id ? { ...s, payment_status: Number(newStatus) } : s))
-      );
-      loadBulkCandidates();
-    } catch (err) {
-      console.error('Error updating status:', err);
-      toast.error('Failed to update status.');
-    }
-  };
-
   // Retry failed or pending salary payments without re-paying already paid employees
   const handleRetrySalaries = async (idsToRetry) => {
     if (isTeacher) return;
@@ -343,7 +222,6 @@ const SalaryManagement = () => {
         toast.warning(firstFail?.message || res?.message || 'Retry could not complete.');
       }
 
-      setSelectedHistoryIds([]);
       await loadData();
       await loadBulkCandidates();
     } catch (err) {
@@ -560,81 +438,55 @@ const SalaryManagement = () => {
     }
   };
 
-  const formatMonthYear = (dateStr) => {
-    if (!dateStr) return '';
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleString('en-US', { month: 'long', year: 'numeric' });
-    } catch {
-      return dateStr;
-    }
-  };
-
-  const getStatusLabel = (statusVal) => {
-    const s = Number(statusVal);
-    if (s === 1) return 'Paid';
-    if (s === 3) return 'Failed';
-    return 'Pending';
-  };
-
-  // Generate and open Salary Slip PDF directly in a new browser tab via @react-pdf/renderer
-  const handleDirectDownloadPDF = async (salary) => {
-    try {
-      setDownloadingId(salary.id);
-      await openSalarySlipPdfInTab(salary, {
-        schoolName:
-          currentUser?.schoolName ||
-          currentUser?.school_name ||
-          authUser?.schoolName ||
-          authUser?.school_name ||
-          '',
-        branchName: salary.campus_name || '',
-      });
-    } catch (err) {
-      console.error('Error opening salary slip PDF:', err);
-      toast.error('Failed to generate salary slip PDF.');
-    } finally {
-      setDownloadingId(null);
-    }
-  };
-
   const handleExportExcel = () => {
-    if (!filteredData.length) {
+    if (!filteredCandidates.length) {
       toast.info('No data to export.');
       return;
     }
     const headers = [
       'Sl No.',
-      'School ID',
-      'Branch ID',
-      'Branch Name',
+      'Employee Code',
       'Name',
       'Type',
+      'Branch Name',
       'Bank Name',
       'Account No',
-      'Amount',
+      'Base Salary',
+      'Unpaid Leave Days',
+      'Leave Deduction',
+      'Additional Deductions',
       'Total Deductions',
-      'Net Salary',
-      'Payment Date',
-      'Transaction',
-      'Status',
+      'Final Payable',
+      'Month Status',
     ];
-    const rows = filteredData.map((s, idx) => [
-      idx + 1,
-      s.school_id ?? (currentUser?.schoolId || currentUser?.school_id || ''),
-      s.branch_id ?? (currentUser?.branchId || currentUser?.branch_id || ''),
-      `"${(s.campus_name || '').replace(/"/g, '""')}"`,
-      `"${(s.employee_name || '').replace(/"/g, '""')}"`,
-      s.type_name || (Number(s.user_type) === 2 ? 'Teacher' : Number(s.user_type) === 3 ? 'Driver' : 'Staff'),
-      `"${(s.bank_name || '').replace(/"/g, '""')}"`,
-      `"${(s.account_no || '').replace(/"/g, '""')}"`,
-      Number(s.basic_salary || 0).toFixed(2),
-      Number(s.total_deductions || 0).toFixed(2),
-      Number(s.net_salary || 0).toFixed(2),
-      s.payment_date || '',
-      `"${(s.transaction_id || '').replace(/"/g, '""')}"`,
-      getStatusLabel(s.payment_status),
-    ]);
+    const rows = filteredCandidates.map((c, idx) => {
+      const nums = computeCandidateNumbers(c);
+      const monthStatus = c.is_already_paid
+        ? 'Paid'
+        : c.existing_payment_status === 3
+        ? 'Failed'
+        : c.existing_payment_status === 2
+        ? 'Pending'
+        : c.is_beneficiary_verified
+        ? 'Ready'
+        : 'Missing Bank';
+      return [
+        idx + 1,
+        `"${String(c.employee_code || c.id || '').replace(/"/g, '""')}"`,
+        `"${(c.name || '').replace(/"/g, '""')}"`,
+        c.type_name || '',
+        `"${(c.campus_name || '').replace(/"/g, '""')}"`,
+        `"${(c.bank_name || '').replace(/"/g, '""')}"`,
+        `"${(c.account_no || '').replace(/"/g, '""')}"`,
+        nums.baseSalary.toFixed(2),
+        Number(c.unpaid_leave_days || 0),
+        nums.leaveDeduction.toFixed(2),
+        nums.additionalDeduction.toFixed(2),
+        nums.totalDeductions.toFixed(2),
+        nums.finalPayable.toFixed(2),
+        monthStatus,
+      ];
+    });
 
     const csvContent =
       'data:text/csv;charset=utf-8,' +
@@ -642,7 +494,7 @@ const SalaryManagement = () => {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Salary_List_${Date.now()}.csv`);
+    link.setAttribute('download', `Bulk_Salary_${bulkMonth || new Date().toISOString().slice(0, 7)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -685,77 +537,6 @@ const SalaryManagement = () => {
       failedIds,
     };
   }, [salaries]);
-
-  const filteredData = useMemo(() => {
-    return salaries.filter((s) => {
-      if (!isEmployeeActive(s)) {
-        return false;
-      }
-      if (statusFilter && String(s.payment_status || 1) !== String(statusFilter)) {
-        return false;
-      }
-      if (typeFilter && String(s.user_type) !== String(typeFilter)) {
-        return false;
-      }
-      if (tableSearch.trim()) {
-        const q = tableSearch.toLowerCase();
-        const name = (s.employee_name || '').toLowerCase();
-        const tx = (s.transaction_id || '').toLowerCase();
-        const date = (s.payment_date || '').toLowerCase();
-        const bank = (s.bank_name || '').toLowerCase();
-        const campus = (s.campus_name || '').toLowerCase();
-        const bId = String(s.branch_id || '').toLowerCase();
-        const sId = String(s.school_id || '').toLowerCase();
-        return (
-          name.includes(q) ||
-          tx.includes(q) ||
-          date.includes(q) ||
-          bank.includes(q) ||
-          campus.includes(q) ||
-          bId.includes(q) ||
-          sId.includes(q)
-        );
-      }
-      return true;
-    });
-  }, [salaries, statusFilter, typeFilter, tableSearch, isEmployeeActive]);
-
-  const totalPages = Math.ceil(filteredData.length / pageSize) || 1;
-  const paginatedData = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredData.slice(start, start + pageSize);
-  }, [filteredData, currentPage, pageSize]);
-
-  // All rows on current history page can be selected via Select All
-  const isAllHistoryOnPageSelected =
-    paginatedData.length > 0 &&
-    paginatedData.every((s) => selectedHistoryIds.includes(s.id));
-
-  // Retryable subset of selected history rows (Failed=3 or Pending=2)
-  const selectedRetryableIds = useMemo(
-    () =>
-      salaries
-        .filter((s) => selectedHistoryIds.includes(s.id) && Number(s.payment_status) !== 1)
-        .map((s) => s.id),
-    [salaries, selectedHistoryIds]
-  );
-
-  const handleToggleHistoryRow = (id) => {
-    setSelectedHistoryIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const handleToggleSelectAllHistoryOnPage = () => {
-    if (paginatedData.length === 0) return;
-    const pageIds = paginatedData.map((s) => s.id);
-    if (isAllHistoryOnPageSelected) {
-      const pageSet = new Set(pageIds);
-      setSelectedHistoryIds((prev) => prev.filter((id) => !pageSet.has(id)));
-    } else {
-      setSelectedHistoryIds((prev) => Array.from(new Set([...prev, ...pageIds])));
-    }
-  };
 
   return (
     <div className="content">
@@ -1706,299 +1487,6 @@ const SalaryManagement = () => {
           </Card.Body>
         </Card>
       )}
-
-      {/* Salary List Card */}
-      <Card className="shadow-sm">
-        <Card.Header className="bg-white py-3">
-          <Row className="align-items-center justify-content-between g-2">
-            <Col xs="auto">
-              <Card.Title as="h5" className="mb-0 fw-bold">
-                {isTeacher ? 'My Salary Statement' : 'Salary Payment History'}
-              </Card.Title>
-            </Col>
-            <Col xs={12} md="auto" className="d-flex align-items-center flex-wrap gap-2 ms-md-auto">
-              {!isTeacher && selectedRetryableIds.length > 0 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="warning"
-                  disabled={retrying}
-                  onClick={() => handleRetrySalaries(selectedRetryableIds)}
-                  className="fw-semibold d-inline-flex align-items-center"
-                >
-                  <i className="ti ti-reload me-1"></i>
-                  {retrying
-                    ? 'Retrying...'
-                    : `Retry Selected Failed/Pending (${selectedRetryableIds.length})`}
-                </Button>
-              )}
-              {!isTeacher && (
-                <>
-                  <div style={{ width: '140px' }}>
-                    <AppSelect
-                      id="salary-history-role-filter"
-                      options={HISTORY_ROLE_FILTER_OPTIONS}
-                      value={
-                        HISTORY_ROLE_FILTER_OPTIONS.find(
-                          (opt) => String(opt.value) === String(typeFilter)
-                        ) || HISTORY_ROLE_FILTER_OPTIONS[0]
-                      }
-                      aria-label="Filter by role"
-                      onChange={(opt) => {
-                        setTypeFilter(opt ? opt.value : '');
-                        setCurrentPage(1);
-                      }}
-                      isSearchable={false}
-                      isClearable={false}
-                    />
-                  </div>
-                  <div style={{ width: '160px' }}>
-                    <AppSelect
-                      id="salary-history-status-filter"
-                      options={HISTORY_STATUS_FILTER_OPTIONS}
-                      value={
-                        HISTORY_STATUS_FILTER_OPTIONS.find(
-                          (opt) => String(opt.value) === String(statusFilter)
-                        ) || HISTORY_STATUS_FILTER_OPTIONS[0]
-                      }
-                      aria-label="Filter by status"
-                      onChange={(opt) => {
-                        setStatusFilter(opt ? opt.value : '');
-                        setCurrentPage(1);
-                      }}
-                      isSearchable={false}
-                      isClearable={false}
-                    />
-                  </div>
-                </>
-              )}
-              <InputGroup className="datatable-search-input">
-                <InputGroup.Text>
-                  <i className="ti ti-search"></i>
-                </InputGroup.Text>
-                <Form.Control
-                  type="search"
-                  placeholder="Search..."
-                  value={tableSearch}
-                  onChange={(e) => {
-                    setTableSearch(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                />
-              </InputGroup>
-            </Col>
-          </Row>
-        </Card.Header>
-
-        <Card.Body className="p-0">
-          <Table striped bordered hover responsive className="align-middle mb-0">
-            <thead className="table-light">
-              <tr>
-                {!isTeacher && (
-                  <th className="text-center" style={{ width: '48px' }}>
-                    <Form.Check
-                      type="checkbox"
-                      className="mb-0 d-inline-block"
-                      style={{ cursor: paginatedData.length > 0 ? 'pointer' : 'not-allowed' }}
-                      checked={isAllHistoryOnPageSelected}
-                      disabled={paginatedData.length === 0}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={handleToggleSelectAllHistoryOnPage}
-                      title="Select all records on this page"
-                      aria-label="Select all records on this page"
-                    />
-                  </th>
-                )}
-                <th className="text-center">Sl No.</th>
-                <th className="text-center">Name</th>
-                <th className="text-center">Amount</th>
-                <th className="text-center">Total Deductions</th>
-                <th className="text-center">Net Salary</th>
-                <th className="text-center">Payment Date</th>
-                <th className="text-center">Transaction</th>
-                <th className="text-center">Status</th>
-                <th className="text-center">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={isTeacher ? 9 : 10} className="text-center py-4">
-                    <Spinner animation="border" size="sm" variant="primary" className="me-2" />
-                    <span className="text-muted">Loading salary records...</span>
-                  </td>
-                </tr>
-              ) : paginatedData.length === 0 ? (
-                <tr>
-                  <td colSpan={isTeacher ? 9 : 10} className="text-center py-4">
-                    <NoData title="No Salary Records Found" message="No salary records found." />
-                  </td>
-                </tr>
-              ) : (
-                paginatedData.map((s, idx) => {
-                  const globalIdx = (currentPage - 1) * pageSize + idx;
-                  const isDownloadingThis = downloadingId === s.id;
-                  const statusNum = Number(s.payment_status || 1);
-                  const isPaid = statusNum === 1;
-                  const isFailed = statusNum === 3;
-
-                  const actionItems = [
-                    {
-                      label: isDownloadingThis ? 'Downloading...' : 'Download PDF',
-                      icon: 'ti ti-download text-primary',
-                      onClick: () => handleDirectDownloadPDF(s),
-                    },
-                  ];
-
-                  if (!isTeacher && !isPaid) {
-                    actionItems.push({
-                      label: retrying ? 'Retrying...' : 'Retry Payment',
-                      icon: 'ti ti-reload text-success',
-                      onClick: () => handleRetrySalaries([s.id]),
-                    });
-                  }
-
-                  return (
-                    <tr key={s.id || idx}>
-                      {!isTeacher && (
-                        <td className="text-center" onClick={(e) => e.stopPropagation()}>
-                          <Form.Check
-                            type="checkbox"
-                            className="mb-0 d-inline-block"
-                            style={{ cursor: 'pointer' }}
-                            checked={selectedHistoryIds.includes(s.id)}
-                            onChange={() => handleToggleHistoryRow(s.id)}
-                            title="Select salary record"
-                            aria-label={`Select salary record ${globalIdx + 1}`}
-                          />
-                        </td>
-                      )}
-                      <td className="text-center">{globalIdx + 1}</td>
-                      <td className="text-center">
-                        <div className="fw-semibold text-dark">{s.employee_name || '—'}</div>
-                        {s.type_name && (
-                          <Badge
-                            bg={
-                              s.type_name === 'Teacher'
-                                ? 'info-subtle'
-                                : s.type_name === 'Driver'
-                                ? 'warning-subtle'
-                                : 'primary-subtle'
-                            }
-                            text={
-                              s.type_name === 'Teacher'
-                                ? 'info'
-                                : s.type_name === 'Driver'
-                                ? 'warning'
-                                : 'primary'
-                            }
-                            className={`border ${
-                              s.type_name === 'Teacher'
-                                ? 'border-info-subtle'
-                                : s.type_name === 'Driver'
-                                ? 'border-warning-subtle'
-                                : 'border-primary-subtle'
-                            } mt-1`}
-                          >
-                            {s.type_name}
-                          </Badge>
-                        )}
-                      </td>
-                      <td className="text-center">
-                        {Number(s.basic_salary || 0).toFixed(2)}
-                      </td>
-                      <td className="text-center text-danger">
-                        {Number(s.total_deductions || 0).toFixed(2)}
-                      </td>
-                      <td className="text-center fw-bold text-success">
-                        {Number(s.net_salary || 0).toFixed(2)}
-                      </td>
-                      <td className="text-center">{s.payment_date || '—'}</td>
-                      <td className="text-center">
-                        <div>{s.transaction_id || '—'}</div>
-                        {s.bank_name && (
-                          <small className="text-muted">
-                            {s.bank_name} {s.account_no ? `(${s.account_no})` : ''}
-                          </small>
-                        )}
-                      </td>
-                      <td className="text-center">
-                        {isTeacher ? (
-                          <Badge
-                            bg={
-                              isPaid
-                                ? 'success-subtle'
-                                : isFailed
-                                ? 'danger-subtle'
-                                : 'warning-subtle'
-                            }
-                            text={isPaid ? 'success' : isFailed ? 'danger' : 'warning'}
-                            className={`border ${
-                              isPaid
-                                ? 'border-success-subtle'
-                                : isFailed
-                                ? 'border-danger-subtle'
-                                : 'border-warning-subtle'
-                            } px-2 py-1`}
-                          >
-                            {getStatusLabel(statusNum)}
-                          </Badge>
-                        ) : (
-                          <Form.Select
-                            size="sm"
-                            name="payment_status"
-                            value={statusNum}
-                            aria-label="Payment status"
-                            onChange={(e) => handleStatusChange(s.id, e.target.value)}
-                            style={{
-                              width: '108px',
-                              display: 'inline-block',
-                              color: isPaid ? '#0d6832' : isFailed ? '#b91c1c' : '#b45309',
-                              backgroundColor: isPaid
-                                ? '#e8f7ee'
-                                : isFailed
-                                ? '#fee2e2'
-                                : '#fef3c7',
-                              borderColor: isPaid
-                                ? '#bbf7d0'
-                                : isFailed
-                                ? '#fecaca'
-                                : '#fde68a',
-                              fontWeight: '500',
-                            }}
-                          >
-                            <option value="1">Paid</option>
-                            <option value="2">Pending</option>
-                            <option value="3">Failed</option>
-                          </Form.Select>
-                        )}
-                      </td>
-                      <td className="text-center">
-                        <TableActionMenu items={actionItems} />
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </Table>
-        </Card.Body>
-
-        <TablePaginationFooter
-          page={currentPage}
-          limit={pageSize}
-          total={filteredData.length}
-          totalPages={totalPages}
-          onPageChange={setCurrentPage}
-          onLimitChange={(newLimit) => {
-            setPageSize(newLimit);
-            setCurrentPage(1);
-          }}
-          itemLabel="entries"
-          loading={loading}
-        />
-      </Card>
-      {/* /Salary List Card */}
     </div>
   );
 };

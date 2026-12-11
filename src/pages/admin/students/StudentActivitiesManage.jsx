@@ -97,6 +97,9 @@ const StudentActivitiesManage = () => {
   const [rosterPage, setRosterPage] = useState(1);
   const [hasMoreRoster, setHasMoreRoster] = useState(false);
   const [totalRosterStudents, setTotalRosterStudents] = useState(0);
+  const rosterRequestIdRef = useRef(0);
+  const loadingMoreRosterRef = useRef(false);
+  const rosterScrollContainerRef = useRef(null);
   const rosterSentinelRef = useRef(null);
   const assignSearchTimeoutRef = useRef(null);
 
@@ -113,8 +116,16 @@ const StudentActivitiesManage = () => {
   const [historyPage, setHistoryPage] = useState(1);
   const [hasMoreHistory, setHasMoreHistory] = useState(false);
   const [totalHistoryRecords, setTotalHistoryRecords] = useState(0);
+  const historyRequestIdRef = useRef(0);
+  const loadingMoreHistoryRef = useRef(false);
+  const historyScrollContainerRef = useRef(null);
   const historySentinelRef = useRef(null);
   const historySearchTimeoutRef = useRef(null);
+  const activeTabRef = useRef(activeTab);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
 
   // Edit Activity Modal State
   const [editingActivity, setEditingActivity] = useState(null);
@@ -150,14 +161,16 @@ const StudentActivitiesManage = () => {
     }
   }, [isTeacherPortal]);
 
+  // Cleanup debounce timers on unmount
+  useEffect(() => {
+    return () => {
+      if (assignSearchTimeoutRef.current) clearTimeout(assignSearchTimeoutRef.current);
+      if (historySearchTimeoutRef.current) clearTimeout(historySearchTimeoutRef.current);
+    };
+  }, []);
+
   useEffect(() => {
     loadClasses();
-    const handleBranchChange = () => {
-      loadClasses();
-      fetchRosterBatch(1, false);
-    };
-    window.addEventListener('branch_changed', handleBranchChange);
-    return () => window.removeEventListener('branch_changed', handleBranchChange);
   }, [loadClasses]);
 
   // Load Sections for Add Activity Tab
@@ -230,16 +243,24 @@ const StudentActivitiesManage = () => {
     loadSections();
   }, [historyClassId, isTeacherPortal]);
 
-  // Fetch Student Roster Batch (Infinite Scroll)
+  // Fetch Student Roster Batch (Server-Side Infinite Scroll)
   const fetchRosterBatch = useCallback(
     async (pageToFetch = 1, isAppend = false, customFilters = null) => {
-      try {
-        if (isAppend) {
-          setLoadingMoreRoster(true);
-        } else {
-          setLoadingRoster(true);
-        }
+      if (isAppend) {
+        if (loadingMoreRosterRef.current) return;
+        loadingMoreRosterRef.current = true;
+        setLoadingMoreRoster(true);
+      } else {
+        rosterRequestIdRef.current += 1;
+        loadingMoreRosterRef.current = false;
+        setLoadingMoreRoster(false);
+        setHasMoreRoster(false);
+        setLoadingRoster(true);
+      }
 
+      const activeReqId = rosterRequestIdRef.current;
+
+      try {
         const activeClass =
           customFilters?.classId !== undefined ? customFilters.classId : assignClassId;
         const activeSection =
@@ -256,6 +277,9 @@ const StudentActivitiesManage = () => {
           status: 1, // Protocol: 1 = Active students
         });
 
+        // Ignore stale out-of-order responses from previous filter selections
+        if (activeReqId !== rosterRequestIdRef.current) return;
+
         const list = Array.isArray(res?.data?.students)
           ? res.data.students
           : Array.isArray(res?.students)
@@ -264,65 +288,104 @@ const StudentActivitiesManage = () => {
           ? res.data
           : [];
 
-        const total =
-          res?.data?.pagination?.total !== undefined
-            ? Number(res.data.pagination.total)
-            : list.length;
-
-        setTotalRosterStudents(total);
+        const pagination = res?.data?.pagination || res?.pagination;
+        const resolvedPage = pagination?.page ? Number(pagination.page) : pageToFetch;
+        const resolvedTotal =
+          pagination?.total !== undefined ? Number(pagination.total) : list.length;
+        const resolvedTotalPages = pagination?.totalPages
+          ? Number(pagination.totalPages)
+          : Math.max(1, Math.ceil(resolvedTotal / PAGE_SIZE));
 
         if (isAppend) {
           setRosterStudents((prev) => {
             const existingIds = new Set(prev.map((s) => Number(s.id)));
             const uniqueNew = list.filter((s) => !existingIds.has(Number(s.id)));
-            const combined = [...prev, ...uniqueNew];
-            setHasMoreRoster(combined.length < total && list.length > 0);
-            return combined;
+            return [...prev, ...uniqueNew];
           });
         } else {
           setRosterStudents(list);
-          setHasMoreRoster(list.length < total && list.length > 0);
+          if (rosterScrollContainerRef.current) {
+            rosterScrollContainerRef.current.scrollTop = 0;
+          }
         }
-        setRosterPage(pageToFetch);
+
+        setRosterPage(resolvedPage);
+        setTotalRosterStudents(resolvedTotal);
+        setHasMoreRoster(resolvedPage < resolvedTotalPages && list.length > 0);
       } catch (err) {
+        if (activeReqId !== rosterRequestIdRef.current) return;
         console.error('Failed to load student batch:', err);
         if (!isAppend) {
           setRosterStudents([]);
+          setTotalRosterStudents(0);
           setHasMoreRoster(false);
         }
+        toast.error('Failed to load students.');
       } finally {
-        setLoadingRoster(false);
-        setLoadingMoreRoster(false);
+        if (activeReqId === rosterRequestIdRef.current) {
+          if (isAppend) {
+            loadingMoreRosterRef.current = false;
+            setLoadingMoreRoster(false);
+          } else {
+            setLoadingRoster(false);
+          }
+        }
       }
     },
     [assignClassId, assignSectionId, assignSearch]
   );
 
-  // Initial Roster Load
+  const fetchRosterBatchRef = useRef(fetchRosterBatch);
+  useEffect(() => {
+    fetchRosterBatchRef.current = fetchRosterBatch;
+  }, [fetchRosterBatch]);
+
+  // Initial Roster Load on Tab Switch
   useEffect(() => {
     if (activeTab === 'assign') {
-      fetchRosterBatch(1, false);
+      fetchRosterBatchRef.current(1, false);
     }
   }, [activeTab]);
 
-  // IntersectionObserver for Student Roster Infinite Scroll
+  const loadMoreRoster = useCallback(() => {
+    if (loadingRoster || loadingMoreRosterRef.current || !hasMoreRoster) return;
+    fetchRosterBatch(rosterPage + 1, true);
+  }, [loadingRoster, hasMoreRoster, rosterPage, fetchRosterBatch]);
+
+  // IntersectionObserver on scrollable container for Student Roster Infinite Scroll
   useEffect(() => {
     if (activeTab !== 'assign') return;
-    const target = rosterSentinelRef.current;
-    if (!target) return;
+    const rootEl = rosterScrollContainerRef.current;
+    const sentinelEl = rosterSentinelRef.current;
+    if (!rootEl || !sentinelEl || !hasMoreRoster || loadingRoster) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasMoreRoster && !loadingRoster && !loadingMoreRoster) {
-          fetchRosterBatch(rosterPage + 1, true);
+        if (entries[0]?.isIntersecting) {
+          loadMoreRoster();
         }
       },
-      { threshold: 0.1, rootMargin: '150px' }
+      {
+        root: rootEl,
+        rootMargin: '120px',
+        threshold: 0,
+      }
     );
 
-    observer.observe(target);
-    return () => observer.unobserve(target);
-  }, [activeTab, hasMoreRoster, loadingRoster, loadingMoreRoster, rosterPage, fetchRosterBatch]);
+    observer.observe(sentinelEl);
+    return () => observer.disconnect();
+  }, [activeTab, hasMoreRoster, loadingRoster, loadMoreRoster, rosterStudents.length]);
+
+  const handleRosterTableScroll = useCallback(
+    (e) => {
+      if (loadingRoster || loadingMoreRosterRef.current || !hasMoreRoster) return;
+      const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+      if (scrollHeight - scrollTop - clientHeight <= 120) {
+        loadMoreRoster();
+      }
+    },
+    [loadingRoster, hasMoreRoster, loadMoreRoster]
+  );
 
   // Filter Handlers for Add Activity Tab
   const handleAssignClassChange = (val) => {
@@ -412,16 +475,24 @@ const StudentActivitiesManage = () => {
     }
   };
 
-  // Fetch Activity History Batch (Infinite Scroll)
+  // Fetch Activity History Batch (Server-Side Infinite Scroll)
   const fetchHistoryBatch = useCallback(
     async (pageToFetch = 1, isAppend = false, customFilters = null) => {
-      try {
-        if (isAppend) {
-          setLoadingMoreHistory(true);
-        } else {
-          setLoadingHistory(true);
-        }
+      if (isAppend) {
+        if (loadingMoreHistoryRef.current) return;
+        loadingMoreHistoryRef.current = true;
+        setLoadingMoreHistory(true);
+      } else {
+        historyRequestIdRef.current += 1;
+        loadingMoreHistoryRef.current = false;
+        setLoadingMoreHistory(false);
+        setHasMoreHistory(false);
+        setLoadingHistory(true);
+      }
 
+      const activeReqId = historyRequestIdRef.current;
+
+      try {
         const activeClass =
           customFilters?.classId !== undefined ? customFilters.classId : historyClassId;
         const activeSection =
@@ -440,69 +511,127 @@ const StudentActivitiesManage = () => {
           search: (activeSearch || '').trim(),
         });
 
+        // Ignore stale out-of-order responses from previous filter selections
+        if (activeReqId !== historyRequestIdRef.current) return;
+
         const data = res?.data || {};
         const list = Array.isArray(data.activities) ? data.activities : [];
-        const total =
-          data.pagination?.total !== undefined ? Number(data.pagination.total) : list.length;
-
-        setTotalHistoryRecords(total);
+        const pagination = data.pagination;
+        const resolvedPage = pagination?.page ? Number(pagination.page) : pageToFetch;
+        const resolvedTotal =
+          pagination?.total !== undefined ? Number(pagination.total) : list.length;
+        const resolvedTotalPages = pagination?.totalPages
+          ? Number(pagination.totalPages)
+          : Math.max(1, Math.ceil(resolvedTotal / PAGE_SIZE));
 
         if (isAppend) {
           setActivitiesList((prev) => {
             const existingIds = new Set(prev.map((a) => Number(a.id)));
             const uniqueNew = list.filter((a) => !existingIds.has(Number(a.id)));
-            const combined = [...prev, ...uniqueNew];
-            setHasMoreHistory(combined.length < total && list.length > 0);
-            return combined;
+            return [...prev, ...uniqueNew];
           });
         } else {
           setActivitiesList(list);
-          setHasMoreHistory(list.length < total && list.length > 0);
+          if (historyScrollContainerRef.current) {
+            historyScrollContainerRef.current.scrollTop = 0;
+          }
         }
-        setHistoryPage(pageToFetch);
+
+        setHistoryPage(resolvedPage);
+        setTotalHistoryRecords(resolvedTotal);
+        setHasMoreHistory(resolvedPage < resolvedTotalPages && list.length > 0);
       } catch (err) {
+        if (activeReqId !== historyRequestIdRef.current) return;
         console.error('Failed to load activities history:', err);
         if (!isAppend) {
           setActivitiesList([]);
+          setTotalHistoryRecords(0);
           setHasMoreHistory(false);
         }
+        toast.error('Failed to load student activities.');
       } finally {
-        setLoadingHistory(false);
-        setLoadingMoreHistory(false);
+        if (activeReqId === historyRequestIdRef.current) {
+          if (isAppend) {
+            loadingMoreHistoryRef.current = false;
+            setLoadingMoreHistory(false);
+          } else {
+            setLoadingHistory(false);
+          }
+        }
       }
     },
     [historyClassId, historySectionId, historyDate, historySearch]
   );
 
+  const fetchHistoryBatchRef = useRef(fetchHistoryBatch);
+  useEffect(() => {
+    fetchHistoryBatchRef.current = fetchHistoryBatch;
+  }, [fetchHistoryBatch]);
+
   useEffect(() => {
     if (activeTab === 'history') {
-      fetchHistoryBatch(1, false);
+      fetchHistoryBatchRef.current(1, false);
     }
   }, [activeTab]);
 
-  // IntersectionObserver for Activity History Infinite Scroll
+  // Reload active branch data cleanly on branch switch
+  useEffect(() => {
+    const handleBranchChange = () => {
+      loadClasses();
+      setAssignClassId('');
+      setAssignSectionId('');
+      setSelectedStudentIds([]);
+      setHistoryClassId('');
+      setHistorySectionId('');
+      if (activeTabRef.current === 'history') {
+        fetchHistoryBatchRef.current(1, false, { classId: '', sectionId: '' });
+      } else {
+        fetchRosterBatchRef.current(1, false, { classId: '', sectionId: '' });
+      }
+    };
+    window.addEventListener('branch_changed', handleBranchChange);
+    return () => window.removeEventListener('branch_changed', handleBranchChange);
+  }, [loadClasses]);
+
+  const loadMoreHistory = useCallback(() => {
+    if (loadingHistory || loadingMoreHistoryRef.current || !hasMoreHistory) return;
+    fetchHistoryBatch(historyPage + 1, true);
+  }, [loadingHistory, hasMoreHistory, historyPage, fetchHistoryBatch]);
+
+  // IntersectionObserver on scrollable container for Activity History Infinite Scroll
   useEffect(() => {
     if (activeTab !== 'history') return;
-    const target = historySentinelRef.current;
-    if (!target) return;
+    const rootEl = historyScrollContainerRef.current;
+    const sentinelEl = historySentinelRef.current;
+    if (!rootEl || !sentinelEl || !hasMoreHistory || loadingHistory) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (
-          entries[0].isIntersecting &&
-          hasMoreHistory &&
-          !loadingHistory &&
-          !loadingMoreHistory
-        ) {
-          fetchHistoryBatch(historyPage + 1, true);
+        if (entries[0]?.isIntersecting) {
+          loadMoreHistory();
         }
       },
-      { threshold: 0.1, rootMargin: '150px' }
+      {
+        root: rootEl,
+        rootMargin: '120px',
+        threshold: 0,
+      }
     );
 
-    observer.observe(target);
-    return () => observer.unobserve(target);
-  }, [activeTab, hasMoreHistory, loadingHistory, loadingMoreHistory, historyPage, fetchHistoryBatch]);
+    observer.observe(sentinelEl);
+    return () => observer.disconnect();
+  }, [activeTab, hasMoreHistory, loadingHistory, loadMoreHistory, activitiesList.length]);
+
+  const handleHistoryTableScroll = useCallback(
+    (e) => {
+      if (loadingHistory || loadingMoreHistoryRef.current || !hasMoreHistory) return;
+      const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+      if (scrollHeight - scrollTop - clientHeight <= 120) {
+        loadMoreHistory();
+      }
+    },
+    [loadingHistory, hasMoreHistory, loadMoreHistory]
+  );
 
   const handleHistoryClassChange = (val) => {
     setHistoryClassId(val);
@@ -591,8 +720,12 @@ const StudentActivitiesManage = () => {
       const res = await deleteStudentActivityApi(actId);
       if (res?.success) {
         toast.success('Activity deleted successfully.');
+        const remainingCount = activitiesList.filter((item) => item.id !== actId).length;
         setActivitiesList((prev) => prev.filter((item) => item.id !== actId));
         setTotalHistoryRecords((prev) => Math.max(0, prev - 1));
+        if (remainingCount === 0 && hasMoreHistory) {
+          fetchHistoryBatch(1, false);
+        }
       } else {
         toast.error(res?.message || 'Failed to delete activity.');
       }
@@ -829,7 +962,7 @@ const StudentActivitiesManage = () => {
               )}
             </div>
 
-            {/* Student Table with Automatic Infinite Scroll */}
+            {/* Student Table with Server-Side Infinite Scroll */}
             <Card.Body className="p-0">
               {loadingRoster ? (
                 <div className="text-center py-5">
@@ -844,9 +977,13 @@ const StudentActivitiesManage = () => {
                   py={4}
                 />
               ) : (
-                <>
-                  <Table striped bordered hover responsive className="align-middle mb-0">
-                    <thead className="table-light">
+                <div
+                  ref={rosterScrollContainerRef}
+                  onScroll={handleRosterTableScroll}
+                  style={{ maxHeight: '60vh', overflowY: 'auto', overflowX: 'auto' }}
+                >
+                  <Table striped bordered hover className="align-middle mb-0">
+                    <thead className="table-light" style={{ position: 'sticky', top: 0, zIndex: 1 }}>
                       <tr>
                         <th style={{ width: '48px' }} className="ps-3">
                           <Form.Check
@@ -930,23 +1067,40 @@ const StudentActivitiesManage = () => {
                     </tbody>
                   </Table>
 
-                  {/* Infinite Scroll Sentinel */}
-                  <div ref={rosterSentinelRef} className="py-3 text-center">
-                    {loadingMoreRoster && (
-                      <div className="d-inline-flex align-items-center text-muted small">
-                        <Spinner
-                          animation="border"
-                          size="sm"
-                          variant="primary"
-                          className="me-2"
-                        />
+                  {/* Infinite scroll sentinel & status */}
+                  <div
+                    ref={rosterSentinelRef}
+                    className={
+                      loadingMoreRoster || hasMoreRoster ? 'text-center py-2 text-muted small' : ''
+                    }
+                  >
+                    {loadingMoreRoster ? (
+                      <span className="d-inline-flex align-items-center gap-2">
+                        <Spinner animation="border" size="sm" variant="primary" />
                         Loading more students...
-                      </div>
-                    )}
+                      </span>
+                    ) : hasMoreRoster ? (
+                      <span>Scroll down to load more students...</span>
+                    ) : null}
                   </div>
-                </>
+                </div>
               )}
             </Card.Body>
+
+            {!loadingRoster && rosterStudents.length > 0 && (
+              <Card.Footer className="bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-2">
+                <span className="text-muted small">
+                  Loaded <strong>{rosterStudents.length}</strong> of{' '}
+                  <strong>{totalRosterStudents || rosterStudents.length}</strong>{' '}
+                  {(totalRosterStudents || rosterStudents.length) === 1 ? 'student' : 'students'}
+                </span>
+                {selectedStudentIds.length > 0 && (
+                  <span className="text-primary small fw-semibold">
+                    {selectedStudentIds.length} selected
+                  </span>
+                )}
+              </Card.Footer>
+            )}
           </Card>
         </Tab>
 
@@ -1064,9 +1218,13 @@ const StudentActivitiesManage = () => {
                   py={4}
                 />
               ) : (
-                <>
-                  <Table striped bordered hover responsive className="align-middle mb-0">
-                    <thead className="table-light">
+                <div
+                  ref={historyScrollContainerRef}
+                  onScroll={handleHistoryTableScroll}
+                  style={{ maxHeight: '60vh', overflowY: 'auto', overflowX: 'auto' }}
+                >
+                  <Table striped bordered hover className="align-middle mb-0">
+                    <thead className="table-light" style={{ position: 'sticky', top: 0, zIndex: 1 }}>
                       <tr>
                         <th className="ps-3">Date</th>
                         <th>Student</th>
@@ -1146,23 +1304,39 @@ const StudentActivitiesManage = () => {
                     </tbody>
                   </Table>
 
-                  {/* Infinite Scroll Sentinel */}
-                  <div ref={historySentinelRef} className="py-3 text-center">
-                    {loadingMoreHistory && (
-                      <div className="d-inline-flex align-items-center text-muted small">
-                        <Spinner
-                          animation="border"
-                          size="sm"
-                          variant="primary"
-                          className="me-2"
-                        />
+                  {/* Infinite scroll sentinel & status */}
+                  <div
+                    ref={historySentinelRef}
+                    className={
+                      loadingMoreHistory || hasMoreHistory
+                        ? 'text-center py-2 text-muted small'
+                        : ''
+                    }
+                  >
+                    {loadingMoreHistory ? (
+                      <span className="d-inline-flex align-items-center gap-2">
+                        <Spinner animation="border" size="sm" variant="primary" />
                         Loading more activities...
-                      </div>
-                    )}
+                      </span>
+                    ) : hasMoreHistory ? (
+                      <span>Scroll down to load more activities...</span>
+                    ) : null}
                   </div>
-                </>
+                </div>
               )}
             </Card.Body>
+
+            {!loadingHistory && activitiesList.length > 0 && (
+              <Card.Footer className="bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-2">
+                <span className="text-muted small">
+                  Loaded <strong>{activitiesList.length}</strong> of{' '}
+                  <strong>{totalHistoryRecords || activitiesList.length}</strong>{' '}
+                  {(totalHistoryRecords || activitiesList.length) === 1
+                    ? 'activity'
+                    : 'activities'}
+                </span>
+              </Card.Footer>
+            )}
           </Card>
         </Tab>
       </Tabs>

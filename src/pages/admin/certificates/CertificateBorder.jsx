@@ -3,7 +3,6 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
-  Alert,
   Badge,
   Button,
   ButtonGroup,
@@ -18,6 +17,7 @@ import {
   Stack,
   Table,
 } from 'react-bootstrap';
+import { AlertCircle, CheckCircle2, Trash2, UploadCloud } from 'lucide-react';
 import {
   fetchCertificateBordersApi,
   uploadCertificateBorderApi,
@@ -35,10 +35,11 @@ const STATUS_FILTER_OPTIONS = [
   { value: '2', label: 'Inactive' },
 ];
 
-const STATUS_OPTIONS = [
-  { value: '1', label: 'Active' },
-  { value: '2', label: 'Inactive' },
-];
+const formatFileSize = (bytes) => {
+  if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+};
 
 const CertificateBorder = () => {
   const [borders, setBorders] = useState([]);
@@ -54,10 +55,14 @@ const CertificateBorder = () => {
   const [uploadModal, setUploadModal] = useState({
     show: false,
     file: null,
+    originalFileName: '',
     previewUrl: null,
-    dimensions: null, // { width, height, ratio, isA4Landscape, isA4Portrait }
+    dimensions: null,
     status: '1',
     uploading: false,
+    converting: false,
+    error: '',
+    isDragging: false,
   });
   const fileInputRef = useRef(null);
 
@@ -181,34 +186,72 @@ const CertificateBorder = () => {
 
   // Upload Modal Handlers
   const handleOpenUpload = () => {
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
     setUploadModal({
       show: true,
       file: null,
+      originalFileName: '',
       previewUrl: null,
       dimensions: null,
       status: '1',
       uploading: false,
       converting: false,
+      error: '',
+      isDragging: false,
     });
+  };
+
+  const clearSelectedFile = () => {
+    if (uploadModal.previewUrl) {
+      URL.revokeObjectURL(uploadModal.previewUrl);
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    setUploadModal((prev) => ({
+      ...prev,
+      file: null,
+      originalFileName: '',
+      previewUrl: null,
+      dimensions: null,
+      error: '',
+      isDragging: false,
+    }));
   };
 
   const processSelectedFile = async (file) => {
     if (!file) return;
 
+    setUploadModal((prev) => ({ ...prev, error: '', isDragging: false }));
+
     // Validate JPG/JPEG extension and mime type
     const isJpgExt = /\.(jpe?g)$/i.test(file.name);
-    const isJpgMime = file.type === 'image/jpeg' || file.type === 'image/jpg' || file.type === '';
+    const isJpgMime = file.type === 'image/jpeg' || file.type === 'image/jpg';
     if (!isJpgExt && !isJpgMime) {
-      toast.error('Please select a JPG/JPEG image (.jpg, .jpeg).');
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      setUploadModal((prev) => ({
+        ...prev,
+        error: `"${file.name}" is not supported. Please upload a .JPG or .JPEG file.`,
+      }));
       return;
     }
 
     if (file.size > 25 * 1024 * 1024) {
-      toast.error('Image file size must be less than 25MB.');
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      setUploadModal((prev) => ({
+        ...prev,
+        error: 'Image file size must be less than 25 MB.',
+      }));
       return;
     }
 
-    setUploadModal((prev) => ({ ...prev, converting: true }));
+    setUploadModal((prev) => ({ ...prev, converting: true, error: '' }));
 
     const rawUrl = URL.createObjectURL(file);
     const img = new Image();
@@ -218,32 +261,49 @@ const CertificateBorder = () => {
 
       // Auto-convert any JPG dimensions to standard A4 Portrait
       const result = await convertToA4Portrait(img, file.name);
+      URL.revokeObjectURL(rawUrl);
+
       if (!result) {
-        toast.error('Failed to convert image to A4 Portrait.');
-        setUploadModal((prev) => ({ ...prev, converting: false }));
+        setUploadModal((prev) => ({
+          ...prev,
+          converting: false,
+          error: 'Failed to format image to A4 Portrait. Please try another JPG file.',
+        }));
         return;
       }
 
-      setUploadModal((prev) => ({
-        ...prev,
-        file: result.a4File,
-        previewUrl: result.a4PreviewUrl,
-        dimensions: {
-          originalWidth: origWidth,
-          originalHeight: origHeight,
-          width: TARGET_A4_WIDTH,
-          height: TARGET_A4_HEIGHT,
-          isValidA4: true,
-        },
-        converting: false,
-      }));
-
-      toast.success(`Image converted to standard A4 Portrait (${TARGET_A4_WIDTH} × ${TARGET_A4_HEIGHT} px)!`);
+      setUploadModal((prev) => {
+        if (prev.previewUrl) {
+          URL.revokeObjectURL(prev.previewUrl);
+        }
+        return {
+          ...prev,
+          file: result.a4File,
+          originalFileName: file.name,
+          previewUrl: result.a4PreviewUrl,
+          dimensions: {
+            originalWidth: origWidth,
+            originalHeight: origHeight,
+            width: TARGET_A4_WIDTH,
+            height: TARGET_A4_HEIGHT,
+            isValidA4: true,
+          },
+          converting: false,
+          error: '',
+        };
+      });
     };
 
     img.onerror = () => {
-      toast.error('Failed to load image. Please select a valid JPG file.');
-      setUploadModal((prev) => ({ ...prev, converting: false }));
+      URL.revokeObjectURL(rawUrl);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      setUploadModal((prev) => ({
+        ...prev,
+        converting: false,
+        error: 'Failed to load image. Please select a valid .JPG or .JPEG file.',
+      }));
     };
 
     img.src = rawUrl;
@@ -254,45 +314,80 @@ const CertificateBorder = () => {
     processSelectedFile(file);
   };
 
+  const handleDragEnterOrOver = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!uploadModal.isDragging) {
+      setUploadModal((prev) => ({ ...prev, isDragging: true }));
+    }
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.currentTarget.contains(e.relatedTarget)) {
+      setUploadModal((prev) => ({ ...prev, isDragging: false }));
+    }
+  };
+
   const handleDrop = (e) => {
     e.preventDefault();
-    const file = e.dataTransfer.files?.[0];
+    e.stopPropagation();
+    setUploadModal((prev) => ({ ...prev, isDragging: false }));
+    const file = e.dataTransfer?.files?.[0];
     processSelectedFile(file);
   };
 
   const handleSaveUpload = async (e) => {
     e.preventDefault();
     if (!uploadModal.file) {
-      toast.error('Please select a valid A4 Portrait JPG border image to upload.');
+      setUploadModal((prev) => ({
+        ...prev,
+        error: 'Please upload a .JPG or .JPEG border image.',
+      }));
       return;
     }
 
     if (!uploadModal.dimensions?.isValidA4) {
-      toast.error('Cannot upload: Image dimensions do not meet strict A4 Portrait requirements.');
+      setUploadModal((prev) => ({
+        ...prev,
+        error: 'Image could not be formatted to A4 Portrait dimensions.',
+      }));
       return;
     }
 
     try {
-      setUploadModal((prev) => ({ ...prev, uploading: true }));
+      setUploadModal((prev) => ({ ...prev, uploading: true, error: '' }));
       const formData = new FormData();
       formData.append('border_image', uploadModal.file);
       formData.append('status', uploadModal.status);
 
       await uploadCertificateBorderApi(formData);
-      toast.success('A4 Portrait Certificate border template uploaded successfully!');
+      toast.success('Certificate border uploaded successfully!');
+      if (uploadModal.previewUrl) {
+        URL.revokeObjectURL(uploadModal.previewUrl);
+      }
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
       setUploadModal({
         show: false,
         file: null,
+        originalFileName: '',
         previewUrl: null,
         dimensions: null,
         status: '1',
         uploading: false,
+        converting: false,
+        error: '',
+        isDragging: false,
       });
       loadData();
     } catch (err) {
       console.error('Error uploading border:', err);
-      toast.error(err?.response?.data?.message || 'Failed to upload border template.');
-      setUploadModal((prev) => ({ ...prev, uploading: false }));
+      const errMsg = err?.response?.data?.message || 'Failed to upload border template.';
+      toast.error(errMsg);
+      setUploadModal((prev) => ({ ...prev, uploading: false, error: errMsg }));
     }
   };
 
@@ -361,13 +456,23 @@ const CertificateBorder = () => {
 
   const closeUploadModal = () => {
     if (uploadModal.uploading) return;
+    if (uploadModal.previewUrl) {
+      URL.revokeObjectURL(uploadModal.previewUrl);
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
     setUploadModal({
       show: false,
       file: null,
+      originalFileName: '',
       previewUrl: null,
       dimensions: null,
       status: '1',
       uploading: false,
+      converting: false,
+      error: '',
+      isDragging: false,
     });
   };
 
@@ -820,178 +925,282 @@ const CertificateBorder = () => {
       </Card>
 
       {/* Upload Border Modal */}
-      <Modal show={uploadModal.show} onHide={closeUploadModal} centered>
-        <Modal.Header closeButton={!uploadModal.uploading}>
-          <Modal.Title as="h5" className="fw-bold">
-            <i className="ti ti-upload me-2 text-primary"></i>Upload Certificate Border
+      <Modal
+        show={uploadModal.show}
+        onHide={closeUploadModal}
+        centered
+        contentClassName="border rounded-4 shadow-lg overflow-hidden"
+        style={{ '--bs-modal-width': '480px' }}
+      >
+        <Modal.Header
+          closeButton={!uploadModal.uploading}
+          className="px-4 py-3 border-bottom"
+          style={{ borderColor: '#f1f5f9' }}
+        >
+          <Modal.Title
+            as="h5"
+            className="mb-0 fw-semibold"
+            style={{ fontSize: '1.0625rem', letterSpacing: '-0.01em', color: '#0f172a' }}
+          >
+            Upload Certificate Border
           </Modal.Title>
         </Modal.Header>
 
-        <Form onSubmit={handleSaveUpload}>
+        <Form onSubmit={handleSaveUpload} noValidate>
           <Modal.Body className="p-4">
-            {/* File Dropzone */}
-            <Form.Group className="mb-3">
-              <Form.Label className="fw-semibold text-dark d-flex align-items-center justify-content-between">
-                <span>
-                  Border Image <strong className="text-danger">* (Any JPG)</strong>
-                </span>
-                <Badge bg="primary-subtle" text="primary" className="fw-semibold">
-                  Auto-Converts to A4 Portrait
-                </Badge>
+            {/* Border Image Field */}
+            <Form.Group className="mb-4">
+              <Form.Label
+                htmlFor="borderImageFileInput"
+                className="fw-medium mb-2 d-block"
+                style={{ fontSize: '0.875rem', color: '#1e293b' }}
+              >
+                Border Image <span className="text-danger">*</span>
               </Form.Label>
+
+              <input
+                id="borderImageFileInput"
+                type="file"
+                ref={fileInputRef}
+                className="d-none"
+                accept=".jpg,.jpeg,image/jpeg"
+                onChange={handleFileChange}
+              />
 
               {!uploadModal.previewUrl ? (
                 <div
-                  className="border border-2 rounded p-4 text-center bg-light"
-                  onClick={() => fileInputRef.current?.click()}
-                  onDragOver={(e) => e.preventDefault()}
+                  tabIndex={0}
+                  role="button"
+                  aria-label="Upload JPG border image. Click or drag and drop."
+                  onClick={() => !uploadModal.converting && fileInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if ((e.key === 'Enter' || e.key === ' ') && !uploadModal.converting) {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  onDragEnter={handleDragEnterOrOver}
+                  onDragOver={handleDragEnterOrOver}
+                  onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
-                  style={{ borderColor: '#3D5EE1', borderStyle: 'dashed', cursor: 'pointer' }}
+                  className="d-flex flex-column align-items-center justify-content-center text-center px-4 py-4 rounded-3"
+                  style={{
+                    border: `1.5px dashed ${uploadModal.isDragging ? '#2563eb' : '#cbd5e1'}`,
+                    backgroundColor: uploadModal.isDragging
+                      ? 'rgba(239, 246, 255, 0.7)'
+                      : 'rgba(248, 250, 252, 0.7)',
+                    cursor: uploadModal.converting ? 'wait' : 'pointer',
+                    transition: 'border-color 150ms ease, background-color 150ms ease',
+                    minHeight: '148px',
+                  }}
                 >
                   <div
-                    className="bg-primary-subtle text-primary rounded-circle mx-auto mb-2 d-flex align-items-center justify-content-center"
-                    style={{ width: '56px', height: '56px' }}
+                    className="rounded-circle bg-white border d-flex align-items-center justify-content-center mb-3 shadow-sm"
+                    style={{
+                      width: '44px',
+                      height: '44px',
+                      borderColor: uploadModal.isDragging ? '#bfdbfe' : '#e2e8f0',
+                      color: uploadModal.isDragging ? '#2563eb' : '#475569',
+                    }}
                   >
-                    <i className="ti ti-cloud-upload fs-4"></i>
+                    {uploadModal.converting ? (
+                      <Spinner animation="border" size="sm" variant="primary" />
+                    ) : (
+                      <UploadCloud size={20} />
+                    )}
                   </div>
-                  <h6 className="fw-semibold text-dark mb-1">Choose Any JPG Border Image</h6>
-                  <p className="text-muted small mb-2">
-                    Select any <strong>.JPG / .JPEG</strong> file • System automatically formats it
-                    to exact <strong>A4 Portrait (2480 × 3508 px)</strong>
-                  </p>
-                  <Button type="button" size="sm" variant="primary">
-                    <i className="ti ti-folder-open me-1"></i> Browse JPG Image
-                  </Button>
+
+                  {uploadModal.converting ? (
+                    <p className="mb-0 fw-medium text-muted" style={{ fontSize: '0.875rem' }}>
+                      Formatting to A4 Portrait...
+                    </p>
+                  ) : (
+                    <p className="mb-0 fw-medium" style={{ fontSize: '0.875rem', color: '#334155' }}>
+                      <span className="text-primary">Click to upload</span> or drag and drop
+                    </p>
+                  )}
                 </div>
               ) : (
-                <div className="border rounded p-3 text-center bg-light position-relative">
-                  <div className="d-inline-block border p-1 bg-white rounded shadow-sm mb-2">
-                    <img
-                      src={uploadModal.previewUrl}
-                      alt="Selected preview"
-                      className="img-fluid rounded"
-                      style={{ maxHeight: '220px', objectFit: 'contain' }}
-                    />
-                  </div>
-
-                  {/* Auto-Conversion Verification Badge */}
-                  {uploadModal.dimensions && (
-                    <div className="mb-2">
-                      <Badge
-                        bg="success-subtle"
-                        text="success"
-                        className="px-3 py-2 d-inline-block fw-semibold"
-                      >
-                        <i className="ti ti-check me-1"></i>
-                        Standard A4 Portrait ({uploadModal.dimensions.width} ×{' '}
-                        {uploadModal.dimensions.height} px)
-                      </Badge>
-                      {uploadModal.dimensions.originalWidth && (
-                        <div className="text-muted small mt-1">
-                          Original: {uploadModal.dimensions.originalWidth} ×{' '}
-                          {uploadModal.dimensions.originalHeight} px ➔ Converted to A4 Portrait
-                        </div>
-                      )}
+                <div
+                  className="rounded-3 p-3"
+                  style={{
+                    border: '1px solid #e2e8f0',
+                    backgroundColor: 'rgba(248, 250, 252, 0.85)',
+                  }}
+                >
+                  <div className="d-flex align-items-center gap-3">
+                    {/* A4 Aspect Ratio Thumbnail */}
+                    <div
+                      className="rounded-2 border bg-white overflow-hidden flex-shrink-0 shadow-sm d-flex align-items-center justify-content-center"
+                      style={{ width: '48px', height: '64px', borderColor: '#e2e8f0' }}
+                    >
+                      <img
+                        src={uploadModal.previewUrl}
+                        alt="Selected border preview"
+                        className="w-100 h-100"
+                        style={{ objectFit: 'cover' }}
+                      />
                     </div>
-                  )}
 
-                  <div className="d-flex justify-content-center gap-2">
+                    {/* File Metadata */}
+                    <div className="flex-grow-1" style={{ minWidth: 0 }}>
+                      <p
+                        className="mb-0 fw-medium text-truncate"
+                        style={{ fontSize: '0.875rem', color: '#0f172a' }}
+                        title={uploadModal.originalFileName || uploadModal.file?.name}
+                      >
+                        {uploadModal.originalFileName || uploadModal.file?.name}
+                      </p>
+                      <div className="d-flex flex-wrap align-items-center gap-2 mt-1">
+                        <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                          {formatFileSize(uploadModal.file?.size)}
+                        </span>
+                        <span style={{ color: '#cbd5e1' }}>&bull;</span>
+                        <span
+                          className="d-inline-flex align-items-center gap-1 fw-medium px-2 py-1 rounded-2"
+                          style={{
+                            fontSize: '0.6875rem',
+                            color: '#047857',
+                            backgroundColor: '#ecfdf5',
+                            border: '1px solid rgba(167, 243, 208, 0.9)',
+                            lineHeight: 1.2,
+                          }}
+                        >
+                          <CheckCircle2 size={12} />
+                          A4 Portrait Ready
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Remove Action */}
                     <Button
                       type="button"
-                      size="sm"
-                      variant="outline-secondary"
-                      onClick={() => fileInputRef.current?.click()}
+                      variant="link"
+                      aria-label="Remove selected file"
+                      title="Remove file"
+                      disabled={uploadModal.uploading}
+                      onClick={clearSelectedFile}
+                      className="p-2 rounded-2 text-secondary border-0 text-decoration-none flex-shrink-0"
                     >
-                      <i className="ti ti-refresh me-1"></i> Change Image
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline-danger"
-                      onClick={() =>
-                        setUploadModal((prev) => ({
-                          ...prev,
-                          file: null,
-                          previewUrl: null,
-                          dimensions: null,
-                        }))
-                      }
-                    >
-                      <i className="ti ti-trash me-1"></i> Remove
+                      <Trash2 size={16} />
                     </Button>
                   </div>
                 </div>
               )}
 
-              <input
-                type="file"
-                ref={fileInputRef}
-                className="d-none"
-                accept=".jpg, .jpeg, image/jpeg"
-                onChange={handleFileChange}
-              />
-            </Form.Group>
-
-            {/* Dimension Guidance Note */}
-            <Alert variant="light" className="border py-2 px-3 mb-3 small text-muted">
-              <div className="d-flex align-items-start">
-                <i className="ti ti-sparkles fs-6 text-primary me-2 mt-1"></i>
-                <div>
-                  <strong className="text-dark">Automatic A4 Portrait Conversion:</strong>
-                  <div className="mt-1">
-                    You can upload any JPG certificate border image. The system will automatically
-                    convert and optimize it into exact{' '}
-                    <strong>A4 Portrait dimensions (2480 × 3508 px, 300 DPI)</strong> for
-                    high-resolution certificate generation and printing.
-                  </div>
+              {/* Inline Validation Error */}
+              {uploadModal.error && (
+                <div
+                  role="alert"
+                  className="d-flex align-items-center gap-2 mt-2 fw-medium text-danger"
+                  style={{ fontSize: '0.75rem' }}
+                >
+                  <AlertCircle size={15} className="flex-shrink-0" />
+                  <span>{uploadModal.error}</span>
                 </div>
-              </div>
-            </Alert>
-
-            {/* Status */}
-            <Form.Group controlId="borderUploadStatus" className="mb-0">
-              <Form.Label className="fw-semibold text-dark">Status</Form.Label>
-              <AppSelect
-                inputId="borderUploadStatus"
-                options={STATUS_OPTIONS}
-                value={
-                  STATUS_OPTIONS.find((o) => String(o.value) === String(uploadModal.status)) ||
-                  STATUS_OPTIONS[0]
-                }
-                onChange={(opt) =>
-                  setUploadModal((prev) => ({ ...prev, status: opt ? opt.value : '1' }))
-                }
-                isClearable={false}
-                isSearchable={false}
-                isDisabled={uploadModal.uploading}
-              />
+              )}
             </Form.Group>
+
+            {/* Active Status Toggle Switch Row */}
+            <div className="d-flex align-items-center justify-content-between gap-3 pt-1">
+              <div>
+                <label
+                  htmlFor="borderStatusToggle"
+                  className="fw-medium d-block mb-0"
+                  style={{
+                    fontSize: '0.875rem',
+                    color: '#1e293b',
+                    cursor: uploadModal.uploading ? 'not-allowed' : 'pointer',
+                    userSelect: 'none',
+                  }}
+                >
+                  Active Status
+                </label>
+                <p className="mb-0 mt-1" style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                  Make immediately available for certificate generation
+                </p>
+              </div>
+
+              <button
+                id="borderStatusToggle"
+                type="button"
+                role="switch"
+                aria-checked={uploadModal.status === '1'}
+                disabled={uploadModal.uploading}
+                onClick={() =>
+                  setUploadModal((prev) => ({
+                    ...prev,
+                    status: prev.status === '1' ? '2' : '1',
+                  }))
+                }
+                className="position-relative d-inline-flex flex-shrink-0 rounded-pill border-0 p-0"
+                style={{
+                  width: '44px',
+                  height: '24px',
+                  backgroundColor: uploadModal.status === '1' ? '#2563eb' : '#cbd5e1',
+                  transition: 'background-color 200ms ease-in-out',
+                  cursor: uploadModal.uploading ? 'not-allowed' : 'pointer',
+                }}
+              >
+                <span
+                  className="d-inline-block rounded-circle bg-white shadow-sm"
+                  style={{
+                    width: '20px',
+                    height: '20px',
+                    marginTop: '2px',
+                    transform: uploadModal.status === '1' ? 'translateX(22px)' : 'translateX(2px)',
+                    transition: 'transform 200ms ease-in-out',
+                  }}
+                />
+              </button>
+            </div>
           </Modal.Body>
 
-          <Modal.Footer>
+          <Modal.Footer
+            className="px-4 py-3 border-top bg-white gap-2"
+            style={{ borderColor: '#f1f5f9' }}
+          >
             <Button
               type="button"
               variant="outline-secondary"
               onClick={closeUploadModal}
               disabled={uploadModal.uploading}
+              className="px-3 fw-medium"
+              style={{ fontSize: '0.875rem' }}
             >
               Cancel
             </Button>
             <Button
               type="submit"
-              variant="primary"
-              className="d-inline-flex align-items-center"
+              variant={
+                uploadModal.file && uploadModal.dimensions?.isValidA4 && !uploadModal.converting
+                  ? 'primary'
+                  : 'light'
+              }
+              className="d-inline-flex align-items-center justify-content-center gap-2 px-3 fw-medium"
+              style={{
+                minWidth: '132px',
+                fontSize: '0.875rem',
+                ...(!uploadModal.file ||
+                !uploadModal.dimensions?.isValidA4 ||
+                uploadModal.converting
+                  ? { color: '#94a3b8', backgroundColor: '#f1f5f9', borderColor: '#f1f5f9' }
+                  : {}),
+              }}
               disabled={
-                uploadModal.uploading || !uploadModal.file || !uploadModal.dimensions?.isValidA4
+                uploadModal.uploading ||
+                uploadModal.converting ||
+                !uploadModal.file ||
+                !uploadModal.dimensions?.isValidA4
               }
             >
               {uploadModal.uploading ? (
                 <>
-                  <Spinner animation="border" size="sm" className="me-2" />
-                  Uploading...
+                  <Spinner animation="border" size="sm" />
+                  <span>Uploading...</span>
                 </>
               ) : (
-                'Upload Border'
+                <span>Upload Border</span>
               )}
             </Button>
           </Modal.Footer>

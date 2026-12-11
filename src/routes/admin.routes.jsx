@@ -103,6 +103,7 @@ const RolePermissionForm = lazy(() => import('../pages/admin/permissions/RolePer
 const BeneficiaryManagement = lazy(() => import('../pages/admin/payroll/BeneficiaryManagement'));
 const EditBeneficiary = lazy(() => import('../pages/admin/payroll/EditBeneficiary'));
 const SalaryManagement = lazy(() => import('../pages/admin/payroll/SalaryManagement'));
+const SalaryPaymentHistory = lazy(() => import('../pages/admin/payroll/SalaryPaymentHistory'));
 const AddSalary = lazy(() => import('../pages/admin/payroll/AddSalary'));
 const ExamList = lazy(() => import('../pages/admin/examinations/ExamList'));
 const AddExam = lazy(() => import('../pages/admin/examinations/AddExam'));
@@ -732,6 +733,7 @@ export const adminRoutes = (
       <Route path="payroll/salary/add" element={<Navigate to="/admin/payroll/salary" replace />} />
       <Route path="payroll/salaries" element={<SalaryManagement />} />
       <Route path="payroll/salaries/add" element={<Navigate to="/admin/payroll/salary" replace />} />
+      <Route path="payroll/salary-history" element={<SalaryPaymentHistory />} />
 
       {/* Roles & Permissions Routes */}
       <Route path="permissions" element={<Navigate to="/admin/roles-permissions" replace />} />
