@@ -47,7 +47,8 @@ const EditHostelRoom = () => {
           if (r) {
             setFormData({
               hostel_id: r.hostel_id ? String(r.hostel_id) : '',
-              room_number: r.room_number || '',
+              room_number:
+                r.room_number !== undefined && r.room_number !== null ? String(r.room_number) : '',
               sort_order: r.sort_order !== undefined ? String(r.sort_order) : '1',
               status: r.status !== undefined ? String(r.status) : '1',
             });
@@ -90,18 +91,20 @@ const EditHostelRoom = () => {
       toast.error('Please select a hostel.');
       return;
     }
-    if (!formData.room_number.trim()) {
+    const trimmedRoomNumber = String(formData.room_number ?? '').trim();
+    if (!trimmedRoomNumber) {
       toast.error('Please enter a room number.');
       return;
     }
 
     try {
       setSubmitting(true);
+      const payload = { ...formData, room_number: trimmedRoomNumber };
       if (isEdit) {
-        await updateHostelRoomApi(id, formData);
+        await updateHostelRoomApi(id, payload);
         toast.success('Hostel room updated successfully.');
       } else {
-        await createHostelRoomApi(formData);
+        await createHostelRoomApi(payload);
         toast.success('Hostel room created successfully.');
       }
       navigate('/admin/hostel/rooms');
