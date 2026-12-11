@@ -693,11 +693,7 @@ const SalaryManagement = () => {
       {/* ===================================================================== */}
       {!isTeacher && (
         <Card border="primary" className="mb-4 shadow-sm">
-          <Card.Header className="bg-primary-subtle d-flex align-items-center justify-content-between flex-wrap gap-2 py-3">
-            <Card.Title as="h5" className="mb-0 fw-bold text-dark d-flex align-items-center">
-              <i className="ti ti-users-group text-primary me-2 fs-5"></i>
-              Salary Payment &amp; Leave Deduction Calculator
-            </Card.Title>
+          <Card.Header className="bg-primary-subtle d-flex align-items-center flex-wrap gap-2 py-3">
             <div className="d-flex align-items-center gap-2 flex-wrap">
               <Badge
                 bg={bulkStep === 'select' ? 'primary' : 'light'}
