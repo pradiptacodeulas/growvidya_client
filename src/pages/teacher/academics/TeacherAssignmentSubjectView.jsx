@@ -81,6 +81,8 @@ const TeacherAssignmentSubjectView = () => {
       const subList = Array.isArray(subRes?.data) ? subRes.data : Array.isArray(subRes) ? subRes : [];
       const activeSubjects = subList.filter(
         (s) =>
+          s.class_id != null &&
+          Number(s.class_id) === Number(classId) &&
           Number(s.status) === 1 &&
           (!effectiveBranchId || !s.branch_id || Number(s.branch_id) === Number(effectiveBranchId))
       );

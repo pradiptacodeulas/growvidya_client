@@ -203,12 +203,25 @@ const ViewSubjectAssignments = () => {
         const currentSec = secList.find((s) => String(s.id) === String(sectionId));
         setSectionInfo(currentSec);
 
-        // Subject Info
+        // Subject Info (strictly verify subject belongs to the selected class)
         const subList = Array.isArray(subRes?.data) ? subRes.data : Array.isArray(subRes) ? subRes : [];
         const singleSub = subByIdRes?.data || subByIdRes;
+        const matchedSingleSub =
+          singleSub &&
+          singleSub.id &&
+          singleSub.class_id != null &&
+          Number(singleSub.class_id) === Number(classId)
+            ? singleSub
+            : null;
         const currentSub =
-          (singleSub && singleSub.id ? singleSub : null) ||
-          subList.find((s) => String(s.id) === String(subjectId));
+          matchedSingleSub ||
+          subList.find(
+            (s) =>
+              String(s.id) === String(subjectId) &&
+              s.class_id != null &&
+              Number(s.class_id) === Number(classId)
+          ) ||
+          null;
         setSubjectInfo(currentSub);
 
         if (isTeacher && (!clsData || !currentSub || (sectionId && !currentSec))) {

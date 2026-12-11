@@ -52,7 +52,7 @@ const AssignmentSubjectView = () => {
       const [clsRes, secRes, subRes, asgRes, typRes] = await Promise.all([
         fetchClassByIdApi(classId).catch(() => null),
         fetchSectionsApi(classId).catch(() => ({ data: [] })),
-        fetchSubjectsApi({ classId }).catch(() => ({ data: [] })),
+        fetchSubjectsApi({ classId, activeOnly: true }).catch(() => ({ data: [] })),
         fetchAssignmentsApi({ class_id: classId, section_id: sectionId }).catch(() => ({ data: [] })),
         fetchAssignmentTypesApi().catch(() => ({ data: [] })),
       ]);
@@ -74,16 +74,14 @@ const AssignmentSubjectView = () => {
       }
       setSectionInfo(currentSec);
 
-      let subList = Array.isArray(subRes?.data) ? subRes.data : Array.isArray(subRes) ? subRes : [];
-      if (subList.length === 0) {
-        const allSubs = await fetchSubjectsApi().catch(() => ({ data: [] }));
-        const allSubList = Array.isArray(allSubs?.data) ? allSubs.data : Array.isArray(allSubs) ? allSubs : [];
-        subList = allSubList;
-      }
+      const subList = Array.isArray(subRes?.data) ? subRes.data : Array.isArray(subRes) ? subRes : [];
       const classSubjects = subList.filter(
-        (s) => String(s.class_id) === String(classId) && s.status !== 4
+        (s) =>
+          s.class_id != null &&
+          Number(s.class_id) === Number(classId) &&
+          Number(s.status) === 1
       );
-      setSubjects(classSubjects.length > 0 ? classSubjects : subList.filter((s) => s.status !== 4));
+      setSubjects(classSubjects);
 
       const asgList = Array.isArray(asgRes?.data)
         ? asgRes.data

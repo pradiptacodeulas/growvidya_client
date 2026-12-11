@@ -383,18 +383,26 @@ const AddAssignmentForm = () => {
         ? sectionsRes
         : [];
 
-      // 3. Fetch Subject details and verify branch ownership
+      // 3. Fetch Subject details and verify class & branch ownership
       let resolvedSubject = null;
       if (currentSubId) {
         try {
           const singleSubRes = await fetchSubjectById(currentSubId).catch(() => null);
           const singleSubData = singleSubRes?.data || singleSubRes;
-          if (singleSubData && singleSubData.id) {
+          const matchesClass =
+            !currentClsId ||
+            (singleSubData?.class_id != null && Number(singleSubData.class_id) === Number(currentClsId));
+          if (singleSubData && singleSubData.id && matchesClass) {
             resolvedSubject = singleSubData;
           } else if (currentClsId) {
             const subRes = await fetchSubjects({ classId: currentClsId, ...branchQuery }).catch(() => ({ data: [] }));
             const subjectsList = Array.isArray(subRes?.data) ? subRes.data : Array.isArray(subRes) ? subRes : [];
-            const currentSub = subjectsList.find((s) => String(s.id) === String(currentSubId));
+            const currentSub = subjectsList.find(
+              (s) =>
+                String(s.id) === String(currentSubId) &&
+                s.class_id != null &&
+                Number(s.class_id) === Number(currentClsId)
+            );
             if (currentSub) resolvedSubject = currentSub;
           }
         } catch (subErr) {
