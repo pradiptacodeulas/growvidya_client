@@ -121,3 +121,11 @@ export const recordManualCheckOutApi = async (entityType, data) => {
   const response = await apiClient.post(`/admin/attendance/${entityType}/check-out`, data);
   return response.data;
 };
+
+/**
+ * Bulk manual check-out for multiple students
+ */
+export const recordStudentBulkCheckOutApi = async (data) => {
+  const response = await apiClient.post('/admin/attendance/student/check-out/bulk', data);
+  return response.data;
+};

@@ -27,6 +27,7 @@ const DataTable = ({
   onSelectRow = null,
   onSelectAll = null,
   idKey = 'id',
+  isRowSelectable = null,
   // Custom headers & actions
   title = null,
   headerActions = null,
@@ -150,14 +151,19 @@ const DataTable = ({
     }
   };
 
+  const selectableRows = useMemo(
+    () => (isRowSelectable ? displayData.filter((row) => isRowSelectable(row)) : displayData),
+    [displayData, isRowSelectable]
+  );
+
   const isAllCurrentSelected =
     selectable &&
-    displayData.length > 0 &&
-    displayData.every((row) => selectedIds.includes(row[idKey]));
+    selectableRows.length > 0 &&
+    selectableRows.every((row) => selectedIds.includes(row[idKey]));
 
   const isSomeCurrentSelected =
     selectable &&
-    displayData.some((row) => selectedIds.includes(row[idKey])) &&
+    selectableRows.some((row) => selectedIds.includes(row[idKey])) &&
     !isAllCurrentSelected;
 
   const colSpan = columns.length + (selectable ? 1 : 0);
@@ -309,7 +315,8 @@ const DataTable = ({
             ) : (
               displayData.map((row, rIdx) => {
                 const rowId = row[idKey] !== undefined ? row[idKey] : rIdx;
-                const isSelected = selectable && selectedIds.includes(rowId);
+                const rowCanSelect = !isRowSelectable || Boolean(isRowSelectable(row));
+                const isSelected = selectable && rowCanSelect && selectedIds.includes(rowId);
 
                 return (
                   <tr key={rowId} className={isSelected ? 'table-primary' : ''}>
@@ -319,7 +326,8 @@ const DataTable = ({
                           type="checkbox"
                           aria-label={`Select row ${rIdx + 1}`}
                           checked={isSelected}
-                          onChange={() => onSelectRow && onSelectRow(rowId, row)}
+                          disabled={!rowCanSelect}
+                          onChange={() => rowCanSelect && onSelectRow && onSelectRow(rowId, row)}
                           className="mb-0 d-inline-block"
                         />
                       </td>

@@ -43,9 +43,23 @@ export const saveTeacherStudentAttendanceApi = async (data) =>
     body: JSON.stringify(data),
   });
 
+export const recordTeacherStudentCheckOutApi = async (data) =>
+  await apiFetch('/teacher/attendance/student/check-out', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+
+export const recordTeacherStudentBulkCheckOutApi = async (data) =>
+  await apiFetch('/teacher/attendance/student/check-out/bulk', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+
 export default {
   fetchTeacherAttendanceMetaApi,
   fetchTeacherStudentAttendanceListApi,
   fetchTeacherStudentsForAttendanceApi,
   saveTeacherStudentAttendanceApi,
+  recordTeacherStudentCheckOutApi,
+  recordTeacherStudentBulkCheckOutApi,
 };

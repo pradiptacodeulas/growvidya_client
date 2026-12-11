@@ -65,6 +65,16 @@ const getSourceBadge = (source) => {
       </Badge>
     );
   }
+  if (s === 'teacher') {
+    return (
+      <Badge
+        bg="warning-subtle"
+        className="text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1 fw-medium"
+      >
+        <i className="ti ti-school"></i>Teacher
+      </Badge>
+    );
+  }
   if (s === 'admin') {
     return (
       <Badge
@@ -152,6 +162,10 @@ const StudentAttendanceList = () => {
   const [totalRecords, setTotalRecords] = useState(0);
   const [search, setSearch] = useState('');
   const [checkOutTarget, setCheckOutTarget] = useState(null);
+  const [selectedCheckOutIds, setSelectedCheckOutIds] = useState([]);
+  const [bulkCheckOutRecords, setBulkCheckOutRecords] = useState(null);
+
+  const canCheckOutOnDate = !isTeacher || filter.date === todayStr;
 
   // Load Meta Options
   useEffect(() => {
@@ -231,6 +245,7 @@ const StudentAttendanceList = () => {
 
         const list = res?.data?.students || [];
         setStudentList(list);
+        setSelectedCheckOutIds([]);
 
         if (res?.data?.pagination) {
           setTotalRecords(res.data.pagination.total || 0);
@@ -312,6 +327,46 @@ const StudentAttendanceList = () => {
     setCurrentPage(1);
     loadAttendance(filter.class_id, filter.section_id, filter.academic_year, filter.date, 1, size, search);
   };
+
+  const isRowEligibleForCheckOut = useCallback(
+    (r) => [1, 2, 3].includes(Number(r.attendance)) && !r.check_out_time,
+    []
+  );
+
+  const eligibleCheckOutRows = useMemo(
+    () => studentList.filter(isRowEligibleForCheckOut),
+    [studentList, isRowEligibleForCheckOut]
+  );
+
+  const selectedEligibleRecords = useMemo(() => {
+    const idSet = new Set(selectedCheckOutIds.map(String));
+    return eligibleCheckOutRows.filter((r) => idSet.has(String(r.student_id ?? r.id)));
+  }, [eligibleCheckOutRows, selectedCheckOutIds]);
+
+  const handleToggleSelectRow = useCallback(
+    (rowId) => {
+      const target = eligibleCheckOutRows.find(
+        (r) => String(r.student_id ?? r.id) === String(rowId)
+      );
+      if (!target) return;
+      setSelectedCheckOutIds((prev) =>
+        prev.some((id) => String(id) === String(rowId))
+          ? prev.filter((id) => String(id) !== String(rowId))
+          : [...prev, rowId]
+      );
+    },
+    [eligibleCheckOutRows]
+  );
+
+  const handleToggleSelectAll = useCallback(() => {
+    const eligibleIds = eligibleCheckOutRows.map((r) => r.student_id ?? r.id);
+    setSelectedCheckOutIds((prev) => {
+      const prevSet = new Set(prev.map(String));
+      const allSelected =
+        eligibleIds.length > 0 && eligibleIds.every((id) => prevSet.has(String(id)));
+      return allSelected ? [] : eligibleIds;
+    });
+  }, [eligibleCheckOutRows]);
 
   const columns = useMemo(
     () => [
@@ -396,12 +451,12 @@ const StudentAttendanceList = () => {
       {
         accessorKey: 'check_out_time',
         header: 'Check-out',
-        width: '125px',
+        width: '140px',
         align: 'center',
         cell: ({ value, row }) => {
           const isPresentLike = [1, 2, 3].includes(Number(row.attendance));
           if (!value) {
-            return !isTeacher && isPresentLike ? (
+            return canCheckOutOnDate && isPresentLike ? (
               <Button
                 variant="outline-warning"
                 size="sm"
@@ -416,11 +471,25 @@ const StudentAttendanceList = () => {
             );
           }
           return (
-            <span
-              className="text-dark small"
-              title={row.check_out_source ? `Check-out via ${row.check_out_source}` : undefined}
-            >
-              {formatAttendanceTime(value)}
+            <span className="d-inline-flex align-items-center gap-1">
+              <span
+                className="text-dark small"
+                title={row.check_out_source ? `Check-out via ${row.check_out_source}` : undefined}
+              >
+                {formatAttendanceTime(value)}
+              </span>
+              {!isTeacher && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="p-0 text-muted"
+                  onClick={() => setCheckOutTarget(row)}
+                  title="Edit check-out time"
+                  aria-label="Edit check-out time"
+                >
+                  <i className="ti ti-edit" style={{ fontSize: '0.85rem' }}></i>
+                </Button>
+              )}
             </span>
           );
         },
@@ -441,7 +510,7 @@ const StudentAttendanceList = () => {
         cell: ({ value }) => <span className="text-muted small">{value || '—'}</span>,
       },
     ],
-    [basePath, isTeacher]
+    [basePath, isTeacher, canCheckOutOnDate]
   );
 
   const classOptions = useMemo(
@@ -605,6 +674,25 @@ const StudentAttendanceList = () => {
         columns={columns}
         data={studentList}
         loading={loading}
+        selectable={canCheckOutOnDate && eligibleCheckOutRows.length > 0}
+        selectedIds={selectedCheckOutIds}
+        onSelectRow={handleToggleSelectRow}
+        onSelectAll={handleToggleSelectAll}
+        isRowSelectable={isRowEligibleForCheckOut}
+        idKey="student_id"
+        headerActions={
+          canCheckOutOnDate && selectedEligibleRecords.length > 0 ? (
+            <Button
+              variant="warning"
+              size="sm"
+              className="d-inline-flex align-items-center fw-semibold"
+              onClick={() => setBulkCheckOutRecords(selectedEligibleRecords)}
+            >
+              <i className="ti ti-logout me-1"></i>
+              Check Out Selected ({selectedEligibleRecords.length})
+            </Button>
+          ) : null
+        }
         pagination={{
           page: currentPage,
           limit: pageSize,
@@ -619,26 +707,30 @@ const StudentAttendanceList = () => {
         emptyMessage="No student attendance records found for the selected criteria."
       />
 
-      {!isTeacher && (
-        <ManualCheckOutModal
-          show={Boolean(checkOutTarget)}
-          onHide={() => setCheckOutTarget(null)}
-          entityType="student"
-          record={checkOutTarget}
-          date={filter.date}
-          onSuccess={() =>
-            loadAttendance(
-              filter.class_id,
-              filter.section_id,
-              filter.academic_year,
-              filter.date,
-              currentPage,
-              pageSize,
-              search
-            )
-          }
-        />
-      )}
+      <ManualCheckOutModal
+        show={Boolean(checkOutTarget || (bulkCheckOutRecords && bulkCheckOutRecords.length > 0))}
+        onHide={() => {
+          setCheckOutTarget(null);
+          setBulkCheckOutRecords(null);
+        }}
+        entityType="student"
+        record={checkOutTarget}
+        bulkRecords={bulkCheckOutRecords}
+        date={filter.date}
+        isTeacher={isTeacher}
+        onSuccess={() => {
+          setSelectedCheckOutIds([]);
+          loadAttendance(
+            filter.class_id,
+            filter.section_id,
+            filter.academic_year,
+            filter.date,
+            currentPage,
+            pageSize,
+            search
+          );
+        }}
+      />
     </div>
   );
 };

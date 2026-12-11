@@ -28,7 +28,9 @@ import {
 } from '../../../api/teacherAttendance.api';
 import Avatar from '../../../components/common/Avatar';
 import AppSelect from '../../../components/common/AppSelect';
+import ManualCheckOutModal from '../../../components/attendance/ManualCheckOutModal';
 import { encodeParam } from '../../../utils/idHelper';
+import { formatAttendanceTime } from '../../../utils/attendanceTime.util';
 import NoData from '../../../components/common/NoData';
 
 const PAGE_SIZE = 20;
@@ -70,6 +72,7 @@ const AddStudentAttendance = () => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [metaReady, setMetaReady] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [checkOutTarget, setCheckOutTarget] = useState(null);
   const requestIdRef = useRef(0);
   const loadingMoreRef = useRef(false);
   const scrollContainerRef = useRef(null);
@@ -592,11 +595,18 @@ const AddStudentAttendance = () => {
                       <th>Class</th>
                       <th>Section</th>
                       <th>Attendance</th>
+                      <th>Check-out</th>
                       <th style={{ minWidth: '200px' }}>Notes</th>
                     </tr>
                   </thead>
                   <tbody>
                     {students.map((st) => {
+                      const isSavedPresent = [1, 2, 3].includes(Number(st.attendance));
+                      const canCheckOutRow =
+                        !isLockedForTeacher &&
+                        isSavedPresent &&
+                        !st.check_out_time &&
+                        !submitting;
                       return (
                         <tr key={st.id}>
                           <td>
@@ -651,6 +661,41 @@ const AddStudentAttendance = () => {
                                 className="mb-0"
                               />
                             </Stack>
+                          </td>
+                          <td className="text-nowrap">
+                            {st.check_out_time ? (
+                              <span className="d-inline-flex align-items-center gap-1 small text-dark">
+                                <Badge bg="success-subtle" text="success" className="border border-success-subtle fw-medium">
+                                  Out {formatAttendanceTime(st.check_out_time)}
+                                </Badge>
+                                {!isTeacher && !submitting && (
+                                  <Button
+                                    type="button"
+                                    variant="link"
+                                    size="sm"
+                                    className="p-0 text-muted"
+                                    onClick={() => setCheckOutTarget(st)}
+                                    title="Edit check-out time"
+                                    aria-label="Edit check-out time"
+                                  >
+                                    <i className="ti ti-edit" style={{ fontSize: '0.85rem' }}></i>
+                                  </Button>
+                                )}
+                              </span>
+                            ) : canCheckOutRow ? (
+                              <Button
+                                type="button"
+                                variant="outline-warning"
+                                size="sm"
+                                className="py-0 px-2"
+                                onClick={() => setCheckOutTarget(st)}
+                                title="Record manual check-out"
+                              >
+                                <i className="ti ti-logout me-1"></i>Check Out
+                              </Button>
+                            ) : (
+                              <span className="text-muted small">—</span>
+                            )}
                           </td>
                           <td>
                             <Form.Control
@@ -722,6 +767,36 @@ const AddStudentAttendance = () => {
           </Form>
         )}
       </Card>
+
+      <ManualCheckOutModal
+        show={Boolean(checkOutTarget)}
+        onHide={() => setCheckOutTarget(null)}
+        entityType="student"
+        record={checkOutTarget}
+        date={filter.date}
+        isTeacher={isTeacher}
+        onSuccess={(result) => {
+          if (result?.check_out_time && checkOutTarget) {
+            const targetId = checkOutTarget.student_id ?? checkOutTarget.id;
+            setStudents((prev) =>
+              prev.map((s) =>
+                String(s.student_id ?? s.id) === String(targetId)
+                  ? {
+                      ...s,
+                      check_out_time: result.check_out_time,
+                      check_out_source: result.check_out_source,
+                      working_minutes: result.working_minutes,
+                      is_checked_out: true,
+                      can_check_out: false,
+                    }
+                  : s
+              )
+            );
+          } else {
+            loadStudents(1, false);
+          }
+        }}
+      />
     </div>
   );
 };
