@@ -209,6 +209,8 @@ const AddStudent = () => {
   const [fatherCities, setFatherCities] = useState([]);
   const [motherStates, setMotherStates] = useState([]);
   const [motherCities, setMotherCities] = useState([]);
+  const [otherGuardianStates, setOtherGuardianStates] = useState([]);
+  const [otherGuardianCities, setOtherGuardianCities] = useState([]);
   const [currentStates, setCurrentStates] = useState([]);
   const [currentCities, setCurrentCities] = useState([]);
   const [permanentStates, setPermanentStates] = useState([]);
@@ -325,6 +327,8 @@ const AddStudent = () => {
   });
 
   const [guardianRelation, setGuardianRelation] = useState('1'); // 1=Father, 2=Mother, 3=Others
+  const [otherGuardianImgPreview, setOtherGuardianImgPreview] = useState('');
+  const [otherGuardianImgFile, setOtherGuardianImgFile] = useState(null);
   const [otherGuardianInfo, setOtherGuardianInfo] = useState({
     first_name: '',
     last_name: '',
@@ -332,6 +336,12 @@ const AddStudent = () => {
     email: '',
     occupation: '',
     relation: '',
+    country: '',
+    state: '',
+    city: '',
+    postal_code: '',
+    address_1: '',
+    address_2: '',
   });
 
   // Tab 3: Siblings State
@@ -673,14 +683,72 @@ const AddStudent = () => {
       setGuardianRelation(gRel);
 
       const ogInfo = s.other_guardian_info || {};
+      const ogFirst = s.other_guardian_first_name || ogInfo.first_name || '';
+      const ogLast = s.other_guardian_last_name || ogInfo.last_name || '';
+      const ogPhone = s.other_guardian_phone || ogInfo.phone || '';
+      const ogEmail = s.other_guardian_email || ogInfo.email || '';
+      const ogOcc = s.other_guardian_occupation || ogInfo.occupation || '';
+      const ogRelation = s.other_guardian_relation || ogInfo.relation || '';
+      const ogPic = s.other_guardian_picture || ogInfo.picture || '';
+      const ogCountry = s.other_guardian_country
+        ? String(s.other_guardian_country)
+        : ogInfo.country
+        ? String(ogInfo.country)
+        : '';
+      const ogState = s.other_guardian_state
+        ? String(s.other_guardian_state)
+        : ogInfo.state
+        ? String(ogInfo.state)
+        : '';
+      const ogCity = s.other_guardian_city
+        ? String(s.other_guardian_city)
+        : ogInfo.city
+        ? String(ogInfo.city)
+        : '';
+      const ogPostal = s.other_guardian_postal_code || ogInfo.postal_code || '';
+      const ogAddr1 = s.other_guardian_address_1 || ogInfo.address_1 || '';
+      const ogAddr2 = s.other_guardian_address_2 || ogInfo.address_2 || '';
+
       setOtherGuardianInfo({
-        first_name: s.other_guardian_first_name || ogInfo.first_name || '',
-        last_name: s.other_guardian_last_name || ogInfo.last_name || '',
-        phone: s.other_guardian_phone || ogInfo.phone || '',
-        email: s.other_guardian_email || ogInfo.email || '',
-        occupation: s.other_guardian_occupation || ogInfo.occupation || '',
-        relation: s.other_guardian_relation || ogInfo.relation || '',
+        first_name: ogFirst,
+        last_name: ogLast,
+        phone: ogPhone,
+        email: ogEmail,
+        occupation: ogOcc,
+        relation: ogRelation,
+        country: ogCountry,
+        state: ogState,
+        city: ogCity,
+        postal_code: ogPostal,
+        address_1: ogAddr1,
+        address_2: ogAddr2,
       });
+
+      if (ogPic) {
+        setOtherGuardianImgPreview(formatImageUrl(ogPic));
+      } else {
+        setOtherGuardianImgPreview('');
+      }
+
+      if (ogCountry) {
+        try {
+          const ogStatesRes = await apiClient.get(`/admin/academics/states?country_id=${ogCountry}`);
+          const ogStatesList = ogStatesRes.data?.data || [];
+          setOtherGuardianStates(ogStatesList);
+          const resolvedOgState = resolveId(ogStatesList, ogState, 'state');
+          if (resolvedOgState) {
+            setOtherGuardianInfo((prev) => ({ ...prev, state: resolvedOgState }));
+            const ogCitiesRes = await apiClient.get(`/admin/academics/cities?state_id=${resolvedOgState}`);
+            const ogCitiesList = ogCitiesRes.data?.data || [];
+            setOtherGuardianCities(ogCitiesList);
+            const resolvedOgCity =
+              resolveId(ogCitiesList, ogCity, 'name') || resolveId(ogCitiesList, ogCity, 'city');
+            if (resolvedOgCity) {
+              setOtherGuardianInfo((prev) => ({ ...prev, city: resolvedOgCity }));
+            }
+          }
+        } catch (e) {}
+      }
 
       // Addresses
       if (s.current_address) {
@@ -1840,7 +1908,15 @@ const AddStudent = () => {
 
       if (guardianRelation === '3') {
         if (!otherGuardianInfo.first_name?.trim()) newErrors.other_guardian_first_name = true;
+        if (!otherGuardianInfo.last_name?.trim()) newErrors.other_guardian_last_name = true;
         if (!otherGuardianInfo.phone) newErrors.other_guardian_phone = true;
+        if (!otherGuardianInfo.email?.trim()) newErrors.other_guardian_email = true;
+        if (!otherGuardianInfo.occupation?.trim()) newErrors.other_guardian_occupation = true;
+        if (!otherGuardianInfo.country) newErrors.other_guardian_country = true;
+        if (!otherGuardianInfo.state) newErrors.other_guardian_state = true;
+        if (!otherGuardianInfo.city) newErrors.other_guardian_city = true;
+        if (!otherGuardianInfo.postal_code?.trim()) newErrors.other_guardian_postal_code = true;
+        if (!otherGuardianInfo.address_1?.trim()) newErrors.other_guardian_address_1 = true;
       }
     }
 
@@ -1971,6 +2047,11 @@ const AddStudent = () => {
       setActiveTab('parents');
       return;
     }
+    if (guardianRelation === '3' && otherGuardianImgFile && otherGuardianImgFile.size > MAX_IMAGE_SIZE) {
+      toast.error("Guardian's profile picture must not exceed 100 KB.");
+      setActiveTab('parents');
+      return;
+    }
 
     if (admissionNumberError) {
       toast.error(admissionNumberError);
@@ -2030,7 +2111,13 @@ const AddStudent = () => {
           mother_picture: motherImgPreview || motherInfo.mother_picture || null,
         },
         guardian_relation: guardianRelation,
-        other_guardian_info: guardianRelation === '3' ? otherGuardianInfo : null,
+        other_guardian_info:
+          guardianRelation === '3'
+            ? {
+                ...otherGuardianInfo,
+                picture: otherGuardianImgPreview || otherGuardianInfo.picture || null,
+              }
+            : null,
         has_sibling: hasSibling,
         siblings,
         current_address: currentAddress,
@@ -2207,6 +2294,16 @@ const AddStudent = () => {
   const motherCityOptions = useMemo(
     () => motherCities.map((ct) => ({ value: String(ct.id), label: ct.name || ct.city })),
     [motherCities]
+  );
+
+  const otherGuardianStateOptions = useMemo(
+    () => otherGuardianStates.map((s) => ({ value: String(s.id), label: s.state })),
+    [otherGuardianStates]
+  );
+
+  const otherGuardianCityOptions = useMemo(
+    () => otherGuardianCities.map((ct) => ({ value: String(ct.id), label: ct.name || ct.city })),
+    [otherGuardianCities]
   );
 
   const currentStateOptions = useMemo(
@@ -3736,12 +3833,74 @@ const AddStudent = () => {
                     </div>
 
                     {guardianRelation === '3' && (
-                      <div className="border rounded p-3 bg-light">
+                      <div className="mt-3">
+                        <div className="d-flex align-items-center flex-wrap gap-3 mb-3">
+                          <div
+                            className="d-flex align-items-center justify-content-center rounded bg-light text-secondary flex-shrink-0 overflow-hidden"
+                            style={{
+                              width: 80,
+                              height: 80,
+                              borderWidth: 1,
+                              borderStyle: 'dashed',
+                              borderColor: '#ced4da',
+                            }}
+                          >
+                            {otherGuardianImgPreview ? (
+                              <img
+                                src={otherGuardianImgPreview}
+                                alt="Guardian"
+                                className="w-100 h-100 object-fit-cover"
+                              />
+                            ) : (
+                              <i className="ti ti-photo-plus fs-4"></i>
+                            )}
+                          </div>
+                          <div>
+                            <div className="d-flex align-items-center gap-2 mb-2">
+                              <label
+                                className="btn btn-outline-primary btn-sm mb-0"
+                                style={{ cursor: 'pointer' }}
+                              >
+                                <i className="ti ti-upload me-1"></i>
+                                Upload
+                                <input
+                                  type="file"
+                                  className="d-none"
+                                  accept="image/*"
+                                  onChange={(e) =>
+                                    handleImageUpload(
+                                      e,
+                                      setOtherGuardianImgFile,
+                                      setOtherGuardianImgPreview
+                                    )
+                                  }
+                                />
+                              </label>
+                              <Button
+                                type="button"
+                                variant="outline-secondary"
+                                size="sm"
+                                onClick={() =>
+                                  removeImage(
+                                    setOtherGuardianImgFile,
+                                    setOtherGuardianImgPreview
+                                  )
+                                }
+                              >
+                                Remove
+                              </Button>
+                            </div>
+                            <small className="text-muted d-block">
+                              Upload image size max 100 KB, Format JPG, PNG, JPEG
+                            </small>
+                          </div>
+                        </div>
+
                         <Row className="g-3">
                           <Col lg={3} md={6}>
                             <Form.Group>
                               <Form.Label className="fw-semibold">
-                                Guardian First Name <span className="text-danger">*</span>
+                                First Name <span className="text-danger">*</span>
                               </Form.Label>
                               <Form.Control
                                 type="text"
@@ -3759,16 +3918,20 @@ const AddStudent = () => {
                           </Col>
                           <Col lg={3} md={6}>
                             <Form.Group>
-                              <Form.Label className="fw-semibold">Guardian Last Name</Form.Label>
+                              <Form.Label className="fw-semibold">
+                                Last Name <span className="text-danger">*</span>
+                              </Form.Label>
                               <Form.Control
                                 type="text"
+                                isInvalid={Boolean(errors.other_guardian_last_name)}
                                 value={otherGuardianInfo.last_name}
-                                onChange={(e) =>
+                                onChange={(e) => {
                                   setOtherGuardianInfo((prev) => ({
                                     ...prev,
                                     last_name: e.target.value,
-                                  }))
-                                }
+                                  }));
+                                  clearError('other_guardian_last_name');
+                                }}
                               />
                             </Form.Group>
                           </Col>
@@ -3793,6 +3956,44 @@ const AddStudent = () => {
                           </Col>
                           <Col lg={3} md={6}>
                             <Form.Group>
+                              <Form.Label className="fw-semibold">
+                                Email <span className="text-danger">*</span>
+                              </Form.Label>
+                              <Form.Control
+                                type="email"
+                                isInvalid={Boolean(errors.other_guardian_email)}
+                                value={otherGuardianInfo.email}
+                                onChange={(e) => {
+                                  setOtherGuardianInfo((prev) => ({
+                                    ...prev,
+                                    email: e.target.value,
+                                  }));
+                                  clearError('other_guardian_email');
+                                }}
+                              />
+                            </Form.Group>
+                          </Col>
+                          <Col lg={3} md={6}>
+                            <Form.Group>
+                              <Form.Label className="fw-semibold">
+                                Occupation <span className="text-danger">*</span>
+                              </Form.Label>
+                              <Form.Control
+                                type="text"
+                                isInvalid={Boolean(errors.other_guardian_occupation)}
+                                value={otherGuardianInfo.occupation}
+                                onChange={(e) => {
+                                  setOtherGuardianInfo((prev) => ({
+                                    ...prev,
+                                    occupation: e.target.value,
+                                  }));
+                                  clearError('other_guardian_occupation');
+                                }}
+                              />
+                            </Form.Group>
+                          </Col>
+                          <Col lg={3} md={6}>
+                            <Form.Group>
                               <Form.Label className="fw-semibold">Relation</Form.Label>
                               <Form.Control
                                 type="text"
@@ -3802,6 +4003,154 @@ const AddStudent = () => {
                                   setOtherGuardianInfo((prev) => ({
                                     ...prev,
                                     relation: e.target.value,
+                                  }))
+                                }
+                              />
+                            </Form.Group>
+                          </Col>
+                          <Col lg={3} md={6}>
+                            <Form.Group>
+                              <Form.Label className="fw-semibold">
+                                Country <span className="text-danger">*</span>
+                              </Form.Label>
+                              <AppSelect
+                                id="guardian-country-select"
+                                options={countryOptions}
+                                value={findSelectedOption(
+                                  countryOptions,
+                                  otherGuardianInfo.country
+                                )}
+                                placeholder="Select Country"
+                                isInvalid={Boolean(errors.other_guardian_country)}
+                                className={errors.other_guardian_country ? 'is-invalid' : ''}
+                                onChange={(opt) => {
+                                  const cid = opt?.value || '';
+                                  setOtherGuardianInfo((prev) => ({
+                                    ...prev,
+                                    country: cid,
+                                    state: '',
+                                    city: '',
+                                  }));
+                                  setOtherGuardianCities([]);
+                                  clearError('other_guardian_country');
+                                  fetchStates(cid, setOtherGuardianStates);
+                                }}
+                              />
+                            </Form.Group>
+                          </Col>
+                          <Col lg={3} md={6}>
+                            <Form.Group>
+                              <Form.Label className="fw-semibold">
+                                State <span className="text-danger">*</span>
+                              </Form.Label>
+                              <AppSelect
+                                id="guardian-state-select"
+                                options={otherGuardianStateOptions}
+                                value={findSelectedOption(
+                                  otherGuardianStateOptions,
+                                  otherGuardianInfo.state
+                                )}
+                                placeholder={
+                                  otherGuardianInfo.country
+                                    ? 'Select State'
+                                    : 'Select Country first'
+                                }
+                                isDisabled={!otherGuardianInfo.country}
+                                isInvalid={Boolean(errors.other_guardian_state)}
+                                className={errors.other_guardian_state ? 'is-invalid' : ''}
+                                onChange={(opt) => {
+                                  const sid = opt?.value || '';
+                                  setOtherGuardianInfo((prev) => ({
+                                    ...prev,
+                                    state: sid,
+                                    city: '',
+                                  }));
+                                  clearError('other_guardian_state');
+                                  fetchCities(sid, setOtherGuardianCities);
+                                }}
+                              />
+                            </Form.Group>
+                          </Col>
+                          <Col lg={3} md={6}>
+                            <Form.Group>
+                              <Form.Label className="fw-semibold">
+                                City <span className="text-danger">*</span>
+                              </Form.Label>
+                              <AppSelect
+                                id="guardian-city-select"
+                                options={otherGuardianCityOptions}
+                                value={findSelectedOption(
+                                  otherGuardianCityOptions,
+                                  otherGuardianInfo.city
+                                )}
+                                placeholder={
+                                  otherGuardianInfo.state
+                                    ? 'Select City'
+                                    : 'Select State first'
+                                }
+                                isDisabled={!otherGuardianInfo.state}
+                                isInvalid={Boolean(errors.other_guardian_city)}
+                                className={errors.other_guardian_city ? 'is-invalid' : ''}
+                                onChange={(opt) => {
+                                  setOtherGuardianInfo((prev) => ({
+                                    ...prev,
+                                    city: opt?.value || '',
+                                  }));
+                                  clearError('other_guardian_city');
+                                }}
+                              />
+                            </Form.Group>
+                          </Col>
+                          <Col lg={3} md={6}>
+                            <Form.Group>
+                              <Form.Label className="fw-semibold">
+                                Postal Code <span className="text-danger">*</span>
+                              </Form.Label>
+                              <Form.Control
+                                type="text"
+                                isInvalid={Boolean(errors.other_guardian_postal_code)}
+                                value={otherGuardianInfo.postal_code}
+                                onChange={(e) => {
+                                  setOtherGuardianInfo((prev) => ({
+                                    ...prev,
+                                    postal_code: e.target.value,
+                                  }));
+                                  clearError('other_guardian_postal_code');
+                                }}
+                              />
+                            </Form.Group>
+                          </Col>
+                          <Col lg={3} md={6}>
+                            <Form.Group>
+                              <Form.Label className="fw-semibold">
+                                Address 1 <span className="text-danger">*</span>
+                              </Form.Label>
+                              <Form.Control
+                                type="text"
+                                isInvalid={Boolean(errors.other_guardian_address_1)}
+                                value={otherGuardianInfo.address_1}
+                                onChange={(e) => {
+                                  setOtherGuardianInfo((prev) => ({
+                                    ...prev,
+                                    address_1: e.target.value,
+                                  }));
+                                  clearError('other_guardian_address_1');
+                                }}
+                              />
+                            </Form.Group>
+                          </Col>
+                          <Col lg={3} md={6}>
+                            <Form.Group>
+                              <Form.Label className="fw-semibold">
+                                Address 2 (Optional)
+                              </Form.Label>
+                              <Form.Control
+                                type="text"
+                                value={otherGuardianInfo.address_2}
+                                onChange={(e) =>
+                                  setOtherGuardianInfo((prev) => ({
+                                    ...prev,
+                                    address_2: e.target.value,
                                   }))
                                 }
                               />
