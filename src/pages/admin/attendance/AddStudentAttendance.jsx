@@ -28,9 +28,10 @@ import {
 } from '../../../api/teacherAttendance.api';
 import Avatar from '../../../components/common/Avatar';
 import AppSelect from '../../../components/common/AppSelect';
-import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import { encodeParam } from '../../../utils/idHelper';
 import NoData from '../../../components/common/NoData';
+
+const PAGE_SIZE = 20;
 
 const AddStudentAttendance = () => {
   const { teacher, isAuthenticated: isTeacherAuth } = useSelector((state) => state.teacherAuth);
@@ -66,15 +67,18 @@ const AddStudentAttendance = () => {
   const [attendanceData, setAttendanceData] = useState({});
   const [notesData, setNotesData] = useState({});
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [metaReady, setMetaReady] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const requestIdRef = useRef(0);
+  const loadingMoreRef = useRef(false);
+  const scrollContainerRef = useRef(null);
+  const sentinelRef = useRef(null);
 
-  // Server-level Pagination
+  // Server-side Infinite Scroll State
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [totalPages, setTotalPages] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
 
   // Load Meta Options
   useEffect(() => {
@@ -85,6 +89,8 @@ const AddStudentAttendance = () => {
         setAttendanceData({});
         setNotesData({});
         setCurrentPage(1);
+        setTotalRecords(0);
+        setHasMore(false);
 
         const fetchMeta = isTeacher ? fetchTeacherAttendanceMetaApi : fetchAttendanceMetaApi;
         const res = await fetchMeta();
@@ -130,6 +136,7 @@ const AddStudentAttendance = () => {
     setAttendanceData({});
     setNotesData({});
     setCurrentPage(1);
+    setHasMore(false);
     setFilter((prev) => ({
       ...prev,
       academic_year: academicYearId,
@@ -143,6 +150,7 @@ const AddStudentAttendance = () => {
     setAttendanceData({});
     setNotesData({});
     setCurrentPage(1);
+    setHasMore(false);
     setFilter((prev) => ({
       ...prev,
       class_id: classId,
@@ -154,21 +162,34 @@ const AddStudentAttendance = () => {
     setAttendanceData({});
     setNotesData({});
     setCurrentPage(1);
+    setHasMore(false);
     setFilter((prev) => ({
       ...prev,
       section_id: sectionId,
     }));
   };
 
-  // Fetch Student Roster with Server Pagination
+  // Fetch Student Roster with Server-Side Infinite Scrolling
   const loadStudents = useCallback(
-    async (targetPage = 1) => {
+    async (targetPage = 1, append = false) => {
       if (!filter.academic_year && academicYears.length > 0) {
         return;
       }
-      const reqId = ++requestIdRef.current;
-      try {
+
+      if (append) {
+        if (loadingMoreRef.current) return;
+        loadingMoreRef.current = true;
+        setLoadingMore(true);
+      } else {
+        requestIdRef.current += 1;
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
         setLoading(true);
+      }
+
+      const activeReqId = requestIdRef.current;
+
+      try {
         const fetchRoster = isTeacher ? fetchTeacherStudentsForAttendanceApi : fetchStudentsForAttendanceApi;
         const res = await fetchRoster({
           class_id: filter.class_id,
@@ -176,29 +197,39 @@ const AddStudentAttendance = () => {
           academic_year: filter.academic_year,
           date: filter.date,
           page: targetPage,
-          limit: pageSize,
+          limit: PAGE_SIZE,
         });
 
         // Ignore stale out-of-order responses from previous filter selections
-        if (reqId !== requestIdRef.current) return;
+        if (activeReqId !== requestIdRef.current) return;
 
-        const list = res?.data?.students || [];
-        setStudents(list);
+        const incomingList = res?.data?.students || [];
+        const pagination = res?.data?.pagination;
+        const resolvedPage = pagination?.page ? Number(pagination.page) : targetPage;
+        const resolvedTotal = pagination?.total !== undefined ? Number(pagination.total) : incomingList.length;
+        const resolvedTotalPages = pagination?.totalPages ? Number(pagination.totalPages) : 1;
 
-        if (res?.data?.pagination) {
-          setTotalRecords(res.data.pagination.total || 0);
-          setTotalPages(res.data.pagination.totalPages || 1);
-          setCurrentPage(res.data.pagination.page || 1);
+        if (append) {
+          setStudents((prev) => {
+            const existingIds = new Set(prev.map((item) => item.id));
+            const uniqueNew = incomingList.filter((item) => !existingIds.has(item.id));
+            return [...prev, ...uniqueNew];
+          });
         } else {
-          setTotalRecords(list.length);
-          setTotalPages(1);
-          setCurrentPage(1);
+          setStudents(incomingList);
+          if (scrollContainerRef.current) {
+            scrollContainerRef.current.scrollTop = 0;
+          }
         }
+
+        setCurrentPage(resolvedPage);
+        setTotalRecords(resolvedTotal);
+        setHasMore(resolvedPage < resolvedTotalPages && incomingList.length > 0);
 
         // Initialize / preserve attendance records (Students: strictly Present = 1 or Absent = 0)
         setAttendanceData((prev) => {
-          const next = { ...prev };
-          list.forEach((st) => {
+          const next = append ? { ...prev } : {};
+          incomingList.forEach((st) => {
             if (next[st.id] === undefined) {
               const raw =
                 st.attendance !== null && st.attendance !== undefined ? Number(st.attendance) : 1;
@@ -209,8 +240,8 @@ const AddStudentAttendance = () => {
         });
 
         setNotesData((prev) => {
-          const next = { ...prev };
-          list.forEach((st) => {
+          const next = append ? { ...prev } : {};
+          incomingList.forEach((st) => {
             if (next[st.id] === undefined) {
               next[st.id] = st.notes || '';
             }
@@ -218,35 +249,72 @@ const AddStudentAttendance = () => {
           return next;
         });
       } catch (err) {
-        if (reqId !== requestIdRef.current) return;
+        if (activeReqId !== requestIdRef.current) return;
         console.error('Error fetching students for attendance:', err);
         toast.error('Failed to load students roster.');
       } finally {
-        if (reqId === requestIdRef.current) {
-          setLoading(false);
+        if (activeReqId === requestIdRef.current) {
+          if (append) {
+            loadingMoreRef.current = false;
+            setLoadingMore(false);
+          } else {
+            setLoading(false);
+          }
         }
       }
     },
-    [filter.class_id, filter.section_id, filter.academic_year, filter.date, pageSize, isTeacher, academicYears.length]
+    [filter.class_id, filter.section_id, filter.academic_year, filter.date, isTeacher, academicYears.length]
   );
 
-  // Automatically fetch students once academic year meta is loaded and whenever filter criteria change
+  // Automatically fetch initial page once academic year meta is loaded and whenever filter criteria change
   useEffect(() => {
     if (!metaReady) return;
-    loadStudents(1);
+    loadStudents(1, false);
   }, [metaReady, filter.class_id, filter.section_id, filter.academic_year, filter.date, loadStudents]);
+
+  const loadMoreStudents = useCallback(() => {
+    if (loading || loadingMoreRef.current || !hasMore) return;
+    loadStudents(currentPage + 1, true);
+  }, [loading, hasMore, currentPage, loadStudents]);
+
+  // IntersectionObserver on scrollable container to automatically load next page
+  useEffect(() => {
+    const rootEl = scrollContainerRef.current;
+    const sentinelEl = sentinelRef.current;
+    if (!rootEl || !sentinelEl || !hasMore || loading) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          loadMoreStudents();
+        }
+      },
+      {
+        root: rootEl,
+        rootMargin: '120px',
+        threshold: 0,
+      }
+    );
+
+    observer.observe(sentinelEl);
+    return () => observer.disconnect();
+  }, [hasMore, loading, loadMoreStudents, students.length]);
+
+  const handleTableScroll = useCallback(
+    (e) => {
+      if (loading || loadingMoreRef.current || !hasMore) return;
+      const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+      if (scrollHeight - scrollTop - clientHeight <= 120) {
+        loadMoreStudents();
+      }
+    },
+    [loading, hasMore, loadMoreStudents]
+  );
 
   const handleSearch = (e) => {
     if (e) e.preventDefault();
     setCurrentPage(1);
-    loadStudents(1);
-  };
-
-  const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= totalPages && newPage !== currentPage) {
-      setCurrentPage(newPage);
-      loadStudents(newPage);
-    }
+    loadStudents(1, false);
   };
 
   const handleStatusChange = (studentId, val) => {
@@ -299,11 +367,6 @@ const AddStudentAttendance = () => {
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const handleLimitChange = (newLimit) => {
-    setPageSize(newLimit);
-    setCurrentPage(1);
   };
 
   const academicYearOptions = useMemo(
@@ -515,107 +578,121 @@ const AddStudentAttendance = () => {
         ) : (
           <Form onSubmit={handleSubmit}>
             <Card.Body className="p-0">
-              <Table striped bordered hover responsive className="align-middle mb-0">
-                <thead className="table-light">
-                  <tr>
-                    <th>Admission No</th>
-                    <th>Roll No</th>
-                    <th>Name</th>
-                    <th>Class</th>
-                    <th>Section</th>
-                    <th>Attendance</th>
-                    <th style={{ minWidth: '200px' }}>Notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {students.map((st) => {
-                    return (
-                      <tr key={st.id}>
-                        <td>
-                          <Link
-                            to={`${basePath}/students/${encodeParam(st.id)}`}
-                            className="link-primary fw-semibold text-decoration-none"
-                          >
-                            {st.admission_number || 'N/A'}
-                          </Link>
-                        </td>
-                        <td>{st.roll_number || '—'}</td>
-                        <td>
-                          <div className="d-flex align-items-center gap-2">
-                            <Avatar
-                              src={st.picture}
-                              name={`${st.first_name} ${st.last_name || ''}`}
-                              size={32}
-                              rounded={true}
-                              className="flex-shrink-0"
-                            />
-                            <span className="fw-medium text-dark">
-                              {st.first_name} {st.last_name}
-                            </span>
-                          </div>
-                        </td>
-                        <td>{st.class_name || '—'}</td>
-                        <td>{st.section_name || '—'}</td>
-                        <td>
-                          <Stack direction="horizontal" gap={3} className="flex-nowrap">
-                            <Form.Check
-                              inline
-                              type="radio"
-                              id={`student-att-${st.id}-1`}
-                              name={`student[${st.id}]`}
-                              value="1"
-                              label="Present"
-                              checked={attendanceData[st.id] === 1}
-                              onChange={() => handleStatusChange(st.id, 1)}
+              <div
+                ref={scrollContainerRef}
+                onScroll={handleTableScroll}
+                style={{ maxHeight: '60vh', overflowY: 'auto', overflowX: 'auto' }}
+              >
+                <Table striped bordered hover className="align-middle mb-0">
+                  <thead className="table-light" style={{ position: 'sticky', top: 0, zIndex: 1 }}>
+                    <tr>
+                      <th>Admission No</th>
+                      <th>Roll No</th>
+                      <th>Name</th>
+                      <th>Class</th>
+                      <th>Section</th>
+                      <th>Attendance</th>
+                      <th style={{ minWidth: '200px' }}>Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {students.map((st) => {
+                      return (
+                        <tr key={st.id}>
+                          <td>
+                            <Link
+                              to={`${basePath}/students/${encodeParam(st.id)}`}
+                              className="link-primary fw-semibold text-decoration-none"
+                            >
+                              {st.admission_number || 'N/A'}
+                            </Link>
+                          </td>
+                          <td>{st.roll_number || '—'}</td>
+                          <td>
+                            <div className="d-flex align-items-center gap-2">
+                              <Avatar
+                                src={st.picture}
+                                name={`${st.first_name} ${st.last_name || ''}`}
+                                size={32}
+                                rounded={true}
+                                className="flex-shrink-0"
+                              />
+                              <span className="fw-medium text-dark">
+                                {st.first_name} {st.last_name}
+                              </span>
+                            </div>
+                          </td>
+                          <td>{st.class_name || '—'}</td>
+                          <td>{st.section_name || '—'}</td>
+                          <td>
+                            <Stack direction="horizontal" gap={3} className="flex-nowrap">
+                              <Form.Check
+                                inline
+                                type="radio"
+                                id={`student-att-${st.id}-1`}
+                                name={`student[${st.id}]`}
+                                value="1"
+                                label="Present"
+                                checked={attendanceData[st.id] === 1}
+                                onChange={() => handleStatusChange(st.id, 1)}
+                                disabled={isLockedForTeacher || submitting}
+                                className="mb-0"
+                              />
+                              <Form.Check
+                                inline
+                                type="radio"
+                                id={`student-att-${st.id}-0`}
+                                name={`student[${st.id}]`}
+                                value="0"
+                                label="Absent"
+                                checked={attendanceData[st.id] === 0}
+                                onChange={() => handleStatusChange(st.id, 0)}
+                                disabled={isLockedForTeacher || submitting}
+                                className="mb-0"
+                              />
+                            </Stack>
+                          </td>
+                          <td>
+                            <Form.Control
+                              type="text"
+                              name={`notes[${st.id}]`}
+                              value={notesData[st.id] || ''}
+                              placeholder={isLockedForTeacher ? 'No notes' : 'Note'}
+                              onChange={(e) => handleNoteChange(st.id, e.target.value)}
                               disabled={isLockedForTeacher || submitting}
-                              className="mb-0"
                             />
-                            <Form.Check
-                              inline
-                              type="radio"
-                              id={`student-att-${st.id}-0`}
-                              name={`student[${st.id}]`}
-                              value="0"
-                              label="Absent"
-                              checked={attendanceData[st.id] === 0}
-                              onChange={() => handleStatusChange(st.id, 0)}
-                              disabled={isLockedForTeacher || submitting}
-                              className="mb-0"
-                            />
-                          </Stack>
-                        </td>
-                        <td>
-                          <Form.Control
-                            type="text"
-                            name={`notes[${st.id}]`}
-                            value={notesData[st.id] || ''}
-                            placeholder={isLockedForTeacher ? 'No notes' : 'Note'}
-                            onChange={(e) => handleNoteChange(st.id, e.target.value)}
-                            disabled={isLockedForTeacher || submitting}
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </Table>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </Table>
+
+                {/* Infinite scroll sentinel & status */}
+                <div ref={sentinelRef} className="text-center py-2 text-muted small">
+                  {loadingMore ? (
+                    <span className="d-inline-flex align-items-center gap-2">
+                      <Spinner animation="border" size="sm" variant="primary" />
+                      Loading more students...
+                    </span>
+                  ) : hasMore ? (
+                    <span>Scroll down to load more students...</span>
+                  ) : (
+                    <span>
+                      All {totalRecords || students.length}{' '}
+                      {(totalRecords || students.length) === 1 ? 'student' : 'students'} loaded
+                    </span>
+                  )}
+                </div>
+              </div>
             </Card.Body>
 
-            {/* Pagination Footer */}
-            {totalRecords > 0 && (
-              <TablePaginationFooter
-                page={currentPage}
-                limit={pageSize}
-                total={totalRecords}
-                totalPages={totalPages}
-                onPageChange={handlePageChange}
-                onLimitChange={handleLimitChange}
-                itemLabel="entries"
-                loading={loading}
-              />
-            )}
-
-            <Card.Footer className="bg-white d-flex justify-content-end py-3">
+            <Card.Footer className="bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+              <span className="text-muted small">
+                Loaded <strong>{students.length}</strong> of{' '}
+                <strong>{totalRecords || students.length}</strong>{' '}
+                {(totalRecords || students.length) === 1 ? 'student' : 'students'}
+              </span>
               <input
                 type="hidden"
                 name="attendanceDate"
