@@ -982,7 +982,7 @@ const Sidebar = ({
                                   : ''
                               }
                             >
-                              <span>Bulk Salary Payment</span>
+                              <span>Salary Payment</span>
                             </NavLink>
                           </li>
                           <li>

@@ -427,12 +427,12 @@ const SalaryManagement = () => {
       const resultData = res?.data || res;
       setBulkResult(resultData);
       setBulkStep('result');
-      toast.success(res?.message || 'Bulk salary payment processed.');
+      toast.success(res?.message || 'Salary payment processed.');
       await loadData();
       await loadBulkCandidates(bulkMonth, bulkUserType);
     } catch (err) {
       console.error('Error processing bulk salary:', err);
-      toast.error(err?.response?.data?.message || 'Failed to process bulk salary payment.');
+      toast.error(err?.response?.data?.message || 'Failed to process salary payment.');
     } finally {
       setProcessingBulk(false);
     }
@@ -494,7 +494,7 @@ const SalaryManagement = () => {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Bulk_Salary_${bulkMonth || new Date().toISOString().slice(0, 7)}.csv`);
+    link.setAttribute('download', `Salary_Payment_${bulkMonth || new Date().toISOString().slice(0, 7)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -543,14 +543,14 @@ const SalaryManagement = () => {
       {/* Page Header */}
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col xs="auto">
-          <h3 className="mb-1 fw-bold">{isTeacher ? 'My Salary' : 'Bulk Salary Payment'}</h3>
+          <h3 className="mb-1 fw-bold">{isTeacher ? 'My Salary' : 'Salary Payment'}</h3>
           <Breadcrumb className="mb-0">
             <Breadcrumb.Item linkAs={Link} linkProps={{ to: `${basePath}/dashboard` }}>
               Dashboard
             </Breadcrumb.Item>
             {!isTeacher && <Breadcrumb.Item linkAs="span">Payroll</Breadcrumb.Item>}
             <Breadcrumb.Item active>
-              {isTeacher ? 'My Salary' : 'Bulk Salary Payment'}
+              {isTeacher ? 'My Salary' : 'Salary Payment'}
             </Breadcrumb.Item>
           </Breadcrumb>
         </Col>
@@ -696,7 +696,7 @@ const SalaryManagement = () => {
           <Card.Header className="bg-primary-subtle d-flex align-items-center justify-content-between flex-wrap gap-2 py-3">
             <Card.Title as="h5" className="mb-0 fw-bold text-dark d-flex align-items-center">
               <i className="ti ti-users-group text-primary me-2 fs-5"></i>
-              Bulk Salary Payment &amp; Leave Deduction Calculator
+              Salary Payment &amp; Leave Deduction Calculator
             </Card.Title>
             <div className="d-flex align-items-center gap-2 flex-wrap">
               <Badge
@@ -876,7 +876,7 @@ const SalaryManagement = () => {
                   <div className="small text-muted">
                     Showing <strong>{filteredCandidates.length}</strong> employee(s) •{' '}
                     <span className="text-success fw-medium">
-                      {selectableFilteredCandidates.length} eligible for bulk payment
+                      {selectableFilteredCandidates.length} eligible for salary payment
                     </span>
                   </div>
                 </div>
@@ -966,7 +966,7 @@ const SalaryManagement = () => {
                                       ? 'Already paid for this month'
                                       : !c.is_beneficiary_verified
                                       ? `Ineligible: ${(c.beneficiary_issues || []).join(', ')}`
-                                      : 'Select employee for bulk salary payment'
+                                      : 'Select employee for salary payment'
                                   }
                                   aria-label={`Select ${c.name || 'employee'}`}
                                 />
@@ -1212,7 +1212,7 @@ const SalaryManagement = () => {
                       disabled={bulkTotals.count === 0}
                       onClick={handleProceedToReview}
                     >
-                      Review &amp; Process Bulk Salary ({bulkTotals.count})
+                      Review &amp; Process Salary ({bulkTotals.count})
                       <i className="ti ti-arrow-right ms-2"></i>
                     </Button>
                   </div>
@@ -1231,7 +1231,7 @@ const SalaryManagement = () => {
                     <i className="ti ti-info-circle me-2 fs-5"></i>
                     <strong>Salary Calculation &amp; Review:</strong> Please review each selected
                     employee&apos;s base salary, unpaid leave deductions, bank/beneficiary account,
-                    and final payable amount before confirming the bulk payment.
+                    and final payable amount before confirming the salary payment.
                   </div>
                   <div className="d-flex align-items-center gap-2">
                     <Form.Label className="small fw-semibold mb-0">
@@ -1359,7 +1359,7 @@ const SalaryManagement = () => {
                       <i className="ti ti-cash me-2"></i>
                     )}
                     {processingBulk
-                      ? 'Processing Bulk Salary...'
+                      ? 'Processing Salary Payment...'
                       : `Confirm & Pay ₹${bulkTotals.totalNet.toFixed(2)} (${bulkTotals.count} Employees)`}
                   </Button>
                 </div>
@@ -1461,7 +1461,7 @@ const SalaryManagement = () => {
                       setBulkStep('select');
                     }}
                   >
-                    Back to Bulk Salary Workspace
+                    Back to Salary Payment
                   </Button>
                   <div className="d-flex align-items-center gap-2">
                     {(bulkResult.results || []).some((r) => Number(r.payment_status) === 3 && r.salary_id) && (
