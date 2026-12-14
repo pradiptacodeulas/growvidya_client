@@ -321,17 +321,6 @@ const AddStudentCertificate = () => {
   const selectedYearObj = academicYears.find((y) => String(y.id) === String(selectedYear));
   const selectedYearName = selectedYearObj?.academic_year || selectedYearObj?.year_name || '';
 
-  const previewStudent = useMemo(() => {
-    if (selectedIds.length > 0) {
-      const selected = students.find((s) => selectedIds.includes(s.id));
-      if (selected) return selected;
-    }
-    if (students && students.length > 0) {
-      return students[0];
-    }
-    return null;
-  }, [students, selectedIds]);
-
   // Handle Show Report Submit
   const handleShowReport = async (e) => {
     if (e) e.preventDefault();
@@ -480,6 +469,60 @@ const AddStudentCertificate = () => {
       return getBorderUrl(borderId);
     }
     return '';
+  };
+
+  // Pure template preview renderer for "Choose Template" cards (preserves {{entity}} placeholders without binding student data)
+  const renderTemplatePreviewBody = (template) => {
+    const desc = template?.description || '';
+    if (!desc.trim()) {
+      return null;
+    }
+
+    const hasHtml = /<[a-z][\s\S]*>/i.test(desc);
+    if (hasHtml) {
+      const highlightedHtml = desc.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_, key) => {
+        return `<span class="certificate-placeholder-token">{{${key}}}</span>`;
+      });
+      const safeHtml = sanitizeRichTextHtml(highlightedHtml);
+      return (
+        <div
+          className="certificate-rich-body text-start"
+          dangerouslySetInnerHTML={{ __html: safeHtml }}
+        />
+      );
+    }
+
+    const rawParas = desc.replace(/\r\n/g, '\n').split(/\n\s*\n+/);
+    return rawParas
+      .map((rawPara, pIdx) => {
+        const trimmed = rawPara.trim();
+        if (!trimmed) return null;
+        const lines = trimmed.split('\n');
+        return (
+          <div key={pIdx} className="certificate-section mb-2">
+            {lines.map((line, lIdx) => {
+              const parts = line.trim().split(/(\{\{\s*[a-z_]+\s*\}\})/gi);
+              return (
+                <React.Fragment key={lIdx}>
+                  {lIdx > 0 && <br />}
+                  {parts.filter(Boolean).map((part, partIdx) => {
+                    const m = part.match(/^\{\{\s*([a-z_]+)\s*\}\}$/i);
+                    if (m) {
+                      return (
+                        <span key={partIdx} className="certificate-placeholder-token">
+                          {`{{${m[1]}}}`}
+                        </span>
+                      );
+                    }
+                    return <React.Fragment key={partIdx}>{part}</React.Fragment>;
+                  })}
+                </React.Fragment>
+              );
+            })}
+          </div>
+        );
+      })
+      .filter(Boolean);
   };
 
   // Helper function to render certificate text with elegant typography and clean highlights
@@ -1214,6 +1257,32 @@ const AddStudentCertificate = () => {
           vertical-align: baseline;
           box-sizing: border-box;
         }
+        .certificate-placeholder-token {
+          display: inline-block;
+          font-family: "Courier New", Courier, monospace;
+          font-size: 0.88em;
+          font-weight: 600;
+          color: #1d4ed8;
+          background-color: rgba(37, 99, 235, 0.08);
+          border: 1px dashed rgba(37, 99, 235, 0.45);
+          border-radius: 4px;
+          padding: 0 5px;
+          margin: 0 2px;
+          line-height: 1.35;
+        }
+        .certificate-short-desc {
+          text-align: center;
+          font-style: italic;
+          font-size: 14.5px;
+          color: #475569;
+          margin: 4px auto 12px auto;
+          padding: 0 20px;
+          line-height: 1.55;
+        }
+        .certificate-rich-body p {
+          margin-bottom: 10px;
+          line-height: 1.8;
+        }
         .certificate-footer {
           margin-top: 20px;
           display: flex;
@@ -1517,80 +1586,69 @@ const AddStudentCertificate = () => {
                                 }}
                               >
                                 <div className="certificate-inner-frame">
-                                  <div className="certificate-top-row">
-                                    <div className="cert-meta-tag">
-                                      <span className="cert-meta-label">CERTIFICATE NO:</span>
-                                      <span className="serial">101</span>
+                                  <div>
+                                    <div className="certificate-header">
+                                      {schoolLogoSrc && (
+                                        <div className="school-logo-wrap">
+                                          <img
+                                            src={schoolLogoSrc}
+                                            alt="School Crest"
+                                            className="school-crest"
+                                            onError={(e) => {
+                                              e.currentTarget.onerror = null;
+                                              e.currentTarget.style.display = 'none';
+                                            }}
+                                          />
+                                        </div>
+                                      )}
+                                      {schoolName && <div className="school-name">{schoolName}</div>}
+                                      {affiliation && <div className="affiliation">{affiliation}</div>}
+                                      {(schoolAddress || schoolCode) && (
+                                        <div className="address-code">
+                                          {schoolAddress}
+                                          {schoolAddress && schoolCode ? ' • ' : ''}
+                                          {schoolCode}
+                                        </div>
+                                      )}
+                                      <div className="ornate-divider">
+                                        <span className="ornate-line"></span>
+                                        <span className="ornate-diamond">✦</span>
+                                        <span className="ornate-line"></span>
+                                      </div>
                                     </div>
-                                    <div className="cert-meta-tag">
-                                      <span className="cert-meta-label">DATE OF ISSUE:</span>
-                                      <span className="cert-date-val">
-                                        {certificateDate ? new Date(certificateDate).toLocaleDateString('en-GB') : getTodayDateStr()}
-                                      </span>
-                                    </div>
-                                  </div>
 
-                                  <div className="certificate-header">
-                                    {schoolLogoSrc && (
-                                      <div className="school-logo-wrap">
-                                        <img
-                                          src={schoolLogoSrc}
-                                          alt="School Crest"
-                                          className="school-crest"
-                                          onError={(e) => {
-                                            e.currentTarget.onerror = null;
-                                            e.currentTarget.style.display = 'none';
-                                          }}
-                                        />
+                                    {(tpl.certificate_heading || tpl.template_name) && (
+                                      <div className="certificate-title-wrap">
+                                        <div className="certificate-title">
+                                          {tpl.certificate_heading || tpl.template_name}
+                                        </div>
                                       </div>
                                     )}
-                                    <div className="school-name">{schoolName}</div>
-                                    {affiliation && <div className="affiliation">{affiliation}</div>}
-                                    <div className="address-code">
-                                      {schoolAddress} {schoolCode ? ` • ${schoolCode}` : ''}
-                                    </div>
-                                    <div className="ornate-divider">
-                                      <span className="ornate-line"></span>
-                                      <span className="ornate-diamond">✦</span>
-                                      <span className="ornate-line"></span>
-                                    </div>
-                                  </div>
 
-                                  <div className="certificate-title-wrap">
-                                    <div className="certificate-title">
-                                      {tpl.certificate_heading || tpl.template_name || ''}
+                                    {Boolean(tpl.short_description && tpl.short_description.trim()) && (
+                                      <div className="certificate-short-desc">
+                                        {tpl.short_description}
+                                      </div>
+                                    )}
+
+                                    <div className="certificate-content">
+                                      {renderTemplatePreviewBody(tpl)}
                                     </div>
                                   </div>
 
-                                  <div className="certificate-lead-in">
-                                    This is to certify that
-                                  </div>
+                                  {Boolean(tpl.certified_by && tpl.certified_by.trim()) && (
+                                    <div className="certificate-footer">
+                                      <div className="sign-block">
+                                        <div className="sign-subtitle">School Seal</div>
+                                      </div>
 
-                                  <div className="recipient-name-box">
-                                    <span className="recipient-name">
-                                      {previewStudent
-                                        ? `${previewStudent.first_name || ''} ${previewStudent.last_name || ''}`.trim() || '[Student Name]'
-                                        : '[Student Name]'}
-                                    </span>
-                                  </div>
-
-                                  <div className="certificate-content">
-                                    {renderCertificateBody(tpl, previewStudent, certificateDate)}
-                                  </div>
-
-                                  <div className="certificate-footer">
-                                    <div className="sign-block">
-                                      <div className="sign-line"></div>
-                                      <div className="sign-title">Class Teacher</div>
-                                      <div className="sign-subtitle">Signature</div>
+                                      <div className="sign-block">
+                                        <div className="sign-line"></div>
+                                        <div className="sign-title">{tpl.certified_by}</div>
+                                        <div className="sign-subtitle">Authorized Signatory</div>
+                                      </div>
                                     </div>
-
-                                    <div className="sign-block">
-                                      <div className="sign-line"></div>
-                                      <div className="sign-title">{tpl.certified_by || ''}</div>
-                                      <div className="sign-subtitle">Signature</div>
-                                    </div>
-                                  </div>
+                                  )}
                                 </div>
                               </div>
                             </div>
