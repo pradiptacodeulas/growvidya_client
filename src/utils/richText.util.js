@@ -58,6 +58,35 @@ const ALLOWED_ATTR = [
   'rowspan',
 ];
 
+const SAFE_STYLE_VALIDATORS = {
+  'text-align': (val) => /^(left|right|center|justify)$/i.test(val),
+  'font-family': (val) =>
+    Boolean(val) &&
+    !/[;{}()\\]|url\s*:|expression\s*\(/i.test(val) &&
+    /^[a-zA-Z0-9\s,'"-]+$/.test(val),
+  'font-size': (val) => /^\d+(\.\d+)?(px|pt|em|rem|%)$/i.test(val),
+  'font-weight': (val) => /^(normal|bold|bolder|lighter|[1-9]00)$/i.test(val),
+  'font-style': (val) => /^(normal|italic|oblique)$/i.test(val),
+  'text-decoration': (val) =>
+    /^(none|underline|line-through|underline line-through|line-through underline)$/i.test(val),
+};
+
+function sanitizeInlineStyle(rawStyle) {
+  if (!rawStyle || typeof rawStyle !== 'string') return '';
+  const safeDeclarations = [];
+  rawStyle.split(';').forEach((decl) => {
+    const colonIdx = decl.indexOf(':');
+    if (colonIdx === -1) return;
+    const prop = decl.slice(0, colonIdx).trim().toLowerCase();
+    const val = decl.slice(colonIdx + 1).trim();
+    const validator = SAFE_STYLE_VALIDATORS[prop];
+    if (validator && validator(val)) {
+      safeDeclarations.push(`${prop}: ${val}`);
+    }
+  });
+  return safeDeclarations.join('; ');
+}
+
 let purifyHookRegistered = false;
 
 function ensureDomPurifyHooks() {
@@ -72,6 +101,15 @@ function ensureDomPurifyHooks() {
         }
         node.setAttribute('target', '_blank');
         node.setAttribute('rel', 'noopener noreferrer');
+      }
+
+      if (node.hasAttribute && node.hasAttribute('style')) {
+        const safeStyle = sanitizeInlineStyle(node.getAttribute('style') || '');
+        if (safeStyle) {
+          node.setAttribute('style', safeStyle);
+        } else {
+          node.removeAttribute('style');
+        }
       }
     });
     purifyHookRegistered = true;

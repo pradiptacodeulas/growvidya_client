@@ -12,6 +12,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
 import { TableKit } from '@tiptap/extension-table/kit';
 import TextAlign from '@tiptap/extension-text-align';
+import { FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
 import { promptInput } from '../../utils/confirmModal';
 import {
   clearRichTextDraft,
@@ -19,6 +20,54 @@ import {
   loadRichTextDraft,
   saveRichTextDraft,
 } from '../../utils/richText.util';
+
+const FONT_FAMILY_OPTIONS = [
+  { label: 'Default Font', value: '' },
+  { label: 'Arial', value: 'Arial, Helvetica, sans-serif' },
+  { label: 'Segoe UI', value: 'Segoe UI, system-ui, sans-serif' },
+  { label: 'Georgia', value: 'Georgia, serif' },
+  { label: 'Times New Roman', value: 'Times New Roman, Times, serif' },
+  { label: 'Verdana', value: 'Verdana, Geneva, sans-serif' },
+  { label: 'Trebuchet MS', value: 'Trebuchet MS, sans-serif' },
+  { label: 'Courier New', value: 'Courier New, Courier, monospace' },
+];
+
+const FONT_SIZE_OPTIONS = [
+  { label: 'Size', value: '' },
+  { label: '10px', value: '10px' },
+  { label: '12px', value: '12px' },
+  { label: '14px', value: '14px' },
+  { label: '16px', value: '16px' },
+  { label: '18px', value: '18px' },
+  { label: '20px', value: '20px' },
+  { label: '24px', value: '24px' },
+  { label: '28px', value: '28px' },
+  { label: '32px', value: '32px' },
+  { label: '36px', value: '36px' },
+];
+
+function normalizeFontFamilyKey(raw) {
+  return String(raw || '')
+    .replace(/['"]+/g, '')
+    .replace(/\s*,\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function resolveActiveFontFamily(raw) {
+  const normalized = normalizeFontFamilyKey(raw);
+  if (!normalized) return '';
+  const exact = FONT_FAMILY_OPTIONS.find(
+    (opt) => opt.value && normalizeFontFamilyKey(opt.value) === normalized
+  );
+  if (exact) return exact.value;
+  const primaryName = normalized.split(',')[0]?.trim();
+  const byPrimary = FONT_FAMILY_OPTIONS.find(
+    (opt) => opt.value && normalizeFontFamilyKey(opt.value).split(',')[0]?.trim() === primaryName
+  );
+  return byPrimary ? byPrimary.value : String(raw || '').trim();
+}
 
 /**
  * Normalize a user-entered link URL and block unsafe schemes (e.g. javascript:).
@@ -144,10 +193,16 @@ const EditorToolbar = ({ disabled }) => {
             ? 'h4'
             : 'p';
 
+      const textStyleAttrs = instance.getAttributes('textStyle') || {};
+      const fontFamily = resolveActiveFontFamily(textStyleAttrs.fontFamily);
+      const fontSize = String(textStyleAttrs.fontSize || '').trim();
+
       return {
         canUndo: instance.can().chain().focus().undo().run(),
         canRedo: instance.can().chain().focus().redo().run(),
         headingLevel,
+        fontFamily,
+        fontSize,
         isBold: instance.isActive('bold'),
         isItalic: instance.isActive('italic'),
         isUnderline: instance.isActive('underline'),
@@ -179,6 +234,30 @@ const EditorToolbar = ({ disabled }) => {
     }
   };
 
+  const handleFontFamilyChange = (e) => {
+    const val = e.target.value;
+    if (!val) {
+      editor.chain().focus().unsetFontFamily().run();
+    } else {
+      editor.chain().focus().setFontFamily(val).run();
+    }
+  };
+
+  const handleFontSizeChange = (e) => {
+    const val = e.target.value;
+    if (!val) {
+      editor.chain().focus().unsetFontSize().run();
+    } else {
+      editor.chain().focus().setFontSize(val).run();
+    }
+  };
+
+  const hasCustomFontFamily =
+    Boolean(state.fontFamily) &&
+    !FONT_FAMILY_OPTIONS.some((opt) => opt.value === state.fontFamily);
+  const hasCustomFontSize =
+    Boolean(state.fontSize) && !FONT_SIZE_OPTIONS.some((opt) => opt.value === state.fontSize);
+
   return (
     <div className="tiptap-toolbar" role="toolbar" aria-label="Rich text formatting">
       {/* History */}
@@ -199,19 +278,63 @@ const EditorToolbar = ({ disabled }) => {
 
       <div className="tiptap-toolbar-divider" />
 
-      {/* Block Format */}
+      {/* Block Format, Font Family & Font Size */}
       <Form.Select
         size="sm"
-        style={{ width: '126px', height: '30px', fontSize: '0.8rem' }}
+        className="tiptap-toolbar-select"
+        style={{ width: '122px' }}
         value={state.headingLevel}
         onChange={handleHeadingChange}
         disabled={disabled}
         aria-label="Text style"
+        title="Text style"
       >
         <option value="p">Paragraph</option>
         <option value="h2">Heading 1</option>
         <option value="h3">Heading 2</option>
         <option value="h4">Heading 3</option>
+      </Form.Select>
+
+      <Form.Select
+        size="sm"
+        className="tiptap-toolbar-select"
+        style={{ width: '138px' }}
+        value={state.fontFamily}
+        onChange={handleFontFamilyChange}
+        disabled={disabled}
+        aria-label="Font family"
+        title="Font family"
+      >
+        {FONT_FAMILY_OPTIONS.map((opt) => (
+          <option
+            key={opt.label}
+            value={opt.value}
+            style={opt.value ? { fontFamily: opt.value } : undefined}
+          >
+            {opt.label}
+          </option>
+        ))}
+        {hasCustomFontFamily && (
+          <option value={state.fontFamily}>{state.fontFamily.split(',')[0]}</option>
+        )}
+      </Form.Select>
+
+      <Form.Select
+        size="sm"
+        className="tiptap-toolbar-select"
+        style={{ width: '82px' }}
+        value={state.fontSize}
+        onChange={handleFontSizeChange}
+        disabled={disabled}
+        aria-label="Font size"
+        title="Font size"
+      >
+        {FONT_SIZE_OPTIONS.map((opt) => (
+          <option key={opt.label} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+        {hasCustomFontSize && <option value={state.fontSize}>{state.fontSize}</option>}
       </Form.Select>
 
       <div className="tiptap-toolbar-divider" />
@@ -615,6 +738,9 @@ const RichTextEditor = forwardRef(({
       TextAlign.configure({
         types: ['heading', 'paragraph'],
       }),
+      TextStyle,
+      FontFamily,
+      FontSize,
       TableKit.configure({
         table: {
           resizable: false,

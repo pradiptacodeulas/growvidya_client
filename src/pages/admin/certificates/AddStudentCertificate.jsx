@@ -32,6 +32,7 @@ import {
 import { fetchStudentsApi } from '../../../api/adminStudent.api';
 import { resolveImageUrl, getBorderUrl } from '../../../utils/url.util';
 import { triggerPdfDownload } from '../../../utils/generateCertificatePdf';
+import { sanitizeRichTextHtml } from '../../../utils/richText.util';
 
 import AppSelect from '../../../components/common/AppSelect';
 import Avatar from '../../../components/common/Avatar';
@@ -515,116 +516,96 @@ const AddStudentCertificate = () => {
       (student?.academic_year && !/^\d+$/.test(String(student.academic_year)) ? student.academic_year : '');
     const formattedDate = dateStr
       ? new Date(dateStr).toLocaleDateString('en-GB')
-      : getTodayDateStr();
+      : '';
+    const leavingDate = student?.leaving_date
+      ? new Date(student.leaving_date).toLocaleDateString('en-GB')
+      : formattedDate;
+    const city = student?.city || '';
+    const state = student?.state || '';
+    const country = student?.country || '';
+    const place = user?.school_city || city || '';
 
-    const displayFullName = fullName || (student ? '' : '[Student Name]');
-    const displayGuardian = guardian || (student ? '' : '[Guardian Name]');
-    const displayDob = dob || (student ? '' : '[Date of Birth]');
-    const displayClsName = clsName || (student ? '' : '[Class]');
-    const displaySecName = secName || (student ? '' : '[Section]');
-    const displayRollNo = rollNo || (student ? '' : '[Roll No]');
-    const displayAcademicYear = academicYear || (student ? '' : '[Academic Year]');
-    const displayAdmNo = admNo || (student ? '' : '[Admission No]');
-    const displayAdmDate = admDate || (student ? '' : '[Admission Date]');
-    const displayCity = student?.city || (student ? '' : '[City]');
-    const displayState = student?.state || (student ? '' : '[State]');
-    const displayCountry = student?.country || (student ? '' : '[Country]');
-
-    let desc = template?.description || '';
-
+    const desc = template?.description || '';
     if (!desc.trim()) {
       return null;
     }
 
-    // Clean HTML tags
-    let text = desc
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<\/p>/gi, '\n\n')
-      .replace(/<\/div>/gi, '\n')
-      .replace(/&nbsp;/gi, ' ')
-      .replace(/&amp;/gi, '&')
-      .replace(/<[^>]+>/g, '');
+    const escapeHtml = (val) =>
+      String(val || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 
-    // Format any raw ISO or SQL datetime strings like "2010-02-06 00:00:00" or "2026-09-10" to DD/MM/YYYY
-    text = text.replace(/(\d{4})-(\d{2})-(\d{2})(?:\s+\d{2}:\d{2}:\d{2})?/g, (match, y, m, d) => `${d}/${m}/${y}`);
+    const bindings = {
+      name: fullName,
+      student_name: fullName,
+      guardian_name: guardian,
+      father_name: guardian,
+      date_of_birth: dob,
+      dob,
+      class: clsName,
+      class_name: clsName,
+      section: secName,
+      section_name: secName,
+      roll_number: rollNo,
+      roll_no: rollNo,
+      academic_year: academicYear,
+      admission_number: admNo,
+      admission_no: admNo,
+      admission_date: admDate,
+      leaving_date: leavingDate,
+      date: formattedDate,
+      issue_date: formattedDate,
+      city,
+      state,
+      country,
+      place,
+    };
 
-    // Strip duplicate header / footer if in text
-    if (template?.certificate_heading) {
-      const hReg = new RegExp(`^\\s*${template.certificate_heading}\\s*`, 'i');
-      text = text.replace(hReg, '').replace(hReg, '').trim();
-    }
-    text = text.replace(/\n\s*Principal\s*\/[^\n]*\n[\s\S]*$/i, '').trim();
-
-    // Replace template placeholders with marker tokens
-    text = text
-      .replace(/\{\{\s*(?:student_)?name\s*\}\}/gi, `~~~HL~~~${displayFullName}~~~END_HL~~~`)
-      .replace(/\{\{\s*(?:guardian|father)_name\s*\}\}/gi, `~~~HL~~~${displayGuardian}~~~END_HL~~~`)
-      .replace(/\{\{\s*(?:date_of_birth|dob)\s*\}\}/gi, `~~~HL~~~${displayDob}~~~END_HL~~~`)
-      .replace(/\{\{\s*class(?:_name)?\s*\}\}/gi, `~~~HL~~~${displayClsName}~~~END_HL~~~`)
-      .replace(/\{\{\s*section\s*\}\}/gi, `~~~HL~~~${displaySecName}~~~END_HL~~~`)
-      .replace(/\{\{\s*roll_(?:number|no)\s*\}\}/gi, `~~~HL~~~${displayRollNo}~~~END_HL~~~`)
-      .replace(/\{\{\s*academic_year\s*\}\}/gi, `~~~HL~~~${displayAcademicYear}~~~END_HL~~~`)
-      .replace(/\{\{\s*(?:admission_number|admission_no)\s*\}\}/gi, `~~~HL~~~${displayAdmNo}~~~END_HL~~~`)
-      .replace(/\{\{\s*admission_date\s*\}\}/gi, `~~~HL~~~${displayAdmDate}~~~END_HL~~~`)
-      .replace(/\{\{\s*(?:issue_)?date\s*\}\}/gi, `~~~HL~~~${formattedDate}~~~END_HL~~~`)
-      .replace(/\{\{\s*city\s*\}\}/gi, `~~~HL~~~${displayCity}~~~END_HL~~~`)
-      .replace(/\{\{\s*state\s*\}\}/gi, `~~~HL~~~${displayState}~~~END_HL~~~`)
-      .replace(/\{\{\s*country\s*\}\}/gi, `~~~HL~~~${displayCountry}~~~END_HL~~~`);
-
-    // Replace underscore lines with tokens
-    text = text
-      .replace(/Mr\.\/Ms\.\s*_{2,}/gi, displayFullName ? `Mr./Ms. ~~~HL~~~${displayFullName}~~~END_HL~~~` : 'Mr./Ms. ________')
-      .replace(/son\/daughter of Mr\.\/Mrs\.\s*_{2,}/gi, displayGuardian ? `son/daughter of Mr./Mrs. ~~~HL~~~${displayGuardian}~~~END_HL~~~` : 'son/daughter of Mr./Mrs. ________')
-      .replace(/Class\/Grade\s*_{2,}/gi, displayClsName ? `Class/Grade ~~~HL~~~${displayClsName}~~~END_HL~~~` : 'Class/Grade ________')
-      .replace(/Roll No\.\s*_{2,}/gi, displayRollNo ? `Roll No. ~~~HL~~~${displayRollNo}~~~END_HL~~~` : 'Roll No. ________')
-      .replace(/academic session\s*_{2,}/gi, displayAcademicYear ? `academic session ~~~HL~~~${displayAcademicYear}~~~END_HL~~~` : 'academic session ________')
-      .replace(/Date:\s*_{2,}/gi, `Date: ~~~HL~~~${formattedDate}~~~END_HL~~~`)
-      .replace(/Certificate No\.:\s*_{2,}/gi, student?.id ? `Certificate No.: ~~~HL~~~CERT-${student.id}~~~END_HL~~~` : 'Certificate No.: ________')
-      .replace(/\[School\/College Name\]/gi, schoolName)
-      .replace(/\[Address\]/gi, schoolAddress)
-      .replace(/\[Contact Number\]/gi, schoolCode)
-      .replace(/enrolled with us since\s*_{2,}/gi, displayAdmDate ? `enrolled with us since ~~~HL~~~${displayAdmDate}~~~END_HL~~~` : 'enrolled with us since ________');
-
-    // Highlight exact matches if text doesn't contain markers
-    if (!text.includes('~~~HL')) {
-      if (fullName) {
-        text = text.split(fullName).join(`~~~HL~~~${fullName}~~~END_HL~~~`);
-      }
-      if (guardian) {
-        text = text.split(guardian).join(`~~~HL~~~${guardian}~~~END_HL~~~`);
-      }
-      if (dob) {
-        text = text.split(dob).join(`~~~HL~~~${dob}~~~END_HL~~~`);
-      }
+    const hasHtml = /<[a-z][\s\S]*>/i.test(desc);
+    if (hasHtml) {
+      const boundHtml = desc.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_, key) => {
+        const val = bindings[String(key).toLowerCase()] || '';
+        return val ? `<span class="certificate-highlight">${escapeHtml(val)}</span>` : '';
+      });
+      const safeHtml = sanitizeRichTextHtml(boundHtml);
+      return (
+        <div
+          className="certificate-rich-body text-start"
+          dangerouslySetInnerHTML={{ __html: safeHtml }}
+        />
+      );
     }
 
-    // Normalize paragraphs: preserve intentional double newlines, but merge accidental single newlines into continuous prose
-    const rawParas = text.split(/\n\s*\n+/);
+    const rawParas = desc.replace(/\r\n/g, '\n').split(/\n\s*\n+/);
     return rawParas
       .map((rawPara, pIdx) => {
-        const cleanPara = rawPara
-          .replace(/\r?\n/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim();
-
-        if (!cleanPara) return null;
-
-        const parts = cleanPara.split(/(~~~HL~~~[\s\S]*?~~~END_HL~~~)/g);
+        const trimmed = rawPara.trim();
+        if (!trimmed) return null;
+        const lines = trimmed.split('\n');
         return (
           <div key={pIdx} className="certificate-section mb-2">
-            {parts
-              .filter((part) => part.length > 0)
-              .map((part, partIdx) => {
-                if (part.startsWith('~~~HL~~~')) {
-                  const val = part.replace('~~~HL~~~', '').replace('~~~END_HL~~~', '');
-                  return (
-                    <span key={partIdx} className="certificate-highlight">
-                      {val}
-                    </span>
-                  );
-                }
-                return <React.Fragment key={partIdx}>{part}</React.Fragment>;
-              })}
+            {lines.map((line, lIdx) => {
+              const parts = line.trim().split(/(\{\{\s*[a-z_]+\s*\}\})/gi);
+              return (
+                <React.Fragment key={lIdx}>
+                  {lIdx > 0 && <br />}
+                  {parts.filter(Boolean).map((part, partIdx) => {
+                    const m = part.match(/^\{\{\s*([a-z_]+)\s*\}\}$/i);
+                    if (m) {
+                      const val = bindings[String(m[1]).toLowerCase()] || '';
+                      return val ? (
+                        <span key={partIdx} className="certificate-highlight">
+                          {val}
+                        </span>
+                      ) : null;
+                    }
+                    return <React.Fragment key={partIdx}>{part}</React.Fragment>;
+                  })}
+                </React.Fragment>
+              );
+            })}
           </div>
         );
       })
