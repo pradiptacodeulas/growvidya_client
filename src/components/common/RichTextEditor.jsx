@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Form } from 'react-bootstrap';
 import {
   EditorContent,
@@ -565,14 +565,14 @@ const EditorStatusBar = () => {
  * - minHeight: Minimum editor height in pixels (default: 220)
  * - draftKey: Optional localStorage key for Create forms to auto-save & restore ProseMirror JSON drafts
  */
-const RichTextEditor = ({
+const RichTextEditor = forwardRef(({
   value = '',
   onChange,
   placeholder = 'Write details here...',
   disabled = false,
   minHeight = 220,
   draftKey = null,
-}) => {
+}, ref) => {
   // Tracks the last HTML string emitted by this editor so our own onUpdate cycle
   // never triggers a redundant setContent() that would reset cursor position.
   const lastEmittedHtmlRef = useRef(value || '');
@@ -684,6 +684,22 @@ const RichTextEditor = ({
     }
   }, [editor, disabled]);
 
+  // Expose imperative helpers (e.g. insertText at cursor for template entity buttons)
+  useImperativeHandle(
+    ref,
+    () => ({
+      insertText: (text) => {
+        if (!editor || disabled || !text) return false;
+        editor.chain().focus().insertContent(String(text)).run();
+        return true;
+      },
+      focus: () => {
+        editor?.commands.focus();
+      },
+    }),
+    [editor, disabled]
+  );
+
   // Clean up any pending draft debounce timer on unmount
   useEffect(() => {
     return () => {
@@ -739,6 +755,8 @@ const RichTextEditor = ({
       </div>
     </EditorContext.Provider>
   );
-};
+});
+
+RichTextEditor.displayName = 'RichTextEditor';
 
 export default RichTextEditor;

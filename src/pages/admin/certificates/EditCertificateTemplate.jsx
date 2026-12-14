@@ -13,6 +13,10 @@ import {
 import { decodeParam } from '../../../utils/idHelper';
 import AppSelect from '../../../components/common/AppSelect';
 import NoData from '../../../components/common/NoData';
+import RichTextEditor from '../../../components/common/RichTextEditor';
+import { clearRichTextDraft, isRichTextEmpty } from '../../../utils/richText.util';
+
+const CERTIFICATE_TEMPLATE_DRAFT_KEY = 'growvidya_draft_certificate_template';
 
 const STATUS_OPTIONS = [
   { value: '1', label: 'Active' },
@@ -148,33 +152,21 @@ const EditCertificateTemplate = () => {
     }));
   };
 
-  // Insert Entity tag at cursor position inside description textarea
+  const handleDescriptionChange = useCallback((html) => {
+    setFormData((prev) => ({ ...prev, description: html }));
+  }, []);
+
+  // Insert Entity tag at cursor position inside the rich text editor
   const handleInsertEntity = (key) => {
     const tag = `{{${key}}}`;
-    const textarea = descriptionRef.current;
-    if (!textarea) {
-      setFormData((prev) => ({
-        ...prev,
-        description: prev.description ? `${prev.description} ${tag}` : tag,
-      }));
+    if (descriptionRef.current?.insertText?.(tag)) {
       return;
     }
 
-    const start = textarea.selectionStart || 0;
-    const end = textarea.selectionEnd || 0;
-    const currentVal = formData.description || '';
-    const newVal = currentVal.substring(0, start) + tag + currentVal.substring(end);
-
     setFormData((prev) => ({
       ...prev,
-      description: newVal,
+      description: prev.description ? `${prev.description} ${tag}` : tag,
     }));
-
-    // Reset cursor focus
-    setTimeout(() => {
-      textarea.focus();
-      textarea.setSelectionRange(start + tag.length, start + tag.length);
-    }, 50);
   };
 
   const handleSubmit = async (e) => {
@@ -187,7 +179,7 @@ const EditCertificateTemplate = () => {
       toast.error('Template Name is required.');
       return;
     }
-    if (!formData.description.trim()) {
+    if (isRichTextEmpty(formData.description)) {
       toast.error('Description is required.');
       return;
     }
@@ -210,6 +202,7 @@ const EditCertificateTemplate = () => {
         toast.success('Template updated successfully.');
       } else {
         await createCertificateTemplateApi(payload);
+        clearRichTextDraft(CERTIFICATE_TEMPLATE_DRAFT_KEY);
         toast.success('Template created successfully.');
       }
       navigate('/admin/certificates/template');
@@ -365,18 +358,17 @@ const EditCertificateTemplate = () => {
                     </Col>
 
                     <Col md={12}>
-                      <Form.Group controlId="description">
+                      <Form.Group>
                         <Form.Label className="fw-semibold">
                           Description <span className="text-danger">*</span>
                         </Form.Label>
-                        <Form.Control
-                          as="textarea"
+                        <RichTextEditor
                           ref={descriptionRef}
-                          name="description"
-                          rows={5}
                           value={formData.description}
-                          onChange={handleChange}
-                          required
+                          onChange={handleDescriptionChange}
+                          placeholder="Write certificate description here... Click an entity from the Entities panel to insert dynamic tags like {{name}}."
+                          disabled={submitting}
+                          draftKey={!isEdit ? CERTIFICATE_TEMPLATE_DRAFT_KEY : null}
                         />
                       </Form.Group>
                     </Col>
@@ -535,7 +527,9 @@ const EditCertificateTemplate = () => {
                     variant="outline-secondary"
                     size="sm"
                     className="rounded-2 px-3 py-1"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => handleInsertEntity(entity.key)}
+                    disabled={submitting}
                     title={`Insert {{${entity.key}}}`}
                   >
                     {entity.label}
