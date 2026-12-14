@@ -418,7 +418,7 @@ const ViewSubjectAssignments = () => {
             hover
             responsive
             className="align-middle mb-0 text-nowrap"
-            style={{ minWidth: '1050px' }}
+            style={{ minWidth: '1150px' }}
           >
             <thead className="table-light">
               <tr>
@@ -431,20 +431,21 @@ const ViewSubjectAssignments = () => {
                 <th className="text-center text-nowrap" style={{ minWidth: '120px' }}>Status</th>
                 <th className="text-center text-nowrap" style={{ minWidth: '130px' }}>Questions</th>
                 <th className="text-center text-nowrap" style={{ minWidth: '170px' }}>Submissions / Avg Score</th>
-                <th className="text-end pe-3 text-nowrap" style={{ minWidth: '165px' }}>Actions</th>
+                <th className="text-center text-nowrap" style={{ minWidth: '120px' }}>Publish</th>
+                <th className="text-center pe-3 text-nowrap" style={{ width: '85px', minWidth: '85px' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="text-center py-5 text-muted">
+                  <td colSpan={11} className="text-center py-5 text-muted">
                     <Spinner animation="border" size="sm" variant="primary" className="me-2" />
                     Loading assignments...
                   </td>
                 </tr>
               ) : currentRows.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="text-center py-4">
+                  <td colSpan={11} className="text-center py-4">
                     <NoData
                       title="No Assignments Found"
                       message="No assignments found for this subject."
@@ -612,41 +613,40 @@ const ViewSubjectAssignments = () => {
                           <span className="text-muted small">Not Published</span>
                         )}
                       </td>
-                      <td className="text-end pe-3 text-nowrap">
-                        <div className="d-flex justify-content-end align-items-center gap-2 flex-nowrap text-nowrap">
-                          {!isPublished ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="success"
-                              onClick={() => handlePublish(asg.id)}
-                              className="px-3 py-1 fw-medium text-nowrap d-inline-flex align-items-center"
-                              title="Publish Assignment"
-                            >
-                              <i className="ti ti-send me-1"></i> Publish
-                            </Button>
-                          ) : (
-                            <Badge
-                              bg="light"
-                              text="secondary"
-                              className="border px-2 py-1 d-inline-flex align-items-center text-nowrap"
-                              title="Published assignments are locked"
-                            >
-                              <i className="ti ti-lock me-1"></i> Locked
-                            </Badge>
-                          )}
-
-                          <TableActionMenu
-                            inline={false}
-                            menuWidth="215px"
-                            placement={
-                              idx >= Math.max(0, currentRows.length - 2) && currentRows.length > 2
-                                ? 'top-end'
-                                : 'bottom-end'
-                            }
-                            items={actionItems}
-                          />
-                        </div>
+                      <td className="text-center text-nowrap">
+                        {!isPublished ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="success"
+                            onClick={() => handlePublish(asg.id)}
+                            className="px-3 py-1 fw-medium text-nowrap d-inline-flex align-items-center"
+                            title="Publish Assignment"
+                          >
+                            <i className="ti ti-send me-1"></i> Publish
+                          </Button>
+                        ) : (
+                          <Badge
+                            bg="light"
+                            text="secondary"
+                            className="border px-2 py-1 d-inline-flex align-items-center text-nowrap"
+                            title="Published assignments are locked"
+                          >
+                            <i className="ti ti-lock me-1"></i> Locked
+                          </Badge>
+                        )}
+                      </td>
+                      <td className="text-center pe-3 text-nowrap">
+                        <TableActionMenu
+                          inline={false}
+                          menuWidth="215px"
+                          placement={
+                            idx >= Math.max(0, currentRows.length - 2) && currentRows.length > 2
+                              ? 'top-end'
+                              : 'bottom-end'
+                          }
+                          items={actionItems}
+                        />
                       </td>
                     </tr>
                   );
