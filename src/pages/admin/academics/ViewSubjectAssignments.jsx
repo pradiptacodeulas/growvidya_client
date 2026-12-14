@@ -40,6 +40,7 @@ import {
 } from '../../../api/teacherAcademic.api';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
 import NoData from '../../../components/common/NoData';
+import TableActionMenu from '../../../components/common/TableActionMenu';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 
 const QUESTION_TYPE_LABELS = {
@@ -417,7 +418,7 @@ const ViewSubjectAssignments = () => {
             hover
             responsive
             className="align-middle mb-0 text-nowrap"
-            style={{ minWidth: '1250px' }}
+            style={{ minWidth: '1050px' }}
           >
             <thead className="table-light">
               <tr>
@@ -430,7 +431,7 @@ const ViewSubjectAssignments = () => {
                 <th className="text-center text-nowrap" style={{ minWidth: '120px' }}>Status</th>
                 <th className="text-center text-nowrap" style={{ minWidth: '130px' }}>Questions</th>
                 <th className="text-center text-nowrap" style={{ minWidth: '170px' }}>Submissions / Avg Score</th>
-                <th className="text-end pe-3 text-nowrap" style={{ minWidth: '380px' }}>Actions</th>
+                <th className="text-end pe-3 text-nowrap" style={{ minWidth: '165px' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -457,6 +458,47 @@ const ViewSubjectAssignments = () => {
                   const slNo = startIndex + idx + 1;
                   const isPublished = Number(asg.is_published) === 1;
                   const encodedAsgId = encodeParam(asg.id);
+                  const actionItems = [
+                    ...(isPublished || Number(asg.submitted_count) > 0
+                      ? [
+                          {
+                            key: 'submissions',
+                            label: 'Results & Submissions',
+                            icon: 'ti ti-chart-bar',
+                            variant: 'primary',
+                            to: `${basePath}/academics/assignments/submissions/${encodedAsgId}`,
+                            title: 'View Student Submissions, Test Results & Performance',
+                          },
+                        ]
+                      : []),
+                    {
+                      key: 'questions',
+                      label: 'View Questions',
+                      icon: 'ti ti-eye',
+                      onClick: () => handleOpenQuestions(asg),
+                      title: 'View Questions & Answers',
+                    },
+                    ...(!isPublished
+                      ? [
+                          {
+                            key: 'edit',
+                            label: 'Edit',
+                            icon: 'ti ti-edit',
+                            to: `${basePath}/academics/assignments/editForm/${encodedAsgId}`,
+                            title: 'Edit Assignment',
+                          },
+                          { divider: true },
+                          {
+                            key: 'delete',
+                            label: 'Delete',
+                            icon: 'ti ti-trash',
+                            variant: 'danger',
+                            onClick: () => handleDelete(asg.id),
+                            title: 'Delete Assignment',
+                          },
+                        ]
+                      : []),
+                  ];
 
                   return (
                     <tr key={asg.id}>
@@ -571,62 +613,39 @@ const ViewSubjectAssignments = () => {
                         )}
                       </td>
                       <td className="text-end pe-3 text-nowrap">
-                        <div className="d-flex justify-content-end align-items-center gap-1 flex-nowrap text-nowrap">
-                          {(isPublished || Number(asg.submitted_count) > 0) && (
-                            <Link
-                              to={`${basePath}/academics/assignments/submissions/${encodedAsgId}`}
-                              className="btn btn-sm btn-primary text-white px-3 py-1 text-nowrap d-inline-flex align-items-center"
-                              title="View Student Submissions, Test Results & Performance"
-                            >
-                              <i className="ti ti-chart-bar me-1"></i> Results &amp; Submissions
-                            </Link>
-                          )}
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="info"
-                            className="text-white px-3 py-1 text-nowrap d-inline-flex align-items-center"
-                            onClick={() => handleOpenQuestions(asg)}
-                            title="View Questions & Answers"
-                          >
-                            <i className="ti ti-eye me-1"></i> View Questions
-                          </Button>
-
+                        <div className="d-flex justify-content-end align-items-center gap-2 flex-nowrap text-nowrap">
                           {!isPublished ? (
-                            <>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="success"
-                                onClick={() => handlePublish(asg.id)}
-                                className="px-3 py-1 text-nowrap d-inline-flex align-items-center"
-                                title="Publish Assignment"
-                              >
-                                <i className="ti ti-send me-1"></i> Publish
-                              </Button>
-                              <Link
-                                to={`${basePath}/academics/assignments/editForm/${encodedAsgId}`}
-                                className="btn btn-sm btn-warning text-dark px-3 py-1 text-nowrap d-inline-flex align-items-center"
-                                title="Edit Assignment"
-                              >
-                                <i className="ti ti-edit me-1"></i> Edit
-                              </Link>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="danger"
-                                onClick={() => handleDelete(asg.id)}
-                                className="px-3 py-1 text-nowrap d-inline-flex align-items-center"
-                                title="Delete Assignment"
-                              >
-                                <i className="ti ti-trash me-1"></i> Delete
-                              </Button>
-                            </>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="success"
+                              onClick={() => handlePublish(asg.id)}
+                              className="px-3 py-1 fw-medium text-nowrap d-inline-flex align-items-center"
+                              title="Publish Assignment"
+                            >
+                              <i className="ti ti-send me-1"></i> Publish
+                            </Button>
                           ) : (
-                            <Badge bg="light" text="secondary" className="border px-2 py-1 align-self-center text-nowrap">
-                              Locked
+                            <Badge
+                              bg="light"
+                              text="secondary"
+                              className="border px-2 py-1 d-inline-flex align-items-center text-nowrap"
+                              title="Published assignments are locked"
+                            >
+                              <i className="ti ti-lock me-1"></i> Locked
                             </Badge>
                           )}
+
+                          <TableActionMenu
+                            inline={false}
+                            menuWidth="215px"
+                            placement={
+                              idx >= Math.max(0, currentRows.length - 2) && currentRows.length > 2
+                                ? 'top-end'
+                                : 'bottom-end'
+                            }
+                            items={actionItems}
+                          />
                         </div>
                       </td>
                     </tr>
