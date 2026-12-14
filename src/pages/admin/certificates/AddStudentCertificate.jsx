@@ -51,11 +51,9 @@ const AddStudentCertificate = () => {
   const { user } = useSelector((state) => state.auth);
   const schoolLogoSrc = resolveImageUrl(user?.schoolLogo || user?.school_logo) || '';
   const schoolName = user?.school_name || user?.schoolName || '';
-  const affiliation = user?.affiliation_board
-    ? `(Affiliated to ${user.affiliation_board})`
-    : '';
+  const affiliation = String(user?.affiliation_board || user?.board_name || '').trim();
   const schoolAddress = user?.school_address || user?.address || '';
-  const schoolCode = user?.school_code ? `School Code-${user.school_code}` : '';
+  const schoolCode = user?.school_code ? `School Code: ${user.school_code}` : '';
 
   // Filter Dropdown Options
   const [categories, setCategories] = useState([]);
@@ -736,16 +734,16 @@ const AddStudentCertificate = () => {
             .certificate_1::before {
               content: "";
               position: absolute;
-              top: 52%;
+              top: 50%;
               left: 50%;
               transform: translate(-50%, -50%);
-              width: 280px;
-              height: 280px;
-              background-image: url('${schoolLogoSrc}');
+              width: 420px;
+              height: 420px;
+              background-image: ${schoolLogoSrc ? `url('${schoolLogoSrc}')` : 'none'};
               background-size: contain;
               background-repeat: no-repeat;
               background-position: center;
-              opacity: 0.045;
+              opacity: 0.12;
               pointer-events: none;
               z-index: 0;
             }
@@ -830,40 +828,21 @@ const AddStudentCertificate = () => {
               color: #334155;
               margin-bottom: 4px;
             }
-            .ornate-divider {
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              gap: 12px;
-              margin: 2px auto 6px auto;
-              width: 55%;
-            }
-            .ornate-line {
-              flex: 1;
-              height: 1px;
-              background: linear-gradient(to right, transparent, #c5a059, transparent);
-            }
-            .ornate-diamond {
-              color: #c5a059;
-              font-size: 9px;
-            }
             .certificate-title-wrap {
               text-align: center;
-              margin: 4px auto 6px auto;
+              margin: 10px auto 10px auto;
             }
             .certificate-title {
               display: inline-block;
               font-size: 16px;
               font-weight: 800;
               letter-spacing: 2px;
-              color: #0c2340;
+              color: #8a621c;
               text-transform: uppercase;
               font-family: "Cinzel", "Georgia", "Times New Roman", serif;
-              padding: 4px 22px;
-              border-top: 2px solid #c5a059;
-              border-bottom: 2px solid #c5a059;
-              background: rgba(197, 160, 89, 0.06);
-              border-radius: 2px;
+              padding: 6px 24px;
+              border: 2px solid #b48a3e;
+              border-radius: 4px;
             }
             .certificate-lead-in {
               text-align: center;
@@ -1080,16 +1059,16 @@ const AddStudentCertificate = () => {
         .certificate_1::before {
           content: "";
           position: absolute;
-          top: 52%;
+          top: 50%;
           left: 50%;
           transform: translate(-50%, -50%);
-          width: 320px;
-          height: 320px;
-          background-image: url('${schoolLogoSrc}');
+          width: 440px;
+          height: 440px;
+          background-image: ${schoolLogoSrc ? `url('${schoolLogoSrc}')` : 'none'};
           background-size: contain;
           background-repeat: no-repeat;
           background-position: center;
-          opacity: 0.045;
+          opacity: 0.12;
           pointer-events: none;
           z-index: 0;
         }
@@ -1175,40 +1154,21 @@ const AddStudentCertificate = () => {
           color: #334155;
           margin-bottom: 6px;
         }
-        .ornate-divider {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 12px;
-          margin: 4px auto 8px auto;
-          width: 60%;
-        }
-        .ornate-line {
-          flex: 1;
-          height: 1px;
-          background: linear-gradient(to right, transparent, #c5a059, transparent);
-        }
-        .ornate-diamond {
-          color: #c5a059;
-          font-size: 10px;
-        }
         .certificate-title-wrap {
           text-align: center;
-          margin: 6px auto 8px auto;
+          margin: 12px auto 12px auto;
         }
         .certificate-title {
           display: inline-block;
           font-size: 18px;
           font-weight: 800;
           letter-spacing: 2.5px;
-          color: #0c2340;
+          color: #8a621c;
           text-transform: uppercase;
           font-family: "Cinzel", "Georgia", "Times New Roman", serif;
-          padding: 6px 28px;
-          border-top: 2px solid #c5a059;
-          border-bottom: 2px solid #c5a059;
-          background: rgba(197, 160, 89, 0.06);
-          border-radius: 2px;
+          padding: 8px 28px;
+          border: 2px solid #b48a3e;
+          border-radius: 4px;
         }
         .certificate-lead-in {
           text-align: center;
@@ -1588,33 +1548,14 @@ const AddStudentCertificate = () => {
                                 <div className="certificate-inner-frame">
                                   <div>
                                     <div className="certificate-header">
-                                      {schoolLogoSrc && (
-                                        <div className="school-logo-wrap">
-                                          <img
-                                            src={schoolLogoSrc}
-                                            alt="School Crest"
-                                            className="school-crest"
-                                            onError={(e) => {
-                                              e.currentTarget.onerror = null;
-                                              e.currentTarget.style.display = 'none';
-                                            }}
-                                          />
-                                        </div>
-                                      )}
                                       {schoolName && <div className="school-name">{schoolName}</div>}
                                       {affiliation && <div className="affiliation">{affiliation}</div>}
-                                      {(schoolAddress || schoolCode) && (
-                                        <div className="address-code">
-                                          {schoolAddress}
-                                          {schoolAddress && schoolCode ? ' • ' : ''}
-                                          {schoolCode}
-                                        </div>
+                                      {schoolAddress && (
+                                        <div className="address-code">{schoolAddress}</div>
                                       )}
-                                      <div className="ornate-divider">
-                                        <span className="ornate-line"></span>
-                                        <span className="ornate-diamond">✦</span>
-                                        <span className="ornate-line"></span>
-                                      </div>
+                                      {schoolCode && (
+                                        <div className="address-code">{schoolCode}</div>
+                                      )}
                                     </div>
 
                                     {(tpl.certificate_heading || tpl.template_name) && (
@@ -1947,31 +1888,12 @@ const AddStudentCertificate = () => {
                         </div>
                       </div>
 
-                      {/* Header & Crest */}
+                      {/* Header */}
                       <div className="certificate-header">
-                        {schoolLogoSrc && (
-                          <div className="school-logo-wrap">
-                            <img
-                              src={schoolLogoSrc}
-                              alt="School Crest"
-                              className="school-crest"
-                              onError={(e) => {
-                                e.currentTarget.onerror = null;
-                                e.currentTarget.style.display = 'none';
-                              }}
-                            />
-                          </div>
-                        )}
-                        <div className="school-name">{schoolName}</div>
+                        {schoolName && <div className="school-name">{schoolName}</div>}
                         {affiliation && <div className="affiliation">{affiliation}</div>}
-                        <div className="address-code">
-                          {schoolAddress} {schoolCode ? ` • ${schoolCode}` : ''}
-                        </div>
-                        <div className="ornate-divider">
-                          <span className="ornate-line"></span>
-                          <span className="ornate-diamond">✦</span>
-                          <span className="ornate-line"></span>
-                        </div>
+                        {schoolAddress && <div className="address-code">{schoolAddress}</div>}
+                        {schoolCode && <div className="address-code">{schoolCode}</div>}
                       </div>
 
                       {/* Certificate Title */}

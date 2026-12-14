@@ -25,6 +25,21 @@ const styles = StyleSheet.create({
     height: '100%',
     objectFit: 'fill',
   },
+  watermarkLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  watermarkImage: {
+    width: 340,
+    height: 340,
+    objectFit: 'contain',
+    opacity: 0.12,
+  },
   borderedContent: {
     flex: 1,
     paddingTop: 64,
@@ -57,12 +72,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 14,
   },
-  logo: {
-    width: 58,
-    height: 58,
-    objectFit: 'contain',
-    marginBottom: 6,
-  },
   schoolName: {
     fontSize: 19,
     fontWeight: 700,
@@ -71,27 +80,36 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
+  schoolBoard: {
+    fontSize: 10.5,
+    fontWeight: 600,
+    color: '#334155',
+    textAlign: 'center',
+    marginTop: 3,
+  },
   schoolSub: {
     fontSize: 9.5,
     color: '#475569',
     textAlign: 'center',
     marginTop: 2.5,
   },
-  divider: {
-    width: 140,
-    height: 1.5,
-    backgroundColor: '#b48a3e',
+  headingBox: {
     alignSelf: 'center',
-    marginVertical: 12,
+    borderWidth: 1.5,
+    borderColor: '#b48a3e',
+    borderRadius: 4,
+    paddingVertical: 7,
+    paddingHorizontal: 24,
+    marginTop: 6,
+    marginBottom: 14,
   },
   heading: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 700,
     color: '#8a621c',
     textAlign: 'center',
     textTransform: 'uppercase',
     letterSpacing: 1.2,
-    marginBottom: 10,
   },
   shortDescription: {
     fontSize: 10.5,
@@ -825,14 +843,11 @@ const CertificateInner = ({ cert }) => {
         )}
 
         <View style={styles.headerCenter}>
-          {Boolean(cert.school_logo_data_uri) && (
-            <Image src={cert.school_logo_data_uri} style={styles.logo} />
-          )}
           {Boolean(cert.school_name) && (
             <Text style={styles.schoolName}>{cert.school_name}</Text>
           )}
           {Boolean(affiliation) && (
-            <Text style={styles.schoolSub}>{affiliation}</Text>
+            <Text style={styles.schoolBoard}>{affiliation}</Text>
           )}
           {Boolean(cert.school_address) && (
             <Text style={styles.schoolSub}>{cert.school_address}</Text>
@@ -842,9 +857,11 @@ const CertificateInner = ({ cert }) => {
           )}
         </View>
 
-        <View style={styles.divider} />
-
-        {Boolean(heading) && <Text style={styles.heading}>{heading}</Text>}
+        {Boolean(heading) && (
+          <View style={styles.headingBox}>
+            <Text style={styles.heading}>{heading}</Text>
+          </View>
+        )}
         {Boolean(shortDesc) && <Text style={styles.shortDescription}>{shortDesc}</Text>}
 
         {Boolean(bodyNodes) && <View style={styles.bodyWrap}>{bodyNodes}</View>}
@@ -871,6 +888,11 @@ const CertificatePage = ({ cert }) => (
     <View style={styles.pageContainer}>
       {Boolean(cert.border_image_data_uri) && (
         <Image src={cert.border_image_data_uri} style={styles.borderImage} />
+      )}
+      {Boolean(cert.school_logo_data_uri) && (
+        <View style={styles.watermarkLayer}>
+          <Image src={cert.school_logo_data_uri} style={styles.watermarkImage} />
+        </View>
       )}
       <View style={cert.border_image_data_uri ? styles.borderedContent : styles.plainFrame}>
         <CertificateInner cert={cert} />
