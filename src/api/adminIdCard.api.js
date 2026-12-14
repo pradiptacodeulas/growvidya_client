@@ -3,6 +3,23 @@ import { generateIdCardPdfBlob } from '../pdf/recordsPdf';
 
 const adminIdCardApi = {
   /**
+   * Fetches paginated students for ID Card generation scoped to the selected academic year
+   * (including promoted/graduated students from previous academic years).
+   */
+  getIdCardStudents: async (params = {}) => {
+    const res = await apiClient.get('/admin/idcards/students', { params });
+    return res.data;
+  },
+
+  /**
+   * Fetches paginated ID Card Record History across academic years with year/type/class/search filters.
+   */
+  getIdCardHistory: async (params = {}) => {
+    const res = await apiClient.get('/admin/idcards/history', { params });
+    return res.data;
+  },
+
+  /**
    * Fetches structured ID card JSON and generates CR80 PDF Blob client-side via @react-pdf/renderer.
    * @param {Object} paramsOrData - { type, candidateIds, classId, sectionId, academicYearId, roleId }
    */
