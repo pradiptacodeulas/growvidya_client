@@ -247,7 +247,17 @@ const adminExaminationApi = {
     return await generateMarksheetPdfBlob(records);
   },
 
-  // 8. A4 Portrait Admit Card PDF (Client-Side @react-pdf/renderer)
+  // 8. Admit Card Students, Record History & A4 Portrait PDF (Client-Side @react-pdf/renderer)
+  getAdmitCardStudents: async (params) => {
+    const res = await apiClient.get('/admin/examinations/admitcard/students', { params });
+    return res.data;
+  },
+
+  getAdmitCardHistory: async (params) => {
+    const res = await apiClient.get('/admin/examinations/admitcard/history', { params });
+    return res.data;
+  },
+
   downloadAdmitCardPdf: async (dataOrParams) => {
     const isPost = dataOrParams && Array.isArray(dataOrParams.studentIds);
     const res = isPost
