@@ -108,10 +108,14 @@ const AddExamSubject = () => {
 
       if (res?.data) {
         const d = res.data;
+        const rawExamTypes = Array.isArray(d.examTypes) ? d.examTypes : [];
+        const visibleExamTypes = d.isLocked
+          ? rawExamTypes
+          : rawExamTypes.filter((et) => et.status === undefined || Number(et.status) === 1);
         const sortedData = {
           ...d,
           subjects: sortSubjectsDesc(d.subjects || []),
-          examTypes: sortExamTypesDesc(d.examTypes || []),
+          examTypes: sortExamTypesDesc(visibleExamTypes),
         };
         setMatrixData(sortedData);
 
@@ -415,6 +419,13 @@ const AddExamSubject = () => {
                       message={selectedExamId && selectedClassId ? 'No subjects found for the selected exam and class.' : 'Please select an Exam and Class to configure subjects.'}
                     />
                   </div>
+                ) : matrixData.examTypes.length === 0 ? (
+                  <div className="py-4">
+                    <NoData
+                      title="No Active Exam Types"
+                      message="No active exam types found for the selected exam. Please activate or add an exam type first."
+                    />
+                  </div>
                 ) : (
                   <Table striped bordered hover responsive className="align-middle mb-0">
                     <thead className="table-light">
@@ -507,7 +518,7 @@ const AddExamSubject = () => {
                   <Button
                     type="submit"
                     variant="primary"
-                    disabled={saving || matrixData.subjects.length === 0}
+                    disabled={saving || matrixData.subjects.length === 0 || matrixData.examTypes.length === 0}
                   >
                     {saving ? (
                       <>
