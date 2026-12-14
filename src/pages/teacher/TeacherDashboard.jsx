@@ -157,24 +157,49 @@ const TeacherDashboard = () => {
   const holidays = dashboardData?.holidays || [];
 
   // Assigned classes summary
-  const classAssignments = Array.isArray(teacherInfo?.classAssignments)
-    ? teacherInfo.classAssignments
-    : [];
-  const primaryClassLabel = teacherInfo?.className
-    ? `Class ${teacherInfo.className}${
-        teacherInfo.sectionName ? ` (${teacherInfo.sectionName})` : ''
-      }`
-    : classAssignments.length > 0
-    ? classAssignments
-        .slice(0, 3)
-        .map(
-          (ca) =>
-            `Class ${ca.class_name || ca.class_id}${
-              ca.section_name ? ` (${ca.section_name})` : ''
-            }`
-        )
-        .join(', ')
-    : 'Not Assigned';
+  const assignedClassNames = [];
+  const pushUniqueClass = (val) => {
+    if (val === undefined || val === null) return;
+    String(val)
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .forEach((name) => {
+        if (!assignedClassNames.includes(name)) assignedClassNames.push(name);
+      });
+  };
+
+  const rawAssignedClasses =
+    teacherInfo?.assignedClasses ?? teacherInfo?.assigned_classes;
+  if (Array.isArray(rawAssignedClasses)) {
+    rawAssignedClasses.forEach((c) => pushUniqueClass(c));
+  } else if (rawAssignedClasses) {
+    pushUniqueClass(rawAssignedClasses);
+  }
+
+  if (assignedClassNames.length === 0) {
+    const assignments = Array.isArray(teacherInfo?.classAssignments)
+      ? teacherInfo.classAssignments
+      : Array.isArray(teacherInfo?.class_assignments)
+      ? teacherInfo.class_assignments
+      : [];
+    assignments.forEach((ca) => {
+      pushUniqueClass(ca?.class_name || ca?.className || ca?.class_id);
+    });
+  }
+
+  if (assignedClassNames.length === 0) {
+    pushUniqueClass(teacherInfo?.className ?? teacherInfo?.class_name);
+  }
+
+  const primaryClassLabel =
+    assignedClassNames.length === 0
+      ? 'Not Assigned'
+      : assignedClassNames.length === 1
+      ? `Class ${assignedClassNames[0]}${
+          teacherInfo?.sectionName ? ` (${teacherInfo.sectionName})` : ''
+        }`
+      : `Classes ${assignedClassNames.join(', ')}`;
 
   // ---------------------------------------------------------------------------
   // 1. Syllabus 3-State Breakdown & Doughnut Chart (Completed / In Progress / Pending)
