@@ -23,6 +23,58 @@ const parsePositiveMarks = (val) => {
   return num;
 };
 
+const resolveExamTypes = (exam, subjects) => {
+  if (Array.isArray(exam?.exam_types) && exam.exam_types.length > 0) {
+    return exam.exam_types;
+  }
+  const typeSet = new Set();
+  (subjects || []).forEach((sub) => {
+    Object.keys(sub.marks_by_type || {}).forEach((t) => {
+      if (t) typeSet.add(t);
+    });
+    Object.keys(sub.full_marks_by_type || {}).forEach((t) => {
+      if (t) typeSet.add(t);
+    });
+  });
+  if (typeSet.size > 0) {
+    return Array.from(typeSet);
+  }
+  const inferred = [];
+  if ((subjects || []).some((s) => s.practical !== null && s.practical !== undefined)) {
+    inferred.push('Practical');
+  }
+  if ((subjects || []).some((s) => s.assessment !== null && s.assessment !== undefined)) {
+    inferred.push('Assessment');
+  }
+  if ((subjects || []).some((s) => s.theory !== null && s.theory !== undefined)) {
+    inferred.push('Theory');
+  }
+  return inferred;
+};
+
+const getComponentValues = (sub, typeName) => {
+  if (
+    Object.prototype.hasOwnProperty.call(sub.marks_by_type || {}, typeName) ||
+    Object.prototype.hasOwnProperty.call(sub.full_marks_by_type || {}, typeName)
+  ) {
+    return {
+      score: sub.marks_by_type?.[typeName],
+      full: sub.full_marks_by_type?.[typeName],
+    };
+  }
+  const lower = String(typeName || '').toLowerCase();
+  if (lower.includes('pract')) {
+    return { score: sub.practical, full: sub.practical_full_marks };
+  }
+  if (lower.includes('assess') || lower.includes('asses')) {
+    return { score: sub.assessment, full: sub.assessment_full_marks };
+  }
+  if (lower.includes('theor') || lower.includes('written')) {
+    return { score: sub.theory, full: sub.theory_full_marks };
+  }
+  return { score: null, full: null };
+};
+
 const ParentExamResults = () => {
   const { activeChild, parent } = useSelector((state) => state.parentAuth);
 
@@ -360,11 +412,8 @@ const ParentExamResults = () => {
             >
               {displayResults.map((exam, idx) => {
                 const subjects = formatSubjectMarks(exam.marks || [], exam.subjects || []);
-                const dynamicTypes =
-                  Array.isArray(exam.exam_types) && exam.exam_types.length > 0
-                    ? exam.exam_types
-                    : null;
-                const componentColCount = dynamicTypes ? dynamicTypes.length : 3;
+                const examTypesList = resolveExamTypes(exam, subjects);
+                const componentColCount = examTypesList.length;
 
                 const computedObtained = Number(
                   subjects
@@ -445,19 +494,11 @@ const ParentExamResults = () => {
                         <thead className="table-light">
                           <tr>
                             <th className="ps-3 py-3">Subject Name</th>
-                            {dynamicTypes ? (
-                              dynamicTypes.map((typeName) => (
-                                <th key={typeName} className="text-center py-3">
-                                  {typeName}
-                                </th>
-                              ))
-                            ) : (
-                              <>
-                                <th className="text-center py-3">Practical</th>
-                                <th className="text-center py-3">Assessment</th>
-                                <th className="text-center py-3">Theory</th>
-                              </>
-                            )}
+                            {examTypesList.map((typeName) => (
+                              <th key={typeName} className="text-center py-3">
+                                {typeName}
+                              </th>
+                            ))}
                             <th className="text-center py-3">Full Marks</th>
                             <th className="text-center py-3">Obtained Marks</th>
                             <th className="text-center pe-3 py-3">Grade</th>
@@ -477,28 +518,14 @@ const ParentExamResults = () => {
                             subjects.map((sub, sIdx) => (
                               <tr key={sub.subject_id || sIdx}>
                                 <td className="ps-3 fw-bold text-dark">{sub.subject_name}</td>
-                                {dynamicTypes ? (
-                                  dynamicTypes.map((typeName) => (
+                                {examTypesList.map((typeName) => {
+                                  const { score, full } = getComponentValues(sub, typeName);
+                                  return (
                                     <td key={typeName} className="text-center">
-                                      {renderScoreWithFull(
-                                        sub.marks_by_type?.[typeName],
-                                        sub.full_marks_by_type?.[typeName]
-                                      )}
+                                      {renderScoreWithFull(score, full)}
                                     </td>
-                                  ))
-                                ) : (
-                                  <>
-                                    <td className="text-center">
-                                      {renderScoreWithFull(sub.practical, sub.practical_full_marks)}
-                                    </td>
-                                    <td className="text-center">
-                                      {renderScoreWithFull(sub.assessment, sub.assessment_full_marks)}
-                                    </td>
-                                    <td className="text-center">
-                                      {renderScoreWithFull(sub.theory, sub.theory_full_marks)}
-                                    </td>
-                                  </>
-                                )}
+                                  );
+                                })}
                                 <td className="text-center fw-semibold text-secondary">
                                   {sub.full_marks !== null ? formatScore(sub.full_marks) : '-'}
                                 </td>

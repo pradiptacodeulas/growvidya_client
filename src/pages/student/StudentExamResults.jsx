@@ -14,6 +14,46 @@ const formatScore = (val) => {
   return Number.isInteger(num) ? String(num) : num.toFixed(2);
 };
 
+const resolveExamTypes = (exam, subjects) => {
+  if (Array.isArray(exam?.exam_types) && exam.exam_types.length > 0) {
+    return exam.exam_types;
+  }
+  const typeSet = new Set();
+  (subjects || []).forEach((sub) => {
+    Object.keys(sub.marks_by_type || {}).forEach((t) => {
+      if (t) typeSet.add(t);
+    });
+    Object.keys(sub.full_marks_by_type || {}).forEach((t) => {
+      if (t) typeSet.add(t);
+    });
+  });
+  if (typeSet.size > 0) {
+    return Array.from(typeSet);
+  }
+  const inferred = [];
+  if ((subjects || []).some((s) => s.practical !== null && s.practical !== undefined)) {
+    inferred.push('Practical');
+  }
+  if ((subjects || []).some((s) => s.assessment !== null && s.assessment !== undefined)) {
+    inferred.push('Assessment');
+  }
+  if ((subjects || []).some((s) => s.theory !== null && s.theory !== undefined)) {
+    inferred.push('Theory');
+  }
+  return inferred;
+};
+
+const getComponentScore = (sub, typeName) => {
+  if (Object.prototype.hasOwnProperty.call(sub.marks_by_type || {}, typeName)) {
+    return sub.marks_by_type?.[typeName];
+  }
+  const lower = String(typeName || '').toLowerCase();
+  if (lower.includes('pract')) return sub.practical;
+  if (lower.includes('assess') || lower.includes('asses')) return sub.assessment;
+  if (lower.includes('theor') || lower.includes('written')) return sub.theory;
+  return null;
+};
+
 const StudentExamResults = () => {
   const { student } = useSelector((state) => state.studentAuth);
 
@@ -183,10 +223,7 @@ const StudentExamResults = () => {
             <Accordion defaultActiveKey="0">
               {examData.map((exam, eIdx) => {
                 const subjects = Array.isArray(exam.subjects) ? exam.subjects : [];
-                const dynamicTypes =
-                  Array.isArray(exam.exam_types) && exam.exam_types.length > 0
-                    ? exam.exam_types
-                    : null;
+                const examTypesList = resolveExamTypes(exam, subjects);
                 const hasPct = exam.percentage !== null && exam.percentage !== undefined;
                 const examClass = exam.class_name || student?.class_name || '-';
 
@@ -238,19 +275,11 @@ const StudentExamResults = () => {
                           <thead className="table-light">
                             <tr className="small text-muted text-uppercase">
                               <th>Subject</th>
-                              {dynamicTypes ? (
-                                dynamicTypes.map((typeName) => (
-                                  <th key={typeName} className="text-center">
-                                    {typeName}
-                                  </th>
-                                ))
-                              ) : (
-                                <>
-                                  <th className="text-center">Practical</th>
-                                  <th className="text-center">Assessment</th>
-                                  <th className="text-center">Theory</th>
-                                </>
-                              )}
+                              {examTypesList.map((typeName) => (
+                                <th key={typeName} className="text-center">
+                                  {typeName}
+                                </th>
+                              ))}
                               <th className="text-center">Max Marks</th>
                               <th className="text-center">Obtained</th>
                               <th className="text-end">Grade</th>
@@ -260,7 +289,7 @@ const StudentExamResults = () => {
                             {subjects.length === 0 ? (
                               <tr>
                                 <td
-                                  colSpan={(dynamicTypes ? dynamicTypes.length : 3) + 4}
+                                  colSpan={examTypesList.length + 4}
                                   className="text-center py-4 text-muted border-bottom-0"
                                 >
                                   No subject marks recorded for this examination.
@@ -275,25 +304,11 @@ const StudentExamResults = () => {
                                     <td className="fw-semibold text-dark">
                                       {sub.subject_name || sub.name || `Subject ${sIdx + 1}`}
                                     </td>
-                                    {dynamicTypes ? (
-                                      dynamicTypes.map((typeName) => (
-                                        <td key={typeName} className="text-center">
-                                          {formatScore(sub.marks_by_type?.[typeName])}
-                                        </td>
-                                      ))
-                                    ) : (
-                                      <>
-                                        <td className="text-center">
-                                          {formatScore(sub.practical)}
-                                        </td>
-                                        <td className="text-center">
-                                          {formatScore(sub.assessment)}
-                                        </td>
-                                        <td className="text-center">
-                                          {formatScore(sub.theory)}
-                                        </td>
-                                      </>
-                                    )}
+                                    {examTypesList.map((typeName) => (
+                                      <td key={typeName} className="text-center">
+                                        {formatScore(getComponentScore(sub, typeName))}
+                                      </td>
+                                    ))}
                                     <td className="text-center text-muted">
                                       {maxVal && Number(maxVal) > 0 ? formatScore(maxVal) : '-'}
                                     </td>
@@ -314,7 +329,7 @@ const StudentExamResults = () => {
                             <tfoot className="table-light fw-bold">
                               <tr>
                                 <td
-                                  colSpan={(dynamicTypes ? dynamicTypes.length : 3) + 1}
+                                  colSpan={examTypesList.length + 1}
                                   className="border-bottom-0"
                                 >
                                   Grand Total

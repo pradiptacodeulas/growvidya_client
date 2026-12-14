@@ -449,6 +449,7 @@ const AddExamResult = () => {
         adminExaminationApi.getExamSubjectConfig({
           exam_id: selectedExam,
           class_id: selectedClass,
+          configured_only: 1,
           ...branchParam,
         }),
         adminExaminationApi
@@ -457,27 +458,57 @@ const AddExamResult = () => {
       ]);
 
       const subList = sortSubjectsDesc(configRes?.data?.subjects || []);
-      const typesList = sortExamTypesDesc(configRes?.data?.examTypes || []);
-
-      setSubjects(subList);
-      setExamTypes(typesList);
-      setIsTeacherUser(Boolean(configRes?.data?.isTeacherUser));
+      const existingMarks = marksheetRes?.data?.marks || [];
 
       // Build map of configured marks for each subject and exam type
       const confMarks = configRes?.data?.configuredMarks || [];
       const confMap = {};
+      const configuredTypeIds = new Set();
       confMarks.forEach((cm) => {
         const isChecked = Number(cm.is_check) === 1 || cm.is_check === true || cm.is_check === '1';
         const markVal = parseFloat(cm.mark ?? cm.full_mark ?? 0);
         if (isChecked && markVal > 0) {
           confMap[`${cm.subject_id}_${cm.exam_type_id}`] = markVal;
+          configuredTypeIds.add(Number(cm.exam_type_id));
         }
       });
+
+      const recordedTypeIds = new Set(
+        existingMarks
+          .map((m) => (m.exam_type_id != null ? Number(m.exam_type_id) : null))
+          .filter((id) => id !== null)
+      );
+
+      let typesList = sortExamTypesDesc(configRes?.data?.examTypes || []);
+      if (configuredTypeIds.size > 0) {
+        typesList = typesList.filter((et) => {
+          const id = Number(et.exam_type_id !== undefined ? et.exam_type_id : et.id);
+          return configuredTypeIds.has(id) || recordedTypeIds.has(id);
+        });
+      }
+
+      // Preserve any historical recorded exam types if not in current config
+      existingMarks.forEach((m) => {
+        if (m.exam_type_id == null) return;
+        const mTypeId = Number(m.exam_type_id);
+        const alreadyPresent = typesList.some(
+          (et) => Number(et.exam_type_id !== undefined ? et.exam_type_id : et.id) === mTypeId
+        );
+        if (!alreadyPresent) {
+          typesList.push({
+            exam_type_id: mTypeId,
+            exam_type: m.exam_type || m.exam_type_name || `Type #${mTypeId}`,
+          });
+        }
+      });
+
+      setSubjects(subList);
+      setExamTypes(typesList);
+      setIsTeacherUser(Boolean(configRes?.data?.isTeacherUser));
       setConfiguredMarksMap(confMap);
       setHasPatternConfig(confMarks.length > 0);
 
       // Pre-fill existing marks if already recorded and lock them
-      const existingMarks = marksheetRes?.data?.marks || [];
       const initialMarks = {};
       const initialGrades = {};
       const initialExistingMap = {};
