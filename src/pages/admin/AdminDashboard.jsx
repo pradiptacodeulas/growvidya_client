@@ -1480,7 +1480,7 @@ const AdminDashboard = () => {
                   },
                   {
                     title: 'Reports',
-                    to: '/admin/reports/class-report',
+                    to: '/admin/reports/academic-report',
                     icon: 'ti ti-file-analytics',
                     colorClass: 'bg-info-subtle',
                     borderClass: 'border-info',

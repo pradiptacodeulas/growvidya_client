@@ -1735,31 +1735,17 @@ const Sidebar = ({
                           <span className="menu-arrow"></span>
                         </a>
                         <ul className={`sidebar-submenu-list ${openSubmenu.report ? 'submenu-open' : ''}`}>
-                          {can('report/classReport', 'view') && (
+                          {hasAny(['report/classReport', 'report/studentReport'], 'view') && (
                             <li>
                               <NavLink
-                                to="/admin/reports/class-report"
+                                to="/admin/reports/academic-report"
                                 className={({ isActive: navActive }) =>
-                                  navActive || location.pathname.startsWith('/admin/reports/class')
+                                  navActive || location.pathname.startsWith('/admin/reports/academic-report')
                                     ? 'active'
                                     : ''
                                 }
                               >
-                                <span>Class Report</span>
-                              </NavLink>
-                            </li>
-                          )}
-                          {can('report/studentReport', 'view') && (
-                            <li>
-                              <NavLink
-                                to="/admin/reports/student-report"
-                                className={({ isActive: navActive }) =>
-                                  navActive || location.pathname.startsWith('/admin/reports/student')
-                                    ? 'active'
-                                    : ''
-                                }
-                              >
-                                <span>Student Report</span>
+                                <span>Academic Report</span>
                               </NavLink>
                             </li>
                           )}

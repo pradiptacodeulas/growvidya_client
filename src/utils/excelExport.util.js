@@ -648,3 +648,191 @@ export const exportAuditMemberLedgerToExcel = ({ audit = {}, summaryMetrics = {}
 
   return zipBytes;
 };
+
+const formatReportDate = (dateStr) => {
+  if (!dateStr || String(dateStr).startsWith('0000')) return '-';
+  try {
+    const d = new Date(dateStr);
+    if (Number.isNaN(d.getTime())) return String(dateStr);
+    return d.toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  } catch {
+    return String(dateStr);
+  }
+};
+
+/**
+ * Generates and downloads a styled Excel (.xlsx) workbook for the unified Academic Report.
+ */
+export const exportAcademicReportToExcel = ({
+  summary = {},
+  students = [],
+  searchTerm = '',
+}) => {
+  const academicYear = summary.academicYear || 'All';
+  const shift = summary.shift || 'All';
+  const className = summary.className || 'All';
+  const sectionName = summary.sectionName || 'All';
+  const statusLabel = summary.status || 'All';
+  const exportedOn = new Date().toLocaleDateString('en-GB');
+
+  const titleParts = ['Academic Report'];
+  if (className && className !== 'All' && className !== '-' && className !== '—') {
+    titleParts.push(
+      sectionName && sectionName !== 'All' && sectionName !== '-' && sectionName !== '—'
+        ? `${className} (${sectionName})`
+        : className
+    );
+  }
+  const title = titleParts.join(' - ');
+
+  const subtitleParts = [
+    `Academic Year: ${academicYear}`,
+    `Shift: ${shift}`,
+    `Class: ${className}`,
+    `Section: ${sectionName}`,
+    `Status: ${statusLabel}`,
+    `Total Students: ${students.length}`,
+    `Exported On: ${exportedOn}`,
+  ];
+  if (searchTerm && String(searchTerm).trim()) {
+    subtitleParts.push(`Search Filter: "${String(searchTerm).trim()}"`);
+  }
+  const subtitle = subtitleParts.join('  |  ');
+
+  const columns = [
+    { header: 'Sl No.', width: 8, type: 'number' },
+    { header: 'Admission No.', width: 18 },
+    { header: 'Roll No.', width: 12 },
+    { header: 'Name', width: 26 },
+    { header: 'Class', width: 16 },
+    { header: 'Section', width: 14 },
+    { header: 'Gender', width: 12 },
+    { header: 'Parent Name', width: 24 },
+    { header: 'Parent Phone', width: 16 },
+    { header: 'Phone', width: 16 },
+    { header: 'Email', width: 28 },
+    { header: 'Admission Date', width: 16 },
+    { header: 'DOB', width: 15 },
+    { header: 'Status', width: 14 },
+  ];
+
+  let activeCount = 0;
+  let inactiveCount = 0;
+
+  const rows = students.map((student, idx) => {
+    const isActive = student.status === 1 || student.status === '1';
+    if (isActive) activeCount += 1;
+    else inactiveCount += 1;
+
+    return {
+      values: [
+        idx + 1,
+        student.admission_number || '-',
+        student.roll_number || '-',
+        String(student.full_name || '').trim() || '-',
+        student.class_name || '-',
+        student.section_name || '-',
+        student.gender || '-',
+        String(student.parent_name || '').trim() || '-',
+        student.parent_phone || '-',
+        student.phone || '-',
+        student.email || '-',
+        formatReportDate(student.admission_date),
+        formatReportDate(student.date_of_birth),
+        isActive ? 'Active' : 'Inactive',
+      ],
+      cellStyles: {
+        13: isActive ? 9 : 8,
+      },
+    };
+  });
+
+  rows.push({
+    isSummary: true,
+    values: [
+      '',
+      'TOTAL SUMMARY',
+      '',
+      `${students.length} Student(s)`,
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      `Active: ${activeCount} | Inactive: ${inactiveCount}`,
+    ],
+  });
+
+  const sheet1Xml = buildWorksheetXml({
+    title,
+    subtitle,
+    columns,
+    rows,
+  });
+
+  const contentTypesXml = `${XML_HEADER}
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+
+  const rootRelsXml = `${XML_HEADER}
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+  const workbookXml = `${XML_HEADER}
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets>
+    <sheet name="Academic Report" sheetId="1" r:id="rId1"/>
+  </sheets>
+</workbook>`;
+
+  const workbookRelsXml = `${XML_HEADER}
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+  const zipBytes = createZipArchive([
+    { name: '[Content_Types].xml', data: contentTypesXml },
+    { name: '_rels/.rels', data: rootRelsXml },
+    { name: 'xl/workbook.xml', data: workbookXml },
+    { name: 'xl/_rels/workbook.xml.rels', data: workbookRelsXml },
+    { name: 'xl/styles.xml', data: buildStylesXml() },
+    { name: 'xl/worksheets/sheet1.xml', data: sheet1Xml },
+  ]);
+
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    const blob = new Blob([zipBytes], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const slug = [className, sectionName]
+      .filter((v) => v && v !== 'All' && v !== '-' && v !== '—')
+      .join('_')
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    const dateStamp = new Date().toISOString().split('T')[0];
+    link.href = url;
+    link.download = `Academic_Report${slug ? `_${slug}` : ''}_${dateStamp}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+  }
+
+  return zipBytes;
+};

@@ -9,13 +9,13 @@ import {
 /**
  * Fetches dropdown options (academic years, shifts, classes, sections) for report filters
  */
-export const getClassReportOptionsApi = async (params = {}) => {
+export const getAcademicReportOptionsApi = async (params = {}) => {
   const activeBranchId = typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null;
   const finalParams = {
     ...(activeBranchId && activeBranchId !== 'all' ? { branch_id: Number(activeBranchId) } : {}),
     ...params,
   };
-  const response = await apiClient.get('/admin/reports/class-report/options', { params: finalParams });
+  const response = await apiClient.get('/admin/reports/options', { params: finalParams });
   if (response?.data?.data) {
     if (Array.isArray(response.data.data.academicYears)) {
       response.data.data.academicYears = sortAcademicYearsDesc(response.data.data.academicYears);
@@ -33,20 +33,19 @@ export const getClassReportOptionsApi = async (params = {}) => {
   return response.data;
 };
 
+// Shared alias used by AttendanceReport
+export const getClassReportOptionsApi = getAcademicReportOptionsApi;
 
 /**
- * Fetches Class Report students and summary metadata
+ * Fetches unified Academic Report students and summary metadata
  */
-export const getClassReportApi = async (params = {}) => {
-  const response = await apiClient.get('/admin/reports/class-report', { params });
-  return response.data;
-};
-
-/**
- * Fetches Student Report students and summary metadata
- */
-export const getStudentReportApi = async (params = {}) => {
-  const response = await apiClient.get('/admin/reports/student-report', { params });
+export const getAcademicReportApi = async (params = {}) => {
+  const activeBranchId = typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null;
+  const finalParams = {
+    ...(activeBranchId && activeBranchId !== 'all' ? { branch_id: Number(activeBranchId) } : {}),
+    ...params,
+  };
+  const response = await apiClient.get('/admin/reports/academic-report', { params: finalParams });
   return response.data;
 };
 

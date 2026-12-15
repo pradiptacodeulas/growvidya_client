@@ -153,8 +153,7 @@ const EditCertificateTemplate = lazy(() => import('../pages/admin/certificates/E
 const CertificateBorder = lazy(() => import('../pages/admin/certificates/CertificateBorder'));
 const CertificateCreate = lazy(() => import('../pages/admin/certificates/CertificateCreate'));
 const AddStudentCertificate = lazy(() => import('../pages/admin/certificates/AddStudentCertificate'));
-const ClassReport = lazy(() => import('../pages/admin/reports/ClassReport'));
-const StudentReport = lazy(() => import('../pages/admin/reports/StudentReport'));
+const AcademicReport = lazy(() => import('../pages/admin/reports/AcademicReport'));
 const PromotionReport = lazy(() => import('../pages/admin/reports/PromotionReport'));
 const AttendanceReport = lazy(() => import('../pages/admin/reports/AttendanceReport'));
 const CalendarReport = lazy(() => import('../pages/admin/reports/CalendarReport'));
@@ -1064,18 +1063,10 @@ export const adminRoutes = (
       <Route path="managecertificate/create/add" element={<AddStudentCertificate />} />
 
       {/* Reports Routes */}
-      <Route path="reports" element={<Navigate to="/admin/reports/class-report" replace />} />
+      <Route path="reports" element={<Navigate to="/admin/reports/academic-report" replace />} />
 
-      <Route element={<ProtectedRoute module="report/classReport" action="view" />}>
-        <Route path="reports/class-report" element={<ClassReport />} />
-        <Route path="reports/class" element={<ClassReport />} />
-        <Route path="reports/classreport" element={<ClassReport />} />
-      </Route>
-
-      <Route element={<ProtectedRoute module="report/studentReport" action="view" />}>
-        <Route path="reports/student-report" element={<StudentReport />} />
-        <Route path="reports/student" element={<StudentReport />} />
-        <Route path="reports/studentreport" element={<StudentReport />} />
+      <Route element={<ProtectedRoute module={['report/classReport', 'report/studentReport']} action="view" />}>
+        <Route path="reports/academic-report" element={<AcademicReport />} />
       </Route>
 
       <Route element={<ProtectedRoute module={['report/promotionReport', 'report/studentReport']} action="view" />}>
