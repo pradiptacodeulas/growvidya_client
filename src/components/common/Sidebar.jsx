@@ -60,6 +60,9 @@ const CERTIFICATE_MODULES = [
 const REPORT_MODULES = [
   'report/classReport',
   'report/studentReport',
+  'report/feeReport',
+  'report/examReport',
+  'report/payrollReport',
   'report/promotionReport',
   'report/attendanceReport',
   'report/calendarReport',
@@ -1746,6 +1749,48 @@ const Sidebar = ({
                                 }
                               >
                                 <span>Academic Report</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {hasAny(['report/feeReport', 'feesmanagement/dashboard', 'feesmanagement/invoices'], 'view') && (
+                            <li>
+                              <NavLink
+                                to="/admin/reports/fee-report"
+                                className={({ isActive: navActive }) =>
+                                  navActive || location.pathname.startsWith('/admin/reports/fee-report')
+                                    ? 'active'
+                                    : ''
+                                }
+                              >
+                                <span>Fee Report</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {hasAny(['report/examReport', 'examination/examResult'], 'view') && (
+                            <li>
+                              <NavLink
+                                to="/admin/reports/exam-report"
+                                className={({ isActive: navActive }) =>
+                                  navActive || location.pathname.startsWith('/admin/reports/exam-report')
+                                    ? 'active'
+                                    : ''
+                                }
+                              >
+                                <span>Exam Report</span>
+                              </NavLink>
+                            </li>
+                          )}
+                          {hasAny(['report/payrollReport', 'payroll/salary'], 'view') && (
+                            <li>
+                              <NavLink
+                                to="/admin/reports/payroll-report"
+                                className={({ isActive: navActive }) =>
+                                  navActive || location.pathname.startsWith('/admin/reports/payroll-report')
+                                    ? 'active'
+                                    : ''
+                                }
+                              >
+                                <span>Payroll Report</span>
                               </NavLink>
                             </li>
                           )}

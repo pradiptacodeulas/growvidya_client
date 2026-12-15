@@ -861,3 +861,436 @@ export const exportAcademicReportToExcel = ({
 
   return zipBytes;
 };
+
+/**
+ * Shared helper to package a single-sheet styled .xlsx workbook and trigger browser download.
+ */
+const buildAndDownloadSingleSheetExcel = ({ sheetName, title, subtitle, columns, rows, filename }) => {
+  const safeSheetName = String(sheetName || 'Report').replace(/[\\/*?:[\]]/g, '').slice(0, 31) || 'Report';
+  const sheet1Xml = buildWorksheetXml({ title, subtitle, columns, rows });
+
+  const contentTypesXml = `${XML_HEADER}
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+
+  const rootRelsXml = `${XML_HEADER}
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+  const workbookXml = `${XML_HEADER}
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets>
+    <sheet name="${escapeXml(safeSheetName)}" sheetId="1" r:id="rId1"/>
+  </sheets>
+</workbook>`;
+
+  const workbookRelsXml = `${XML_HEADER}
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+  const zipBytes = createZipArchive([
+    { name: '[Content_Types].xml', data: contentTypesXml },
+    { name: '_rels/.rels', data: rootRelsXml },
+    { name: 'xl/workbook.xml', data: workbookXml },
+    { name: 'xl/_rels/workbook.xml.rels', data: workbookRelsXml },
+    { name: 'xl/styles.xml', data: buildStylesXml() },
+    { name: 'xl/worksheets/sheet1.xml', data: sheet1Xml },
+  ]);
+
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    const blob = new Blob([zipBytes], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+  }
+
+  return zipBytes;
+};
+
+/**
+ * Generates and downloads a styled Excel (.xlsx) workbook for the Fee Collection & Dues Report.
+ */
+export const exportFeeReportToExcel = ({
+  view = 'invoices',
+  summary = {},
+  records = [],
+  filters = {},
+}) => {
+  const exportedOn = new Date().toLocaleDateString('en-GB');
+  const dateStamp = new Date().toISOString().split('T')[0];
+
+  if (view === 'payments') {
+    const columns = [
+      { header: 'Sl No.', width: 8, type: 'number' },
+      { header: 'Receipt No.', width: 20 },
+      { header: 'Transaction No.', width: 20 },
+      { header: 'Invoice No.', width: 20 },
+      { header: 'Admission No.', width: 16 },
+      { header: 'Student Name', width: 24 },
+      { header: 'Class / Section', width: 18 },
+      { header: 'Payment Date', width: 15 },
+      { header: 'Payment Method', width: 16 },
+      { header: 'Reference No.', width: 18 },
+      { header: 'Amount Paid (INR)', width: 18, type: 'currency' },
+      { header: 'Late Fee (INR)', width: 16, type: 'currency' },
+      { header: 'Status', width: 14 },
+    ];
+
+    let totalPaid = 0;
+    let totalLate = 0;
+    const rows = records.map((r, idx) => {
+      const amt = Number(r.amount_paid || 0);
+      const late = Number(r.late_fee_paid || 0);
+      totalPaid += amt;
+      totalLate += late;
+      const isOk = String(r.status || '').toLowerCase() === 'success';
+      const classSec = r.class_name
+        ? `${r.class_name}${r.section_name ? ` - ${r.section_name}` : ''}`
+        : '-';
+      return {
+        values: [
+          idx + 1,
+          r.receipt_no || '-',
+          r.txn_no || '-',
+          r.invoice_no || '-',
+          r.admission_number || '-',
+          r.student_name || '-',
+          classSec,
+          formatReportDate(r.payment_date),
+          r.payment_method || '-',
+          r.reference_no || '-',
+          amt,
+          late,
+          r.status || 'Success',
+        ],
+        cellStyles: { 12: isOk ? 9 : 8 },
+      };
+    });
+
+    rows.push({
+      isSummary: true,
+      values: [
+        '',
+        'TOTAL PAYMENTS',
+        `${records.length} Receipt(s)`,
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        'TOTAL:',
+        totalPaid,
+        totalLate,
+        '',
+      ],
+    });
+
+    const subtitle = [
+      `View: Payment Collections`,
+      filters.fromDate || filters.toDate
+        ? `Date Range: ${filters.fromDate || 'Start'} to ${filters.toDate || 'Today'}`
+        : null,
+      filters.paymentMethod ? `Method: ${filters.paymentMethod}` : null,
+      `Receipts: ${records.length}`,
+      `Exported On: ${exportedOn}`,
+    ]
+      .filter(Boolean)
+      .join('  |  ');
+
+    return buildAndDownloadSingleSheetExcel({
+      sheetName: 'Fee Payments Report',
+      title: 'Fee Collection Report - Payment Receipts',
+      subtitle,
+      columns,
+      rows,
+      filename: `Fee_Payments_Report_${dateStamp}.xlsx`,
+    });
+  }
+
+  const isDefaulters = view === 'defaulters';
+  const columns = [
+    { header: 'Sl No.', width: 8, type: 'number' },
+    { header: 'Invoice No.', width: 20 },
+    { header: 'Title', width: 22 },
+    { header: 'Admission No.', width: 16 },
+    { header: 'Student Name', width: 24 },
+    { header: 'Class / Section', width: 18 },
+    { header: 'Parent Contact', width: 22 },
+    { header: 'Issue Date', width: 14 },
+    { header: 'Due Date', width: 14 },
+    { header: 'Total Amount (INR)', width: 18, type: 'currency' },
+    { header: 'Paid Amount (INR)', width: 18, type: 'currency' },
+    { header: 'Due Amount (INR)', width: 18, type: 'currency' },
+    { header: 'Status', width: 14 },
+  ];
+
+  let sumTotal = 0;
+  let sumPaid = 0;
+  let sumDue = 0;
+  const rows = records.map((r, idx) => {
+    const tAmt = Number(r.total_amount || 0);
+    const pAmt = Number(r.paid_amount || 0);
+    const dAmt = Number(r.due_amount || 0);
+    sumTotal += tAmt;
+    sumPaid += pAmt;
+    sumDue += dAmt;
+    const statusLower = String(r.status || '').toLowerCase();
+    const statusStyle = statusLower === 'paid' ? 9 : statusLower === 'overdue' || dAmt > 0 ? 8 : 4;
+    const classSec = r.class_name
+      ? `${r.class_name}${r.section_name ? ` - ${r.section_name}` : ''}`
+      : '-';
+    const parentContact = [r.parent_name, r.parent_phone || r.student_phone]
+      .filter(Boolean)
+      .join(' / ') || '-';
+    return {
+      values: [
+        idx + 1,
+        r.invoice_no || '-',
+        r.title || '-',
+        r.admission_number || '-',
+        r.student_name || '-',
+        classSec,
+        parentContact,
+        formatReportDate(r.issue_date),
+        formatReportDate(r.due_date),
+        tAmt,
+        pAmt,
+        dAmt,
+        r.status || 'Unpaid',
+      ],
+      cellStyles: { 12: statusStyle },
+    };
+  });
+
+  rows.push({
+    isSummary: true,
+    values: [
+      '',
+      'TOTAL SUMMARY',
+      `${records.length} Invoice(s)`,
+      '',
+      '',
+      '',
+      '',
+      '',
+      'TOTAL:',
+      sumTotal,
+      sumPaid,
+      sumDue,
+      `Collection: ${summary.collectionRatePct ?? 0}%`,
+    ],
+  });
+
+  const subtitle = [
+    `View: ${isDefaulters ? 'Fee Defaulters & Pending Dues' : 'Invoices & Dues'}`,
+    `Invoiced: INR ${Number(summary.totalInvoiced || sumTotal).toFixed(2)}`,
+    `Collected: INR ${Number(summary.totalCollected || sumPaid).toFixed(2)}`,
+    `Outstanding: INR ${Number(summary.totalDue || sumDue).toFixed(2)}`,
+    `Exported On: ${exportedOn}`,
+  ].join('  |  ');
+
+  return buildAndDownloadSingleSheetExcel({
+    sheetName: isDefaulters ? 'Fee Defaulters' : 'Fee Invoices Report',
+    title: isDefaulters ? 'Fee Defaulters & Pending Dues Report' : 'Fee Collection & Invoices Report',
+    subtitle,
+    columns,
+    rows,
+    filename: `Fee_${isDefaulters ? 'Defaulters' : 'Invoices'}_Report_${dateStamp}.xlsx`,
+  });
+};
+
+/**
+ * Generates and downloads a styled Excel (.xlsx) workbook for the Exam Result & Analytics Report.
+ */
+export const exportExamReportToExcel = ({ summary = {}, records = [], filters = {} }) => {
+  const exportedOn = new Date().toLocaleDateString('en-GB');
+  const dateStamp = new Date().toISOString().split('T')[0];
+
+  const columns = [
+    { header: 'Rank', width: 8, type: 'number' },
+    { header: 'Admission No.', width: 16 },
+    { header: 'Roll No.', width: 12 },
+    { header: 'Student Name', width: 24 },
+    { header: 'Exam', width: 22 },
+    { header: 'Class / Section', width: 18 },
+    { header: 'Academic Year', width: 16 },
+    { header: 'Marks Obtained', width: 16, type: 'number' },
+    { header: 'Max Marks', width: 14, type: 'number' },
+    { header: 'Percentage (%)', width: 16, type: 'currency' },
+    { header: 'Grade', width: 10 },
+    { header: 'Result', width: 14 },
+  ];
+
+  const rows = records.map((r, idx) => {
+    const code = Number(r.result_status);
+    const label = r.result_label || (code === 1 ? 'Pass' : code === 2 ? 'Fail' : 'Pending');
+    const style = code === 1 ? 9 : code === 2 ? 8 : 6;
+    const classSec = r.class_name
+      ? `${r.class_name}${r.section_name ? ` - ${r.section_name}` : ''}`
+      : '-';
+    return {
+      values: [
+        r.rank || idx + 1,
+        r.admission_number || '-',
+        r.roll_number || '-',
+        r.student_name || '-',
+        r.exam_name || '-',
+        classSec,
+        r.academic_year || '-',
+        Number(r.total_marks || 0),
+        Number(r.max_marks || 0),
+        Number(r.percentage || 0),
+        r.grade_name || '-',
+        label,
+      ],
+      cellStyles: { 11: style },
+    };
+  });
+
+  rows.push({
+    isSummary: true,
+    values: [
+      '',
+      'SUMMARY',
+      '',
+      `${records.length} Student(s)`,
+      '',
+      '',
+      '',
+      '',
+      'AVG %:',
+      Number(summary.averagePercentage || 0),
+      '',
+      `Pass: ${summary.passedCount ?? 0} | Fail: ${summary.failedCount ?? 0} (${summary.passPercentage ?? 0}%)`,
+    ],
+  });
+
+  const subtitle = [
+    filters.examLabel ? `Exam: ${filters.examLabel}` : 'Exam: All',
+    `Appeared: ${summary.totalAppeared ?? records.length}`,
+    `Passed: ${summary.passedCount ?? 0}`,
+    `Failed: ${summary.failedCount ?? 0}`,
+    `Pass Rate: ${summary.passPercentage ?? 0}%`,
+    `Avg: ${summary.averagePercentage ?? 0}%`,
+    `Exported On: ${exportedOn}`,
+  ].join('  |  ');
+
+  const slug = filters.examLabel
+    ? `_${String(filters.examLabel).replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '')}`
+    : '';
+
+  return buildAndDownloadSingleSheetExcel({
+    sheetName: 'Exam Result Report',
+    title: `Exam Result & Analytics Report${filters.examLabel ? ` - ${filters.examLabel}` : ''}`,
+    subtitle,
+    columns,
+    rows,
+    filename: `Exam_Result_Report${slug}_${dateStamp}.xlsx`,
+  });
+};
+
+/**
+ * Generates and downloads a styled Excel (.xlsx) workbook for the Payroll & Salary Payout Report.
+ */
+export const exportPayrollReportToExcel = ({ summary = {}, records = [], filters = {} }) => {
+  const exportedOn = new Date().toLocaleDateString('en-GB');
+  const dateStamp = new Date().toISOString().split('T')[0];
+
+  const columns = [
+    { header: 'Sl No.', width: 8, type: 'number' },
+    { header: 'Employee Code', width: 16 },
+    { header: 'Employee Name', width: 24 },
+    { header: 'Category', width: 14 },
+    { header: 'Role', width: 18 },
+    { header: 'Transaction ID', width: 24 },
+    { header: 'Payment Date', width: 15 },
+    { header: 'Basic Salary (INR)', width: 18, type: 'currency' },
+    { header: 'Deductions (INR)', width: 18, type: 'currency' },
+    { header: 'Net Salary (INR)', width: 18, type: 'currency' },
+    { header: 'Payment Status', width: 16 },
+  ];
+
+  let sumBasic = 0;
+  let sumDed = 0;
+  let sumNet = 0;
+  const rows = records.map((r, idx) => {
+    const basic = Number(r.basic_salary || 0);
+    const ded = Number(r.total_deductions || 0);
+    const net = Number(r.net_salary || 0);
+    sumBasic += basic;
+    sumDed += ded;
+    sumNet += net;
+    const code = Number(r.payment_status);
+    const label = r.payment_status_label || (code === 1 ? 'Paid' : code === 2 ? 'Pending' : 'Failed');
+    const style = code === 1 ? 9 : code === 3 ? 8 : 6;
+    return {
+      values: [
+        idx + 1,
+        r.employee_code || '-',
+        r.employee_name || '-',
+        r.employee_type || '-',
+        r.role_name || '-',
+        r.transaction_id || '-',
+        formatReportDate(r.payment_date),
+        basic,
+        ded,
+        net,
+        label,
+      ],
+      cellStyles: { 10: style },
+    };
+  });
+
+  rows.push({
+    isSummary: true,
+    values: [
+      '',
+      'TOTAL PAYROLL',
+      `${records.length} Record(s)`,
+      '',
+      '',
+      '',
+      'TOTAL:',
+      sumBasic,
+      sumDed,
+      sumNet,
+      `Paid: ${summary.paidCount ?? 0} | Pending: ${summary.pendingCount ?? 0} | Failed: ${summary.failedCount ?? 0}`,
+    ],
+  });
+
+  const subtitle = [
+    filters.salaryMonth ? `Salary Month: ${filters.salaryMonth}` : 'Period: All Months',
+    `Records: ${records.length}`,
+    `Total Net Payout: INR ${Number(summary.totalNetSalary || sumNet).toFixed(2)}`,
+    `Paid: ${summary.paidCount ?? 0}`,
+    `Pending: ${summary.pendingCount ?? 0}`,
+    `Exported On: ${exportedOn}`,
+  ].join('  |  ');
+
+  const slug = filters.salaryMonth ? `_${filters.salaryMonth}` : '';
+
+  return buildAndDownloadSingleSheetExcel({
+    sheetName: 'Payroll Report',
+    title: `Payroll & Salary Payout Report${filters.salaryMonth ? ` (${filters.salaryMonth})` : ''}`,
+    subtitle,
+    columns,
+    rows,
+    filename: `Payroll_Report${slug}_${dateStamp}.xlsx`,
+  });
+};
