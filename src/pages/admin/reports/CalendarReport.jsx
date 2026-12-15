@@ -17,8 +17,38 @@ import { getCalendarEventsApi } from '../../../api/adminReport.api';
 import NoData from '../../../components/common/NoData';
 import RichTextViewer from '../../../components/common/RichTextViewer';
 
+const MAX_MONTH_EVENTS = 2;
+const MAX_WEEK_EVENTS = 4;
+
 const normalizeEventClasses = (cls) =>
   cls ? String(cls).replace(/-transparent\b/g, '-subtle') : '';
+
+const formatScheduleRange = (start, end) => {
+  if (!start) return 'All Day';
+  const formatPart = (raw) => {
+    const str = String(raw).trim();
+    const d = new Date(str.includes(' ') && !str.includes('T') ? str.replace(' ', 'T') : str);
+    if (Number.isNaN(d.getTime())) return str;
+    const hasTime = /\d{2}:\d{2}/.test(str) && !/00:00(:00)?$/.test(str);
+    return hasTime
+      ? d.toLocaleString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : d.toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        });
+  };
+  const startText = formatPart(start);
+  if (!end) return startText;
+  const endText = formatPart(end);
+  return endText !== startText ? `${startText} – ${endText}` : startText;
+};
 
 const CalendarReport = () => {
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -27,6 +57,7 @@ const CalendarReport = () => {
   const [loading, setLoading] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [showModal, setShowModal] = useState(false);
+  const [selectedDayModal, setSelectedDayModal] = useState(null);
 
   // Month names & Day names
   const monthNames = [
@@ -39,9 +70,12 @@ const CalendarReport = () => {
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth(); // 0-indexed
 
-  // Fetch events when month or year changes
+  // Fetch events when month, year, or active branch changes
   useEffect(() => {
     fetchEvents();
+    const handleBranchChange = () => fetchEvents();
+    window.addEventListener('branch_changed', handleBranchChange);
+    return () => window.removeEventListener('branch_changed', handleBranchChange);
   }, [year, month]);
 
   const fetchEvents = async () => {
@@ -226,10 +260,19 @@ const CalendarReport = () => {
     return days;
   }, [currentDate, todayStr]);
 
-  // Open Event Modal
+  // Open single Event Details Modal
   const handleEventClick = (event) => {
     setSelectedEvent(event);
     setShowModal(true);
+  };
+
+  // Open All Records Modal for a specific date
+  const handleShowMoreForDate = (dateObj, dateStr, dayEvents) => {
+    setSelectedDayModal({
+      date: dateObj,
+      dateStr,
+      events: dayEvents,
+    });
   };
 
   // Format header title
@@ -365,9 +408,11 @@ const CalendarReport = () => {
                     </thead>
                     <tbody>
                       {monthMatrix.map((week, wIdx) => (
-                        <tr key={wIdx} style={{ height: '110px' }}>
+                        <tr key={wIdx} style={{ height: '124px' }}>
                           {week.map((cell, cIdx) => {
                             const dayEvents = getEventsForDate(cell.dateStr);
+                            const visibleEvents = dayEvents.slice(0, MAX_MONTH_EVENTS);
+                            const hiddenCount = dayEvents.length - visibleEvents.length;
                             const isToday = cell.isToday;
                             const isOther = !cell.isCurrentMonth;
 
@@ -378,7 +423,7 @@ const CalendarReport = () => {
                                   isOther ? 'bg-light text-muted' : ''
                                 } ${isToday ? 'bg-primary-subtle border-primary' : ''}`}
                                 style={{
-                                  height: '110px',
+                                  height: '124px',
                                   overflow: 'hidden',
                                   transition: 'background 0.2s',
                                 }}
@@ -400,7 +445,12 @@ const CalendarReport = () => {
                                     <Badge
                                       bg="secondary-subtle"
                                       text="secondary"
-                                      style={{ fontSize: '0.78rem' }}
+                                      role="button"
+                                      title="View all records for this date"
+                                      style={{ fontSize: '0.72rem', cursor: 'pointer' }}
+                                      onClick={() =>
+                                        handleShowMoreForDate(cell.date, cell.dateStr, dayEvents)
+                                      }
                                     >
                                       {dayEvents.length}{' '}
                                       {dayEvents.length === 1 ? 'event' : 'events'}
@@ -408,24 +458,33 @@ const CalendarReport = () => {
                                   )}
                                 </div>
 
-                                <div
-                                  className="d-flex flex-column gap-1"
-                                  style={{ maxHeight: '72px', overflowY: 'auto' }}
-                                >
-                                  {dayEvents.map((ev) => (
+                                <div className="d-flex flex-column gap-1">
+                                  {visibleEvents.map((ev) => (
                                     <div
                                       key={ev.id}
                                       className={`px-2 py-1 rounded border text-truncate fw-medium ${
                                         normalizeEventClasses(ev.className) ||
                                         'bg-primary-subtle border-primary text-primary'
                                       }`}
-                                      style={{ fontSize: '0.78rem', cursor: 'pointer' }}
+                                      style={{ fontSize: '0.76rem', cursor: 'pointer' }}
                                       onClick={() => handleEventClick(ev)}
                                       title={ev.title}
                                     >
                                       {ev.title}
                                     </div>
                                   ))}
+                                  {hiddenCount > 0 && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-link btn-sm p-0 text-start text-primary fw-semibold text-decoration-none"
+                                      style={{ fontSize: '0.75rem', lineHeight: 1.3 }}
+                                      onClick={() =>
+                                        handleShowMoreForDate(cell.date, cell.dateStr, dayEvents)
+                                      }
+                                    >
+                                      +{hiddenCount} More...
+                                    </button>
+                                  )}
                                 </div>
                               </td>
                             );
@@ -467,6 +526,8 @@ const CalendarReport = () => {
                       <tr style={{ minHeight: '400px' }}>
                         {weekDays.map((wd, idx) => {
                           const dayEvents = getEventsForDate(wd.dateStr);
+                          const visibleEvents = dayEvents.slice(0, MAX_WEEK_EVENTS);
+                          const hiddenCount = dayEvents.length - visibleEvents.length;
                           return (
                             <td
                               key={idx}
@@ -479,27 +540,43 @@ const CalendarReport = () => {
                                     No events
                                   </span>
                                 ) : (
-                                  dayEvents.map((ev) => (
-                                    <div
-                                      key={ev.id}
-                                      className={`p-2 rounded border shadow-sm ${
-                                        normalizeEventClasses(ev.className) ||
-                                        'bg-primary-subtle border-primary text-primary'
-                                      }`}
-                                      onClick={() => handleEventClick(ev)}
-                                      style={{ cursor: 'pointer' }}
-                                    >
-                                      <p className="fw-bold mb-1 small text-truncate">{ev.title}</p>
-                                      <Badge
-                                        bg="light"
-                                        text="dark"
-                                        className="border"
-                                        style={{ fontSize: '0.78rem' }}
+                                  <>
+                                    {visibleEvents.map((ev) => (
+                                      <div
+                                        key={ev.id}
+                                        className={`p-2 rounded border shadow-sm ${
+                                          normalizeEventClasses(ev.className) ||
+                                          'bg-primary-subtle border-primary text-primary'
+                                        }`}
+                                        onClick={() => handleEventClick(ev)}
+                                        style={{ cursor: 'pointer' }}
+                                        title={ev.title}
                                       >
-                                        {ev.type}
-                                      </Badge>
-                                    </div>
-                                  ))
+                                        <p className="fw-bold mb-1 small text-truncate">{ev.title}</p>
+                                        <Badge
+                                          bg="light"
+                                          text="dark"
+                                          className="border"
+                                          style={{ fontSize: '0.74rem' }}
+                                        >
+                                          {ev.type}
+                                        </Badge>
+                                      </div>
+                                    ))}
+                                    {hiddenCount > 0 && (
+                                      <Button
+                                        type="button"
+                                        variant="outline-primary"
+                                        size="sm"
+                                        className="w-100 fw-semibold"
+                                        onClick={() =>
+                                          handleShowMoreForDate(wd.date, wd.dateStr, dayEvents)
+                                        }
+                                      >
+                                        +{hiddenCount} More...
+                                      </Button>
+                                    )}
+                                  </>
                                 )}
                               </div>
                             </td>
@@ -621,6 +698,97 @@ const CalendarReport = () => {
         </Modal.Body>
         <Modal.Footer>
           <Button variant="outline-secondary" size="sm" onClick={() => setShowModal(false)}>
+            Close
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* All Records for Selected Date Modal ("More...") */}
+      <Modal
+        show={Boolean(selectedDayModal)}
+        onHide={() => setSelectedDayModal(null)}
+        centered
+        size="lg"
+        scrollable
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h5" className="fw-bold text-dark d-flex align-items-center gap-2 flex-wrap">
+            <i className="ti ti-calendar-stats text-primary"></i>
+            <span>
+              {selectedDayModal?.date
+                ? selectedDayModal.date.toLocaleDateString('en-GB', {
+                    weekday: 'long',
+                    day: '2-digit',
+                    month: 'long',
+                    year: 'numeric',
+                  })
+                : 'Date Records'}
+            </span>
+            {selectedDayModal && (
+              <Badge bg="primary-subtle" text="primary" pill className="fs-6">
+                {selectedDayModal.events.length}{' '}
+                {selectedDayModal.events.length === 1 ? 'record' : 'records'}
+              </Badge>
+            )}
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {selectedDayModal && (
+            <div className="d-flex flex-column gap-3">
+              {selectedDayModal.events.map((ev, idx) => (
+                <div
+                  key={`${ev.id}-${idx}`}
+                  className="p-3 rounded border bg-white shadow-sm"
+                >
+                  <div className="d-flex align-items-start justify-content-between gap-2 mb-2">
+                    <h6 className="fw-bold text-dark mb-0">{ev.title}</h6>
+                    <span
+                      className={`badge ${ev.badgeColor || 'bg-primary'} ${
+                        ev.badgeColor === 'bg-warning' ? 'text-dark' : 'text-white'
+                      } text-uppercase`}
+                    >
+                      {ev.type || 'Event'}
+                    </span>
+                  </div>
+                  <div className="small text-muted mb-2">
+                    <i className="ti ti-clock me-1"></i>
+                    {formatScheduleRange(ev.start, ev.end)}
+                  </div>
+                  {ev.details ? (
+                    <RichTextViewer
+                      html={ev.details}
+                      emptyText=""
+                      className="p-2 bg-light border rounded small text-dark"
+                    />
+                  ) : (
+                    <p className="text-muted small mb-0 fst-italic">
+                      No additional details provided.
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </Modal.Body>
+        <Modal.Footer className="justify-content-between">
+          {selectedDayModal?.date && (
+            <Button
+              variant="outline-primary"
+              size="sm"
+              onClick={() => {
+                setCurrentDate(selectedDayModal.date);
+                setCurrentView('day');
+                setSelectedDayModal(null);
+              }}
+            >
+              <i className="ti ti-calendar-event me-1"></i> Open in Day View
+            </Button>
+          )}
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            onClick={() => setSelectedDayModal(null)}
+          >
             Close
           </Button>
         </Modal.Footer>
