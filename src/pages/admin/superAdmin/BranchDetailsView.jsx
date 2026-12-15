@@ -1,9 +1,16 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Alert, Badge, Button, Card, Col, Row, Spinner, Table } from 'react-bootstrap';
-import { fetchSuperAdminBranchDetailsApi } from '../../../api/superAdmin.api';
+import {
+  fetchSuperAdminBranchDetailsApi,
+  fetchSuperAdminBranchTeachersApi,
+} from '../../../api/superAdmin.api';
 import Avatar from '../../../components/common/Avatar';
+import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
+
+const DEFAULT_TEACHERS_LIMIT = 10;
+const TEACHERS_PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
 
 const formatINR = (val) => {
   const num = Number(val);
@@ -26,9 +33,21 @@ const BranchDetailsView = () => {
   const [details, setDetails] = useState(null);
   const [error, setError] = useState(null);
 
+  const [teachers, setTeachers] = useState([]);
+  const [teachersPagination, setTeachersPagination] = useState({
+    page: 1,
+    limit: DEFAULT_TEACHERS_LIMIT,
+    total: 0,
+    totalPages: 1,
+  });
+  const [teachersLoading, setTeachersLoading] = useState(false);
+  const [teachersError, setTeachersError] = useState(null);
+  const teachersReqIdRef = useRef(0);
+
   const loadBranchDetails = useCallback(async () => {
     if (!branchId) {
       setDetails(null);
+      setTeachers([]);
       setError('Invalid branch ID.');
       setLoading(false);
       return;
@@ -37,9 +56,22 @@ const BranchDetailsView = () => {
     try {
       setLoading(true);
       setError(null);
-      const res = await fetchSuperAdminBranchDetailsApi(branchId);
+      setTeachersError(null);
+      const res = await fetchSuperAdminBranchDetailsApi(branchId, {
+        teachersPage: 1,
+        teachersLimit: DEFAULT_TEACHERS_LIMIT,
+      });
       if (res?.data) {
         setDetails(res.data);
+        const initialTeachers = res.data.staff?.teachers || [];
+        const initialPagination = res.data.staff?.teachersPagination || {
+          page: 1,
+          limit: DEFAULT_TEACHERS_LIMIT,
+          total: initialTeachers.length,
+          totalPages: Math.max(1, Math.ceil(initialTeachers.length / DEFAULT_TEACHERS_LIMIT)),
+        };
+        setTeachers(initialTeachers);
+        setTeachersPagination(initialPagination);
       } else {
         setError('Branch data not found.');
       }
@@ -50,6 +82,61 @@ const BranchDetailsView = () => {
       setLoading(false);
     }
   }, [branchId]);
+
+  const loadBranchTeachers = useCallback(
+    async (targetPage, targetLimit) => {
+      if (!branchId) return;
+      const reqId = ++teachersReqIdRef.current;
+
+      try {
+        setTeachersLoading(true);
+        setTeachersError(null);
+        const res = await fetchSuperAdminBranchTeachersApi(branchId, {
+          page: targetPage,
+          limit: targetLimit,
+        });
+
+        if (reqId !== teachersReqIdRef.current) return;
+
+        if (res?.data) {
+          const nextTeachers = res.data.teachers || [];
+          const nextPagination = res.data.pagination || {
+            page: targetPage,
+            limit: targetLimit,
+            total: nextTeachers.length,
+            totalPages: Math.max(1, Math.ceil(nextTeachers.length / targetLimit)),
+          };
+          setTeachers(nextTeachers);
+          setTeachersPagination(nextPagination);
+        } else {
+          setTeachersError('Unable to load faculty members.');
+        }
+      } catch (err) {
+        if (reqId !== teachersReqIdRef.current) return;
+        console.error('Failed to load branch faculty members:', err);
+        setTeachersError(err?.message || 'Failed to load faculty members.');
+      } finally {
+        if (reqId === teachersReqIdRef.current) {
+          setTeachersLoading(false);
+        }
+      }
+    },
+    [branchId]
+  );
+
+  const handleTeachersPageChange = useCallback(
+    (nextPage) => {
+      loadBranchTeachers(nextPage, teachersPagination.limit);
+    },
+    [loadBranchTeachers, teachersPagination.limit]
+  );
+
+  const handleTeachersLimitChange = useCallback(
+    (nextLimit) => {
+      loadBranchTeachers(1, nextLimit);
+    },
+    [loadBranchTeachers]
+  );
 
   useEffect(() => {
     if (branchId && isRawNumericId && encodedBranchId && encodedBranchId !== trimmedRawId) {
@@ -85,7 +172,7 @@ const BranchDetailsView = () => {
     );
   }
 
-  const { overview, academic, finance, storage, staff } = details;
+  const { overview, academic, finance, storage } = details;
 
   return (
     <div className="content">
@@ -387,39 +474,76 @@ const BranchDetailsView = () => {
               </div>
 
               {/* Faculty Roster */}
-              <h6 className="fw-bold text-dark small text-uppercase mb-2">Assigned Faculty Members</h6>
-              {staff.teachers && staff.teachers.length > 0 ? (
-                <Table striped bordered hover responsive size="sm" className="align-middle mb-0">
-                  <thead className="table-light small text-muted">
-                    <tr>
-                      <th>Teacher</th>
-                      <th>Contact</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {staff.teachers.map((t) => (
-                      <tr key={t.id} className="small">
-                        <td>
-                          <span className="fw-semibold text-dark">{t.name}</span>
-                          {t.qualification && (
-                            <span className="text-muted d-block small">{t.qualification}</span>
-                          )}
-                        </td>
-                        <td className="text-muted">{t.phone || t.email || 'N/A'}</td>
-                        <td>
-                          <Badge bg={t.status === 'Active' ? 'success' : 'danger'}>
-                            {t.status}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              ) : (
-                <p className="text-muted small mb-0">No faculty members assigned to this campus.</p>
+              <div className="d-flex align-items-center justify-content-between mb-2">
+                <h6 className="fw-bold text-dark small text-uppercase mb-0">Assigned Faculty Members</h6>
+                {teachersLoading && (
+                  <span className="text-muted small d-inline-flex align-items-center gap-1">
+                    <Spinner animation="border" size="sm" variant="primary" />
+                    Loading...
+                  </span>
+                )}
+              </div>
+
+              {teachersError && (
+                <Alert variant="danger" className="py-2 px-3 small d-flex align-items-center justify-content-between mb-2">
+                  <span>{teachersError}</span>
+                  <Button
+                    size="sm"
+                    variant="outline-danger"
+                    onClick={() => loadBranchTeachers(teachersPagination.page, teachersPagination.limit)}
+                  >
+                    Retry
+                  </Button>
+                </Alert>
               )}
+
+              {teachers.length > 0 ? (
+                <div className={teachersLoading ? 'opacity-50' : ''}>
+                  <Table striped bordered hover responsive size="sm" className="align-middle mb-0">
+                    <thead className="table-light small text-muted">
+                      <tr>
+                        <th>Teacher</th>
+                        <th>Contact</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {teachers.map((t) => (
+                        <tr key={t.id} className="small">
+                          <td>
+                            <span className="fw-semibold text-dark">{t.name}</span>
+                            {t.qualification && (
+                              <span className="text-muted d-block small">{t.qualification}</span>
+                            )}
+                          </td>
+                          <td className="text-muted">{t.phone || t.email || 'N/A'}</td>
+                          <td>
+                            <Badge bg={t.status === 'Active' ? 'success' : 'danger'}>
+                              {t.status}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
+              ) : !teachersLoading ? (
+                <p className="text-muted small mb-0">No faculty members assigned to this campus.</p>
+              ) : null}
             </Card.Body>
+            {teachersPagination.total > 0 && (
+              <TablePaginationFooter
+                page={teachersPagination.page}
+                limit={teachersPagination.limit}
+                total={teachersPagination.total}
+                totalPages={teachersPagination.totalPages}
+                onPageChange={handleTeachersPageChange}
+                onLimitChange={handleTeachersLimitChange}
+                pageSizeOptions={TEACHERS_PAGE_SIZE_OPTIONS}
+                itemLabel="faculty members"
+                loading={teachersLoading}
+              />
+            )}
           </Card>
         </Col>
       </Row>

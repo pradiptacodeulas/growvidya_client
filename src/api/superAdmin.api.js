@@ -18,8 +18,23 @@ export const fetchSuperAdminBranchesApi = async () => {
 /**
  * Super Admin Branch Drill-down Details API
  */
-export const fetchSuperAdminBranchDetailsApi = async (branchId) => {
-  return await apiFetch(`/admin/super-admin/branches/${branchId}`);
+export const fetchSuperAdminBranchDetailsApi = async (branchId, params = {}) => {
+  const searchParams = new URLSearchParams();
+  if (params?.teachersPage) searchParams.set('teachersPage', String(params.teachersPage));
+  if (params?.teachersLimit) searchParams.set('teachersLimit', String(params.teachersLimit));
+  const query = searchParams.toString() ? `?${searchParams.toString()}` : '';
+  return await apiFetch(`/admin/super-admin/branches/${branchId}${query}`);
+};
+
+/**
+ * Super Admin Branch Assigned Faculty (Server-Side Paginated) API
+ */
+export const fetchSuperAdminBranchTeachersApi = async (branchId, { page = 1, limit = 10 } = {}) => {
+  const query = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  }).toString();
+  return await apiFetch(`/admin/super-admin/branches/${branchId}/teachers?${query}`);
 };
 
 /**
