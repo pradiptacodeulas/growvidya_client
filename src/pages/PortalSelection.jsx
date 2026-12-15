@@ -58,7 +58,7 @@ const PortalSelection = () => {
 
   return (
     <div className="portal-selection-page d-flex flex-column min-vh-100 pt-3 pt-md-4 pb-4">
-      <Container className="my-auto">
+      <Container className="">
         <Row className="justify-content-center text-center mb-3">
           <Col xs={12} md={8} lg={6}>
             <div className="mb-2 mt-3 mt-md-4 pt-2">
@@ -74,11 +74,11 @@ const PortalSelection = () => {
                 }}
               />
             </div>
-            <h2 className="portal-selection-heading mb-1">Access Here</h2>
+            {/* <h2 className="portal-selection-heading mb-1">Access Here</h2> */}
           </Col>
         </Row>
 
-        <div className="portal-selection-wrap">
+        <div className="portal-selection-wrapper">
           <Row className="g-3 justify-content-center align-items-stretch">
             {PORTAL_CARDS.map((card) => (
               <Col key={card.id} xs={12} sm={6} md={6} lg={3} className="d-flex">

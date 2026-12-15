@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Alert, Badge, Button, Card, Col, Row, Spinner, Table } from 'react-bootstrap';
 import { fetchSuperAdminBranchDetailsApi } from '../../../api/superAdmin.api';
 import Avatar from '../../../components/common/Avatar';
+import { decodeParam, encodeParam } from '../../../utils/idHelper';
 
 const formatINR = (val) => {
   const num = Number(val);
@@ -11,17 +12,32 @@ const formatINR = (val) => {
 };
 
 const BranchDetailsView = () => {
-  const { id } = useParams();
+  const { id: rawId } = useParams();
+  const navigate = useNavigate();
+
+  const trimmedRawId = String(rawId ?? '').trim();
+  const decodedId = decodeParam(trimmedRawId);
+  const parsedBranchId = Number(decodedId);
+  const branchId = Number.isInteger(parsedBranchId) && parsedBranchId > 0 ? parsedBranchId : null;
+  const isRawNumericId = /^\d+$/.test(trimmedRawId);
+  const encodedBranchId = branchId ? encodeParam(branchId) : '';
 
   const [loading, setLoading] = useState(true);
   const [details, setDetails] = useState(null);
   const [error, setError] = useState(null);
 
   const loadBranchDetails = useCallback(async () => {
+    if (!branchId) {
+      setDetails(null);
+      setError('Invalid branch ID.');
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       setError(null);
-      const res = await fetchSuperAdminBranchDetailsApi(id);
+      const res = await fetchSuperAdminBranchDetailsApi(branchId);
       if (res?.data) {
         setDetails(res.data);
       } else {
@@ -33,13 +49,16 @@ const BranchDetailsView = () => {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [branchId]);
 
   useEffect(() => {
-    if (id) {
-      loadBranchDetails();
+    if (branchId && isRawNumericId && encodedBranchId && encodedBranchId !== trimmedRawId) {
+      navigate(`/admin/super-admin/branches/${encodedBranchId}`, { replace: true });
+      return;
     }
-  }, [id, loadBranchDetails]);
+
+    loadBranchDetails();
+  }, [branchId, isRawNumericId, encodedBranchId, trimmedRawId, navigate, loadBranchDetails]);
 
   if (loading) {
     return (

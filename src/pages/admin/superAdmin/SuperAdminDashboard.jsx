@@ -9,6 +9,7 @@ import {
 } from '../../../api/superAdmin.api';
 import Avatar from '../../../components/common/Avatar';
 import { resolveImageUrl } from '../../../utils/url.util';
+import { encodeParam } from '../../../utils/idHelper';
 
 const formatINR = (val) => {
   const num = Number(val);
@@ -1665,7 +1666,7 @@ const SuperAdminDashboard = () => {
                         <td className="text-end">
                           <Button
                             as={Link}
-                            to={`/admin/super-admin/branches/${b.id}`}
+                            to={`/admin/super-admin/branches/${encodeParam(b.id)}`}
                             size="sm"
                             variant="outline-primary"
                           >
