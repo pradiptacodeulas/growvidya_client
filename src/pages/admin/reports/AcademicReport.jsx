@@ -28,7 +28,17 @@ const STATUS_OPTIONS = [
   { value: '', label: 'All Statuses' },
   { value: '1', label: 'Active' },
   { value: '2', label: 'Inactive' },
+  { value: '3', label: 'Promoted' },
+  { value: '5', label: 'Graduated' },
 ];
+
+const getStudentStatusMeta = (status) => {
+  const code = Number(status);
+  if (code === 1) return { label: 'Active', bg: 'success-subtle', text: 'success' };
+  if (code === 3) return { label: 'Promoted', bg: 'info-subtle', text: 'info' };
+  if (code === 5) return { label: 'Graduated', bg: 'primary-subtle', text: 'primary' };
+  return { label: 'Inactive', bg: 'danger-subtle', text: 'danger' };
+};
 
 const formatDate = (dateStr) => {
   if (!dateStr || String(dateStr).startsWith('0000')) return '—';
@@ -708,7 +718,7 @@ const AcademicReport = () => {
                       students.map((student, idx) => {
                         const globalIdx = (currentPage - 1) * pageSize + idx + 1;
                         const isSelected = selectedIds.includes(student.student_id);
-                        const isActive = student.status === 1 || student.status === '1';
+                        const statusMeta = getStudentStatusMeta(student.status);
 
                         return (
                           <tr
@@ -782,15 +792,15 @@ const AcademicReport = () => {
                             </td>
                             <td className="text-center">
                               <Badge
-                                bg={isActive ? 'success-subtle' : 'danger-subtle'}
-                                text={isActive ? 'success' : 'danger'}
+                                bg={statusMeta.bg}
+                                text={statusMeta.text}
                                 className="d-inline-flex align-items-center gap-1"
                               >
                                 <i
                                   className="ti ti-circle-filled"
                                   style={{ fontSize: '0.45rem' }}
                                 ></i>
-                                {isActive ? 'Active' : 'Inactive'}
+                                {statusMeta.label}
                               </Badge>
                             </td>
                           </tr>

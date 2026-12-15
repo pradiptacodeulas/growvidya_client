@@ -722,11 +722,29 @@ export const exportAcademicReportToExcel = ({
 
   let activeCount = 0;
   let inactiveCount = 0;
+  let promotedCount = 0;
+  let graduatedCount = 0;
 
   const rows = students.map((student, idx) => {
-    const isActive = student.status === 1 || student.status === '1';
-    if (isActive) activeCount += 1;
-    else inactiveCount += 1;
+    const statusCode = Number(student.status);
+    let statusLabelText = 'Inactive';
+    let statusStyle = 8;
+
+    if (statusCode === 1) {
+      statusLabelText = 'Active';
+      statusStyle = 9;
+      activeCount += 1;
+    } else if (statusCode === 3) {
+      statusLabelText = 'Promoted';
+      statusStyle = 6;
+      promotedCount += 1;
+    } else if (statusCode === 5) {
+      statusLabelText = 'Graduated';
+      statusStyle = 6;
+      graduatedCount += 1;
+    } else {
+      inactiveCount += 1;
+    }
 
     return {
       values: [
@@ -743,13 +761,20 @@ export const exportAcademicReportToExcel = ({
         student.email || '-',
         formatReportDate(student.admission_date),
         formatReportDate(student.date_of_birth),
-        isActive ? 'Active' : 'Inactive',
+        statusLabelText,
       ],
       cellStyles: {
-        13: isActive ? 9 : 8,
+        13: statusStyle,
       },
     };
   });
+
+  const statusBreakdownParts = [
+    `Active: ${activeCount}`,
+    `Inactive: ${inactiveCount}`,
+  ];
+  if (promotedCount > 0) statusBreakdownParts.push(`Promoted: ${promotedCount}`);
+  if (graduatedCount > 0) statusBreakdownParts.push(`Graduated: ${graduatedCount}`);
 
   rows.push({
     isSummary: true,
@@ -767,7 +792,7 @@ export const exportAcademicReportToExcel = ({
       '',
       '',
       '',
-      `Active: ${activeCount} | Inactive: ${inactiveCount}`,
+      statusBreakdownParts.join(' | '),
     ],
   });
 
