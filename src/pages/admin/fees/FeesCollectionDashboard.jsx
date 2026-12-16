@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
@@ -44,6 +44,9 @@ const FeesCollectionDashboard = () => {
     totalCollected: 0,
     totalDue: 0,
   });
+  const [academicYears, setAcademicYears] = useState([]);
+  const [selectedAcademicYear, setSelectedAcademicYear] = useState('');
+  const [loadingYears, setLoadingYears] = useState(false);
   const [classes, setClasses] = useState([]);
   const [sections, setSections] = useState([]);
   const [students, setStudents] = useState([]);
@@ -51,6 +54,11 @@ const FeesCollectionDashboard = () => {
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [recentPayments, setRecentPayments] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const selectedYearRef = useRef('');
+  const dashboardReqIdRef = useRef(0);
+  const studentsReqIdRef = useRef(0);
+  const invoicesReqIdRef = useRef(0);
 
   // Quick Select State
   const [selectedClass, setSelectedClass] = useState('');
@@ -96,16 +104,66 @@ const FeesCollectionDashboard = () => {
     return () => window.removeEventListener('branch_changed', handleBranchChange);
   }, []);
 
+  const loadDashboardMetrics = async (academicYearId = '') => {
+    const reqId = ++dashboardReqIdRef.current;
+    try {
+      setLoading(true);
+      const params = academicYearId ? { academic_year_id: academicYearId } : {};
+      const [statsRes, payRes] = await Promise.all([
+        adminFeesApi.getCollectionStats(params),
+        adminFeesApi.getAllPayments(params),
+      ]);
+      if (reqId !== dashboardReqIdRef.current) return;
+
+      setStats(statsRes?.data || { totalInvoiced: 0, totalCollected: 0, totalDue: 0 });
+      setRecentPayments(payRes?.data?.payments || []);
+    } catch (err) {
+      if (reqId !== dashboardReqIdRef.current) return;
+      console.error('Failed to load fees dashboard data:', err);
+      toast.error('Failed to load fees collection overview');
+    } finally {
+      if (reqId === dashboardReqIdRef.current) {
+        setLoading(false);
+      }
+    }
+  };
+
   const fetchInitialData = async () => {
     try {
       setLoading(true);
-      const [statsRes, classRes, payRes] = await Promise.all([
-        adminFeesApi.getCollectionStats(),
+      setLoadingYears(true);
+
+      // Reset quick-collect selections on initial load / branch switch
+      setSelectedClass('');
+      setSelectedSection('');
+      setSelectedStudentId('');
+      setSelectedStudentObj(null);
+      setSections([]);
+      setStudents([]);
+      setStudentInvoices([]);
+
+      const [yearRes, classRes] = await Promise.all([
+        adminAcademicApi.getAllAcademicYears({ status: 1 }).catch(() => ({ data: [] })),
         adminAcademicApi.getAllClasses({ status: 1 }),
-        adminFeesApi.getAllPayments(),
       ]);
 
-      setStats(statsRes?.data || { totalInvoiced: 0, totalCollected: 0, totalDue: 0 });
+      const yearsList = Array.isArray(yearRes?.data?.academicYears)
+        ? yearRes.data.academicYears
+        : Array.isArray(yearRes?.data?.academic_years)
+        ? yearRes.data.academic_years
+        : Array.isArray(yearRes?.data)
+        ? yearRes.data
+        : Array.isArray(yearRes)
+        ? yearRes
+        : [];
+      setAcademicYears(yearsList);
+
+      const currentYear =
+        yearsList.find((y) => Number(y.is_current) === 1 || String(y.is_current) === '1' || y.isCurrent) ||
+        yearsList[0];
+      const defaultYearId = currentYear ? String(currentYear.id) : '';
+      setSelectedAcademicYear(defaultYearId);
+      selectedYearRef.current = defaultYearId;
 
       const classesList = Array.isArray(classRes?.data)
         ? classRes.data
@@ -116,12 +174,28 @@ const FeesCollectionDashboard = () => {
         : [];
       setClasses(classesList);
 
-      setRecentPayments(payRes?.data?.payments || []);
+      await loadDashboardMetrics(defaultYearId);
     } catch (err) {
       console.error('Failed to load fees dashboard initial data:', err);
       toast.error('Failed to load fees collection overview');
-    } finally {
       setLoading(false);
+    } finally {
+      setLoadingYears(false);
+    }
+  };
+
+  const handleAcademicYearChange = (yearId) => {
+    const nextYear = yearId ? String(yearId) : '';
+    setSelectedAcademicYear(nextYear);
+    selectedYearRef.current = nextYear;
+    setSelectedStudentId('');
+    setSelectedStudentObj(null);
+    setStudentInvoices([]);
+
+    loadDashboardMetrics(nextYear);
+
+    if (selectedClass) {
+      loadStudentsList(selectedClass, selectedSection, nextYear);
     }
   };
 
@@ -150,8 +224,8 @@ const FeesCollectionDashboard = () => {
         : [];
       setSections(secList);
 
-      // Load all students for this class directly
-      loadStudentsList(classId, '');
+      // Load all students for this class directly for the selected academic year
+      loadStudentsList(classId, '', selectedYearRef.current);
     } catch (err) {
       console.error('Failed to load sections:', err);
     } finally {
@@ -164,31 +238,44 @@ const FeesCollectionDashboard = () => {
     setSelectedStudentId('');
     setSelectedStudentObj(null);
     setStudentInvoices([]);
-    loadStudentsList(selectedClass, sectionId);
+    loadStudentsList(selectedClass, sectionId, selectedYearRef.current);
   };
 
-  const loadStudentsList = async (classId, sectionId) => {
+  const loadStudentsList = async (classId, sectionId, academicYearId = selectedYearRef.current) => {
     if (!classId) return;
+    const reqId = ++studentsReqIdRef.current;
     try {
       setLoadingStudents(true);
-      const params = { classId, class_id: classId, status: 1, limit: 500 };
+      const params = { classId, class_id: classId, limit: 500 };
       if (sectionId) {
         params.sectionId = sectionId;
         params.section_id = sectionId;
       }
+      if (academicYearId) {
+        params.academicYear = academicYearId;
+        params.academic_year = academicYearId;
+        params.academicYearId = academicYearId;
+        params.academic_year_id = academicYearId;
+      } else {
+        params.status = 1;
+      }
       const res = await adminStudentApi.getAllStudents(params);
+      if (reqId !== studentsReqIdRef.current) return;
       const rawList = res?.data?.students || (Array.isArray(res?.data) ? res.data : []);
       // Deduplicate student records by ID
       const uniqueList = Array.from(new Map(rawList.map((st) => [st.id, st])).values());
       setStudents(uniqueList);
     } catch (err) {
+      if (reqId !== studentsReqIdRef.current) return;
       console.error('Failed to load students for selection:', err);
     } finally {
-      setLoadingStudents(false);
+      if (reqId === studentsReqIdRef.current) {
+        setLoadingStudents(false);
+      }
     }
   };
 
-  const handleStudentChange = async (studentId) => {
+  const handleStudentChange = async (studentId, academicYearId = selectedYearRef.current) => {
     setSelectedStudentId(studentId);
     if (!studentId) {
       setSelectedStudentObj(null);
@@ -199,17 +286,41 @@ const FeesCollectionDashboard = () => {
     const stObj = students.find((s) => String(s.id) === String(studentId));
     setSelectedStudentObj(stObj || null);
 
+    const reqId = ++invoicesReqIdRef.current;
     try {
       setLoadingInvoices(true);
-      const res = await adminFeesApi.getAllInvoices({ student_id: studentId });
+      const params = { student_id: studentId };
+      if (academicYearId) {
+        params.academic_year_id = academicYearId;
+      }
+      const res = await adminFeesApi.getAllInvoices(params);
+      if (reqId !== invoicesReqIdRef.current) return;
       setStudentInvoices(res?.data?.invoices || []);
     } catch (err) {
+      if (reqId !== invoicesReqIdRef.current) return;
       console.error('Failed to load student invoices:', err);
       toast.error('Failed to load student pending invoices');
     } finally {
-      setLoadingInvoices(false);
+      if (reqId === invoicesReqIdRef.current) {
+        setLoadingInvoices(false);
+      }
     }
   };
+
+  const academicYearOptions = useMemo(
+    () =>
+      academicYears.map((ay) => ({
+        value: String(ay.id),
+        label: Number(ay.is_current) === 1 ? `${ay.academic_year} (Current)` : ay.academic_year,
+      })),
+    [academicYears]
+  );
+
+  const activeAcademicYearLabel = useMemo(() => {
+    if (!selectedAcademicYear) return 'All Academic Years';
+    const match = academicYears.find((ay) => String(ay.id) === String(selectedAcademicYear));
+    return match ? match.academic_year : 'Selected Academic Year';
+  }, [academicYears, selectedAcademicYear]);
 
   const classOptions = useMemo(
     () => classes.map((cls) => ({ value: String(cls.id), label: cls.class_name })),
@@ -291,9 +402,10 @@ const FeesCollectionDashboard = () => {
         handleViewReceipt(res.data.paymentId);
       }
 
-      // Refresh dashboard data and reload student invoices
-      fetchInitialData();
-      handleStudentChange(selectedStudentId);
+      // Refresh dashboard data and reload student invoices for the active academic year
+      const activeYearId = selectedYearRef.current;
+      loadDashboardMetrics(activeYearId);
+      handleStudentChange(selectedStudentId, activeYearId);
     } catch (err) {
       console.error('Failed to record payment:', err);
       toast.error(err.response?.data?.message || err.message || 'Payment recording failed');
@@ -356,7 +468,18 @@ const FeesCollectionDashboard = () => {
           </Breadcrumb>
         </Col>
         <Col xs="auto">
-          <Stack direction="horizontal" gap={2} className="flex-wrap">
+          <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center">
+            <div style={{ minWidth: '220px' }}>
+              <AppSelect
+                id="dashboard_academic_year"
+                options={academicYearOptions}
+                value={academicYearOptions.find((o) => String(o.value) === String(selectedAcademicYear)) || null}
+                onChange={(opt) => handleAcademicYearChange(opt ? opt.value : '')}
+                placeholder="All Academic Years"
+                isLoading={loadingYears}
+                isClearable
+              />
+            </div>
             <Button as={Link} to="/admin/fees/invoices" variant="outline-primary">
               <i className="ti ti-file-text me-1"></i>View Invoices
             </Button>
@@ -448,9 +571,15 @@ const FeesCollectionDashboard = () => {
           <Card.Title as="h5" className="mb-0 fw-bold">
             <i className="ti ti-cash me-2 text-success"></i>Quick Collect Fee
           </Card.Title>
-          <Badge bg="light" text="dark" className="border">
-            Select Student to Collect
-          </Badge>
+          <Stack direction="horizontal" gap={2}>
+            <Badge bg="primary-subtle" text="primary" className="border border-primary-subtle">
+              <i className="ti ti-calendar me-1"></i>
+              {activeAcademicYearLabel}
+            </Badge>
+            <Badge bg="light" text="dark" className="border">
+              Select Student to Collect
+            </Badge>
+          </Stack>
         </Card.Header>
         <Card.Body>
           <Row className="g-3">
@@ -612,6 +741,9 @@ const FeesCollectionDashboard = () => {
         <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
           <Card.Title as="h5" className="mb-0 fw-bold">
             <i className="ti ti-history me-2 text-info"></i>Recent Fee Collections
+            <Badge bg="info-subtle" text="info" className="ms-2 border border-info-subtle fw-normal fs-12">
+              {activeAcademicYearLabel}
+            </Badge>
           </Card.Title>
           <Button as={Link} to="/admin/fees/payments" variant="link" size="sm" className="text-decoration-none">
             View All Collections &rarr;

@@ -128,8 +128,8 @@ const adminFeesApi = {
   },
 
   // 5. Fee Payments & Collection Stats
-  getCollectionStats: async () => {
-    const res = await apiClient.get('/admin/fees/stats');
+  getCollectionStats: async (params = {}) => {
+    const res = await apiClient.get('/admin/fees/stats', { params });
     return res.data;
   },
 

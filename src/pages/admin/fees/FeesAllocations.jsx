@@ -20,6 +20,7 @@ import adminAcademicApi from '../../../api/adminAcademic.api';
 import NoData from '../../../components/common/NoData';
 import AppSelect from '../../../components/common/AppSelect';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
+import { encodeParam } from '../../../utils/idHelper';
 
 const FeesAllocations = () => {
   const [allocations, setAllocations] = useState([]);
@@ -353,9 +354,12 @@ const FeesAllocations = () => {
                     <td>{(currentPage - 1) * pageSize + idx + 1}</td>
                     <td>
                       <div className="d-flex align-items-center flex-wrap gap-1">
-                        <span className="fw-bold text-dark">
+                        <Link
+                          to={`/admin/students/${encodeParam(alloc.student_id)}`}
+                          className="fw-bold text-dark text-decoration-none"
+                        >
                           {alloc.first_name} {alloc.last_name || ''}
-                        </span>
+                        </Link>
                         {alloc.branch_name && (
                           <Badge
                             bg="primary-subtle"
