@@ -309,10 +309,15 @@ const FeesCollectionDashboard = () => {
 
   const academicYearOptions = useMemo(
     () =>
-      academicYears.map((ay) => ({
-        value: String(ay.id),
-        label: Number(ay.is_current) === 1 ? `${ay.academic_year} (Current)` : ay.academic_year,
-      })),
+      academicYears.map((ay) => {
+        const rawLabel = String(ay.academic_year || ay.name || '').trim();
+        const hasCurrentTag = /\(current\)/i.test(rawLabel);
+        const isCurrent = Number(ay.is_current) === 1 || String(ay.is_current) === '1' || ay.isCurrent;
+        return {
+          value: String(ay.id),
+          label: isCurrent && !hasCurrentTag ? `${rawLabel} (Current)` : rawLabel,
+        };
+      }),
     [academicYears]
   );
 
@@ -468,18 +473,7 @@ const FeesCollectionDashboard = () => {
           </Breadcrumb>
         </Col>
         <Col xs="auto">
-          <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center">
-            <div style={{ minWidth: '220px' }}>
-              <AppSelect
-                id="dashboard_academic_year"
-                options={academicYearOptions}
-                value={academicYearOptions.find((o) => String(o.value) === String(selectedAcademicYear)) || null}
-                onChange={(opt) => handleAcademicYearChange(opt ? opt.value : '')}
-                placeholder="All Academic Years"
-                isLoading={loadingYears}
-                isClearable
-              />
-            </div>
+          <Stack direction="horizontal" gap={2} className="flex-wrap">
             <Button as={Link} to="/admin/fees/invoices" variant="outline-primary">
               <i className="ti ti-file-text me-1"></i>View Invoices
             </Button>
@@ -583,7 +577,22 @@ const FeesCollectionDashboard = () => {
         </Card.Header>
         <Card.Body>
           <Row className="g-3">
-            <Col md={4}>
+            <Col md={3}>
+              <Form.Group controlId="quick_academic_year">
+                <Form.Label className="fw-semibold">Academic Year</Form.Label>
+                <AppSelect
+                  id="quick_academic_year"
+                  options={academicYearOptions}
+                  value={academicYearOptions.find((o) => String(o.value) === String(selectedAcademicYear)) || null}
+                  onChange={(opt) => handleAcademicYearChange(opt ? opt.value : '')}
+                  placeholder="All Academic Years"
+                  isLoading={loadingYears}
+                  isClearable
+                />
+              </Form.Group>
+            </Col>
+
+            <Col md={3}>
               <Form.Group controlId="quick_class">
                 <Form.Label className="fw-semibold">
                   Select Class <span className="text-danger">*</span>
@@ -599,7 +608,7 @@ const FeesCollectionDashboard = () => {
               </Form.Group>
             </Col>
 
-            <Col md={4}>
+            <Col md={3}>
               <Form.Group controlId="quick_section">
                 <Form.Label className="fw-semibold">Select Section</Form.Label>
                 <AppSelect
@@ -615,7 +624,7 @@ const FeesCollectionDashboard = () => {
               </Form.Group>
             </Col>
 
-            <Col md={4}>
+            <Col md={3}>
               <Form.Group controlId="quick_student">
                 <Form.Label className="fw-semibold">
                   Select Student <span className="text-danger">*</span>
