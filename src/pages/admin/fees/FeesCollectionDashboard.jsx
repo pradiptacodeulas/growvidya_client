@@ -150,12 +150,12 @@ const FeesCollectionDashboard = () => {
       const yearsList = Array.isArray(yearRes?.data?.academicYears)
         ? yearRes.data.academicYears
         : Array.isArray(yearRes?.data?.academic_years)
-        ? yearRes.data.academic_years
-        : Array.isArray(yearRes?.data)
-        ? yearRes.data
-        : Array.isArray(yearRes)
-        ? yearRes
-        : [];
+          ? yearRes.data.academic_years
+          : Array.isArray(yearRes?.data)
+            ? yearRes.data
+            : Array.isArray(yearRes)
+              ? yearRes
+              : [];
       setAcademicYears(yearsList);
 
       const currentYear =
@@ -168,10 +168,10 @@ const FeesCollectionDashboard = () => {
       const classesList = Array.isArray(classRes?.data)
         ? classRes.data
         : Array.isArray(classRes?.data?.classes)
-        ? classRes.data.classes
-        : Array.isArray(classRes)
-        ? classRes
-        : [];
+          ? classRes.data.classes
+          : Array.isArray(classRes)
+            ? classRes
+            : [];
       setClasses(classesList);
 
       await loadDashboardMetrics(defaultYearId);
@@ -218,10 +218,10 @@ const FeesCollectionDashboard = () => {
       const secList = Array.isArray(secRes?.data)
         ? secRes.data
         : Array.isArray(secRes?.data?.sections)
-        ? secRes.data.sections
-        : Array.isArray(secRes)
-        ? secRes
-        : [];
+          ? secRes.data.sections
+          : Array.isArray(secRes)
+            ? secRes
+            : [];
       setSections(secList);
 
       // Load all students for this class directly for the selected academic year
@@ -463,7 +463,7 @@ const FeesCollectionDashboard = () => {
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col xs="auto">
           <h3 className="mb-1 fw-bold">
-            <i className="ti ti-receipt-tax me-2 text-primary"></i>Fees Collection &amp; Management
+            Fees Collection &amp; Management
           </h3>
           <Breadcrumb className="mb-0">
             <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
@@ -563,7 +563,7 @@ const FeesCollectionDashboard = () => {
       <Card className="shadow-sm mb-4">
         <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
           <Card.Title as="h5" className="mb-0 fw-bold">
-            <i className="ti ti-cash me-2 text-success"></i>Quick Collect Fee
+            Quick Collect Fee
           </Card.Title>
           <Stack direction="horizontal" gap={2}>
             <Badge bg="primary-subtle" text="primary" className="border border-primary-subtle">
@@ -648,7 +648,7 @@ const FeesCollectionDashboard = () => {
             <div id="student_fee_container" className="mt-4">
               <hr />
               <h5 className="fw-bold text-primary mb-3">
-                <i className="ti ti-receipt me-2"></i>Pending Invoices &amp; Balance
+                Pending Invoices &amp; Balance
               </h5>
 
               <Table striped bordered hover responsive className="align-middle mb-0">
@@ -749,7 +749,7 @@ const FeesCollectionDashboard = () => {
       <Card className="shadow-sm">
         <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
           <Card.Title as="h5" className="mb-0 fw-bold">
-            <i className="ti ti-history me-2 text-info"></i>Recent Fee Collections
+            Recent Fee Collections
             <Badge bg="info-subtle" text="info" className="ms-2 border border-info-subtle fw-normal fs-12">
               {activeAcademicYearLabel}
             </Badge>
