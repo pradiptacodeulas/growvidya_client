@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Alert,
   Badge,
@@ -530,12 +530,6 @@ const EditAdminProfile = () => {
       return;
     }
 
-    if (file.size > 4 * 1024 * 1024) {
-      toast.error('Document size must be less than 4MB.');
-      if (docFileInputRef.current) docFileInputRef.current.value = '';
-      return;
-    }
-
     try {
       setUploadingDoc(true);
       const formData = new FormData();
@@ -590,10 +584,6 @@ const EditAdminProfile = () => {
   const handlePictureChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 4 * 1024 * 1024) {
-      toast.error('Profile image must be less than 4MB.');
-      return;
-    }
     setPictureFile(file);
     setPicturePreview(URL.createObjectURL(file));
   };
@@ -1146,7 +1136,7 @@ const EditAdminProfile = () => {
                   )}
                 </div>
                 <p className="text-muted small mt-2 mb-0">
-                  Allowed JPG, PNG or WEBP. Max size of 4MB.
+                  Allowed formats: JPG, PNG, WEBP, SVG.
                 </p>
               </Card.Body>
             </Card>
@@ -1163,16 +1153,12 @@ const EditAdminProfile = () => {
               {/* Tab 1: Personal Information */}
               <Tab
                 eventKey="personal"
-                title={
-                  <span>
-                    <i className="ti ti-user-edit me-2"></i>Personal Information
-                  </span>
-                }
+                title="Personal Information"
               >
                 <Card className="border-0 shadow-sm mb-4">
                   <Card.Header className="bg-white border-bottom py-3">
                     <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                      <i className="ti ti-id-badge-2 text-primary me-2"></i>Personal Information
+                      Personal Information
                     </Card.Title>
                   </Card.Header>
                   <Card.Body>
@@ -1435,16 +1421,12 @@ const EditAdminProfile = () => {
               {/* Tab 2: Bank Account */}
               <Tab
                 eventKey="bank"
-                title={
-                  <span>
-                    <i className="ti ti-building-bank me-2"></i>Bank Account
-                  </span>
-                }
+                title="Bank Account"
               >
                 <Card className="border-0 shadow-sm mb-4">
                   <Card.Header className="bg-white border-bottom py-3">
                     <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                      <i className="ti ti-building-bank text-primary me-2"></i>Bank Account Details
+                      Bank Account Details
                     </Card.Title>
                   </Card.Header>
                   <Card.Body>
@@ -1517,16 +1499,12 @@ const EditAdminProfile = () => {
               {/* Tab 3: Transport Information */}
               <Tab
                 eventKey="transport"
-                title={
-                  <span>
-                    <i className="ti ti-bus me-2"></i>Transport Information
-                  </span>
-                }
+                title="Transport Information"
               >
                 <Card className="border-0 shadow-sm mb-4">
                   <Card.Header className="bg-white border-bottom py-3">
                     <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                      <i className="ti ti-bus text-primary me-2"></i>Transport Information
+                      Transport Information
                     </Card.Title>
                   </Card.Header>
                   <Card.Body>
@@ -1608,16 +1586,12 @@ const EditAdminProfile = () => {
               {/* Tab 4: Hostel Information */}
               <Tab
                 eventKey="hostel"
-                title={
-                  <span>
-                    <i className="ti ti-building-community me-2"></i>Hostel Information
-                  </span>
-                }
+                title="Hostel Information"
               >
                 <Card className="border-0 shadow-sm mb-4">
                   <Card.Header className="bg-white border-bottom py-3">
                     <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                      <i className="ti ti-building-community text-primary me-2"></i>Hostel Information
+                      Hostel Information
                     </Card.Title>
                   </Card.Header>
                   <Card.Body>
@@ -1673,16 +1647,12 @@ const EditAdminProfile = () => {
               {/* Tab 5: Documents */}
               <Tab
                 eventKey="documents"
-                title={
-                  <span>
-                    <i className="ti ti-files me-2"></i>Documents
-                  </span>
-                }
+                title="Documents"
               >
                 <Card className="border-0 shadow-sm mb-4">
                   <Card.Header className="bg-white border-bottom py-3">
                     <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                      <i className="ti ti-files text-primary me-2"></i>Documents
+                      Documents
                     </Card.Title>
                   </Card.Header>
                   <Card.Body>
@@ -1706,14 +1676,13 @@ const EditAdminProfile = () => {
                       <Col md={7}>
                         <Form.Group controlId="editProfileDocFile">
                           <Form.Label className="fw-medium">
-                            Upload Document (PDF / Image, Max 4MB)
+                            Upload Document
                           </Form.Label>
                           <div className="d-flex gap-2">
                             <Form.Control
                               type="file"
                               ref={docFileInputRef}
                               onChange={handleDocUpload}
-                              accept=".pdf,image/jpeg,image/png,image/webp"
                               disabled={uploadingDoc}
                             />
                             {uploadingDoc && (
@@ -1797,16 +1766,12 @@ const EditAdminProfile = () => {
               {/* Tab 6: Security / Change Password */}
               <Tab
                 eventKey="security"
-                title={
-                  <span>
-                    <i className="ti ti-lock me-2"></i>Change Password
-                  </span>
-                }
+                title="Change Password"
               >
                 <Card className="border-0 shadow-sm mb-4">
                   <Card.Header className="bg-white border-bottom py-3">
                     <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                      <i className="ti ti-lock text-primary me-2"></i>Change Password
+                      Change Password
                     </Card.Title>
                   </Card.Header>
                   <Card.Body>
@@ -1943,8 +1908,7 @@ const EditAdminProfile = () => {
         centered
       >
         <Modal.Header closeButton={!verifyingEmailOtp && !submitting} className="border-bottom py-3">
-          <Modal.Title as="h5" className="fw-bold d-flex align-items-center">
-            <i className="ti ti-mail-check text-primary fs-5 me-2"></i>
+          <Modal.Title as="h5" className="fw-bold">
             Verify New Email Address
           </Modal.Title>
         </Modal.Header>
@@ -2041,8 +2005,7 @@ const EditAdminProfile = () => {
         centered
       >
         <Modal.Header closeButton={!submitting} className="border-bottom py-3">
-          <Modal.Title as="h5" className="fw-bold d-flex align-items-center">
-            <i className="ti ti-shield-lock text-primary fs-5 me-2"></i>
+          <Modal.Title as="h5" className="fw-bold">
             Confirm Password Change
           </Modal.Title>
         </Modal.Header>

@@ -1,8 +1,8 @@
 import { getServerBaseUrl, resolveImageUrl } from '../../../utils/url.util';
 import { confirmAction } from '../../../utils/confirmModal';
-import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { useEffect, useState, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Breadcrumb,
@@ -31,20 +31,14 @@ import femaleUser from '../../../assets/female-user.png';
 import Avatar from '../../../components/common/Avatar';
 import AppSelect from '../../../components/common/AppSelect';
 import TableActionMenu from '../../../components/common/TableActionMenu';
-import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
+import InfiniteScrollFooter from '../../../components/common/InfiniteScrollFooter';
+import useServerInfiniteScroll from '../../../hooks/useServerInfiniteScroll';
 import NoData from '../../../components/common/NoData';
 import { encodeParam } from '../../../utils/idHelper';
 
 const SERVER_BASE_URL = getServerBaseUrl();
 
 const TeacherList = () => {
-  const [teachers, setTeachers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(12);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-
   // Dropdown options
   const [classes, setClasses] = useState([]);
   const [sections, setSections] = useState([]);
@@ -138,54 +132,58 @@ const TeacherList = () => {
     }
   };
 
-  const fetchTeacherBatch = async (pageNumber = 1, currentFilters = appliedFilters, currentLimit = limit) => {
-    try {
-      setLoading(true);
+  const {
+    items: teachers,
+    setItems: setTeachers,
+    total: totalCount,
+    hasMore,
+    loading,
+    loadingMore,
+    loadMoreError,
+    sentinelRef,
+    loadMore,
+    reload: reloadTeachers,
+    retryLoadMore,
+  } = useServerInfiniteScroll({
+    pageSize: 12,
+    deps: [appliedFilters.search, appliedFilters.email, appliedFilters.status],
+    fetchPage: async ({ page, limit }) => {
       const res = await fetchTeachersApi({
-        page: pageNumber,
-        limit: currentLimit,
-        search: currentFilters.search || '',
-        email: currentFilters.email || '',
-        status: currentFilters.status !== undefined ? currentFilters.status : '',
+        page,
+        limit,
+        search: appliedFilters.search || '',
+        email: appliedFilters.email || '',
+        status: appliedFilters.status !== undefined ? appliedFilters.status : '',
       });
-
-      const list = res?.data?.teachers || res?.data || [];
-      const total = res?.data?.total !== undefined ? res?.data?.total : list.length;
-      const pages = res?.data?.totalPages || Math.ceil(total / currentLimit) || 1;
-
-      // Ensure unique teachers by ID to prevent repeating data
-      const uniqueList = [];
-      const seenIds = new Set();
-      (Array.isArray(list) ? list : []).forEach((t) => {
-        if (t && t.id && !seenIds.has(t.id)) {
-          seenIds.add(t.id);
-          uniqueList.push(t);
-        }
-      });
-
-      setTeachers(uniqueList);
-      setTotalCount(total);
-      setTotalPages(pages);
-      setPage(pageNumber);
-    } catch (err) {
+      const list = Array.isArray(res?.data?.teachers)
+        ? res.data.teachers
+        : Array.isArray(res?.data)
+          ? res.data
+          : [];
+      const total = res?.data?.total !== undefined ? Number(res.data.total) : list.length;
+      return {
+        items: list,
+        total,
+        totalPages: res?.data?.totalPages,
+        hasMore: res?.data?.hasMore,
+      };
+    },
+    onError: (err) => {
       console.error('Failed to fetch teachers:', err);
       toast.error('Failed to load teachers.');
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+  });
 
-  // Initial load
+  // Initial load & branch listener
   useEffect(() => {
     loadAcademicMasters();
-    fetchTeacherBatch(1, appliedFilters, limit);
 
     const handleOutsideClick = () => setActiveDropdown(null);
     window.addEventListener('click', handleOutsideClick);
 
     const handleBranchChange = () => {
       loadAcademicMasters();
-      fetchTeacherBatch(1, appliedFilters, limit);
+      reloadTeachers();
     };
     window.addEventListener('branch_changed', handleBranchChange);
 
@@ -193,7 +191,7 @@ const TeacherList = () => {
       window.removeEventListener('click', handleOutsideClick);
       window.removeEventListener('branch_changed', handleBranchChange);
     };
-  }, []);
+  }, [reloadTeachers]);
 
   // Debounced auto-search when filters change
   const isFirstRender = useRef(true);
@@ -204,17 +202,15 @@ const TeacherList = () => {
     }
 
     const timer = setTimeout(() => {
-      const newFilters = {
+      setAppliedFilters({
         search: searchName.trim(),
         email: searchEmail.trim(),
         status: statusFilter,
-      };
-      setAppliedFilters(newFilters);
-      fetchTeacherBatch(1, newFilters, limit);
+      });
     }, 350);
 
     return () => clearTimeout(timer);
-  }, [searchName, searchEmail, statusFilter, limit]);
+  }, [searchName, searchEmail, statusFilter]);
 
   const handleSearchSubmit = (e) => {
     if (e && e.preventDefault) e.preventDefault();
@@ -223,8 +219,14 @@ const TeacherList = () => {
       email: searchEmail.trim(),
       status: statusFilter,
     };
+    const unchanged =
+      newFilters.search === appliedFilters.search &&
+      newFilters.email === appliedFilters.email &&
+      newFilters.status === appliedFilters.status;
     setAppliedFilters(newFilters);
-    fetchTeacherBatch(1, newFilters, limit);
+    if (unchanged) {
+      reloadTeachers();
+    }
   };
 
   const handleResetFilters = () => {
@@ -236,24 +238,16 @@ const TeacherList = () => {
       email: '',
       status: '',
     };
+    const alreadyReset =
+      !appliedFilters.search && !appliedFilters.email && !appliedFilters.status;
     setAppliedFilters(resetFilters);
-    fetchTeacherBatch(1, resetFilters, limit);
+    if (alreadyReset) {
+      reloadTeachers();
+    }
   };
 
   const handleStatusChange = (newStatus) => {
     setStatusFilter(newStatus);
-  };
-
-  const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= totalPages && newPage !== page) {
-      fetchTeacherBatch(newPage, appliedFilters, limit);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  };
-
-  const handleLimitChange = (newLimit) => {
-    setLimit(Number(newLimit));
-    fetchTeacherBatch(1, appliedFilters, Number(newLimit));
   };
 
   const getTeacherAvatarUrl = (t) => {
@@ -270,8 +264,8 @@ const TeacherList = () => {
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      if (file.size > 4 * 1024 * 1024) {
-        toast.error('Image size must be less than 4MB');
+      if (!file.type.startsWith('image/')) {
+        toast.error('Please select a valid image file');
         return;
       }
       setImageFile(file);
@@ -357,7 +351,7 @@ const TeacherList = () => {
       }
 
       setShowModal(false);
-      fetchTeacherBatch(page, appliedFilters, limit);
+      reloadTeachers();
     } catch (err) {
       console.error(err);
       toast.error(err.response?.data?.message || err.message || 'Operation failed.');
@@ -384,7 +378,7 @@ const TeacherList = () => {
     try {
       await deleteTeacherApi(id);
       toast.success('Teacher record deleted.');
-      fetchTeacherBatch(page, appliedFilters, limit);
+      reloadTeachers();
     } catch (err) {
       console.error(err);
       toast.error('Failed to delete teacher.');
@@ -439,7 +433,7 @@ const TeacherList = () => {
 
       if (Number(data.successfully_uploaded) > 0) {
         toast.success(res?.message || `${data.successfully_uploaded} teacher(s) imported successfully`);
-        fetchTeacherBatch(1, appliedFilters, limit);
+        reloadTeachers();
       } else {
         toast.warning(res?.message || 'Upload completed with failed records');
       }
@@ -640,23 +634,6 @@ const TeacherList = () => {
             </Badge>
           )}
         </div>
-        <Stack direction="horizontal" gap={2}>
-          <Form.Label htmlFor="teacherLimitSelect" className="text-muted small mb-0">
-            Per Page:
-          </Form.Label>
-          <Form.Select
-            id="teacherLimitSelect"
-            size="sm"
-            style={{ width: 'auto' }}
-            value={limit}
-            onChange={(e) => handleLimitChange(e.target.value)}
-          >
-            <option value={12}>12</option>
-            <option value={24}>24</option>
-            <option value={48}>48</option>
-            <option value={100}>100</option>
-          </Form.Select>
-        </Stack>
       </div>
 
       {/* Teacher Grid Container */}
@@ -941,22 +918,20 @@ const TeacherList = () => {
         )}
       </Row>
 
-      {/* Pagination Controls */}
-      {!loading && totalCount > 0 && (
-        <TablePaginationFooter
-          asCardFooter={false}
-          className="my-4 px-2"
-          page={page}
-          limit={limit}
-          total={totalCount}
-          totalPages={totalPages}
-          onPageChange={handlePageChange}
-          onLimitChange={handleLimitChange}
-          pageSizeOptions={[12, 24, 48, 100]}
-          itemLabel="teachers"
-          loading={loading}
-        />
-      )}
+      {/* Server-Level Infinite Scroll Footer */}
+      <InfiniteScrollFooter
+        sentinelRef={sentinelRef}
+        loading={loading}
+        loadingMore={loadingMore}
+        hasMore={hasMore}
+        total={totalCount}
+        loadedCount={teachers.length}
+        itemLabel="teachers"
+        loadMoreError={loadMoreError}
+        onRetry={retryLoadMore}
+        onLoadMore={loadMore}
+        className="my-4 px-2"
+      />
 
       {/* Add / Quick Edit Teacher Modal */}
       <Modal

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../../utils/toast';
 import {
   Button,
   Card,
@@ -171,11 +171,7 @@ const InventoryTransferForm = () => {
     <div className="content">
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col>
-          <h3 className="mb-1 fw-bold">Create Two-Phase Stock Transfer</h3>
-          <p className="text-muted small mb-0">
-            Reserve stock at the source store and initiate an inter-store or inter-branch transfer
-            for dispatch and destination receipt.
-          </p>
+          <h3 className="mb-0 fw-bold">Create Two-Phase Stock Transfer</h3>
         </Col>
         <Col xs="auto">
           <Button
@@ -289,14 +285,9 @@ const InventoryTransferForm = () => {
 
           <Card className="shadow-sm mb-3">
             <Card.Header className="bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-              <div>
-                <Card.Title as="h5" className="mb-0 fw-bold">
-                  Transfer Items
-                </Card.Title>
-                <span className="small text-muted">
-                  Quantities listed here will be reserved at the source store until dispatched.
-                </span>
-              </div>
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Transfer Items
+              </Card.Title>
               <Button
                 type="button"
                 variant="outline-primary"

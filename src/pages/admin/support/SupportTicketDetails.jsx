@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { confirmAction } from '../../../utils/confirmModal';
 import { Link, useParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Alert,
   Badge,
@@ -257,7 +257,6 @@ const SupportTicketDetails = () => {
           <Card className="border shadow-sm mb-3">
             <Card.Header className="bg-white border-bottom d-flex align-items-center justify-content-between py-3">
               <h6 className="mb-0 fw-bold">
-                <i className="ti ti-messages text-primary me-2"></i>
                 Conversation Thread ({messages.length})
               </h6>
               <span className="text-muted small">
@@ -366,7 +365,6 @@ const SupportTicketDetails = () => {
                         ref={fileInputRef}
                         type="file"
                         style={{ maxWidth: '280px' }}
-                        accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.txt,.csv,.xls,.xlsx"
                         onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}
                       />
                       {attachmentFile && (
@@ -413,7 +411,6 @@ const SupportTicketDetails = () => {
           <Card className="border shadow-sm">
             <Card.Header className="bg-white border-bottom py-3">
               <h6 className="mb-0 fw-bold">
-                <i className="ti ti-info-circle text-primary me-2"></i>
                 Ticket Details
               </h6>
             </Card.Header>
@@ -483,7 +480,6 @@ const SupportTicketDetails = () => {
       >
         <Modal.Header closeButton={!updatingStatus} className="border-bottom">
           <Modal.Title as="h5" className="fw-bold">
-            <i className="ti ti-alert-triangle text-danger me-2"></i>
             Close Support Ticket
           </Modal.Title>
         </Modal.Header>

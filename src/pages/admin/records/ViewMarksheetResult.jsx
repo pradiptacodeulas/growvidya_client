@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { Button, Spinner, Stack } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import { decodeParam } from '../../../utils/idHelper';
 

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Button,
@@ -751,13 +751,11 @@ const AdmitCard = () => {
       >
         <Nav.Item>
           <Nav.Link eventKey="generate" className="fw-semibold">
-            <i className="ti ti-id-badge-2 me-1"></i>
             Generate Admit Cards
           </Nav.Link>
         </Nav.Item>
         <Nav.Item>
           <Nav.Link eventKey="history" className="fw-semibold">
-            <i className="ti ti-history me-1"></i>
             Admit Card Record History
           </Nav.Link>
         </Nav.Item>

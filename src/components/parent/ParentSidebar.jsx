@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { logoutParent } from '../../store/slices/parentAuthSlice';
@@ -13,21 +13,28 @@ const ParentSidebar = ({
   onMouseEnter,
   onMouseLeave,
   onToggleSidebar,
-  isMobileMenuOpen,
   onCloseMobileMenu,
 }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { parent } = useSelector((state) => state.parentAuth);
+  const { parent, activeChild, activeSchool } = useSelector((state) => state.parentAuth);
   const messageUnreadCount = useSelector((state) => state.messageNotification?.unreadCount || 0);
 
-  const rawSchoolLogo = resolveImageUrl(parent?.schoolLogo || parent?.school_logo);
-  const [logoError, setLogoError] = useState(false);
-  useEffect(() => {
-    setLogoError(false);
-  }, [rawSchoolLogo]);
-  const schoolLogoSrc = !logoError ? rawSchoolLogo : '';
-  const schoolName = parent?.schoolName || parent?.school_name || '';
+  const rawSchoolLogo = resolveImageUrl(
+    activeSchool?.schoolLogo || activeSchool?.school_logo || parent?.schoolLogo || parent?.school_logo
+  );
+  const [failedLogoUrl, setFailedLogoUrl] = useState(null);
+  const schoolLogoSrc = rawSchoolLogo && failedLogoUrl !== rawSchoolLogo ? rawSchoolLogo : '';
+  const schoolName =
+    activeChild?.branch_name ||
+    activeChild?.branchName ||
+    parent?.branchName ||
+    parent?.branch_name ||
+    activeSchool?.schoolName ||
+    activeSchool?.school_name ||
+    parent?.schoolName ||
+    parent?.school_name ||
+    '';
 
   const handleLogout = async (e) => {
     e.preventDefault();
@@ -99,33 +106,38 @@ const ParentSidebar = ({
       <div className="sidebar-inner slimscroll flex-fill">
         <div id="sidebar-menu" className="sidebar-menu">
           {/* School Profile / Header Widget */}
-          <ul className="mb-3">
-            <li>
-              <a
-                href="#school"
-                onClick={(e) => e.preventDefault()}
-                className="sidebar-brand-card d-flex align-items-center border bg-white rounded p-2 text-decoration-none"
-              >
-                <span
-                  className={`${schoolLogoSrc ? 'bg-transparent' : 'bg-primary-subtle text-primary fw-bold'} rounded flex-shrink-0 d-inline-flex align-items-center justify-content-center overflow-hidden`}
-                  style={{ width: '32px', height: '32px', minWidth: '32px' }}
+          {(schoolName || schoolLogoSrc) && (
+            <ul className="mb-3">
+              <li>
+                <a
+                  href="#school"
+                  onClick={(e) => e.preventDefault()}
+                  title={schoolName}
+                  className="sidebar-brand-card d-flex align-items-center border bg-white rounded p-2 text-decoration-none"
                 >
-                  {schoolLogoSrc ? (
-                    <img
-                      src={schoolLogoSrc}
-                      alt={schoolName}
-                      className="img-fluid rounded"
-                      style={{ maxHeight: '32px', maxWidth: '32px', objectFit: 'contain' }}
-                      onError={() => setLogoError(true)}
-                    />
-                  ) : (
-                    <span>{(schoolName || 'S').charAt(0).toUpperCase()}</span>
+                  <span
+                    className={`${schoolLogoSrc ? 'bg-transparent' : 'bg-primary-subtle text-primary fw-bold'} rounded flex-shrink-0 d-inline-flex align-items-center justify-content-center overflow-hidden`}
+                    style={{ width: '32px', height: '32px', minWidth: '32px' }}
+                  >
+                    {schoolLogoSrc ? (
+                      <img
+                        src={schoolLogoSrc}
+                        alt={schoolName}
+                        className="img-fluid rounded"
+                        style={{ maxHeight: '32px', maxWidth: '32px', objectFit: 'contain' }}
+                        onError={() => setFailedLogoUrl(rawSchoolLogo)}
+                      />
+                    ) : (
+                      <span>{schoolName.charAt(0).toUpperCase()}</span>
+                    )}
+                  </span>
+                  {schoolName && (
+                    <span className="sidebar-brand-label text-dark ms-2 fw-semibold text-truncate">{schoolName}</span>
                   )}
-                </span>
-                <span className="sidebar-brand-label text-dark ms-2 fw-semibold text-truncate">{schoolName}</span>
-              </a>
-            </li>
-          </ul>
+                </a>
+              </li>
+            </ul>
+          )}
 
           {/* Navigation Menu Hierarchy */}
           <ul>

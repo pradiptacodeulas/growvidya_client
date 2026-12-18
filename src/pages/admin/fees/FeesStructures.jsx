@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Alert,
   Badge,
@@ -389,7 +389,7 @@ const FeesStructures = () => {
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col xs="auto">
           <h3 className="mb-1 fw-bold">
-            <i className="ti ti-layers-subtract me-2 text-primary"></i>Fee Structures &amp; Groups
+            Fee Structures &amp; Groups
           </h3>
           <Breadcrumb className="mb-0">
             <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
@@ -770,7 +770,7 @@ const FeesStructures = () => {
       >
         <Modal.Header closeButton closeVariant="white" className="bg-info text-white">
           <Modal.Title as="h5" className="text-white fw-bold">
-            <i className="ti ti-eye me-2"></i>Fee Structure Details
+            Fee Structure Details
           </Modal.Title>
         </Modal.Header>
 
@@ -930,8 +930,7 @@ const FeesStructures = () => {
 
               <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
                 <h6 className="fw-bold text-dark mb-0">
-                  <i className="ti ti-list me-1 text-primary"></i>Fee Line Items / Components
-                  Breakdown
+                  Fee Line Items / Components Breakdown
                 </h6>
                 <Badge
                   bg="primary-subtle"
@@ -1022,8 +1021,7 @@ const FeesStructures = () => {
               {viewHasHostelComp && (
                 <div className="mt-4">
                   <h6 className="fw-bold text-dark mb-3">
-                    <i className="ti ti-building-hospital me-1 text-primary"></i>Hostel List &amp;
-                    Fee Amount
+                    Hostel List &amp; Fee Amount
                   </h6>
                   <Table striped bordered hover responsive className="align-middle mb-0">
                     <thead className="table-light">
@@ -1064,8 +1062,7 @@ const FeesStructures = () => {
               {viewHasTransportComp && (
                 <div className="mt-4">
                   <h6 className="fw-bold text-dark mb-3">
-                    <i className="ti ti-bus me-1 text-primary"></i>Transport Route List &amp; Fare
-                    Amount
+                    Transport Route List &amp; Fare Amount
                   </h6>
                   <Table striped bordered hover responsive className="align-middle mb-0">
                     <thead className="table-light">

@@ -15,4 +15,3 @@ export const store = configureStore({
   },
   devTools: Boolean(import.meta.env?.DEV),
 });
-

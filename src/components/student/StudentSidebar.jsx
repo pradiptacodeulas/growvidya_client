@@ -6,8 +6,7 @@ import { logoutStudent } from '../../store/slices/studentAuthSlice';
 import { confirmLogout } from '../../utils/confirmModal';
 import logoDark from '../../assets/logo_dark.png';
 import logoSmall from '../../assets/logo-small.png';
-import maleUserDefault from '../../assets/male-user.png';
-import { resolveImageUrl } from '../../utils/url.util';
+import Avatar from '../common/Avatar';
 
 const ACADEMIC_ROUTE_PREFIXES = [
   '/student/timetable',
@@ -60,19 +59,18 @@ const StudentSidebar = ({
 
   const showFullLogo = !isCollapsed || isHovered;
 
-  const studentPhoto = resolveImageUrl(student?.picture) || maleUserDefault;
   const studentName =
     student?.full_name ||
     student?.fullName ||
     (student?.first_name || student?.firstName
       ? `${student.first_name || student.firstName} ${student.last_name || student.lastName || ''}`.trim()
-      : student?.name || 'Student');
+      : student?.name || '');
   const admissionNo =
     student?.admission_number ||
     student?.admissionNumber ||
     student?.roll_number ||
     student?.rollNumber ||
-    'N/A';
+    '';
 
   return (
     <div
@@ -139,21 +137,12 @@ const StudentSidebar = ({
                 to="/student/profile"
                 onClick={onCloseMobileMenu}
                 className="d-flex align-items-center border bg-white rounded p-2 mb-4 text-decoration-none student-sidebar-profile"
-                title={`${studentName} (Adm: ${admissionNo})`}
+                title={admissionNo ? `${studentName} (Adm: ${admissionNo})` : studentName}
               >
-                <img
-                  src={studentPhoto}
-                  className="rounded-circle flex-shrink-0 object-fit-cover border"
-                  style={{ width: '36px', height: '36px' }}
-                  alt={studentName}
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = maleUserDefault;
-                  }}
-                />
+                <Avatar src={student?.picture} name={studentName} size={36} rounded />
                 <div className="ms-2 overflow-hidden text-start flex-grow-1 student-profile-info">
-                  <span className="text-dark fw-bold d-block text-truncate small">{studentName}</span>
-                  <small className="text-muted d-block">Adm: {admissionNo}</small>
+                  <span className="text-dark fw-bold d-block text-truncate small">{studentName || '—'}</span>
+                  {admissionNo && <small className="text-muted d-block">Adm: {admissionNo}</small>}
                 </div>
               </Link>
             </li>

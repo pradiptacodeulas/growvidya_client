@@ -8,7 +8,7 @@ import {
   fetchTeacherDaysApi,
   fetchTeacherRoutineApi,
 } from '../../../api/teacherAcademic.api';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import NoData from '../../../components/common/NoData';
 import AppSelect from '../../../components/common/AppSelect';
 import { openTimetablePdfInTab } from '../../../pdf/academicAndNoticePdf';
@@ -287,8 +287,7 @@ const TeacherRoutine = () => {
       {/* Filter Card */}
       <Card className="mb-4 shadow-sm border-0">
         <Card.Header className="bg-white border-bottom d-flex align-items-center justify-content-between py-3">
-          <Card.Title as="h5" className="mb-0 d-flex align-items-center fw-semibold">
-            <i className="ti ti-filter text-primary me-2 fs-5"></i>
+          <Card.Title as="h5" className="mb-0 fw-semibold">
             Filter Routine Schedule
           </Card.Title>
           <Badge bg="light" text="dark" className="border">
@@ -355,7 +354,6 @@ const TeacherRoutine = () => {
         <Card className="shadow-sm border-0">
           <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
             <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-              <i className="ti ti-clock text-primary me-2"></i>
               {appliedClass ? 'Weekly Class Routine Schedule' : 'My Weekly Routine Schedule'}
             </Card.Title>
             <span className="small text-muted">Showing all active days</span>

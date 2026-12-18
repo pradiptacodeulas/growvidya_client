@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../../utils/toast';
 import {
   Alert,
   Badge,
@@ -356,7 +356,7 @@ const InventoryKitForm = () => {
     <div className="content">
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col>
-          <Stack direction="horizontal" gap={2} className="align-items-center mb-1">
+          <Stack direction="horizontal" gap={2} className="align-items-center">
             <h3 className="mb-0 fw-bold">
               {isEdit ? 'Edit Academic Kit Bundle' : 'Create Academic Kit Bundle'}
             </h3>
@@ -366,10 +366,6 @@ const InventoryKitForm = () => {
               </Badge>
             )}
           </Stack>
-          <p className="text-muted small mb-0">
-            Configure bundled textbooks, notebooks, and uniform sets mapped to classes and fee
-            headings
-          </p>
         </Col>
         <Col xs="auto">
           <Button

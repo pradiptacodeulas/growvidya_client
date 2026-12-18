@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import saasApi from '../../api/saas.api';
 import logoDark from '../../assets/logo_dark.png';
 

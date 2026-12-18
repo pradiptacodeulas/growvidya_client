@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Badge, Card, Col, Row, Spinner } from 'react-bootstrap';
 import { fetchTeacherLeaveByIdApi } from '../../../api/teacherLeave.api';
 import { getServerBaseUrl } from '../../../utils/url.util';

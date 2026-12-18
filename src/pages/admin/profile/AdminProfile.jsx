@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Badge, Button, Card, Col, Row, Spinner, Tab, Tabs } from 'react-bootstrap';
 import { getAdminFullProfileApi } from '../../../api/adminAuth.api';
 import { updateUserState } from '../../../store/slices/authSlice';
@@ -391,16 +391,12 @@ const AdminProfile = () => {
             {/* Tab 1: Personal Details */}
             <Tab
               eventKey="details"
-              title={
-                <span>
-                  <i className="ti ti-user me-2"></i>Personal Details
-                </span>
-              }
+              title="Personal Details"
             >
               <Card className="border-0 shadow-sm mb-4">
                 <Card.Header className="bg-white border-bottom d-flex align-items-center justify-content-between py-3">
                   <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                    <i className="ti ti-id-badge-2 text-primary me-2"></i>Profile Information
+                    Profile Information
                   </Card.Title>
                   <Button as={Link} to="/admin/profile/edit" size="sm" variant="outline-primary">
                     <i className="ti ti-edit me-1"></i>Edit Profile
@@ -517,16 +513,12 @@ const AdminProfile = () => {
             {/* Tab 2: Bank Account Details */}
             <Tab
               eventKey="bank"
-              title={
-                <span>
-                  <i className="ti ti-building-bank me-2"></i>Bank Account
-                </span>
-              }
+              title="Bank Account"
             >
               <Card className="border-0 shadow-sm mb-4">
                 <Card.Header className="bg-white border-bottom d-flex align-items-center justify-content-between py-3">
                   <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                    <i className="ti ti-building-bank text-primary me-2"></i>Bank Account Information
+                    Bank Account Information
                   </Card.Title>
                   <Button as={Link} to="/admin/profile/edit" size="sm" variant="outline-primary">
                     <i className="ti ti-edit me-1"></i>Update Bank Details
@@ -584,18 +576,14 @@ const AdminProfile = () => {
             {/* Tab 3: Transport & Hostel */}
             <Tab
               eventKey="transport_hostel"
-              title={
-                <span>
-                  <i className="ti ti-bus me-2"></i>Transport &amp; Hostel
-                </span>
-              }
+              title="Transport & Hostel"
             >
               <Row className="g-4">
                 <Col md={6}>
                   <Card className="border-0 shadow-sm h-100">
                     <Card.Header className="bg-white border-bottom py-3">
                       <Card.Title as="h6" className="mb-0 fw-bold text-dark">
-                        <i className="ti ti-bus text-primary me-2"></i>Transport Information
+                        Transport Information
                       </Card.Title>
                     </Card.Header>
                     <Card.Body>
@@ -649,7 +637,7 @@ const AdminProfile = () => {
                   <Card className="border-0 shadow-sm h-100">
                     <Card.Header className="bg-white border-bottom py-3">
                       <Card.Title as="h6" className="mb-0 fw-bold text-dark">
-                        <i className="ti ti-building-community text-primary me-2"></i>Hostel Information
+                        Hostel Information
                       </Card.Title>
                     </Card.Header>
                     <Card.Body>
@@ -688,16 +676,12 @@ const AdminProfile = () => {
             {/* Tab 4: Documents */}
             <Tab
               eventKey="documents"
-              title={
-                <span>
-                  <i className="ti ti-files me-2"></i>Documents
-                </span>
-              }
+              title="Documents"
             >
               <Card className="border-0 shadow-sm mb-4">
                 <Card.Header className="bg-white border-bottom d-flex align-items-center justify-content-between py-3">
                   <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                    <i className="ti ti-files text-primary me-2"></i>Uploaded Documents
+                    Uploaded Documents
                   </Card.Title>
                 </Card.Header>
                 <Card.Body>

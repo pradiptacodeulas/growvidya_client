@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   fetchSyllabusByIdApi,
   updateSyllabusApi,
@@ -12,6 +12,8 @@ import {
 } from '../../../api/teacherAcademic.api';
 import { decodeParam } from '../../../utils/idHelper';
 import AppSelect from '../../../components/common/AppSelect';
+import RichTextEditor from '../../../components/common/RichTextEditor';
+import { isRichTextEmpty } from '../../../utils/richText.util';
 
 const SYLLABUS_STATUS_OPTIONS = [
   { value: '1', label: 'Pending' },
@@ -61,7 +63,7 @@ const EditSyllabus = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!lession.trim()) {
+    if (isRichTextEmpty(lession)) {
       return toast.warning('Please enter the lesson content.');
     }
     try {
@@ -186,14 +188,12 @@ const EditSyllabus = () => {
                   <Form.Label className="fw-semibold">
                     Lession <span className="text-danger">*</span>
                   </Form.Label>
-                  <Form.Control
-                    as="textarea"
-                    name="lession"
-                    rows={4}
+                  <RichTextEditor
                     value={lession}
-                    onChange={(e) => setLession(e.target.value)}
+                    onChange={setLession}
                     placeholder="Enter lesson unit or topic..."
-                    required
+                    disabled={submitting}
+                    minHeight={220}
                   />
                 </Form.Group>
               </Col>

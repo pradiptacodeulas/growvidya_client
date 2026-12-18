@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Modal, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import adminAcademicApi, { deleteAcademicYearApi, updateAcademicYearApi } from '../../../api/adminAcademic.api';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
@@ -166,13 +166,18 @@ const AcademicYearsList = () => {
           const isCurr = Number(value) === 1;
           const isUpdating = updatingCurrentId === row.id;
           return (
-            <div className="d-inline-flex align-items-center justify-content-center gap-2">
+            <div className="d-inline-flex align-items-center justify-content-center">
               <input
                 type="checkbox"
                 className="form-check-input mt-0"
-                style={{ cursor: 'pointer' }}
+                style={{ cursor: 'pointer', width: '1.35rem', height: '1.35rem' }}
                 checked={isCurr}
                 disabled={isUpdating}
+                aria-label={
+                  isCurr
+                    ? 'Current academic year'
+                    : 'Set as current academic year'
+                }
                 title={
                   isCurr
                     ? 'Current academic year (select another academic year to change)'
@@ -180,14 +185,6 @@ const AcademicYearsList = () => {
                 }
                 onChange={() => handleToggleCurrent(row)}
               />
-              <Badge
-                bg={isCurr ? 'info-subtle' : 'secondary-subtle'}
-                text={isCurr ? 'info-emphasis' : 'secondary-emphasis'}
-                className={`border ${isCurr ? 'border-info-subtle' : 'border-secondary-subtle'}`}
-              >
-                <i className={`ti ${isCurr ? 'ti-check' : 'ti-minus'} me-1`}></i>
-                {isCurr ? 'Yes' : 'No'}
-              </Badge>
             </div>
           );
         },

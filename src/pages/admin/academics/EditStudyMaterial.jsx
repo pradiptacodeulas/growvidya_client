@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   fetchStudyMaterialByIdApi,
   createStudyMaterialApi,
@@ -26,6 +26,10 @@ import {
 import { uploadFileApi } from '../../../api/upload.api';
 import { decodeParam } from '../../../utils/idHelper';
 import AppSelect from '../../../components/common/AppSelect';
+import RichTextEditor from '../../../components/common/RichTextEditor';
+import { clearRichTextDraft, isRichTextEmpty } from '../../../utils/richText.util';
+
+const STUDY_MATERIAL_DRAFT_KEY = 'growvidya_richtext_draft_study_material_create';
 
 const STATUS_OPTIONS = [
   { value: 1, label: 'Active' },
@@ -334,7 +338,7 @@ const EditStudyMaterial = () => {
         material_type_id: formData.material_type_id,
         title: formData.title.trim(),
         chapter: formData.chapter.trim(),
-        description: formData.description.trim(),
+        description: isRichTextEmpty(formData.description) ? '' : formData.description.trim(),
         publish_date: formData.publish_date,
         expiry_date: formData.expiry_date || null,
         allow_download: Number(formData.allow_download),
@@ -354,6 +358,7 @@ const EditStudyMaterial = () => {
       } else {
         const createStudyMaterial = isTeacher ? createTeacherStudyMaterialApi : createStudyMaterialApi;
         await createStudyMaterial(payload);
+        clearRichTextDraft(STUDY_MATERIAL_DRAFT_KEY);
         toast.success('Study Material created successfully.');
       }
 
@@ -621,13 +626,13 @@ const EditStudyMaterial = () => {
               <Col xs={12}>
                 <Form.Group controlId="description">
                   <Form.Label className="fw-semibold">Description (Optional)</Form.Label>
-                  <Form.Control
-                    as="textarea"
-                    name="description"
-                    rows={4}
-                    placeholder="Enter description"
+                  <RichTextEditor
                     value={formData.description}
-                    onChange={handleInputChange}
+                    onChange={(html) => setFormData((prev) => ({ ...prev, description: html }))}
+                    placeholder="Enter description, learning objectives, or study instructions..."
+                    disabled={saving}
+                    draftKey={!isEdit ? STUDY_MATERIAL_DRAFT_KEY : null}
+                    minHeight={200}
                   />
                 </Form.Group>
               </Col>
@@ -642,7 +647,7 @@ const EditStudyMaterial = () => {
                     onChange={handleFileChange}
                   />
                   <Form.Text className="text-muted">
-                    Supported formats: PDF, DOC, DOCX (Max 10MB)
+                    Upload any document or image file
                   </Form.Text>
                   {formData.attachment_original_name && (
                     <div className="mt-2 small text-success d-flex align-items-center gap-1">

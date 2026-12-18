@@ -293,11 +293,11 @@ const DateRangePicker = ({
             const borderRadius = '4px';
 
             if (isStart || isEnd) {
-              bg = '#0d6efd';
+              bg = 'var(--bs-primary, #0a2540)';
               color = '#ffffff';
             } else if (inRange) {
-              bg = '#cfe2ff';
-              color = '#052c65';
+              bg = 'var(--bs-primary-bg-subtle, #dfe5ec)';
+              color = 'var(--bs-primary-text-emphasis, #061626)';
             }
 
             return (

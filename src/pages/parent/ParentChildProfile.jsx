@@ -59,7 +59,7 @@ const ParentChildProfile = () => {
   const house = currentChild?.house_name || currentChild?.house || currentChild?.school_house || 'N/A';
   const religion = currentChild?.religion_name || currentChild?.religion || 'N/A';
   const caste = currentChild?.caste || '';
-  const category = currentChild?.category_name || currentChild?.category || 'General';
+  const category = currentChild?.category_name || currentChild?.category || '—';
   const motherTongue = currentChild?.mother_tongue_name || currentChild?.mother_tongue || '-';
   const languagesKnown = currentChild?.languages_known || currentChild?.language_known || 'N/A';
   const contactPhone =
@@ -153,7 +153,7 @@ const ParentChildProfile = () => {
             <Card className="shadow-sm mb-4">
               <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between">
                 <Card.Title as="h5" className="fw-bold text-dark mb-0">
-                  <i className="ti ti-user me-2 text-primary"></i>Basic Personal Information
+                  Basic Personal Information
                 </Card.Title>
               </Card.Header>
               <Card.Body className="p-4">
@@ -251,7 +251,7 @@ const ParentChildProfile = () => {
             <Card className="shadow-sm mb-4">
               <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between">
                 <Card.Title as="h5" className="fw-bold text-dark mb-0">
-                  <i className="ti ti-address-book me-2 text-success"></i>Contact Details
+                  Contact Details
                 </Card.Title>
               </Card.Header>
               <Card.Body className="p-4">
@@ -289,7 +289,7 @@ const ParentChildProfile = () => {
             <Card className="shadow-sm">
               <Card.Header className="bg-white py-3">
                 <Card.Title as="h5" className="fw-bold text-dark mb-0">
-                  <i className="ti ti-adjustments me-2 text-info"></i>Student Quick Portal
+                  Student Quick Portal
                 </Card.Title>
               </Card.Header>
               <Card.Body className="p-3">

@@ -2,7 +2,12 @@ import axios from 'axios';
 import { getApiBaseUrl } from '../utils/url.util';
 import { encodeParam } from '../utils/idHelper';
 import { sortResponseDropdowns } from '../utils/dropdownSort.util';
-import { extractUserFriendlyMessage } from '../utils/customToast';
+import { extractUserFriendlyMessage } from '../utils/toast';
+import {
+  clearPortalAccessToken,
+  refreshPortalSession,
+  shouldSkipRefreshUrl,
+} from '../utils/sessionManager';
 
 /**
  * Axios API Client configured for Hybrid Cookie + Bearer Token Authentication
@@ -12,6 +17,7 @@ const apiClient = axios.create({
   baseURL: getApiBaseUrl(),
   headers: {
     'Content-Type': 'application/json',
+    'X-Client-Type': 'web',
   },
   withCredentials: true,
 });
@@ -51,39 +57,45 @@ apiClient.interceptors.request.use((config) => {
       cleanUrl.startsWith('/v1/admin/academics')
     ) {
       if (currentPath.startsWith('/parent')) {
-        token = localStorage.getItem('parent_token') || localStorage.getItem('token');
+        token = localStorage.getItem('parent_token');
+      } else if (currentPath.startsWith('/student')) {
+        token = localStorage.getItem('student_token');
       } else if (currentPath.startsWith('/teacher')) {
         token = localStorage.getItem('teacher_token') || localStorage.getItem('token');
-      } else if (currentPath.startsWith('/student')) {
-        token = localStorage.getItem('student_token') || localStorage.getItem('token');
       } else {
-        token = localStorage.getItem('admin_token') || localStorage.getItem('token') || localStorage.getItem('teacher_token');
+        token =
+          localStorage.getItem('admin_token') ||
+          localStorage.getItem('token') ||
+          localStorage.getItem('teacher_token') ||
+          localStorage.getItem('parent_token') ||
+          localStorage.getItem('student_token');
       }
     }
     // 2. Portal-specific API routes (strictly prefix matched)
     else if (cleanUrl.startsWith('/admin') || cleanUrl.startsWith('/v1/admin')) {
       if (currentPath.startsWith('/teacher')) {
         token = localStorage.getItem('teacher_token') || localStorage.getItem('token');
-      } else if (currentPath.startsWith('/parent')) {
-        token = localStorage.getItem('parent_token') || localStorage.getItem('token');
-      } else if (currentPath.startsWith('/student')) {
-        token = localStorage.getItem('student_token') || localStorage.getItem('token');
       } else {
         token = localStorage.getItem('admin_token') || localStorage.getItem('token');
       }
     } else if (cleanUrl.startsWith('/teacher') || cleanUrl.startsWith('/v1/teacher') || cleanUrl.includes('/teacheraccount')) {
       token = localStorage.getItem('teacher_token');
-    } else if (cleanUrl.startsWith('/parent') || cleanUrl.startsWith('/v1/parent') || cleanUrl.includes('/parentchild') || cleanUrl.includes('/parentaccount')) {
+    } else if (
+      cleanUrl.startsWith('/parent') ||
+      cleanUrl.startsWith('/v1/parent') ||
+      cleanUrl.includes('/parentaccount') ||
+      cleanUrl.includes('/parentchild')
+    ) {
       token = localStorage.getItem('parent_token');
     } else if (cleanUrl.startsWith('/student') || cleanUrl.startsWith('/v1/student') || cleanUrl.includes('/studentaccount')) {
       token = localStorage.getItem('student_token');
     }
     // 3. Fallback to portal path
     else {
-      if (currentPath.startsWith('/parent')) {
-        token = localStorage.getItem('parent_token');
-      } else if (currentPath.startsWith('/teacher')) {
+      if (currentPath.startsWith('/teacher')) {
         token = localStorage.getItem('teacher_token');
+      } else if (currentPath.startsWith('/parent')) {
+        token = localStorage.getItem('parent_token');
       } else if (currentPath.startsWith('/student')) {
         token = localStorage.getItem('student_token');
       } else {
@@ -108,8 +120,9 @@ apiClient.interceptors.request.use((config) => {
     else if (p.startsWith('/student')) config.headers['X-Portal-Type'] = 'StudentPortal';
   }
 
-  // 1. Encode URL path numeric ID parameters (skipping order/invoice reference routes)
+  // 1. Encode URL path numeric ID parameters (skipping order/invoice reference routes and 401 retries)
   if (
+    !config._skipParamEncode &&
     config.url &&
     !config.url.includes('/subscription/orders/') &&
     !config.url.includes('/saas/orders/')
@@ -118,7 +131,7 @@ apiClient.interceptors.request.use((config) => {
   }
 
   // 2. Encode Query parameter IDs (e.g. { exam_id: 6, class_id: 1 } -> { exam_id: "Ng==", class_id: "MQ==" })
-  if (config.params && typeof config.params === 'object') {
+  if (!config._skipParamEncode && config.params && typeof config.params === 'object') {
     const isIdKey = (key) => {
       if (!key || typeof key !== 'string') return false;
       const lower = key.toLowerCase().trim();
@@ -147,12 +160,66 @@ apiClient.interceptors.response.use(
     }
     return response;
   },
-  (error) => {
+  async (error) => {
     const currentPath = typeof window !== 'undefined' ? (window.location.pathname || '') : '';
     const isNonAdminPortal =
       currentPath.startsWith('/teacher') ||
-      currentPath.startsWith('/parent') ||
-      currentPath.startsWith('/student');
+      currentPath.startsWith('/student') ||
+      currentPath.startsWith('/parent');
+
+    // Transparently attempt a single silent token refresh on 401 before propagating/logging out
+    if (error.response?.status === 401 && typeof window !== 'undefined') {
+      const originalRequest = error.config;
+      const reqUrl = originalRequest?.url || '';
+
+      if (originalRequest && !shouldSkipRefreshUrl(reqUrl)) {
+        const pathname = window.location.pathname || '';
+        let portal = 'admin';
+        if (pathname.startsWith('/teacher')) {
+          portal = 'teacher';
+        } else if (pathname.startsWith('/parent')) {
+          portal = 'parent';
+        } else if (pathname.startsWith('/student')) {
+          portal = 'student';
+        } else if (pathname.startsWith('/admin')) {
+          portal = 'admin';
+        } else if (reqUrl.includes('/v1/teacher') || reqUrl.includes('/teacher/')) {
+          portal = 'teacher';
+        } else if (reqUrl.includes('/v1/parent') || reqUrl.includes('/parent/')) {
+          portal = 'parent';
+        } else if (reqUrl.includes('/v1/student') || reqUrl.includes('/student/')) {
+          portal = 'student';
+        }
+
+        if (!originalRequest._retry) {
+          originalRequest._retry = true;
+          originalRequest._skipParamEncode = true;
+
+          const refreshRes = await refreshPortalSession(portal, { force: true });
+          if (refreshRes.ok && refreshRes.token) {
+            originalRequest.headers = originalRequest.headers || {};
+            originalRequest.headers.Authorization = `Bearer ${refreshRes.token}`;
+            return apiClient(originalRequest);
+          }
+
+          if (refreshRes.terminal) {
+            clearPortalAccessToken(portal);
+            window.dispatchEvent(
+              new CustomEvent('auth_unauthorized', {
+                detail: { url: reqUrl, pathname, portal },
+              })
+            );
+          }
+        } else {
+          clearPortalAccessToken(portal);
+          window.dispatchEvent(
+            new CustomEvent('auth_unauthorized', {
+              detail: { url: reqUrl, pathname, portal },
+            })
+          );
+        }
+      }
+    }
 
     const errCode = error.response?.data?.errors?.code || error.response?.data?.code || null;
 
@@ -204,54 +271,6 @@ apiClient.interceptors.response.use(
       }
     }
 
-    if (error.response?.status === 401) {
-      if (typeof window !== 'undefined') {
-        const reqUrl = error.config?.url || '';
-        if (
-          !reqUrl.includes('/login') &&
-          !reqUrl.includes('/logout') &&
-          !reqUrl.includes('/auth/check') &&
-          !reqUrl.includes('/general-setting')
-        ) {
-          const pathname = window.location.pathname || '';
-          // Prioritize the active portal path so shared endpoints (e.g. /admin/announcement/*)
-          // only invalidate the portal currently being used.
-          let portal = 'admin';
-          if (pathname.startsWith('/parent')) {
-            portal = 'parent';
-          } else if (pathname.startsWith('/teacher')) {
-            portal = 'teacher';
-          } else if (pathname.startsWith('/student')) {
-            portal = 'student';
-          } else if (pathname.startsWith('/admin')) {
-            portal = 'admin';
-          } else if (reqUrl.includes('/v1/parent') || reqUrl.includes('/parent/')) {
-            portal = 'parent';
-          } else if (reqUrl.includes('/v1/teacher') || reqUrl.includes('/teacher/')) {
-            portal = 'teacher';
-          } else if (reqUrl.includes('/v1/student') || reqUrl.includes('/student/')) {
-            portal = 'student';
-          }
-
-          if (portal === 'parent') {
-            localStorage.removeItem('parent_token');
-          } else if (portal === 'teacher') {
-            localStorage.removeItem('teacher_token');
-          } else if (portal === 'student') {
-            localStorage.removeItem('student_token');
-          } else {
-            localStorage.removeItem('admin_token');
-            localStorage.removeItem('token');
-          }
-
-          window.dispatchEvent(
-            new CustomEvent('auth_unauthorized', {
-              detail: { url: reqUrl, pathname, portal },
-            })
-          );
-        }
-      }
-    }
     return Promise.reject(error);
   }
 );

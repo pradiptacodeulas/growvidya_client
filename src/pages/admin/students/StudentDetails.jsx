@@ -24,7 +24,7 @@ import {
   addStudentActivityApi,
   deleteStudentActivityApi,
 } from '../../../api/adminStudent.api';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import Avatar from '../../../components/common/Avatar';
 import NoData from '../../../components/common/NoData';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
@@ -613,57 +613,57 @@ const StudentDetails = () => {
           >
             <Nav.Item>
               <Nav.Link eventKey="personal">
-                <i className="ti ti-school me-2"></i>Personal Information
+                Personal Information
               </Nav.Link>
             </Nav.Item>
             <Nav.Item>
               <Nav.Link eventKey="parents">
-                <i className="ti ti-table-options me-2"></i>Parents &amp; Guardian Information
+                Parents &amp; Guardian Information
               </Nav.Link>
             </Nav.Item>
             <Nav.Item>
               <Nav.Link eventKey="siblings">
-                <i className="ti ti-calendar-due me-2"></i>Siblings
+                Siblings
               </Nav.Link>
             </Nav.Item>
             <Nav.Item>
               <Nav.Link eventKey="address">
-                <i className="ti ti-report-money me-2"></i>Address
+                Address
               </Nav.Link>
             </Nav.Item>
             <Nav.Item>
               <Nav.Link eventKey="transport">
-                <i className="ti ti-bookmark-edit me-2"></i>Transport Information
+                Transport Information
               </Nav.Link>
             </Nav.Item>
             <Nav.Item>
               <Nav.Link eventKey="hostel">
-                <i className="ti ti-books me-2"></i>Hostel Information
+                Hostel Information
               </Nav.Link>
             </Nav.Item>
             <Nav.Item>
               <Nav.Link eventKey="documents">
-                <i className="ti ti-books me-2"></i>Documents
+                Documents
               </Nav.Link>
             </Nav.Item>
             <Nav.Item>
               <Nav.Link eventKey="medical">
-                <i className="ti ti-books me-2"></i>Medical History
+                Medical History
               </Nav.Link>
             </Nav.Item>
             <Nav.Item>
               <Nav.Link eventKey="activity">
-                <i className="ti ti-activity me-2"></i>Activity
+                Activity
               </Nav.Link>
             </Nav.Item>
             <Nav.Item>
               <Nav.Link eventKey="previous">
-                <i className="ti ti-books me-2"></i>Previous School Details
+                Previous School Details
               </Nav.Link>
             </Nav.Item>
             <Nav.Item>
               <Nav.Link eventKey="performance">
-                <i className="ti ti-chart-bar me-2"></i>Academic Performance
+                Academic Performance
               </Nav.Link>
             </Nav.Item>
           </Nav>
@@ -860,42 +860,74 @@ const StudentDetails = () => {
                         <h5 className="mb-3 fw-bold">Sibling Information</h5>
                         {Array.isArray(student.siblings) && student.siblings.length > 0 ? (
                           <div className="d-flex flex-column gap-2">
-                            {student.siblings.map((sib) => (
-                              <div
-                                key={sib.id}
-                                className="d-flex align-items-center justify-content-between p-2 border rounded bg-light"
-                              >
-                                <div className="d-flex align-items-center gap-2">
-                                  <Avatar
-                                    src={sib.picture}
-                                    name={sib.full_name}
-                                    size={36}
-                                    rounded={true}
-                                  />
-                                  <div>
-                                    <Link
-                                      to={`/admin/students/${encodeParam(sib.id)}`}
-                                      className="fw-semibold text-dark d-block text-decoration-none"
-                                    >
-                                      {sib.full_name}
-                                    </Link>
-                                    <small className="text-muted">
-                                      Adm: {sib.admission_number || 'N/A'} | Class:{' '}
-                                      {sib.class_name || '-'}{' '}
-                                      {sib.section_name ? `(${sib.section_name})` : ''}
-                                    </small>
-                                  </div>
-                                </div>
-                                <Button
-                                  as={Link}
-                                  to={`/admin/students/${encodeParam(sib.id)}`}
-                                  size="sm"
-                                  variant="outline-primary"
+                            {student.siblings.map((sib, idx) => {
+                              const linkedId = sib.is_linked ? (sib.sibling_student_id || sib.id) : null;
+                              const displayName = sib.full_name || sib.student_name || 'N/A';
+                              return (
+                                <div
+                                  key={sib.record_id || linkedId || idx}
+                                  className="d-flex align-items-center justify-content-between p-2 border rounded bg-light"
                                 >
-                                  View
-                                </Button>
-                              </div>
-                            ))}
+                                  <div className="d-flex align-items-center gap-2">
+                                    <Avatar
+                                      src={linkedId ? sib.picture : null}
+                                      name={displayName}
+                                      size={36}
+                                      rounded={true}
+                                    />
+                                    <div>
+                                      <div className="d-flex align-items-center gap-2 flex-wrap">
+                                        {linkedId ? (
+                                          <Link
+                                            to={`/admin/students/${encodeParam(linkedId)}`}
+                                            className="fw-semibold text-dark text-decoration-none"
+                                          >
+                                            {displayName}
+                                          </Link>
+                                        ) : (
+                                          <span className="fw-semibold text-dark">{displayName}</span>
+                                        )}
+                                        {!linkedId && (
+                                          <Badge
+                                            bg="secondary-subtle"
+                                            text="secondary"
+                                            className="border border-secondary-subtle"
+                                          >
+                                            Manual Entry
+                                          </Badge>
+                                        )}
+                                      </div>
+                                      <small className="text-muted">
+                                        {linkedId ? (
+                                          <>
+                                            Adm: {sib.admission_number || 'N/A'} | Class:{' '}
+                                            {sib.class_name || '-'}{' '}
+                                            {sib.section_name ? `(${sib.section_name})` : ''}
+                                            {sib.roll_number ? ` | Roll: ${sib.roll_number}` : ''}
+                                          </>
+                                        ) : (
+                                          <>
+                                            Class: {sib.class_name || '-'}
+                                            {sib.section_name ? ` (${sib.section_name})` : ''}
+                                            {sib.roll_number ? ` | Roll: ${sib.roll_number}` : ''}
+                                          </>
+                                        )}
+                                      </small>
+                                    </div>
+                                  </div>
+                                  {linkedId && (
+                                    <Button
+                                      as={Link}
+                                      to={`/admin/students/${encodeParam(linkedId)}`}
+                                      size="sm"
+                                      variant="outline-primary"
+                                    >
+                                      View
+                                    </Button>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
                         ) : (
                           <NoData title="No Siblings Linked" message="" imageHeight={80} py={2} />
@@ -1834,7 +1866,6 @@ const StudentDetails = () => {
                           <Card className="shadow-sm mb-3">
                             <Card.Header className="bg-white d-flex align-items-center justify-content-between">
                               <Card.Title as="h5" className="mb-0 fw-bold">
-                                <i className="ti ti-books me-2 text-primary"></i>
                                 Subject-wise Assignment &amp; Test Performance
                               </Card.Title>
                               <Badge bg="primary-subtle" text="primary" className="border border-primary-subtle">
@@ -1917,7 +1948,6 @@ const StudentDetails = () => {
                       <Card className="shadow-sm mb-3">
                         <Card.Header className="bg-white d-flex align-items-center justify-content-between flex-wrap gap-2">
                           <Card.Title as="h5" className="mb-0 fw-bold">
-                            <i className="ti ti-file-check me-2 text-primary"></i>
                             Assignments &amp; Tests Submissions
                           </Card.Title>
                           <div className="d-flex align-items-center gap-1 flex-wrap">
@@ -2071,7 +2101,6 @@ const StudentDetails = () => {
                       <Card className="shadow-sm">
                         <Card.Header className="bg-white d-flex align-items-center justify-content-between">
                           <Card.Title as="h5" className="mb-0 fw-bold">
-                            <i className="ti ti-certificate me-2 text-primary"></i>
                             Formal Examination Results
                           </Card.Title>
                           <Badge bg="primary-subtle" text="primary" className="border border-primary-subtle">
@@ -2219,45 +2248,84 @@ const StudentDetails = () => {
                     <Card.Body>
                       {Array.isArray(student.siblings) && student.siblings.length > 0 ? (
                         <Row className="g-3">
-                          {student.siblings.map((sib) => (
-                            <Col key={sib.id} md={6}>
-                              <div className="d-flex align-items-center justify-content-between p-3 border rounded">
-                                <div className="d-flex align-items-center gap-3">
-                                  <Avatar
-                                    src={sib.picture}
-                                    name={sib.full_name}
-                                    size={44}
-                                    rounded={true}
-                                  />
-                                  <div>
-                                    <h6 className="mb-1 fw-bold">
-                                      <Link
-                                        to={`/admin/students/${encodeParam(sib.id)}`}
-                                        className="text-dark text-decoration-none"
-                                      >
-                                        {sib.full_name}
-                                      </Link>
-                                    </h6>
-                                    <p className="mb-0 text-muted small">
-                                      Admission No: <strong>{sib.admission_number || 'N/A'}</strong> | Class:{' '}
-                                      <strong>
-                                        {sib.class_name || '-'}{' '}
-                                        {sib.section_name ? `(${sib.section_name})` : ''}
-                                      </strong>
-                                    </p>
+                          {student.siblings.map((sib, idx) => {
+                            const linkedId = sib.is_linked ? (sib.sibling_student_id || sib.id) : null;
+                            const displayName = sib.full_name || sib.student_name || 'N/A';
+                            return (
+                              <Col key={sib.record_id || linkedId || idx} md={6}>
+                                <div className="d-flex align-items-center justify-content-between p-3 border rounded h-100">
+                                  <div className="d-flex align-items-center gap-3">
+                                    <Avatar
+                                      src={linkedId ? sib.picture : null}
+                                      name={displayName}
+                                      size={44}
+                                      rounded={true}
+                                    />
+                                    <div>
+                                      <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
+                                        <h6 className="mb-0 fw-bold">
+                                          {linkedId ? (
+                                            <Link
+                                              to={`/admin/students/${encodeParam(linkedId)}`}
+                                              className="text-dark text-decoration-none"
+                                            >
+                                              {displayName}
+                                            </Link>
+                                          ) : (
+                                            <span className="text-dark">{displayName}</span>
+                                          )}
+                                        </h6>
+                                        {linkedId ? (
+                                          <Badge
+                                            bg="primary-subtle"
+                                            text="primary"
+                                            className="border border-primary-subtle"
+                                          >
+                                            Enrolled
+                                          </Badge>
+                                        ) : (
+                                          <Badge
+                                            bg="secondary-subtle"
+                                            text="secondary"
+                                            className="border border-secondary-subtle"
+                                          >
+                                            Manual Entry
+                                          </Badge>
+                                        )}
+                                      </div>
+                                      <p className="mb-0 text-muted small">
+                                        {linkedId && (
+                                          <>
+                                            Admission No: <strong>{sib.admission_number || 'N/A'}</strong> |{' '}
+                                          </>
+                                        )}
+                                        Class:{' '}
+                                        <strong>
+                                          {sib.class_name || '-'}{' '}
+                                          {sib.section_name ? `(${sib.section_name})` : ''}
+                                        </strong>
+                                        {sib.roll_number && (
+                                          <>
+                                            {' '}| Roll No: <strong>{sib.roll_number}</strong>
+                                          </>
+                                        )}
+                                      </p>
+                                    </div>
                                   </div>
+                                  {linkedId && (
+                                    <Button
+                                      as={Link}
+                                      to={`/admin/students/${encodeParam(linkedId)}`}
+                                      size="sm"
+                                      variant="outline-primary"
+                                    >
+                                      View Profile
+                                    </Button>
+                                  )}
                                 </div>
-                                <Button
-                                  as={Link}
-                                  to={`/admin/students/${encodeParam(sib.id)}`}
-                                  size="sm"
-                                  variant="outline-primary"
-                                >
-                                  View Profile
-                                </Button>
-                              </div>
-                            </Col>
-                          ))}
+                              </Col>
+                            );
+                          })}
                         </Row>
                       ) : (
                         <NoData title="No Siblings Found" message="" imageHeight={90} py={3} />
@@ -2431,13 +2499,13 @@ const StudentDetails = () => {
       >
         <Modal.Header closeButton>
           <Modal.Title as="h5" className="fw-bold">
-            Student Portal Login Credentials
+            Student App Login Credentials
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <div className="bg-light p-3 rounded border">
             <div className="mb-2">
-              <small className="text-muted d-block">Portal Username / Admission No</small>
+              <small className="text-muted d-block">App Username / Admission No</small>
               <strong className="text-dark fs-6">{student.admission_number || (student.id ? `STU-${student.id}` : 'N/A')}</strong>
             </div>
             <div className="mb-2">

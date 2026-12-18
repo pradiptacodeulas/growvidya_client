@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { Alert, Badge, Button, ButtonGroup, Card, Col, Form, Modal, Row, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import {
   fetchStudentAssignmentForAttemptApi,
   submitStudentAssignmentAttemptApi,
@@ -10,6 +10,8 @@ import { uploadMultipleFilesApi } from '../../api/upload.api';
 import { decodeParam, encodeParam } from '../../utils/idHelper';
 import { resolveImageUrl } from '../../utils/url.util';
 import NoData from '../../components/common/NoData';
+import RichTextViewer from '../../components/common/RichTextViewer';
+import { isRichTextEmpty } from '../../utils/richText.util';
 
 const getOptionLetter = (index) => String.fromCharCode(65 + index);
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
@@ -559,14 +561,16 @@ const StudentAttemptAssignment = () => {
         </Card.Body>
       </Card>
 
-      {assignment.instructions && (
+      {!isRichTextEmpty(assignment?.instructions) && (
         <Alert variant="info" className="mb-4">
           <h6 className="fw-bold mb-1">
             <i className="ti ti-info-circle me-1"></i>Assignment Instructions
           </h6>
-          <p className="mb-0 small" style={{ whiteSpace: 'pre-wrap' }}>
-            {assignment.instructions}
-          </p>
+          <RichTextViewer
+            html={assignment.instructions}
+            emptyText=""
+            className="small text-dark"
+          />
         </Alert>
       )}
 
@@ -901,7 +905,7 @@ const StudentAttemptAssignment = () => {
       >
         <Modal.Header closeButton>
           <Modal.Title className="fw-bold h6 mb-0">
-            <i className="ti ti-camera me-2 text-primary"></i>Capture Handwritten Answer Photo
+            Capture Handwritten Answer Photo
           </Modal.Title>
         </Modal.Header>
         <Modal.Body className="p-0 bg-dark text-center">

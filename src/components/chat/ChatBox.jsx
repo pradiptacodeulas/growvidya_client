@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { confirmAction } from '../../utils/confirmModal';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { useSearchParams } from 'react-router-dom';
 import {
   Search,
@@ -1228,7 +1228,7 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null }) => {
                                   fontSize: '11.5px',
                                   padding: contact.unread_count > 9 ? '0 6px' : '0',
                                   lineHeight: 1,
-                                  boxShadow: '0 2px 5px rgba(13, 110, 253, 0.35)',
+                                  boxShadow: '0 2px 5px rgba(var(--bs-primary-rgb, 10, 37, 64), 0.35)',
                                   letterSpacing: '-0.2px',
                                 }}
                                 title={`${contact.unread_count} unread message${contact.unread_count > 1 ? 's' : ''}`}
@@ -1810,7 +1810,6 @@ const ChatBox = ({ currentUserRole = 'admin', currentUserId = null }) => {
                     ref={fileInputRef}
                     onChange={handleFileSelect}
                     className="d-none"
-                    accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
                   />
                   <button
                     type="button"

@@ -12,7 +12,7 @@ import {
   Row,
   Spinner,
 } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import bootstrap5Plugin from '@fullcalendar/bootstrap5';
@@ -156,10 +156,10 @@ const HolidayList = () => {
   const basePath = isTeacher
     ? '/teacher'
     : isStudent
-    ? '/student'
-    : isParent
-    ? '/parent'
-    : '/admin';
+      ? '/student'
+      : isParent
+        ? '/parent'
+        : '/admin';
 
   const getViewPath = useCallback(
     (id) => {

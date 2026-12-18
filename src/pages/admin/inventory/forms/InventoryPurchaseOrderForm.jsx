@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../../utils/toast';
 import {
   Button,
   Card,
@@ -282,10 +282,7 @@ const InventoryPurchaseOrderForm = () => {
     <div className="content">
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col>
-          <h3 className="mb-1 fw-bold">Create Purchase Order (PO)</h3>
-          <p className="text-muted small mb-0">
-            Issue a vendor Purchase Order with line-level pricing, discounts, taxes, and freight
-          </p>
+          <h3 className="mb-0 fw-bold">Create Purchase Order (PO)</h3>
         </Col>
         <Col xs="auto">
           <Button

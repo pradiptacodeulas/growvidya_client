@@ -24,7 +24,7 @@ const MAP_ID = 'DEMO_MAP_ID';
 const FALLBACK_CENTER = { lat: 20.5937, lng: 78.9629 }; // India
 const FALLBACK_ZOOM = 5;
 const PIN_ZOOM = 17;
-const BRAND_COLOR = '#0d6efd';
+const BRAND_COLOR = '#0A2540';
 
 const WEEK_DAYS = [
   { id: 1, label: 'Mon' },
@@ -302,7 +302,7 @@ const MapSection = ({
               onDragEnd={handleDragEnd}
               title="Campus attendance point"
             >
-              <Pin background={BRAND_COLOR} borderColor="#3730A3" glyphColor="#ffffff" />
+              <Pin background={BRAND_COLOR} borderColor="#061626" glyphColor="#ffffff" />
             </AdvancedMarker>
           )}
           <RadiusCircle center={position} radius={value.attendance_radius_m} />

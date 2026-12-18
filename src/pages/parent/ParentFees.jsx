@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import {
   Alert,
   Badge,
@@ -68,7 +68,7 @@ const getCurrentMonthName = () => {
 const ParentFees = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { activeChild, parent } = useSelector((state) => state.parentAuth);
+  const { activeChild, parent, activeSchool } = useSelector((state) => state.parentAuth);
 
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('due_month'); // 'due_month' | 'all_due' | 'paid'
@@ -339,6 +339,11 @@ const ParentFees = () => {
       return;
     }
 
+    if (!payMethod || !String(payMethod).trim()) {
+      toast.warning('Please select a payment method.');
+      return;
+    }
+
     if (!receiptFile) {
       toast.warning('Please upload payment receipt screenshot / photo before submitting.');
       return;
@@ -365,12 +370,12 @@ const ParentFees = () => {
       const payRes = await payChildFeeApi(activeChild.id, {
         invoiceId: payingInvoice.id,
         amountPaid: numAmount,
-        paymentMethod: payMethod || 'UPI / QR Code',
+        paymentMethod: String(payMethod).trim(),
         referenceNo: referenceNo.trim() || `TXN-P-${Date.now()}`,
         bankName: bankDetails?.bank_name || null,
         receiptFile: uploadedPath,
         receipt_file: uploadedPath,
-        notes: payNotes.trim() || `Receipt uploaded for ${payingInvoice.title || 'School Fees'}`,
+        notes: payNotes.trim() || null,
       });
 
       if (!payRes || payRes?.data?.success === false) {
@@ -391,11 +396,21 @@ const ParentFees = () => {
     }
   };
 
-  const buildParentReceiptFallbackContext = () => ({
-    schoolName: parent?.school_name || parent?.schoolName || '',
-    schoolAddress: parent?.school_address || parent?.address || '',
-    schoolPhone: parent?.school_phone || '',
-    schoolEmail: parent?.school_email || '',
+  const activeCampusOrSchoolName =
+    activeChild?.branch_name ||
+    activeChild?.branchName ||
+    parent?.branchName ||
+    parent?.branch_name ||
+    activeSchool?.schoolName ||
+    parent?.school_name ||
+    parent?.schoolName ||
+    '';
+
+  const buildParentReceiptContext = () => ({
+    schoolName: activeCampusOrSchoolName,
+    schoolAddress: activeSchool?.schoolAddress || parent?.school_address || '',
+    schoolPhone: activeSchool?.schoolPhone || parent?.school_phone || '',
+    schoolEmail: activeSchool?.schoolEmail || parent?.school_email || '',
     studentName: fullName,
     admissionNumber: admNo,
     className,
@@ -405,7 +420,7 @@ const ParentFees = () => {
 
   const handleOpenReceiptInTab = async (receipt) => {
     try {
-      await openFeeReceiptPdfInTab(receipt, buildParentReceiptFallbackContext(), {
+      await openFeeReceiptPdfInTab(receipt, buildParentReceiptContext(), {
         title: `Fee Receipt - ${receipt?.receipt_no || ''}`,
       });
     } catch (err) {
@@ -416,7 +431,7 @@ const ParentFees = () => {
 
   const handleDownloadReceiptPdf = async (receipt) => {
     try {
-      await downloadFeeReceiptPdf(receipt, buildParentReceiptFallbackContext());
+      await downloadFeeReceiptPdf(receipt, buildParentReceiptContext());
       toast.success('Fee receipt PDF downloaded successfully.');
     } catch (err) {
       console.error('Failed to download parent receipt PDF:', err);
@@ -426,7 +441,7 @@ const ParentFees = () => {
 
   const handlePrintReceipt = async (receipt) => {
     try {
-      await printFeeReceiptPdf(receipt, buildParentReceiptFallbackContext());
+      await printFeeReceiptPdf(receipt, buildParentReceiptContext());
     } catch (err) {
       console.error('Failed to print parent receipt PDF:', err);
       toast.error('Failed to prepare receipt for printing.');
@@ -702,11 +717,7 @@ const ParentFees = () => {
           {/* Tab 1: Due This Month */}
           <Tab
             eventKey="due_month"
-            title={
-              <span>
-                <i className="ti ti-alert-circle me-1 text-warning"></i> Due This Month
-              </span>
-            }
+            title="Due This Month"
           >
             <Card className="shadow-sm mb-4">
               <Card.Body className="p-4">
@@ -810,11 +821,7 @@ const ParentFees = () => {
           {/* Tab 2: All Pending Invoices */}
           <Tab
             eventKey="all_due"
-            title={
-              <span>
-                <i className="ti ti-list-details me-1 text-danger"></i> All Pending Invoices
-              </span>
-            }
+            title="All Pending Invoices"
           >
             <Card className="shadow-sm mb-4">
               <Card.Body className="p-0">
@@ -937,11 +944,7 @@ const ParentFees = () => {
           {/* Tab 3: Payment History & Receipts */}
           <Tab
             eventKey="paid"
-            title={
-              <span>
-                <i className="ti ti-history me-1 text-success"></i> Payment History &amp; Receipts
-              </span>
-            }
+            title="Payment History & Receipts"
           >
             <Card className="shadow-sm mb-4">
               <Card.Body className="p-0">
@@ -1179,15 +1182,9 @@ const ParentFees = () => {
         backdrop={submittingPayment ? 'static' : true}
       >
         <Modal.Header closeButton={!submittingPayment} closeVariant="white" className="bg-primary text-white">
-          <div>
-            <Modal.Title as="h5" className="fw-bold text-white mb-0">
-              <i className="ti ti-wallet me-2"></i>Pay School Fee
-            </Modal.Title>
-            <small className="text-white text-opacity-75">
-              {parent?.school_name || parent?.schoolName || 'Official School Fee Portal'} &bull;
-              Invoice #{payingInvoice?.invoice_no}
-            </small>
-          </div>
+          <Modal.Title as="h5" className="fw-bold text-white mb-0">
+            Pay School Fee
+          </Modal.Title>
         </Modal.Header>
 
         <Modal.Body className="p-4">
@@ -1235,9 +1232,7 @@ const ParentFees = () => {
                     </span>
                     School Bank Details &amp; QR Code
                   </h6>
-                  <small className="text-muted">
-                    <i className="ti ti-shield-check text-success me-1"></i>Official School Account
-                  </small>
+                  <small className="text-muted">Official School Account</small>
                 </Card.Header>
 
                 <Card.Body className="p-3">
@@ -1748,7 +1743,7 @@ const ParentFees = () => {
       >
         <Modal.Header closeButton>
           <Modal.Title as="h6" className="fw-bold mb-0 text-dark">
-            <i className="ti ti-qrcode text-primary me-2"></i>School Payment QR Code
+            School Payment QR Code
           </Modal.Title>
         </Modal.Header>
         <Modal.Body className="text-center p-4">
@@ -1793,7 +1788,7 @@ const ParentFees = () => {
       >
         <Modal.Header closeButton className="bg-light">
           <Modal.Title as="h5" className="fw-bold text-dark">
-            <i className="ti ti-receipt me-2 text-primary"></i>Fee Payment Receipt
+            Fee Payment Receipt
           </Modal.Title>
         </Modal.Header>
 
@@ -1802,7 +1797,7 @@ const ParentFees = () => {
             <div className="border rounded-3 p-4 bg-white shadow-sm">
               <div className="text-center border-bottom pb-3 mb-3">
                 <h4 className="fw-bold text-dark mb-1">
-                  {parent?.school_name || parent?.schoolName || ''}
+                  {activeCampusOrSchoolName}
                 </h4>
                 {String(selectedReceipt.status || '').toLowerCase() === 'rejected' ? (
                   <Badge

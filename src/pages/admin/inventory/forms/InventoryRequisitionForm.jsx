@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../../utils/toast';
 import {
   Button,
   Card,
@@ -184,10 +184,7 @@ const InventoryRequisitionForm = () => {
     <div className="content">
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col>
-          <h3 className="mb-1 fw-bold">Create Requisition</h3>
-          <p className="text-muted small mb-0">
-            Raise a new purchase or internal stock requisition for approval and procurement
-          </p>
+          <h3 className="mb-0 fw-bold">Create Requisition</h3>
         </Col>
         <Col xs="auto">
           <Button

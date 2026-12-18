@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Breadcrumb, Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import {
   fetchHostelByIdApi,

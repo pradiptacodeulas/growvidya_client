@@ -1,7 +1,7 @@
 import { getServerBaseUrl, resolveImageUrl } from '../../../utils/url.util';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Alert,
   Breadcrumb,
@@ -56,16 +56,16 @@ const AddTeacher = () => {
 
   // Tabs List matching AddStudent structure
   const tabList = [
-    { id: 'personal', label: 'Personal Information', icon: 'ti-user' },
-    { id: 'address', label: 'Address', icon: 'ti-map-pin' },
-    { id: 'class_assign', label: 'Class Assign', icon: 'ti-chalkboard' },
-    { id: 'payroll', label: 'Payroll', icon: 'ti-receipt' },
-    { id: 'bank', label: 'Bank Account Detail', icon: 'ti-building-bank' },
-    { id: 'transport', label: 'Transport Information', icon: 'ti-bus' },
-    { id: 'hostel', label: 'Hostel Information', icon: 'ti-building-community' },
-    { id: 'social', label: 'Social Media Links', icon: 'ti-brand-share' },
-    { id: 'documents', label: 'Documents', icon: 'ti-file-text' },
-    { id: 'password', label: 'Password', icon: 'ti-key' },
+    { id: 'personal', label: 'Personal Information' },
+    { id: 'address', label: 'Address' },
+    { id: 'class_assign', label: 'Class Assign' },
+    { id: 'payroll', label: 'Payroll' },
+    { id: 'bank', label: 'Bank Account Detail' },
+    { id: 'transport', label: 'Transport Information' },
+    { id: 'hostel', label: 'Hostel Information' },
+    { id: 'social', label: 'Social Media Links' },
+    { id: 'documents', label: 'Documents' },
+    { id: 'password', label: 'Password' },
   ];
 
   const [activeTab, setActiveTab] = useState('personal');
@@ -630,14 +630,8 @@ const AddTeacher = () => {
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    const allowed = ['jpg', 'jpeg', 'png'];
-    const ext = file.name.split('.').pop().toLowerCase();
-    if (!allowed.includes(ext)) {
-      setErrors((prev) => ({ ...prev, picture: 'Please select a JPG, JPEG, or PNG image.' }));
-      return;
-    }
-    if (file.size > 4 * 1024 * 1024) {
-      setErrors((prev) => ({ ...prev, picture: 'Maximum image size is 4MB.' }));
+    if (!file.type.startsWith('image/')) {
+      setErrors((prev) => ({ ...prev, picture: 'Please select a valid image file.' }));
       return;
     }
     clearError('picture');
@@ -975,14 +969,6 @@ const AddTeacher = () => {
   const handleDocFileChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    if (file.type !== 'application/pdf') {
-      setErrors((prev) => ({ ...prev, doc_file: 'Only PDF files are allowed.' }));
-      return;
-    }
-    if (file.size > 4 * 1024 * 1024) {
-      setErrors((prev) => ({ ...prev, doc_file: 'Maximum file size is 4MB.' }));
-      return;
-    }
     clearError('doc_file');
     setDocFileInput(file);
     setDocFileName(file.name);
@@ -994,7 +980,7 @@ const AddTeacher = () => {
       docErrors.doc_type = 'Please select a document type.';
     }
     if (!docFileInput) {
-      docErrors.doc_file = 'Please select a PDF file.';
+      docErrors.doc_file = 'Please select a file.';
     }
 
     if (Object.keys(docErrors).length > 0) {
@@ -1715,7 +1701,6 @@ const AddTeacher = () => {
                   disabled={!isUnlocked}
                   className={!isUnlocked ? 'opacity-50' : ''}
                 >
-                  <i className={`ti ${t.icon} me-2`}></i>
                   {t.label}
                 </Nav.Link>
               </Nav.Item>
@@ -1764,7 +1749,7 @@ const AddTeacher = () => {
                       <input
                         type="file"
                         className="d-none"
-                        accept="image/jpeg,image/png,image/jpg"
+                        accept="image/*"
                         onChange={handleImageChange}
                       />
                     </label>
@@ -1778,7 +1763,7 @@ const AddTeacher = () => {
                     </Button>
                   </Stack>
                   <p className="small text-muted mb-0">
-                    Upload image size 4MB, Format JPG, PNG, JPEG
+                    Format: JPG, PNG, WEBP
                   </p>
                   {errors.picture && (
                     <div className="text-danger small mt-1">{errors.picture}</div>
@@ -2630,14 +2615,9 @@ const AddTeacher = () => {
         {activeTab === 'class_assign' && (
           <Card className="shadow-sm mb-4" id="class_assign">
             <Card.Header className="bg-white d-flex align-items-center justify-content-between">
-              <div>
-                <Card.Title as="h5" className="mb-0 fw-bold">
-                  Class Assign
-                </Card.Title>
-                <small className="text-muted">
-                  Select a class and assign one or more subjects linked to that class.
-                </small>
-              </div>
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Class Assign
+              </Card.Title>
             </Card.Header>
             <Card.Body>
               {classAssignRows.map((row, idx) => {
@@ -3283,7 +3263,7 @@ const AddTeacher = () => {
                 <Col lg={6} md={6}>
                   <Form.Group controlId="teacherDocFile">
                     <Form.Label className="fw-semibold d-block">
-                      Attachment (PDF only, max 4MB)
+                      Attachment
                     </Form.Label>
                     <div
                       className={`d-flex align-items-center flex-wrap gap-2 border rounded px-2 py-1 ${
@@ -3306,7 +3286,6 @@ const AddTeacher = () => {
                         <input
                           type="file"
                           className="d-none"
-                          accept="application/pdf"
                           onChange={handleDocFileChange}
                         />
                       </label>
@@ -3464,8 +3443,7 @@ const AddTeacher = () => {
         centered
       >
         <Modal.Header closeButton>
-          <Modal.Title as="h5" className="d-flex align-items-center gap-2 fw-bold">
-            <i className="ti ti-alert-triangle text-warning fs-4"></i>
+          <Modal.Title as="h5" className="fw-bold">
             {warningModal.title}
           </Modal.Title>
         </Modal.Header>

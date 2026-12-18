@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../../utils/toast';
 import {
   Alert,
   Badge,
@@ -56,7 +56,6 @@ const EMPTY_FORM = {
   status: 1,
 };
 
-const MAX_ITEM_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 
 const mapItemToForm = (item) => {
@@ -243,11 +242,6 @@ const InventoryItemForm = () => {
       e.target.value = '';
       return;
     }
-    if (file.size > MAX_ITEM_IMAGE_BYTES) {
-      toast.warning('Item image must be under 5 MB.');
-      e.target.value = '';
-      return;
-    }
 
     try {
       setUploadingImage(true);
@@ -339,7 +333,7 @@ const InventoryItemForm = () => {
     <div className="content">
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col>
-          <Stack direction="horizontal" gap={2} className="align-items-center mb-1">
+          <Stack direction="horizontal" gap={2} className="align-items-center">
             <h3 className="mb-0 fw-bold">
               {isEdit ? 'Edit Catalog Item' : 'Add Catalog Item'}
             </h3>
@@ -349,11 +343,6 @@ const InventoryItemForm = () => {
               </Badge>
             )}
           </Stack>
-          <p className="text-muted small mb-0">
-            {isEdit
-              ? 'Update SKU details, pricing, tax rate, and stock tracking configuration'
-              : 'Register a new inventory SKU with category, UOM, pricing, and tracking rules'}
-          </p>
         </Col>
         <Col xs="auto">
           <Button
@@ -574,7 +563,7 @@ const InventoryItemForm = () => {
                               </Button>
                             )}
                           </Stack>
-                          <div className="text-muted small">JPG, PNG, WEBP up to 5 MB</div>
+                          <div className="text-muted small">JPG, PNG, WEBP</div>
                         </div>
                       </div>
                     </Form.Group>

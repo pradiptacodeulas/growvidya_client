@@ -12,7 +12,7 @@ import {
   Spinner,
   Table,
 } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { fetchStudentDashboardApi } from '../../api/studentPortal.api';
 import Avatar from '../../components/common/Avatar';
 import NoData from '../../components/common/NoData';
@@ -277,7 +277,7 @@ const StudentDashboard = () => {
       datasets: [
         {
           data: [attemptedAssignments, pendingAssignments],
-          backgroundColor: ['#0d6efd', '#ffc107'],
+          backgroundColor: ['#0A2540', '#ffc107'],
           borderWidth: 2,
           borderColor: '#ffffff',
           hoverOffset: 4,
@@ -472,7 +472,7 @@ const StudentDashboard = () => {
                               {cls.subject_name || 'Subject'}
                             </td>
                             <td className={`text-muted ${cellClass}`}>
-                              {cls.teacher_name || 'Assigned Teacher'}
+                              {cls.teacher_name || '—'}
                             </td>
                             <td className={`text-muted ${cellClass}`}>
                               {cls.room_no || cls.room_number || '-'}

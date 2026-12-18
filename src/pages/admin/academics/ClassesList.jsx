@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { confirmAction } from '../../../utils/confirmModal';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';

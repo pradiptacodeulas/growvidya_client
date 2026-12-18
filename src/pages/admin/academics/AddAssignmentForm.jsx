@@ -13,7 +13,7 @@ import {
   Spinner,
   Table,
 } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   fetchClassByIdApi,
   fetchClassesApi,
@@ -46,6 +46,10 @@ import {
 } from '../../../api/teacherAcademic.api';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
 import AppSelect from '../../../components/common/AppSelect';
+import RichTextEditor from '../../../components/common/RichTextEditor';
+import { clearRichTextDraft, isRichTextEmpty } from '../../../utils/richText.util';
+
+const ASSIGNMENT_INSTRUCTIONS_DRAFT_KEY = 'growvidya_richtext_draft_assignment_instructions';
 
 const getOptionLetter = (index) => String.fromCharCode(65 + index); // 0 -> A, 1 -> B, etc.
 
@@ -860,7 +864,7 @@ const AddAssignmentForm = () => {
         passing_marks:
           formData.passing_marks !== '' ? Number(formData.passing_marks) : null,
         max_attempts: maxAttemptsNum,
-        instructions: formData.instructions ? formData.instructions.trim() : null,
+        instructions: isRichTextEmpty(formData.instructions) ? null : formData.instructions.trim(),
         is_published: 0,
         questions: questions.map((q) => {
           const qType = q.question_type || 'MCQ';
@@ -899,6 +903,7 @@ const AddAssignmentForm = () => {
       } else {
         const createAsg = isTeacher ? createTeacherAssignmentApi : createAssignmentApi;
         await createAsg(payload);
+        clearRichTextDraft(ASSIGNMENT_INSTRUCTIONS_DRAFT_KEY);
         toast.success('Assignment created successfully!');
       }
 
@@ -970,23 +975,9 @@ const AddAssignmentForm = () => {
       {/* Summary Header Card */}
       <Card className="shadow-sm mb-4">
         <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3 px-4 flex-wrap gap-2">
-          <div className="d-flex align-items-center gap-3">
-            <div
-              className="bg-primary-subtle text-primary rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
-              style={{ width: '45px', height: '45px' }}
-            >
-              <i className="ti ti-book-2 fs-4"></i>
-            </div>
-            <div>
-              <h5 className="mb-0 text-dark fw-bold">
-                {subjectInfo?.subject_name || 'Subject'}
-              </h5>
-              <p className="text-muted mb-0 small">
-                Class: <span className="text-dark fw-semibold">{classInfo?.class_name || classId}</span> |{' '}
-                Section: <span className="text-dark fw-semibold">{sectionInfo?.section_name || sectionId}</span>
-              </p>
-            </div>
-          </div>
+          <h5 className="mb-0 text-dark fw-bold">
+            {subjectInfo?.subject_name || 'Subject'}
+          </h5>
           <div className="d-flex align-items-center gap-2 flex-wrap">
             <Badge bg="light" text="primary" className="border px-3 py-2 fw-semibold">
               <i className="ti ti-school me-1"></i> Class {classInfo?.class_name || classId} - {sectionInfo?.section_name || sectionId}
@@ -1010,8 +1001,8 @@ const AddAssignmentForm = () => {
         {/* Assignment Overview & Time Configuration Card */}
         <Card className="shadow-sm mb-4">
           <Card.Header className="bg-white py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <Card.Title as="h5" className="mb-0 fw-bold d-flex align-items-center">
-              <i className="ti ti-clock-cog me-2 text-primary fs-5"></i> Assignment Overview &amp; Time Configuration
+            <Card.Title as="h5" className="mb-0 fw-bold">
+              Assignment Overview &amp; Time Configuration
             </Card.Title>
             <Badge
               bg="info-subtle"
@@ -1229,13 +1220,13 @@ const AddAssignmentForm = () => {
                       (Optional - displayed to students before and during the assignment)
                     </span>
                   </Form.Label>
-                  <Form.Control
-                    as="textarea"
-                    name="instructions"
-                    rows={2}
-                    placeholder="Enter general instructions, rules, or guidelines for completing this assignment..."
+                  <RichTextEditor
                     value={formData.instructions}
-                    onChange={handleInputChange}
+                    onChange={(html) => setFormData((prev) => ({ ...prev, instructions: html }))}
+                    placeholder="Enter general instructions, rules, or guidelines for completing this assignment..."
+                    disabled={submitting}
+                    draftKey={!isEdit ? ASSIGNMENT_INSTRUCTIONS_DRAFT_KEY : null}
+                    minHeight={160}
                   />
                 </Form.Group>
               </Col>
@@ -1246,14 +1237,9 @@ const AddAssignmentForm = () => {
         {/* Bulk Question Upload Through Excel Card */}
         <Card className="shadow-sm mb-4">
           <Card.Header className="bg-white py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <div>
-              <Card.Title as="h5" className="mb-0 fw-bold d-flex align-items-center">
-                <i className="ti ti-file-spreadsheet me-2 text-success fs-5"></i> Bulk Question Upload via Excel
-              </Card.Title>
-              <p className="text-muted mb-0 small mt-1">
-                Download the standard Excel template, populate multiple questions (MCQ, True/False, Short Answer, Long Answer), and upload to preview &amp; validate before importing.
-              </p>
-            </div>
+            <Card.Title as="h5" className="mb-0 fw-bold">
+              Bulk Question Upload via Excel
+            </Card.Title>
             <div className="d-flex align-items-center gap-2 flex-wrap">
               <Button
                 type="button"
@@ -1410,8 +1396,8 @@ const AddAssignmentForm = () => {
               {Array.isArray(excelPreview.rows || excelPreview.previewRows) &&
                 (excelPreview.rows || excelPreview.previewRows).length > 0 && (
                 <div>
-                  <h6 className="fw-bold text-dark mb-2 d-flex align-items-center">
-                    <i className="ti ti-eye me-1 text-primary"></i> Uploaded Questions Preview
+                  <h6 className="fw-bold text-dark mb-2">
+                    Uploaded Questions Preview
                   </h6>
                   <div
                     className="table-responsive border rounded-3"
@@ -1515,14 +1501,9 @@ const AddAssignmentForm = () => {
         {/* Questions & Options Container */}
         <Card className="shadow-sm mb-4">
           <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3 px-4 flex-wrap gap-2">
-            <div>
-              <Card.Title as="h5" className="mb-0 fw-bold d-flex align-items-center">
-                <i className="ti ti-list-check me-2 text-primary fs-5"></i> Questions Management ({questions.length})
-              </Card.Title>
-              <p className="text-muted mb-0 small mt-1">
-                Add, edit, reorder, or remove questions and configure individual question marks &amp; question types.
-              </p>
-            </div>
+            <Card.Title as="h5" className="mb-0 fw-bold">
+              Questions Management ({questions.length})
+            </Card.Title>
             <div className="d-flex align-items-center gap-2 flex-wrap">
               <Badge
                 bg={marksMismatch ? 'warning-subtle' : 'success-subtle'}
@@ -1567,8 +1548,8 @@ const AddAssignmentForm = () => {
                   >
                     <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-2 border-bottom">
                       <div className="d-flex align-items-center gap-2">
-                        <h6 className="fw-bold text-primary mb-0 d-flex align-items-center">
-                          <i className="ti ti-help-circle me-1"></i> Question #{qIndex + 1}
+                        <h6 className="fw-bold text-primary mb-0">
+                          Question #{qIndex + 1}
                         </h6>
                         <Badge bg="white" text="dark" className="border px-2 py-1">
                           {QUESTION_TYPE_LABELS[qType] || qType}

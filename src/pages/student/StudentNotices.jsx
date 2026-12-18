@@ -11,7 +11,7 @@ import {
   Row,
   Spinner,
 } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { fetchStudentNoticesApi } from '../../api/studentPortal.api';
 import NoData from '../../components/common/NoData';
 import RichTextViewer from '../../components/common/RichTextViewer';

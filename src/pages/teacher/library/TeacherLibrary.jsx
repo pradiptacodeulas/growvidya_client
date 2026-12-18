@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Alert, Badge, Button, Card, Col, Row, Spinner, Tab, Table, Tabs } from 'react-bootstrap';
 import { fetchTeacherLibraryOverviewApi } from '../../../api/teacherLibrary.api';
 

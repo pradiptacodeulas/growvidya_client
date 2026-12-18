@@ -4,6 +4,33 @@ import { getServerBaseUrl } from '../utils/url.util';
 let socket = null;
 
 /**
+ * Keep socket handshake auth synced whenever the access token is silently rotated
+ */
+export const updateSocketAuthToken = (token) => {
+  if (socket && token) {
+    socket.auth = { token };
+  }
+};
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('auth_token_refreshed', (event) => {
+    const detail = event?.detail || {};
+    if (!detail.token) return;
+    const currentPath = window.location.pathname || '';
+    const activePortal = currentPath.startsWith('/teacher')
+      ? 'teacher'
+      : currentPath.startsWith('/parent')
+        ? 'parent'
+        : currentPath.startsWith('/student')
+          ? 'student'
+          : 'admin';
+    if (detail.portal === activePortal) {
+      updateSocketAuthToken(detail.token);
+    }
+  });
+}
+
+/**
  * Get active auth token based on current portal path or stored token
  */
 export const getActiveAuthToken = () => {

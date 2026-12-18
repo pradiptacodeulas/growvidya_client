@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Breadcrumb,
@@ -108,7 +108,6 @@ const ViewRoute = () => {
           <Card className="shadow-sm mb-4">
             <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
               <Card.Title as="h5" className="mb-0 fw-bold">
-                <i className="ti ti-route me-2 text-primary"></i>
                 {route.transport_route}
               </Card.Title>
               <Badge bg={Number(route.status) === 1 ? 'success' : 'danger'} className="px-3 py-2">
@@ -174,8 +173,7 @@ const ViewRoute = () => {
             <Col md={6}>
               <Card className="shadow-sm h-100">
                 <Card.Header className="bg-white py-3">
-                  <Card.Title as="h5" className="mb-0 fw-bold d-flex align-items-center">
-                    <i className="ti ti-steering-wheel me-2 text-primary"></i>
+                  <Card.Title as="h5" className="mb-0 fw-bold">
                     Driver Information
                   </Card.Title>
                 </Card.Header>
@@ -223,8 +221,7 @@ const ViewRoute = () => {
             <Col md={6}>
               <Card className="shadow-sm h-100">
                 <Card.Header className="bg-white py-3">
-                  <Card.Title as="h5" className="mb-0 fw-bold d-flex align-items-center">
-                    <i className="ti ti-users-group me-2 text-primary"></i>
+                  <Card.Title as="h5" className="mb-0 fw-bold">
                     Assigned Helpers
                   </Card.Title>
                 </Card.Header>

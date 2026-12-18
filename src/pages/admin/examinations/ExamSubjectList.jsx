@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Button,
@@ -329,9 +329,6 @@ const ExamSubjectList = () => {
                 <i className="ti ti-lock me-1"></i>Locked (Exam Done)
               </Badge>
             )}
-          </div>
-          <div className="text-muted small mt-1">
-            Marks allocation across evaluation types for {selectedExamName} ({selectedClassName}).
           </div>
         </Card.Header>
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Col, Row, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { fetchClassesApi, fetchShiftsApi } from '../../../api/adminAcademic.api';
 import { encodeParam } from '../../../utils/idHelper';
 
@@ -123,8 +123,7 @@ const RoutinesList = () => {
             {groupedShifts.map((shift) => (
               <Card key={shift.id} className="mb-4 shadow-sm">
                 <Card.Header className="bg-white py-3">
-                  <Card.Title as="h5" className="mb-0 fw-bold d-flex align-items-center">
-                    <i className="ti ti-clock me-2 text-primary fs-5"></i>
+                  <Card.Title as="h5" className="mb-0 fw-bold">
                     Shift : {shift.shift_name ? shift.shift_name.trim() : `Shift ${shift.id}`}
                   </Card.Title>
                 </Card.Header>
@@ -168,8 +167,7 @@ const RoutinesList = () => {
             {unassignedClasses.length > 0 && (
               <Card className="mb-4 shadow-sm">
                 <Card.Header className="bg-white py-3">
-                  <Card.Title as="h5" className="mb-0 fw-bold d-flex align-items-center">
-                    <i className="ti ti-clock me-2 text-primary fs-5"></i>
+                  <Card.Title as="h5" className="mb-0 fw-bold">
                     Other Classes
                   </Card.Title>
                 </Card.Header>

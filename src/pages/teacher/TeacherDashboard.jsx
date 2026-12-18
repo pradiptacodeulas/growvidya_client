@@ -19,6 +19,7 @@ import { fetchTeacherSyllabusApi } from '../../api/teacherAcademic.api';
 import Avatar from '../../components/common/Avatar';
 import LoadingScreen from '../../components/common/LoadingScreen';
 import NoData from '../../components/common/NoData';
+import { getRichTextPlainText } from '../../utils/richText.util';
 
 /**
  * Reusable Chart.js Canvas Component with optional Doughnut Center Text plugin
@@ -604,17 +605,9 @@ const TeacherDashboard = () => {
           {/* Today's Class Schedule */}
           <Card className="border-0 shadow-sm mb-4">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
-              <div className="d-flex align-items-center">
-                <i className="ti ti-clock-hour-4 text-primary fs-4 me-2"></i>
-                <div>
-                  <Card.Title as="h5" className="mb-0 fw-bold">
-                    Today&apos;s Class Schedule
-                  </Card.Title>
-                  <span className="text-muted small">
-                    {todayDayName ? `${todayDayName}'s Timetable` : 'Daily Routine'}
-                  </span>
-                </div>
-              </div>
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Today&apos;s Class Schedule
+              </Card.Title>
               <Link to="/teacher/routine" className="btn btn-outline-primary btn-sm">
                 Full Routine &rarr;
               </Link>
@@ -674,12 +667,9 @@ const TeacherDashboard = () => {
             <Col xxl={6} xl={6} md={6} className="d-flex">
               <Card className="flex-fill border-0 shadow-sm mb-0">
                 <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-                  <div className="d-flex align-items-center">
-                    <i className="ti ti-chart-donut-3 text-primary fs-4 me-2"></i>
-                    <Card.Title as="h5" className="mb-0 fw-bold">
-                      Attendance
-                    </Card.Title>
-                  </div>
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    Attendance
+                  </Card.Title>
 
                   <ButtonGroup size="sm" role="group">
                     <Button
@@ -861,12 +851,9 @@ const TeacherDashboard = () => {
             <Col xxl={6} xl={6} md={6} className="d-flex">
               <Card className="flex-fill border-0 shadow-sm mb-0">
                 <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-                  <div className="d-flex align-items-center">
-                    <i className="ti ti-calendar-off text-danger fs-4 me-2"></i>
-                    <Card.Title as="h5" className="mb-0 fw-bold">
-                      My Leave Status
-                    </Card.Title>
-                  </div>
+                  <Card.Title as="h5" className="mb-0 fw-bold">
+                    My Leave Status
+                  </Card.Title>
                   <div className="d-flex align-items-center gap-2">
                     {leaveStats.pending > 0 && (
                       <Badge
@@ -1000,12 +987,9 @@ const TeacherDashboard = () => {
         <Col xxl={4} xl={12} className="d-flex">
           <Card className="flex-fill border-0 shadow-sm mb-0">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-              <div className="d-flex align-items-center">
-                <i className="ti ti-speakerphone text-primary fs-4 me-2"></i>
-                <Card.Title as="h5" className="mb-0 fw-bold">
-                  School Updates
-                </Card.Title>
-              </div>
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                School Updates
+              </Card.Title>
               <Link
                 to={
                   announcementTab === 'notices'
@@ -1158,17 +1142,9 @@ const TeacherDashboard = () => {
         <Col md={12}>
           <Card className="border-0 shadow-sm mb-0">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
-              <div className="d-flex align-items-center">
-                <i className="ti ti-book text-success fs-4 me-2"></i>
-                <div>
-                  <Card.Title as="h5" className="mb-0 fw-bold">
-                    Syllabus / Lesson Plans
-                  </Card.Title>
-                  <span className="text-muted small">
-                    Topic-wise progress across your assigned classes
-                  </span>
-                </div>
-              </div>
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Syllabus / Lesson Plans
+              </Card.Title>
               <Link
                 to="/teacher/academics/syllabus"
                 className="btn btn-outline-primary btn-sm"
@@ -1246,22 +1222,22 @@ const TeacherDashboard = () => {
                             )}
                           </div>
                           <div className="border-bottom mb-3 pb-2" style={{ minHeight: '62px' }}>
-                            <h6
-                              className="mb-2 text-dark fw-semibold text-truncate"
-                              title={
-                                syl.lession ||
+                            {(() => {
+                              const lessonTitle =
+                                getRichTextPlainText(syl.lession) ||
                                 syl.topic_name ||
                                 syl.unit_name ||
                                 syl.title ||
-                                'Lesson Plan'
-                              }
-                            >
-                              {syl.lession ||
-                                syl.topic_name ||
-                                syl.unit_name ||
-                                syl.title ||
-                                'Lesson Plan'}
-                            </h6>
+                                'Lesson Plan';
+                              return (
+                                <h6
+                                  className="mb-2 text-dark fw-semibold text-truncate"
+                                  title={lessonTitle}
+                                >
+                                  {lessonTitle}
+                                </h6>
+                              );
+                            })()}
                             <ProgressBar
                               now={pct}
                               variant={color.variant}

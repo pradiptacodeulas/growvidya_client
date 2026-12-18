@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Badge, Button, Col, Modal, Row, Spinner, Stack } from 'react-bootstrap';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import DataTable from '../../../components/common/DataTable';

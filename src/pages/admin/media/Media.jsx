@@ -255,7 +255,6 @@ const Media = () => {
           <Card className="border-0 shadow-sm flex-fill">
             <Card.Header className="bg-white border-bottom py-3">
               <h6 className="fw-bold text-dark mb-0">
-                <i className="ti ti-folders text-primary me-2"></i>
                 Media &amp; Document Category Breakdown
               </h6>
             </Card.Header>
@@ -299,7 +298,6 @@ const Media = () => {
             <Card className="border-0 shadow-sm">
               <Card.Header className="bg-white border-bottom py-3">
                 <h6 className="fw-bold text-dark mb-0">
-                  <i className="ti ti-building-community text-primary me-2"></i>
                   Storage by Campus
                 </h6>
               </Card.Header>
@@ -336,7 +334,6 @@ const Media = () => {
           <Card className="border-0 shadow-sm flex-fill">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
               <h6 className="fw-bold text-dark mb-0">
-                <i className="ti ti-server-bolt text-primary me-2"></i>
                 Active Storage Expansion Packs
               </h6>
               <Link to="/admin/subscription?tab=addons" className="small fw-semibold text-primary text-decoration-none d-inline-flex align-items-center">

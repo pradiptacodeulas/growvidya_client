@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Alert,
   Badge,
@@ -402,7 +402,7 @@ const FineDetails = () => {
             <div>
               This student fine is linked to Fee Invoice{' '}
               <strong>{fine.invoice_no || `#${fine.fee_invoice_id}`}</strong>. Collect payment from{' '}
-              <strong>Fees Management</strong> (or Parent Portal) — payment status automatically
+              <strong>Fees Management</strong> (or Parent App) — payment status automatically
               syncs back here and updates No-Dues Clearance.
             </div>
           </Alert>

@@ -15,7 +15,7 @@ import {
   Spinner,
   Table,
 } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   fetchClassByIdApi,
   fetchClassesApi,
@@ -42,6 +42,8 @@ import { decodeParam, encodeParam } from '../../../utils/idHelper';
 import NoData from '../../../components/common/NoData';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
+import RichTextViewer from '../../../components/common/RichTextViewer';
+import { isRichTextEmpty } from '../../../utils/richText.util';
 
 const QUESTION_TYPE_LABELS = {
   MCQ: 'MCQ',
@@ -359,20 +361,12 @@ const ViewSubjectAssignments = () => {
       {/* Header Info Banner */}
       <Card className="shadow-sm mb-4">
         <Card.Body className="p-3 d-flex align-items-center justify-content-between flex-wrap gap-3">
-          <div className="d-flex align-items-center gap-3">
-            <div
-              className="bg-primary-subtle text-primary rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
-              style={{ width: '50px', height: '50px' }}
-            >
-              <i className="ti ti-book-2 fs-4"></i>
-            </div>
-            <div>
-              <h4 className="text-dark mb-1 fw-bold">{subjectInfo?.subject_name || 'Subject'}</h4>
-              <p className="text-muted mb-0 small">
-                Class: <span className="text-dark fw-semibold">{classInfo?.class_name || classId}</span> |{' '}
-                Section: <span className="text-dark fw-semibold">{sectionInfo?.section_name || sectionId}</span>
-              </p>
-            </div>
+          <div>
+            <h4 className="text-dark mb-1 fw-bold">{subjectInfo?.subject_name || 'Subject'}</h4>
+            <p className="text-muted mb-0 small">
+              Class: <span className="text-dark fw-semibold">{classInfo?.class_name || classId}</span> |{' '}
+              Section: <span className="text-dark fw-semibold">{sectionInfo?.section_name || sectionId}</span>
+            </p>
           </div>
           <Badge bg="light" text="dark" className="border px-3 py-2 fw-semibold d-inline-flex align-items-center">
             <i className="ti ti-layers-subtract me-1 text-primary"></i> Total Assignments: {assignments.length}
@@ -383,8 +377,8 @@ const ViewSubjectAssignments = () => {
       {/* Assignments Table List */}
       <Card className="shadow-sm mb-4">
         <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <Card.Title as="h5" className="mb-0 fw-bold d-flex align-items-center">
-            <i className="ti ti-list me-2 text-primary"></i> Subject Assignments List
+          <Card.Title as="h5" className="mb-0 fw-bold">
+            Subject Assignments List
           </Card.Title>
           <div className="d-flex align-items-center gap-2 flex-wrap">
             <InputGroup className="datatable-search-input">
@@ -680,28 +674,21 @@ const ViewSubjectAssignments = () => {
         scrollable
       >
         <Modal.Header closeButton className="bg-white py-3 px-4">
-          <div className="d-flex align-items-center gap-3 flex-grow-1" style={{ minWidth: 0 }}>
-            <div
-              className="d-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-3 bg-primary-subtle text-primary border border-primary-subtle"
-              style={{ width: '44px', height: '44px', minWidth: '44px' }}
-            >
-              <i className="ti ti-help-hexagon fs-4"></i>
+          <div className="flex-grow-1" style={{ minWidth: 0 }}>
+            <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
+              <Modal.Title as="h5" className="text-dark fw-bold mb-0 fs-6" id="questionsModalTitle">
+                {selectedAssignment?.title}
+              </Modal.Title>
+              <Badge
+                pill
+                bg="primary-subtle"
+                text="primary-emphasis"
+                className="border border-primary-subtle fw-semibold"
+              >
+                {selectedAssignment?.type_name || 'Classwork'}
+              </Badge>
             </div>
-            <div className="flex-grow-1" style={{ minWidth: 0 }}>
-              <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
-                <Modal.Title as="h5" className="text-dark fw-bold mb-0 fs-6" id="questionsModalTitle">
-                  {selectedAssignment?.title}
-                </Modal.Title>
-                <Badge
-                  pill
-                  bg="primary-subtle"
-                  text="primary-emphasis"
-                  className="border border-primary-subtle fw-semibold"
-                >
-                  {selectedAssignment?.type_name || 'Classwork'}
-                </Badge>
-              </div>
-              <div className="d-flex align-items-center gap-2 text-muted small flex-wrap">
+            <div className="d-flex align-items-center gap-2 text-muted small flex-wrap">
                 <span className="d-inline-flex align-items-center">
                   <i className="ti ti-calendar-event me-1 text-primary"></i>
                   Start:&nbsp;<strong className="text-dark fw-medium">{formatDate(selectedAssignment?.assigned_date)} {formatTime12h(selectedAssignment?.start_time)}</strong>
@@ -731,7 +718,6 @@ const ViewSubjectAssignments = () => {
                 )}
               </div>
             </div>
-          </div>
         </Modal.Header>
 
         {/* Sub-header / Filter Toolbar */}
@@ -783,12 +769,16 @@ const ViewSubjectAssignments = () => {
 
         {/* Modal Body */}
         <Modal.Body id="questionsModalBody" className="p-4 bg-light">
-          {selectedAssignment?.instructions && (
+          {!isRichTextEmpty(selectedAssignment?.instructions) && (
             <Alert variant="info" className="rounded-3 mb-3 p-3 small">
               <strong className="d-block mb-1">
                 <i className="ti ti-info-circle me-1"></i> Assignment Instructions:
               </strong>
-              <span style={{ whiteSpace: 'pre-wrap' }}>{selectedAssignment.instructions}</span>
+              <RichTextViewer
+                html={selectedAssignment.instructions}
+                emptyText=""
+                className="small text-dark"
+              />
             </Alert>
           )}
 

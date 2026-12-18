@@ -11,7 +11,7 @@ import {
   Row,
   Spinner,
 } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   fetchNoticeByIdApi,
   createNoticeApi,
@@ -734,19 +734,17 @@ const EditNotice = () => {
                 {/* Segmented 3-Tab Switch */}
                 <ButtonGroup size="sm" aria-label="Target audience mode">
                   {[
-                    { id: 'all', label: 'By Role', icon: 'ti-users' },
-                    { id: 'class_section', label: 'By Class', icon: 'ti-school' },
-                    { id: 'specific_users', label: 'Specific People', icon: 'ti-user-search' },
+                    { id: 'all', label: 'By Role' },
+                    { id: 'class_section', label: 'By Class' },
+                    { id: 'specific_users', label: 'Specific People' },
                   ].map((tab) => (
                     <Button
                       key={tab.id}
                       type="button"
                       variant={formData.target_type === tab.id ? 'primary' : 'outline-secondary'}
                       onClick={() => setFormData((prev) => ({ ...prev, target_type: tab.id }))}
-                      className="d-inline-flex align-items-center gap-1"
                     >
-                      <i className={`ti ${tab.icon}`}></i>
-                      <span>{tab.label}</span>
+                      {tab.label}
                     </Button>
                   ))}
                 </ButtonGroup>

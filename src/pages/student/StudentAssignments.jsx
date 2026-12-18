@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Card, Col, Form, Row, Spinner, Table } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { fetchStudentAssignmentsApi } from '../../api/studentPortal.api';
 import { encodeParam } from '../../utils/idHelper';
 import NoData from '../../components/common/NoData';

@@ -1,9 +1,6 @@
 import { useEffect, Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { Provider, useDispatch } from 'react-redux';
-import { ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import './styles/custom-toast.css';
 
 import { store } from './store/store';
 import { checkAdminAuth, resetAdminAuthState } from './store/slices/authSlice';
@@ -11,9 +8,11 @@ import { checkTeacherAuth, resetTeacherAuthState } from './store/slices/teacherA
 import { checkParentAuth, resetParentAuthState } from './store/slices/parentAuthSlice';
 import { checkStudentAuth, resetStudentAuthState } from './store/slices/studentAuthSlice';
 import { disconnectSocket } from './services/socket.service';
+import { setupVisibilityRefresh, subscribeAuthSync } from './utils/sessionManager';
 import { SubscriptionProvider } from './context/SubscriptionContext';
 import LoadingScreen from './components/common/LoadingScreen';
 import GlobalConfirmModal from './components/common/GlobalConfirmModal';
+import AppToastContainer from './components/common/AppToastContainer';
 import RouteErrorBoundary from './components/common/RouteErrorBoundary';
 
 import { publicRoutes } from './routes/public.routes';
@@ -75,16 +74,31 @@ function AppContent() {
       currentPath.startsWith('/pricing') ||
       Boolean(searchParams?.get('registered') === '1');
 
-    if (localStorage.getItem('admin_token') && !isOnboardingOrCallback) {
+    const isProtectedAdminPath =
+      currentPath.startsWith('/admin') && !currentPath.startsWith('/admin/login');
+    const isProtectedTeacherPath =
+      currentPath.startsWith('/teacher') &&
+      !currentPath.startsWith('/teacheraccount') &&
+      !currentPath.startsWith('/teacher/login');
+    const isProtectedParentPath =
+      currentPath.startsWith('/parent') &&
+      !currentPath.startsWith('/parentaccount') &&
+      !currentPath.startsWith('/parent/login');
+    const isProtectedStudentPath =
+      currentPath.startsWith('/student') &&
+      !currentPath.startsWith('/studentaccount') &&
+      !currentPath.startsWith('/student/login');
+
+    if ((localStorage.getItem('admin_token') || isProtectedAdminPath) && !isOnboardingOrCallback) {
       dispatch(checkAdminAuth());
     }
-    if (localStorage.getItem('teacher_token')) {
+    if (localStorage.getItem('teacher_token') || isProtectedTeacherPath) {
       dispatch(checkTeacherAuth());
     }
-    if (localStorage.getItem('parent_token')) {
+    if (localStorage.getItem('parent_token') || isProtectedParentPath) {
       dispatch(checkParentAuth());
     }
-    if (localStorage.getItem('student_token')) {
+    if (localStorage.getItem('student_token') || isProtectedStudentPath) {
       dispatch(checkStudentAuth());
     }
   }, [dispatch]);
@@ -92,10 +106,10 @@ function AppContent() {
   // Synchronize forced 401 session expiry (axios + apiFetch) and cross-tab logouts into Redux
   useEffect(() => {
     const resetPortalAuth = (portal) => {
-      if (portal === 'parent') {
-        dispatch(resetParentAuthState());
-      } else if (portal === 'teacher') {
+      if (portal === 'teacher') {
         dispatch(resetTeacherAuthState());
+      } else if (portal === 'parent') {
+        dispatch(resetParentAuthState());
       } else if (portal === 'student') {
         dispatch(resetStudentAuthState());
       } else {
@@ -109,13 +123,13 @@ function AppContent() {
       const pathname = detail.pathname || window.location.pathname || '';
       const portal =
         detail.portal ||
-        (pathname.startsWith('/parent')
-          ? 'parent'
-          : pathname.startsWith('/teacher')
+        (pathname.startsWith('/teacher')
           ? 'teacher'
-          : pathname.startsWith('/student')
-          ? 'student'
-          : 'admin');
+          : pathname.startsWith('/parent')
+            ? 'parent'
+            : pathname.startsWith('/student')
+              ? 'student'
+              : 'admin');
       resetPortalAuth(portal);
     };
 
@@ -136,9 +150,16 @@ function AppContent() {
       else if (event.key === 'student_token') resetPortalAuth('student');
     };
 
+    const unsubscribeBroadcast = subscribeAuthSync({
+      onLogout: (portal) => resetPortalAuth(portal),
+    });
+    const teardownVisibilityRefresh = setupVisibilityRefresh();
+
     window.addEventListener('auth_unauthorized', handleUnauthorized);
     window.addEventListener('storage', handleStorageSync);
     return () => {
+      unsubscribeBroadcast();
+      teardownVisibilityRefresh();
       window.removeEventListener('auth_unauthorized', handleUnauthorized);
       window.removeEventListener('storage', handleStorageSync);
     };
@@ -167,19 +188,7 @@ function AppContent() {
 
         <GlobalConfirmModal />
 
-        <ToastContainer
-          position="bottom-right"
-          autoClose={3000}
-          hideProgressBar={false}
-          newestOnTop
-          closeOnClick
-          rtl={false}
-          pauseOnFocusLoss
-          draggable
-          pauseOnHover
-          theme="light"
-          limit={3}
-        />
+        <AppToastContainer />
       </SubscriptionProvider>
     </Router>
   );

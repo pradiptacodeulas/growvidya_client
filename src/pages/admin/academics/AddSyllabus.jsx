@@ -1,8 +1,10 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import AppSelect from '../../../components/common/AppSelect';
+import RichTextEditor from '../../../components/common/RichTextEditor';
+import { clearRichTextDraft, isRichTextEmpty } from '../../../utils/richText.util';
 import {
   fetchAcademicYearsApi,
   fetchClassesApi,
@@ -15,6 +17,8 @@ import {
   fetchTeacherSubjectsApi,
   createTeacherSyllabusApi,
 } from '../../../api/teacherAcademic.api';
+
+const SYLLABUS_DRAFT_KEY = 'growvidya_richtext_draft_syllabus_create';
 
 const SYLLABUS_STATUS_OPTIONS = [
   { value: '1', label: 'Pending' },
@@ -138,7 +142,7 @@ const AddSyllabus = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.academic_year || !formData.class_id || !formData.subject_id || !formData.lession.trim()) {
+    if (!formData.academic_year || !formData.class_id || !formData.subject_id || isRichTextEmpty(formData.lession)) {
       return toast.warning('Please fill in all required fields.');
     }
 
@@ -152,6 +156,7 @@ const AddSyllabus = () => {
         status: Number(formData.status),
         lession: formData.lession.trim(),
       });
+      clearRichTextDraft(SYLLABUS_DRAFT_KEY);
       toast.success('Syllabus added successfully!');
       navigate(`${basePath}/academics/syllabus`);
     } catch (err) {
@@ -316,13 +321,13 @@ const AddSyllabus = () => {
                   <Form.Label className="fw-semibold">
                     Lession <span className="text-danger">*</span>
                   </Form.Label>
-                  <Form.Control
-                    as="textarea"
-                    rows={4}
-                    placeholder="e.g. Unit 1 : A Happy Child"
+                  <RichTextEditor
                     value={formData.lession}
-                    onChange={(e) => setFormData({ ...formData, lession: e.target.value })}
-                    required
+                    onChange={(html) => setFormData((prev) => ({ ...prev, lession: html }))}
+                    placeholder="e.g. Unit 1 : A Happy Child — add units, topics, or detailed syllabus outline..."
+                    disabled={submitting}
+                    draftKey={SYLLABUS_DRAFT_KEY}
+                    minHeight={220}
                   />
                 </Form.Group>
               </Col>

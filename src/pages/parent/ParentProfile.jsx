@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { Link } from 'react-router-dom';
 import {
   Alert,
@@ -29,7 +29,7 @@ import AppSelect from '../../components/common/AppSelect';
 
 const ParentProfile = () => {
   const dispatch = useDispatch();
-  const { parent } = useSelector((state) => state.parentAuth);
+  const { parent, activeChild, activeSchool } = useSelector((state) => state.parentAuth);
 
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -161,7 +161,7 @@ const ParentProfile = () => {
         getParentProfileApi().catch(() => null),
       ]);
 
-      const p = profileRes?.data?.parent || parent || {};
+      const p = profileRes?.data?.data?.parent || profileRes?.data?.parent || parent || {};
 
       let initialCountry = p.country ? String(p.country) : '';
       let initialState = p.state ? String(p.state) : '';
@@ -314,8 +314,9 @@ const ParentProfile = () => {
       if (uploadedPath) {
         setFormData((prev) => ({ ...prev, picture: uploadedPath }));
         const updateRes = await updateParentProfileApi({ picture: uploadedPath });
-        if (updateRes?.data?.parent) {
-          dispatch(updateParentState(updateRes.data.parent));
+        const updatedParent = updateRes?.data?.data?.parent || updateRes?.data?.parent;
+        if (updatedParent) {
+          dispatch(updateParentState(updatedParent));
         }
         toast.success('Profile picture updated successfully!');
       }
@@ -558,13 +559,21 @@ const ParentProfile = () => {
                   Parent Account
                 </Badge>
                 <p className="text-muted small mb-3">
-                  {parent?.schoolName || parent?.school_name || ''}
+                  {activeChild?.branch_name ||
+                    activeChild?.branchName ||
+                    parent?.branchName ||
+                    parent?.branch_name ||
+                    activeSchool?.schoolName ||
+                    activeSchool?.school_name ||
+                    parent?.schoolName ||
+                    parent?.school_name ||
+                    ''}
                 </p>
 
                 <div className="w-100 border-top pt-2 text-start small">
                   <div className="d-flex justify-content-between py-1">
                     <span className="text-muted">Relation:</span>
-                    <strong className="text-dark">{parent?.relation || 'Guardian'}</strong>
+                    <strong className="text-dark">{parent?.relation || '—'}</strong>
                   </div>
                   <div className="d-flex justify-content-between py-1">
                     <span className="text-muted">Occupation:</span>
@@ -600,17 +609,13 @@ const ParentProfile = () => {
             >
               <Tab
                 eventKey="profile"
-                title={
-                  <span>
-                    <i className="ti ti-user me-2"></i>Personal Info
-                  </span>
-                }
+                title="Personal Info"
               >
                 <Card className="shadow-sm">
                   <Card.Body className="p-4">
                     <Form onSubmit={handleSaveProfile}>
                       <h6 className="fw-bold text-dark mb-3">
-                        <i className="ti ti-id me-2 text-primary"></i>Basic Profile
+                        Basic Profile
                       </h6>
                       <Row className="g-3 mb-3">
                         <Col md={6}>
@@ -685,7 +690,7 @@ const ParentProfile = () => {
                       <hr className="my-4 text-muted" />
 
                       <h6 className="fw-bold text-dark mb-3">
-                        <i className="ti ti-map-pin me-2 text-primary"></i>Address Details
+                        Address Details
                       </h6>
 
                       <Row className="g-3">
@@ -819,11 +824,7 @@ const ParentProfile = () => {
 
               <Tab
                 eventKey="password"
-                title={
-                  <span>
-                    <i className="ti ti-lock me-2"></i>Change Password
-                  </span>
-                }
+                title="Change Password"
               >
                 <Card className="shadow-sm">
                   <Card.Body className="p-4">
@@ -943,8 +944,7 @@ const ParentProfile = () => {
         backdrop={saving ? 'static' : true}
       >
         <Modal.Header closeButton={!saving}>
-          <Modal.Title as="h5" className="fw-bold d-flex align-items-center">
-            <i className="ti ti-lock text-primary fs-5 me-2"></i>
+          <Modal.Title as="h5" className="fw-bold">
             Confirm Password Change
           </Modal.Title>
         </Modal.Header>

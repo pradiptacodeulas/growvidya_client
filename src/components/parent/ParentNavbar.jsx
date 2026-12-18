@@ -16,11 +16,13 @@ import logoDark from '../../assets/logo_dark.png';
 const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { parent, activeChild, children } = useSelector((state) => state.parentAuth);
+  const { parent, activeChild, children, schools, activeSchool } = useSelector((state) => state.parentAuth);
 
   const [selectedYear, setSelectedYear] = useState('');
   const [notifications, setNotifications] = useState([]);
   const [switching, setSwitching] = useState(false);
+
+  const activeSchoolId = activeChild?.school_id || activeSchool?.schoolId || parent?.schoolId || null;
 
   useEffect(() => {
     const loadAcademicYears = async () => {
@@ -46,6 +48,8 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
                 .trim()
             );
           }
+        } else {
+          setSelectedYear('');
         }
       } catch (err) {
         console.error('Failed to load academic years for parent navbar:', err);
@@ -53,7 +57,7 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
     };
 
     loadAcademicYears();
-  }, []);
+  }, [activeSchoolId]);
 
   useEffect(() => {
     const loadNoticesAndActivities = async () => {
@@ -82,8 +86,8 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
         const mappedActivities = activityList.slice(0, 5).map((act) => ({
           id: `act_${act.id}`,
           type: 'activity',
-          title: 'Student Activity Logged',
-          message: act.activity_description || act.title || 'New student activity recorded',
+          title: act.title || 'Student Activity',
+          message: act.activity_description || act.title || '',
           publish_on: act.date || act.created_at,
           notice_date: act.date || act.created_at,
           url: '/parent/activities',
@@ -141,21 +145,27 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
   const parentName =
     parent?.name ||
     `${parent?.firstName || parent?.first_name || ''} ${parent?.lastName || parent?.last_name || ''}`.trim() ||
-    'Parent';
+    parent?.email ||
+    '';
 
   const activeChildName =
     activeChild?.full_name ||
     `${activeChild?.first_name || ''} ${activeChild?.last_name || ''}`.trim() ||
-    'Student';
+    '';
 
   const uniqueChildren = Array.from(
     new Map(
       (children || []).map((c) => [
-        c.admission_number ? String(c.admission_number).trim().toLowerCase() : c.id,
+        `${c.school_id || ''}:${c.admission_number ? String(c.admission_number).trim().toLowerCase() : c.id}`,
         c,
       ])
     ).values()
   );
+
+  const distinctChildSchoolIds = new Set(uniqueChildren.map((c) => c.school_id).filter(Boolean));
+  const distinctChildBranchIds = new Set(uniqueChildren.map((c) => c.branch_id).filter(Boolean));
+  const hasMultipleSchools = (Array.isArray(schools) && schools.length > 1) || distinctChildSchoolIds.size > 1;
+  const hasMultipleCampuses = hasMultipleSchools || distinctChildBranchIds.size > 1;
 
   return (
     <div className="header is-fixed">
@@ -276,7 +286,10 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
                               </Badge>
                             </div>
                             <small className={isSelected ? 'text-white-50' : 'text-muted'}>
-                              {child.class_name ? `Class ${child.class_name}` : 'Student'}
+                              {child.class_name ? `Class ${child.class_name}` : '—'}
+                              {hasMultipleCampuses && (child.branch_name || child.school_name)
+                                ? ` · ${child.branch_name || child.school_name}`
+                                : ''}
                             </small>
                           </div>
                         </div>
@@ -320,10 +333,10 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
                 <div className="d-flex align-items-center gap-2 px-3 py-2">
                   <Avatar src={parent?.picture} name={parentName} size={40} rounded />
                   <div className="overflow-hidden">
-                    <div className="fw-bold small text-truncate">{parentName}</div>
-                    <small className="text-muted text-truncate d-block">
-                      {parent?.email || 'Parent Account'}
-                    </small>
+                    <div className="fw-bold small text-truncate">{parentName || '—'}</div>
+                    {parent?.email && (
+                      <small className="text-muted text-truncate d-block">{parent.email}</small>
+                    )}
                   </div>
                 </div>
                 <Dropdown.Divider className="my-1" />

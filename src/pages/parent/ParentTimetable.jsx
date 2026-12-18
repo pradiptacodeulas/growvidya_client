@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { Badge, Button, Card, Col, Row, Spinner } from 'react-bootstrap';
 import { fetchChildTimetableApi } from '../../api/parentChild.api';
 import { openTimetablePdfInTab } from '../../pdf/academicAndNoticePdf';
@@ -183,8 +183,7 @@ const ParentTimetable = () => {
       {/* Routine Schedule Card */}
       <Card className="shadow-sm mb-4">
         <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <Card.Title as="h5" className="fw-bold text-dark mb-0 d-flex align-items-center">
-            <i className="ti ti-calendar-time me-2 text-primary fs-5"></i>
+          <Card.Title as="h5" className="fw-bold text-dark mb-0">
             Weekly Class Routine ({routines.length} Periods Scheduled)
           </Card.Title>
 
@@ -270,7 +269,6 @@ const ParentTimetable = () => {
                         }`}
                       >
                         <h6 className={`fw-bold mb-0 ${isToday ? 'text-white' : 'text-dark'}`}>
-                          <i className="ti ti-calendar-event me-2"></i>
                           {dayLabel}
                         </h6>
                         <div className="d-flex align-items-center gap-1">
@@ -295,7 +293,7 @@ const ParentTimetable = () => {
                               <div
                                 key={p.id || idx}
                                 className="p-3 rounded border bg-white"
-                                style={{ borderLeft: '4px solid #0d6efd' }}
+                                style={{ borderLeft: '4px solid var(--bs-primary, #0a2540)' }}
                               >
                                 <div className="d-flex align-items-center justify-content-between mb-1 gap-2 flex-wrap">
                                   <Badge bg="primary-subtle" text="primary-emphasis">
@@ -385,7 +383,7 @@ const ParentTimetable = () => {
                           <Col key={p.id || idx} md={6} xl={4}>
                             <Card
                               className="shadow-sm h-100"
-                              style={{ borderLeft: '4px solid #0d6efd' }}
+                              style={{ borderLeft: '4px solid var(--bs-primary, #0a2540)' }}
                             >
                               <Card.Body className="p-3 d-flex flex-column">
                                 <div className="d-flex align-items-center justify-content-between mb-2 gap-2 flex-wrap">

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Breadcrumb,
@@ -499,16 +499,12 @@ const UserDetails = () => {
             {/* Tab 1: Personal Details */}
             <Tab
               eventKey="details"
-              title={
-                <span>
-                  <i className="ti ti-user me-2"></i>Personal Details
-                </span>
-              }
+              title="Personal Details"
             >
               <Card className="shadow-sm mb-4">
                 <Card.Header className="bg-white border-bottom d-flex align-items-center justify-content-between py-3">
                   <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                    <i className="ti ti-id-badge-2 text-primary me-2"></i>Profile Information
+                    Profile Information
                   </Card.Title>
                   <Button
                     as={Link}
@@ -636,16 +632,12 @@ const UserDetails = () => {
             {/* Tab 2: Bank Account Details */}
             <Tab
               eventKey="bank"
-              title={
-                <span>
-                  <i className="ti ti-building-bank me-2"></i>Bank Account
-                </span>
-              }
+              title="Bank Account"
             >
               <Card className="shadow-sm mb-4">
                 <Card.Header className="bg-white border-bottom d-flex align-items-center justify-content-between py-3">
                   <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                    <i className="ti ti-building-bank text-primary me-2"></i>Bank Account Information
+                    Bank Account Information
                   </Card.Title>
                   <Button
                     as={Link}
@@ -720,11 +712,7 @@ const UserDetails = () => {
             {/* Tab 3: Transport & Hostel */}
             <Tab
               eventKey="transport_hostel"
-              title={
-                <span>
-                  <i className="ti ti-bus me-2"></i>Transport &amp; Hostel
-                </span>
-              }
+              title="Transport & Hostel"
             >
               <Row className="g-3">
                 {/* Transport Card */}
@@ -732,7 +720,7 @@ const UserDetails = () => {
                   <Card className="shadow-sm h-100 mb-0">
                     <Card.Header className="bg-white border-bottom py-3">
                       <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                        <i className="ti ti-bus text-primary me-2"></i>Transportation Details
+                        Transportation Details
                       </Card.Title>
                     </Card.Header>
                     <Card.Body>
@@ -782,7 +770,7 @@ const UserDetails = () => {
                   <Card className="shadow-sm h-100 mb-0">
                     <Card.Header className="bg-white border-bottom py-3">
                       <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                        <i className="ti ti-building-community text-primary me-2"></i>Hostel Details
+                        Hostel Details
                       </Card.Title>
                     </Card.Header>
                     <Card.Body>
@@ -820,16 +808,12 @@ const UserDetails = () => {
             {/* Tab 4: Documents */}
             <Tab
               eventKey="documents"
-              title={
-                <span>
-                  <i className="ti ti-files me-2"></i>Documents
-                </span>
-              }
+              title="Documents"
             >
               <Card className="shadow-sm mb-4">
                 <Card.Header className="bg-white border-bottom d-flex align-items-center justify-content-between py-3">
                   <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                    <i className="ti ti-files text-primary me-2"></i>Uploaded Documents
+                    Uploaded Documents
                   </Card.Title>
                   <Button
                     as={Link}
@@ -935,8 +919,8 @@ const UserDetails = () => {
       {/* Login Details & Change Password Modal */}
       <Modal show={showLoginModal} onHide={closeLoginModal} centered>
         <Modal.Header closeButton={!updatingPassword}>
-          <Modal.Title as="h5" className="d-flex align-items-center">
-            <i className="ti ti-lock text-primary me-2"></i>Login Details
+          <Modal.Title as="h5">
+            Login Details
           </Modal.Title>
         </Modal.Header>
         <Form onSubmit={handleUpdatePassword}>
@@ -999,7 +983,7 @@ const UserDetails = () => {
 
             {/* Change Password Section */}
             <h6 className="fw-bold text-dark mb-3">
-              <i className="ti ti-key text-primary me-2"></i>Change Password
+              Change Password
             </h6>
             <Row className="g-3">
               <Col xs={12}>

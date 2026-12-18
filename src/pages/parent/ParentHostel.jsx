@@ -94,8 +94,8 @@ const ParentHostel = () => {
       {/* Hostel Allocation Card */}
       <Card className="shadow-sm">
         <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <Card.Title as="h5" className="fw-bold text-dark mb-0 d-flex align-items-center">
-            <i className="ti ti-building-community me-2 text-primary"></i>Hostel Allocation &amp; Details
+          <Card.Title as="h5" className="fw-bold text-dark mb-0">
+            Hostel Allocation &amp; Details
           </Card.Title>
           {hostel && (
             <Badge

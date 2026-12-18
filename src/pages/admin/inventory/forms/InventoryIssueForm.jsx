@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../../utils/toast';
 import {
   Alert,
   Badge,
@@ -350,11 +350,7 @@ const InventoryIssueForm = () => {
     <div className="content">
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col>
-          <h3 className="mb-1 fw-bold">Issue Stock / Academic Kit</h3>
-          <p className="text-muted small mb-0">
-            Issue catalog items or one-click Academic Kit bundles to Students, Teachers, Staff,
-            Hostel Rooms, or Transport Buses.
-          </p>
+          <h3 className="mb-0 fw-bold">Issue Stock / Academic Kit</h3>
         </Col>
         <Col xs="auto">
           <Button
@@ -625,15 +621,9 @@ const InventoryIssueForm = () => {
           ) : (
             <Card className="shadow-sm mb-3">
               <Card.Header className="bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div>
-                  <Card.Title as="h5" className="mb-0 fw-bold">
-                    Custom Items to Issue
-                  </Card.Title>
-                  <span className="small text-muted">
-                    Select items, quantities, selling price (if chargeable), and returnable
-                    custody flags.
-                  </span>
-                </div>
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  Custom Items to Issue
+                </Card.Title>
                 <Button
                   type="button"
                   variant="outline-primary"

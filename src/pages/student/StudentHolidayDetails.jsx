@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { Badge, Button, Card, Col, Row, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { fetchStudentHolidayByIdApi } from '../../api/studentPortal.api';
 import NoData from '../../components/common/NoData';
 import RichTextViewer from '../../components/common/RichTextViewer';

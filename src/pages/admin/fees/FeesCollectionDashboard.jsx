@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Breadcrumb,
@@ -897,7 +897,7 @@ const FeesCollectionDashboard = () => {
           <Form onSubmit={handlePaySubmit}>
             <Modal.Header closeButton={!paying}>
               <Modal.Title as="h5" className="fw-bold">
-                <i className="ti ti-cash me-2 text-primary"></i>Receive Fee Payment
+                Receive Fee Payment
               </Modal.Title>
             </Modal.Header>
 
@@ -1064,7 +1064,6 @@ const FeesCollectionDashboard = () => {
       >
         <Modal.Header closeButton closeVariant="white" className="bg-dark text-white">
           <Modal.Title as="h5" className="text-white fw-bold">
-            <i className="ti ti-file-invoice me-2"></i>
             Fee Invoice - {viewInvoiceData?.invoice_no}
           </Modal.Title>
         </Modal.Header>
@@ -1194,7 +1193,6 @@ const FeesCollectionDashboard = () => {
       <Modal show={showReceiptModal} onHide={() => setShowReceiptModal(false)} centered>
         <Modal.Header closeButton closeVariant="white" className="bg-dark text-white">
           <Modal.Title as="h5" className="text-white fw-bold">
-            <i className="ti ti-receipt me-2"></i>
             Fee Receipt - {receiptData?.receipt_no}
           </Modal.Title>
         </Modal.Header>

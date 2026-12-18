@@ -46,6 +46,19 @@ export { maleUserDefault, femaleUserDefault };
  */
 export const getAuthToken = () => {
   if (typeof window === 'undefined') return null;
+  const pathname = window.location.pathname || '';
+  if (pathname.startsWith('/parent')) {
+    return localStorage.getItem('parent_token');
+  }
+  if (pathname.startsWith('/student')) {
+    return localStorage.getItem('student_token');
+  }
+  if (pathname.startsWith('/teacher')) {
+    return localStorage.getItem('teacher_token');
+  }
+  if (pathname.startsWith('/admin')) {
+    return localStorage.getItem('admin_token') || localStorage.getItem('token');
+  }
   return (
     localStorage.getItem('admin_token') ||
     localStorage.getItem('token') ||

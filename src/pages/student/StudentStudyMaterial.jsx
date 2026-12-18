@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { Badge, Button, Card, Col, Form, Row, Spinner, Table } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { Badge, Button, Card, Col, Form, Modal, Row, Spinner, Table } from 'react-bootstrap';
+import { toast } from '../../utils/toast';
 import {
   fetchStudentStudyMaterialsApi,
   fetchStudentMaterialTypesApi,
@@ -9,6 +9,8 @@ import { resolveImageUrl } from '../../utils/url.util';
 import AppSelect from '../../components/common/AppSelect';
 import NoData from '../../components/common/NoData';
 import StudentPagination from '../../components/student/StudentPagination';
+import RichTextViewer from '../../components/common/RichTextViewer';
+import { getRichTextPlainText, isRichTextEmpty } from '../../utils/richText.util';
 
 const formatDate = (val) => {
   if (!val) return '-';
@@ -53,6 +55,7 @@ const StudentStudyMaterial = () => {
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [selectedMaterial, setSelectedMaterial] = useState(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -295,13 +298,19 @@ const StudentStudyMaterial = () => {
                               Chapter: {item.chapter}
                             </span>
                           )}
-                          {item.description && (
-                            <span className="text-muted small d-block">{item.description}</span>
+                          {!isRichTextEmpty(item.description) && (
+                            <span
+                              className="text-muted small d-block text-truncate"
+                              style={{ maxWidth: '320px' }}
+                              title={getRichTextPlainText(item.description)}
+                            >
+                              {getRichTextPlainText(item.description)}
+                            </span>
                           )}
                         </td>
                         <td className={cellClass}>
                           <Badge bg="primary" className="px-2 py-1">
-                            {item.subject_name || 'General'}
+                            {item.subject_name || '—'}
                           </Badge>
                         </td>
                         <td className={cellClass}>
@@ -320,29 +329,43 @@ const StudentStudyMaterial = () => {
                           )}
                         </td>
                         <td className={`text-end text-nowrap ${cellClass}`}>
-                          {fileUrl ? (
-                            <div className="d-inline-flex align-items-center gap-1">
-                              <a
-                                href={fileUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="btn btn-sm btn-outline-primary"
+                          <div className="d-inline-flex align-items-center gap-1">
+                            {!isRichTextEmpty(item.description) && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline-secondary"
+                                onClick={() => setSelectedMaterial(item)}
                               >
-                                View
-                              </a>
-                              {canDownload && (
+                                Details
+                              </Button>
+                            )}
+                            {fileUrl ? (
+                              <>
                                 <a
                                   href={fileUrl}
-                                  download={item.attachment_original_name || true}
-                                  className="btn btn-sm btn-primary"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="btn btn-sm btn-outline-primary"
                                 >
-                                  Download
+                                  View
                                 </a>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-muted small">No attachment</span>
-                          )}
+                                {canDownload && (
+                                  <a
+                                    href={fileUrl}
+                                    download={item.attachment_original_name || true}
+                                    className="btn btn-sm btn-primary"
+                                  >
+                                    Download
+                                  </a>
+                                )}
+                              </>
+                            ) : (
+                              isRichTextEmpty(item.description) && (
+                                <span className="text-muted small">No attachment</span>
+                              )
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -367,6 +390,57 @@ const StudentStudyMaterial = () => {
           </Card.Footer>
         )}
       </Card>
+
+      {/* Study Material Details Modal */}
+      <Modal
+        show={Boolean(selectedMaterial)}
+        onHide={() => setSelectedMaterial(null)}
+        centered
+        size="lg"
+      >
+        <Modal.Header closeButton>
+          <div>
+            <Modal.Title as="h5" className="fw-bold mb-1">
+              {selectedMaterial?.title || 'Study Material Details'}
+            </Modal.Title>
+            <div className="d-flex align-items-center gap-2 small text-muted flex-wrap">
+              {selectedMaterial?.subject_name && (
+                <span>
+                  Subject: <strong>{selectedMaterial.subject_name}</strong>
+                </span>
+              )}
+              {selectedMaterial?.chapter && (
+                <>
+                  <span>&bull;</span>
+                  <span>
+                    Chapter: <strong>{selectedMaterial.chapter}</strong>
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </Modal.Header>
+        <Modal.Body className="p-4">
+          <span className="text-muted fw-semibold small d-block mb-2">Description</span>
+          <RichTextViewer
+            html={selectedMaterial?.description}
+            emptyText="No description provided."
+            className="p-3 bg-light rounded-3 border text-dark"
+            style={{ maxHeight: '420px', overflowY: 'auto' }}
+          />
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="outline-secondary"
+            size="sm"
+            className="px-4"
+            onClick={() => setSelectedMaterial(null)}
+          >
+            Close
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

@@ -1,7 +1,7 @@
 import { resolveImageUrl } from '../../../utils/url.util';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Breadcrumb,
   Button,
@@ -124,12 +124,12 @@ const AddUser = () => {
   const [deleteDocModal, setDeleteDocModal] = useState({ show: false, index: null, docId: null });
 
   const tabList = [
-    { id: 'PersonalInformationTab', title: 'Personal Information', icon: 'ti ti-user' },
-    { id: 'BankAccountTab', title: 'Bank Account Detail', icon: 'ti ti-building-bank' },
-    { id: 'TransportInformationTab', title: 'Transport Information', icon: 'ti ti-bus' },
-    { id: 'HostelInformationTab', title: 'Hostel Information', icon: 'ti ti-building-community' },
-    { id: 'DocumentsTab', title: 'Documents', icon: 'ti ti-file-text' },
-    { id: 'PasswordTab', title: 'Password', icon: 'ti ti-key' },
+    { id: 'PersonalInformationTab', title: 'Personal Information' },
+    { id: 'BankAccountTab', title: 'Bank Account Detail' },
+    { id: 'TransportInformationTab', title: 'Transport Information' },
+    { id: 'HostelInformationTab', title: 'Hostel Information' },
+    { id: 'DocumentsTab', title: 'Documents' },
+    { id: 'PasswordTab', title: 'Password' },
   ];
 
   // Load Master Options
@@ -472,13 +472,8 @@ const AddUser = () => {
     const file = e.target.files[0];
     if (!file) return;
 
-    const allowed = ['image/jpeg', 'image/png', 'image/jpg'];
-    if (!allowed.includes(file.type)) {
-      toast.warning('Please select a JPG, PNG or JPEG file.');
-      return;
-    }
-    if (file.size > 4 * 1024 * 1024) {
-      toast.warning('Please select a file less than 4MB.');
+    if (!file.type.startsWith('image/')) {
+      toast.warning('Please select a valid image file.');
       return;
     }
 
@@ -503,15 +498,6 @@ const AddUser = () => {
     const file = e.target.files[0];
     if (!file) return;
 
-    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-      toast.warning('Only PDF files are allowed.');
-      return;
-    }
-    if (file.size > 4 * 1024 * 1024) {
-      toast.warning('File size must be less than 4MB.');
-      return;
-    }
-
     setCurrentDocFile(file);
     setCurrentDocFileName(file.name);
   };
@@ -522,7 +508,7 @@ const AddUser = () => {
       return;
     }
     if (!currentDocFile) {
-      toast.warning('Please upload a PDF file.');
+      toast.warning('Please select a file to upload.');
       return;
     }
 
@@ -889,11 +875,7 @@ const AddUser = () => {
             {/* TAB 1: Personal Information */}
             <Tab
               eventKey="PersonalInformationTab"
-              title={
-                <span>
-                  <i className="ti ti-user me-2"></i>Personal Information
-                </span>
-              }
+              title="Personal Information"
             >
               <Card className="shadow-sm">
                 <Card.Header className="bg-white py-3">
@@ -930,7 +912,7 @@ const AddUser = () => {
                             type="file"
                             name="personal-image"
                             className="d-none"
-                            accept="image/jpeg,image/png,image/jpg"
+                            accept="image/*"
                             onChange={handleImageChange}
                           />
                         </label>
@@ -946,7 +928,7 @@ const AddUser = () => {
                         )}
                       </div>
                       <p className="small text-muted mt-2 mb-0">
-                        Max file size 4MB, Formats: JPG, PNG, JPEG
+                        Formats: JPG, PNG, WEBP
                       </p>
                     </div>
                   </div>
@@ -1269,21 +1251,6 @@ const AddUser = () => {
 
                 {/* Tab 1 Navigation */}
                 <Card.Footer className="bg-white d-flex justify-content-end gap-2 py-3">
-                  {isEditMode && (
-                    <Button
-                      type="button"
-                      variant="success"
-                      disabled={submitting}
-                      onClick={handleSubmit}
-                    >
-                      {submitting ? (
-                        <Spinner animation="border" size="sm" className="me-1" />
-                      ) : (
-                        <i className="ti ti-device-floppy me-1"></i>
-                      )}
-                      {submitting ? 'Updating...' : 'Update User'}
-                    </Button>
-                  )}
                   <Button type="button" variant="primary" onClick={handleNext}>
                     Next <i className="ti ti-arrow-right ms-1"></i>
                   </Button>
@@ -1294,11 +1261,7 @@ const AddUser = () => {
             {/* TAB 2: Bank Account Detail */}
             <Tab
               eventKey="BankAccountTab"
-              title={
-                <span>
-                  <i className="ti ti-building-bank me-2"></i>Bank Account Detail
-                </span>
-              }
+              title="Bank Account Detail"
             >
               <Card className="shadow-sm">
                 <Card.Header className="bg-white py-3">
@@ -1382,21 +1345,6 @@ const AddUser = () => {
                   <Button type="button" variant="outline-secondary" onClick={handlePrev}>
                     <i className="ti ti-arrow-left me-1"></i>Prev
                   </Button>
-                  {isEditMode && (
-                    <Button
-                      type="button"
-                      variant="success"
-                      disabled={submitting}
-                      onClick={handleSubmit}
-                    >
-                      {submitting ? (
-                        <Spinner animation="border" size="sm" className="me-1" />
-                      ) : (
-                        <i className="ti ti-device-floppy me-1"></i>
-                      )}
-                      {submitting ? 'Updating...' : 'Update User'}
-                    </Button>
-                  )}
                   <Button type="button" variant="primary" onClick={handleNext}>
                     Next <i className="ti ti-arrow-right ms-1"></i>
                   </Button>
@@ -1407,11 +1355,7 @@ const AddUser = () => {
             {/* TAB 3: Transport Information */}
             <Tab
               eventKey="TransportInformationTab"
-              title={
-                <span>
-                  <i className="ti ti-bus me-2"></i>Transport Information
-                </span>
-              }
+              title="Transport Information"
             >
               <Card className="shadow-sm">
                 <Card.Header className="bg-white py-3">
@@ -1499,21 +1443,6 @@ const AddUser = () => {
                   <Button type="button" variant="outline-secondary" onClick={handlePrev}>
                     <i className="ti ti-arrow-left me-1"></i>Prev
                   </Button>
-                  {isEditMode && (
-                    <Button
-                      type="button"
-                      variant="success"
-                      disabled={submitting}
-                      onClick={handleSubmit}
-                    >
-                      {submitting ? (
-                        <Spinner animation="border" size="sm" className="me-1" />
-                      ) : (
-                        <i className="ti ti-device-floppy me-1"></i>
-                      )}
-                      {submitting ? 'Updating...' : 'Update User'}
-                    </Button>
-                  )}
                   <Button type="button" variant="primary" onClick={handleNext}>
                     Next <i className="ti ti-arrow-right ms-1"></i>
                   </Button>
@@ -1524,11 +1453,7 @@ const AddUser = () => {
             {/* TAB 4: Hostel Information */}
             <Tab
               eventKey="HostelInformationTab"
-              title={
-                <span>
-                  <i className="ti ti-building-community me-2"></i>Hostel Information
-                </span>
-              }
+              title="Hostel Information"
             >
               <Card className="shadow-sm">
                 <Card.Header className="bg-white py-3">
@@ -1585,21 +1510,6 @@ const AddUser = () => {
                   <Button type="button" variant="outline-secondary" onClick={handlePrev}>
                     <i className="ti ti-arrow-left me-1"></i>Prev
                   </Button>
-                  {isEditMode && (
-                    <Button
-                      type="button"
-                      variant="success"
-                      disabled={submitting}
-                      onClick={handleSubmit}
-                    >
-                      {submitting ? (
-                        <Spinner animation="border" size="sm" className="me-1" />
-                      ) : (
-                        <i className="ti ti-device-floppy me-1"></i>
-                      )}
-                      {submitting ? 'Updating...' : 'Update User'}
-                    </Button>
-                  )}
                   <Button type="button" variant="primary" onClick={handleNext}>
                     Next <i className="ti ti-arrow-right ms-1"></i>
                   </Button>
@@ -1610,11 +1520,7 @@ const AddUser = () => {
             {/* TAB 5: Documents */}
             <Tab
               eventKey="DocumentsTab"
-              title={
-                <span>
-                  <i className="ti ti-file-text me-2"></i>Documents
-                </span>
-              }
+              title="Documents"
             >
               <Card className="shadow-sm">
                 <Card.Header className="bg-white py-3">
@@ -1644,7 +1550,7 @@ const AddUser = () => {
 
                     <Col lg={5} md={6}>
                       <Form.Label className="d-block fw-semibold">
-                        Attachment <span className="text-muted small fw-normal">(PDF only, max 4MB)</span>
+                        Attachment
                       </Form.Label>
                       <div className="d-flex align-items-center gap-2">
                         <label
@@ -1652,12 +1558,11 @@ const AddUser = () => {
                           style={{ cursor: 'pointer' }}
                         >
                           <i className="ti ti-file-upload me-1"></i>
-                          {currentDocFileName ? 'Change PDF' : 'Choose PDF'}
+                          {currentDocFileName ? 'Change File' : 'Choose File'}
                           <input
                             id="docFileInput"
                             type="file"
                             className="d-none"
-                            accept="application/pdf"
                             onChange={handleDocFileChange}
                           />
                         </label>
@@ -1723,21 +1628,6 @@ const AddUser = () => {
                   <Button type="button" variant="outline-secondary" onClick={handlePrev}>
                     <i className="ti ti-arrow-left me-1"></i>Prev
                   </Button>
-                  {isEditMode && (
-                    <Button
-                      type="button"
-                      variant="success"
-                      disabled={submitting}
-                      onClick={handleSubmit}
-                    >
-                      {submitting ? (
-                        <Spinner animation="border" size="sm" className="me-1" />
-                      ) : (
-                        <i className="ti ti-device-floppy me-1"></i>
-                      )}
-                      {submitting ? 'Updating...' : 'Update User'}
-                    </Button>
-                  )}
                   <Button type="button" variant="primary" onClick={handleNext}>
                     Next <i className="ti ti-arrow-right ms-1"></i>
                   </Button>
@@ -1748,11 +1638,7 @@ const AddUser = () => {
             {/* TAB 6: Password */}
             <Tab
               eventKey="PasswordTab"
-              title={
-                <span>
-                  <i className="ti ti-key me-2"></i>Password
-                </span>
-              }
+              title="Password"
             >
               <Card className="shadow-sm">
                 <Card.Header className="bg-white py-3">

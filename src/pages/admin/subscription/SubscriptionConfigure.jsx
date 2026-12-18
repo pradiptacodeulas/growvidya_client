@@ -11,7 +11,7 @@ import {
 } from 'react-bootstrap';
 import { useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { useSubscription } from '../../../context/SubscriptionContext';
 import { loadRazorpayScript } from '../../../utils/loadRazorpay';
 import {
@@ -965,10 +965,7 @@ const SubscriptionConfigure = () => {
               </li>
             </ol>
           </nav>
-          <h3 className="mb-1 fw-bold text-dark">Configure Your Subscription &amp; Add-ons</h3>
-          <p className="text-muted small mb-0">
-            Review your selected package, add optional cloud storage, hardware, or SMS credits, and complete checkout.
-          </p>
+          <h3 className="mb-0 fw-bold text-dark">Configure Your Subscription &amp; Add-ons</h3>
         </div>
 
         <div className="mt-3 mt-md-0">
@@ -1144,8 +1141,7 @@ const SubscriptionConfigure = () => {
 
             {/* Capacity & Quotas Summary */}
             <Card.Body className="p-4 bg-white">
-              <h6 className="fw-bold text-dark mb-3 d-flex align-items-center">
-                <i className="ti ti-chart-bar me-2 text-primary fs-5"></i>
+              <h6 className="fw-bold text-dark mb-3">
                 Allocated Capacity &amp; Quotas
               </h6>
               <Row className="g-3">
@@ -1188,8 +1184,7 @@ const SubscriptionConfigure = () => {
             {/* Included Features */}
             {includedItems.length > 0 && (
               <Card.Body className="p-4 bg-white border-top">
-                <h6 className="fw-bold text-dark mb-3 d-flex align-items-center">
-                  <i className="ti ti-circle-check me-2 text-success fs-5"></i>
+                <h6 className="fw-bold text-dark mb-3">
                   Included Plan Features
                 </h6>
                 <Row className="g-2">
@@ -1215,34 +1210,19 @@ const SubscriptionConfigure = () => {
               style={{ cursor: 'pointer', userSelect: 'none' }}
               onClick={() => toggleSection('storage')}
             >
-              <div className="d-flex align-items-center gap-3">
-                <div
-                  className={`rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 ${
-                    selectedStoragePlan ? 'bg-primary text-white' : 'bg-light text-primary'
-                  }`}
-                  style={{ width: '40px', height: '40px' }}
-                >
-                  <i className="ti ti-cloud-upload fs-5"></i>
-                </div>
-                <div>
-                  <div className="d-flex align-items-center gap-2 flex-wrap">
-                    <h5 className="fw-bold text-dark mb-0">Cloud Storage Expansion</h5>
-                    {selectedStoragePlan && (
-                      <Badge
-                        pill
-                        bg="primary-subtle"
-                        text="primary-emphasis"
-                        className="border border-primary-subtle px-2 py-1"
-                      >
-                        <i className="ti ti-check me-1"></i>
-                        {selectedStoragePlan.plan_name} (+₹{storageTotal.toLocaleString('en-IN')})
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-muted small mb-0 mt-1">
-                    Add extra cloud capacity on top of your plan&apos;s {includedStorageGb} GB base allocation.
-                  </p>
-                </div>
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <h5 className="fw-bold text-dark mb-0">Cloud Storage Expansion</h5>
+                {selectedStoragePlan && (
+                  <Badge
+                    pill
+                    bg="primary-subtle"
+                    text="primary-emphasis"
+                    className="border border-primary-subtle px-2 py-1"
+                  >
+                    <i className="ti ti-check me-1"></i>
+                    {selectedStoragePlan.plan_name} (+₹{storageTotal.toLocaleString('en-IN')})
+                  </Badge>
+                )}
               </div>
 
               <div className="d-flex align-items-center gap-2 ms-auto" onClick={(e) => e.stopPropagation()}>
@@ -1357,34 +1337,19 @@ const SubscriptionConfigure = () => {
               style={{ cursor: 'pointer', userSelect: 'none' }}
               onClick={() => toggleSection('notifications')}
             >
-              <div className="d-flex align-items-center gap-3">
-                <div
-                  className={`rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 ${
-                    selectedNotificationsList.length > 0 ? 'bg-primary text-white' : 'bg-light text-primary'
-                  }`}
-                  style={{ width: '40px', height: '40px' }}
-                >
-                  <i className="ti ti-message-dots fs-5"></i>
-                </div>
-                <div>
-                  <div className="d-flex align-items-center gap-2 flex-wrap">
-                    <h5 className="fw-bold text-dark mb-0">Prepaid SMS Credits</h5>
-                    {selectedNotificationsList.length > 0 && (
-                      <Badge
-                        pill
-                        bg="success-subtle"
-                        text="success-emphasis"
-                        className="border border-success-subtle px-2 py-1"
-                      >
-                        <i className="ti ti-check me-1"></i>
-                        +₹{notificationsTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-muted small mb-0 mt-1">
-                    Add metered SMS credits to your institutional SMS wallet.
-                  </p>
-                </div>
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <h5 className="fw-bold text-dark mb-0">Prepaid SMS Credits</h5>
+                {selectedNotificationsList.length > 0 && (
+                  <Badge
+                    pill
+                    bg="success-subtle"
+                    text="success-emphasis"
+                    className="border border-success-subtle px-2 py-1"
+                  >
+                    <i className="ti ti-check me-1"></i>
+                    +₹{notificationsTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </Badge>
+                )}
               </div>
 
               <div className="d-flex align-items-center gap-2 ms-auto" onClick={(e) => e.stopPropagation()}>
@@ -1559,34 +1524,19 @@ const SubscriptionConfigure = () => {
               style={{ cursor: 'pointer', userSelect: 'none' }}
               onClick={() => toggleSection('machines')}
             >
-              <div className="d-flex align-items-center gap-3">
-                <div
-                  className={`rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 ${
-                    selectedMachinesList.length > 0 ? 'bg-primary text-white' : 'bg-light text-primary'
-                  }`}
-                  style={{ width: '40px', height: '40px' }}
-                >
-                  <i className="ti ti-device-watch fs-5"></i>
-                </div>
-                <div>
-                  <div className="d-flex align-items-center gap-2 flex-wrap">
-                    <h5 className="fw-bold text-dark mb-0">Biometric Attendance Terminals</h5>
-                    {selectedMachinesList.length > 0 && (
-                      <Badge
-                        pill
-                        bg="primary-subtle"
-                        text="primary-emphasis"
-                        className="border border-primary-subtle px-2 py-1"
-                      >
-                        <i className="ti ti-check me-1"></i>
-                        {selectedMachinesList.length} selected (+₹{machinesTotal.toLocaleString('en-IN')})
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-muted small mb-0 mt-1">
-                    One-time physical hardware purchase dispatched to your school campus.
-                  </p>
-                </div>
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <h5 className="fw-bold text-dark mb-0">Biometric Attendance Terminals</h5>
+                {selectedMachinesList.length > 0 && (
+                  <Badge
+                    pill
+                    bg="primary-subtle"
+                    text="primary-emphasis"
+                    className="border border-primary-subtle px-2 py-1"
+                  >
+                    <i className="ti ti-check me-1"></i>
+                    {selectedMachinesList.length} selected (+₹{machinesTotal.toLocaleString('en-IN')})
+                  </Badge>
+                )}
               </div>
 
               <div className="d-flex align-items-center gap-2 ms-auto" onClick={(e) => e.stopPropagation()}>
@@ -1745,35 +1695,20 @@ const SubscriptionConfigure = () => {
               style={{ cursor: 'pointer', userSelect: 'none' }}
               onClick={() => toggleSection('cards')}
             >
-              <div className="d-flex align-items-center gap-3">
-                <div
-                  className={`rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 ${
-                    selectedCardsList.length > 0 ? 'bg-primary text-white' : 'bg-light text-primary'
-                  }`}
-                  style={{ width: '40px', height: '40px' }}
-                >
-                  <i className="ti ti-id fs-5"></i>
-                </div>
-                <div>
-                  <div className="d-flex align-items-center gap-2 flex-wrap">
-                    <h5 className="fw-bold text-dark mb-0">Smart RFID Cards &amp; Badges</h5>
-                    {selectedCardsList.length > 0 && (
-                      <Badge
-                        pill
-                        bg="primary-subtle"
-                        text="primary-emphasis"
-                        className="border border-primary-subtle px-2 py-1"
-                      >
-                        <i className="ti ti-check me-1"></i>
-                        {selectedCardsList.reduce((sum, c) => sum + c.quantity, 0)} pcs (+₹
-                        {cardsTotal.toLocaleString('en-IN')})
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-muted small mb-0 mt-1">
-                    Select student &amp; staff RFID smart cards (enforces catalog minimum order quantity).
-                  </p>
-                </div>
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <h5 className="fw-bold text-dark mb-0">Smart RFID Cards &amp; Badges</h5>
+                {selectedCardsList.length > 0 && (
+                  <Badge
+                    pill
+                    bg="primary-subtle"
+                    text="primary-emphasis"
+                    className="border border-primary-subtle px-2 py-1"
+                  >
+                    <i className="ti ti-check me-1"></i>
+                    {selectedCardsList.reduce((sum, c) => sum + c.quantity, 0)} pcs (+₹
+                    {cardsTotal.toLocaleString('en-IN')})
+                  </Badge>
+                )}
               </div>
 
               <div className="d-flex align-items-center gap-2 ms-auto" onClick={(e) => e.stopPropagation()}>
@@ -1935,13 +1870,9 @@ const SubscriptionConfigure = () => {
                 className="border-bottom p-3 p-md-4"
                 style={{ backgroundColor: '#eef2ff' }}
               >
-                <h5 className="fw-bold text-dark mb-1">
-                  <i className="ti ti-truck-delivery me-2 text-primary fs-5"></i>
+                <h5 className="fw-bold text-dark mb-0">
                   Campus Delivery / Shipping Address <span className="text-danger">*</span>
                 </h5>
-                <p className="text-muted small mb-0">
-                  Required for courier dispatch of your selected Attendance Machines and/or Smart RFID Cards.
-                </p>
               </Card.Header>
               <Card.Body className="p-3 p-md-4 bg-white">
                 <Form.Control
@@ -1958,13 +1889,9 @@ const SubscriptionConfigure = () => {
           {/* Card 6: School Billing Info */}
           <Card className="border-0 shadow-sm rounded-3 mb-4">
             <Card.Header className="bg-white border-bottom p-4">
-              <h5 className="fw-bold text-dark mb-1 d-flex align-items-center">
-                <i className="ti ti-building me-2 text-primary fs-5"></i>
+              <h5 className="fw-bold text-dark mb-0">
                 School &amp; Billing Organization
               </h5>
-              <p className="text-muted small mb-0">
-                Official payment receipts and invoices will be generated under these institutional details.
-              </p>
             </Card.Header>
             <Card.Body className="p-4 bg-white">
               <Row className="g-3 small">
@@ -1993,13 +1920,9 @@ const SubscriptionConfigure = () => {
           {/* Card 7: Payment Method Selection */}
           <Card className="border-0 shadow-sm rounded-3 mb-4">
             <Card.Header className="bg-white border-bottom p-4">
-              <h5 className="fw-bold text-dark mb-1 d-flex align-items-center">
-                <i className="ti ti-credit-card me-2 text-primary fs-5"></i>
+              <h5 className="fw-bold text-dark mb-0">
                 Select Payment Method
               </h5>
-              <p className="text-muted small mb-0">
-                Choose between instant online Razorpay activation or direct institutional bank transfer.
-              </p>
             </Card.Header>
 
             <Card.Body className="p-4 bg-white">
@@ -2199,8 +2122,7 @@ const SubscriptionConfigure = () => {
             style={{ top: '76px', zIndex: 20 }}
           >
             <Card.Header className="bg-white border-bottom p-3 p-md-4 flex-shrink-0">
-              <h5 className="fw-bold text-dark mb-0 d-flex align-items-center">
-                <i className="ti ti-receipt-2 me-2 text-primary fs-5"></i>
+              <h5 className="fw-bold text-dark mb-0">
                 Final Order Summary
               </h5>
             </Card.Header>

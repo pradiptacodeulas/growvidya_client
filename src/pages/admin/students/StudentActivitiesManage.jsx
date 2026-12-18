@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Breadcrumb,
@@ -792,11 +792,7 @@ const StudentActivitiesManage = () => {
             ===================================================================== */}
         <Tab
           eventKey="assign"
-          title={
-            <>
-              <i className="ti ti-plus me-1"></i>Add Activity
-            </>
-          }
+          title="Add Activity"
         >
           <Card className="shadow-sm">
             {/* Step 1: Filter Students & Enter Activity */}
@@ -1109,11 +1105,7 @@ const StudentActivitiesManage = () => {
             ===================================================================== */}
         <Tab
           eventKey="history"
-          title={
-            <>
-              <i className="ti ti-list me-1"></i>Activity History
-            </>
-          }
+          title="Activity History"
         >
           <Card className="shadow-sm">
             <Card.Header className="bg-white p-3">

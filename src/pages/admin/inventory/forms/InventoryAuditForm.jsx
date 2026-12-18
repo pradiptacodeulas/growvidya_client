@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../../utils/toast';
 import {
   Alert,
   Button,
@@ -170,11 +170,7 @@ const InventoryAuditForm = () => {
     <div className="content">
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col>
-          <h3 className="mb-1 fw-bold">Initiate Physical Stock Audit</h3>
-          <p className="text-muted small mb-0">
-            Snapshot an entire store&apos;s stock balances automatically or record specific
-            physical counts for variance reconciliation.
-          </p>
+          <h3 className="mb-0 fw-bold">Initiate Physical Stock Audit</h3>
         </Col>
         <Col xs="auto">
           <Button
@@ -276,14 +272,9 @@ const InventoryAuditForm = () => {
           {specifyCustomItems && (
             <Card className="shadow-sm mb-3">
               <Card.Header className="bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div>
-                  <Card.Title as="h5" className="mb-0 fw-bold">
-                    Custom Counted Items
-                  </Card.Title>
-                  <span className="small text-muted">
-                    Enter physical quantities verified on shelf and optional variance reasons.
-                  </span>
-                </div>
+                <Card.Title as="h5" className="mb-0 fw-bold">
+                  Custom Counted Items
+                </Card.Title>
                 <Button
                   type="button"
                   variant="outline-primary"

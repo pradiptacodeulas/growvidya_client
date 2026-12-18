@@ -1,0 +1,178 @@
+/* =========================================================
+   BOOTSTRAP 5 / REACT-BOOTSTRAP PRIMARY THEME OVERRIDE
+   Overrides Bootstrap's default primary color (#0d6efd)
+   with Growvidya brand navy (#0A2540) across CSS variables,
+   buttons, form controls, navigation, and utility classes.
+   Imported immediately after bootstrap/dist/css/bootstrap.min.css.
+   ========================================================= */
+
+:root,
+[data-bs-theme='light'] {
+  --bs-primary: #0a2540;
+  --bs-primary-rgb: 10, 37, 64;
+  --bs-primary-text-emphasis: #061626;
+  --bs-primary-bg-subtle: #dfe5ec;
+  --bs-primary-border-subtle: #b6c4d4;
+  --bs-link-color: #0a2540;
+  --bs-link-color-rgb: 10, 37, 64;
+  --bs-link-hover-color: #163b61;
+  --bs-link-hover-color-rgb: 22, 59, 97;
+  --bs-focus-ring-color: rgba(10, 37, 64, 0.25);
+}
+
+[data-bs-theme='dark'] {
+  --bs-primary-text-emphasis: #8da6c0;
+  --bs-primary-bg-subtle: #051320;
+  --bs-primary-border-subtle: #14375a;
+  --bs-link-color: #8da6c0;
+  --bs-link-hover-color: #a9bdd1;
+  --bs-link-color-rgb: 141, 166, 192;
+  --bs-link-hover-color-rgb: 169, 189, 209;
+}
+
+/* Buttons */
+.btn-primary {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: #0a2540;
+  --bs-btn-border-color: #0a2540;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: #163b61;
+  --bs-btn-hover-border-color: #133659;
+  --bs-btn-focus-shadow-rgb: 47, 70, 93;
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: #1c446e;
+  --bs-btn-active-border-color: #163b61;
+  --bs-btn-disabled-color: #fff;
+  --bs-btn-disabled-bg: #0a2540;
+  --bs-btn-disabled-border-color: #0a2540;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: #0a2540;
+  --bs-btn-border-color: #0a2540;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: #0a2540;
+  --bs-btn-hover-border-color: #0a2540;
+  --bs-btn-focus-shadow-rgb: 10, 37, 64;
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: #0a2540;
+  --bs-btn-active-border-color: #0a2540;
+  --bs-btn-disabled-color: #0a2540;
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: #0a2540;
+}
+
+.btn-link {
+  --bs-btn-focus-shadow-rgb: 47, 70, 93;
+}
+
+.btn-close {
+  --bs-btn-close-focus-shadow: 0 0 0 0.25rem rgba(10, 37, 64, 0.25);
+}
+
+/* Tables */
+.table-primary {
+  --bs-table-color: #000;
+  --bs-table-bg: #dfe5ec;
+  --bs-table-border-color: #b2b7bd;
+  --bs-table-striped-bg: #d4dae0;
+  --bs-table-striped-color: #000;
+  --bs-table-active-bg: #c9ced4;
+  --bs-table-active-color: #000;
+  --bs-table-hover-bg: #ced4da;
+  --bs-table-hover-color: #000;
+}
+
+/* Form Controls, Selects, Checks, Switches & Range */
+.form-control:focus,
+.form-select:focus {
+  border-color: #6e859c;
+  box-shadow: 0 0 0 0.25rem rgba(10, 37, 64, 0.25);
+}
+
+.form-check-input:where(:not(.is-valid):not(.is-invalid)):focus {
+  border-color: #6e859c;
+  box-shadow: 0 0 0 0.25rem rgba(10, 37, 64, 0.25);
+}
+
+.form-check-input:where(:not(.is-valid):not(.is-invalid)):checked,
+.form-check-input:where(:not(.is-valid):not(.is-invalid))[type='checkbox']:indeterminate {
+  background-color: #0a2540;
+  border-color: #0a2540;
+}
+
+.form-switch .form-check-input:focus:not(:checked) {
+  --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%236e859c'/%3e%3c/svg%3e");
+}
+
+.form-range:focus::-webkit-slider-thumb {
+  box-shadow: 0 0 0 1px #fff, 0 0 0 0.25rem rgba(10, 37, 64, 0.25);
+}
+
+.form-range:focus::-moz-range-thumb {
+  box-shadow: 0 0 0 1px #fff, 0 0 0 0.25rem rgba(10, 37, 64, 0.25);
+}
+
+.form-range::-webkit-slider-thumb {
+  background-color: #0a2540;
+}
+
+.form-range::-moz-range-thumb {
+  background-color: #0a2540;
+}
+
+.form-range::-webkit-slider-thumb:active {
+  background-color: #b6c4d4;
+}
+
+.form-range::-moz-range-thumb:active {
+  background-color: #b6c4d4;
+}
+
+/* Dropdowns, Navs, Accordion, Pagination, Progress & List Group */
+.dropdown-menu,
+.dropdown-menu-dark {
+  --bs-dropdown-link-active-bg: #0a2540;
+}
+
+.nav-link:focus-visible {
+  box-shadow: 0 0 0 0.25rem rgba(10, 37, 64, 0.25);
+}
+
+.nav-pills {
+  --bs-nav-pills-link-active-bg: #0a2540;
+}
+
+.accordion {
+  --bs-accordion-btn-active-icon: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23061626' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  --bs-accordion-btn-focus-box-shadow: 0 0 0 0.25rem rgba(10, 37, 64, 0.25);
+}
+
+[data-bs-theme='dark'] .accordion-button::after {
+  --bs-accordion-btn-icon: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%238da6c0'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708'/%3e%3c/svg%3e");
+  --bs-accordion-btn-active-icon: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%238da6c0'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708'/%3e%3c/svg%3e");
+}
+
+.pagination {
+  --bs-pagination-focus-box-shadow: 0 0 0 0.25rem rgba(10, 37, 64, 0.25);
+  --bs-pagination-active-bg: #0a2540;
+  --bs-pagination-active-border-color: #0a2540;
+}
+
+.progress,
+.progress-stacked {
+  --bs-progress-bar-bg: #0a2540;
+}
+
+.list-group {
+  --bs-list-group-active-bg: #0a2540;
+  --bs-list-group-active-border-color: #0a2540;
+}
+
+/* Primary Link Utility Hover/Focus */
+.link-primary:hover,
+.link-primary:focus {
+  color: rgba(22, 59, 97, var(--bs-link-opacity, 1)) !important;
+  -webkit-text-decoration-color: rgba(22, 59, 97, var(--bs-link-underline-opacity, 1)) !important;
+  text-decoration-color: rgba(22, 59, 97, var(--bs-link-underline-opacity, 1)) !important;
+}

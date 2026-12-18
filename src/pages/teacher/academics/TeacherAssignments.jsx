@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Badge, Card, Col, Row, Spinner } from 'react-bootstrap';
 import { fetchTeacherClassesApi, fetchTeacherShiftsApi } from '../../../api/teacherAcademic.api';
 import { encodeParam } from '../../../utils/idHelper';
@@ -151,7 +151,7 @@ const TeacherAssignments = () => {
                   <Card className="shadow-sm border">
                     <Card.Header className="bg-light d-flex align-items-center justify-content-between py-3 px-4 border-bottom">
                       <Card.Title as="h5" className="mb-0 text-dark fw-bold">
-                        <i className="ti ti-clock me-2 text-primary"></i> {shiftTitle}
+                        {shiftTitle}
                       </Card.Title>
                       <Badge bg="white" text="primary" className="border px-3 py-2 fw-semibold">
                         {shift.classes.length} Class(es)
@@ -207,7 +207,7 @@ const TeacherAssignments = () => {
                 <Card className="shadow-sm border">
                   <Card.Header className="bg-light d-flex align-items-center justify-content-between py-3 px-4 border-bottom">
                     <Card.Title as="h5" className="mb-0 text-dark fw-bold">
-                      <i className="ti ti-clock me-2 text-primary"></i> General Classes
+                      General Classes
                     </Card.Title>
                     <Badge bg="white" text="primary" className="border px-3 py-2 fw-semibold">
                       {unassignedClasses.length} Class(es)

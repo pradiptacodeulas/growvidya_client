@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { fetchStudentsApi } from '../../../api/adminStudent.api';
@@ -6,6 +6,8 @@ import { fetchTeacherClassesApi, fetchTeacherSectionsApi } from '../../../api/te
 import Avatar from '../../../components/common/Avatar';
 import NoData from '../../../components/common/NoData';
 import AppSelect from '../../../components/common/AppSelect';
+import InfiniteScrollFooter from '../../../components/common/InfiniteScrollFooter';
+import useServerInfiniteScroll from '../../../hooks/useServerInfiniteScroll';
 import { encodeParam } from '../../../utils/idHelper';
 
 const PAGE_SIZE = 12;
@@ -17,14 +19,8 @@ const STATUS_OPTIONS = [
 ];
 
 const TeacherStudentList = () => {
-  const [students, setStudents] = useState([]);
   const [classes, setClasses] = useState([]);
   const [sections, setSections] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const [totalStudents, setTotalStudents] = useState(0);
 
   // Filter States (All non-deleted by default)
   const [name, setName] = useState('');
@@ -32,10 +28,6 @@ const TeacherStudentList = () => {
   const [selectedSection, setSelectedSection] = useState('');
   const [status, setStatus] = useState('1');
   const [admissionDate, setAdmissionDate] = useState('');
-
-  // Ref for Infinite Scroll Sentinel & search debouncing
-  const observerTargetRef = useRef(null);
-  const searchTimeoutRef = useRef(null);
 
   const classOptions = useMemo(
     () =>
@@ -88,8 +80,6 @@ const TeacherStudentList = () => {
   // Load Sections when selectedClass changes
   useEffect(() => {
     if (!selectedClass) {
-      setSections([]);
-      setSelectedSection('');
       return;
     }
     const loadSections = async () => {
@@ -111,139 +101,88 @@ const TeacherStudentList = () => {
     loadSections();
   }, [selectedClass]);
 
-  // Server-level Fetch Function
-  const fetchStudentBatch = async (pageToFetch, isAppend = false, customFilters = null) => {
-    try {
-      if (isAppend) {
-        setLoadingMore(true);
-      } else {
-        setLoading(true);
-      }
-
-      const activeName = customFilters?.name !== undefined ? customFilters.name : name;
-      const activeClass = customFilters?.classId !== undefined ? customFilters.classId : selectedClass;
-      const activeSection = customFilters?.sectionId !== undefined ? customFilters.sectionId : selectedSection;
-      const activeStatus = customFilters?.status !== undefined ? customFilters.status : status;
-      const activeDate = customFilters?.admissionDate !== undefined ? customFilters.admissionDate : admissionDate;
-
-      const params = {
-        page: pageToFetch,
-        limit: PAGE_SIZE,
-        search: (activeName || '').trim(),
-        classId: activeClass || '',
-        sectionId: activeSection || '',
-        status: activeStatus !== undefined ? activeStatus : '',
-        admissionDate: activeDate || '',
-      };
-
-      const res = await fetchStudentsApi(params);
+  // Server-level Infinite Scroll
+  const {
+    items: students,
+    total: totalStudents,
+    hasMore,
+    loading,
+    loadingMore,
+    loadMoreError,
+    sentinelRef,
+    loadMore,
+    reload: reloadStudents,
+    retryLoadMore,
+  } = useServerInfiniteScroll({
+    pageSize: PAGE_SIZE,
+    debounceMs: 350,
+    deps: [name, selectedClass, selectedSection, status, admissionDate],
+    fetchPage: async ({ page, limit }) => {
+      const res = await fetchStudentsApi({
+        page,
+        limit,
+        search: (name || '').trim(),
+        classId: selectedClass || '',
+        sectionId: selectedSection || '',
+        status: status !== undefined ? status : '',
+        admissionDate: admissionDate || '',
+      });
       const studentList = Array.isArray(res?.data?.students)
         ? res.data.students
         : Array.isArray(res?.students)
-        ? res.students
-        : Array.isArray(res?.data)
-        ? res.data
-        : [];
-
-      const total = res?.data?.pagination?.total !== undefined
-        ? Number(res.data.pagination.total)
-        : studentList.length;
-
-      setTotalStudents(total);
-
-      if (isAppend) {
-        setStudents((prev) => {
-          const combined = [...prev, ...studentList];
-          setHasMore(combined.length < total);
-          return combined;
-        });
-      } else {
-        setStudents(studentList);
-        setHasMore(studentList.length < total);
-      }
-      setPage(pageToFetch);
-    } catch (err) {
+          ? res.students
+          : Array.isArray(res?.data)
+            ? res.data
+            : [];
+      const pag = res?.data?.pagination || {};
+      const total = pag.total !== undefined ? Number(pag.total) : studentList.length;
+      return {
+        items: studentList,
+        total,
+        totalPages: pag.totalPages,
+        hasMore: pag.hasMore,
+      };
+    },
+    onError: (err) => {
       console.error('Failed to load student batch:', err);
-      if (!isAppend) {
-        setStudents([]);
-        setHasMore(false);
-      }
-    } finally {
-      setLoading(false);
-      setLoadingMore(false);
-    }
-  };
-
-  // Initial Load
-  useEffect(() => {
-    fetchStudentBatch(1, false);
-  }, []);
+    },
+  });
 
   const handleSearchSubmit = (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-    fetchStudentBatch(1, false);
+    reloadStudents();
   };
 
-  // Handler for class change (also updates section state & triggers batch refresh)
+  // Handler for class change (also resets section filter)
   const handleClassChange = (selectedOpt) => {
     const newClass = selectedOpt ? String(selectedOpt.value) : '';
     setSelectedClass(newClass);
     setSelectedSection('');
-    fetchStudentBatch(1, false, { classId: newClass, sectionId: '' });
+    if (!newClass) {
+      setSections([]);
+    }
   };
 
   // Handler for section change
   const handleSectionChange = (selectedOpt) => {
     const newSection = selectedOpt ? String(selectedOpt.value) : '';
     setSelectedSection(newSection);
-    fetchStudentBatch(1, false, { sectionId: newSection });
   };
 
   // Handler for status change
   const handleStatusChange = (e) => {
-    const newStatus = e.target.value;
-    setStatus(newStatus);
-    fetchStudentBatch(1, false, { status: newStatus });
+    setStatus(e.target.value);
   };
 
   // Handler for admission date change
   const handleDateChange = (e) => {
-    const newDate = e.target.value;
-    setAdmissionDate(newDate);
-    fetchStudentBatch(1, false, { admissionDate: newDate });
+    setAdmissionDate(e.target.value);
   };
 
-  // Handler for Name typing with debounce search
+  // Handler for Name typing
   const handleNameChange = (e) => {
-    const newName = e.target.value;
-    setName(newName);
-    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-    searchTimeoutRef.current = setTimeout(() => {
-      fetchStudentBatch(1, false, { name: newName });
-    }, 400);
+    setName(e.target.value);
   };
-
-  // Server-Level Infinite Scroll Intersection Observer
-  useEffect(() => {
-    const target = observerTargetRef.current;
-    if (!target) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && hasMore && !loading && !loadingMore) {
-          fetchStudentBatch(page + 1, true);
-        }
-      },
-      { threshold: 0.1, rootMargin: '150px' }
-    );
-
-    observer.observe(target);
-
-    return () => {
-      observer.unobserve(target);
-    };
-  }, [hasMore, loading, loadingMore, page, name, selectedClass, selectedSection, status, admissionDate]);
 
   const formatDate = (dateStr) => {
     if (!dateStr) return 'N/A';
@@ -529,22 +468,21 @@ const TeacherStudentList = () => {
           })
         )}
 
-        {/* Infinite Scroll Bottom Sentinel & Loader */}
-        <Col
-          xs={12}
-          ref={observerTargetRef}
-          id="loadingDiv"
-          className={`text-center ${loadingMore ? '' : hasMore ? 'py-2' : 'd-none'}`}
-          style={{ margin: '20px auto', width: '100%' }}
-        >
-          {loadingMore && (
-            <div className="d-flex flex-column align-items-center">
-              <Spinner animation="border" variant="primary" size="sm" className="mb-1" role="status">
-                <span className="visually-hidden">Loading more...</span>
-              </Spinner>
-              <span className="text-muted small">Loading more students...</span>
-            </div>
-          )}
+        {/* Server-Level Infinite Scroll Footer */}
+        <Col xs={12}>
+          <InfiniteScrollFooter
+            sentinelRef={sentinelRef}
+            loading={loading}
+            loadingMore={loadingMore}
+            hasMore={hasMore}
+            total={totalStudents}
+            loadedCount={students.length}
+            itemLabel="students"
+            loadMoreError={loadMoreError}
+            onRetry={retryLoadMore}
+            onLoadMore={loadMore}
+            className="my-3"
+          />
         </Col>
       </Row>
     </div>

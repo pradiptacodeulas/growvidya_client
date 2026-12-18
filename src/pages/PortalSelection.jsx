@@ -8,10 +8,17 @@ import '../styles/portalSelection.css';
 const PORTAL_CARDS = [
   {
     id: 'admin',
-    title: 'Admin / Staff',
+    title: 'Admin',
     icon: 'ti ti-user-shield',
-    description: 'Smart administrative portal & management tracking.',
+    description: 'School-wide administration, branches, roles & settings.',
     link: '/account/login/adminlogin',
+  },
+  {
+    id: 'staff',
+    title: 'Staff',
+    icon: 'ti ti-id-badge-2',
+    description: 'Role-based operations, fees, library, attendance & campus workflows.',
+    link: '/account/login/stafflogin',
   },
   {
     id: 'teacher',
@@ -58,8 +65,8 @@ const PortalSelection = () => {
 
   return (
     <div className="portal-selection-page d-flex flex-column min-vh-100 pt-3 pt-md-4 pb-4">
-      <Container className="">
-        <Row className="justify-content-center text-center mb-3">
+      <Container fluid className="px-3 px-md-4 px-xxl-5">
+        <Row className="justify-content-center text-center mb-4 mb-md-5">
           <Col xs={12} md={8} lg={6}>
             <div className="mb-2 mt-3 mt-md-4 pt-2">
               <img
@@ -78,10 +85,10 @@ const PortalSelection = () => {
           </Col>
         </Row>
 
-        <div className="portal-selection-wrapper">
-          <Row className="g-3 justify-content-center align-items-stretch">
+        <div className="portal-selection-wrapper mx-auto pt-3 pt-md-4" style={{ maxWidth: '1560px' }}>
+          <Row xs={1} sm={2} md={3} xl={5} className="g-3 justify-content-center align-items-stretch">
             {PORTAL_CARDS.map((card) => (
-              <Col key={card.id} xs={12} sm={6} md={6} lg={3} className="d-flex">
+              <Col key={card.id} className="d-flex">
                 <Link
                   to={card.link}
                   className="portal-card-link"

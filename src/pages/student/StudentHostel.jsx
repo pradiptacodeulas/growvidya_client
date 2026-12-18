@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Badge, Button, Card, ListGroup, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { fetchStudentHostelApi } from '../../api/studentPortal.api';
 import NoData from '../../components/common/NoData';
 
@@ -56,7 +56,7 @@ const StudentHostel = () => {
         { label: 'Room Number', badge: hostel.room_number ?? '-' },
         {
           label: 'Academic Session',
-          value: hostel.academic_year_name || hostel.academic_year || 'Current',
+          value: hostel.academic_year_name || hostel.academic_year || '—',
         },
         ...(hostel.created_at
           ? [{ label: 'Allocated On', value: formatDate(hostel.created_at) }]
@@ -124,7 +124,7 @@ const StudentHostel = () => {
           <div className="bg-light border-bottom p-3 p-md-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div>
               <div className="text-muted small fw-semibold mb-1">Assigned Residence</div>
-              <h4 className="fw-bold text-dark mb-2">{hostel.hostel_name || 'School Hostel'}</h4>
+              <h4 className="fw-bold text-dark mb-2">{hostel.hostel_name || '—'}</h4>
               <div className="d-flex align-items-center flex-wrap gap-2">
                 <Badge bg="primary" className="px-3 py-2">
                   {roomDisplay}
@@ -138,7 +138,7 @@ const StudentHostel = () => {
             <div className="text-md-end">
               <div className="text-muted small">Academic Session</div>
               <span className="fw-bold text-dark fs-6">
-                {hostel.academic_year_name || hostel.academic_year || 'Current'}
+                {hostel.academic_year_name || hostel.academic_year || '—'}
               </span>
             </div>
           </div>

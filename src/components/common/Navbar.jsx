@@ -190,8 +190,15 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
 
   const handleLogout = async (e) => {
     e.preventDefault();
-    const confirmed = await confirmLogout('Admin Portal');
+    const portalLabel = isSuperAdmin ? 'Admin Portal' : 'Staff Portal';
+    const confirmed = await confirmLogout(portalLabel);
     if (!confirmed) return;
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem(
+        'post_logout_login_path',
+        isSuperAdmin ? '/account/login/adminlogin' : '/account/login/stafflogin'
+      );
+    }
     dispatch(logoutAdmin());
   };
 

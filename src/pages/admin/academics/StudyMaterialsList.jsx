@@ -16,7 +16,7 @@ import {
   Spinner,
   Table,
 } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   fetchStudyMaterialsApi,
   fetchMaterialTypesApi,
@@ -52,6 +52,9 @@ import { resolveImageUrl, getApiBaseUrl } from '../../../utils/url.util';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import AppSelect from '../../../components/common/AppSelect';
+import RichTextEditor from '../../../components/common/RichTextEditor';
+import RichTextViewer from '../../../components/common/RichTextViewer';
+import { isRichTextEmpty } from '../../../utils/richText.util';
 
 const FILTER_STATUS_OPTIONS = [
   { value: '1', label: 'Active' },
@@ -646,7 +649,7 @@ const StudyMaterialsList = () => {
       const payload = {
         title: formData.title.trim(),
         chapter: formData.chapter.trim(),
-        description: formData.description.trim(),
+        description: isRichTextEmpty(formData.description) ? '' : formData.description.trim(),
         academic_year_id: formData.academic_year_id || undefined,
         material_type_id: formData.material_type_id || undefined,
         class_id: formData.class_id,
@@ -965,12 +968,9 @@ const StudyMaterialsList = () => {
           style={{ cursor: 'pointer' }}
           onClick={() => setFilterCollapse(!filterCollapse)}
         >
-          <div className="d-flex align-items-center gap-2">
-            <i className="ti ti-filter fs-5 text-primary"></i>
-            <Card.Title as="h5" className="mb-0 fw-bold">
-              Filter Study Material
-            </Card.Title>
-          </div>
+          <Card.Title as="h5" className="mb-0 fw-bold">
+            Filter Study Material
+          </Card.Title>
           <Button
             type="button"
             variant="light"
@@ -1493,7 +1493,6 @@ const StudyMaterialsList = () => {
         <Modal.Header closeButton closeVariant="white" className="bg-dark text-white py-3">
           <div>
             <Modal.Title as="h5" className="text-white fw-bold">
-              <i className="ti ti-file-text me-2 text-warning"></i>
               {viewMaterial?.title}
             </Modal.Title>
             <p className="text-white-50 small mb-0">
@@ -1556,13 +1555,17 @@ const StudyMaterialsList = () => {
                 </Card.Body>
               </Card>
 
-              {viewMaterial.description && (
+              {!isRichTextEmpty(viewMaterial.description) && (
                 <Card className="shadow-sm mb-3 bg-white">
                   <Card.Header className="bg-white py-2">
                     <h6 className="mb-0 fw-bold text-dark">Description</h6>
                   </Card.Header>
                   <Card.Body className="p-3">
-                    <p className="mb-0 text-muted">{viewMaterial.description}</p>
+                    <RichTextViewer
+                      html={viewMaterial.description}
+                      emptyText=""
+                      className="text-dark"
+                    />
                   </Card.Body>
                 </Card>
               )}
@@ -1617,7 +1620,6 @@ const StudyMaterialsList = () => {
       >
         <Modal.Header closeButton={!submitting}>
           <Modal.Title as="h5" className="fw-bold">
-            <i className="ti ti-square-rounded-plus me-2 text-primary"></i>
             {editingMaterial ? 'Edit Study Material' : 'Add Study Material'}
           </Modal.Title>
         </Modal.Header>
@@ -1775,12 +1777,12 @@ const StudyMaterialsList = () => {
               <Col xs={12}>
                 <Form.Group controlId="modal_description">
                   <Form.Label className="fw-semibold">Description</Form.Label>
-                  <Form.Control
-                    as="textarea"
-                    rows={3}
-                    placeholder="Detailed overview of the study material..."
+                  <RichTextEditor
                     value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    onChange={(html) => setFormData((prev) => ({ ...prev, description: html }))}
+                    placeholder="Detailed overview of the study material..."
+                    disabled={submitting}
+                    minHeight={180}
                   />
                 </Form.Group>
               </Col>
@@ -1877,7 +1879,6 @@ const StudyMaterialsList = () => {
       >
         <Modal.Header closeButton closeVariant="white" className="bg-dark text-white py-3">
           <Modal.Title as="h5" className="text-white fw-bold">
-            <i className="ti ti-folders me-2 text-warning"></i>
             Manage Material Types
           </Modal.Title>
         </Modal.Header>

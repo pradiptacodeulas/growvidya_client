@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Badge, Breadcrumb, Button, Col, Modal, Row, Spinner, Stack } from 'react-bootstrap';
 import { fetchHostelRoomsApi, deleteHostelRoomApi } from '../../../api/adminHostel.api';
 import DataTable from '../../../components/common/DataTable';

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Badge, Button, Card, Col, Row, Spinner, Table } from 'react-bootstrap';
 import { fetchTeacherAssignedHostelApi } from '../../../api/teacherHostel.api';
 import NoData from '../../../components/common/NoData';
@@ -163,7 +163,6 @@ const TeacherMyHostel = () => {
           <Card className="shadow-sm">
             <Card.Header className="bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
               <Card.Title as="h5" className="mb-0 text-dark fw-semibold">
-                <i className="ti ti-building-community me-2 text-primary"></i>
                 Assigned Hostel Information
               </Card.Title>
               <Badge bg="success-subtle" text="success" className="border border-success-subtle fw-medium px-3 py-2">

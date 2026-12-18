@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, Card, Col, Form, Row, Spinner, Table } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import bootstrap5Plugin from '@fullcalendar/bootstrap5';
@@ -137,7 +137,7 @@ const getStatusBadge = (status) => {
 
 const getEventColor = (status) => {
   if (status === 'ongoing') return '#198754';
-  if (status === 'upcoming') return '#0d6efd';
+  if (status === 'upcoming') return '#0A2540';
   return '#6c757d';
 };
 

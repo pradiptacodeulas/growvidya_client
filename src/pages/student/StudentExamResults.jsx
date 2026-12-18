@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import { Accordion, Badge, Button, Card, Spinner, Table } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { fetchStudentExamResultsApi } from '../../api/studentPortal.api';
 import { openMarksheetPdfInTab } from '../../pdf/recordsPdf';
 import NoData from '../../components/common/NoData';
@@ -128,13 +128,13 @@ const StudentExamResults = () => {
       const studentFullName =
         student?.full_name ||
         `${student?.first_name || ''} ${student?.last_name || ''}`.trim() ||
-        'Student';
+        '';
 
       await openMarksheetPdfInTab(
         [
           {
             school: {
-              school_name: student?.school_name || student?.schoolName || 'School',
+              school_name: student?.school_name || student?.schoolName || '',
               school_address: student?.school_address || '',
             },
             student: {
@@ -156,7 +156,7 @@ const StudentExamResults = () => {
               grand_full_marks: totalFull,
               overall_percentage: exam.percentage ?? pct,
               overall_grade: exam.overallGrade || exam.grade || '-',
-              result_status: exam.result_status || 'PASS',
+              result_status: exam.result_status || '',
             },
           },
         ],
@@ -242,7 +242,7 @@ const StudentExamResults = () => {
                             {exam.exam_name || exam.name || `Examination ${eIdx + 1}`}
                           </span>
                           <span className="text-muted small">
-                            Session: {exam.academic_year || 'Current Session'} &middot; Class:{' '}
+                            {exam.academic_year ? `Session: ${exam.academic_year} · ` : ''}Class:{' '}
                             {examClass}
                           </span>
                         </div>

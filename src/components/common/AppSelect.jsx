@@ -19,8 +19,8 @@ const buildBootstrapStyles = ({ size, isInvalid, customStyles }) => {
           boxShadow = '0 0 0 0.25rem rgba(220, 53, 69, 0.25)';
         }
       } else if (state.isFocused) {
-        borderColor = '#86b7fe';
-        boxShadow = '0 0 0 0.25rem rgba(13, 110, 253, 0.25)';
+        borderColor = '#6e859c';
+        boxShadow = '0 0 0 0.25rem rgba(var(--bs-primary-rgb, 10, 37, 64), 0.25)';
       }
 
       return {
@@ -34,7 +34,7 @@ const buildBootstrapStyles = ({ size, isInvalid, customStyles }) => {
         cursor: state.isDisabled ? 'not-allowed' : 'default',
         transition: 'border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out',
         '&:hover': {
-          borderColor: isInvalid ? '#dc3545' : state.isFocused ? '#86b7fe' : '#ced4da',
+          borderColor: isInvalid ? '#dc3545' : state.isFocused ? '#6e859c' : '#ced4da',
         },
       };
     },
@@ -81,24 +81,24 @@ const buildBootstrapStyles = ({ size, isInvalid, customStyles }) => {
     }),
     multiValue: (base) => ({
       ...base,
-      backgroundColor: '#cfe2ff',
+      backgroundColor: 'var(--bs-primary-bg-subtle, #dfe5ec)',
       borderRadius: '0.25rem',
       margin: '2px 2px 2px 0',
     }),
     multiValueLabel: (base) => ({
       ...base,
-      color: '#052c65',
+      color: 'var(--bs-primary-text-emphasis, #061626)',
       fontSize: '0.85em',
       fontWeight: 500,
       padding: '2px 6px',
     }),
     multiValueRemove: (base) => ({
       ...base,
-      color: '#052c65',
+      color: 'var(--bs-primary-text-emphasis, #061626)',
       cursor: 'pointer',
       '&:hover': {
-        backgroundColor: '#9ec5fe',
-        color: '#052c65',
+        backgroundColor: 'var(--bs-primary-border-subtle, #b6c4d4)',
+        color: 'var(--bs-primary-text-emphasis, #061626)',
       },
     }),
     menuPortal: (base) => ({
@@ -125,13 +125,13 @@ const buildBootstrapStyles = ({ size, isInvalid, customStyles }) => {
       padding: '0.45rem 0.75rem',
       cursor: state.isDisabled ? 'not-allowed' : 'pointer',
       backgroundColor: state.isSelected
-        ? '#0d6efd'
+        ? 'var(--bs-primary, #0a2540)'
         : state.isFocused
         ? '#e9ecef'
         : 'transparent',
       color: state.isSelected ? '#ffffff' : state.isDisabled ? '#6c757d' : '#212529',
       '&:active': {
-        backgroundColor: state.isSelected ? '#0d6efd' : '#dee2e6',
+        backgroundColor: state.isSelected ? 'var(--bs-primary, #0a2540)' : '#dee2e6',
       },
     }),
     noOptionsMessage: (base) => ({

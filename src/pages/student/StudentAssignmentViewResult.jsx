@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Badge, Card, Col, Modal, Row, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { fetchStudentAssignmentResultApi } from '../../api/studentPortal.api';
 import { decodeParam } from '../../utils/idHelper';
 import { resolveImageUrl } from '../../utils/url.util';

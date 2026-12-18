@@ -1,15 +1,41 @@
 import apiClient from './axios.config';
 
 export const parentLoginApi = async (credentials) => {
-  return apiClient.post('/parent/auth/login', credentials);
+  return apiClient.post('/parent/auth/login', {
+    ...credentials,
+    rememberMe: Boolean(credentials?.rememberMe),
+  });
 };
 
 export const requestParentPasscodeApi = async (identifier) => {
   return apiClient.post('/parent/auth/request-passcode', { identifier, email: identifier });
 };
 
-export const verifyParentPasscodeApi = async (identifier, passcode) => {
-  return apiClient.post('/parent/auth/verify-passcode', { identifier, email: identifier, passcode });
+export const verifyParentPasscodeApi = async (identifier, passcode, rememberMe = false) => {
+  return apiClient.post('/parent/auth/verify-passcode', {
+    identifier,
+    email: identifier,
+    passcode,
+    rememberMe: Boolean(rememberMe),
+  });
+};
+
+export const setParentInitialPasswordApi = async ({
+  setupToken,
+  newPassword,
+  confirmPassword,
+  rememberMe = false,
+}) => {
+  return apiClient.post('/parent/auth/set-initial-password', {
+    setupToken,
+    newPassword,
+    confirmPassword,
+    rememberMe: Boolean(rememberMe),
+  });
+};
+
+export const refreshParentSessionApi = async () => {
+  return apiClient.post('/parent/auth/refresh', {}, { _skipAuthRefresh: true });
 };
 
 export const requestParentForgotPasswordOtpApi = async (email) => {

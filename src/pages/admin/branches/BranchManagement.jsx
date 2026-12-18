@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Badge, Button, Card, Col, Form, InputGroup, Modal, Row, Spinner, Table } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import AppSelect from '../../../components/common/AppSelect';
 import {
   fetchBranchesSummaryApi,
@@ -1395,8 +1395,7 @@ const BranchManagement = () => {
       {/* 3-Step Super Admin Permanent Branch Deletion Modal */}
       <Modal show={showDeleteModal} onHide={handleCloseDeleteModal} centered>
         <Modal.Header closeButton={!requestingDeleteOtp && !deleting} className="border-bottom py-3 px-4">
-          <Modal.Title as="h5" className="fw-bold text-danger d-flex align-items-center gap-2">
-            <i className="ti ti-alert-triangle fs-5"></i>
+          <Modal.Title as="h5" className="fw-bold text-danger">
             <span>
               {deleteStep === 'warning'
                 ? 'Permanent Branch Deletion Warning'

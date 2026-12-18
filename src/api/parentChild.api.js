@@ -2,7 +2,12 @@ import apiClient from './axios.config';
 import { sortAcademicYearsDesc, sortExamsDesc } from '../utils/dropdownSort.util';
 
 const withStudent = (endpoint, studentId, params = {}) => {
-  const queryParams = new URLSearchParams(params);
+  const queryParams = new URLSearchParams();
+  Object.entries(params || {}).forEach(([key, val]) => {
+    if (val !== undefined && val !== null && String(val) !== '') {
+      queryParams.set(key, String(val));
+    }
+  });
   if (studentId) queryParams.set('student_id', studentId);
   const q = queryParams.toString();
   return `${endpoint}${q ? `?${q}` : ''}`;
@@ -43,8 +48,8 @@ export const fetchChildSyllabusApi = async (studentId, params = {}) => {
   return apiClient.get(withStudent('/parent/child/syllabus', studentId, params));
 };
 
-export const fetchChildStudyMaterialsApi = async (studentId) => {
-  return apiClient.get(withStudent('/parent/child/study-materials', studentId));
+export const fetchChildStudyMaterialsApi = async (studentId, params = {}) => {
+  return apiClient.get(withStudent('/parent/child/study-materials', studentId, params));
 };
 
 export const fetchChildMaterialTypesApi = async () => {
@@ -71,12 +76,12 @@ export const fetchChildActivitiesApi = async (studentId) => {
   return apiClient.get(withStudent('/parent/child/activities', studentId));
 };
 
-export const fetchChildDocumentsApi = async (studentId) => {
-  return apiClient.get(withStudent('/parent/child/documents', studentId));
+export const fetchChildDocumentsApi = async (studentId, params = {}) => {
+  return apiClient.get(withStudent('/parent/child/documents', studentId, params));
 };
 
-export const fetchParentNoticesApi = async (studentId) => {
-  return apiClient.get(withStudent('/parent/child/notices', studentId));
+export const fetchParentNoticesApi = async (studentId, params = {}) => {
+  return apiClient.get(withStudent('/parent/child/notices', studentId, params));
 };
 
 export const fetchParentHolidaysApi = async (studentId) => {

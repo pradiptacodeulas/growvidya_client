@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Card, Col, Row, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   fetchClassByIdApi,
   fetchClassesApi,
@@ -90,8 +90,7 @@ const RoutineSectionView = () => {
         ) : (
           <Card className="mb-4 shadow-sm">
             <Card.Header className="bg-white py-3">
-              <Card.Title as="h5" className="mb-0 fw-bold d-flex align-items-center">
-                <i className="ti ti-school me-2 text-primary fs-5"></i>
+              <Card.Title as="h5" className="mb-0 fw-bold">
                 Class : {classInfo?.class_name || classId}
               </Card.Title>
             </Card.Header>

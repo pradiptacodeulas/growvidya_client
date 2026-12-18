@@ -1,7 +1,19 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { studentLoginApi, verifyStudentPasscodeApi, getStudentProfileApi, studentLogoutApi } from '../../api/studentAuth.api';
+import {
+  studentLoginApi,
+  verifyStudentPasscodeApi,
+  getStudentProfileApi,
+  studentLogoutApi,
+} from '../../api/studentAuth.api';
 import { unsubscribeFromWebPush } from '../../services/webPush.service';
 import { disconnectSocket } from '../../services/socket.service';
+import {
+  broadcastPortalLogout,
+  cancelProactiveRefresh,
+  clearPortalAccessToken,
+  scheduleProactiveRefresh,
+  setPortalAccessToken,
+} from '../../utils/sessionManager';
 
 // Async Thunks
 export const loginStudent = createAsyncThunk(
@@ -14,29 +26,37 @@ export const loginStudent = createAsyncThunk(
       const student = resData.student;
 
       if (token) {
-        localStorage.setItem('student_token', token);
+        setPortalAccessToken('student', token, { broadcast: false });
       }
       return { student, token };
     } catch (error) {
       if (!error.response) {
-        return rejectWithValue('Network error: Unable to reach backend server. Please verify server connection.');
+        return rejectWithValue({
+          message: 'Network error: Unable to reach backend server. Please verify server connection.',
+        });
       }
-      return rejectWithValue(error.response?.data?.message || 'Login failed. Please check your credentials.');
+      const errBody = error.response?.data || {};
+      const errDetails = errBody.errors || errBody.data || {};
+      return rejectWithValue({
+        message: errBody.message || 'Login failed. Please check your credentials.',
+        code: errDetails.code || errBody.code || null,
+        schools: Array.isArray(errDetails.schools) ? errDetails.schools : null,
+      });
     }
   }
 );
 
 export const loginStudentWithPasscode = createAsyncThunk(
   'studentAuth/loginStudentWithPasscode',
-  async ({ identifier, passcode }, { rejectWithValue }) => {
+  async ({ identifier, passcode, rememberMe = false, schoolId = null }, { rejectWithValue }) => {
     try {
-      const response = await verifyStudentPasscodeApi(identifier, passcode);
+      const response = await verifyStudentPasscodeApi(identifier, passcode, rememberMe, schoolId);
       const resData = response.data?.data || response.data || {};
       const token = resData.token;
       const student = resData.student;
 
       if (token) {
-        localStorage.setItem('student_token', token);
+        setPortalAccessToken('student', token, { broadcast: false });
       }
       return { student, token };
     } catch (error) {
@@ -65,17 +85,17 @@ export const checkStudentAuth = createAsyncThunk(
 
       const response = await getStudentProfileApi();
       const resData = response.data?.data || response.data || {};
+      scheduleProactiveRefresh('student');
       return resData.student || resData;
-    } catch (error) {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('student_token');
-      }
+    } catch {
+      clearPortalAccessToken('student');
       return rejectWithValue('Student session invalid or expired');
     }
   }
 );
 
 export const logoutStudent = createAsyncThunk('studentAuth/logoutStudent', async () => {
+  cancelProactiveRefresh('student');
   const token = typeof window !== 'undefined' ? localStorage.getItem('student_token') : null;
   // Unregister web push & disconnect socket BEFORE clearing auth credentials
   await unsubscribeFromWebPush(token).catch(() => {});
@@ -83,13 +103,19 @@ export const logoutStudent = createAsyncThunk('studentAuth/logoutStudent', async
 
   try {
     await studentLogoutApi();
-  } catch (e) {
+  } catch {
     // Ignore network errors
   } finally {
-    localStorage.removeItem('student_token');
+    clearPortalAccessToken('student');
+    broadcastPortalLogout('student');
   }
 });
 
+const initialStudentPathname = typeof window !== 'undefined' ? window.location.pathname || '' : '';
+const isInitialProtectedStudentPath =
+  initialStudentPathname.startsWith('/student') &&
+  !initialStudentPathname.startsWith('/studentaccount') &&
+  !initialStudentPathname.startsWith('/student/login');
 const hasStudentToken = typeof window !== 'undefined' ? Boolean(localStorage.getItem('student_token')) : false;
 
 const studentAuthSlice = createSlice({
@@ -98,7 +124,7 @@ const studentAuthSlice = createSlice({
     student: null,
     isAuthenticated: false,
     loading: false,
-    checkingAuth: hasStudentToken,
+    checkingAuth: hasStudentToken || isInitialProtectedStudentPath,
     error: null,
   },
   reducers: {
@@ -106,6 +132,7 @@ const studentAuthSlice = createSlice({
       state.error = null;
     },
     resetStudentAuthState: (state) => {
+      cancelProactiveRefresh('student');
       state.student = null;
       state.isAuthenticated = false;
       state.loading = false;
@@ -126,14 +153,21 @@ const studentAuthSlice = createSlice({
       .addCase(loginStudent.fulfilled, (state, action) => {
         state.loading = false;
         state.isAuthenticated = true;
+        state.checkingAuth = false;
         state.student = action.payload.student;
         state.error = null;
       })
       .addCase(loginStudent.rejected, (state, action) => {
         state.loading = false;
         state.isAuthenticated = false;
+        state.checkingAuth = false;
         state.student = null;
-        state.error = action.payload;
+        state.error =
+          typeof action.payload === 'string'
+            ? action.payload
+            : action.payload?.code === 'MULTIPLE_SCHOOLS_FOUND'
+              ? null
+              : action.payload?.message || 'Login failed.';
       })
       // loginStudentWithPasscode
       .addCase(loginStudentWithPasscode.pending, (state) => {
@@ -143,12 +177,14 @@ const studentAuthSlice = createSlice({
       .addCase(loginStudentWithPasscode.fulfilled, (state, action) => {
         state.loading = false;
         state.isAuthenticated = true;
+        state.checkingAuth = false;
         state.student = action.payload.student;
         state.error = null;
       })
       .addCase(loginStudentWithPasscode.rejected, (state, action) => {
         state.loading = false;
         state.isAuthenticated = false;
+        state.checkingAuth = false;
         state.student = null;
         state.error = action.payload;
       })

@@ -9,7 +9,7 @@ import { resolveImageUrl } from '../../utils/url.util';
 import usePermission from '../../hooks/usePermission';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { fetchBranchesApi } from '../../api/branch.api';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 
 const WARD_MODULES = ['ward/students', 'ward/parents'];
 const STAFF_MODULES = ['staff/teachers', 'staff/users'];
@@ -306,8 +306,15 @@ const Sidebar = ({
   const handleLogout = async (e) => {
     e.preventDefault();
     if (onCloseMobileMenu) onCloseMobileMenu();
-    const confirmed = await confirmLogout('Admin Portal');
+    const portalLabel = isSchoolSuperAdmin ? 'Admin Portal' : 'Staff Portal';
+    const confirmed = await confirmLogout(portalLabel);
     if (!confirmed) return;
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem(
+        'post_logout_login_path',
+        isSchoolSuperAdmin ? '/account/login/adminlogin' : '/account/login/stafflogin'
+      );
+    }
     dispatch(logoutAdmin());
   };
 

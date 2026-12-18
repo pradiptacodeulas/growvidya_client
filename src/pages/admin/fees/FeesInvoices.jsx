@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Alert,
   Badge,
@@ -858,7 +858,7 @@ const FeesInvoices = () => {
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col xs="auto">
           <h3 className="mb-1 fw-bold">
-            <i className="ti ti-file-invoice me-2 text-primary"></i>Fee Invoices &amp; Demands
+            Fee Invoices &amp; Demands
           </h3>
           <Breadcrumb className="mb-0">
             <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>
@@ -909,7 +909,7 @@ const FeesInvoices = () => {
       <Card className="shadow-sm mb-4">
         <Card.Header className="bg-white py-3">
           <Card.Title as="h5" className="mb-0 fw-bold">
-            <i className="ti ti-filter me-2 text-primary"></i>Filter Invoices
+            Filter Invoices
           </Card.Title>
         </Card.Header>
         <Card.Body className="py-3">
@@ -1052,7 +1052,7 @@ const FeesInvoices = () => {
           <Row className="align-items-center justify-content-between g-2">
             <Col xs="auto">
               <Card.Title as="h5" className="mb-0 fw-bold">
-                <i className="ti ti-list-details me-2 text-primary"></i>All Student Invoices
+                All Student Invoices
               </Card.Title>
             </Col>
             <Col sm={5} md={4}>
@@ -1257,7 +1257,7 @@ const FeesInvoices = () => {
         <Form onSubmit={handleGenerateSubmit}>
           <Modal.Header closeButton={!generating} closeVariant="white" className="bg-primary text-white">
             <Modal.Title as="h5" className="text-white fw-bold">
-              <i className="ti ti-file-plus me-2"></i>Generate Batch Invoices
+              Generate Batch Invoices
             </Modal.Title>
           </Modal.Header>
 
@@ -1554,7 +1554,7 @@ const FeesInvoices = () => {
         <Form onSubmit={handleBulkGenerateSubmit}>
           <Modal.Header closeButton={!bulkGenerating}>
             <Modal.Title as="h5" className="fw-bold">
-              <i className="ti ti-files me-2 text-primary"></i>Bulk Auto-Generate Invoices
+              Bulk Auto-Generate Invoices
             </Modal.Title>
           </Modal.Header>
 

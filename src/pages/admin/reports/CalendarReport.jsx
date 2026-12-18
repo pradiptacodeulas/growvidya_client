@@ -12,7 +12,7 @@ import {
   Stack,
   Table,
 } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { getCalendarEventsApi } from '../../../api/adminReport.api';
 import NoData from '../../../components/common/NoData';
 import RichTextViewer from '../../../components/common/RichTextViewer';
@@ -654,7 +654,6 @@ const CalendarReport = () => {
       <Modal show={showModal} onHide={() => setShowModal(false)} centered>
         <Modal.Header closeButton>
           <Modal.Title as="h5" className="fw-bold text-dark">
-            <i className="ti ti-calendar-event me-2 text-primary"></i>
             Event Details
           </Modal.Title>
         </Modal.Header>
@@ -713,7 +712,6 @@ const CalendarReport = () => {
       >
         <Modal.Header closeButton>
           <Modal.Title as="h5" className="fw-bold text-dark d-flex align-items-center gap-2 flex-wrap">
-            <i className="ti ti-calendar-stats text-primary"></i>
             <span>
               {selectedDayModal?.date
                 ? selectedDayModal.date.toLocaleDateString('en-GB', {

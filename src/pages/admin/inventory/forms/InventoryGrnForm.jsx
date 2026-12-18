@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../../utils/toast';
 import {
   Alert,
   Badge,
@@ -310,11 +310,7 @@ const InventoryGrnForm = () => {
     <div className="content">
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col>
-          <h3 className="mb-1 fw-bold">Post Goods Receipt Note (GRN)</h3>
-          <p className="text-muted small mb-0">
-            Receive inward goods against a Purchase Order or direct vendor invoice and update store
-            stock &amp; weighted average valuation.
-          </p>
+          <h3 className="mb-0 fw-bold">Post Goods Receipt Note (GRN)</h3>
         </Col>
         <Col xs="auto">
           <Button
@@ -476,15 +472,9 @@ const InventoryGrnForm = () => {
 
           <Card className="shadow-sm mb-3">
             <Card.Header className="bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-              <div>
-                <Card.Title as="h5" className="mb-0 fw-bold">
-                  Received Line Items
-                </Card.Title>
-                <span className="small text-muted">
-                  Enter challan, accepted, rejected, and free quantities along with landed unit
-                  cost.
-                </span>
-              </div>
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                Received Line Items
+              </Card.Title>
               <Button
                 type="button"
                 variant="outline-primary"

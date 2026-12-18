@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Alert,
   Badge,
@@ -489,27 +489,15 @@ const FeesPaymentsList = () => {
         />
         <Tab
           eventKey="Pending Verification"
-          title={
-            <span>
-              <i className="ti ti-clock me-1"></i>Verification Pending
-            </span>
-          }
+          title="Verification Pending"
         />
         <Tab
           eventKey="Success"
-          title={
-            <span>
-              <i className="ti ti-circle-check me-1"></i>Verified
-            </span>
-          }
+          title="Verified"
         />
         <Tab
           eventKey="Rejected"
-          title={
-            <span>
-              <i className="ti ti-circle-x me-1"></i>Rejected
-            </span>
-          }
+          title="Rejected"
         />
       </Tabs>
 
@@ -576,15 +564,9 @@ const FeesPaymentsList = () => {
         {selectedPayment && (
           <>
             <Modal.Header closeButton={!verifying} closeVariant="white" className="bg-primary text-white">
-              <div>
-                <Modal.Title as="h5" className="fw-bold text-white mb-0">
-                  <i className="ti ti-checklist me-2"></i>Verify Fee Payment Receipt
-                </Modal.Title>
-                <div className="small text-white opacity-75">
-                  Receipt #{selectedPayment.receipt_no} &bull; Student: {selectedPayment.first_name}{' '}
-                  {selectedPayment.last_name || ''}
-                </div>
-              </div>
+              <Modal.Title as="h5" className="fw-bold text-white mb-0">
+                Verify Fee Payment Receipt
+              </Modal.Title>
             </Modal.Header>
 
             <Modal.Body className="p-4">
@@ -624,7 +606,7 @@ const FeesPaymentsList = () => {
               <Card className="mb-3 shadow-sm">
                 <Card.Header className="bg-white py-2 px-3 d-flex justify-content-between align-items-center">
                   <span className="fw-bold text-dark small">
-                    <i className="ti ti-file-invoice text-primary me-1"></i>Fee Invoice Breakdown
+                    Fee Invoice Breakdown
                   </span>
                   <span className="small text-muted">
                     Invoice #{selectedPayment.invoice_no || selectedPayment.invoice_id || 'N/A'}
@@ -686,8 +668,7 @@ const FeesPaymentsList = () => {
               <Card className="mb-3 shadow-sm">
                 <Card.Header className="bg-white py-2 px-3">
                   <span className="fw-bold text-dark small">
-                    <i className="ti ti-credit-card text-primary me-1"></i>Bank &amp; Transaction
-                    Details (For Bank Reconciliation)
+                    Bank &amp; Transaction Details (For Bank Reconciliation)
                   </span>
                 </Card.Header>
                 <Card.Body className="p-3">
@@ -748,7 +729,7 @@ const FeesPaymentsList = () => {
               <Card className="mb-3 shadow-sm">
                 <Card.Header className="bg-white py-2 px-3 d-flex justify-content-between align-items-center">
                   <span className="fw-bold text-dark small">
-                    <i className="ti ti-photo text-primary me-1"></i>Uploaded Payment Receipt Proof
+                    Uploaded Payment Receipt Proof
                   </span>
                   {selectedPayment.receipt_file && (
                     <Button

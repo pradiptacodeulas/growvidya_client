@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
 import { Button, Card, Spinner } from 'react-bootstrap';
 import Navbar from '../components/common/Navbar';
 import Sidebar from '../components/common/Sidebar';
@@ -10,11 +11,14 @@ import NotificationPermissionBanner from '../components/common/NotificationPermi
 import { useSubscription } from '../context/SubscriptionContext';
 import usePermission from '../hooks/usePermission';
 import { useMessageNotificationSync } from '../hooks/useMessageNotificationSync';
+import { logoutAdmin } from '../store/slices/authSlice';
+import { confirmLogout } from '../utils/confirmModal';
 
 const AdminLayout = () => {
   useMessageNotificationSync();
   const location = useLocation();
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const { isSuperAdmin } = usePermission();
   const {
     isExpired,
@@ -66,6 +70,19 @@ const AdminLayout = () => {
 
   const closeMobileMenu = () => {
     setIsMobileMenuOpen(false);
+  };
+
+  const handleLockedLogout = async () => {
+    const portalLabel = isSuperAdmin ? 'Admin Portal' : 'Staff Portal';
+    const confirmed = await confirmLogout(portalLabel);
+    if (!confirmed) return;
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem(
+        'post_logout_login_path',
+        isSuperAdmin ? '/account/login/adminlogin' : '/account/login/stafflogin'
+      );
+    }
+    dispatch(logoutAdmin());
   };
 
   const handleMouseEnter = () => {
@@ -132,9 +149,12 @@ const AdminLayout = () => {
                   Operational modules for your institution are currently paused. All school records and data remain 100% safe.
                   Please contact your <strong>School Principal or Super Administrator</strong> to restore portal access.
                 </p>
-                <div className="d-flex justify-content-center gap-2">
+                <div className="d-flex justify-content-center gap-2 flex-wrap">
                   <Button as={Link} to="/admin/help-support" variant="outline-primary" className="px-4">
                     <i className="ti ti-headset me-2"></i>Help &amp; Support
+                  </Button>
+                  <Button type="button" variant="outline-danger" className="px-4" onClick={handleLockedLogout}>
+                    <i className="ti ti-logout me-2"></i>Logout
                   </Button>
                 </div>
               </Card>

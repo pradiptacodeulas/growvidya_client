@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Badge, Card, Col, Row, Spinner } from 'react-bootstrap';
 import {
   fetchTeacherClassByIdApi,
@@ -154,8 +154,7 @@ const TeacherAssignmentSubjectView = () => {
           {/* Section Header Card */}
           <Card className="shadow-sm border mb-4">
             <Card.Header className="bg-light d-flex align-items-center justify-content-between flex-wrap gap-2 py-3 px-4 border-bottom-0">
-              <Card.Title as="h5" className="mb-0 text-dark fw-bold d-flex align-items-center">
-                <i className="ti ti-chalkboard me-2 text-primary fs-5"></i>
+              <Card.Title as="h5" className="mb-0 text-dark fw-bold">
                 Class : {className} - Section {sectionName}
               </Card.Title>
               <Badge bg="white" text="primary" className="border px-3 py-2 fw-semibold shadow-sm">

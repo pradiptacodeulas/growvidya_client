@@ -1,7 +1,7 @@
 /* ==========================================================================
    Growvidya Tiptap Rich Text Editor & Read-Only Content Styles
    Shared between <RichTextEditor /> and <RichTextViewer /> so edited content
-   looks identical across Admin, Teacher, Parent, and Student portals.
+   looks identical across Admin and Teacher portals.
    ========================================================================== */
 
 .tiptap-wrapper {
@@ -13,8 +13,8 @@
 }
 
 .tiptap-wrapper:focus-within {
-  border-color: #86b7fe;
-  box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.15);
+  border-color: #6e859c;
+  box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb, 10, 37, 64), 0.15);
 }
 
 .tiptap-wrapper.tiptap-disabled {
@@ -55,9 +55,9 @@
 }
 
 .tiptap-toolbar-btn.is-active {
-  background-color: #e7f1ff;
-  border-color: #b6d4fe;
-  color: #0d6efd;
+  background-color: var(--bs-primary-bg-subtle, #dfe5ec);
+  border-color: var(--bs-primary-border-subtle, #b6c4d4);
+  color: var(--bs-primary, #0a2540);
   font-weight: 600;
 }
 
@@ -85,8 +85,8 @@
 }
 
 .tiptap-toolbar-select:focus {
-  border-color: #86b7fe;
-  box-shadow: 0 0 0 0.15rem rgba(13, 110, 253, 0.15);
+  border-color: #6e859c;
+  box-shadow: 0 0 0 0.15rem rgba(var(--bs-primary-rgb, 10, 37, 64), 0.15);
 }
 
 /* Contextual Table Controls Sub-Bar */
@@ -146,7 +146,7 @@
 }
 
 .tiptap-bubble-menu .tiptap-bubble-btn.is-active {
-  background-color: #0d6efd;
+  background-color: var(--bs-primary, #0a2540);
   color: #ffffff;
 }
 
@@ -263,7 +263,7 @@
 
 .tiptap-editor-content .ProseMirror blockquote,
 .rich-text-content blockquote {
-  border-left: 3px solid #0d6efd;
+  border-left: 3px solid var(--bs-primary, #0a2540);
   background-color: #f8fafc;
   padding: 0.5rem 0.9rem;
   margin: 0.75rem 0;
@@ -281,7 +281,7 @@
 
 .tiptap-editor-content .ProseMirror a,
 .rich-text-content a {
-  color: #0d6efd;
+  color: var(--bs-primary, #0a2540);
   text-decoration: underline;
   word-break: break-word;
 }
@@ -336,7 +336,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(13, 110, 253, 0.12);
+  background: rgba(var(--bs-primary-rgb, 10, 37, 64), 0.12);
   pointer-events: none;
 }
 

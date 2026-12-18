@@ -1,7 +1,7 @@
 import { getServerBaseUrl, resolveImageUrl } from '../../../utils/url.util';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Alert,
   Badge,
@@ -17,6 +17,7 @@ import {
   Table,
 } from 'react-bootstrap';
 import AppSelect from '../../../components/common/AppSelect';
+import Avatar from '../../../components/common/Avatar';
 import apiClient from '../../../api/axios.config';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
 import { useSubscription } from '../../../context/SubscriptionContext';
@@ -177,15 +178,15 @@ const AddStudent = () => {
 
   // Tab State
   const tabList = [
-    { id: 'personal', label: 'Personal Information', icon: 'ti-user' },
-    { id: 'parents', label: 'Parents & Guardian Information', icon: 'ti-users' },
-    { id: 'siblings', label: 'Siblings', icon: 'ti-user-heart' },
-    { id: 'address', label: 'Address', icon: 'ti-map-pin' },
-    { id: 'transport', label: 'Transport Information', icon: 'ti-bus' },
-    { id: 'hostel', label: 'Hostel Information', icon: 'ti-building-community' },
-    { id: 'documents', label: 'Documents', icon: 'ti-file-text' },
-    { id: 'medical', label: 'Medical History', icon: 'ti-first-aid-kit' },
-    { id: 'previous', label: 'Previous School Details', icon: 'ti-history' },
+    { id: 'personal', label: 'Personal Information' },
+    { id: 'parents', label: 'Parents & Guardian Information' },
+    { id: 'siblings', label: 'Siblings' },
+    { id: 'address', label: 'Address' },
+    { id: 'transport', label: 'Transport Information' },
+    { id: 'hostel', label: 'Hostel Information' },
+    { id: 'documents', label: 'Documents' },
+    { id: 'medical', label: 'Medical History' },
+    { id: 'previous', label: 'Previous School Details' },
   ];
 
   const [activeTab, setActiveTab] = useState('personal');
@@ -347,6 +348,10 @@ const AddStudent = () => {
   // Tab 3: Siblings State
   const [hasSibling, setHasSibling] = useState('0'); // 0=No, 1=Yes
   const [siblings, setSiblings] = useState([]);
+  const [siblingSearchText, setSiblingSearchText] = useState('');
+  const [siblingSearchResults, setSiblingSearchResults] = useState([]);
+  const [isSearchingSibling, setIsSearchingSibling] = useState(false);
+  const [hasSearchedSibling, setHasSearchedSibling] = useState(false);
 
   // Tab 4: Address State
   const [currentAddress, setCurrentAddress] = useState({
@@ -546,19 +551,43 @@ const AddStudent = () => {
         } catch (secErr) {}
       }
 
-      // Siblings
+      // Siblings (hybrid: linked enrolled students + manual text entries)
       if (Array.isArray(s.siblings) && s.siblings.length > 0) {
         setHasSibling('1');
-        const mappedSiblings = s.siblings.map((sib, idx) => ({
-          id: sib.id || Date.now() + idx,
-          student_name: sib.student_name || sib.name || '',
-          class_id: sib.class_id ? String(sib.class_id) : (sib.class ? String(sib.class) : ''),
-          section_id: sib.section_id ? String(sib.section_id) : (sib.section ? String(sib.section) : ''),
-          roll_number: sib.roll_number ? String(sib.roll_number) : '',
-        }));
+        const mappedSiblings = s.siblings.map((sib, idx) => {
+          const linkedId = sib.is_linked && (sib.sibling_student_id || sib.id)
+            ? Number(sib.sibling_student_id || sib.id)
+            : null;
+          if (linkedId) {
+            return {
+              id: `linked_${linkedId}`,
+              record_id: sib.record_id || null,
+              is_linked: true,
+              sibling_student_id: linkedId,
+              student_name: sib.full_name || sib.student_name || `${sib.first_name || ''} ${sib.last_name || ''}`.trim(),
+              admission_number: sib.admission_number || '',
+              class_id: sib.class_id ? String(sib.class_id) : '',
+              class_name: sib.class_name || '',
+              section_id: sib.section_id ? String(sib.section_id) : '',
+              section_name: sib.section_name || '',
+              roll_number: sib.roll_number ? String(sib.roll_number) : '',
+              picture: sib.picture || null,
+            };
+          }
+          return {
+            id: sib.record_id ? `manual_${sib.record_id}` : `manual_${Date.now()}_${idx}`,
+            record_id: sib.record_id || null,
+            is_linked: false,
+            sibling_student_id: null,
+            student_name: sib.student_name || sib.full_name || sib.name || '',
+            class_id: sib.class_id ? String(sib.class_id) : (sib.class ? String(sib.class) : ''),
+            section_id: sib.section_id ? String(sib.section_id) : (sib.section ? String(sib.section) : ''),
+            roll_number: sib.roll_number ? String(sib.roll_number) : '',
+          };
+        });
         setSiblings(mappedSiblings);
         for (const sib of mappedSiblings) {
-          if (sib.class_id) {
+          if (!sib.is_linked && sib.class_id) {
             try {
               const sibSecRes = await apiClient.get('/admin/academics/sections', {
                 params: {
@@ -573,6 +602,9 @@ const AddStudent = () => {
             } catch (_) {}
           }
         }
+      } else {
+        setHasSibling('0');
+        setSiblings([]);
       }
 
       // Parents & Guardian Info
@@ -1318,14 +1350,11 @@ const AddStudent = () => {
     }
   };
 
-  // Image & Document Upload Limits (Aligned with UI labels & backend validation)
-  const MAX_IMAGE_SIZE = 100 * 1024; // 100 KB
-  const MAX_DOC_SIZE = 4 * 1024 * 1024; // 4 MB
   const handleImageUpload = (e, setFileFn, setPreviewFn) => {
     const file = e.target.files[0];
     if (file) {
-      if (file.size > MAX_IMAGE_SIZE) {
-        toast.error('Image size must not exceed 100 KB. Please choose a smaller image.');
+      if (!file.type.startsWith('image/')) {
+        toast.error('Please select a valid image file.');
         e.target.value = '';
         return;
       }
@@ -1649,27 +1678,103 @@ const AddStudent = () => {
     toast.info('Parent details cleared.');
   };
 
-  // Sibling Rows Management
+  // Sibling Search & Hybrid Rows Management
+  const getEffectiveSiblingBranchId = () => {
+    if (personalInfo.branch_id) return String(personalInfo.branch_id);
+    const mainBranch = branches.find((b) => Number(b.is_main_branch) === 1);
+    if (mainBranch) return String(mainBranch.id);
+    return branches[0]?.id ? String(branches[0].id) : '';
+  };
+
+  const handleSearchSibling = async () => {
+    try {
+      setIsSearchingSibling(true);
+      setHasSearchedSibling(true);
+      const effectiveBranch = getEffectiveSiblingBranchId();
+      const res = await apiClient.get('/admin/students/search-siblings', {
+        params: {
+          q: siblingSearchText.trim(),
+          branch_id: effectiveBranch || undefined,
+          exclude_student_id: isEditMode && id ? id : undefined,
+          limit: 15,
+        },
+      });
+      if (res.data?.success) {
+        setSiblingSearchResults(res.data.data?.students || []);
+      } else {
+        setSiblingSearchResults([]);
+      }
+    } catch (e) {
+      toast.error(e.response?.data?.message || 'Failed to search enrolled students.');
+      setSiblingSearchResults([]);
+    } finally {
+      setIsSearchingSibling(false);
+    }
+  };
+
+  const handleLinkSibling = (stu) => {
+    const targetId = Number(stu.id);
+    if (!targetId) return;
+    const alreadyLinked = siblings.some(
+      (s) => s.is_linked && Number(s.sibling_student_id) === targetId
+    );
+    if (alreadyLinked) {
+      toast.info('This student is already linked as a sibling.');
+      return;
+    }
+    const fullName =
+      stu.full_name || `${stu.first_name || ''} ${stu.last_name || ''}`.trim() || 'Student';
+    setSiblings((prev) => [
+      ...prev,
+      {
+        id: `linked_${targetId}`,
+        is_linked: true,
+        sibling_student_id: targetId,
+        student_name: fullName,
+        admission_number: stu.admission_number || '',
+        class_id: stu.class_id ? String(stu.class_id) : '',
+        class_name: stu.class_name || '',
+        section_id: stu.section_id ? String(stu.section_id) : '',
+        section_name: stu.section_name || '',
+        roll_number: stu.roll_number ? String(stu.roll_number) : '',
+        picture: stu.picture || null,
+      },
+    ]);
+    toast.success(`Linked ${fullName} as sibling.`);
+  };
+
   const addSiblingRow = () => {
     setSiblings((prev) => [
       ...prev,
-      { id: Date.now(), student_name: '', class_id: '', section_id: '', roll_number: '' },
+      {
+        id: `manual_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        is_linked: false,
+        sibling_student_id: null,
+        student_name: '',
+        class_id: '',
+        section_id: '',
+        roll_number: '',
+      },
     ]);
   };
 
-  const removeSiblingRow = (id) => {
-    setSiblings((prev) => prev.filter((s) => s.id !== id));
+  const removeSiblingRow = (rowId) => {
+    setSiblings((prev) => prev.filter((s) => s.id !== rowId));
+    clearError(`sibling_name_${rowId}`);
     setSiblingSectionsMap((prev) => {
       const next = { ...prev };
-      delete next[id];
+      delete next[rowId];
       return next;
     });
   };
 
-  const updateSiblingRow = (id, field, value) => {
+  const updateSiblingRow = (rowId, field, value) => {
     setSiblings((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, [field]: value } : s))
+      prev.map((s) => (s.id === rowId ? { ...s, [field]: value } : s))
     );
+    if (field === 'student_name') {
+      clearError(`sibling_name_${rowId}`);
+    }
   };
 
   const handleSiblingClassChange = async (siblingId, classId) => {
@@ -1715,18 +1820,6 @@ const AddStudent = () => {
     if (!docFile) docErrors.doc_file = true;
     if (Object.keys(docErrors).length > 0) {
       setErrors((prev) => ({ ...prev, ...docErrors }));
-      return;
-    }
-
-    const isPdf = docFile.type === 'application/pdf' || /\.pdf$/i.test(docFile.name || '');
-    if (!isPdf) {
-      toast.error('Only PDF files are allowed for student documents.');
-      setErrors((prev) => ({ ...prev, doc_file: true }));
-      return;
-    }
-    if (docFile.size > MAX_DOC_SIZE) {
-      toast.error('Document file size must not exceed 4 MB.');
-      setErrors((prev) => ({ ...prev, doc_file: true }));
       return;
     }
 
@@ -1920,6 +2013,14 @@ const AddStudent = () => {
       }
     }
 
+    if (tabToValidate === 'siblings' && hasSibling === '1') {
+      siblings.forEach((s) => {
+        if (!s.is_linked && !String(s.student_name || '').trim()) {
+          newErrors[`sibling_name_${s.id}`] = true;
+        }
+      });
+    }
+
     if (tabToValidate === 'address') {
       if (!currentAddress.current_country) newErrors.current_country = true;
       if (!currentAddress.current_state) newErrors.current_state = true;
@@ -2010,7 +2111,7 @@ const AddStudent = () => {
   };
 
   const validateAllTabs = () => {
-    const tabsToCheck = ['personal', 'parents', 'address', 'transport', 'hostel'];
+    const tabsToCheck = ['personal', 'parents', 'siblings', 'address', 'transport', 'hostel'];
     for (const t of tabsToCheck) {
       if (!validateCurrentTab(t)) {
         setActiveTab(t);
@@ -2031,27 +2132,6 @@ const AddStudent = () => {
       return;
     }
     if (!validateAllTabs()) return;
-
-    if (personalImgFile && personalImgFile.size > MAX_IMAGE_SIZE) {
-      toast.error('Student profile picture must not exceed 100 KB.');
-      setActiveTab('personal');
-      return;
-    }
-    if (fatherImgFile && fatherImgFile.size > MAX_IMAGE_SIZE) {
-      toast.error("Father's profile picture must not exceed 100 KB.");
-      setActiveTab('parents');
-      return;
-    }
-    if (motherImgFile && motherImgFile.size > MAX_IMAGE_SIZE) {
-      toast.error("Mother's profile picture must not exceed 100 KB.");
-      setActiveTab('parents');
-      return;
-    }
-    if (guardianRelation === '3' && otherGuardianImgFile && otherGuardianImgFile.size > MAX_IMAGE_SIZE) {
-      toast.error("Guardian's profile picture must not exceed 100 KB.");
-      setActiveTab('parents');
-      return;
-    }
 
     if (admissionNumberError) {
       toast.error(admissionNumberError);
@@ -2119,7 +2199,24 @@ const AddStudent = () => {
               }
             : null,
         has_sibling: hasSibling,
-        siblings,
+        siblings:
+          hasSibling === '1'
+            ? siblings.map((s) =>
+                s.is_linked && s.sibling_student_id
+                  ? {
+                      is_linked: true,
+                      sibling_student_id: Number(s.sibling_student_id),
+                    }
+                  : {
+                      is_linked: false,
+                      sibling_student_id: null,
+                      student_name: String(s.student_name || '').trim(),
+                      class_id: s.class_id || null,
+                      section_id: s.section_id || null,
+                      roll_number: String(s.roll_number || '').trim() || null,
+                    }
+              )
+            : [],
         current_address: currentAddress,
         same_permanent: samePermanent,
         permanent_address: samePermanent ? currentAddress : permanentAddress,
@@ -2564,7 +2661,6 @@ const AddStudent = () => {
                       disabled={!isUnlocked}
                       className={!isUnlocked ? 'opacity-50' : ''}
                     >
-                      <i className={`ti ${t.icon} me-2`}></i>
                       {t.label}
                     </Nav.Link>
                   </Nav.Item>
@@ -2577,7 +2673,6 @@ const AddStudent = () => {
               <Card className="shadow-sm mb-4">
                 <Card.Header className="bg-white">
                   <Card.Title as="h5" className="mb-0 fw-bold">
-                    <i className="ti ti-user me-2"></i>
                     Personal Information
                   </Card.Title>
                 </Card.Header>
@@ -2615,7 +2710,7 @@ const AddStudent = () => {
                             type="file"
                             name="personal-image"
                             className="d-none"
-                            accept="image/jpeg,image/png,image/jpg"
+                            accept="image/*"
                             onChange={(e) =>
                               handleImageUpload(e, setPersonalImgFile, setPersonalImgPreview)
                             }
@@ -2631,7 +2726,7 @@ const AddStudent = () => {
                         </Button>
                       </div>
                       <small className="text-muted d-block">
-                        Upload image size max 100 KB, Format JPG, PNG, JPEG
+                        Format: JPG, PNG, WEBP
                       </small>
                     </div>
                   </div>
@@ -2648,8 +2743,20 @@ const AddStudent = () => {
                           isLoading={loading}
                           onChange={(opt) => {
                             const nextBranchId = opt?.value || '';
+                            const prevBranchId = personalInfo.branch_id;
                             setPersonalInfo((prev) => ({ ...prev, branch_id: nextBranchId }));
                             fetchInitialMasters(nextBranchId);
+                            if (String(nextBranchId) !== String(prevBranchId)) {
+                              setSiblingSearchResults([]);
+                              setHasSearchedSibling(false);
+                              const hasLinkedSib = siblings.some((s) => s.is_linked);
+                              if (hasLinkedSib) {
+                                setSiblings((prev) => prev.filter((s) => !s.is_linked));
+                                toast.info(
+                                  'Linked enrolled siblings were cleared because the campus/branch changed. Siblings must be in the same branch.'
+                                );
+                              }
+                            }
                             if (personalInfo.admission_number?.trim()) {
                               checkDuplicateAdmissionNumber(
                                 personalInfo.admission_number,
@@ -3115,7 +3222,6 @@ const AddStudent = () => {
               <Card className="shadow-sm mb-4">
                 <Card.Header className="bg-white">
                   <Card.Title as="h5" className="mb-0 fw-bold">
-                    <i className="ti ti-users me-2"></i>
                     Parents &amp; Guardian Information
                   </Card.Title>
                 </Card.Header>
@@ -3260,7 +3366,7 @@ const AddStudent = () => {
                           </Button>
                         </div>
                         <small className="text-muted d-block">
-                          Upload image size max 100 KB, Format JPG, PNG, JPEG
+                          Format: JPG, PNG, WEBP
                         </small>
                       </div>
                     </div>
@@ -3555,7 +3661,7 @@ const AddStudent = () => {
                           </Button>
                         </div>
                         <small className="text-muted d-block">
-                          Upload image size max 100 KB, Format JPG, PNG, JPEG
+                          Format: JPG, PNG, WEBP
                         </small>
                       </div>
                     </div>
@@ -3891,7 +3997,7 @@ const AddStudent = () => {
                               </Button>
                             </div>
                             <small className="text-muted d-block">
-                              Upload image size max 100 KB, Format JPG, PNG, JPEG
+                              Format: JPG, PNG, WEBP
                             </small>
                           </div>
                         </div>
@@ -4177,7 +4283,6 @@ const AddStudent = () => {
               <Card className="shadow-sm mb-4">
                 <Card.Header className="bg-white">
                   <Card.Title as="h5" className="mb-0 fw-bold">
-                    <i className="ti ti-user-heart me-2"></i>
                     Siblings
                   </Card.Title>
                 </Card.Header>
@@ -4207,6 +4312,9 @@ const AddStudent = () => {
                         onChange={(e) => {
                           setHasSibling(e.target.value);
                           setSiblings([]);
+                          setSiblingSearchText('');
+                          setSiblingSearchResults([]);
+                          setHasSearchedSibling(false);
                         }}
                       />
                     </div>
@@ -4214,93 +4322,298 @@ const AddStudent = () => {
 
                   {hasSibling === '1' && (
                     <div>
-                      {siblings.map((s) => {
-                        const sibSectionOptions = (siblingSectionsMap[s.id] || []).map((sec) => ({
-                          value: String(sec.id),
-                          label: sec.section_name,
-                        }));
-                        return (
-                          <div key={s.id} className="border rounded p-3 mb-3 bg-light">
-                            <Row className="g-3 align-items-end">
-                              <Col md={3}>
-                                <Form.Group>
-                                  <Form.Label className="fw-semibold">
-                                    Sibling Student Name
-                                  </Form.Label>
-                                  <Form.Control
-                                    type="text"
-                                    value={s.student_name}
-                                    onChange={(e) =>
-                                      updateSiblingRow(s.id, 'student_name', e.target.value)
-                                    }
-                                    placeholder="Enter Name"
-                                  />
-                                </Form.Group>
-                              </Col>
-                              <Col md={3}>
-                                <Form.Group>
-                                  <Form.Label className="fw-semibold">Class</Form.Label>
-                                  <AppSelect
-                                    id={`sibling-class-${s.id}`}
-                                    options={classOptions}
-                                    value={findSelectedOption(classOptions, s.class_id)}
-                                    placeholder="Select Class"
-                                    onChange={(opt) =>
-                                      handleSiblingClassChange(s.id, opt?.value || '')
-                                    }
-                                  />
-                                </Form.Group>
-                              </Col>
-                              <Col md={2}>
-                                <Form.Group>
-                                  <Form.Label className="fw-semibold">Section</Form.Label>
-                                  <AppSelect
-                                    id={`sibling-section-${s.id}`}
-                                    options={sibSectionOptions}
-                                    value={findSelectedOption(sibSectionOptions, s.section_id)}
-                                    placeholder={s.class_id ? 'Select Section' : 'Select Class'}
-                                    isDisabled={!s.class_id}
-                                    onChange={(opt) =>
-                                      updateSiblingRow(s.id, 'section_id', opt?.value || '')
-                                    }
-                                  />
-                                </Form.Group>
-                              </Col>
-                              <Col md={2}>
-                                <Form.Group>
-                                  <Form.Label className="fw-semibold">Roll Number</Form.Label>
-                                  <Form.Control
-                                    type="text"
-                                    value={s.roll_number}
-                                    onChange={(e) =>
-                                      updateSiblingRow(s.id, 'roll_number', e.target.value)
-                                    }
-                                    placeholder="Roll No"
-                                  />
-                                </Form.Group>
-                              </Col>
-                              <Col md={2} className="text-md-end">
-                                <Button
-                                  type="button"
-                                  variant="outline-danger"
-                                  size="sm"
-                                  onClick={() => removeSiblingRow(s.id)}
-                                >
-                                  Remove
-                                </Button>
-                              </Col>
-                            </Row>
+                      {/* Search & Link Enrolled Student in Same Branch */}
+                      <div className="border rounded p-3 mb-4 bg-light">
+                        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                          <Form.Label className="fw-bold mb-0">
+                            Link Enrolled Student (Same Branch)
+                          </Form.Label>
+                          <small className="text-muted">
+                            Linking an enrolled student automatically reflects on both student profiles.
+                          </small>
+                        </div>
+
+                        <Row className="g-2 align-items-center">
+                          <Col md={8} lg={9}>
+                            <Form.Control
+                              type="text"
+                              value={siblingSearchText}
+                              onChange={(e) => setSiblingSearchText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleSearchSibling();
+                                }
+                              }}
+                              placeholder="Search active student in this branch by name, admission no, or roll no..."
+                            />
+                          </Col>
+                          <Col md={4} lg={3} className="d-flex gap-2">
+                            <Button
+                              type="button"
+                              variant="primary"
+                              className="flex-grow-1"
+                              disabled={isSearchingSibling}
+                              onClick={handleSearchSibling}
+                            >
+                              {isSearchingSibling ? (
+                                <>
+                                  <Spinner animation="border" size="sm" className="me-1" />
+                                  Searching...
+                                </>
+                              ) : (
+                                <>
+                                  <i className="ti ti-search me-1"></i>Search
+                                </>
+                              )}
+                            </Button>
+                            {hasSearchedSibling && (
+                              <Button
+                                type="button"
+                                variant="outline-secondary"
+                                onClick={() => {
+                                  setSiblingSearchText('');
+                                  setSiblingSearchResults([]);
+                                  setHasSearchedSibling(false);
+                                }}
+                              >
+                                Clear
+                              </Button>
+                            )}
+                          </Col>
+                        </Row>
+
+                        {siblingSearchResults.length > 0 && (
+                          <Table
+                            bordered
+                            hover
+                            responsive
+                            size="sm"
+                            className="align-middle text-nowrap mt-3 mb-0 bg-white"
+                          >
+                            <thead className="table-light">
+                              <tr>
+                                <th>Student</th>
+                                <th>Admission No</th>
+                                <th>Class &amp; Section</th>
+                                <th>Roll No</th>
+                                <th className="text-end">Action</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {siblingSearchResults.map((stu) => {
+                                const isAlreadyLinked = siblings.some(
+                                  (s) =>
+                                    s.is_linked && Number(s.sibling_student_id) === Number(stu.id)
+                                );
+                                return (
+                                  <tr key={stu.id}>
+                                    <td>
+                                      <div className="d-flex align-items-center gap-2">
+                                        <Avatar
+                                          src={stu.picture}
+                                          name={stu.full_name}
+                                          size={30}
+                                          rounded={true}
+                                        />
+                                        <span className="fw-semibold text-dark">
+                                          {stu.full_name}
+                                        </span>
+                                      </div>
+                                    </td>
+                                    <td>{stu.admission_number || 'N/A'}</td>
+                                    <td>
+                                      {stu.class_name || '-'}
+                                      {stu.section_name ? ` (${stu.section_name})` : ''}
+                                    </td>
+                                    <td>{stu.roll_number || '-'}</td>
+                                    <td className="text-end">
+                                      {isAlreadyLinked ? (
+                                        <Badge
+                                          bg="success-subtle"
+                                          text="success"
+                                          className="border border-success-subtle px-2 py-1"
+                                        >
+                                          Linked
+                                        </Badge>
+                                      ) : (
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant="outline-primary"
+                                          onClick={() => handleLinkSibling(stu)}
+                                        >
+                                          Link Sibling
+                                        </Button>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </Table>
+                        )}
+
+                        {hasSearchedSibling && !isSearchingSibling && siblingSearchResults.length === 0 && (
+                          <div className="text-muted small mt-2">
+                            No active enrolled students matched your search in this branch. You can add a manual entry below.
                           </div>
-                        );
-                      })}
+                        )}
+                      </div>
+
+                      {/* Added Siblings List (Linked Enrolled + Manual Entries) */}
+                      {siblings.length > 0 && (
+                        <div className="mb-3">
+                          <Form.Label className="fw-bold d-block mb-2">
+                            Added Siblings ({siblings.length})
+                          </Form.Label>
+                          {siblings.map((s) => {
+                            if (s.is_linked) {
+                              return (
+                                <div
+                                  key={s.id}
+                                  className="border rounded p-3 mb-2 bg-white d-flex align-items-center justify-content-between flex-wrap gap-2"
+                                >
+                                  <div className="d-flex align-items-center gap-3">
+                                    <Avatar
+                                      src={s.picture}
+                                      name={s.student_name}
+                                      size={40}
+                                      rounded={true}
+                                    />
+                                    <div>
+                                      <div className="d-flex align-items-center gap-2 flex-wrap">
+                                        <span className="fw-bold text-dark">{s.student_name}</span>
+                                        <Badge
+                                          bg="primary-subtle"
+                                          text="primary"
+                                          className="border border-primary-subtle"
+                                        >
+                                          Enrolled Student
+                                        </Badge>
+                                      </div>
+                                      <small className="text-muted">
+                                        Adm: {s.admission_number || 'N/A'} | Class:{' '}
+                                        {s.class_name || '-'}
+                                        {s.section_name ? ` (${s.section_name})` : ''}
+                                        {s.roll_number ? ` | Roll: ${s.roll_number}` : ''}
+                                      </small>
+                                    </div>
+                                  </div>
+                                  <Button
+                                    type="button"
+                                    variant="outline-danger"
+                                    size="sm"
+                                    onClick={() => removeSiblingRow(s.id)}
+                                  >
+                                    Remove
+                                  </Button>
+                                </div>
+                              );
+                            }
+
+                            const sibSectionOptions = (siblingSectionsMap[s.id] || []).map(
+                              (sec) => ({
+                                value: String(sec.id),
+                                label: sec.section_name,
+                              })
+                            );
+                            const nameHasError = Boolean(errors[`sibling_name_${s.id}`]);
+
+                            return (
+                              <div key={s.id} className="border rounded p-3 mb-3 bg-light">
+                                <div className="d-flex align-items-center justify-content-between mb-2">
+                                  <Badge
+                                    bg="secondary-subtle"
+                                    text="secondary"
+                                    className="border border-secondary-subtle"
+                                  >
+                                    Manual Entry
+                                  </Badge>
+                                  <Button
+                                    type="button"
+                                    variant="outline-danger"
+                                    size="sm"
+                                    onClick={() => removeSiblingRow(s.id)}
+                                  >
+                                    Remove
+                                  </Button>
+                                </div>
+                                <Row className="g-3 align-items-end">
+                                  <Col md={4}>
+                                    <Form.Group>
+                                      <Form.Label className="fw-semibold">
+                                        Sibling Student Name <span className="text-danger">*</span>
+                                      </Form.Label>
+                                      <Form.Control
+                                        type="text"
+                                        value={s.student_name}
+                                        isInvalid={nameHasError}
+                                        onChange={(e) =>
+                                          updateSiblingRow(s.id, 'student_name', e.target.value)
+                                        }
+                                        placeholder="Enter Name"
+                                      />
+                                    </Form.Group>
+                                  </Col>
+                                  <Col md={3}>
+                                    <Form.Group>
+                                      <Form.Label className="fw-semibold">Class</Form.Label>
+                                      <AppSelect
+                                        id={`sibling-class-${s.id}`}
+                                        options={classOptions}
+                                        value={findSelectedOption(classOptions, s.class_id)}
+                                        placeholder="Select Class"
+                                        isClearable
+                                        onChange={(opt) =>
+                                          handleSiblingClassChange(s.id, opt?.value || '')
+                                        }
+                                      />
+                                    </Form.Group>
+                                  </Col>
+                                  <Col md={3}>
+                                    <Form.Group>
+                                      <Form.Label className="fw-semibold">Section</Form.Label>
+                                      <AppSelect
+                                        id={`sibling-section-${s.id}`}
+                                        options={sibSectionOptions}
+                                        value={findSelectedOption(sibSectionOptions, s.section_id)}
+                                        placeholder={s.class_id ? 'Select Section' : 'Select Class'}
+                                        isDisabled={!s.class_id}
+                                        isClearable
+                                        onChange={(opt) =>
+                                          updateSiblingRow(s.id, 'section_id', opt?.value || '')
+                                        }
+                                      />
+                                    </Form.Group>
+                                  </Col>
+                                  <Col md={2}>
+                                    <Form.Group>
+                                      <Form.Label className="fw-semibold">Roll Number</Form.Label>
+                                      <Form.Control
+                                        type="text"
+                                        value={s.roll_number}
+                                        onChange={(e) =>
+                                          updateSiblingRow(s.id, 'roll_number', e.target.value)
+                                        }
+                                        placeholder="Roll No"
+                                      />
+                                    </Form.Group>
+                                  </Col>
+                                </Row>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
 
                       <Button
                         type="button"
-                        variant="primary"
+                        variant="outline-primary"
                         className="d-inline-flex align-items-center"
                         onClick={addSiblingRow}
                       >
-                        <i className="ti ti-circle-plus me-2"></i>Add New Sibling
+                        <i className="ti ti-circle-plus me-2"></i>Add Manual Sibling
                       </Button>
                     </div>
                   )}
@@ -4321,7 +4634,6 @@ const AddStudent = () => {
               <Card className="shadow-sm mb-4">
                 <Card.Header className="bg-white">
                   <Card.Title as="h5" className="mb-0 fw-bold">
-                    <i className="ti ti-map-pin me-2"></i>
                     Address
                   </Card.Title>
                 </Card.Header>
@@ -4675,7 +4987,6 @@ const AddStudent = () => {
               <Card className="shadow-sm mb-4">
                 <Card.Header className="bg-white">
                   <Card.Title as="h5" className="mb-0 fw-bold">
-                    <i className="ti ti-bus me-2"></i>
                     Transport Information
                   </Card.Title>
                 </Card.Header>
@@ -4771,7 +5082,6 @@ const AddStudent = () => {
               <Card className="shadow-sm mb-4">
                 <Card.Header className="bg-white">
                   <Card.Title as="h5" className="mb-0 fw-bold">
-                    <i className="ti ti-building-community me-2"></i>
                     Hostel Information
                   </Card.Title>
                 </Card.Header>
@@ -4854,7 +5164,6 @@ const AddStudent = () => {
               <Card className="shadow-sm mb-4" id="DocumentsTab">
                 <Card.Header className="bg-white">
                   <Card.Title as="h5" className="mb-0 fw-bold">
-                    <i className="ti ti-file-text me-2"></i>
                     Documents
                   </Card.Title>
                 </Card.Header>
@@ -4882,7 +5191,7 @@ const AddStudent = () => {
                       <Form.Group>
                         <Form.Label className="fw-semibold mb-1">Attachment</Form.Label>
                         <small className="text-muted d-block mb-2">
-                          Upload file up to 4MB — PDF only
+                          Upload any supporting document or image
                         </small>
                         <div
                           className={`d-flex align-items-center flex-wrap gap-2 p-2 rounded ${
@@ -4898,22 +5207,9 @@ const AddStudent = () => {
                             <input
                               type="file"
                               className="d-none"
-                              accept="application/pdf"
                               onChange={(e) => {
                                 const f = e.target.files[0];
                                 if (f) {
-                                  const isPdf =
-                                    f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
-                                  if (!isPdf) {
-                                    toast.error('Only PDF files are allowed for student documents.');
-                                    e.target.value = '';
-                                    return;
-                                  }
-                                  if (f.size > MAX_DOC_SIZE) {
-                                    toast.error('Document file size must not exceed 4 MB.');
-                                    e.target.value = '';
-                                    return;
-                                  }
                                   setDocFile(f);
                                   setDocFileName(f.name);
                                   clearError('doc_file');
@@ -5019,7 +5315,6 @@ const AddStudent = () => {
               <Card className="shadow-sm mb-4" id="MedicalHistoryTab">
                 <Card.Header className="bg-white">
                   <Card.Title as="h5" className="mb-0 fw-bold">
-                    <i className="ti ti-first-aid-kit me-2"></i>
                     Medical History
                   </Card.Title>
                 </Card.Header>
@@ -5197,7 +5492,6 @@ const AddStudent = () => {
               <Card className="shadow-sm mb-4">
                 <Card.Header className="bg-white">
                   <Card.Title as="h5" className="mb-0 fw-bold">
-                    <i className="ti ti-history me-2"></i>
                     Previous School Details
                   </Card.Title>
                 </Card.Header>

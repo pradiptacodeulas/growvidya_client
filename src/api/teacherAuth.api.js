@@ -10,8 +10,12 @@ export const requestTeacherPasscodeApi = async (identifier) => {
   return response.data;
 };
 
-export const verifyTeacherPasscodeApi = async (identifier, passcode) => {
-  const response = await apiClient.post('/teacher/auth/verify-passcode', { identifier, passcode });
+export const verifyTeacherPasscodeApi = async (identifier, passcode, rememberMe = false) => {
+  const response = await apiClient.post('/teacher/auth/verify-passcode', {
+    identifier,
+    passcode,
+    rememberMe: Boolean(rememberMe),
+  });
   return response.data;
 };
 
@@ -46,6 +50,11 @@ export const requestTeacherProfileOtpApi = async (data = {}) => {
 
 export const updateTeacherProfileApi = async (data) => {
   const response = await apiClient.put('/teacher/auth/profile', data);
+  return response.data;
+};
+
+export const refreshTeacherSessionApi = async () => {
+  const response = await apiClient.post('/teacher/auth/refresh');
   return response.data;
 };
 

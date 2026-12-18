@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useDispatch as useReduxDispatch } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../utils/toast';
 import {
   fetchUnreadSummaryThunk,
   addIncomingMessage,

@@ -220,8 +220,7 @@ const ParentMedical = () => {
       {/* Medical History Table Card */}
       <Card className="shadow-sm">
         <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <Card.Title as="h5" className="mb-0 fw-bold text-dark d-flex align-items-center">
-            <i className="ti ti-stethoscope me-2 text-danger fs-5"></i>
+          <Card.Title as="h5" className="mb-0 fw-bold text-dark">
             Child Health &amp; Medical Examination History
           </Card.Title>
           <Badge bg="light" text="muted" className="border px-2 py-1 fw-normal">

@@ -10,8 +10,13 @@ export const requestAdminOtpApi = async (identifier) => {
   return response.data;
 };
 
-export const verifyAdminOtpApi = async (identifier, otp) => {
-  const response = await apiClient.post('/admin/auth/verify-otp', { identifier, email: identifier, otp });
+export const verifyAdminOtpApi = async (identifier, otp, rememberMe = false) => {
+  const response = await apiClient.post('/admin/auth/verify-otp', {
+    identifier,
+    email: identifier,
+    otp,
+    rememberMe: Boolean(rememberMe),
+  });
   return response.data;
 };
 
@@ -68,6 +73,11 @@ export const verifyAdminEmailChangeOtpApi = async (newEmail, otp) => {
 
 export const updateAdminProfileApi = async (data) => {
   const response = await apiClient.put('/admin/auth/profile', data);
+  return response.data;
+};
+
+export const refreshAdminSessionApi = async () => {
+  const response = await apiClient.post('/admin/auth/refresh');
   return response.data;
 };
 

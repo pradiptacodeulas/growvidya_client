@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Card, Col, Form, InputGroup, Modal, Row, Spinner, Table } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   fetchSyllabusListApi,
   fetchAcademicYearsApi,
@@ -18,6 +18,8 @@ import { encodeParam } from '../../../utils/idHelper';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import AppSelect from '../../../components/common/AppSelect';
+import RichTextViewer from '../../../components/common/RichTextViewer';
+import { getRichTextPlainText } from '../../../utils/richText.util';
 
 const SYLLABUS_STATUS_OPTIONS = [
   { value: '1', label: 'Pending' },
@@ -602,14 +604,19 @@ const SyllabusList = () => {
                       <td className="fw-semibold text-dark">{slNo}</td>
                       <td className="fw-medium text-dark">{item.subject_name || '—'}</td>
                       <td style={{ maxWidth: '350px' }}>
-                        <span
-                          className="d-inline-block text-truncate align-middle"
-                          style={{ maxWidth: '350px', cursor: item.lession ? 'pointer' : 'default' }}
-                          title={item.lession || ''}
-                          onClick={() => item.lession && setViewLessonModal(item)}
-                        >
-                          {item.lession || '—'}
-                        </span>
+                        {(() => {
+                          const plainLesson = getRichTextPlainText(item.lession);
+                          return (
+                            <span
+                              className="d-inline-block text-truncate align-middle"
+                              style={{ maxWidth: '350px', cursor: plainLesson ? 'pointer' : 'default' }}
+                              title={plainLesson}
+                              onClick={() => plainLesson && setViewLessonModal(item)}
+                            >
+                              {plainLesson || '—'}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td>{getStatusBadge(item.status)}</td>
                       <td className="text-center">
@@ -692,7 +699,6 @@ const SyllabusList = () => {
       >
         <Modal.Header closeButton>
           <Modal.Title as="h5" className="fw-bold">
-            <i className="ti ti-book me-2 text-primary"></i>
             Lesson Details
           </Modal.Title>
         </Modal.Header>
@@ -717,12 +723,12 @@ const SyllabusList = () => {
               </Row>
               <div>
                 <span className="text-muted d-block small mb-1 fw-semibold">Lesson Content</span>
-                <div
+                <RichTextViewer
+                  html={viewLessonModal.lession}
+                  emptyText="No lesson content provided."
                   className="p-3 bg-light rounded text-dark border"
-                  style={{ whiteSpace: 'pre-wrap', maxHeight: '400px', overflowY: 'auto' }}
-                >
-                  {viewLessonModal.lession || 'No lesson content provided.'}
-                </div>
+                  style={{ maxHeight: '400px', overflowY: 'auto' }}
+                />
               </div>
             </>
           )}

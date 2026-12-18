@@ -1,50 +1,73 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Card, Col, Form, InputGroup, Modal, Row, Spinner } from 'react-bootstrap';
 import { fetchParentNoticesApi } from '../../api/parentChild.api';
 import { resolveImageUrl } from '../../utils/url.util';
 import Avatar from '../../components/common/Avatar';
+import InfiniteScrollFooter from '../../components/common/InfiniteScrollFooter';
+import useServerInfiniteScroll from '../../hooks/useServerInfiniteScroll';
 import NoData from '../../components/common/NoData';
 import RichTextViewer from '../../components/common/RichTextViewer';
 
 const ParentNotices = () => {
   const { activeChild } = useSelector((state) => state.parentAuth);
 
-  const [notices, setNotices] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedNotice, setSelectedNotice] = useState(null);
 
-  const loadNotices = async () => {
-    try {
-      setLoading(true);
-      const res = await fetchParentNoticesApi(activeChild?.id);
-      const data =
-        res?.data?.data ||
-        res?.data?.notices ||
-        res?.data ||
-        [];
-      setNotices(Array.isArray(data) ? data : []);
-    } catch (err) {
+  const {
+    items: notices,
+    total: totalNotices,
+    hasMore,
+    loading,
+    loadingMore,
+    loadMoreError,
+    sentinelRef,
+    loadMore,
+    reload: reloadNotices,
+    retryLoadMore,
+  } = useServerInfiniteScroll({
+    pageSize: 12,
+    debounceMs: 300,
+    deps: [activeChild?.id, searchTerm],
+    fetchPage: async ({ page, limit }) => {
+      const res = await fetchParentNoticesApi(activeChild?.id, {
+        page,
+        limit,
+        search: searchTerm.trim(),
+      });
+      const payload = res?.data?.data ?? res?.data ?? {};
+      if (Array.isArray(payload)) {
+        return { items: payload, total: payload.length, hasMore: false };
+      }
+      const list = Array.isArray(payload?.items)
+        ? payload.items
+        : Array.isArray(payload?.notices)
+          ? payload.notices
+          : [];
+      const pag = payload?.pagination || {};
+      return {
+        items: list,
+        total: pag.total !== undefined ? Number(pag.total) : list.length,
+        totalPages: pag.totalPages,
+        hasMore: pag.hasMore,
+      };
+    },
+    onError: (err) => {
       console.error('Failed to load parent notices:', err);
-      setNotices([]);
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+  });
 
   useEffect(() => {
-    loadNotices();
-
     const handleRealtimeNotice = () => {
-      loadNotices();
+      reloadNotices();
     };
     window.addEventListener('growvidya:new_notice', handleRealtimeNotice);
     return () => {
       window.removeEventListener('growvidya:new_notice', handleRealtimeNotice);
     };
-  }, [activeChild?.id]);
+  }, [reloadNotices]);
 
   const fullName =
     activeChild?.full_name ||
@@ -65,16 +88,6 @@ const ParentNotices = () => {
       .replace(/\s+/g, ' ')
       .trim();
   };
-
-  const filteredNotices = useMemo(() => {
-    if (!searchTerm.trim()) return notices;
-    const term = searchTerm.toLowerCase();
-    return notices.filter((n) => {
-      const titleMatch = (n.title || '').toLowerCase().includes(term);
-      const msgMatch = stripHtml(n.message || '').toLowerCase().includes(term);
-      return titleMatch || msgMatch;
-    });
-  }, [notices, searchTerm]);
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
@@ -159,12 +172,9 @@ const ParentNotices = () => {
       {/* Main Notice Section */}
       <Card className="shadow-sm">
         <Card.Header className="bg-white p-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
-          <div className="d-flex align-items-center gap-2">
-            <i className="ti ti-bell-ringing fs-5 text-primary"></i>
-            <Card.Title as="h5" className="mb-0 fw-bold">
-              Notice Board
-            </Card.Title>
-          </div>
+          <Card.Title as="h5" className="mb-0 fw-bold">
+            Notice Board
+          </Card.Title>
 
           <div style={{ minWidth: '240px' }}>
             <InputGroup>
@@ -187,7 +197,7 @@ const ParentNotices = () => {
               <Spinner animation="border" variant="primary" size="sm" className="me-2" />
               <span className="small">Loading announcements...</span>
             </div>
-          ) : filteredNotices.length === 0 ? (
+          ) : notices.length === 0 ? (
             <NoData
               title="No Notices Available"
               message={
@@ -197,8 +207,9 @@ const ParentNotices = () => {
               }
             />
           ) : (
-            <Row className="g-3">
-              {filteredNotices.map((notice, idx) => {
+            <>
+              <Row className="g-3">
+                {notices.map((notice, idx) => {
                 const dateDisplay = formatDate(
                   notice.publish_on || notice.notice_date || notice.created_at
                 );
@@ -212,7 +223,7 @@ const ParentNotices = () => {
                   <Col key={notice.id || idx} xs={12} md={6} lg={4}>
                     <Card
                       className="h-100 shadow-sm overflow-hidden mb-0"
-                      style={{ borderLeft: '4px solid #0d6efd' }}
+                      style={{ borderLeft: '4px solid var(--bs-primary, #0a2540)' }}
                     >
                       <Card.Body className="p-3 d-flex flex-column" style={{ minWidth: 0 }}>
                         {dateDisplay && (
@@ -259,7 +270,22 @@ const ParentNotices = () => {
                   </Col>
                 );
               })}
-            </Row>
+              </Row>
+
+              <InfiniteScrollFooter
+                sentinelRef={sentinelRef}
+                loading={loading}
+                loadingMore={loadingMore}
+                hasMore={hasMore}
+                total={totalNotices}
+                loadedCount={notices.length}
+                itemLabel="notices"
+                loadMoreError={loadMoreError}
+                onRetry={retryLoadMore}
+                onLoadMore={loadMore}
+                className="mt-4 mb-1"
+              />
+            </>
           )}
         </Card.Body>
       </Card>
@@ -272,29 +298,18 @@ const ParentNotices = () => {
         size="lg"
       >
         <Modal.Header closeButton className="bg-light">
-          <div
-            className="d-flex align-items-center gap-2 overflow-hidden flex-grow-1 me-2"
-            style={{ minWidth: 0 }}
-          >
-            <div
-              className="bg-primary text-white rounded-circle flex-shrink-0 d-inline-flex align-items-center justify-content-center"
-              style={{ width: '36px', height: '36px' }}
-            >
-              <i className="ti ti-speakerphone"></i>
-            </div>
-            <div className="overflow-hidden" style={{ minWidth: 0 }}>
-              <Modal.Title as="h5" className="fw-bold text-dark text-truncate mb-0">
-                {selectedNotice?.title}
-              </Modal.Title>
-              <small className="text-muted d-block">
-                <i className="ti ti-calendar-event me-1"></i>
-                {formatDate(
-                  selectedNotice?.publish_on ||
-                    selectedNotice?.notice_date ||
-                    selectedNotice?.created_at
-                )}
-              </small>
-            </div>
+          <div className="overflow-hidden flex-grow-1 me-2" style={{ minWidth: 0 }}>
+            <Modal.Title as="h5" className="fw-bold text-dark text-truncate mb-0">
+              {selectedNotice?.title}
+            </Modal.Title>
+            <small className="text-muted d-block">
+              <i className="ti ti-calendar-event me-1"></i>
+              {formatDate(
+                selectedNotice?.publish_on ||
+                  selectedNotice?.notice_date ||
+                  selectedNotice?.created_at
+              )}
+            </small>
           </div>
         </Modal.Header>
 

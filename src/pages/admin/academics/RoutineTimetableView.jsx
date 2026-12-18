@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { confirmAction } from '../../../utils/confirmModal';
 import { Link, useParams } from 'react-router-dom';
 import { Alert, Badge, Button, Card, Col, Form, Modal, Row, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   fetchClassByIdApi,
   fetchClassesApi,

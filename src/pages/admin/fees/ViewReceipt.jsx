@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Breadcrumb, Button, Card, Col, Row, Spinner, Stack } from 'react-bootstrap';
 import adminFeesApi from '../../../api/adminFees.api';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
@@ -152,7 +152,7 @@ const ViewReceipt = () => {
       <Row className="align-items-center justify-content-between mb-3 g-2 no-print d-print-none">
         <Col xs="auto">
           <h3 className="mb-1 fw-bold">
-            <i className="ti ti-receipt me-2 text-primary"></i>Fee Receipt
+            Fee Receipt
           </h3>
           <Breadcrumb className="mb-0">
             <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Badge, Breadcrumb, Button, Card, Col, Modal, Row, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { fetchHolidayByIdApi, deleteHolidayApi } from '../../../api/adminAnnouncement.api';
 import { fetchTeacherHolidayByIdApi } from '../../../api/teacherAnnouncement.api';
 import { fetchStudentHolidaysApi } from '../../../api/studentPortal.api';
@@ -95,18 +95,18 @@ const ViewHoliday = () => {
   const basePath = isTeacher
     ? '/teacher'
     : isStudent
-    ? '/student'
-    : isParent
-    ? '/parent'
-    : '/admin';
+      ? '/student'
+      : isParent
+        ? '/parent'
+        : '/admin';
 
   const listPath = isTeacher
     ? '/teacher/announcements/holidays'
     : isStudent
-    ? '/student/holidays'
-    : isParent
-    ? '/parent/holidays'
-    : '/admin/announcement/holiday';
+      ? '/student/holidays'
+      : isParent
+        ? '/parent/holidays'
+        : '/admin/announcement/holiday';
 
   const [holiday, setHoliday] = useState(navState?.holiday || null);
   const [loading, setLoading] = useState(!navState?.holiday);
@@ -310,42 +310,34 @@ const ViewHoliday = () => {
           <Card className="border-0 shadow-sm rounded-4 h-100 mb-0">
             <Card.Header className="bg-white border-bottom p-4">
               <div className="d-flex align-items-start justify-content-between gap-3 flex-wrap">
-                <div className="d-flex align-items-start gap-3">
-                  <span
-                    className="rounded-3 bg-danger-subtle text-danger d-inline-flex align-items-center justify-content-center flex-shrink-0"
-                    style={{ width: '48px', height: '48px' }}
-                  >
-                    <i className="ti ti-beach fs-4"></i>
-                  </span>
-                  <div>
-                    <div className="d-flex align-items-center flex-wrap gap-2 mb-1">
+                <div>
+                  <div className="d-flex align-items-center flex-wrap gap-2 mb-1">
+                    <Badge
+                      bg={timelineMeta.bg}
+                      text={timelineMeta.text}
+                      className={`${timelineMeta.borderClass} d-inline-flex align-items-center gap-1`}
+                    >
+                      <i className={`ti ${timelineMeta.dotIcon}`}></i>
+                      <span>{timelineMeta.label}</span>
+                    </Badge>
+                    {isInactive && (
                       <Badge
-                        bg={timelineMeta.bg}
-                        text={timelineMeta.text}
-                        className={`${timelineMeta.borderClass} d-inline-flex align-items-center gap-1`}
+                        bg="danger-subtle"
+                        text="danger-emphasis"
+                        className="border border-danger-subtle d-inline-flex align-items-center gap-1"
                       >
-                        <i className={`ti ${timelineMeta.dotIcon}`}></i>
-                        <span>{timelineMeta.label}</span>
+                        <i className="ti ti-circle-filled" style={{ fontSize: '0.5rem' }}></i>
+                        <span>Inactive</span>
                       </Badge>
-                      {isInactive && (
-                        <Badge
-                          bg="danger-subtle"
-                          text="danger-emphasis"
-                          className="border border-danger-subtle d-inline-flex align-items-center gap-1"
-                        >
-                          <i className="ti ti-circle-filled" style={{ fontSize: '0.5rem' }}></i>
-                          <span>Inactive</span>
-                        </Badge>
-                      )}
-                      <Badge bg="light" text="dark" className="border fw-semibold">
-                        <i className="ti ti-clock me-1 text-primary"></i>
-                        {durationDays} {durationDays === 1 ? 'Day' : 'Days'}
-                      </Badge>
-                    </div>
-                    <h4 className="fw-bold text-dark mb-0 mt-1" style={{ lineHeight: 1.35 }}>
-                      {holiday.title}
-                    </h4>
+                    )}
+                    <Badge bg="light" text="dark" className="border fw-semibold">
+                      <i className="ti ti-clock me-1 text-primary"></i>
+                      {durationDays} {durationDays === 1 ? 'Day' : 'Days'}
+                    </Badge>
                   </div>
+                  <h4 className="fw-bold text-dark mb-0 mt-1" style={{ lineHeight: 1.35 }}>
+                    {holiday.title}
+                  </h4>
                 </div>
               </div>
             </Card.Header>
@@ -371,9 +363,8 @@ const ViewHoliday = () => {
         <Col xs={12} xl={4} lg={5}>
           <Card className="border-0 shadow-sm rounded-4 mb-4">
             <Card.Header className="bg-white border-bottom py-3 px-4">
-              <h6 className="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
-                <i className="ti ti-calendar-stats text-primary fs-5"></i>
-                <span>Holiday Schedule</span>
+              <h6 className="mb-0 fw-bold text-dark">
+                Holiday Schedule
               </h6>
             </Card.Header>
             <Card.Body className="p-4">

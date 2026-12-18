@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Button,
@@ -1174,7 +1174,6 @@ const AddExamResult = () => {
       >
         <Modal.Header closeButton={!saving}>
           <Modal.Title as="h5">
-            <i className="ti ti-notes me-2 text-primary"></i>
             Exam Result - {activeStudent?.first_name} {activeStudent?.last_name || ''} (Roll: {activeStudent?.roll_no || '-'})
           </Modal.Title>
         </Modal.Header>

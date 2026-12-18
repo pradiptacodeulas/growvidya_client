@@ -1,4 +1,3 @@
-import React from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import LoadingScreen from './LoadingScreen';
@@ -16,7 +15,7 @@ const ParentProtectedRoute = () => {
     return <LoadingScreen message="Validating parent session..." />;
   }
 
-  if (!token || !isAuthenticated || !parent) {
+  if (!isAuthenticated || !parent) {
     return <Navigate to="/parentaccount/parentlogin" replace />;
   }
 

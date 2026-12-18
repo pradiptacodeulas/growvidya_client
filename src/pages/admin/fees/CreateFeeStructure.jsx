@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Breadcrumb,
@@ -530,7 +530,6 @@ const CreateFeeStructure = () => {
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col xs="auto">
           <h3 className="mb-1 fw-bold">
-            <i className="ti ti-layers-subtract me-2 text-primary"></i>
             {isEditMode ? 'Edit Fee Structure' : 'Create Master Fee Structure'}
           </h3>
           <Breadcrumb className="mb-0">
@@ -560,7 +559,7 @@ const CreateFeeStructure = () => {
         <Card className="shadow-sm mb-4">
           <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
             <Card.Title as="h5" className="mb-0 text-dark fw-bold">
-              <i className="ti ti-info-circle me-2 text-primary"></i>1. Basic &amp; Academic Scope
+              1. Basic &amp; Academic Scope
             </Card.Title>
             <Badge bg="warning" text="dark" className="py-2 px-3">
               <i className="ti ti-clock me-1"></i>Draft by Default
@@ -740,8 +739,7 @@ const CreateFeeStructure = () => {
         <Card className="shadow-sm mb-4">
           <Card.Header className="bg-white py-3">
             <Card.Title as="h5" className="mb-0 text-dark fw-bold">
-              <i className="ti ti-calendar-time me-2 text-primary"></i>2. Billing Schedule &amp;
-              Payment Rules
+              2. Billing Schedule &amp; Payment Rules
             </Card.Title>
           </Card.Header>
           <Card.Body className="p-4">
@@ -925,15 +923,9 @@ const CreateFeeStructure = () => {
         {/* Card 3: Fee Components & Total Calculation */}
         <Card className="shadow-sm mb-4">
           <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <div>
-              <Card.Title as="h5" className="mb-0 text-dark fw-bold">
-                <i className="ti ti-list me-2 text-primary"></i>3. Fee Line Items / Components
-                Breakdown
-              </Card.Title>
-              <div className="text-muted small mt-1">
-                Configure components that make up this fee structure
-              </div>
-            </div>
+            <Card.Title as="h5" className="mb-0 text-dark fw-bold">
+              3. Fee Line Items / Components Breakdown
+            </Card.Title>
             <Badge
               bg="primary-subtle"
               text="primary"
@@ -1069,7 +1061,7 @@ const CreateFeeStructure = () => {
         <Card className="shadow-sm mb-4">
           <Card.Header className="bg-white py-3">
             <Card.Title as="h5" className="mb-0 text-dark fw-bold">
-              <i className="ti ti-notes me-2 text-primary"></i>4. Description &amp; Notes
+              4. Description &amp; Notes
             </Card.Title>
           </Card.Header>
           <Card.Body className="p-4">

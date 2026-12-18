@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Badge, Button, Card, Spinner, Table } from 'react-bootstrap';
 import { fetchStudentLibraryOverviewApi } from '../../../api/studentLibrary.api';
 import StudentPagination from '../../../components/student/StudentPagination';
@@ -332,7 +332,7 @@ const StudentLibrary = () => {
                           </td>
                           <td className={cellClass}>
                             <span className="d-block text-dark">
-                              {c.library_name || 'School Library'}
+                              {c.library_name || '—'}
                             </span>
                             <span className="text-muted small">{c.loan_no || '-'}</span>
                           </td>

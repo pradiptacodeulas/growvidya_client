@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { Badge, Button, Card, Col, Row, Spinner, Tab, Table, Tabs } from 'react-bootstrap';
 import { fetchParentChildLibraryOverviewApi } from '../../api/parentLibrary.api';
 import TablePaginationFooter from '../../components/common/TablePaginationFooter';
@@ -537,18 +537,9 @@ const ParentLibrary = () => {
       {unpaidFines.length > 0 && (
         <Card className="border-danger-subtle shadow-sm mb-4">
           <Card.Header className="bg-danger-subtle border-danger-subtle py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <div className="d-flex align-items-center gap-2">
-              <i className="ti ti-alert-triangle text-danger fs-5"></i>
-              <div>
-                <Card.Title as="h5" className="mb-0 fw-bold text-danger-emphasis">
-                  Book Problems, Damages &amp; Pending Fines ({unpaidFines.length})
-                </Card.Title>
-                <small className="text-muted">
-                  Please review the librarian remarks below and clear any pending fine via the Fees
-                  &amp; Payments portal.
-                </small>
-              </div>
-            </div>
+            <Card.Title as="h5" className="mb-0 fw-bold text-danger-emphasis">
+              Book Problems, Damages &amp; Pending Fines ({unpaidFines.length})
+            </Card.Title>
             <Button
               variant="outline-danger"
               size="sm"
@@ -574,7 +565,7 @@ const ParentLibrary = () => {
                   const typeMeta = getFineTypeMeta(fine.fine_type);
                   const statusMeta = getFineStatusMeta(fine);
                   const remarkText =
-                    fine.remarks || fine.circulation_remarks || 'Assessed by school librarian.';
+                    fine.remarks || fine.circulation_remarks || '—';
                   return (
                     <tr key={fine.id}>
                       <td>
@@ -696,7 +687,7 @@ const ParentLibrary = () => {
                           </td>
                           <td className="small">
                             <span className="d-block text-dark">
-                              {c.library_name || 'School Library'}
+                              {c.library_name || '—'}
                             </span>
                             <small className="text-muted">{c.loan_no || '-'}</small>
                           </td>

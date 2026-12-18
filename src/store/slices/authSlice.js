@@ -2,17 +2,21 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { adminLoginApi, verifyAdminOtpApi, getAdminProfileApi, adminLogoutApi, exchangeHandoverTokenApi } from '../../api/adminAuth.api';
 import { unsubscribeFromWebPush } from '../../services/webPush.service';
 import { disconnectSocket } from '../../services/socket.service';
+import {
+  broadcastPortalLogout,
+  cancelProactiveRefresh,
+  clearPortalAccessToken,
+  scheduleProactiveRefresh,
+  setPortalAccessToken,
+} from '../../utils/sessionManager';
 
 export const clearAdminSessionStorage = () => {
-  if (typeof window === 'undefined') return;
-  localStorage.removeItem('admin_token');
-  localStorage.removeItem('active_branch_id');
-  localStorage.removeItem('active_branch_name');
+  clearPortalAccessToken('admin');
 };
 
 const syncAdminSessionStorage = (token, user) => {
   if (typeof window === 'undefined' || !token) return;
-  localStorage.setItem('admin_token', token);
+  setPortalAccessToken('admin', token, { broadcast: false });
   localStorage.removeItem('active_branch_name');
 
   const isSuperAdmin =
@@ -92,9 +96,9 @@ export const loginAdmin = createAsyncThunk(
 
 export const loginAdminWithOtp = createAsyncThunk(
   'auth/loginAdminWithOtp',
-  async ({ identifier, otp }, { rejectWithValue }) => {
+  async ({ identifier, otp, rememberMe = false }, { rejectWithValue }) => {
     try {
-      const response = await verifyAdminOtpApi(identifier, otp);
+      const response = await verifyAdminOtpApi(identifier, otp, rememberMe);
       const resData = response.data?.data || response.data || {};
       const token = resData.token;
       const user = resData.user;
@@ -147,6 +151,7 @@ export const checkAdminAuth = createAsyncThunk(
       const resData = response.data?.data || response.data || {};
       const user = resData.user || resData;
       if (typeof window !== 'undefined' && user) {
+        scheduleProactiveRefresh('admin');
         const userBranchId = user.branch_id || user.branchId;
         const userBranchName = user.branch_name || user.branchName;
         const isSuperAdmin =
@@ -180,6 +185,7 @@ export const checkAdminAuth = createAsyncThunk(
 );
 
 export const logoutAdmin = createAsyncThunk('auth/logoutAdmin', async () => {
+  cancelProactiveRefresh('admin');
   const token = typeof window !== 'undefined' ? localStorage.getItem('admin_token') || localStorage.getItem('token') : null;
   // Unregister web push & disconnect real-time socket BEFORE clearing auth tokens/cookies
   await unsubscribeFromWebPush(token).catch(() => {});
@@ -191,9 +197,14 @@ export const logoutAdmin = createAsyncThunk('auth/logoutAdmin', async () => {
     // Ignore network errors during logout
   } finally {
     clearAdminSessionStorage();
+    broadcastPortalLogout('admin');
   }
 });
 
+const initialPathname = typeof window !== 'undefined' ? window.location.pathname || '' : '';
+const isInitialProtectedAdminPath =
+  initialPathname.startsWith('/admin') &&
+  !initialPathname.startsWith('/admin/login');
 const hasAdminToken = typeof window !== 'undefined' ? Boolean(localStorage.getItem('admin_token')) : false;
 
 const authSlice = createSlice({
@@ -202,7 +213,7 @@ const authSlice = createSlice({
     user: null,
     isAuthenticated: false,
     loading: false,
-    checkingAuth: hasAdminToken,
+    checkingAuth: hasAdminToken || isInitialProtectedAdminPath,
     error: null,
   },
   reducers: {
@@ -210,6 +221,7 @@ const authSlice = createSlice({
       state.error = null;
     },
     resetAdminAuthState: (state) => {
+      cancelProactiveRefresh('admin');
       state.user = null;
       state.isAuthenticated = false;
       state.loading = false;

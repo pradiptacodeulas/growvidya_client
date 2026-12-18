@@ -540,7 +540,7 @@ const AdminDashboard = () => {
                 size="sm"
                 className="d-flex align-items-center"
               >
-                <i className="ti ti-building-community me-1"></i> Manage Branches
+                Manage Branches
               </Button>
             )}
             <Button
@@ -550,7 +550,7 @@ const AdminDashboard = () => {
               size="sm"
               className="d-flex align-items-center"
             >
-              <i className="ti ti-chart-pie me-1"></i> Organization Dashboard
+              Organization Dashboard
             </Button>
           </Col>
         )}
@@ -841,13 +841,7 @@ const AdminDashboard = () => {
         <Col xxl={4} xl={5} md={12} className="d-flex flex-column">
           <Card className="flex-fill border-0 shadow-sm mb-0">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
-              <div className="d-flex align-items-center">
-                <i className="ti ti-chart-donut-3 text-primary fs-4 me-2"></i>
-                <div>
-                  <Card.Title as="h5" className="mb-0 fw-bold">Today&apos;s Attendance</Card.Title>
-                  <span className="text-muted small">Live daily attendance breakdown</span>
-                </div>
-              </div>
+              <Card.Title as="h5" className="mb-0 fw-bold">Today&apos;s Attendance</Card.Title>
               <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle">
                 {attRate}% Rate
               </Badge>
@@ -944,15 +938,7 @@ const AdminDashboard = () => {
         <Col xxl={8} xl={7} md={12} className="d-flex">
           <Card className="flex-fill border-0 shadow-sm mb-0">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-              <div className="d-flex align-items-center">
-                <i className="ti ti-chart-bar text-success fs-4 me-2"></i>
-                <div>
-                  <Card.Title as="h5" className="mb-0 fw-bold">Fees Collection Analytics</Card.Title>
-                  <span className="text-muted small">
-                    Invoiced vs. collected fee revenue across classes
-                  </span>
-                </div>
-              </div>
+              <Card.Title as="h5" className="mb-0 fw-bold">Fees Collection Analytics</Card.Title>
 
               {canViewFees && (
                 <div className="d-flex align-items-center gap-2">
@@ -1160,15 +1146,7 @@ const AdminDashboard = () => {
       {canViewInventory && (
         <Card className="border-0 shadow-sm mb-4">
           <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <div className="d-flex align-items-center">
-              <i className="ti ti-package text-primary fs-4 me-2"></i>
-              <div>
-                <Card.Title as="h5" className="mb-0 fw-bold">Inventory &amp; Asset Management</Card.Title>
-                <span className="text-muted small">
-                  Live stock valuation, campus stores, procurement pipeline &amp; serialized fixed assets
-                </span>
-              </div>
-            </div>
+            <Card.Title as="h5" className="mb-0 fw-bold">Inventory &amp; Asset Management</Card.Title>
             <div className="d-flex align-items-center flex-wrap gap-2">
               <Button as={Link} to="/admin/inventory/stock" size="sm" variant="outline-primary">
                 <i className="ti ti-replace me-1"></i>Live Stock
@@ -1311,15 +1289,7 @@ const AdminDashboard = () => {
       {canViewLibrary && (
         <Card className="border-0 shadow-sm mb-4">
           <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <div className="d-flex align-items-center">
-              <i className="ti ti-books text-primary fs-4 me-2"></i>
-              <div>
-                <Card.Title as="h5" className="mb-0 fw-bold">Library &amp; Circulation Management</Card.Title>
-                <span className="text-muted small">
-                  Live bibliographic catalog, physical accession copies, active loans, overdue alerts &amp; library fines
-                </span>
-              </div>
-            </div>
+            <Card.Title as="h5" className="mb-0 fw-bold">Library &amp; Circulation Management</Card.Title>
             <div className="d-flex align-items-center flex-wrap gap-2">
               <Button as={Link} to="/admin/library/circulation" size="sm" variant="outline-primary">
                 <i className="ti ti-arrows-left-right me-1"></i>Circulation Desk
@@ -1429,10 +1399,7 @@ const AdminDashboard = () => {
         <Col xxl={6} md={12} className="d-flex flex-column">
           <Card className="flex-fill border-0 shadow-sm mb-0">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
-              <div className="d-flex align-items-center">
-                <i className="ti ti-bolt text-primary fs-4 me-2"></i>
-                <Card.Title as="h5" className="mb-0 fw-bold">Quick Links</Card.Title>
-              </div>
+              <Card.Title as="h5" className="mb-0 fw-bold">Quick Links</Card.Title>
               <Badge bg="light" text="dark" className="border">Shortcuts</Badge>
             </Card.Header>
             <Card.Body className="d-flex flex-column justify-content-center">
@@ -1515,10 +1482,7 @@ const AdminDashboard = () => {
         <Col xxl={6} xl={6} className="d-flex">
           <Card className="flex-fill border-0 shadow-sm mb-0">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-              <div className="d-flex align-items-center">
-                <i className="ti ti-calendar-exclamation text-warning fs-4 me-2"></i>
-                <Card.Title as="h5" className="mb-0 fw-bold">Leave Requests</Card.Title>
-              </div>
+              <Card.Title as="h5" className="mb-0 fw-bold">Leave Requests</Card.Title>
               <div className="d-flex align-items-center gap-2">
                 {leaveCounts.pending > 0 && (
                   <Badge bg="warning-subtle" text="warning-emphasis" className="border border-warning-subtle">

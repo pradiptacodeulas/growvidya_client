@@ -20,32 +20,34 @@ import {
   createParentApi,
   updateParentApi,
   deleteParentApi,
-  checkParentEmailApi,
-  checkParentPhoneApi,
-  checkParentDuplicateApi,
 } from '../../../api/adminParent.api';
 import { fetchClassesApi, fetchSectionsApi } from '../../../api/adminAcademic.api';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import AppSelect from '../../../components/common/AppSelect';
 import Avatar from '../../../components/common/Avatar';
 import TableActionMenu from '../../../components/common/TableActionMenu';
-import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
+import InfiniteScrollFooter from '../../../components/common/InfiniteScrollFooter';
+import useServerInfiniteScroll from '../../../hooks/useServerInfiniteScroll';
 import NoData from '../../../components/common/NoData';
 import { encodeParam } from '../../../utils/idHelper';
 
 const SERVER_BASE_URL = getServerBaseUrl();
 
 const ParentList = () => {
-  const [parents, setParents] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState({ page: 1, limit: 12, totalPages: 1, total: 0 });
   const [classes, setClasses] = useState([]);
   const [classesLoading, setClassesLoading] = useState(false);
   const [sections, setSections] = useState([]);
   const [sectionsLoading, setSectionsLoading] = useState(false);
 
-  // Search Filter State
+  // Search Filter State (form inputs + applied filters)
   const [filters, setFilters] = useState({
+    email: '',
+    name: '',
+    classId: '',
+    sectionId: '',
+    status: '',
+  });
+  const [appliedFilters, setAppliedFilters] = useState({
     email: '',
     name: '',
     classId: '',
@@ -79,10 +81,6 @@ const ParentList = () => {
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      if (file.size > 4 * 1024 * 1024) {
-        toast.error('Upload image size must be less than 4MB');
-        return;
-      }
       setImageFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -173,93 +171,90 @@ const ParentList = () => {
     []
   );
 
-  // Fetch Parent List (Server-Level Pagination)
-  const fetchParents = async (pageNumber = 1, overrideFilters = null) => {
-    try {
-      setLoading(true);
-      const activeFilters = overrideFilters || filters;
-      const params = {
-        page: pageNumber,
-        limit: pagination.limit || 12,
-      };
-      if (activeFilters.email?.trim()) params.email = activeFilters.email.trim();
-      if (activeFilters.name?.trim()) params.name = activeFilters.name.trim();
-      if (activeFilters.classId) params.classId = activeFilters.classId;
-      if (activeFilters.sectionId) params.sectionId = activeFilters.sectionId;
-      if (activeFilters.status) params.status = activeFilters.status;
+  // Fetch Parent List (Server-Level Infinite Scroll)
+  const {
+    items: parents,
+    total: totalParents,
+    hasMore,
+    loading,
+    loadingMore,
+    loadMoreError,
+    sentinelRef,
+    loadMore,
+    reload: reloadParents,
+    retryLoadMore,
+  } = useServerInfiniteScroll({
+    pageSize: 12,
+    deps: [
+      appliedFilters.email,
+      appliedFilters.name,
+      appliedFilters.classId,
+      appliedFilters.sectionId,
+      appliedFilters.status,
+    ],
+    fetchPage: async ({ page, limit }) => {
+      const params = { page, limit };
+      if (appliedFilters.email?.trim()) params.email = appliedFilters.email.trim();
+      if (appliedFilters.name?.trim()) params.name = appliedFilters.name.trim();
+      if (appliedFilters.classId) params.classId = appliedFilters.classId;
+      if (appliedFilters.sectionId) params.sectionId = appliedFilters.sectionId;
+      if (appliedFilters.status) params.status = appliedFilters.status;
 
       const res = await fetchParentsApi(params);
-      if (res?.success && res.data) {
-        setParents(res.data.parents || []);
-        setPagination(res.data.pagination || { page: pageNumber, limit: 12, totalPages: 1, total: 0 });
-      }
-    } catch (err) {
+      const data = res?.data || {};
+      const list = Array.isArray(data.parents) ? data.parents : [];
+      const pag = data.pagination || {};
+      return {
+        items: list,
+        total: pag.total !== undefined ? Number(pag.total) : list.length,
+        totalPages: pag.totalPages,
+        hasMore: pag.hasMore,
+      };
+    },
+    onError: (err) => {
       console.error('Failed to load parents:', err);
-      toast.error(err.message || 'Failed to load parents.');
-    } finally {
-      setLoading(false);
-    }
-  };
+      toast.error(err?.message || 'Failed to load parents.');
+    },
+  });
 
   useEffect(() => {
-    fetchParents(1);
-  }, []);
+    const handleBranchChange = () => {
+      reloadParents();
+    };
+    window.addEventListener('branch_changed', handleBranchChange);
+    return () => {
+      window.removeEventListener('branch_changed', handleBranchChange);
+    };
+  }, [reloadParents]);
 
   const handleSearchSubmit = (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    fetchParents(1);
+    const nextFilters = { ...filters };
+    const unchanged =
+      nextFilters.email === appliedFilters.email &&
+      nextFilters.name === appliedFilters.name &&
+      nextFilters.classId === appliedFilters.classId &&
+      nextFilters.sectionId === appliedFilters.sectionId &&
+      nextFilters.status === appliedFilters.status;
+    setAppliedFilters(nextFilters);
+    if (unchanged) {
+      reloadParents();
+    }
   };
 
   const handleResetFilters = () => {
     const defaultFilters = { email: '', name: '', classId: '', sectionId: '', status: '' };
     setFilters(defaultFilters);
     setSections([]);
-    fetchParents(1, defaultFilters);
-  };
-
-  const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= pagination.totalPages && newPage !== pagination.page) {
-      fetchParents(newPage);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  };
-
-  // Live Phone & Email Checks
-  const handlePhoneBlur = async (phone) => {
-    const trimmed = String(phone || '').trim();
-    if (!trimmed) return;
-    try {
-      const res = await checkParentPhoneApi(trimmed, editingParentId || null);
-      if (res?.data?.exists) {
-        setFormErrors((prev) => ({ ...prev, phone: 'Mobile number already registered.' }));
-      } else {
-        setFormErrors((prev) => {
-          const next = { ...prev };
-          delete next.phone;
-          return next;
-        });
-      }
-    } catch {
-      // Ignore network errors on blur
-    }
-  };
-
-  const handleEmailBlur = async (email) => {
-    const trimmed = String(email || '').trim();
-    if (!trimmed || !trimmed.includes('@')) return;
-    try {
-      const res = await checkParentEmailApi(trimmed, editingParentId || null);
-      if (res?.data?.exists) {
-        setFormErrors((prev) => ({ ...prev, email: 'Email address already registered.' }));
-      } else {
-        setFormErrors((prev) => {
-          const next = { ...prev };
-          delete next.email;
-          return next;
-        });
-      }
-    } catch {
-      // Ignore network errors on blur
+    const alreadyDefault =
+      !appliedFilters.email &&
+      !appliedFilters.name &&
+      !appliedFilters.classId &&
+      !appliedFilters.sectionId &&
+      !appliedFilters.status;
+    setAppliedFilters(defaultFilters);
+    if (alreadyDefault) {
+      reloadParents();
     }
   };
 
@@ -276,32 +271,6 @@ const ParentList = () => {
     }
 
     try {
-      // Pre-submission duplicate check
-      try {
-        const dupRes = await checkParentDuplicateApi(
-          {
-            email: String(formData.email || '').trim(),
-            phone: String(formData.phone || '').trim(),
-          },
-          editingParentId || null
-        );
-
-        if (dupRes?.data?.isEmailDuplicate || dupRes?.data?.isPhoneDuplicate) {
-          const errors = {};
-          if (dupRes.data.isEmailDuplicate) {
-            errors.email = 'Email address already registered.';
-          }
-          if (dupRes.data.isPhoneDuplicate) {
-            errors.phone = 'Mobile number already registered.';
-          }
-          setFormErrors((prev) => ({ ...prev, ...errors }));
-          toast.error(dupRes.data.message || 'Duplicate email or mobile number detected.');
-          return;
-        }
-      } catch (checkErr) {
-        console.warn('Pre-submit parent duplicate check warning:', checkErr);
-      }
-
       if (editingParentId) {
         await updateParentApi(editingParentId, formData);
         toast.success('Parent profile updated successfully!');
@@ -311,7 +280,7 @@ const ParentList = () => {
       }
       setShowAddModal(false);
       resetForm();
-      fetchParents(pagination.page);
+      reloadParents();
     } catch (err) {
       const serverMsg = err.message || 'Operation failed.';
       const msgLower = serverMsg.toLowerCase();
@@ -350,7 +319,7 @@ const ParentList = () => {
     try {
       await deleteParentApi(id);
       toast.success('Parent record deleted.');
-      fetchParents(1);
+      reloadParents();
     } catch (err) {
       toast.error(err.message);
     }
@@ -704,20 +673,20 @@ const ParentList = () => {
         )}
       </Row>
 
-      {/* Pagination Footer */}
-      {!loading && parents.length > 0 && (
-        <TablePaginationFooter
-          asCardFooter={false}
-          className="my-4 px-2"
-          page={pagination.page}
-          limit={pagination.limit}
-          total={pagination.total}
-          totalPages={pagination.totalPages}
-          onPageChange={handlePageChange}
-          itemLabel="parents"
-          loading={loading}
-        />
-      )}
+      {/* Server-Level Infinite Scroll Footer */}
+      <InfiniteScrollFooter
+        sentinelRef={sentinelRef}
+        loading={loading}
+        loadingMore={loadingMore}
+        hasMore={hasMore}
+        total={totalParents}
+        loadedCount={parents.length}
+        itemLabel="parents"
+        loadMoreError={loadMoreError}
+        onRetry={retryLoadMore}
+        onLoadMore={loadMore}
+        className="my-4 px-2"
+      />
 
       {/* Add / Edit Parent Modal */}
       <Modal
@@ -769,7 +738,7 @@ const ParentList = () => {
                   </Button>
                 </div>
                 <p className="mb-0 text-muted small">
-                  Upload image size 4MB, Format JPG, PNG, SVG
+                  Format: JPG, PNG, WEBP, SVG
                 </p>
               </div>
             </div>
@@ -820,13 +789,8 @@ const ParentList = () => {
                     });
                   }
                 }}
-                onBlur={(e) => handlePhoneBlur(e.target.value)}
               />
               <Form.Control.Feedback type="invalid">{formErrors.phone}</Form.Control.Feedback>
-              <Form.Text className="text-muted d-block mt-1">
-                <i className="ti ti-info-circle me-1 text-primary"></i>
-                Default login password will be their phone number.
-              </Form.Text>
             </Form.Group>
 
             <Form.Group className="mb-3" controlId="email">
@@ -847,9 +811,12 @@ const ParentList = () => {
                     });
                   }
                 }}
-                onBlur={(e) => handleEmailBlur(e.target.value)}
               />
               <Form.Control.Feedback type="invalid">{formErrors.email}</Form.Control.Feedback>
+              <Form.Text className="text-muted d-block mt-1">
+                <i className="ti ti-info-circle me-1 text-primary"></i>
+                Parents sign in via Email OTP first to set their own password.
+              </Form.Text>
             </Form.Group>
 
             <Form.Group className="mb-0" controlId="parent_modal_status">

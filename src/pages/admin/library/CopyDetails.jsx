@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Alert, Badge, Button, Card, Col, Row, Spinner, Stack, Table } from 'react-bootstrap';
 import { fetchBookCopyByIdApi } from '../../../api/adminLibrary.api';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';

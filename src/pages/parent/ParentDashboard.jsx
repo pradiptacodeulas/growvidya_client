@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { Badge, Button, Card, Col, ListGroup, Row } from 'react-bootstrap';
 import { fetchParentDashboardApi } from '../../api/parentDashboard.api';
 import { switchStudent } from '../../store/slices/parentAuthSlice';
@@ -145,7 +145,7 @@ const ParentDashboard = () => {
                     Array.from(
                       new Map(
                         children.map((c) => [
-                          c.admission_number ? String(c.admission_number).trim().toLowerCase() : c.id,
+                          `${c.school_id || ''}:${c.admission_number ? String(c.admission_number).trim().toLowerCase() : c.id}`,
                           c,
                         ])
                       ).values()
@@ -307,7 +307,7 @@ const ParentDashboard = () => {
           <Card className="shadow-sm h-100">
             <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3">
               <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                <i className="ti ti-chart-pie me-2 text-primary"></i>Attendance Overview
+                Attendance Overview
               </Card.Title>
               <Link to="/parent/attendance" className="btn btn-sm btn-outline-primary rounded-pill px-3">
                 View Full Sheet
@@ -350,7 +350,7 @@ const ParentDashboard = () => {
           <Card className="shadow-sm h-100">
             <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3">
               <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                <i className="ti ti-wallet me-2 text-warning"></i>Fee Status &amp; Balance
+                Fee Status &amp; Balance
               </Card.Title>
               <Link to="/parent/fees" className="btn btn-sm btn-outline-warning text-dark rounded-pill px-3">
                 View Invoices
@@ -394,7 +394,7 @@ const ParentDashboard = () => {
           <Card className="shadow-sm h-100">
             <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3">
               <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                <i className="ti ti-clock me-2 text-info"></i>Today&apos;s Class Schedule
+                Today&apos;s Class Schedule
               </Card.Title>
               <Link to="/parent/timetable" className="btn btn-sm btn-outline-info rounded-pill px-3">
                 Full Weekly Routine
@@ -448,7 +448,7 @@ const ParentDashboard = () => {
           <Card className="shadow-sm h-100">
             <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3">
               <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                <i className="ti ti-bell me-2 text-primary"></i>School Notices &amp; Announcements
+                School Notices &amp; Announcements
               </Card.Title>
               <Link to="/parent/notices" className="btn btn-sm btn-outline-primary rounded-pill px-3">
                 View All

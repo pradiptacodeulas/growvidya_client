@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Badge, Button, Card, Col, ListGroup, Row, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { fetchStudentTransportApi } from '../../api/studentPortal.api';
 import NoData from '../../components/common/NoData';
 
@@ -37,7 +37,7 @@ const StudentTransport = () => {
   const helpers = Array.isArray(transport?.helpers) ? transport.helpers : [];
   const routeName = transport?.route_name || transport?.transport_route || '-';
   const plateNumber = transport?.number_plate || transport?.vehicle_number || '-';
-  const vehicleName = transport?.bus_name || transport?.vehicle_name || 'School Bus';
+  const vehicleName = transport?.bus_name || transport?.vehicle_name || '—';
   const pickupPoint = transport?.pickup_point || '-';
   const dropPoint = transport?.drop_point || transport?.pickup_point || '-';
 

@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { Badge, Button, Card, Col, Row, Spinner, Table } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import bootstrap5Plugin from '@fullcalendar/bootstrap5';
@@ -68,7 +68,7 @@ const getAttendanceStatusMeta = (raw) => {
     return { label: 'Present', bg: 'success', color: '#198754' };
   }
   if (val === '4' || val === 'holiday' || val === 'h') {
-    return { label: 'Holiday', bg: 'primary', color: '#0d6efd' };
+    return { label: 'Holiday', bg: 'primary', color: '#0A2540' };
   }
   return { label: 'Not Marked', bg: 'light', text: 'dark', color: '#6c757d' };
 };

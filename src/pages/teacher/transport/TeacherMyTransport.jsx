@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Badge, Button, Card, Col, Row, Spinner, Table } from 'react-bootstrap';
 import { fetchTeacherAssignedTransportApi } from '../../../api/teacherTransport.api';
 import NoData from '../../../components/common/NoData';
@@ -272,7 +272,6 @@ const TeacherMyTransport = () => {
           <Card className="shadow-sm">
             <Card.Header className="bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
               <Card.Title as="h5" className="mb-0 text-dark fw-semibold">
-                <i className="ti ti-bus me-2 text-primary"></i>
                 Assigned Transport Information
               </Card.Title>
               {primaryStatusDetails && (

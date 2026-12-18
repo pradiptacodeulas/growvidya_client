@@ -163,7 +163,7 @@ const ParentAttendance = () => {
         <Card.Body className="p-3">
           <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
             <h5 className="fw-bold text-dark mb-0 me-3">
-              <i className="ti ti-calendar-check text-warning me-2"></i>Student Attendance Calendar
+              Student Attendance Calendar
             </h5>
             <div className="d-flex align-items-center flex-wrap gap-2">
               <Badge

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Breadcrumb,
@@ -195,7 +195,7 @@ const FeesAllocations = () => {
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col xs="auto">
           <h3 className="mb-1 fw-bold">
-            <i className="ti ti-users-group me-2 text-primary"></i>Student Fee Allocations
+            Student Fee Allocations
           </h3>
           <Breadcrumb className="mb-0">
             <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>

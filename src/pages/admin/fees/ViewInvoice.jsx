@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Breadcrumb,
@@ -175,7 +175,7 @@ const ViewInvoice = () => {
       <Row className="align-items-center justify-content-between mb-3 g-2 no-print d-print-none">
         <Col xs="auto">
           <h3 className="mb-1 fw-bold">
-            <i className="ti ti-file-invoice me-2 text-primary"></i>Invoice Details
+            Invoice Details
           </h3>
           <Breadcrumb className="mb-0">
             <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/admin/dashboard' }}>

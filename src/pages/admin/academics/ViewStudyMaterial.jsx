@@ -2,11 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Badge, Button, Card, Spinner, Table } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { fetchStudyMaterialByIdApi, fetchStudyMaterialsApi } from '../../../api/adminAcademic.api';
 import { fetchTeacherStudyMaterialByIdApi, fetchTeacherStudyMaterialsApi } from '../../../api/teacherAcademic.api';
 import { resolveImageUrl, getApiBaseUrl } from '../../../utils/url.util';
 import { decodeParam } from '../../../utils/idHelper';
+import RichTextViewer from '../../../components/common/RichTextViewer';
 
 const formatFileSize = (bytes) => {
   const sz = Number(bytes) || 0;
@@ -264,13 +265,11 @@ const ViewStudyMaterial = () => {
               <tr>
                 <th className="bg-light fw-bold text-dark px-3 py-2">Description</th>
                 <td className="px-3 py-2">
-                  {material.description ? (
-                    <span className="text-dark" style={{ whiteSpace: 'pre-line' }}>
-                      {material.description}
-                    </span>
-                  ) : (
-                    <span className="text-muted">No description provided.</span>
-                  )}
+                  <RichTextViewer
+                    html={material.description}
+                    emptyText="No description provided."
+                    className="text-dark"
+                  />
                 </td>
               </tr>
 

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Card, Col, Form, InputGroup, Modal, Row, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import {
   requestStudentChangePasswordOtpApi,
   changeStudentPasswordApi,
@@ -160,10 +160,7 @@ const StudentChangePassword = () => {
       {/* Page Header */}
       <div className="d-md-flex d-block align-items-center justify-content-between mb-3 gap-2">
         <div>
-          <h3 className="mb-1 fw-bold">Change Password</h3>
-          <p className="text-muted small mb-0">
-            Update your student portal password with 6-digit email OTP verification.
-          </p>
+          <h3 className="mb-0 fw-bold">Change Password</h3>
         </div>
       </div>
 
@@ -172,9 +169,6 @@ const StudentChangePassword = () => {
           <Card className="border-0 shadow-sm">
             <Card.Header className="bg-white border-bottom py-3">
               <h5 className="card-title mb-0 fw-bold">Security Settings</h5>
-              <span className="text-muted small">
-                Keep your student account secure with a strong password.
-              </span>
             </Card.Header>
 
             <Card.Body>
@@ -311,8 +305,7 @@ const StudentChangePassword = () => {
         centered
       >
         <Modal.Header closeButton={!submitting}>
-          <Modal.Title className="fw-bold h5 d-flex align-items-center gap-2">
-            <i className="ti ti-shield-lock text-primary"></i>
+          <Modal.Title className="fw-bold h5">
             Confirm Password Change
           </Modal.Title>
         </Modal.Header>

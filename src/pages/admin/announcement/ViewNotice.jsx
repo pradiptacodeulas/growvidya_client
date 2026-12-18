@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Badge, Breadcrumb, Button, Card, Col, Modal, Row, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { fetchNoticeByIdApi, deleteNoticeApi } from '../../../api/adminAnnouncement.api';
 import { fetchTeacherNoticeByIdApi } from '../../../api/teacherAnnouncement.api';
 import NoData from '../../../components/common/NoData';
@@ -284,53 +284,45 @@ const ViewNotice = () => {
           <Card className="border-0 shadow-sm rounded-4 h-100 mb-0">
             <Card.Header className="bg-white border-bottom p-4">
               <div className="d-flex align-items-start justify-content-between gap-3 flex-wrap">
-                <div className="d-flex align-items-start gap-3">
-                  <span
-                    className="rounded-3 bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center flex-shrink-0"
-                    style={{ width: '48px', height: '48px' }}
-                  >
-                    <i className="ti ti-speakerphone fs-4"></i>
-                  </span>
-                  <div>
-                    <div className="d-flex align-items-center flex-wrap gap-2 mb-1">
-                      {isScheduled ? (
-                        <Badge
-                          bg="info-subtle"
-                          text="info-emphasis"
-                          className="border border-info-subtle d-inline-flex align-items-center gap-1"
-                        >
-                          <i className="ti ti-clock-hour-4" style={{ fontSize: '0.75rem' }}></i>
-                          <span>Scheduled</span>
-                        </Badge>
-                      ) : isInactive ? (
-                        <Badge
-                          bg="danger-subtle"
-                          text="danger-emphasis"
-                          className="border border-danger-subtle d-inline-flex align-items-center gap-1"
-                        >
-                          <i className="ti ti-circle-filled" style={{ fontSize: '0.5rem' }}></i>
-                          <span>Inactive</span>
-                        </Badge>
-                      ) : (
-                        <Badge
-                          bg="success-subtle"
-                          text="success"
-                          className="border border-success-subtle d-inline-flex align-items-center gap-1"
-                        >
-                          <i className="ti ti-circle-filled" style={{ fontSize: '0.5rem' }}></i>
-                          <span>Active</span>
-                        </Badge>
-                      )}
-                      <Badge bg="light" text="secondary" className="border fw-medium">
-                        <i className="ti ti-calendar-time me-1 text-primary"></i>
-                        {isScheduled ? 'Scheduled For:' : 'Published:'}{' '}
-                        {formatDateTime(notice.publish_on || notice.notice_date || notice.created_at)}
+                <div>
+                  <div className="d-flex align-items-center flex-wrap gap-2 mb-1">
+                    {isScheduled ? (
+                      <Badge
+                        bg="info-subtle"
+                        text="info-emphasis"
+                        className="border border-info-subtle d-inline-flex align-items-center gap-1"
+                      >
+                        <i className="ti ti-clock-hour-4" style={{ fontSize: '0.75rem' }}></i>
+                        <span>Scheduled</span>
                       </Badge>
-                    </div>
-                    <h4 className="fw-bold text-dark mb-0 mt-1" style={{ lineHeight: 1.35 }}>
-                      {notice.title}
-                    </h4>
+                    ) : isInactive ? (
+                      <Badge
+                        bg="danger-subtle"
+                        text="danger-emphasis"
+                        className="border border-danger-subtle d-inline-flex align-items-center gap-1"
+                      >
+                        <i className="ti ti-circle-filled" style={{ fontSize: '0.5rem' }}></i>
+                        <span>Inactive</span>
+                      </Badge>
+                    ) : (
+                      <Badge
+                        bg="success-subtle"
+                        text="success"
+                        className="border border-success-subtle d-inline-flex align-items-center gap-1"
+                      >
+                        <i className="ti ti-circle-filled" style={{ fontSize: '0.5rem' }}></i>
+                        <span>Active</span>
+                      </Badge>
+                    )}
+                    <Badge bg="light" text="secondary" className="border fw-medium">
+                      <i className="ti ti-calendar-time me-1 text-primary"></i>
+                      {isScheduled ? 'Scheduled For:' : 'Published:'}{' '}
+                      {formatDateTime(notice.publish_on || notice.notice_date || notice.created_at)}
+                    </Badge>
                   </div>
+                  <h4 className="fw-bold text-dark mb-0 mt-1" style={{ lineHeight: 1.35 }}>
+                    {notice.title}
+                  </h4>
                 </div>
               </div>
             </Card.Header>
@@ -357,9 +349,8 @@ const ViewNotice = () => {
           {/* Audience Card */}
           <Card className="border-0 shadow-sm rounded-4 mb-4">
             <Card.Header className="bg-white border-bottom py-3 px-4">
-              <h6 className="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
-                <i className="ti ti-users text-primary fs-5"></i>
-                <span>Target Audience</span>
+              <h6 className="mb-0 fw-bold text-dark">
+                Target Audience
               </h6>
             </Card.Header>
             <Card.Body className="p-4">
@@ -517,9 +508,8 @@ const ViewNotice = () => {
           {/* Schedule & Metadata Card */}
           <Card className="border-0 shadow-sm rounded-4 mb-0">
             <Card.Header className="bg-white border-bottom py-3 px-4">
-              <h6 className="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
-                <i className="ti ti-info-circle text-primary fs-5"></i>
-                <span>Schedule &amp; Metadata</span>
+              <h6 className="mb-0 fw-bold text-dark">
+                Schedule &amp; Metadata
               </h6>
             </Card.Header>
             <Card.Body className="p-4">

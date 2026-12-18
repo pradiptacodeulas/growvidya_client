@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { Link } from 'react-router-dom';
 import {
   Alert,
@@ -491,8 +491,8 @@ const TeacherProfile = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Image size must be less than 5MB.');
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please select a valid image file.');
       return;
     }
 
@@ -796,7 +796,7 @@ const TeacherProfile = () => {
                     type="file"
                     id="teacher_photo_upload"
                     className="d-none"
-                    accept="image/png, image/jpeg, image/jpg"
+                    accept="image/*"
                     onChange={handlePhotoUpload}
                     disabled={uploadingPhoto}
                   />
@@ -868,15 +868,11 @@ const TeacherProfile = () => {
                 >
                   <Tab
                     eventKey="profile"
-                    title={
-                      <span>
-                        <i className="ti ti-user me-2"></i>Personal Information
-                      </span>
-                    }
+                    title="Personal Information"
                   >
                     <Form onSubmit={handleSaveProfile} className="pt-2">
                       <h6 className="fw-bold text-dark mb-3">
-                        <i className="ti ti-id me-2 text-primary"></i>Basic Information
+                        Basic Information
                       </h6>
                       <Row className="g-3 mb-3">
                         <Col md={6}>
@@ -1039,7 +1035,7 @@ const TeacherProfile = () => {
                       <hr className="my-4 text-muted" />
 
                       <h6 className="fw-bold text-dark mb-3">
-                        <i className="ti ti-map-pin me-2 text-primary"></i>Address Details
+                        Address Details
                       </h6>
 
                       <Row className="g-3">
@@ -1166,11 +1162,7 @@ const TeacherProfile = () => {
 
                   <Tab
                     eventKey="password"
-                    title={
-                      <span>
-                        <i className="ti ti-lock me-2"></i>Change Password
-                      </span>
-                    }
+                    title="Change Password"
                   >
                     <Form onSubmit={handleSavePassword} className="pt-2">
                       <Row className="g-3">
@@ -1285,8 +1277,7 @@ const TeacherProfile = () => {
         data-otp-action={otpAction}
       >
         <Modal.Header closeButton={!saving}>
-          <Modal.Title as="h5" className="fw-bold d-flex align-items-center">
-            <i className="ti ti-shield-lock text-primary fs-5 me-2"></i>
+          <Modal.Title as="h5" className="fw-bold">
             Confirm Password Change
           </Modal.Title>
         </Modal.Header>

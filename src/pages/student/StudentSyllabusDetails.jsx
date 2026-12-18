@@ -2,10 +2,11 @@ import { useEffect, useState, useCallback } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Badge, Button, Card, ListGroup, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { fetchStudentSyllabusByIdApi } from '../../api/studentPortal.api';
 import NoData from '../../components/common/NoData';
 import { decodeParam } from '../../utils/idHelper';
+import RichTextViewer from '../../components/common/RichTextViewer';
 
 const getStatusBadge = (status) => {
   const s = Number(status);
@@ -158,12 +159,11 @@ const StudentSyllabusDetails = () => {
           <ListGroup variant="flush">
             <ListGroup.Item className="p-3 p-md-4">
               <h6 className="fw-bold text-dark mb-2">Lesson / Syllabus Topics</h6>
-              <div
+              <RichTextViewer
+                html={syllabus.lession || syllabus.lesson}
+                emptyText="No lesson details provided."
                 className="p-3 bg-light rounded border text-dark"
-                style={{ whiteSpace: 'pre-wrap', lineHeight: 1.7 }}
-              >
-                {syllabus.lession || syllabus.lesson || 'No lesson details provided.'}
-              </div>
+              />
             </ListGroup.Item>
           </ListGroup>
         </Card>

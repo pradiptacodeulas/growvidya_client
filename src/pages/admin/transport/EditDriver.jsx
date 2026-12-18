@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Breadcrumb,
@@ -21,7 +21,6 @@ import { decodeParam } from '../../../utils/idHelper';
 import { resolveImageUrl } from '../../../utils/url.util';
 import AppSelect from '../../../components/common/AppSelect';
 
-const MAX_DOC_SIZE_BYTES = 100 * 1024; // 100 KB limit
 const ID_PROOF_TYPES = [
   'Aadhaar Card',
   'PAN Card',
@@ -35,91 +34,11 @@ const STATUS_OPTIONS = [
   { value: '2', label: 'Inactive' },
 ];
 
-/**
- * Compresses an image client-side to ensure it is <= 100 KB if needed.
- * PDFs cannot be compressed with canvas so they must be directly <= 100 KB.
- */
-const compressDocIfNeeded = async (file) => {
-  if (file.size <= MAX_DOC_SIZE_BYTES) {
-    return file;
-  }
-
-  if (file.type === 'application/pdf') {
-    throw new Error(
-      `PDF size is ${(file.size / 1024).toFixed(1)} KB, which exceeds the 100 KB limit. Please choose a PDF under 100 KB.`
-    );
-  }
-
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        let width = img.width;
-        let height = img.height;
-        const maxDimension = 800;
-        if (width > height && width > maxDimension) {
-          height = Math.round((height * maxDimension) / width);
-          width = maxDimension;
-        } else if (height > maxDimension) {
-          width = Math.round((width * maxDimension) / height);
-          height = maxDimension;
-        }
-
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-
-        // Try JPEG with 0.75 quality
-        canvas.toBlob(
-          (blob) => {
-            if (blob && blob.size <= MAX_DOC_SIZE_BYTES) {
-              const compressedFile = new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), {
-                type: 'image/jpeg',
-              });
-              resolve(compressedFile);
-            } else if (blob) {
-              // Try higher compression with 0.5 quality
-              canvas.toBlob(
-                (blob2) => {
-                  if (blob2 && blob2.size <= MAX_DOC_SIZE_BYTES) {
-                    const compressedFile2 = new File(
-                      [blob2],
-                      file.name.replace(/\.[^.]+$/, '.jpg'),
-                      {
-                        type: 'image/jpeg',
-                      }
-                    );
-                    resolve(compressedFile2);
-                  } else {
-                    reject(
-                      new Error(
-                        `Unable to compress image under 100 KB (result was ${(
-                          blob.size / 1024
-                        ).toFixed(1)} KB). Please choose a smaller document.`
-                      )
-                    );
-                  }
-                },
-                'image/jpeg',
-                0.5
-              );
-            } else {
-              reject(new Error('Failed to compress image document.'));
-            }
-          },
-          'image/jpeg',
-          0.75
-        );
-      };
-      img.onerror = () => reject(new Error('Failed to load image for compression.'));
-      img.src = e.target.result;
-    };
-    reader.onerror = () => reject(new Error('Failed to read document file.'));
-    reader.readAsDataURL(file);
-  });
+const formatFileSize = (bytes) => {
+  if (!bytes || bytes <= 0) return '';
+  return bytes < 1024 * 1024
+    ? `${(bytes / 1024).toFixed(1)} KB`
+    : `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 };
 
 const EditDriver = () => {
@@ -146,7 +65,6 @@ const EditDriver = () => {
   const [existingLicenseDoc, setExistingLicenseDoc] = useState(null);
   const [removeLicenseDoc, setRemoveLicenseDoc] = useState(false);
   const [licenseSizeInfo, setLicenseSizeInfo] = useState('');
-  const [compressingLicense, setCompressingLicense] = useState(false);
 
   // Government ID Proof Document
   const [idProofFile, setIdProofFile] = useState(null);
@@ -154,7 +72,6 @@ const EditDriver = () => {
   const [existingIdProofDoc, setExistingIdProofDoc] = useState(null);
   const [removeIdProofDoc, setRemoveIdProofDoc] = useState(false);
   const [idProofSizeInfo, setIdProofSizeInfo] = useState('');
-  const [compressingIdProof, setCompressingIdProof] = useState(false);
 
   const [errors, setErrors] = useState({
     email: '',
@@ -326,38 +243,14 @@ const EditDriver = () => {
   };
 
   // Driving License file upload handler
-  const handleLicenseFileChange = async (e) => {
+  const handleLicenseFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    const isImage = file.type.startsWith('image/');
-    if (!isPdf && !isImage) {
-      toast.warning('Please select a valid PDF or image file (JPG, PNG, WEBP).');
-      e.target.value = '';
-      return;
-    }
-
-    try {
-      setCompressingLicense(true);
-      const readyFile = await compressDocIfNeeded(file);
-      if (readyFile.size > MAX_DOC_SIZE_BYTES) {
-        toast.error(
-          `License document exceeds 100 KB limit (${(readyFile.size / 1024).toFixed(1)} KB).`
-        );
-        e.target.value = '';
-        return;
-      }
-      setLicenseFile(readyFile);
-      setLicensePreview(URL.createObjectURL(readyFile));
-      setLicenseSizeInfo(`${(readyFile.size / 1024).toFixed(1)} KB`);
-      setRemoveLicenseDoc(false);
-    } catch (err) {
-      toast.error(err.message || 'License document exceeds the 100 KB limit.');
-      e.target.value = '';
-    } finally {
-      setCompressingLicense(false);
-    }
+    setLicenseFile(file);
+    setLicensePreview(URL.createObjectURL(file));
+    setLicenseSizeInfo(formatFileSize(file.size));
+    setRemoveLicenseDoc(false);
   };
 
   const handleRemoveLicenseDoc = () => {
@@ -371,38 +264,14 @@ const EditDriver = () => {
   };
 
   // Government ID Proof file upload handler
-  const handleIdProofFileChange = async (e) => {
+  const handleIdProofFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    const isImage = file.type.startsWith('image/');
-    if (!isPdf && !isImage) {
-      toast.warning('Please select a valid PDF or image file (JPG, PNG, WEBP).');
-      e.target.value = '';
-      return;
-    }
-
-    try {
-      setCompressingIdProof(true);
-      const readyFile = await compressDocIfNeeded(file);
-      if (readyFile.size > MAX_DOC_SIZE_BYTES) {
-        toast.error(
-          `ID Proof document exceeds 100 KB limit (${(readyFile.size / 1024).toFixed(1)} KB).`
-        );
-        e.target.value = '';
-        return;
-      }
-      setIdProofFile(readyFile);
-      setIdProofPreview(URL.createObjectURL(readyFile));
-      setIdProofSizeInfo(`${(readyFile.size / 1024).toFixed(1)} KB`);
-      setRemoveIdProofDoc(false);
-    } catch (err) {
-      toast.error(err.message || 'ID Proof document exceeds the 100 KB limit.');
-      e.target.value = '';
-    } finally {
-      setCompressingIdProof(false);
-    }
+    setIdProofFile(file);
+    setIdProofPreview(URL.createObjectURL(file));
+    setIdProofSizeInfo(formatFileSize(file.size));
+    setRemoveIdProofDoc(false);
   };
 
   const handleRemoveIdProofDoc = () => {
@@ -543,6 +412,16 @@ const EditDriver = () => {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const isImageFile = (file, url) => {
+    if (file) {
+      return Boolean(file.type && file.type.startsWith('image/'));
+    }
+    if (typeof url === 'string') {
+      return /\.(jpe?g|png|webp|gif|svg|bmp|avif)(\?|#|$)/i.test(url);
+    }
+    return false;
   };
 
   const isPdfFile = (file, url) => {
@@ -702,7 +581,7 @@ const EditDriver = () => {
             {/* 1. Driving License Section */}
             <div className="mb-4 pb-3 border-bottom">
               <h6 className="fw-bold text-primary mb-3">
-                <i className="ti ti-id me-2"></i>1. Driving License Verification
+                1. Driving License Verification
               </h6>
               <Row className="g-3">
                 <Col md={6}>
@@ -733,8 +612,7 @@ const EditDriver = () => {
                   <Form.Group controlId="driver_license_input">
                     <div className="d-flex justify-content-between align-items-center mb-2">
                       <Form.Label className="fw-semibold mb-0">
-                        Driving License Document <span className="text-danger">*</span>{' '}
-                        <small className="text-muted fw-normal">(Max 100 KB)</small>
+                        Driving License Document <span className="text-danger">*</span>
                       </Form.Label>
                       {licenseSizeInfo && (
                         <Badge bg="light" text="primary" className="border fw-normal">
@@ -744,37 +622,29 @@ const EditDriver = () => {
                     </div>
                     <Form.Control
                       type="file"
-                      accept=".pdf,image/jpeg,image/png,image/webp"
                       onChange={handleLicenseFileChange}
-                      disabled={compressingLicense || submitting}
+                      disabled={submitting}
                     />
                     <Form.Text className="text-muted d-block mt-1">
-                      Accepted formats: PDF, JPG, PNG, WEBP (Max 100 KB).
+                      Upload any document or image file.
                     </Form.Text>
-
-                    {compressingLicense && (
-                      <div className="text-muted small mt-1">
-                        <Spinner animation="border" size="sm" className="me-1" />
-                        Optimizing document to fit under 100 KB...
-                      </div>
-                    )}
 
                     {licensePreview && (
                       <div className="d-flex align-items-center gap-2 mt-2 p-2 bg-light rounded border">
-                        {isPdfFile(licenseFile, licensePreview) ? (
-                          <div
-                            className="d-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded border flex-shrink-0"
-                            style={{ width: '48px', height: '48px' }}
-                          >
-                            <i className="ti ti-file-type-pdf fs-4"></i>
-                          </div>
-                        ) : (
+                        {isImageFile(licenseFile, licensePreview) ? (
                           <img
                             src={licensePreview}
                             alt="License Preview"
                             className="rounded border flex-shrink-0"
                             style={{ width: '48px', height: '48px', objectFit: 'cover' }}
                           />
+                        ) : (
+                          <div
+                            className="d-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded border flex-shrink-0"
+                            style={{ width: '48px', height: '48px' }}
+                          >
+                            <i className={`ti ${isPdfFile(licenseFile, licensePreview) ? 'ti-file-type-pdf' : 'ti-file-text'} fs-4`}></i>
+                          </div>
                         )}
                         <div className="flex-grow-1 overflow-hidden">
                           <span className="small text-truncate d-block fw-medium">
@@ -782,7 +652,7 @@ const EditDriver = () => {
                           </span>
                           <div className="d-flex align-items-center gap-2 flex-wrap">
                             <span className="small text-success">
-                              <i className="ti ti-check me-1"></i>Within 100 KB limit
+                              <i className="ti ti-check me-1"></i>Ready to upload
                             </span>
                             {existingLicenseDoc && !licenseFile && (
                               <a
@@ -816,7 +686,7 @@ const EditDriver = () => {
             {/* 2. Government ID Proof Section */}
             <div>
               <h6 className="fw-bold text-primary mb-3">
-                <i className="ti ti-user-check me-2"></i>2. Government ID Proof
+                2. Government ID Proof
               </h6>
               <Row className="g-3">
                 <Col md={4}>
@@ -866,8 +736,7 @@ const EditDriver = () => {
                   <Form.Group controlId="driver_id_proof_input">
                     <div className="d-flex justify-content-between align-items-center mb-2">
                       <Form.Label className="fw-semibold mb-0">
-                        Government ID Document <span className="text-danger">*</span>{' '}
-                        <small className="text-muted fw-normal">(Max 100 KB)</small>
+                        Government ID Document <span className="text-danger">*</span>
                       </Form.Label>
                       {idProofSizeInfo && (
                         <Badge bg="light" text="primary" className="border fw-normal">
@@ -877,37 +746,29 @@ const EditDriver = () => {
                     </div>
                     <Form.Control
                       type="file"
-                      accept=".pdf,image/jpeg,image/png,image/webp"
                       onChange={handleIdProofFileChange}
-                      disabled={compressingIdProof || submitting}
+                      disabled={submitting}
                     />
                     <Form.Text className="text-muted d-block mt-1">
-                      Accepted formats: PDF, JPG, PNG, WEBP (Max 100 KB).
+                      Upload any document or image file.
                     </Form.Text>
-
-                    {compressingIdProof && (
-                      <div className="text-muted small mt-1">
-                        <Spinner animation="border" size="sm" className="me-1" />
-                        Optimizing document to fit under 100 KB...
-                      </div>
-                    )}
 
                     {idProofPreview && (
                       <div className="d-flex align-items-center gap-2 mt-2 p-2 bg-light rounded border">
-                        {isPdfFile(idProofFile, idProofPreview) ? (
-                          <div
-                            className="d-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded border flex-shrink-0"
-                            style={{ width: '48px', height: '48px' }}
-                          >
-                            <i className="ti ti-file-type-pdf fs-4"></i>
-                          </div>
-                        ) : (
+                        {isImageFile(idProofFile, idProofPreview) ? (
                           <img
                             src={idProofPreview}
                             alt="ID Proof Preview"
                             className="rounded border flex-shrink-0"
                             style={{ width: '48px', height: '48px', objectFit: 'cover' }}
                           />
+                        ) : (
+                          <div
+                            className="d-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded border flex-shrink-0"
+                            style={{ width: '48px', height: '48px' }}
+                          >
+                            <i className={`ti ${isPdfFile(idProofFile, idProofPreview) ? 'ti-file-type-pdf' : 'ti-file-text'} fs-4`}></i>
+                          </div>
                         )}
                         <div className="flex-grow-1 overflow-hidden">
                           <span className="small text-truncate d-block fw-medium">
@@ -915,7 +776,7 @@ const EditDriver = () => {
                           </span>
                           <div className="d-flex align-items-center gap-2 flex-wrap">
                             <span className="small text-success">
-                              <i className="ti ti-check me-1"></i>Within 100 KB limit
+                              <i className="ti ti-check me-1"></i>Ready to upload
                             </span>
                             {existingIdProofDoc && !idProofFile && (
                               <a

@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Badge, Button, Card, Spinner, Table } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { fetchStudentTimetableApi } from '../../api/studentPortal.api';
 import { openTimetablePdfInTab } from '../../pdf/academicAndNoticePdf';
 import Avatar from '../../components/common/Avatar';
@@ -147,7 +147,7 @@ const StudentTimetable = () => {
                 await openTimetablePdfInTab({
                   title: 'Class Weekly Timetable',
                   subtitle: classLabel || '',
-                  schoolName: student?.school_name || student?.schoolName || 'Growvidya School',
+                  schoolName: student?.school_name || student?.schoolName || '',
                   routines,
                 });
               } catch (err) {

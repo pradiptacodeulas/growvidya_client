@@ -8,7 +8,7 @@ import {
   verifyTeacherForgotPasswordOtpApi,
   resetTeacherPasswordApi,
 } from '../../api/teacherAuth.api';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import LoadingScreen from '../../components/common/LoadingScreen';
 import PublicFooter from '../../components/common/PublicFooter';
 import logoDark from '../../assets/logo_dark.png';
@@ -22,6 +22,7 @@ const TeacherLogin = () => {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [missingEmailWarning, setMissingEmailWarning] = useState(null);
 
   // OTP states
@@ -116,7 +117,7 @@ const TeacherLogin = () => {
     }
 
     const resultAction = await dispatch(
-      loginTeacherWithPasscode({ identifier: identifier.trim(), passcode: cleanCode })
+      loginTeacherWithPasscode({ identifier: identifier.trim(), passcode: cleanCode, rememberMe })
     );
 
     if (loginTeacherWithPasscode.fulfilled.match(resultAction)) {
@@ -132,7 +133,7 @@ const TeacherLogin = () => {
       toast.warning('Please enter your Email Address or Teacher ID and password.');
       return;
     }
-    const res = await dispatch(loginTeacher({ identifier: identifier.trim(), password }));
+    const res = await dispatch(loginTeacher({ identifier: identifier.trim(), password, rememberMe }));
     if (loginTeacher.fulfilled.match(res)) {
       toast.success('Signed in successfully!');
       navigate('/teacher/dashboard', { replace: true });
@@ -229,44 +230,45 @@ const TeacherLogin = () => {
   };
 
   return (
-    <div className="main-wrapper bg-light min-vh-100 d-flex flex-column justify-content-center align-items-center py-4">
+    <div className="main-wrapper bg-light min-vh-100 d-flex flex-column pt-3 pt-md-4 pb-4">
       <div className="container">
-        <div className="row justify-content-center align-items-center">
-          <div className="col-12 col-sm-10 col-md-8 col-lg-5 mx-auto">
-            <div className="d-flex flex-column justify-content-center align-items-center min-vh-100 py-3">
-              <div className="text-center mb-3">
-                <img
-                  src={logoDark}
-                  className="img-fluid"
-                  alt="Growvidya Logo"
-                  style={{
-                    maxHeight: '120px',
-                    maxWidth: '100%',
-                    height: 'auto',
-                    objectFit: 'contain',
-                  }}
-                />
-              </div>
+        <div className="row justify-content-center text-center mb-4 mb-md-5">
+          <div className="col-12 col-md-8 col-lg-6">
+            <div className="mb-2 mt-3 mt-md-4 pt-2">
+              <img
+                src={logoDark}
+                className="img-fluid"
+                alt="Growvidya Logo"
+                style={{
+                  maxHeight: '145px',
+                  maxWidth: '100%',
+                  height: 'auto',
+                  objectFit: 'contain',
+                }}
+              />
+            </div>
+          </div>
+        </div>
 
-              <div className="card shadow-sm border-0 rounded-4 w-100">
+        <div className="row justify-content-center pt-4 pt-md-5">
+          <div className="col-12 col-sm-10 col-md-8 col-lg-5 mx-auto">
+            <div className="card auth-form-card rounded-4 w-100">
                 <div className="card-body p-4 p-md-5">
                   <div className="text-center mb-4">
-                    <h3 className="fw-bold mb-1">
+                    <h3 className="fw-bold mb-0">
                       {authMethod === 'forgot' ? 'Reset Teacher Password' : 'Teacher Login'}
                     </h3>
-                    <p className="text-muted small mb-0">
-                      {authMethod === 'passcode'
-                        ? step === 1
-                          ? 'Enter your registered Email or Teacher ID to receive a 6-digit OTP on your email.'
-                          : `Enter the 6-digit OTP sent to ${maskedIdentifier || identifier}.`
-                        : authMethod === 'forgot'
-                          ? forgotStep === 1
+                    {((authMethod === 'passcode' && step === 2) || authMethod === 'forgot') && (
+                      <p className="text-muted small mt-1 mb-0">
+                        {authMethod === 'passcode'
+                          ? `Enter the 6-digit OTP sent to ${maskedIdentifier || identifier}.`
+                          : forgotStep === 1
                             ? 'Enter your Email or Teacher ID to receive a password reset OTP on your email.'
                             : forgotStep === 2
                               ? `Enter the 6-digit OTP sent to ${maskedIdentifier || identifier}.`
-                              : 'Create a strong new password for your Teacher account.'
-                          : 'Enter your Email or Teacher ID and password to access your dashboard.'}
-                    </p>
+                              : 'Create a strong new password for your Teacher account.'}
+                      </p>
+                    )}
                   </div>
 
                   {missingEmailWarning && (
@@ -301,19 +303,19 @@ const TeacherLogin = () => {
                     <>
                       {step === 1 ? (
                         <form onSubmit={handleRequestPasscode}>
-                          <div className="mb-4">
+                          <div className="mb-3">
                             <label className="form-label small fw-semibold text-dark">
                               Email Address or Teacher ID <span className="text-danger">*</span>
                             </label>
-                            <div className="input-group">
-                              <span className="input-group-text bg-light border-end-0">
+                            <div className="input-group input-group-lg">
+                              <span className="input-group-text bg-light border-end-0 fs-5">
                                 <i className="ti ti-id-badge-2 text-muted"></i>
                               </span>
                               <input
                                 type="text"
                                 name="identifier"
                                 id="identifier"
-                                className="form-control border-start-0 ps-0"
+                                className="form-control border-start-0 ps-0 fs-6 py-2"
                                 placeholder="Enter registered email or Teacher ID"
                                 value={identifier}
                                 onChange={(e) => {
@@ -326,11 +328,30 @@ const TeacherLogin = () => {
                             </div>
                           </div>
 
+                          <div className="mb-4 d-flex align-items-center justify-content-between gap-2">
+                            <label
+                              htmlFor="teacherRememberOtp"
+                              className="d-inline-flex align-items-center gap-2 mb-0 text-secondary user-select-none"
+                              style={{ cursor: 'pointer', fontSize: '0.9375rem', lineHeight: 1.2 }}
+                              title="Keep me signed in for 30 days on this device"
+                            >
+                              <input
+                                className="form-check-input m-0 flex-shrink-0"
+                                type="checkbox"
+                                id="teacherRememberOtp"
+                                checked={rememberMe}
+                                onChange={(e) => setRememberMe(e.target.checked)}
+                                style={{ cursor: 'pointer', width: '1.1rem', height: '1.1rem' }}
+                              />
+                              <span>Remember Me</span>
+                            </label>
+                          </div>
+
                           <div className="d-grid mb-3">
                             <button
                               type="submit"
                               disabled={requestingPasscode}
-                              className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm"
+                              className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm py-2 fs-6"
                             >
                               {requestingPasscode ? (
                                 <>
@@ -338,7 +359,7 @@ const TeacherLogin = () => {
                                   Sending OTP to Email...
                                 </>
                               ) : (
-                                'Submit'
+                                'Send OTP'
                               )}
                             </button>
                           </div>
@@ -354,7 +375,7 @@ const TeacherLogin = () => {
                               inputMode="numeric"
                               pattern="[0-9]*"
                               maxLength="6"
-                              className="form-control form-control-lg text-center fw-bold fs-4 py-2"
+                              className="form-control form-control-lg text-center fw-bold fs-4 py-3"
                               style={{ letterSpacing: '8px', fontFamily: 'monospace' }}
                               placeholder="••••••"
                               value={passcode}
@@ -365,17 +386,19 @@ const TeacherLogin = () => {
                             <div className="d-flex justify-content-between align-items-center mt-2 px-1">
                               <button
                                 type="button"
-                                className="btn btn-link p-0 text-decoration-none text-muted small"
+                                className="btn btn-link p-0 text-decoration-none text-muted"
+                                style={{ fontSize: '0.9375rem' }}
                                 onClick={() => {
                                   setStep(1);
                                   setPasscode('');
                                 }}
                               >
-                                <i className="ti ti-pencil me-1"></i>Change Email / Teacher ID
+                                Change Email / Teacher ID
                               </button>
                               <button
                                 type="button"
-                                className="btn btn-link p-0 text-decoration-none small fw-semibold"
+                                className="btn btn-link p-0 text-decoration-none fw-semibold"
+                                style={{ fontSize: '0.9375rem' }}
                                 disabled={resendCooldown > 0 || requestingPasscode}
                                 onClick={handleRequestPasscode}
                               >
@@ -392,7 +415,7 @@ const TeacherLogin = () => {
                             <button
                               type="submit"
                               disabled={loading || passcode.length !== 6}
-                              className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm"
+                              className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm py-2 fs-6"
                             >
                               {loading ? (
                                 <>
@@ -412,14 +435,15 @@ const TeacherLogin = () => {
                       <div className="text-center pt-2">
                         <button
                           type="button"
-                          className="btn btn-link text-decoration-none text-primary small fw-semibold"
+                          className="btn btn-link text-decoration-none text-primary fw-semibold"
+                          style={{ fontSize: '0.9375rem' }}
                           onClick={() => {
                             setAuthMethod('password');
                             setStep(1);
                             setMissingEmailWarning(null);
                           }}
                         >
-                          <i className="ti ti-lock me-1"></i>Sign in with Email and Password
+                          Sign in with Email and Password
                         </button>
                       </div>
                     </>
@@ -434,15 +458,15 @@ const TeacherLogin = () => {
                         <label className="form-label small fw-semibold text-dark">
                           Email Address or Teacher ID <span className="text-danger">*</span>
                         </label>
-                        <div className="input-group">
-                          <span className="input-group-text bg-light border-end-0">
+                        <div className="input-group input-group-lg">
+                          <span className="input-group-text bg-light border-end-0 fs-5">
                             <i className="ti ti-id-badge-2 text-muted"></i>
                           </span>
                           <input
                             type="text"
                             name="identifier"
                             id="identifier"
-                            className="form-control border-start-0 ps-0"
+                            className="form-control border-start-0 ps-0 fs-6 py-2"
                             placeholder="Enter registered email or Teacher ID"
                             value={identifier}
                             onChange={(e) => setIdentifier(e.target.value)}
@@ -453,33 +477,18 @@ const TeacherLogin = () => {
                       </div>
 
                       <div className="mb-3">
-                        <div className="d-flex justify-content-between align-items-center mb-1">
-                          <label className="form-label small fw-semibold text-dark mb-0">
-                            Password <span className="text-danger">*</span>
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAuthMethod('forgot');
-                              setForgotStep(1);
-                              setForgotOtp('');
-                              setResetToken('');
-                              setMissingEmailWarning(null);
-                            }}
-                            className="btn btn-link p-0 link-danger text-decoration-none small fw-semibold"
-                          >
-                            Forgot Password?
-                          </button>
-                        </div>
-                        <div className="input-group">
-                          <span className="input-group-text bg-light border-end-0">
+                        <label className="form-label small fw-semibold text-dark">
+                          Password <span className="text-danger">*</span>
+                        </label>
+                        <div className="input-group input-group-lg">
+                          <span className="input-group-text bg-light border-end-0 fs-5">
                             <i className="ti ti-lock text-muted"></i>
                           </span>
                           <input
                             type={showPassword ? 'text' : 'password'}
                             id="password"
                             name="password"
-                            className="form-control border-start-0 border-end-0 ps-0"
+                            className="form-control border-start-0 border-end-0 ps-0 fs-6 py-2"
                             placeholder="Enter password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
@@ -487,7 +496,7 @@ const TeacherLogin = () => {
                           />
                           <button
                             type="button"
-                            className="input-group-text bg-light border-start-0 text-muted"
+                            className="input-group-text bg-light border-start-0 text-muted fs-5"
                             onClick={() => setShowPassword(!showPassword)}
                             title={showPassword ? 'Hide password' : 'Show password'}
                           >
@@ -496,11 +505,44 @@ const TeacherLogin = () => {
                         </div>
                       </div>
 
+                      <div className="mb-3 d-flex align-items-center justify-content-between gap-2">
+                        <label
+                          htmlFor="teacherRemember"
+                          className="d-inline-flex align-items-center gap-2 mb-0 text-secondary user-select-none"
+                          style={{ cursor: 'pointer', fontSize: '0.9375rem', lineHeight: 1.2 }}
+                          title="Keep me signed in for 30 days on this device"
+                        >
+                          <input
+                            className="form-check-input m-0 flex-shrink-0"
+                            type="checkbox"
+                            id="teacherRemember"
+                            checked={rememberMe}
+                            onChange={(e) => setRememberMe(e.target.checked)}
+                            style={{ cursor: 'pointer', width: '1.1rem', height: '1.1rem' }}
+                          />
+                          <span>Remember Me</span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthMethod('forgot');
+                            setForgotStep(1);
+                            setForgotOtp('');
+                            setResetToken('');
+                            setMissingEmailWarning(null);
+                          }}
+                          className="btn btn-link p-0 link-danger text-decoration-none fw-semibold lh-1"
+                          style={{ fontSize: '0.9375rem' }}
+                        >
+                          Forgot Password?
+                        </button>
+                      </div>
+
                       <div className="d-grid mb-3">
                         <button
                           type="submit"
                           disabled={loading}
-                          className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm"
+                          className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm py-2 fs-6"
                         >
                           {loading ? (
                             <>
@@ -508,7 +550,7 @@ const TeacherLogin = () => {
                               Signing In...
                             </>
                           ) : (
-                            'Submit'
+                            'Sign In'
                           )}
                         </button>
                       </div>
@@ -516,14 +558,15 @@ const TeacherLogin = () => {
                       <div className="text-center pt-2">
                         <button
                           type="button"
-                          className="btn btn-link text-decoration-none text-primary small fw-semibold"
+                          className="btn btn-link text-decoration-none text-primary fw-semibold"
+                          style={{ fontSize: '0.9375rem' }}
                           onClick={() => {
                             setAuthMethod('passcode');
                             setStep(1);
                             setMissingEmailWarning(null);
                           }}
                         >
-                          <i className="ti ti-key me-1"></i>Sign in with OTP
+                          Sign in with OTP
                         </button>
                       </div>
                     </form>
@@ -540,13 +583,13 @@ const TeacherLogin = () => {
                             <label className="form-label small fw-semibold text-dark">
                               Email Address or Teacher ID <span className="text-danger">*</span>
                             </label>
-                            <div className="input-group">
-                              <span className="input-group-text bg-light border-end-0">
+                            <div className="input-group input-group-lg">
+                              <span className="input-group-text bg-light border-end-0 fs-5">
                                 <i className="ti ti-id-badge-2 text-muted"></i>
                               </span>
                               <input
                                 type="text"
-                                className="form-control border-start-0 ps-0"
+                                className="form-control border-start-0 ps-0 fs-6 py-2"
                                 placeholder="Enter registered email or Teacher ID"
                                 value={identifier}
                                 onChange={(e) => {
@@ -563,7 +606,7 @@ const TeacherLogin = () => {
                             <button
                               type="submit"
                               disabled={forgotLoading}
-                              className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm"
+                              className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm py-2 fs-6"
                             >
                               {forgotLoading ? (
                                 <>
@@ -589,7 +632,7 @@ const TeacherLogin = () => {
                               inputMode="numeric"
                               pattern="[0-9]*"
                               maxLength="6"
-                              className="form-control form-control-lg text-center fw-bold fs-4 py-2"
+                              className="form-control form-control-lg text-center fw-bold fs-4 py-3"
                               style={{ letterSpacing: '8px', fontFamily: 'monospace' }}
                               placeholder="••••••"
                               value={forgotOtp}
@@ -600,17 +643,19 @@ const TeacherLogin = () => {
                             <div className="d-flex justify-content-between align-items-center mt-2 px-1">
                               <button
                                 type="button"
-                                className="btn btn-link p-0 text-decoration-none text-muted small"
+                                className="btn btn-link p-0 text-decoration-none text-muted"
+                                style={{ fontSize: '0.9375rem' }}
                                 onClick={() => {
                                   setForgotStep(1);
                                   setForgotOtp('');
                                 }}
                               >
-                                <i className="ti ti-pencil me-1"></i>Change Email / Teacher ID
+                                Change Email / Teacher ID
                               </button>
                               <button
                                 type="button"
-                                className="btn btn-link p-0 text-decoration-none small fw-semibold"
+                                className="btn btn-link p-0 text-decoration-none fw-semibold"
+                                style={{ fontSize: '0.9375rem' }}
                                 disabled={resendCooldown > 0 || forgotLoading}
                                 onClick={handleRequestForgotOtp}
                               >
@@ -627,7 +672,7 @@ const TeacherLogin = () => {
                             <button
                               type="submit"
                               disabled={forgotLoading || forgotOtp.length !== 6}
-                              className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm"
+                              className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm py-2 fs-6"
                             >
                               {forgotLoading ? (
                                 <>
@@ -648,13 +693,13 @@ const TeacherLogin = () => {
                             <label className="form-label small fw-semibold text-dark">
                               New Password <span className="text-danger">*</span>
                             </label>
-                            <div className="input-group">
-                              <span className="input-group-text bg-light border-end-0">
+                            <div className="input-group input-group-lg">
+                              <span className="input-group-text bg-light border-end-0 fs-5">
                                 <i className="ti ti-lock text-muted"></i>
                               </span>
                               <input
                                 type={showNewPassword ? 'text' : 'password'}
-                                className="form-control border-start-0 border-end-0 ps-0"
+                                className="form-control border-start-0 border-end-0 ps-0 fs-6 py-2"
                                 placeholder="Minimum 6 characters"
                                 value={newPassword}
                                 onChange={(e) => setNewPassword(e.target.value)}
@@ -664,7 +709,7 @@ const TeacherLogin = () => {
                               />
                               <button
                                 type="button"
-                                className="input-group-text bg-light border-start-0 text-muted"
+                                className="input-group-text bg-light border-start-0 text-muted fs-5"
                                 onClick={() => setShowNewPassword(!showNewPassword)}
                               >
                                 <i className={showNewPassword ? 'ti ti-eye-off' : 'ti ti-eye'}></i>
@@ -676,13 +721,13 @@ const TeacherLogin = () => {
                             <label className="form-label small fw-semibold text-dark">
                               Confirm New Password <span className="text-danger">*</span>
                             </label>
-                            <div className="input-group">
-                              <span className="input-group-text bg-light border-end-0">
+                            <div className="input-group input-group-lg">
+                              <span className="input-group-text bg-light border-end-0 fs-5">
                                 <i className="ti ti-lock-check text-muted"></i>
                               </span>
                               <input
                                 type={showConfirmPassword ? 'text' : 'password'}
-                                className="form-control border-start-0 border-end-0 ps-0"
+                                className="form-control border-start-0 border-end-0 ps-0 fs-6 py-2"
                                 placeholder="Re-enter new password"
                                 value={confirmPassword}
                                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -691,7 +736,7 @@ const TeacherLogin = () => {
                               />
                               <button
                                 type="button"
-                                className="input-group-text bg-light border-start-0 text-muted"
+                                className="input-group-text bg-light border-start-0 text-muted fs-5"
                                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                               >
                                 <i className={showConfirmPassword ? 'ti ti-eye-off' : 'ti ti-eye'}></i>
@@ -703,7 +748,7 @@ const TeacherLogin = () => {
                             <button
                               type="submit"
                               disabled={forgotLoading}
-                              className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm"
+                              className="btn btn-primary btn-lg rounded-3 fw-bold shadow-sm py-2 fs-6"
                             >
                               {forgotLoading ? (
                                 <>
@@ -723,7 +768,8 @@ const TeacherLogin = () => {
                       <div className="text-center pt-2">
                         <button
                           type="button"
-                          className="btn btn-link text-decoration-none text-muted small"
+                          className="btn btn-link text-decoration-none text-muted"
+                          style={{ fontSize: '0.9375rem' }}
                           onClick={() => {
                             setAuthMethod('password');
                             setForgotStep(1);
@@ -732,25 +778,28 @@ const TeacherLogin = () => {
                             setMissingEmailWarning(null);
                           }}
                         >
-                          <i className="ti ti-arrow-left me-1"></i>Back to Sign In
+                          Back to Sign In
                         </button>
                       </div>
                     </>
                   )}
 
                   <div className="text-center pt-3 border-top mt-3">
-                    <Link to="/" className="text-decoration-none text-muted small d-inline-flex align-items-center hover-primary">
-                      <i className="ti ti-arrow-left me-1"></i>Switch to Another Portal
+                    <Link
+                      to="/"
+                      className="text-decoration-none text-muted fw-semibold d-inline-flex align-items-center hover-primary"
+                      style={{ fontSize: '0.9375rem' }}
+                    >
+                      Switch to Another Portal
                     </Link>
                   </div>
                 </div>
               </div>
-
-              <PublicFooter className="p-3" />
-            </div>
           </div>
         </div>
       </div>
+
+      <PublicFooter className="mt-auto pt-4 px-3" />
     </div>
   );
 };

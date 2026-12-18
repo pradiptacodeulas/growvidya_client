@@ -1,7 +1,7 @@
 import { getServerBaseUrl, resolveImageUrl } from '../../../utils/url.util';
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Alert,
   Badge,
@@ -515,11 +515,7 @@ const TeacherDetails = () => {
             {/* TAB 1: TEACHER DETAILS */}
             <Tab
               eventKey="details"
-              title={
-                <span>
-                  <i className="ti ti-school me-2"></i>Teacher Details
-                </span>
-              }
+              title="Teacher Details"
             >
               <Row className="g-4">
                 {/* Profile Details Card */}
@@ -928,11 +924,7 @@ const TeacherDetails = () => {
             {/* TAB 2: ASSIGNED CLASSES & SUBJECTS */}
             <Tab
               eventKey="classes"
-              title={
-                <span>
-                  <i className="ti ti-book me-2"></i>Classes &amp; Subjects
-                </span>
-              }
+              title="Classes & Subjects"
             >
               <Card className="shadow-sm">
                 <Card.Header className="bg-white d-flex align-items-center justify-content-between">
@@ -1004,11 +996,7 @@ const TeacherDetails = () => {
             {/* TAB 3: PAYROLL */}
             <Tab
               eventKey="payroll"
-              title={
-                <span>
-                  <i className="ti ti-table-options me-2"></i>Payroll
-                </span>
-              }
+              title="Payroll"
             >
               <Card className="shadow-sm">
                 <Card.Header className="bg-white">
@@ -1062,11 +1050,7 @@ const TeacherDetails = () => {
             {/* TAB 4: BANK ACCOUNT */}
             <Tab
               eventKey="bank"
-              title={
-                <span>
-                  <i className="ti ti-table-options me-2"></i>Bank Account Detail
-                </span>
-              }
+              title="Bank Account Detail"
             >
               <Card className="shadow-sm">
                 <Card.Header className="bg-white">
@@ -1114,11 +1098,7 @@ const TeacherDetails = () => {
             {/* TAB 5: ROUTINE */}
             <Tab
               eventKey="routine"
-              title={
-                <span>
-                  <i className="ti ti-table-options me-2"></i>Routine
-                </span>
-              }
+              title="Routine"
             >
               <Card className="shadow-sm">
                 <Card.Header className="bg-white">
@@ -1198,11 +1178,7 @@ const TeacherDetails = () => {
             {/* TAB 6: LEAVE & ATTENDANCE */}
             <Tab
               eventKey="leaves"
-              title={
-                <span>
-                  <i className="ti ti-calendar-due me-2"></i>Leave &amp; Attendance
-                </span>
-              }
+              title="Leave & Attendance"
             >
               <Card className="shadow-sm mb-4">
                 <Card.Body className="py-3">

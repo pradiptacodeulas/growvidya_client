@@ -118,8 +118,7 @@ const ParentTransport = () => {
           {/* Journey Overview Visual Banner */}
           <Card className="shadow-sm mb-4 overflow-hidden">
             <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-              <Card.Title as="h5" className="fw-bold text-dark mb-0 d-flex align-items-center">
-                <i className="ti ti-bus me-2 text-primary"></i>
+              <Card.Title as="h5" className="fw-bold text-dark mb-0">
                 Transport &amp; Bus Route Details
               </Card.Title>
               <Badge
@@ -165,7 +164,7 @@ const ParentTransport = () => {
                       className="border border-primary-subtle px-3 py-1 mb-2"
                     >
                       <i className="ti ti-bus me-1"></i>
-                      {transport.transport_route || 'Daily Bus Route'}
+                      {transport.transport_route || '—'}
                     </Badge>
                     <div className="w-100 position-relative d-flex align-items-center">
                       <div
@@ -256,7 +255,7 @@ const ParentTransport = () => {
                   <div className="pt-2 border-top d-flex align-items-center justify-content-between small">
                     <span className="text-muted">Vehicle:</span>
                     <span className="text-dark fw-semibold">
-                      {transport.bus_name || transport.vehicle_name || 'School Bus'}
+                      {transport.bus_name || transport.vehicle_name || '—'}
                     </span>
                   </div>
                 </Card.Body>

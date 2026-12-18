@@ -5,7 +5,7 @@ import {
   getNotificationPermission,
   subscribeToWebPush,
 } from '../../services/webPush.service';
-import { toast } from '../../utils/customToast';
+import { toast } from '../../utils/toast';
 
 /**
  * Pure React Bootstrap prompt banner for Web Push Notifications.

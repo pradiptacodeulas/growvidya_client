@@ -1,71 +1,104 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Card, Col, Form, InputGroup, Row, Spinner } from 'react-bootstrap';
+import { Badge, Button, Card, Col, Form, InputGroup, Modal, Row, Spinner } from 'react-bootstrap';
 import {
   fetchChildStudyMaterialsApi,
   fetchChildMaterialTypesApi,
 } from '../../api/parentChild.api';
 import { resolveImageUrl } from '../../utils/url.util';
 import Avatar from '../../components/common/Avatar';
+import InfiniteScrollFooter from '../../components/common/InfiniteScrollFooter';
+import useServerInfiniteScroll from '../../hooks/useServerInfiniteScroll';
 import NoData from '../../components/common/NoData';
 import AppSelect from '../../components/common/AppSelect';
+import RichTextViewer from '../../components/common/RichTextViewer';
+import { getRichTextPlainText, isRichTextEmpty } from '../../utils/richText.util';
 
 const ParentStudyMaterial = () => {
   const { activeChild } = useSelector((state) => state.parentAuth);
 
-  const [loading, setLoading] = useState(true);
-  const [materials, setMaterials] = useState([]);
   const [materialTypes, setMaterialTypes] = useState([]);
   const [selectedType, setSelectedType] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedMaterial, setSelectedMaterial] = useState(null);
 
   useEffect(() => {
-    const loadMaterials = async () => {
-      if (!activeChild?.id) return;
+    const loadTypes = async () => {
       try {
-        setLoading(true);
-        const [matRes, typesRes] = await Promise.all([
-          fetchChildStudyMaterialsApi(activeChild.id).catch(() => ({ data: [] })),
-          fetchChildMaterialTypesApi().catch(() => ({ data: [] })),
-        ]);
-
-        const data = Array.isArray(matRes?.data?.data)
-          ? matRes.data.data
-          : Array.isArray(matRes?.data)
-          ? matRes.data
-          : [];
-        setMaterials(data);
-
+        const typesRes = await fetchChildMaterialTypesApi().catch(() => ({ data: [] }));
         const typesList = Array.isArray(typesRes?.data?.data)
           ? typesRes.data.data
           : Array.isArray(typesRes?.data)
-          ? typesRes.data
-          : [];
+            ? typesRes.data
+            : [];
         setMaterialTypes(typesList);
       } catch (err) {
-        console.error('Failed to load study materials:', err);
-      } finally {
-        setLoading(false);
+        console.error('Failed to load material types:', err);
       }
     };
+    loadTypes();
+  }, [activeChild?.school_id]);
 
-    loadMaterials();
-  }, [activeChild?.id]);
+  const {
+    items: materials,
+    meta: materialsMeta,
+    total: totalMaterials,
+    hasMore,
+    loading,
+    loadingMore,
+    loadMoreError,
+    sentinelRef,
+    loadMore,
+    retryLoadMore,
+  } = useServerInfiniteScroll({
+    enabled: Boolean(activeChild?.id),
+    pageSize: 12,
+    debounceMs: 300,
+    deps: [activeChild?.id, selectedType, selectedSubject, searchQuery],
+    fetchPage: async ({ page, limit }) => {
+      const res = await fetchChildStudyMaterialsApi(activeChild.id, {
+        page,
+        limit,
+        search: searchQuery.trim(),
+        material_type_id: selectedType,
+        subject_id: selectedSubject,
+      });
+      const payload = res?.data?.data ?? res?.data ?? {};
+      if (Array.isArray(payload)) {
+        return { items: payload, total: payload.length, hasMore: false };
+      }
+      const list = Array.isArray(payload?.items) ? payload.items : [];
+      const pag = payload?.pagination || {};
+      return {
+        items: list,
+        total: pag.total !== undefined ? Number(pag.total) : list.length,
+        totalPages: pag.totalPages,
+        hasMore: pag.hasMore,
+        meta: { subjects: Array.isArray(payload?.subjects) ? payload.subjects : null },
+      };
+    },
+    onError: (err) => {
+      console.error('Failed to load study materials:', err);
+    },
+  });
 
   const fullName =
     activeChild?.full_name ||
     `${activeChild?.first_name || ''} ${activeChild?.last_name || ''}`.trim() ||
-    'Student';
+    '';
   const photo = resolveImageUrl(activeChild?.picture);
   const admNo = activeChild?.admission_number || activeChild?.admission_no || '-';
   const className = activeChild?.class_name || activeChild?.class || '-';
   const sectionName = activeChild?.section_name || activeChild?.section || '';
   const rollNumber = activeChild?.roll_number || activeChild?.roll_no || '-';
 
-  // Extract unique subjects from DB materials for dropdown
+  // Prefer complete server-provided distinct subjects list so dropdown stays complete across pages
   const subjectList = useMemo(() => {
+    if (Array.isArray(materialsMeta?.subjects) && materialsMeta.subjects.length > 0) {
+      return materialsMeta.subjects;
+    }
     const map = new Map();
     materials.forEach((m) => {
       if (m.subject_name) {
@@ -73,7 +106,7 @@ const ParentStudyMaterial = () => {
       }
     });
     return Array.from(map.entries()).map(([name, id]) => ({ id, name }));
-  }, [materials]);
+  }, [materialsMeta, materials]);
 
   // Material type options for dropdown
   const typeOptions = useMemo(() => {
@@ -101,55 +134,6 @@ const ParentStudyMaterial = () => {
     () => subjectList.map((s) => ({ value: String(s.id || s.name), label: s.name })),
     [subjectList]
   );
-
-  // Filter materials
-  const filteredMaterials = useMemo(() => {
-    return materials.filter((m) => {
-      const q = searchQuery.toLowerCase().trim();
-
-      // Search query filter (checks title, description, subject, chapter, and material type)
-      if (q) {
-        const title = (m.title || '').toLowerCase();
-        const desc = (m.description || '').toLowerCase();
-        const sub = (m.subject_name || '').toLowerCase();
-        const chap = (m.chapter || '').toLowerCase();
-        const type = (m.material_type_name || '').toLowerCase();
-        if (
-          !title.includes(q) &&
-          !desc.includes(q) &&
-          !sub.includes(q) &&
-          !chap.includes(q) &&
-          !type.includes(q)
-        ) {
-          return false;
-        }
-      }
-
-      // Type filter (strictly matches selected material type id or type name)
-      if (selectedType) {
-        const matchId = String(m.material_type_id) === String(selectedType);
-        const targetType = typeOptions.find((t) => String(t.id) === String(selectedType));
-        const matchName =
-          targetType &&
-          String(m.material_type_name || '').toLowerCase() === targetType.name.toLowerCase();
-        if (!matchId && !matchName) {
-          return false;
-        }
-      }
-
-      // Subject filter
-      if (selectedSubject) {
-        const matchSubId = String(m.subject_id) === String(selectedSubject);
-        const matchSubName =
-          String(m.subject_name || '').toLowerCase() === String(selectedSubject).toLowerCase();
-        if (!matchSubId && !matchSubName) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-  }, [materials, searchQuery, selectedType, selectedSubject, typeOptions]);
 
   const formatDate = (dateVal) => {
     if (!dateVal) return '-';
@@ -234,17 +218,9 @@ const ParentStudyMaterial = () => {
       {/* Filters & Header Card */}
       <Card className="shadow-sm mb-4">
         <Card.Header className="bg-white py-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
-          <div className="d-flex align-items-center">
-            <i className="ti ti-book-2 fs-4 text-primary me-3"></i>
-            <div>
-              <Card.Title as="h5" className="fw-bold text-dark mb-0">
-                Class Study Materials
-              </Card.Title>
-              <small className="text-muted">
-                Access and download curriculum study guides, notes, and resources for your child&apos;s class
-              </small>
-            </div>
-          </div>
+          <Card.Title as="h5" className="fw-bold text-dark mb-0">
+            Class Study Materials
+          </Card.Title>
 
           <div className="d-flex align-items-center flex-wrap gap-2">
             <div style={{ minWidth: '175px' }}>
@@ -313,7 +289,7 @@ const ParentStudyMaterial = () => {
             <span>Loading study materials...</span>
           </Card.Body>
         </Card>
-      ) : filteredMaterials.length === 0 ? (
+      ) : materials.length === 0 ? (
         <Card id="noMatchMessage" className="shadow-sm mt-3">
           <Card.Body>
             <NoData
@@ -325,8 +301,9 @@ const ParentStudyMaterial = () => {
           </Card.Body>
         </Card>
       ) : (
-        <Row className="g-3" id="materialsGrid">
-          {filteredMaterials.map((item) => {
+        <>
+          <Row className="g-3" id="materialsGrid">
+            {materials.map((item) => {
             const matType = getMaterialType(item);
             const rawAttachment = item.file_path || item.attachment;
             const fileUrl = rawAttachment ? resolveImageUrl(rawAttachment) : null;
@@ -343,11 +320,11 @@ const ParentStudyMaterial = () => {
                 md={6}
                 lg={4}
                 className="material-item"
-                data-title={`${item.title} ${item.description || ''}`}
+                data-title={`${item.title} ${getRichTextPlainText(item.description)}`}
               >
                 <Card
                   className="h-100 shadow-sm"
-                  style={{ borderLeft: '4px solid #0d6efd' }}
+                  style={{ borderLeft: '4px solid var(--bs-primary, #0a2540)' }}
                 >
                   <Card.Body className="p-4 d-flex flex-column justify-content-between">
                     <div>
@@ -390,7 +367,7 @@ const ParentStudyMaterial = () => {
                             </small>
                           )}
                           <h6 className="fw-bold text-dark mb-1 lh-base">{item.title}</h6>
-                          {item.description && (
+                          {!isRichTextEmpty(item.description) && (
                             <p
                               className="text-muted small mb-0"
                               style={{
@@ -400,7 +377,7 @@ const ParentStudyMaterial = () => {
                                 overflow: 'hidden',
                               }}
                             >
-                              {item.description}
+                              {getRichTextPlainText(item.description)}
                             </p>
                           )}
                         </div>
@@ -423,21 +400,34 @@ const ParentStudyMaterial = () => {
                           )}
                         </small>
 
-                        {fileUrl ? (
-                          <a
-                            href={fileUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            download={item.attachment_original_name || true}
-                            className="btn btn-primary btn-sm px-3 rounded-pill fw-semibold d-inline-flex align-items-center"
-                          >
-                            <i className="ti ti-download me-1"></i> Download
-                          </a>
-                        ) : (
-                          <Badge pill bg="light" text="muted" className="border px-2 py-1 fw-normal">
-                            <i className="ti ti-ban me-1 opacity-50"></i> No Attachment
-                          </Badge>
-                        )}
+                        <div className="d-flex align-items-center gap-2 flex-wrap justify-content-end">
+                          {!isRichTextEmpty(item.description) && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline-primary"
+                              className="px-3 rounded-pill fw-semibold"
+                              onClick={() => setSelectedMaterial(item)}
+                            >
+                              Details
+                            </Button>
+                          )}
+                          {fileUrl ? (
+                            <a
+                              href={fileUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              download={item.attachment_original_name || true}
+                              className="btn btn-primary btn-sm px-3 rounded-pill fw-semibold d-inline-flex align-items-center"
+                            >
+                              <i className="ti ti-download me-1"></i> Download
+                            </a>
+                          ) : (
+                            <Badge pill bg="light" text="muted" className="border px-2 py-1 fw-normal">
+                              <i className="ti ti-ban me-1 opacity-50"></i> No Attachment
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </Card.Body>
@@ -445,8 +435,74 @@ const ParentStudyMaterial = () => {
               </Col>
             );
           })}
-        </Row>
+          </Row>
+
+          <InfiniteScrollFooter
+            sentinelRef={sentinelRef}
+            loading={loading}
+            loadingMore={loadingMore}
+            hasMore={hasMore}
+            total={totalMaterials}
+            loadedCount={materials.length}
+            itemLabel="study materials"
+            loadMoreError={loadMoreError}
+            onRetry={retryLoadMore}
+            onLoadMore={loadMore}
+            className="mt-4 mb-2"
+          />
+        </>
       )}
+
+      {/* Study Material Details Modal */}
+      <Modal
+        show={Boolean(selectedMaterial)}
+        onHide={() => setSelectedMaterial(null)}
+        centered
+        size="lg"
+      >
+        <Modal.Header closeButton>
+          <div>
+            <Modal.Title as="h5" className="fw-bold mb-1">
+              {selectedMaterial?.title || 'Study Material Details'}
+            </Modal.Title>
+            <div className="d-flex align-items-center gap-2 small text-muted flex-wrap">
+              {selectedMaterial?.subject_name && (
+                <span>
+                  Subject: <strong>{selectedMaterial.subject_name}</strong>
+                </span>
+              )}
+              {selectedMaterial?.chapter && (
+                <>
+                  <span>&bull;</span>
+                  <span>
+                    Chapter: <strong>{selectedMaterial.chapter}</strong>
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </Modal.Header>
+        <Modal.Body className="p-4">
+          <span className="text-muted fw-semibold small d-block mb-2">Description</span>
+          <RichTextViewer
+            html={selectedMaterial?.description}
+            emptyText="No description provided."
+            className="p-3 bg-light rounded-3 border text-dark"
+            style={{ maxHeight: '420px', overflowY: 'auto' }}
+          />
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="outline-secondary"
+            size="sm"
+            className="px-4"
+            onClick={() => setSelectedMaterial(null)}
+          >
+            Close
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

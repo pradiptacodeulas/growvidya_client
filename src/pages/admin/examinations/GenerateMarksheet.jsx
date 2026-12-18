@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Badge, Button, Card, Col, Form, Row, Spinner, Table } from 'react-bootstrap';
 import AppSelect from '../../../components/common/AppSelect';
 import apiClient from '../../../api/axios.config';
@@ -390,15 +390,10 @@ const GenerateMarksheet = () => {
       {hasSearched && (
         <Card className="shadow-sm">
           <Card.Header className="bg-white d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <div>
-              <Card.Title as="h5" className="mb-0 fw-bold">
-                Students List ({selectedStudentIds.length} of {eligiblePassStudents.length} Eligible
-                Passed selected)
-              </Card.Title>
-              <span className="text-muted small">
-                Only passed students whose marksheet has not yet been generated can be selected.
-              </span>
-            </div>
+            <Card.Title as="h5" className="mb-0 fw-bold">
+              Students List ({selectedStudentIds.length} of {eligiblePassStudents.length} Eligible
+              Passed selected)
+            </Card.Title>
 
             {students.length > 0 && (
               <Button

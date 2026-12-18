@@ -1,7 +1,12 @@
 import { getApiBaseUrl } from '../utils/url.util';
 import { encodeParam } from '../utils/idHelper';
 import { sortResponseDropdowns } from '../utils/dropdownSort.util';
-import { extractUserFriendlyMessage } from '../utils/customToast';
+import { extractUserFriendlyMessage } from '../utils/toast';
+import {
+  clearPortalAccessToken,
+  refreshPortalSession,
+  shouldSkipRefreshUrl,
+} from '../utils/sessionManager';
 
 const SUBSCRIPTION_LOCK_CODES = new Set([
   'SUBSCRIPTION_EXPIRED',
@@ -36,10 +41,10 @@ export const apiFetch = async (endpoint, options = {}) => {
     ) {
       if (currentPath.startsWith('/parent')) {
         token = localStorage.getItem('parent_token');
-      } else if (currentPath.startsWith('/teacher')) {
-        token = localStorage.getItem('teacher_token');
       } else if (currentPath.startsWith('/student')) {
         token = localStorage.getItem('student_token');
+      } else if (currentPath.startsWith('/teacher')) {
+        token = localStorage.getItem('teacher_token');
       } else {
         token = localStorage.getItem('admin_token') || localStorage.getItem('token');
       }
@@ -49,17 +54,22 @@ export const apiFetch = async (endpoint, options = {}) => {
       token = localStorage.getItem('admin_token') || localStorage.getItem('token') || (currentPath.startsWith('/teacher') ? localStorage.getItem('teacher_token') : null);
     } else if (cleanEndpoint.startsWith('/teacher') || cleanEndpoint.startsWith('/v1/teacher') || cleanEndpoint.includes('/teacheraccount')) {
       token = localStorage.getItem('teacher_token');
-    } else if (cleanEndpoint.startsWith('/parent') || cleanEndpoint.startsWith('/v1/parent') || cleanEndpoint.includes('/parentchild') || cleanEndpoint.includes('/parentaccount')) {
+    } else if (
+      cleanEndpoint.startsWith('/parent') ||
+      cleanEndpoint.startsWith('/v1/parent') ||
+      cleanEndpoint.includes('/parentaccount') ||
+      cleanEndpoint.includes('/parentchild')
+    ) {
       token = localStorage.getItem('parent_token');
     } else if (cleanEndpoint.startsWith('/student') || cleanEndpoint.startsWith('/v1/student') || cleanEndpoint.includes('/studentaccount')) {
       token = localStorage.getItem('student_token');
     }
     // 3. Fallback to portal path
     else {
-      if (currentPath.startsWith('/parent')) {
-        token = localStorage.getItem('parent_token');
-      } else if (currentPath.startsWith('/teacher')) {
+      if (currentPath.startsWith('/teacher')) {
         token = localStorage.getItem('teacher_token');
+      } else if (currentPath.startsWith('/parent')) {
+        token = localStorage.getItem('parent_token');
       } else if (currentPath.startsWith('/student')) {
         token = localStorage.getItem('student_token');
       } else {
@@ -88,7 +98,9 @@ export const apiFetch = async (endpoint, options = {}) => {
           const tBranch = parsedTeacher?.branch_id || parsedTeacher?.branchId;
           if (tBranch) activeBranchId = String(tBranch);
         }
-      } catch (e) {}
+      } catch {
+        // Ignore malformed teacher payload in localStorage
+      }
     } else {
       activeBranchId = localStorage.getItem('active_branch_id') || 'all';
     }
@@ -104,14 +116,17 @@ export const apiFetch = async (endpoint, options = {}) => {
 
   const headers = {
     'Content-Type': 'application/json',
+    'X-Client-Type': 'web',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(activeBranchId ? { 'X-Branch-Id': activeBranchId } : {}),
     ...(portalTypeHeader ? { 'X-Portal-Type': portalTypeHeader } : {}),
     ...(options.headers || {}),
   };
 
+  const { _retry = false, ...fetchOptions } = options || {};
+
   const config = {
-    ...options,
+    ...fetchOptions,
     headers,
     credentials: 'include',
   };
@@ -134,8 +149,61 @@ export const apiFetch = async (endpoint, options = {}) => {
     const currentPath = typeof window !== 'undefined' ? (window.location.pathname || '') : '';
     const isNonAdminPortal =
       currentPath.startsWith('/teacher') ||
-      currentPath.startsWith('/parent') ||
-      currentPath.startsWith('/student');
+      currentPath.startsWith('/student') ||
+      currentPath.startsWith('/parent');
+
+    // Attempt a single transparent refresh on 401 before propagating/logging out
+    if (response.status === 401 && typeof window !== 'undefined') {
+      const reqUrl = String(endpoint || '');
+      if (!shouldSkipRefreshUrl(reqUrl)) {
+        let portal = 'admin';
+        if (currentPath.startsWith('/teacher')) {
+          portal = 'teacher';
+        } else if (currentPath.startsWith('/parent')) {
+          portal = 'parent';
+        } else if (currentPath.startsWith('/student')) {
+          portal = 'student';
+        } else if (currentPath.startsWith('/admin')) {
+          portal = 'admin';
+        } else if (reqUrl.includes('/v1/teacher') || reqUrl.includes('/teacher/')) {
+          portal = 'teacher';
+        } else if (reqUrl.includes('/v1/parent') || reqUrl.includes('/parent/')) {
+          portal = 'parent';
+        } else if (reqUrl.includes('/v1/student') || reqUrl.includes('/student/')) {
+          portal = 'student';
+        }
+
+        if (!_retry) {
+          const refreshRes = await refreshPortalSession(portal, { force: true });
+          if (refreshRes.ok && refreshRes.token) {
+            return apiFetch(endpoint, {
+              ...fetchOptions,
+              _retry: true,
+              headers: {
+                ...(fetchOptions.headers || {}),
+                Authorization: `Bearer ${refreshRes.token}`,
+              },
+            });
+          }
+
+          if (refreshRes.terminal) {
+            clearPortalAccessToken(portal);
+            window.dispatchEvent(
+              new CustomEvent('auth_unauthorized', {
+                detail: { url: reqUrl, pathname: currentPath, portal },
+              })
+            );
+          }
+        } else {
+          clearPortalAccessToken(portal);
+          window.dispatchEvent(
+            new CustomEvent('auth_unauthorized', {
+              detail: { url: reqUrl, pathname: currentPath, portal },
+            })
+          );
+        }
+      }
+    }
 
     const errCode = data?.errors?.code || data?.code || data?.data?.code || null;
     const isSubscriptionLocked =
@@ -174,51 +242,6 @@ export const apiFetch = async (endpoint, options = {}) => {
           },
         })
       );
-    }
-
-    // Mirror axios.config.js 401 session-expiry handling so fetch-based callers also force clean logout
-    if (response.status === 401 && typeof window !== 'undefined') {
-      const reqUrl = String(endpoint || '');
-      if (
-        !reqUrl.includes('/login') &&
-        !reqUrl.includes('/logout') &&
-        !reqUrl.includes('/auth/check') &&
-        !reqUrl.includes('/general-setting')
-      ) {
-        let portal = 'admin';
-        if (currentPath.startsWith('/parent')) {
-          portal = 'parent';
-        } else if (currentPath.startsWith('/teacher')) {
-          portal = 'teacher';
-        } else if (currentPath.startsWith('/student')) {
-          portal = 'student';
-        } else if (currentPath.startsWith('/admin')) {
-          portal = 'admin';
-        } else if (reqUrl.includes('/v1/parent') || reqUrl.includes('/parent/')) {
-          portal = 'parent';
-        } else if (reqUrl.includes('/v1/teacher') || reqUrl.includes('/teacher/')) {
-          portal = 'teacher';
-        } else if (reqUrl.includes('/v1/student') || reqUrl.includes('/student/')) {
-          portal = 'student';
-        }
-
-        if (portal === 'parent') {
-          localStorage.removeItem('parent_token');
-        } else if (portal === 'teacher') {
-          localStorage.removeItem('teacher_token');
-        } else if (portal === 'student') {
-          localStorage.removeItem('student_token');
-        } else {
-          localStorage.removeItem('admin_token');
-          localStorage.removeItem('token');
-        }
-
-        window.dispatchEvent(
-          new CustomEvent('auth_unauthorized', {
-            detail: { url: reqUrl, pathname: currentPath, portal },
-          })
-        );
-      }
     }
 
     const err = new Error(errorMsg);

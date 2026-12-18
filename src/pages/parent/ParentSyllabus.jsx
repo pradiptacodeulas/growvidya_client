@@ -8,6 +8,8 @@ import Avatar from '../../components/common/Avatar';
 import NoData from '../../components/common/NoData';
 import AppSelect from '../../components/common/AppSelect';
 import TablePaginationFooter from '../../components/common/TablePaginationFooter';
+import RichTextViewer from '../../components/common/RichTextViewer';
+import { getRichTextPlainText } from '../../utils/richText.util';
 
 const STATUS_OPTIONS = [
   { value: '', label: 'All Status' },
@@ -119,7 +121,7 @@ const ParentSyllabus = () => {
       const q = searchQuery.toLowerCase().trim();
       if (q) {
         const subject = (item.subject_name || '').toLowerCase();
-        const lesson = (item.lession || '').toLowerCase();
+        const lesson = getRichTextPlainText(item.lession).toLowerCase();
         const year = (item.academic_year_name || item.academic_year_code || '').toLowerCase();
         if (!subject.includes(q) && !lesson.includes(q) && !year.includes(q)) {
           return false;
@@ -206,17 +208,9 @@ const ParentSyllabus = () => {
       {/* Filters & Syllabus Table Card */}
       <Card className="shadow-sm mb-4">
         <Card.Header className="bg-white py-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
-          <div className="d-flex align-items-center">
-            <i className="ti ti-book-2 fs-4 text-primary me-3"></i>
-            <div>
-              <Card.Title as="h5" className="fw-bold text-dark mb-0">
-                Class Syllabus
-              </Card.Title>
-              <small className="text-muted">
-                View subject-wise syllabus topics and progress for your child&apos;s class
-              </small>
-            </div>
-          </div>
+          <Card.Title as="h5" className="fw-bold text-dark mb-0">
+            Class Syllabus
+          </Card.Title>
 
           <div className="d-flex align-items-center flex-wrap gap-2">
             <div style={{ minWidth: '180px' }}>
@@ -337,13 +331,18 @@ const ParentSyllabus = () => {
                       <span className="fw-semibold text-dark">{item.subject_name || '-'}</span>
                     </td>
                     <td style={{ maxWidth: '380px' }}>
-                      <div
-                        className="text-muted text-truncate"
-                        style={{ maxWidth: '360px' }}
-                        title={item.lession || ''}
-                      >
-                        {item.lession || '-'}
-                      </div>
+                      {(() => {
+                        const plainLesson = getRichTextPlainText(item.lession);
+                        return (
+                          <div
+                            className="text-muted text-truncate"
+                            style={{ maxWidth: '360px' }}
+                            title={plainLesson}
+                          >
+                            {plainLesson || '-'}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="text-center">{getStatusBadge(item.status)}</td>
                     <td className="text-end pe-4">
@@ -408,12 +407,12 @@ const ParentSyllabus = () => {
             <span className="text-muted fw-semibold small">Lesson / Topics</span>
             {viewLessonModal && getStatusBadge(viewLessonModal.status)}
           </div>
-          <div
+          <RichTextViewer
+            html={viewLessonModal?.lession}
+            emptyText="No lesson details provided."
             className="p-3 bg-light rounded-3 border text-dark"
-            style={{ whiteSpace: 'pre-wrap', maxHeight: '400px', overflowY: 'auto' }}
-          >
-            {viewLessonModal?.lession || 'No lesson details provided.'}
-          </div>
+            style={{ maxHeight: '400px', overflowY: 'auto' }}
+          />
         </Modal.Body>
         <Modal.Footer>
           <Button

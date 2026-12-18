@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import saasApi from '../../api/saas.api';
 import logoDark from '../../assets/logo_dark.png';
 import { resolveImageUrl, getOnboardingBaseUrl } from '../../utils/url.util';
@@ -873,15 +873,9 @@ const SubscriptionConfigurePublic = () => {
                     style={{ cursor: 'pointer' }}
                     onClick={() => toggleSection('storage')}
                   >
-                    <div>
-                      <h5 className="fw-bold text-dark mb-0">
-                        <i className="ti ti-cloud-upload text-primary me-2"></i>
-                        Cloud Storage Expansion
-                      </h5>
-                      <p className="text-muted small mb-0">
-                        Expand beyond your plan&apos;s {includedStorageGb} GB base storage.
-                      </p>
-                    </div>
+                    <h5 className="fw-bold text-dark mb-0">
+                      Cloud Storage Expansion
+                    </h5>
                     <i className={`ti ${collapsedSections.storage ? 'ti-chevron-down' : 'ti-chevron-up'} fs-5`}></i>
                   </div>
                   {!collapsedSections.storage && (
@@ -925,13 +919,9 @@ const SubscriptionConfigurePublic = () => {
                     style={{ cursor: 'pointer' }}
                     onClick={() => toggleSection('notifications')}
                   >
-                    <div>
-                      <h5 className="fw-bold text-dark mb-0">
-                        <i className="ti ti-message-dots text-warning me-2"></i>
-                        Prepaid SMS Credits
-                      </h5>
-                      <p className="text-muted small mb-0">Optional metered SMS credits added to your school wallet.</p>
-                    </div>
+                    <h5 className="fw-bold text-dark mb-0">
+                      Prepaid SMS Credits
+                    </h5>
                     <i className={`ti ${collapsedSections.notifications ? 'ti-chevron-down' : 'ti-chevron-up'} fs-5`}></i>
                   </div>
                   {!collapsedSections.notifications && (
@@ -1005,13 +995,9 @@ const SubscriptionConfigurePublic = () => {
                     style={{ cursor: 'pointer' }}
                     onClick={() => toggleSection('machines')}
                   >
-                    <div>
-                      <h5 className="fw-bold text-dark mb-0">
-                        <i className="ti ti-device-watch text-success me-2"></i>
-                        Biometric Attendance Terminals ({catalog.attendance_machines.length})
-                      </h5>
-                      <p className="text-muted small mb-0">Optional one-time hardware purchase.</p>
-                    </div>
+                    <h5 className="fw-bold text-dark mb-0">
+                      Biometric Attendance Terminals ({catalog.attendance_machines.length})
+                    </h5>
                     <i className={`ti ${collapsedSections.machines ? 'ti-chevron-down' : 'ti-chevron-up'} fs-5`}></i>
                   </div>
                   {!collapsedSections.machines && (
@@ -1078,13 +1064,9 @@ const SubscriptionConfigurePublic = () => {
                     style={{ cursor: 'pointer' }}
                     onClick={() => toggleSection('cards')}
                   >
-                    <div>
-                      <h5 className="fw-bold text-dark mb-0">
-                        <i className="ti ti-id text-info me-2"></i>
-                        Smart RFID Cards &amp; Badges ({catalog.rfid_cards.length})
-                      </h5>
-                      <p className="text-muted small mb-0">Optional student &amp; staff smart ID cards.</p>
-                    </div>
+                    <h5 className="fw-bold text-dark mb-0">
+                      Smart RFID Cards &amp; Badges ({catalog.rfid_cards.length})
+                    </h5>
                     <i className={`ti ${collapsedSections.cards ? 'ti-chevron-down' : 'ti-chevron-up'} fs-5`}></i>
                   </div>
                   {!collapsedSections.cards && (
@@ -1178,7 +1160,6 @@ const SubscriptionConfigurePublic = () => {
                 <div className="card border-0 shadow-sm rounded-3 sticky-top" style={{ top: '88px' }}>
                   <div className="card-header bg-white border-bottom p-3 p-md-4">
                     <h5 className="fw-bold text-dark mb-0">
-                      <i className="ti ti-receipt-2 me-2 text-primary"></i>
                       Order Summary
                     </h5>
                   </div>

@@ -1,15 +1,5 @@
-import React from 'react';
-import {
-  toast as realToast,
-  ToastContainer,
-  Slide,
-  Bounce,
-  Flip,
-  Zoom,
-  Icons,
-  collapseToast,
-  cssTransition,
-} from '../../node_modules/react-toastify/dist/index.mjs';
+import { createElement, isValidElement } from 'react';
+import { toast as toastify } from 'react-toastify';
 
 /**
  * Warning message when a feature is not included in current subscription plan
@@ -49,7 +39,7 @@ export function cleanErrorMessage(msg) {
   if (!msg) return 'An unexpected error occurred. Please try again.';
   if (typeof msg !== 'string') return String(msg);
 
-  let text = msg.trim();
+  const text = msg.trim();
 
   // Feature plan restriction check
   if (isFeaturePlanWarning(text)) {
@@ -102,7 +92,9 @@ export function cleanErrorMessage(msg) {
     }
     if (lower.includes('branch_code')) return 'A branch with this campus code already exists.';
     if (lower.includes('room_no') || lower.includes('room_number')) return 'A hostel room with this room number already exists.';
-    if (lower.includes('route_name') || lower.includes('vehicle_number')) return 'A transport vehicle or route with this name/number already exists.';
+    if (lower.includes('route_name') || lower.includes('vehicle_number')) {
+      return 'A transport vehicle or route with this name/number already exists.';
+    }
     return 'A record with this information already exists. Please verify and use unique values.';
   }
   if (text.includes('foreign key constraint fails') || text.includes('ER_ROW_IS_REFERENCED')) {
@@ -114,7 +106,13 @@ export function cleanErrorMessage(msg) {
   if (text.includes('ER_DATA_TOO_LONG') || text.toLowerCase().includes('data too long')) {
     return 'The entered text is too long for one or more fields. Please shorten your input.';
   }
-  if (text.includes('SQL syntax') || text.includes('ER_PARSE_ERROR') || text.includes('SELECT ') || text.includes('UPDATE ') || text.includes('INSERT INTO ')) {
+  if (
+    text.includes('SQL syntax') ||
+    text.includes('ER_PARSE_ERROR') ||
+    text.includes('SELECT ') ||
+    text.includes('UPDATE ') ||
+    text.includes('INSERT INTO ')
+  ) {
     return 'A database query error occurred while processing the request. Please verify entered details and try again.';
   }
 
@@ -179,14 +177,12 @@ export function extractUserFriendlyMessage(target) {
         return cleanErrorMessage(data.error);
       }
     }
-    // Check HTTP status code
     const status = target.response.status;
     if (status) {
       return cleanErrorMessage(`Request failed with status code ${status}`);
     }
   }
 
-  // If it's a standard JS Error object
   if (target instanceof Error || target.message) {
     if (isFeaturePlanWarning(target.message)) {
       return FEATURE_WARNING_MESSAGE;
@@ -197,80 +193,124 @@ export function extractUserFriendlyMessage(target) {
   return cleanErrorMessage(String(target));
 }
 
-// Proxied toast function
-const toast = (content, options) => {
-  if (React.isValidElement(content)) {
-    return realToast(content, options);
-  }
-  if (isFeaturePlanWarning(content)) {
-    return realToast.warn(FEATURE_WARNING_MESSAGE, options);
-  }
-  const resolved = typeof content === 'string' ? cleanErrorMessage(content) : extractUserFriendlyMessage(content);
-  if (isFeaturePlanWarning(resolved)) {
-    return realToast.warn(FEATURE_WARNING_MESSAGE, options);
-  }
-  return realToast(resolved, options);
+// ============================================================================
+// React-Toastify Solid ("colored") Wrapper
+// ============================================================================
+
+const DEFAULT_TOAST_OPTIONS = {
+  theme: 'colored',
 };
 
-// Copy all methods and properties from realToast
-Object.assign(toast, realToast);
+function formatToastContent(content, title) {
+  if (!title) return content;
+  return createElement(
+    'div',
+    null,
+    createElement('div', { style: { fontWeight: 700, marginBottom: '2px' } }, title),
+    createElement('div', null, content)
+  );
+}
 
-// Enhance toast.error
-toast.error = (content, options) => {
-  if (React.isValidElement(content)) {
-    return realToast.error(content, options);
+function prepareToastCall(content, options) {
+  const opts = options && typeof options === 'object' ? { ...options } : {};
+  const { title, delay, ...rest } = opts;
+
+  if (rest.autoClose === undefined && delay !== undefined) {
+    rest.autoClose = delay;
+  }
+
+  return {
+    node: formatToastContent(content, title),
+    opts: { ...DEFAULT_TOAST_OPTIONS, ...rest },
+  };
+}
+
+const toast = (content, options) => {
+  if (isValidElement(content)) {
+    const { node, opts } = prepareToastCall(content, options);
+    return opts.type ? toastify(node, opts) : toastify.info(node, opts);
   }
   if (isFeaturePlanWarning(content)) {
-    return realToast.warn(FEATURE_WARNING_MESSAGE, options);
+    const { node, opts } = prepareToastCall(FEATURE_WARNING_MESSAGE, options);
+    return toastify.warning(node, opts);
+  }
+  const resolved =
+    typeof content === 'string' ? cleanErrorMessage(content) : extractUserFriendlyMessage(content);
+  if (isFeaturePlanWarning(resolved)) {
+    const { node, opts } = prepareToastCall(FEATURE_WARNING_MESSAGE, options);
+    return toastify.warning(node, opts);
+  }
+  const { node, opts } = prepareToastCall(resolved, options);
+  return opts.type ? toastify(node, opts) : toastify.info(node, opts);
+};
+
+toast.error = (content, options) => {
+  if (isValidElement(content)) {
+    const { node, opts } = prepareToastCall(content, options);
+    return toastify.error(node, opts);
+  }
+  if (isFeaturePlanWarning(content)) {
+    const { node, opts } = prepareToastCall(FEATURE_WARNING_MESSAGE, options);
+    return toastify.warning(node, opts);
   }
   const resolved = extractUserFriendlyMessage(content);
   if (isFeaturePlanWarning(resolved)) {
-    return realToast.warn(FEATURE_WARNING_MESSAGE, options);
+    const { node, opts } = prepareToastCall(FEATURE_WARNING_MESSAGE, options);
+    return toastify.warning(node, opts);
   }
-  return realToast.error(resolved, options);
+  const { node, opts } = prepareToastCall(resolved, options);
+  return toastify.error(node, opts);
 };
 
-// Enhance toast.warn / warning
 toast.warn = (content, options) => {
-  if (React.isValidElement(content)) {
-    return realToast.warn(content, options);
+  if (isValidElement(content)) {
+    const { node, opts } = prepareToastCall(content, options);
+    return toastify.warning(node, opts);
   }
   if (isFeaturePlanWarning(content)) {
-    return realToast.warn(FEATURE_WARNING_MESSAGE, options);
+    const { node, opts } = prepareToastCall(FEATURE_WARNING_MESSAGE, options);
+    return toastify.warning(node, opts);
   }
-  const resolved = typeof content === 'string' ? cleanErrorMessage(content) : extractUserFriendlyMessage(content);
-  return realToast.warn(resolved, options);
+  const resolved =
+    typeof content === 'string' ? cleanErrorMessage(content) : extractUserFriendlyMessage(content);
+  const { node, opts } = prepareToastCall(resolved, options);
+  return toastify.warning(node, opts);
 };
+
 toast.warning = toast.warn;
 
-// Enhance toast.info
 toast.info = (content, options) => {
-  if (React.isValidElement(content)) {
-    return realToast.info(content, options);
+  if (isValidElement(content)) {
+    const { node, opts } = prepareToastCall(content, options);
+    return toastify.info(node, opts);
   }
-  const resolved = typeof content === 'string' ? cleanErrorMessage(content) : extractUserFriendlyMessage(content);
-  return realToast.info(resolved, options);
+  const resolved =
+    typeof content === 'string' ? cleanErrorMessage(content) : extractUserFriendlyMessage(content);
+  const { node, opts } = prepareToastCall(resolved, options);
+  return toastify.info(node, opts);
 };
 
-// Enhance toast.success
 toast.success = (content, options) => {
-  if (React.isValidElement(content)) {
-    return realToast.success(content, options);
+  if (isValidElement(content)) {
+    const { node, opts } = prepareToastCall(content, options);
+    return toastify.success(node, opts);
   }
-  const resolved = typeof content === 'string' ? content : (content?.message || String(content));
-  return realToast.success(resolved, options);
+  const resolved =
+    typeof content === 'string' ? content : content?.message || String(content);
+  const { node, opts } = prepareToastCall(resolved, options);
+  return toastify.success(node, opts);
 };
 
-export {
-  toast,
-  ToastContainer,
-  Slide,
-  Bounce,
-  Flip,
-  Zoom,
-  Icons,
-  collapseToast,
-  cssTransition,
+toast.loading = (content, options) => {
+  const { node, opts } = prepareToastCall(content, options);
+  return toastify.loading(node, opts);
 };
 
+toast.update = (id, options = {}) => toastify.update(id, { ...DEFAULT_TOAST_OPTIONS, ...options });
+toast.promise = (promise, messages, options) =>
+  toastify.promise(promise, messages, { ...DEFAULT_TOAST_OPTIONS, ...(options || {}) });
+toast.isActive = (id) => toastify.isActive(id);
+toast.dismiss = (id) => toastify.dismiss(id);
+
+export { toast };
 export default toast;

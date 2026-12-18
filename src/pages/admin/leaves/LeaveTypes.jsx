@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Badge, Breadcrumb, Button, Col, Row, Spinner } from 'react-bootstrap';
 import {
   fetchLeaveTypesApi,

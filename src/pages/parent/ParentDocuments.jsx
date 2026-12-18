@@ -1,40 +1,49 @@
-import { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { Badge, Card, Col, Row, Spinner } from 'react-bootstrap';
 import { fetchChildDocumentsApi } from '../../api/parentChild.api';
 import { resolveImageUrl } from '../../utils/url.util';
 import Avatar from '../../components/common/Avatar';
+import InfiniteScrollFooter from '../../components/common/InfiniteScrollFooter';
+import useServerInfiniteScroll from '../../hooks/useServerInfiniteScroll';
 import NoData from '../../components/common/NoData';
 
 const ParentDocuments = () => {
   const { activeChild } = useSelector((state) => state.parentAuth);
 
-  const [loading, setLoading] = useState(true);
-  const [documents, setDocuments] = useState([]);
-
-  useEffect(() => {
-    const loadDocuments = async () => {
-      if (!activeChild?.id) return;
-      try {
-        setLoading(true);
-        const res = await fetchChildDocumentsApi(activeChild.id);
-        const list = Array.isArray(res?.data?.data)
-          ? res.data.data
-          : Array.isArray(res?.data)
-          ? res.data
-          : [];
-        setDocuments(list);
-      } catch (err) {
-        console.error('Failed to load child documents:', err);
-        setDocuments([]);
-      } finally {
-        setLoading(false);
+  const {
+    items: documents,
+    total: totalDocuments,
+    hasMore,
+    loading,
+    loadingMore,
+    loadMoreError,
+    sentinelRef,
+    loadMore,
+    retryLoadMore,
+  } = useServerInfiniteScroll({
+    enabled: Boolean(activeChild?.id),
+    pageSize: 12,
+    deps: [activeChild?.id],
+    fetchPage: async ({ page, limit }) => {
+      const res = await fetchChildDocumentsApi(activeChild.id, { page, limit });
+      const payload = res?.data?.data ?? res?.data ?? {};
+      if (Array.isArray(payload)) {
+        return { items: payload, total: payload.length, hasMore: false };
       }
-    };
-
-    loadDocuments();
-  }, [activeChild?.id]);
+      const list = Array.isArray(payload?.items) ? payload.items : [];
+      const pag = payload?.pagination || {};
+      return {
+        items: list,
+        total: pag.total !== undefined ? Number(pag.total) : list.length,
+        totalPages: pag.totalPages,
+        hasMore: pag.hasMore,
+      };
+    },
+    onError: (err) => {
+      console.error('Failed to load child documents:', err);
+    },
+  });
 
   const fullName =
     activeChild?.full_name ||
@@ -129,9 +138,8 @@ const ParentDocuments = () => {
       {/* Uploaded Documents Card */}
       <Card className="shadow-sm">
         <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <Card.Title as="h5" className="fw-bold text-dark mb-0 d-flex align-items-center">
-            <i className="ti ti-folder me-2 text-primary fs-5"></i>
-            Student Documents &amp; Certificates ({documents.length} Files)
+          <Card.Title as="h5" className="fw-bold text-dark mb-0">
+            Student Documents &amp; Certificates ({totalDocuments} Files)
           </Card.Title>
         </Card.Header>
 
@@ -149,8 +157,9 @@ const ParentDocuments = () => {
               py={4}
             />
           ) : (
-            <Row className="g-3">
-              {documents.map((doc) => {
+            <>
+              <Row className="g-3">
+                {documents.map((doc) => {
                 const fileStyle = getFileIcon(doc.file_name || doc.attachments);
                 const fileUrl = resolveImageUrl(doc.file_url || doc.attachments);
                 const docTypeName = doc.document_type_name || 'Official Document';
@@ -159,7 +168,7 @@ const ParentDocuments = () => {
                   <Col key={doc.id} md={6} xl={4}>
                     <Card
                       className="shadow-sm h-100"
-                      style={{ borderLeft: '4px solid #0d6efd' }}
+                      style={{ borderLeft: '4px solid var(--bs-primary, #0a2540)' }}
                     >
                       <Card.Body className="p-3 d-flex flex-column">
                         <div className="d-flex align-items-start justify-content-between mb-3">
@@ -220,7 +229,22 @@ const ParentDocuments = () => {
                   </Col>
                 );
               })}
-            </Row>
+              </Row>
+
+              <InfiniteScrollFooter
+                sentinelRef={sentinelRef}
+                loading={loading}
+                loadingMore={loadingMore}
+                hasMore={hasMore}
+                total={totalDocuments}
+                loadedCount={documents.length}
+                itemLabel="documents"
+                loadMoreError={loadMoreError}
+                onRetry={retryLoadMore}
+                onLoadMore={loadMore}
+                className="mt-4 mb-1"
+              />
+            </>
           )}
         </Card.Body>
       </Card>

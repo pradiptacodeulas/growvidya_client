@@ -2,6 +2,13 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { teacherLoginApi, verifyTeacherPasscodeApi, getTeacherProfileApi, teacherLogoutApi } from '../../api/teacherAuth.api';
 import { unsubscribeFromWebPush } from '../../services/webPush.service';
 import { disconnectSocket } from '../../services/socket.service';
+import {
+  broadcastPortalLogout,
+  cancelProactiveRefresh,
+  clearPortalAccessToken,
+  scheduleProactiveRefresh,
+  setPortalAccessToken,
+} from '../../utils/sessionManager';
 
 // Async Thunks
 export const loginTeacher = createAsyncThunk(
@@ -14,7 +21,7 @@ export const loginTeacher = createAsyncThunk(
       const teacher = resData.teacher;
 
       if (token) {
-        localStorage.setItem('teacher_token', token);
+        setPortalAccessToken('teacher', token, { broadcast: false });
       }
       return { teacher, token };
     } catch (error) {
@@ -28,15 +35,15 @@ export const loginTeacher = createAsyncThunk(
 
 export const loginTeacherWithPasscode = createAsyncThunk(
   'teacherAuth/loginTeacherWithPasscode',
-  async ({ identifier, passcode }, { rejectWithValue }) => {
+  async ({ identifier, passcode, rememberMe = false }, { rejectWithValue }) => {
     try {
-      const response = await verifyTeacherPasscodeApi(identifier, passcode);
+      const response = await verifyTeacherPasscodeApi(identifier, passcode, rememberMe);
       const resData = response.data?.data || response.data || {};
       const token = resData.token;
       const teacher = resData.teacher;
 
       if (token) {
-        localStorage.setItem('teacher_token', token);
+        setPortalAccessToken('teacher', token, { broadcast: false });
       }
       return { teacher, token };
     } catch (error) {
@@ -62,17 +69,17 @@ export const checkTeacherAuth = createAsyncThunk(
 
       const response = await getTeacherProfileApi();
       const resData = response.data?.data || response.data || {};
+      scheduleProactiveRefresh('teacher');
       return resData.teacher || resData;
     } catch (error) {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('teacher_token');
-      }
+      clearPortalAccessToken('teacher');
       return rejectWithValue('Teacher session invalid or expired');
     }
   }
 );
 
 export const logoutTeacher = createAsyncThunk('teacherAuth/logoutTeacher', async () => {
+  cancelProactiveRefresh('teacher');
   const token = typeof window !== 'undefined' ? localStorage.getItem('teacher_token') : null;
   // Unregister web push & disconnect socket BEFORE clearing auth credentials
   await unsubscribeFromWebPush(token).catch(() => {});
@@ -83,10 +90,16 @@ export const logoutTeacher = createAsyncThunk('teacherAuth/logoutTeacher', async
   } catch (e) {
     // Ignore network errors during logout
   } finally {
-    localStorage.removeItem('teacher_token');
+    clearPortalAccessToken('teacher');
+    broadcastPortalLogout('teacher');
   }
 });
 
+const initialTeacherPathname = typeof window !== 'undefined' ? window.location.pathname || '' : '';
+const isInitialProtectedTeacherPath =
+  initialTeacherPathname.startsWith('/teacher') &&
+  !initialTeacherPathname.startsWith('/teacheraccount') &&
+  !initialTeacherPathname.startsWith('/teacher/login');
 const hasTeacherToken = typeof window !== 'undefined' ? Boolean(localStorage.getItem('teacher_token')) : false;
 
 const teacherAuthSlice = createSlice({
@@ -95,7 +108,7 @@ const teacherAuthSlice = createSlice({
     teacher: null,
     isAuthenticated: false,
     loading: false,
-    checkingAuth: hasTeacherToken,
+    checkingAuth: hasTeacherToken || isInitialProtectedTeacherPath,
     error: null,
   },
   reducers: {
@@ -103,6 +116,7 @@ const teacherAuthSlice = createSlice({
       state.error = null;
     },
     resetTeacherAuthState: (state) => {
+      cancelProactiveRefresh('teacher');
       state.teacher = null;
       state.isAuthenticated = false;
       state.loading = false;

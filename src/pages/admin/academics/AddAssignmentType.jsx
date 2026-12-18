@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { createAssignmentTypeApi } from '../../../api/adminAcademic.api';
 import AppSelect from '../../../components/common/AppSelect';
 

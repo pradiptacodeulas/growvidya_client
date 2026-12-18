@@ -1,25 +1,47 @@
 import apiClient from './axios.config';
 
 export const studentLoginApi = async (credentials) => {
-  return apiClient.post('/student/auth/login', credentials);
+  return apiClient.post('/student/auth/login', {
+    ...credentials,
+    rememberMe: Boolean(credentials?.rememberMe),
+  });
 };
 
-export const requestStudentPasscodeApi = async (identifier) => {
-  return apiClient.post('/student/auth/request-passcode', { identifier });
+export const requestStudentPasscodeApi = async (identifier, schoolId = null) => {
+  return apiClient.post('/student/auth/request-passcode', {
+    identifier,
+    ...(schoolId ? { schoolId, school_id: schoolId } : {}),
+  });
 };
 
-export const verifyStudentPasscodeApi = async (identifier, passcode) => {
-  return apiClient.post('/student/auth/verify-passcode', { identifier, passcode });
+export const verifyStudentPasscodeApi = async (identifier, passcode, rememberMe = false, schoolId = null) => {
+  return apiClient.post('/student/auth/verify-passcode', {
+    identifier,
+    passcode,
+    rememberMe: Boolean(rememberMe),
+    ...(schoolId ? { schoolId, school_id: schoolId } : {}),
+  });
 };
 
-export const requestStudentForgotPasswordOtpApi = async (identifier) => {
-  const response = await apiClient.post('/student/auth/forgot-password/request-otp', { identifier });
+export const requestStudentForgotPasswordOtpApi = async (identifier, schoolId = null) => {
+  const response = await apiClient.post('/student/auth/forgot-password/request-otp', {
+    identifier,
+    ...(schoolId ? { schoolId, school_id: schoolId } : {}),
+  });
   return response.data;
 };
 
-export const verifyStudentForgotPasswordOtpApi = async (identifier, otp) => {
-  const response = await apiClient.post('/student/auth/forgot-password/verify-otp', { identifier, otp });
+export const verifyStudentForgotPasswordOtpApi = async (identifier, otp, schoolId = null) => {
+  const response = await apiClient.post('/student/auth/forgot-password/verify-otp', {
+    identifier,
+    otp,
+    ...(schoolId ? { schoolId, school_id: schoolId } : {}),
+  });
   return response.data;
+};
+
+export const refreshStudentSessionApi = async () => {
+  return apiClient.post('/student/auth/refresh', {}, { _skipAuthRefresh: true });
 };
 
 export const resetStudentPasswordApi = async ({ resetToken, newPassword, confirmPassword }) => {

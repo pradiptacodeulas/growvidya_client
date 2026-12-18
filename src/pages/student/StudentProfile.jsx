@@ -12,7 +12,7 @@ import {
   Row,
   Spinner,
 } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { fetchStudentProfileApi, updateStudentProfileApi } from '../../api/studentPortal.api';
 import { updateStudentState } from '../../store/slices/studentAuthSlice';
 import Avatar from '../../components/common/Avatar';
@@ -206,7 +206,7 @@ const StudentProfile = () => {
     {
       label: 'Religion / Category',
       value: `${activeStudent?.religion_name || activeStudent?.religion || 'N/A'} / ${
-        activeStudent?.category_name || activeStudent?.category || 'General'
+        activeStudent?.category_name || activeStudent?.category || '—'
       }`,
     },
     {
@@ -371,12 +371,14 @@ const StudentProfile = () => {
                             <span className="fw-semibold text-dark fs-6">
                               {g.full_name ||
                                 `${g.first_name || ''} ${g.last_name || ''}`.trim() ||
-                                'Guardian'}
+                                '—'}
                             </span>
                             <div className="d-flex align-items-center gap-1">
-                              <Badge bg="primary" className="px-2 py-1">
-                                {g.relation || 'Guardian'}
-                              </Badge>
+                              {g.relation && (
+                                <Badge bg="primary" className="px-2 py-1">
+                                  {g.relation}
+                                </Badge>
+                              )}
                               {g.is_guardian && guardiansList.length > 1 && (
                                 <Badge bg="info" className="px-2 py-1">
                                   Primary

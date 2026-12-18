@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Button,
@@ -571,7 +571,6 @@ const HelpSupport = () => {
       >
         <Modal.Header closeButton={!submitting} className="border-bottom">
           <Modal.Title as="h5" className="fw-bold">
-            <i className="ti ti-headset text-primary me-2"></i>
             Raise New Support Ticket
           </Modal.Title>
         </Modal.Header>
@@ -660,11 +659,10 @@ const HelpSupport = () => {
                   </Form.Label>
                   <Form.Control
                     type="file"
-                    accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.txt,.csv,.xls,.xlsx"
                     onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}
                   />
                   <Form.Text className="text-muted">
-                    Supported formats: JPG, PNG, WEBP, PDF, DOC, DOCX, XLS, CSV (Max 10MB)
+                    Attach any screenshot, document, or supporting file
                   </Form.Text>
                 </Form.Group>
               </Col>

@@ -1,7 +1,7 @@
 import { getBorderUrl } from '../../../utils/url.util';
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Button,
@@ -27,6 +27,8 @@ import {
 import AppSelect from '../../../components/common/AppSelect';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
+import InfiniteScrollFooter from '../../../components/common/InfiniteScrollFooter';
+import useServerInfiniteScroll from '../../../hooks/useServerInfiniteScroll';
 import NoData from '../../../components/common/NoData';
 
 const STATUS_FILTER_OPTIONS = [
@@ -42,8 +44,10 @@ const formatFileSize = (bytes) => {
 };
 
 const CertificateBorder = () => {
-  const [borders, setBorders] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [tableBorders, setTableBorders] = useState([]);
+  const [tableTotal, setTableTotal] = useState(0);
+  const [tableTotalPages, setTableTotalPages] = useState(1);
+  const [tableLoading, setTableLoading] = useState(false);
   const [viewMode, setViewMode] = useState('table'); // 'table' or 'grid'
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -79,57 +83,98 @@ const CertificateBorder = () => {
     border: null,
   });
 
-  const loadData = useCallback(async () => {
+  // Server-level infinite scroll for Card Grid View
+  const {
+    items: gridBorders,
+    total: gridTotal,
+    hasMore: gridHasMore,
+    loading: gridLoading,
+    loadingMore: gridLoadingMore,
+    loadMoreError: gridLoadMoreError,
+    sentinelRef: gridSentinelRef,
+    loadMore: loadMoreBorders,
+    reload: reloadGrid,
+    retryLoadMore: retryLoadMoreBorders,
+  } = useServerInfiniteScroll({
+    enabled: viewMode === 'grid',
+    pageSize: 12,
+    debounceMs: 300,
+    deps: [search, statusFilter],
+    fetchPage: async ({ page, limit }) => {
+      const params = { page, limit };
+      if (search.trim()) params.search = search.trim();
+      if (statusFilter !== '') params.status = statusFilter;
+
+      const res = await fetchCertificateBordersApi(params);
+      const payload = res?.data || res || {};
+      const list = Array.isArray(payload?.borders)
+        ? payload.borders
+        : Array.isArray(payload)
+          ? payload
+          : [];
+      const total = payload?.total !== undefined ? Number(payload.total) : list.length;
+      return {
+        items: list,
+        total,
+        totalPages: payload?.totalPages,
+        hasMore: payload?.hasMore,
+      };
+    },
+    onError: (err) => {
+      console.error('Error loading certificate borders:', err);
+      toast.error('Failed to load certificate borders.');
+    },
+  });
+
+  // Server-level paginated fetch for Table View
+  const loadTableData = useCallback(async () => {
     try {
-      setLoading(true);
-      const res = await fetchCertificateBordersApi().catch(() => null);
-      if (res?.data && Array.isArray(res.data)) {
-        setBorders(res.data);
-      } else if (Array.isArray(res)) {
-        setBorders(res);
+      setTableLoading(true);
+      const params = { page: currentPage, limit: pageSize };
+      if (search.trim()) params.search = search.trim();
+      if (statusFilter !== '') params.status = statusFilter;
+
+      const res = await fetchCertificateBordersApi(params).catch(() => null);
+      const payload = res?.data || res || {};
+      if (Array.isArray(payload?.borders)) {
+        setTableBorders(payload.borders);
+        setTableTotal(Number(payload.total || payload.borders.length));
+        setTableTotalPages(Number(payload.totalPages || 1));
+      } else if (Array.isArray(payload)) {
+        setTableBorders(payload);
+        setTableTotal(payload.length);
+        setTableTotalPages(1);
       } else {
-        setBorders([]);
+        setTableBorders([]);
+        setTableTotal(0);
+        setTableTotalPages(1);
       }
     } catch (err) {
       console.error('Error loading certificate borders:', err);
       toast.error('Failed to load certificate borders.');
     } finally {
-      setLoading(false);
+      setTableLoading(false);
     }
-  }, []);
+  }, [currentPage, pageSize, search, statusFilter]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (viewMode !== 'table') return undefined;
+    const timer = setTimeout(() => {
+      loadTableData();
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [viewMode, loadTableData]);
 
-  // Filter and Pagination
-  const filteredBorders = useMemo(() => {
-    return borders.filter((b) => {
-      // Search filter
-      if (search.trim()) {
-        const term = search.toLowerCase();
-        const titleStr = (b.title || `Border #${b.id}`).toLowerCase();
-        const idStr = String(b.id || '');
-        if (!titleStr.includes(term) && !idStr.includes(term)) {
-          return false;
-        }
-      }
-      // Status filter
-      if (statusFilter !== '') {
-        if (String(b.status) !== String(statusFilter)) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [borders, search, statusFilter]);
+  const loadData = useCallback(() => {
+    if (viewMode === 'grid') {
+      reloadGrid();
+    } else {
+      loadTableData();
+    }
+  }, [viewMode, reloadGrid, loadTableData]);
 
-  const totalPages = Math.ceil(filteredBorders.length / pageSize) || 1;
-
-  const currentRecords = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredBorders.slice(start, start + pageSize);
-  }, [filteredBorders, currentPage, pageSize]);
+  const loading = viewMode === 'grid' ? gridLoading : tableLoading;
+  const currentRecords = tableBorders;
 
   // Checkbox handlers
   const handleSelectAll = (e) => {
@@ -236,17 +281,6 @@ const CertificateBorder = () => {
       setUploadModal((prev) => ({
         ...prev,
         error: `"${file.name}" is not supported. Please upload a .JPG or .JPEG file.`,
-      }));
-      return;
-    }
-
-    if (file.size > 25 * 1024 * 1024) {
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-      setUploadModal((prev) => ({
-        ...prev,
-        error: 'Image file size must be less than 25 MB.',
       }));
       return;
     }
@@ -428,28 +462,45 @@ const CertificateBorder = () => {
     }
   };
 
-  // Export handlers
-  const handleExportExcel = () => {
-    const headers = ['Sl No.', 'Border ID', 'Status', 'Created On'];
-    const rows = filteredBorders.map((b, idx) => [
-      idx + 1,
-      b.id,
-      b.status === 1 || String(b.status) === '1' ? 'Active' : 'Inactive',
-      `"${b.created_on || ''}"`,
-    ]);
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `certificate_borders_${new Date().toISOString().slice(0, 10)}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  // Export handlers (fetch full matching set from server)
+  const handleExportExcel = async () => {
+    try {
+      const params = {};
+      if (search.trim()) params.search = search.trim();
+      if (statusFilter !== '') params.status = statusFilter;
+      const res = await fetchCertificateBordersApi(params);
+      const list = Array.isArray(res?.data?.borders)
+        ? res.data.borders
+        : Array.isArray(res?.data)
+          ? res.data
+          : Array.isArray(res)
+            ? res
+            : [];
+
+      const headers = ['Sl No.', 'Border ID', 'Status', 'Created On'];
+      const rows = list.map((b, idx) => [
+        idx + 1,
+        b.id,
+        b.status === 1 || String(b.status) === '1' ? 'Active' : 'Inactive',
+        `"${b.created_on || ''}"`,
+      ]);
+      const csvContent =
+        'data:text/csv;charset=utf-8,' +
+        [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement('a');
+      link.setAttribute('href', encodedUri);
+      link.setAttribute(
+        'download',
+        `certificate_borders_${new Date().toISOString().slice(0, 10)}.csv`
+      );
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      console.error('Error exporting borders:', err);
+      toast.error('Failed to export certificate borders.');
+    }
   };
 
 
@@ -762,15 +813,15 @@ const CertificateBorder = () => {
             </Table>
           )}
 
-          {/* View Mode: Card Grid View */}
+          {/* View Mode: Card Grid View (Server-Level Infinite Scroll) */}
           {viewMode === 'grid' && (
             <>
-              {loading ? (
+              {gridLoading ? (
                 <div className="text-center py-5 text-muted">
                   <Spinner animation="border" variant="primary" className="me-2" />
                   Loading borders...
                 </div>
-              ) : currentRecords.length === 0 ? (
+              ) : gridBorders.length === 0 ? (
                 <div className="py-4">
                   <NoData
                     title="No Certificate Borders Found"
@@ -789,8 +840,9 @@ const CertificateBorder = () => {
                   />
                 </div>
               ) : (
-                <Row className="g-3">
-                  {currentRecords.map((border, idx) => {
+                <>
+                  <Row className="g-3">
+                    {gridBorders.map((border, idx) => {
                     const borderUrl = getBorderUrl(border.image_url || border.image);
                     const fileName = border.title || `Border #${border.id}`;
                     const isActive = border.status === 1 || String(border.status) === '1';
@@ -886,7 +938,7 @@ const CertificateBorder = () => {
                       className="border border-2 h-100 mb-0 d-flex flex-column align-items-center justify-content-center p-4 text-center bg-light"
                       style={{
                         minHeight: '230px',
-                        borderColor: '#3D5EE1',
+                        borderColor: 'var(--bs-primary, #0a2540)',
                         borderStyle: 'dashed',
                         cursor: 'pointer',
                       }}
@@ -903,25 +955,42 @@ const CertificateBorder = () => {
                     </Card>
                   </Col>
                 </Row>
+
+                  <InfiniteScrollFooter
+                    sentinelRef={gridSentinelRef}
+                    loading={gridLoading}
+                    loadingMore={gridLoadingMore}
+                    hasMore={gridHasMore}
+                    total={gridTotal}
+                    loadedCount={gridBorders.length}
+                    itemLabel="borders"
+                    loadMoreError={gridLoadMoreError}
+                    onRetry={retryLoadMoreBorders}
+                    onLoadMore={loadMoreBorders}
+                    className="mt-4 mb-2"
+                  />
+                </>
               )}
             </>
           )}
         </Card.Body>
 
-        <TablePaginationFooter
-          page={currentPage}
-          limit={pageSize}
-          total={filteredBorders.length}
-          totalPages={totalPages}
-          onPageChange={setCurrentPage}
-          onLimitChange={(newLimit) => {
-            setPageSize(newLimit);
-            setCurrentPage(1);
-          }}
-          pageSizeOptions={[10, 25, 50, 100]}
-          itemLabel="borders"
-          loading={loading}
-        />
+        {viewMode === 'table' && (
+          <TablePaginationFooter
+            page={currentPage}
+            limit={pageSize}
+            total={tableTotal}
+            totalPages={tableTotalPages}
+            onPageChange={setCurrentPage}
+            onLimitChange={(newLimit) => {
+              setPageSize(newLimit);
+              setCurrentPage(1);
+            }}
+            pageSizeOptions={[10, 25, 50, 100]}
+            itemLabel="borders"
+            loading={tableLoading}
+          />
+        )}
       </Card>
 
       {/* Upload Border Modal */}

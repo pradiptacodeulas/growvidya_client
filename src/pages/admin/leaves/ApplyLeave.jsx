@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Breadcrumb, Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import AppSelect from '../../../components/common/AppSelect';
 import {
@@ -313,11 +313,6 @@ const ApplyLeave = () => {
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-
-    if (file.size > 4 * 1024 * 1024) {
-      toast.warning('File size must be less than 4MB.');
-      return;
-    }
 
     setDocFile(file);
     setDocFileName(file.name);
@@ -842,7 +837,6 @@ const ApplyLeave = () => {
                                   name="document"
                                   className="d-none"
                                   onChange={handleFileChange}
-                                  accept=".jpg,.jpeg,.png,.pdf"
                                   disabled={submitting}
                                 />
                               </Button>
@@ -856,7 +850,7 @@ const ApplyLeave = () => {
                               </Button>
                             </div>
                             <p className="small text-muted mb-0">
-                              Upload image size 4MB, Format JPG, PNG, JPEG, PDF
+                              Upload supporting document or image
                             </p>
                           </div>
                         </div>

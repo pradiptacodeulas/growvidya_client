@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { Accordion, Badge, Button, Card, Spinner, Table } from 'react-bootstrap';
 import { fetchChildExamResultsApi } from '../../api/parentChild.api';
 import { openMarksheetPdfInTab } from '../../pdf/recordsPdf';
@@ -73,7 +73,7 @@ const getComponentValues = (sub, typeName) => {
 };
 
 const ParentExamResults = () => {
-  const { activeChild, parent } = useSelector((state) => state.parentAuth);
+  const { activeChild, parent, activeSchool } = useSelector((state) => state.parentAuth);
 
   const [loading, setLoading] = useState(true);
   const [examResults, setExamResults] = useState([]);
@@ -283,17 +283,28 @@ const ParentExamResults = () => {
         };
       });
       const pct = totalFull > 0 ? ((totalObtained / totalFull) * 100).toFixed(2) : '0.00';
+      const rawResultStatus = String(exam.result_status ?? '').trim();
       const resolvedStatus =
-        Number(exam.result_status) === 2 || String(exam.result_status || '').toUpperCase().includes('FAIL')
+        Number(exam.result_status) === 2 || rawResultStatus.toUpperCase().includes('FAIL')
           ? 'FAIL'
-          : 'PASS';
+          : Number(exam.result_status) === 1 || rawResultStatus.toUpperCase().includes('PASS')
+            ? 'PASS'
+            : rawResultStatus;
 
       await openMarksheetPdfInTab(
         [
           {
             school: {
-              school_name: parent?.school_name || parent?.schoolName || 'School',
-              school_address: parent?.school_address || parent?.address || '',
+              school_name:
+                activeChild?.branch_name ||
+                activeChild?.branchName ||
+                parent?.branchName ||
+                parent?.branch_name ||
+                activeSchool?.schoolName ||
+                parent?.school_name ||
+                parent?.schoolName ||
+                '',
+              school_address: activeSchool?.schoolAddress || parent?.school_address || '',
             },
             student: {
               id: activeChild?.id,

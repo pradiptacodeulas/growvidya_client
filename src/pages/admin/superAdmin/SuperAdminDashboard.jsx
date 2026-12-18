@@ -703,7 +703,7 @@ const SuperAdminDashboard = () => {
               size="sm"
               className="d-flex align-items-center"
             >
-              <i className="ti ti-building-community me-1"></i> Manage Branches
+              Manage Branches
             </Button>
           )}
 
@@ -714,7 +714,7 @@ const SuperAdminDashboard = () => {
             size="sm"
             className="d-flex align-items-center"
           >
-            <i className="ti ti-crown me-1"></i> Subscription &amp; Storage
+            Subscription &amp; Storage
           </Button>
         </Col>
       </Row>
@@ -936,10 +936,7 @@ const SuperAdminDashboard = () => {
         <Col xxl={4} lg={5} className="d-flex">
           <Card className="flex-fill border-0 shadow-sm">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
-              <div className="d-flex align-items-center">
-                <i className="ti ti-chart-donut-3 text-success fs-4 me-2"></i>
-                <Card.Title as="h5" className="mb-0 fw-bold">Fee Collection Ratio</Card.Title>
-              </div>
+              <Card.Title as="h5" className="mb-0 fw-bold">Fee Collection Ratio</Card.Title>
               <Badge bg="success-subtle" text="success-emphasis" className="border border-success-subtle">
                 {feeCollectionRate}% Collected
               </Badge>
@@ -984,15 +981,7 @@ const SuperAdminDashboard = () => {
         <Col xxl={8} lg={7} className="d-flex">
           <Card className="flex-fill border-0 shadow-sm">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-              <div className="d-flex align-items-center">
-                <i className="ti ti-chart-bar text-primary fs-4 me-2"></i>
-                <div>
-                  <Card.Title as="h5" className="mb-0 fw-bold">Financial &amp; Payroll Analytics</Card.Title>
-                  <p className="text-muted small mb-0">
-                    Compare fee revenue against outstanding dues and staff salary payout
-                  </p>
-                </div>
-              </div>
+              <Card.Title as="h5" className="mb-0 fw-bold">Financial &amp; Payroll Analytics</Card.Title>
 
               <ButtonGroup size="sm">
                 <Button
@@ -1052,13 +1041,7 @@ const SuperAdminDashboard = () => {
         <Col xxl={6} lg={6} className="d-flex">
           <Card className="flex-fill border-0 shadow-sm">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-              <div className="d-flex align-items-center">
-                <i className="ti ti-cloud-computing text-primary fs-3 me-2"></i>
-                <div>
-                  <Card.Title as="h5" className="mb-0 fw-bold">Cloud Storage Analytics (MB)</Card.Title>
-                  <span className="text-muted small">{storage.planName}</span>
-                </div>
-              </div>
+              <Card.Title as="h5" className="mb-0 fw-bold">Cloud Storage Analytics (MB)</Card.Title>
 
               <ButtonGroup size="sm">
                 <Button
@@ -1176,21 +1159,11 @@ const SuperAdminDashboard = () => {
         <Col xxl={6} lg={6} className="d-flex flex-column gap-3">
           <Card className="flex-fill border-0 shadow-sm mb-0">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-              <div className="d-flex align-items-center">
-                <i className="ti ti-chart-pie text-info fs-3 me-2"></i>
-                <div>
-                  <Card.Title as="h5" className="mb-0 fw-bold">
-                    {peopleChartTab === 'demographics'
-                      ? 'Organization Distribution'
-                      : "Today's Live Attendance"}
-                  </Card.Title>
-                  <span className="text-muted small">
-                    {peopleChartTab === 'demographics'
-                      ? 'Students, Faculty & Administrative Staff'
-                      : 'Real-time Present vs Absent breakdown'}
-                  </span>
-                </div>
-              </div>
+              <Card.Title as="h5" className="mb-0 fw-bold">
+                {peopleChartTab === 'demographics'
+                  ? 'Organization Distribution'
+                  : "Today's Live Attendance"}
+              </Card.Title>
 
               <ButtonGroup size="sm">
                 <Button
@@ -1290,15 +1263,7 @@ const SuperAdminDashboard = () => {
       {/* Row 4: Multi-Branch Visual Comparison Chart & Directory Table (Multi-Branch Only) */}
       <Card className="border-0 shadow-sm mb-4">
         <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <div className="d-flex align-items-center">
-            <i className="ti ti-package text-primary fs-3 me-2"></i>
-            <div>
-              <Card.Title as="h5" className="mb-0 fw-bold">Organization Inventory &amp; Asset Overview</Card.Title>
-              <span className="text-muted small">
-                Consolidated real-time stock valuation, procurement pipeline &amp; fixed asset custody across campuses
-              </span>
-            </div>
-          </div>
+          <Card.Title as="h5" className="mb-0 fw-bold">Organization Inventory &amp; Asset Overview</Card.Title>
           <div className="d-flex align-items-center flex-wrap gap-2">
             <Button as={Link} to="/admin/inventory/stock" size="sm" variant="outline-primary">
               Live Stock
@@ -1389,15 +1354,7 @@ const SuperAdminDashboard = () => {
       {/* Organization Library & Circulation Overview */}
       <Card className="border-0 shadow-sm mb-4">
         <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <div className="d-flex align-items-center">
-            <i className="ti ti-books text-primary fs-3 me-2"></i>
-            <div>
-              <Card.Title as="h5" className="mb-0 fw-bold">Organization Library &amp; Circulation Overview</Card.Title>
-              <span className="text-muted small">
-                Consolidated bibliographic catalog, physical accession copies, active circulation &amp; overdue fines across campuses
-              </span>
-            </div>
-          </div>
+          <Card.Title as="h5" className="mb-0 fw-bold">Organization Library &amp; Circulation Overview</Card.Title>
           <div className="d-flex align-items-center flex-wrap gap-2">
             <Button as={Link} to="/admin/library/circulation" size="sm" variant="outline-primary">
               Circulation Desk
@@ -1490,15 +1447,7 @@ const SuperAdminDashboard = () => {
           {branches.length > 0 && (
             <Card className="border-0 shadow-sm mb-4">
               <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-                <div className="d-flex align-items-center">
-                  <i className="ti ti-chart-histogram text-primary fs-3 me-2"></i>
-                  <div>
-                    <Card.Title as="h5" className="mb-0 fw-bold">Campus Comparison Chart</Card.Title>
-                    <p className="text-muted small mb-0">
-                      Side-by-side visual comparison across all registered branches
-                    </p>
-                  </div>
-                </div>
+                <Card.Title as="h5" className="mb-0 fw-bold">Campus Comparison Chart</Card.Title>
 
                 <ButtonGroup size="sm">
                   <Button
@@ -1545,15 +1494,7 @@ const SuperAdminDashboard = () => {
 
           <Card className="border-0 shadow-sm mb-4">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-              <div className="d-flex align-items-center">
-                <i className="ti ti-layout-grid text-primary fs-3 me-2"></i>
-                <div>
-                  <Card.Title as="h5" className="mb-0 fw-bold">Branch Performance Overview</Card.Title>
-                  <p className="text-muted small mb-0">
-                    Consolidated real-time operational, academic, and financial metrics per campus
-                  </p>
-                </div>
-              </div>
+              <Card.Title as="h5" className="mb-0 fw-bold">Branch Performance Overview</Card.Title>
               <Button as={Link} to="/admin/settings/branches" variant="outline-primary" size="sm">
                 <i className="ti ti-plus me-1"></i>Add
               </Button>

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Badge, Button, Card, Col, Row, Spinner, Table } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { fetchParentChildInventoryKitsApi } from '../../api/parentInventory.api';
 import TablePaginationFooter from '../../components/common/TablePaginationFooter';
 

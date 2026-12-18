@@ -2,7 +2,7 @@ import { getServerBaseUrl, resolveImageUrl } from '../../../utils/url.util';
 import { confirmAction } from '../../../utils/confirmModal';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Breadcrumb,
@@ -27,15 +27,14 @@ import femaleUser from '../../../assets/female-user.png';
 import AppSelect from '../../../components/common/AppSelect';
 import Avatar from '../../../components/common/Avatar';
 import TableActionMenu from '../../../components/common/TableActionMenu';
-import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
+import InfiniteScrollFooter from '../../../components/common/InfiniteScrollFooter';
+import useServerInfiniteScroll from '../../../hooks/useServerInfiniteScroll';
 import NoData from '../../../components/common/NoData';
 import { encodeParam } from '../../../utils/idHelper';
 
 const StudentList = () => {
   const navigate = useNavigate();
-  const [students, setStudents] = useState([]);
-  const [loading, setLoading] = useState(true);
-  
+
   // Search and Filter States
   const [search, setSearch] = useState('');
   const [academicYear, setAcademicYear] = useState('');
@@ -43,8 +42,6 @@ const StudentList = () => {
   const [sectionId, setSectionId] = useState('');
   const [status, setStatus] = useState('1');
   const [admissionDate, setAdmissionDate] = useState('');
-  
-  const [pagination, setPagination] = useState({ page: 1, limit: 12, totalPages: 1, total: 0 });
 
   // Academic Masters for dropdowns
   const [academicYearList, setAcademicYearList] = useState([]);
@@ -120,32 +117,49 @@ const StudentList = () => {
     return resolveImageUrl(pic, fallbackImage);
   };
 
-  const fetchStudents = async (pageNumber = 1, overrideSearch = search, overrideStatus = status, overrideClass = classId, overrideSection = sectionId, overrideDate = admissionDate, overrideAcademicYear = academicYear) => {
-    try {
-      setLoading(true);
+  const {
+    items: students,
+    total: totalStudents,
+    hasMore,
+    loading,
+    loadingMore,
+    loadMoreError,
+    sentinelRef,
+    loadMore,
+    reload: reloadStudents,
+    retryLoadMore,
+  } = useServerInfiniteScroll({
+    pageSize: 12,
+    debounceMs: 350,
+    deps: [search, academicYear, status, classId, sectionId, admissionDate],
+    fetchPage: async ({ page, limit, signal }) => {
       const res = await apiClient.get('/admin/students', {
         params: {
-          search: overrideSearch,
-          academic_year: overrideAcademicYear,
-          classId: overrideClass,
-          sectionId: overrideSection,
-          status: overrideStatus,
-          admissionDate: overrideDate,
-          page: pageNumber,
-          limit: pagination.limit,
+          search,
+          academic_year: academicYear,
+          classId,
+          sectionId,
+          status,
+          admissionDate,
+          page,
+          limit,
         },
+        signal,
       });
-
-      if (res.data?.success) {
-        setStudents(res.data.data.students || []);
-        setPagination(res.data.data.pagination || { page: 1, limit: 12, totalPages: 1, total: 0 });
-      }
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to fetch student records.');
-    } finally {
-      setLoading(false);
-    }
-  };
+      const data = res.data?.data || {};
+      const pag = data.pagination || {};
+      const list = Array.isArray(data.students) ? data.students : [];
+      return {
+        items: list,
+        total: pag.total !== undefined ? Number(pag.total) : list.length,
+        totalPages: pag.totalPages,
+        hasMore: pag.hasMore,
+      };
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.message || 'Failed to fetch student records.');
+    },
+  });
 
   const fetchAcademicMasters = async () => {
     try {
@@ -170,21 +184,13 @@ const StudentList = () => {
   useEffect(() => {
     const handleBranchChange = () => {
       fetchAcademicMasters();
-      fetchStudents(1);
+      reloadStudents();
     };
     window.addEventListener('branch_changed', handleBranchChange);
     return () => {
       window.removeEventListener('branch_changed', handleBranchChange);
     };
-  }, []);
-
-  // Debounced search on name/search input
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      fetchStudents(1);
-    }, 350);
-    return () => clearTimeout(handler);
-  }, [search, academicYear, status, classId, sectionId, admissionDate]);
+  }, [reloadStudents]);
 
   const handleClassChange = async (selectedClassId) => {
     setClassId(selectedClassId);
@@ -220,13 +226,7 @@ const StudentList = () => {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    fetchStudents(1);
-  };
-
-  const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= pagination.totalPages) {
-      fetchStudents(newPage);
-    }
+    reloadStudents();
   };
 
   const toggleDropdown = (id, e) => {
@@ -289,14 +289,14 @@ const StudentList = () => {
         if (res.data?.success) {
           toast.success('Student record updated successfully!');
           setShowModal(false);
-          fetchStudents(pagination.page);
+          reloadStudents();
         }
       } else {
         const res = await apiClient.post('/admin/students', formData);
         if (res.data?.success) {
           toast.success('Student added successfully!');
           setShowModal(false);
-          fetchStudents(1);
+          reloadStudents();
         }
       }
     } catch (error) {
@@ -310,7 +310,7 @@ const StudentList = () => {
       const res = await apiClient.delete(`/admin/students/${studentId}`);
       if (res.data?.success) {
         toast.success('Student record deleted successfully.');
-        fetchStudents(pagination.page);
+        reloadStudents();
       }
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to delete student.');
@@ -365,7 +365,7 @@ const StudentList = () => {
 
       if (Number(data.successfully_uploaded) > 0) {
         toast.success(res?.message || `${data.successfully_uploaded} student(s) imported successfully`);
-        fetchStudents(1);
+        reloadStudents();
       } else {
         toast.warning(res?.message || 'Upload completed with failed records');
       }
@@ -496,22 +496,6 @@ const StudentList = () => {
           </Breadcrumb>
         </Col>
         <Col xs="auto" className="d-flex align-items-center flex-wrap gap-2">
-          <Button
-            as={Link}
-            to="/admin/students/promote"
-            variant="outline-success"
-            className="bg-white d-inline-flex align-items-center fw-semibold"
-          >
-            <i className="ti ti-arrows-up-right me-2"></i>Promote Students
-          </Button>
-          <Button
-            as={Link}
-            to="/admin/students/activities"
-            variant="outline-primary"
-            className="bg-white d-inline-flex align-items-center fw-semibold"
-          >
-            <i className="ti ti-activity-heartbeat me-2"></i>Student Activities
-          </Button>
           <Button
             type="button"
             variant="outline-secondary"
@@ -901,20 +885,20 @@ const StudentList = () => {
         )}
       </Row>
 
-      {/* Pagination Footer */}
-      {!loading && students.length > 0 && (
-        <TablePaginationFooter
-          asCardFooter={false}
-          className="my-4 px-2"
-          page={pagination.page}
-          limit={pagination.limit}
-          total={pagination.total}
-          totalPages={pagination.totalPages}
-          onPageChange={handlePageChange}
-          itemLabel="students"
-          loading={loading}
-        />
-      )}
+      {/* Server-Level Infinite Scroll Footer */}
+      <InfiniteScrollFooter
+        sentinelRef={sentinelRef}
+        loading={loading}
+        loadingMore={loadingMore}
+        hasMore={hasMore}
+        total={totalStudents}
+        loadedCount={students.length}
+        itemLabel="students"
+        loadMoreError={loadMoreError}
+        onRetry={retryLoadMore}
+        onLoadMore={loadMore}
+        className="my-4 px-2"
+      />
 
       {/* Add / Edit Student Modal */}
       <Modal show={showModal} onHide={() => setShowModal(false)} centered size="lg">

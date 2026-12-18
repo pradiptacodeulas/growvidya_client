@@ -15,7 +15,7 @@ import {
   Table,
   Tabs,
 } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useSubscription } from '../../../context/SubscriptionContext';
@@ -1276,12 +1276,7 @@ const SubscriptionBilling = () => {
       >
         <Tab
           eventKey="plans"
-          title={
-            <span>
-              <i className="ti ti-crown me-2"></i>
-              Subscription Plans
-            </span>
-          }
+          title="Subscription Plans"
         >
           {/* =====================================================================
               TAB 1: DYNAMIC SUBSCRIPTION PLANS
@@ -1639,12 +1634,7 @@ const SubscriptionBilling = () => {
 
         <Tab
           eventKey="addons"
-          title={
-            <span>
-              <i className="ti ti-puzzle me-2"></i>
-              Add-on Store (Storage, Hardware &amp; Credits)
-            </span>
-          }
+          title="Add-on Store (Storage, Hardware & Credits)"
         >
           {/* =====================================================================
               TAB 2: STANDALONE MID-CYCLE ADD-ON STORE
@@ -1678,15 +1668,9 @@ const SubscriptionBilling = () => {
                   {/* 1. Cloud Storage Expansion */}
                   <Card className="border-0 shadow-sm rounded-3 mb-4">
                     <Card.Header className="bg-white border-bottom p-3 p-md-4 d-flex align-items-center justify-content-between">
-                      <div>
-                        <h5 className="fw-bold text-dark mb-1">
-                          <i className="ti ti-cloud-upload text-primary me-2"></i>
-                          1. Cloud Storage Expansion
-                        </h5>
-                        <p className="text-muted small mb-0">
-                          Stacks directly onto your existing {totalAllowedFormatted} cloud storage quota ({resolveCycleMeta(effectiveAddonStorageCycle).label} cycle).
-                        </p>
-                      </div>
+                      <h5 className="fw-bold text-dark mb-0">
+                        1. Cloud Storage Expansion
+                      </h5>
                       {addonStorageId && (
                         <Button
                           type="button"
@@ -1746,13 +1730,9 @@ const SubscriptionBilling = () => {
                   {/* 2. Prepaid SMS Credits */}
                   <Card className="border-0 shadow-sm rounded-3 mb-4">
                     <Card.Header className="bg-white border-bottom p-3 p-md-4">
-                      <h5 className="fw-bold text-dark mb-1">
-                        <i className="ti ti-message-dots text-warning me-2"></i>
+                      <h5 className="fw-bold text-dark mb-0">
                         2. Prepaid SMS Credits
                       </h5>
-                      <p className="text-muted small mb-0">
-                        Instantly credited to your school SMS wallet (Current balance: {smsBalance.toLocaleString('en-IN')} SMS). Credits never expire.
-                      </p>
                     </Card.Header>
                     <Card.Body className="p-3 p-md-4 bg-white">
                       <Row className="g-3">
@@ -1886,13 +1866,9 @@ const SubscriptionBilling = () => {
                   {/* 3. Biometric Hardware & Smart RFID Cards */}
                   <Card className="border-0 shadow-sm rounded-3 mb-4">
                     <Card.Header className="bg-white border-bottom p-3 p-md-4">
-                      <h5 className="fw-bold text-dark mb-1">
-                        <i className="ti ti-device-watch text-success me-2"></i>
+                      <h5 className="fw-bold text-dark mb-0">
                         3. Biometric Attendance Machines &amp; Smart RFID Cards
                       </h5>
-                      <p className="text-muted small mb-0">
-                        One-time physical hardware purchase dispatched directly to your school campus.
-                      </p>
                     </Card.Header>
                     <Card.Body className="p-3 p-md-4 bg-white">
                       {catalog?.attendance_machines?.length > 0 && (
@@ -2082,7 +2058,6 @@ const SubscriptionBilling = () => {
                   <Card className="border-0 shadow-sm rounded-3 sticky-lg-top" style={{ top: '84px', zIndex: 20 }}>
                     <Card.Header className="bg-white border-bottom p-3 p-md-4">
                       <h5 className="fw-bold text-dark mb-0">
-                        <i className="ti ti-shopping-bag me-2 text-primary"></i>
                         Add-on Order Summary
                       </h5>
                     </Card.Header>
@@ -2387,12 +2362,7 @@ const SubscriptionBilling = () => {
 
         <Tab
           eventKey="history"
-          title={
-            <span>
-              <i className="ti ti-receipt-2 me-2"></i>
-              Billing History &amp; Invoices
-            </span>
-          }
+          title="Billing History & Invoices"
         >
           {/* =====================================================================
               TAB 3: BILLING HISTORY & ZERO-GST INVOICES
@@ -2402,15 +2372,9 @@ const SubscriptionBilling = () => {
               {totalHardwareOrderItems > 0 && (
                 <Card className="border-0 shadow-sm rounded-3 mb-4">
                   <Card.Header className="bg-white border-bottom p-3 p-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <div>
-                      <h5 className="fw-bold text-dark mb-1">
-                        <i className="ti ti-truck-delivery text-primary me-2"></i>
-                        Hardware &amp; Smart RFID Card Dispatch Status
-                      </h5>
-                      <p className="text-muted small mb-0">
-                        Live fulfillment and courier dispatch status for your purchased Biometric Attendance Terminals and RFID Cards.
-                      </p>
-                    </div>
+                    <h5 className="fw-bold text-dark mb-0">
+                      Hardware &amp; Smart RFID Card Dispatch Status
+                    </h5>
                     <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle px-3 py-2">
                       {totalHardwareOrderItems} Item{totalHardwareOrderItems === 1 ? '' : 's'}
                     </Badge>
@@ -2594,15 +2558,9 @@ const SubscriptionBilling = () => {
 
               <Card className="border-0 shadow-sm rounded-3 mb-5">
                 <Card.Header className="bg-white border-bottom p-3 p-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                  <div>
-                    <h5 className="fw-bold text-dark mb-1">
-                      <i className="ti ti-receipt-2 text-primary me-2"></i>
-                      Institutional Billing History &amp; Official Invoices
-                    </h5>
-                    <p className="text-muted small mb-0">
-                      Complete audit trail of your subscription activations, renewals, upgrades, and add-on orders.
-                    </p>
-                  </div>
+                  <h5 className="fw-bold text-dark mb-0">
+                    Institutional Billing History &amp; Official Invoices
+                  </h5>
                   <Button
                     type="button"
                     size="sm"

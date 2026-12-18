@@ -16,8 +16,14 @@ const ProtectedRoute = ({ allowedRoles, module, action = 'view', children }) => 
     return <LoadingScreen message="Validating session..." />;
   }
 
-  if (!token || !isAuthenticated || !user) {
-    return <Navigate to="/account/login/adminlogin" replace />;
+  if (!isAuthenticated || !user) {
+    const postLogoutPath =
+      typeof window !== 'undefined' ? sessionStorage.getItem('post_logout_login_path') : null;
+    const allowedLoginPaths = ['/account/login/adminlogin', '/account/login/stafflogin'];
+    const redirectTo = allowedLoginPaths.includes(postLogoutPath)
+      ? postLogoutPath
+      : '/account/login';
+    return <Navigate to={redirectTo} replace />;
   }
 
   // Determine user role with robust fallback

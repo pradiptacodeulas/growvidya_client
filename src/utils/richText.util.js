@@ -124,11 +124,55 @@ function ensureDomPurifyHooks() {
 export function sanitizeRichTextHtml(rawHtml) {
   if (!rawHtml || typeof rawHtml !== 'string') return '';
   ensureDomPurifyHooks();
-  return DOMPurify.sanitize(rawHtml, {
+  const hasHtmlMarkup = /<\/?[a-z][\s\S]*>/i.test(rawHtml);
+  const prepared = hasHtmlMarkup
+    ? rawHtml
+    : rawHtml
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\r?\n/g, '<br />');
+  return DOMPurify.sanitize(prepared, {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
     ALLOW_DATA_ATTR: false,
   });
+}
+
+/**
+ * Extract clean single-line plain text from rich HTML (for table cells, cards,
+ * tooltips, and client-side search filters).
+ */
+export function getRichTextPlainText(rawHtml) {
+  if (!rawHtml || typeof rawHtml !== 'string') return '';
+  const withSpaces = rawHtml
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<\/(p|div|li|h[1-6]|tr|blockquote|pre)>/gi, ' ');
+
+  if (typeof window !== 'undefined' && typeof DOMParser !== 'undefined') {
+    try {
+      const doc = new DOMParser().parseFromString(withSpaces, 'text/html');
+      return (doc.body?.textContent || '')
+        .replace(/\u00A0/g, ' ')
+        .replace(/\u200B/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    } catch {
+      // Fall through to regex fallback
+    }
+  }
+
+  return withSpaces
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\u200B/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**

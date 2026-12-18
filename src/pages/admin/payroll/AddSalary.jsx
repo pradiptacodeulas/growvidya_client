@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Breadcrumb,
@@ -237,11 +237,6 @@ const AddSalary = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 4 * 1024 * 1024) {
-      toast.error('File size must not exceed 4MB.');
-      return;
-    }
-
     const reader = new FileReader();
     reader.onload = () => {
       setSlipPreview(reader.result);
@@ -391,7 +386,6 @@ const AddSalary = () => {
                       name="slip"
                       className="d-none"
                       onChange={handleImageChange}
-                      accept="image/jpeg,image/png,image/jpg,application/pdf"
                     />
                   </Form.Label>
                   <Button type="button" variant="outline-secondary" onClick={removeImage}>
@@ -399,7 +393,7 @@ const AddSalary = () => {
                   </Button>
                 </Stack>
                 <p className="small text-muted mb-0">
-                  Upload image size 4MB, Format JPG, PNG, JPEG
+                  Upload salary slip (document or image)
                 </p>
               </div>
             </div>

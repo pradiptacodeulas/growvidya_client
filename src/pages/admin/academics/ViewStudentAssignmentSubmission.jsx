@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { Badge, Button, Card, Col, Form, Modal, Row, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   fetchStudentAssignmentSubmissionDetailApi,
   evaluateStudentAssignmentSubmissionApi,
@@ -523,7 +523,7 @@ const ViewStudentAssignmentSubmission = () => {
         <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
           <div className="d-flex align-items-center gap-2 flex-wrap">
             <Card.Title as="h5" className="mb-0 fw-bold me-2">
-              <i className="ti ti-file-check me-2 text-primary"></i> Submitted Answers &amp; Evaluation ({questions.length})
+              Submitted Answers &amp; Evaluation ({questions.length})
             </Card.Title>
             {[
               { key: 'ALL', label: `All (${questions.length})` },

@@ -1,4 +1,3 @@
-import React from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import LoadingScreen from './LoadingScreen';
@@ -15,7 +14,7 @@ const StudentProtectedRoute = () => {
     return <LoadingScreen message="Validating student session..." />;
   }
 
-  if (!token || !isAuthenticated || !student) {
+  if (!isAuthenticated || !student) {
     return <Navigate to="/studentaccount/studentlogin" replace />;
   }
 

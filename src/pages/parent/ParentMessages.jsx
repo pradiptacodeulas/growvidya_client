@@ -27,7 +27,7 @@ const ParentMessages = () => {
 
       <ChatBox
         currentUserRole="parent"
-        currentUserId={parent?.id}
+        currentUserId={parent?.schoolProfileId || parent?.id}
         title="Messages"
       />
     </div>

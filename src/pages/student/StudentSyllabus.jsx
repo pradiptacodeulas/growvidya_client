@@ -2,12 +2,13 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, Card, Col, Form, Row, Spinner, Table } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { fetchStudentSyllabusApi } from '../../api/studentPortal.api';
 import AppSelect from '../../components/common/AppSelect';
 import NoData from '../../components/common/NoData';
 import StudentPagination from '../../components/student/StudentPagination';
 import { encodeParam } from '../../utils/idHelper';
+import { getRichTextPlainText } from '../../utils/richText.util';
 
 const STATUS_OPTIONS = [
   { value: '', label: 'All Status' },
@@ -265,9 +266,14 @@ const StudentSyllabus = () => {
                           {item.subject_name || '-'}
                         </td>
                         <td className={`text-muted ${cellClass}`} style={{ maxWidth: 320 }}>
-                          <div className="text-truncate" title={item.lession || item.lesson || ''}>
-                            {item.lession || item.lesson || '-'}
-                          </div>
+                          {(() => {
+                            const plainLesson = getRichTextPlainText(item.lession || item.lesson);
+                            return (
+                              <div className="text-truncate" title={plainLesson}>
+                                {plainLesson || '-'}
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className={`text-center ${cellClass}`}>
                           {getStatusBadge(item.status)}

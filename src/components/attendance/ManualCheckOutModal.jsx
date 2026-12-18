@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Form, Modal, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import {
   recordManualCheckOutApi,
   recordStudentBulkCheckOutApi,
@@ -148,7 +148,6 @@ const ManualCheckOutModal = ({
       <Form onSubmit={handleSubmit}>
         <Modal.Header closeButton={!submitting}>
           <Modal.Title as="h6" className="fw-bold mb-0">
-            <i className="ti ti-logout me-2 text-warning"></i>
             {isBulk
               ? `Bulk Check-Out (${bulkRecords.length})`
               : isEditingExisting

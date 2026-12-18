@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import { Badge, Button, Card, Form, InputGroup, ListGroup, Spinner } from 'react-bootstrap';
 import { fetchChildActivitiesApi } from '../../api/parentChild.api';
 import { resolveImageUrl } from '../../utils/url.util';
@@ -166,8 +166,7 @@ const ParentActivities = () => {
       {/* Student Activities & Log Card */}
       <Card className="shadow-sm">
         <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <Card.Title as="h5" className="fw-bold text-dark mb-0 d-flex align-items-center">
-            <i className="ti ti-activity me-2 text-info fs-5"></i>
+          <Card.Title as="h5" className="fw-bold text-dark mb-0">
             Student Activities &amp; Log ({filteredActivities.length} Recorded)
           </Card.Title>
 

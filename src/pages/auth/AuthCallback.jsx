@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { loginWithHandoverToken } from '../../store/slices/authSlice';
-import { toast } from 'react-toastify';
+import { toast } from '../../utils/toast';
 import LoadingScreen from '../../components/common/LoadingScreen';
 
 const AuthCallback = () => {

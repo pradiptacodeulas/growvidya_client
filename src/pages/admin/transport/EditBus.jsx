@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   Badge,
   Breadcrumb,
@@ -21,7 +21,6 @@ import { decodeParam } from '../../../utils/idHelper';
 import { resolveImageUrl } from '../../../utils/url.util';
 import AppSelect from '../../../components/common/AppSelect';
 
-const MAX_IMAGE_SIZE_BYTES = 1 * 1024 * 1024; // 1 MB limit
 const STATUS_OPTIONS = [
   { value: '1', label: 'Active' },
   { value: '2', label: 'Inactive' },
@@ -129,14 +128,6 @@ const EditBus = () => {
       file.size < 1024 * 1024
         ? `${(file.size / 1024).toFixed(1)} KB`
         : `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
-
-    if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      toast.error(
-        `Image size is ${formattedSize}, which exceeds the 1 MB limit. Please upload an image under 1 MB.`
-      );
-      e.target.value = '';
-      return;
-    }
 
     setImageFile(file);
     setImagePreview(URL.createObjectURL(file));
@@ -364,7 +355,7 @@ const EditBus = () => {
                   <Form.Group controlId="bus_image_input">
                     <div className="d-flex justify-content-between align-items-center mb-2">
                       <Form.Label className="fw-semibold mb-0">
-                        Bus Image <small className="text-muted fw-normal">(Optional, Max 1 MB)</small>
+                        Bus Image <small className="text-muted fw-normal">(Optional)</small>
                       </Form.Label>
                       {fileSizeInfo && (
                         <Badge bg="light" text="primary" className="border fw-normal">
@@ -391,7 +382,7 @@ const EditBus = () => {
                             {imageFile ? imageFile.name : 'Current Image'}
                           </span>
                           <span className="small text-success">
-                            <i className="ti ti-check me-1"></i>Within 1 MB limit
+                            <i className="ti ti-check me-1"></i>Ready to upload
                           </span>
                         </div>
                         <Button

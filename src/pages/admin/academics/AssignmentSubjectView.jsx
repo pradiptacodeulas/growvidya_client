@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { confirmAction } from '../../../utils/confirmModal';
 import { Link, useParams } from 'react-router-dom';
 import { Badge, Button, Card, Col, Form, Modal, Row, Spinner, Table } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   fetchClassByIdApi,
   fetchClassesApi,
@@ -247,8 +247,7 @@ const AssignmentSubjectView = () => {
         ) : (
           <Card className="mb-4 shadow-sm">
             <Card.Header className="bg-white d-flex align-items-center justify-content-between flex-wrap gap-2 py-3">
-              <Card.Title as="h5" className="mb-0 fw-bold d-flex align-items-center">
-                <i className="ti ti-school me-2 text-primary fs-5"></i>
+              <Card.Title as="h5" className="mb-0 fw-bold">
                 Class : {classInfo?.class_name || classId} {shiftTitle} - Section {sectionInfo?.section_name || sectionId}
               </Card.Title>
               <Badge bg="light" text="primary" className="border px-3 py-2 fw-semibold">
@@ -328,8 +327,7 @@ const AssignmentSubjectView = () => {
         centered
       >
         <Modal.Header closeButton={!submitting}>
-          <Modal.Title as="h5" className="fw-bold d-flex align-items-center gap-2">
-            <i className="ti ti-square-rounded-plus text-primary"></i>
+          <Modal.Title as="h5" className="fw-bold">
             Add Assignment - {selectedSubject?.subject_name}
           </Modal.Title>
         </Modal.Header>
@@ -425,8 +423,7 @@ const AssignmentSubjectView = () => {
         centered
       >
         <Modal.Header closeButton>
-          <Modal.Title as="h5" className="fw-bold d-flex align-items-center gap-2">
-            <i className="ti ti-book-2 text-primary"></i>
+          <Modal.Title as="h5" className="fw-bold">
             {selectedSubject?.subject_name} Assignments ({currentSubjectAssignments.length})
           </Modal.Title>
         </Modal.Header>

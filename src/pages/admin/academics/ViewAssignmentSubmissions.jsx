@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Badge, Button, Card, Col, Form, InputGroup, Row, Spinner, Table } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { fetchAssignmentSubmissionsApi } from '../../../api/adminAcademic.api';
 import { fetchTeacherAssignmentSubmissionsApi } from '../../../api/teacherAcademic.api';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
@@ -202,35 +202,27 @@ const ViewAssignmentSubmissions = () => {
       {/* Assignment Overview Card */}
       <Card className="shadow-sm mb-4">
         <Card.Body className="p-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
-          <div className="d-flex align-items-center gap-3">
-            <div
-              className="bg-primary-subtle text-primary rounded-3 d-inline-flex align-items-center justify-content-center flex-shrink-0"
-              style={{ width: '52px', height: '52px' }}
-            >
-              <i className="ti ti-chart-bar fs-4"></i>
+          <div>
+            <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
+              <h4 className="text-dark mb-0 fw-bold">{assignment.title}</h4>
+              {assignment.type_name && (
+                <Badge
+                  bg="primary-subtle"
+                  text="primary-emphasis"
+                  pill
+                  className="border border-primary-subtle px-2 py-1"
+                >
+                  {assignment.type_name}
+                </Badge>
+              )}
             </div>
-            <div>
-              <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
-                <h4 className="text-dark mb-0 fw-bold">{assignment.title}</h4>
-                {assignment.type_name && (
-                  <Badge
-                    bg="primary-subtle"
-                    text="primary-emphasis"
-                    pill
-                    className="border border-primary-subtle px-2 py-1"
-                  >
-                    {assignment.type_name}
-                  </Badge>
-                )}
-              </div>
-              <p className="text-muted mb-0 small">
-                Subject: <strong className="text-dark">{assignment.subject_name || '—'}</strong> •{' '}
-                Class: <strong className="text-dark">{assignment.class_name || assignment.class_id}</strong>
-                {assignment.section_name ? ` (${assignment.section_name})` : ''} •{' '}
-                Start: <strong className="text-success">{formatDate(assignment.assigned_date)} {formatTime12h(assignment.start_time)}</strong> •{' '}
-                End: <strong className="text-danger">{formatDate(assignment.due_date)} {formatTime12h(assignment.end_time)}</strong>
-              </p>
-            </div>
+            <p className="text-muted mb-0 small">
+              Subject: <strong className="text-dark">{assignment.subject_name || '—'}</strong> •{' '}
+              Class: <strong className="text-dark">{assignment.class_name || assignment.class_id}</strong>
+              {assignment.section_name ? ` (${assignment.section_name})` : ''} •{' '}
+              Start: <strong className="text-success">{formatDate(assignment.assigned_date)} {formatTime12h(assignment.start_time)}</strong> •{' '}
+              End: <strong className="text-danger">{formatDate(assignment.due_date)} {formatTime12h(assignment.end_time)}</strong>
+            </p>
           </div>
 
           <div className="d-flex align-items-center gap-2 flex-wrap">
@@ -350,7 +342,7 @@ const ViewAssignmentSubmissions = () => {
         <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
           <div className="d-flex align-items-center gap-2 flex-wrap">
             <Card.Title as="h5" className="mb-0 fw-bold me-2">
-              <i className="ti ti-list-details me-2 text-primary"></i> Student Submissions Roster
+              Student Submissions Roster
             </Card.Title>
             {[
               { key: 'ALL', label: `All (${summary.total_students ?? 0})` },

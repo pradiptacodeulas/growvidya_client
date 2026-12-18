@@ -16,7 +16,7 @@ const TeacherProtectedRoute = () => {
     return <LoadingScreen message="Validating teacher session..." />;
   }
 
-  if (!token || !isAuthenticated || !teacher) {
+  if (!isAuthenticated || !teacher) {
     return <Navigate to="/teacheraccount/teacherlogin" replace />;
   }
 

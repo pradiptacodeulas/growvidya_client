@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import AppSelect from '../../../components/common/AppSelect';
 import {
@@ -198,11 +198,6 @@ const GeneralSetting = () => {
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('File size exceeds 5MB. Please choose a smaller image.');
-      return;
-    }
-
     setLogoFile(file);
     setLogoPreview(URL.createObjectURL(file));
   };
@@ -222,11 +217,6 @@ const GeneralSetting = () => {
     const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/svg+xml'];
     if (!validTypes.includes(file.type)) {
       toast.error('Invalid image format. Please select PNG, JPG, WEBP, or SVG.');
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('File size exceeds 5MB. Please choose a smaller image.');
       return;
     }
 
@@ -460,7 +450,7 @@ const GeneralSetting = () => {
                               )}
                             </div>
                             <small className="text-muted d-block">
-                              Upload the official school branding logo. Recommended format: PNG or SVG with transparent background (200x200 px). Max file size: 5MB.
+                              Upload the official school branding logo. Recommended format: PNG or SVG with transparent background (200x200 px).
                             </small>
                             <small className="text-primary d-block mt-1">
                               <i className="ti ti-info-circle me-1"></i>
@@ -707,20 +697,7 @@ const GeneralSetting = () => {
                     {/* Bank Details Section */}
                     <Col xs={12} className="mt-3 mb-2">
                       <div className="d-flex align-items-center justify-content-between p-3 bg-light rounded border">
-                        <div className="d-flex align-items-center gap-2">
-                          <span
-                            className="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded flex-shrink-0"
-                            style={{ width: '32px', height: '32px' }}
-                          >
-                            <i className="ti ti-building-bank fs-5"></i>
-                          </span>
-                          <div>
-                            <h6 className="mb-0 text-dark fw-bold">Bank Account &amp; Payment Details</h6>
-                            <span className="text-muted small">
-                              Manage school bank account, payment QR code, and UPI details for fee collection and invoices.
-                            </span>
-                          </div>
-                        </div>
+                        <h6 className="mb-0 text-dark fw-bold">Bank Account &amp; Payment Details</h6>
                       </div>
                     </Col>
 
@@ -793,11 +770,11 @@ const GeneralSetting = () => {
                               )}
                             </div>
                             <small className="text-muted d-block">
-                              Upload official payment QR Code (UPI, PhonePe, Google Pay, Paytm, or bank QR). Supported formats: PNG, JPG, WEBP, SVG. Max file size: 5MB.
+                              Upload official payment QR Code (UPI, PhonePe, Google Pay, Paytm, or bank QR). Supported formats: PNG, JPG, WEBP, SVG.
                             </small>
                             <small className="text-primary d-block mt-1">
                               <i className="ti ti-info-circle me-1"></i>
-                              This QR code can be printed on student fee receipts, invoices, and shown on the parent portal for quick payments.
+                              This QR code can be printed on student fee receipts, invoices, and shown on the Parent App for quick payments.
                             </small>
                           </div>
                         </div>

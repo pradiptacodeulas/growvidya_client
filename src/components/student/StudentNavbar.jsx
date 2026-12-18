@@ -59,10 +59,10 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
     student?.full_name ||
     `${student?.first_name || ''} ${student?.last_name || ''}`.trim() ||
     student?.name ||
-    'Student';
+    '';
 
   const studentPhoto = resolveImageUrl(student?.picture);
-  const admissionNo = student?.admission_number || student?.roll_number || 'N/A';
+  const admissionNo = student?.admission_number || student?.roll_number || '';
 
   return (
     <div className="header is-fixed">
@@ -131,10 +131,12 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
                 <div className="d-flex align-items-center gap-2 px-3 py-2">
                   <Avatar src={studentPhoto} name={studentName} size={40} rounded />
                   <div className="overflow-hidden">
-                    <div className="fw-bold small text-truncate">{studentName}</div>
-                    <small className="text-primary text-truncate d-block">
-                      Student (Adm: {admissionNo})
-                    </small>
+                    <div className="fw-bold small text-truncate">{studentName || '—'}</div>
+                    {admissionNo && (
+                      <small className="text-primary text-truncate d-block">
+                        Adm: {admissionNo}
+                      </small>
+                    )}
                   </div>
                 </div>
                 <Dropdown.Divider className="my-1" />

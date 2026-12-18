@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Card, Col, Dropdown, Form, InputGroup, Modal, Row, Spinner, Table } from 'react-bootstrap';
-import { toast } from 'react-toastify';
+import { toast } from '../../../utils/toast';
 import {
   getSalaryDatesApi,
   createSalaryDateApi,
@@ -228,12 +228,9 @@ const SalaryDate = () => {
         <Card.Header className="bg-white py-3">
           <Row className="align-items-center justify-content-between g-2">
             <Col md={7}>
-              <Card.Title as="h5" className="mb-1 fw-bold">
+              <Card.Title as="h5" className="mb-0 fw-bold">
                 Salary Date Configuration
               </Card.Title>
-              <small className="text-muted">
-                The active salary payment date configured here is automatically used by the system when managing salary payments.
-              </small>
             </Col>
             <Col md={5} className="d-flex flex-wrap align-items-center justify-content-md-end gap-2">
               {activeSalaryDate && (
