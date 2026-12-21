@@ -1019,7 +1019,7 @@ const AdminDashboard = () => {
               <Button as={Link} to="/admin/inventory/issuance" size="sm" variant="outline-success">
                 Issue Stock / Kits
               </Button>
-              <Button as={Link} to="/admin/inventory/purchase-orders" size="sm" variant="outline-secondary">
+              <Button as={Link} to="/admin/inventory/requisitions" size="sm" variant="outline-secondary">
                 Procurement
               </Button>
               <Button as={Link} to="/admin/inventory/masters" size="sm" variant="primary">

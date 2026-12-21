@@ -1151,6 +1151,8 @@ export const adminRoutes = (
       <Route path="inventory/kits/new" element={<InventoryKitForm />} />
       <Route path="inventory/kits/edit/:id" element={<InventoryKitForm />} />
       <Route path="inventory/requisitions/new" element={<InventoryRequisitionForm />} />
+      <Route path="inventory/requisitions/edit/:id" element={<InventoryRequisitionForm />} />
+      <Route path="inventory/requisitions/view/:id" element={<InventoryRequisitionForm readOnly />} />
       <Route path="inventory/purchase-orders/new" element={<InventoryPurchaseOrderForm />} />
       <Route path="inventory/grn/new" element={<InventoryGrnForm />} />
       <Route path="inventory/issuance/new" element={<InventoryIssueForm />} />

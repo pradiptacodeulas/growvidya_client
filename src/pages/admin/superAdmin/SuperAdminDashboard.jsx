@@ -1250,7 +1250,7 @@ const SuperAdminDashboard = () => {
             <Button as={Link} to="/admin/inventory/issuance" size="sm" variant="outline-success">
               Issuance &amp; Kits
             </Button>
-            <Button as={Link} to="/admin/inventory/purchase-orders" size="sm" variant="outline-secondary">
+            <Button as={Link} to="/admin/inventory/requisitions" size="sm" variant="outline-secondary">
               Procurement
             </Button>
             <Button as={Link} to="/admin/inventory/reports" size="sm" variant="primary">

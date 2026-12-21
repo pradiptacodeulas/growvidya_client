@@ -22,6 +22,7 @@ import {
   fetchInventoryOptionsApi,
 } from '../../../../api/adminInventory.api';
 import { fetchStudentsApi } from '../../../../api/adminStudent.api';
+import { fetchClassesApi } from '../../../../api/adminAcademic.api';
 import { fetchTeachersApi } from '../../../../api/adminTeacher.api';
 import { fetchStaffApi } from '../../../../api/adminStaff.api';
 import { fetchHostelRoomsApi } from '../../../../api/adminHostel.api';
@@ -59,6 +60,10 @@ const InventoryIssueForm = () => {
 
   const [stores, setStores] = useState([]);
   const [items, setItems] = useState([]);
+  const [classes, setClasses] = useState([]);
+  const [selectedClassId, setSelectedClassId] = useState('');
+  const [loadingClassData, setLoadingClassData] = useState(false);
+  const classReqSeqRef = useRef(0);
   const [kits, setKits] = useState([]);
   const [students, setStudents] = useState([]);
   const [teachers, setTeachers] = useState([]);
@@ -85,13 +90,22 @@ const InventoryIssueForm = () => {
   const loadReferenceData = useCallback(async () => {
     try {
       setLoading(true);
-      const [stRes, itRes, kitRes, optRes, stuRes, tchRes, stfRes, hrRes, busRes] =
+      classReqSeqRef.current += 1;
+      setSelectedClassId('');
+      setStudents([]);
+      setKits([]);
+      setForm((prev) => ({
+        ...prev,
+        student_id: '',
+        kit_bundle_id: '',
+      }));
+
+      const [stRes, itRes, clsRes, optRes, tchRes, stfRes, hrRes, busRes] =
         await Promise.all([
           fetchInventoryStoresApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
           fetchInventoryItemsApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
-          fetchInventoryKitsApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
+          fetchClassesApi().catch(() => ({ data: [] })),
           fetchInventoryOptionsApi().catch(() => ({ data: null })),
-          fetchStudentsApi({ limit: 500 }).catch(() => ({ data: [] })),
           fetchTeachersApi({ limit: 500 }).catch(() => ({ data: [] })),
           fetchStaffApi({ limit: 500 }).catch(() => ({ data: [] })),
           fetchHostelRoomsApi().catch(() => ({ data: [] })),
@@ -100,17 +114,19 @@ const InventoryIssueForm = () => {
 
       setStores(unwrapListResponse(stRes));
       setItems(unwrapListResponse(itRes));
-      setKits(unwrapListResponse(kitRes));
+
+      const classList = Array.isArray(clsRes?.data)
+        ? clsRes.data
+        : Array.isArray(clsRes?.data?.classes)
+        ? clsRes.data.classes
+        : Array.isArray(clsRes)
+        ? clsRes
+        : [];
+      setClasses(classList);
+
       if (optRes?.data) {
         setDbOptions(optRes.data);
       }
-
-      const stuList = Array.isArray(stuRes?.data?.students)
-        ? stuRes.data.students
-        : Array.isArray(stuRes?.students)
-        ? stuRes.students
-        : unwrapListResponse(stuRes);
-      setStudents(stuList);
 
       const tchList = Array.isArray(tchRes?.data?.teachers)
         ? tchRes.data.teachers
@@ -141,6 +157,55 @@ const InventoryIssueForm = () => {
     }
   }, []);
 
+  const handleClassChange = async (opt) => {
+    const nextClassId = opt ? String(opt.value) : '';
+    setSelectedClassId(nextClassId);
+    setForm((prev) => ({
+      ...prev,
+      student_id: '',
+      kit_bundle_id: '',
+    }));
+
+    const seq = ++classReqSeqRef.current;
+    if (!nextClassId) {
+      setStudents([]);
+      setKits([]);
+      setLoadingClassData(false);
+      return;
+    }
+
+    try {
+      setLoadingClassData(true);
+      const [stuRes, kitRes] = await Promise.all([
+        fetchStudentsApi({ limit: 500, classId: nextClassId, status: 1 }),
+        fetchInventoryKitsApi({ limit: 500, status: 1, classId: nextClassId }),
+      ]);
+      if (seq !== classReqSeqRef.current) return;
+
+      const stuList = Array.isArray(stuRes?.data?.students)
+        ? stuRes.data.students
+        : Array.isArray(stuRes?.students)
+        ? stuRes.students
+        : unwrapListResponse(stuRes);
+      setStudents(stuList);
+      setKits(unwrapListResponse(kitRes));
+      setForm((prev) => ({
+        ...prev,
+        student_id: stuList.length > 0 ? 'ALL' : '',
+        kit_bundle_id: '',
+      }));
+    } catch (err) {
+      if (seq !== classReqSeqRef.current) return;
+      setStudents([]);
+      setKits([]);
+      toast.error(getApiErrorMessage(err, 'Failed to load students and academic kits for this class.'));
+    } finally {
+      if (seq === classReqSeqRef.current) {
+        setLoadingClassData(false);
+      }
+    }
+  };
+
   useEffect(() => {
     loadReferenceData();
     const onBranchChange = () => loadReferenceData();
@@ -165,14 +230,43 @@ const InventoryIssueForm = () => {
     return FALLBACK_RECIPIENT_TYPES;
   }, [dbOptions.recipientTypes]);
 
-  const studentOptions = useMemo(
+  const classOptions = useMemo(
     () =>
-      students.map((st) => ({
+      classes.map((c) => ({
+        value: String(c.id),
+        label: `Class ${c.class_name || c.name}`,
+      })),
+    [classes]
+  );
+
+  const studentOptions = useMemo(() => {
+    if (students.length === 0) return [];
+    return [
+      {
+        value: 'ALL',
+        label: `All Students in Class (${students.length})`,
+      },
+      ...students.map((st) => ({
         value: String(st.id),
         label: `${st.first_name} ${st.last_name} (${st.admission_number || `#${st.id}`})`,
       })),
-    [students]
-  );
+    ];
+  }, [students]);
+
+  const isIssuingToAllClassStudents =
+    form.recipient_type === 'STUDENT' &&
+    Boolean(selectedClassId) &&
+    students.length > 0 &&
+    (!form.student_id || form.student_id === 'ALL');
+
+  const targetStudentCount =
+    form.recipient_type === 'STUDENT'
+      ? isIssuingToAllClassStudents
+        ? students.length
+        : form.student_id
+        ? 1
+        : 0
+      : 1;
 
   const teacherOptions = useMemo(
     () =>
@@ -251,6 +345,13 @@ const InventoryIssueForm = () => {
 
   const handleRecipientTypeChange = (opt) => {
     const nextType = opt ? opt.value : 'STUDENT';
+    if (nextType !== 'STUDENT') {
+      classReqSeqRef.current += 1;
+      setSelectedClassId('');
+      setStudents([]);
+      setKits([]);
+      setLoadingClassData(false);
+    }
     setForm((prev) => ({
       ...prev,
       recipient_type: nextType,
@@ -306,7 +407,20 @@ const InventoryIssueForm = () => {
       TRANSPORT_BUS: form.bus_id,
     };
 
-    if (!recipientIdByType[form.recipient_type]) {
+    if (form.recipient_type === 'STUDENT') {
+      if (!selectedClassId) {
+        toast.warning('Please select a Class.');
+        return;
+      }
+      if (isIssuingToAllClassStudents && students.length === 0) {
+        toast.warning('No active students found in the selected class.');
+        return;
+      }
+      if (!isIssuingToAllClassStudents && !form.student_id) {
+        toast.warning('No active students found in the selected class.');
+        return;
+      }
+    } else if (!recipientIdByType[form.recipient_type]) {
       toast.warning('Please select a recipient.');
       return;
     }
@@ -329,19 +443,42 @@ const InventoryIssueForm = () => {
 
     try {
       setSaving(true);
+      const studentPayload =
+        form.recipient_type === 'STUDENT'
+          ? isIssuingToAllClassStudents
+            ? {
+                class_id: Number(selectedClassId),
+                student_id: '',
+                student_ids: students.map((st) => Number(st.id)),
+              }
+            : {
+                class_id: Number(selectedClassId),
+                student_id: Number(form.student_id),
+              }
+          : {};
+
       const res = await createInventoryIssueApi({
         ...form,
+        ...studentPayload,
         is_chargeable: form.recipient_type === 'STUDENT' && form.is_chargeable ? 1 : 0,
         kit_bundle_id: form.recipient_type === 'STUDENT' ? form.kit_bundle_id : '',
         items: cleanItems,
         idempotency_key: idempotencyKeyRef.current,
       });
 
-      toast.success(
-        res?.data?.fee_invoice_id
-          ? `Stock issued (${res.data.issue_number}) & Student Fee Invoice auto-generated!`
-          : `Stock issued (${res?.data?.issue_number || 'Success'}).`
-      );
+      if (res?.data?.issued_count > 1) {
+        toast.success(
+          res.data.fee_invoices_count
+            ? `Stock issued to ${res.data.issued_count} students & ${res.data.fee_invoices_count} Student Fee Invoices auto-generated!`
+            : `Stock issued to ${res.data.issued_count} students.`
+        );
+      } else {
+        toast.success(
+          res?.data?.fee_invoice_id
+            ? `Stock issued (${res.data.issue_number}) & Student Fee Invoice auto-generated!`
+            : `Stock issued (${res?.data?.issue_number || 'Success'}).`
+        );
+      }
       navigate('/admin/inventory/issuance');
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to issue stock.'));
@@ -417,152 +554,208 @@ const InventoryIssueForm = () => {
                   </Form.Group>
                 </Col>
 
-                <Col md={4}>
-                  <Form.Group controlId="issueRecipient">
-                    {form.recipient_type === 'STUDENT' && (
-                      <>
+                {form.recipient_type === 'STUDENT' ? (
+                  <>
+                    <Col md={4}>
+                      <Form.Group controlId="issueStudentClass">
                         <Form.Label className="fw-semibold">
-                          Student <span className="text-danger">*</span>
+                          Class <span className="text-danger">*</span>
+                        </Form.Label>
+                        <AppSelect
+                          id="issueStudentClass"
+                          options={classOptions}
+                          value={findSelectOption(classOptions, selectedClassId)}
+                          onChange={handleClassChange}
+                          placeholder="Select Class"
+                          isClearable
+                        />
+                      </Form.Group>
+                    </Col>
+
+                    <Col md={4}>
+                      <Form.Group controlId="issueStudent">
+                        <Form.Label className="fw-semibold">
+                          Target Student (Optional)
                         </Form.Label>
                         <AppSelect
                           id="issueStudent"
                           options={studentOptions}
                           value={findSelectOption(studentOptions, form.student_id)}
                           onChange={(opt) =>
-                            setForm((prev) => ({ ...prev, student_id: opt ? opt.value : '' }))
+                            setForm((prev) => ({
+                              ...prev,
+                              student_id: opt ? opt.value : students.length > 0 ? 'ALL' : '',
+                            }))
                           }
-                          placeholder="Select Student"
+                          placeholder={
+                            selectedClassId
+                              ? students.length > 0
+                                ? `All Students in Class (${students.length})`
+                                : 'No students in this class'
+                              : 'Select a Class first'
+                          }
+                          noOptionsMessage="No students found in this class"
+                          isDisabled={!selectedClassId}
+                          isLoading={loadingClassData}
+                          isClearable
                         />
-                      </>
-                    )}
+                      </Form.Group>
+                    </Col>
 
-                    {form.recipient_type === 'TEACHER' && (
-                      <>
+                    <Col md={4}>
+                      <Form.Group controlId="issueKitBundle">
                         <Form.Label className="fw-semibold">
-                          Teacher <span className="text-danger">*</span>
+                          Academic Kit Bundle (Optional)
                         </Form.Label>
                         <AppSelect
-                          id="issueTeacher"
-                          options={teacherOptions}
-                          value={findSelectOption(teacherOptions, form.teacher_id)}
-                          onChange={(opt) =>
-                            setForm((prev) => ({ ...prev, teacher_id: opt ? opt.value : '' }))
-                          }
-                          placeholder="Select Teacher"
-                        />
-                      </>
-                    )}
-
-                    {form.recipient_type === 'STAFF' && (
-                      <>
-                        <Form.Label className="fw-semibold">
-                          Staff Member <span className="text-danger">*</span>
-                        </Form.Label>
-                        <AppSelect
-                          id="issueStaff"
-                          options={staffOptions}
-                          value={findSelectOption(staffOptions, form.staff_id)}
-                          onChange={(opt) =>
-                            setForm((prev) => ({ ...prev, staff_id: opt ? opt.value : '' }))
-                          }
-                          placeholder="Select Staff Member"
-                        />
-                      </>
-                    )}
-
-                    {form.recipient_type === 'HOSTEL_ROOM' && (
-                      <>
-                        <Form.Label className="fw-semibold">
-                          Hostel Room <span className="text-danger">*</span>
-                        </Form.Label>
-                        <AppSelect
-                          id="issueHostelRoom"
-                          options={hostelRoomOptions}
-                          value={findSelectOption(hostelRoomOptions, form.hostel_room_id)}
+                          id="issueKitBundle"
+                          options={kitOptions}
+                          value={findSelectOption(kitOptions, form.kit_bundle_id)}
                           onChange={(opt) =>
                             setForm((prev) => ({
                               ...prev,
-                              hostel_room_id: opt ? opt.value : '',
+                              kit_bundle_id: opt ? opt.value : '',
                             }))
                           }
-                          placeholder="Select Hostel Room"
-                        />
-                      </>
-                    )}
-
-                    {form.recipient_type === 'TRANSPORT_BUS' && (
-                      <>
-                        <Form.Label className="fw-semibold">
-                          Transport Bus / Vehicle <span className="text-danger">*</span>
-                        </Form.Label>
-                        <AppSelect
-                          id="issueBus"
-                          options={busOptions}
-                          value={findSelectOption(busOptions, form.bus_id)}
-                          onChange={(opt) =>
-                            setForm((prev) => ({ ...prev, bus_id: opt ? opt.value : '' }))
+                          placeholder={
+                            !selectedClassId
+                              ? 'Select a Class first'
+                              : kitOptions.length > 0
+                              ? 'Leave blank to issue custom items'
+                              : 'No kit bundle for this class'
                           }
-                          placeholder="Select Transport Bus"
+                          noOptionsMessage="No academic kit bundle found for this class"
+                          isDisabled={!selectedClassId}
+                          isLoading={loadingClassData}
+                          isClearable
                         />
-                      </>
-                    )}
-                  </Form.Group>
-                </Col>
+                      </Form.Group>
+                    </Col>
 
-                {form.recipient_type === 'STUDENT' && (
-                  <Col md={6}>
-                    <Form.Group controlId="issueKitBundle">
-                      <Form.Label className="fw-semibold">
-                        Academic Kit Bundle (Optional)
-                      </Form.Label>
-                      <AppSelect
-                        id="issueKitBundle"
-                        options={kitOptions}
-                        value={findSelectOption(kitOptions, form.kit_bundle_id)}
-                        onChange={(opt) =>
+                    <Col md={4}>
+                      <Form.Group controlId="issueExpectedReturnDate">
+                        <Form.Label className="fw-semibold">Expected Return Date</Form.Label>
+                        <Form.Control
+                          type="date"
+                          value={form.expected_return_date}
+                          onChange={(e) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              expected_return_date: e.target.value,
+                            }))
+                          }
+                        />
+                      </Form.Group>
+                    </Col>
+
+                    <Col md={8} className="d-flex align-items-end pb-1">
+                      <Form.Check
+                        type="checkbox"
+                        id="issueChargeable"
+                        checked={Boolean(form.is_chargeable)}
+                        onChange={(e) =>
                           setForm((prev) => ({
                             ...prev,
-                            kit_bundle_id: opt ? opt.value : '',
+                            is_chargeable: e.target.checked ? 1 : 0,
                           }))
                         }
-                        placeholder="Leave blank to issue custom individual items"
-                        isClearable
+                        label="Chargeable (Generate Student Fee Invoice)"
                       />
-                    </Form.Group>
-                  </Col>
-                )}
+                    </Col>
+                  </>
+                ) : (
+                  <>
+                    <Col md={4}>
+                      <Form.Group controlId="issueRecipient">
+                        {form.recipient_type === 'TEACHER' && (
+                          <>
+                            <Form.Label className="fw-semibold">
+                              Teacher <span className="text-danger">*</span>
+                            </Form.Label>
+                            <AppSelect
+                              id="issueTeacher"
+                              options={teacherOptions}
+                              value={findSelectOption(teacherOptions, form.teacher_id)}
+                              onChange={(opt) =>
+                                setForm((prev) => ({ ...prev, teacher_id: opt ? opt.value : '' }))
+                              }
+                              placeholder="Select Teacher"
+                            />
+                          </>
+                        )}
 
-                <Col md={form.recipient_type === 'STUDENT' ? 3 : 4}>
-                  <Form.Group controlId="issueExpectedReturnDate">
-                    <Form.Label className="fw-semibold">Expected Return Date</Form.Label>
-                    <Form.Control
-                      type="date"
-                      value={form.expected_return_date}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          expected_return_date: e.target.value,
-                        }))
-                      }
-                    />
-                  </Form.Group>
-                </Col>
+                        {form.recipient_type === 'STAFF' && (
+                          <>
+                            <Form.Label className="fw-semibold">
+                              Staff Member <span className="text-danger">*</span>
+                            </Form.Label>
+                            <AppSelect
+                              id="issueStaff"
+                              options={staffOptions}
+                              value={findSelectOption(staffOptions, form.staff_id)}
+                              onChange={(opt) =>
+                                setForm((prev) => ({ ...prev, staff_id: opt ? opt.value : '' }))
+                              }
+                              placeholder="Select Staff Member"
+                            />
+                          </>
+                        )}
 
-                {form.recipient_type === 'STUDENT' && (
-                  <Col md={3} className="d-flex align-items-end pb-1">
-                    <Form.Check
-                      type="checkbox"
-                      id="issueChargeable"
-                      checked={Boolean(form.is_chargeable)}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          is_chargeable: e.target.checked ? 1 : 0,
-                        }))
-                      }
-                      label="Chargeable (Generate Student Fee Invoice)"
-                    />
-                  </Col>
+                        {form.recipient_type === 'HOSTEL_ROOM' && (
+                          <>
+                            <Form.Label className="fw-semibold">
+                              Hostel Room <span className="text-danger">*</span>
+                            </Form.Label>
+                            <AppSelect
+                              id="issueHostelRoom"
+                              options={hostelRoomOptions}
+                              value={findSelectOption(hostelRoomOptions, form.hostel_room_id)}
+                              onChange={(opt) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  hostel_room_id: opt ? opt.value : '',
+                                }))
+                              }
+                              placeholder="Select Hostel Room"
+                            />
+                          </>
+                        )}
+
+                        {form.recipient_type === 'TRANSPORT_BUS' && (
+                          <>
+                            <Form.Label className="fw-semibold">
+                              Transport Bus / Vehicle <span className="text-danger">*</span>
+                            </Form.Label>
+                            <AppSelect
+                              id="issueBus"
+                              options={busOptions}
+                              value={findSelectOption(busOptions, form.bus_id)}
+                              onChange={(opt) =>
+                                setForm((prev) => ({ ...prev, bus_id: opt ? opt.value : '' }))
+                              }
+                              placeholder="Select Transport Bus"
+                            />
+                          </>
+                        )}
+                      </Form.Group>
+                    </Col>
+
+                    <Col md={4}>
+                      <Form.Group controlId="issueExpectedReturnDate">
+                        <Form.Label className="fw-semibold">Expected Return Date</Form.Label>
+                        <Form.Control
+                          type="date"
+                          value={form.expected_return_date}
+                          onChange={(e) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              expected_return_date: e.target.value,
+                            }))
+                          }
+                        />
+                      </Form.Group>
+                    </Col>
+                  </>
                 )}
 
                 <Col xs={12}>
@@ -609,14 +802,28 @@ const InventoryIssueForm = () => {
                       </div>
                     </div>
                     <div className="text-end">
-                      <div className="small text-muted">Allocated Items Total</div>
+                      <div className="small text-muted">
+                        {targetStudentCount > 1
+                          ? `Allocated Total (${targetStudentCount} Students)`
+                          : 'Allocated Items Total'}
+                      </div>
                       <div className="fw-bold fs-5">
                         ₹
-                        {estimatedTotal.toLocaleString('en-IN', {
+                        {(estimatedTotal * Math.max(1, targetStudentCount)).toLocaleString('en-IN', {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
                         })}
                       </div>
+                      {targetStudentCount > 1 && (
+                        <div className="small text-muted">
+                          ₹
+                          {estimatedTotal.toLocaleString('en-IN', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}{' '}
+                          / student
+                        </div>
+                      )}
                     </div>
                   </div>
                 </Alert>

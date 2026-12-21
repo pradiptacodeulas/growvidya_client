@@ -1334,7 +1334,7 @@ const Sidebar = ({
                             can('inventory/grn', 'view')) && (
                             <li>
                               <NavLink
-                                to="/admin/inventory/purchase-orders"
+                                to="/admin/inventory/requisitions"
                                 className={({ isActive: navActive }) =>
                                   navActive ||
                                   location.pathname.includes('/inventory/requisitions') ||

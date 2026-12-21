@@ -4,7 +4,6 @@ import { toast } from '../../../utils/toast';
 import {
   Badge,
   Button,
-  ButtonGroup,
   Card,
   Col,
   Form,
@@ -17,6 +16,7 @@ import {
   Tabs,
 } from 'react-bootstrap';
 import AppSelect from '../../../components/common/AppSelect';
+import TableActionMenu from '../../../components/common/TableActionMenu';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import { confirmAction } from '../../../utils/confirmModal';
 import {
@@ -69,9 +69,9 @@ const PAYMENT_STATUS_FALLBACK = [
 ];
 
 const resolveTabFromPath = (path) => {
-  if (path.includes('/requisitions')) return 'requisitions';
+  if (path.includes('/purchase-orders')) return 'po';
   if (path.includes('/grn')) return 'grn';
-  return 'po';
+  return 'requisitions';
 };
 
 const getReqStatusBadge = (status) => {
@@ -547,32 +547,64 @@ const InventoryProcurement = () => {
                             </Badge>
                           </td>
                           <td className="text-end">
-                            {r.req_status === 'PENDING' ? (
-                              <ButtonGroup size="sm">
-                                <Button
-                                  type="button"
-                                  variant="outline-success"
-                                  disabled={isActing}
-                                  onClick={() => handleReviewRequisition(r, 'APPROVE')}
-                                >
-                                  {isActing ? (
-                                    <Spinner animation="border" size="sm" />
-                                  ) : (
-                                    'Approve'
-                                  )}
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="outline-danger"
-                                  disabled={isActing}
-                                  onClick={() => handleReviewRequisition(r, 'REJECT')}
-                                >
-                                  Reject
-                                </Button>
-                              </ButtonGroup>
-                            ) : (
-                              <span className="text-muted small">-</span>
-                            )}
+                            {(() => {
+                              const statusUpper = String(r.req_status || '').toUpperCase();
+                              const isPendingApproval = ['PENDING', 'DRAFT'].includes(statusUpper);
+                              const actionItems = isPendingApproval
+                                ? [
+                                    {
+                                      key: 'edit',
+                                      label: 'Edit',
+                                      icon: 'ti ti-edit',
+                                      variant: 'primary',
+                                      disabled: isActing,
+                                      onClick: () =>
+                                        navigate(`/admin/inventory/requisitions/edit/${r.id}`, {
+                                          state: { requisition: r },
+                                        }),
+                                    },
+                                    ...(statusUpper === 'PENDING'
+                                      ? [
+                                          { divider: true },
+                                          {
+                                            key: 'approve',
+                                            label: isActing ? 'Processing...' : 'Approve',
+                                            icon: 'ti ti-check',
+                                            variant: 'success',
+                                            disabled: isActing,
+                                            onClick: () => handleReviewRequisition(r, 'APPROVE'),
+                                          },
+                                          {
+                                            key: 'reject',
+                                            label: 'Reject',
+                                            icon: 'ti ti-x',
+                                            variant: 'danger',
+                                            disabled: isActing,
+                                            onClick: () => handleReviewRequisition(r, 'REJECT'),
+                                          },
+                                        ]
+                                      : []),
+                                  ]
+                                : [
+                                    {
+                                      key: 'view',
+                                      label: 'View',
+                                      icon: 'ti ti-eye',
+                                      onClick: () =>
+                                        navigate(`/admin/inventory/requisitions/view/${r.id}`, {
+                                          state: { requisition: r },
+                                        }),
+                                    },
+                                  ];
+
+                              return (
+                                <TableActionMenu
+                                  inline={false}
+                                  items={actionItems}
+                                  menuWidth="165px"
+                                />
+                              );
+                            })()}
                           </td>
                         </tr>
                       );

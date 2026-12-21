@@ -233,8 +233,18 @@ export const fetchInventoryRequisitionsApi = async (params = {}) => {
   return res.data;
 };
 
+export const fetchInventoryRequisitionByIdApi = async (id) => {
+  const res = await axiosInstance.get(`/admin/inventory/requisitions/${id}`);
+  return res.data;
+};
+
 export const createInventoryRequisitionApi = async (data) => {
   const res = await axiosInstance.post('/admin/inventory/requisitions', data);
+  return res.data;
+};
+
+export const updateInventoryRequisitionApi = async (id, data) => {
+  const res = await axiosInstance.put(`/admin/inventory/requisitions/${id}`, data);
   return res.data;
 };
 

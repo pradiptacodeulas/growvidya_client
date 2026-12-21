@@ -1,13 +1,16 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { toast } from '../../../../utils/toast';
 import {
+  Alert,
+  Badge,
   Button,
   Card,
   Col,
   Form,
   Row,
   Spinner,
+  Stack,
   Table,
 } from 'react-bootstrap';
 import AppSelect from '../../../../components/common/AppSelect';
@@ -15,7 +18,9 @@ import {
   fetchInventoryStoresApi,
   fetchInventoryItemsApi,
   fetchInventoryOptionsApi,
+  fetchInventoryRequisitionByIdApi,
   createInventoryRequisitionApi,
+  updateInventoryRequisitionApi,
 } from '../../../../api/adminInventory.api';
 import {
   unwrapListResponse,
@@ -25,15 +30,102 @@ import {
 
 const createEmptyLine = () => ({
   item_id: '',
+  _currentItemLabel: '',
   requested_qty: '1',
+  approved_qty: null,
+  fulfilled_qty: 0,
+  unit_symbol: '',
   remarks: '',
 });
 
-const InventoryRequisitionForm = () => {
+const EMPTY_FORM = {
+  requisition_type: 'PURCHASE_PROCUREMENT',
+  target_store_id: '',
+  _currentStoreLabel: '',
+  priority: 'NORMAL',
+  required_by_date: '',
+  remarks: '',
+  items: [createEmptyLine()],
+};
+
+const formatDateInput = (val) => {
+  if (!val) return '';
+  const str = String(val);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  const match = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : '';
+};
+
+const formatDisplayDateTime = (val) => {
+  if (!val) return '-';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return String(val);
+  return d.toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+const getReqStatusBadge = (status) => {
+  const s = String(status || '').toUpperCase();
+  if (s === 'APPROVED' || s === 'FULFILLED') return { bg: 'success', text: undefined };
+  if (s === 'REJECTED' || s === 'CANCELLED') return { bg: 'danger', text: undefined };
+  if (s === 'PARTIALLY_FULFILLED') return { bg: 'info', text: 'dark' };
+  if (s === 'DRAFT') return { bg: 'secondary', text: undefined };
+  return { bg: 'warning', text: 'dark' };
+};
+
+const mapRequisitionToForm = (reqData) => {
+  if (!reqData) return { ...EMPTY_FORM, items: [createEmptyLine()] };
+  const mappedItems =
+    Array.isArray(reqData.items) && reqData.items.length > 0
+      ? reqData.items.map((ri) => ({
+          item_id: ri.item_id ? String(ri.item_id) : '',
+          _currentItemLabel: ri.item_name
+            ? `${ri.item_name}${ri.sku_code ? ` (${ri.sku_code})` : ''}`
+            : '',
+          requested_qty:
+            ri.requested_qty !== null && ri.requested_qty !== undefined
+              ? String(Number(ri.requested_qty))
+              : '1',
+          approved_qty:
+            ri.approved_qty !== null && ri.approved_qty !== undefined
+              ? Number(ri.approved_qty)
+              : null,
+          fulfilled_qty:
+            ri.fulfilled_qty !== null && ri.fulfilled_qty !== undefined
+              ? Number(ri.fulfilled_qty)
+              : 0,
+          unit_symbol: ri.unit_symbol || '',
+          remarks: ri.remarks || '',
+        }))
+      : [createEmptyLine()];
+
+  return {
+    requisition_type: reqData.requisition_type || 'PURCHASE_PROCUREMENT',
+    target_store_id: reqData.target_store_id ? String(reqData.target_store_id) : '',
+    _currentStoreLabel: reqData.target_store_name || '',
+    priority: reqData.priority || 'NORMAL',
+    required_by_date: formatDateInput(reqData.required_by_date),
+    remarks: reqData.remarks || '',
+    items: mappedItems,
+  };
+};
+
+const InventoryRequisitionForm = ({ readOnly = false }) => {
+  const { id } = useParams();
+  const isExisting = Boolean(id);
+  const location = useLocation();
   const navigate = useNavigate();
+
+  const stateRequisition = location.state?.requisition || null;
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   const [stores, setStores] = useState([]);
   const [items, setItems] = useState([]);
@@ -42,26 +134,34 @@ const InventoryRequisitionForm = () => {
     priorities: [],
   });
 
-  const [form, setForm] = useState({
-    requisition_type: 'PURCHASE_PROCUREMENT',
-    target_store_id: '',
-    priority: 'NORMAL',
-    required_by_date: '',
-    remarks: '',
-    items: [createEmptyLine()],
-  });
+  const [requisitionMeta, setRequisitionMeta] = useState(() =>
+    isExisting && stateRequisition ? stateRequisition : null
+  );
+  const [form, setForm] = useState(() =>
+    isExisting && stateRequisition
+      ? mapRequisitionToForm(stateRequisition)
+      : { ...EMPTY_FORM, items: [createEmptyLine()] }
+  );
 
   useEffect(() => {
     let active = true;
 
-    const loadDropdowns = async () => {
+    const loadFormData = async () => {
       try {
         setLoading(true);
-        const [stRes, itRes, optRes] = await Promise.all([
+        setLoadError('');
+
+        const requests = [
           fetchInventoryStoresApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
           fetchInventoryItemsApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
           fetchInventoryOptionsApi().catch(() => ({ data: null })),
-        ]);
+        ];
+
+        if (isExisting) {
+          requests.push(fetchInventoryRequisitionByIdApi(id));
+        }
+
+        const [stRes, itRes, optRes, reqRes] = await Promise.all(requests);
         if (!active) return;
 
         setStores(unwrapListResponse(stRes));
@@ -69,30 +169,69 @@ const InventoryRequisitionForm = () => {
         if (optRes?.data) {
           setDbOptions(optRes.data);
         }
+
+        if (isExisting) {
+          const loadedReq = reqRes?.data || null;
+          if (!loadedReq) {
+            setLoadError('Requisition not found.');
+            return;
+          }
+          setRequisitionMeta(loadedReq);
+          setForm(mapRequisitionToForm(loadedReq));
+        } else {
+          setRequisitionMeta(null);
+          setForm({ ...EMPTY_FORM, items: [createEmptyLine()] });
+        }
       } catch (err) {
         if (active) {
-          toast.error(getApiErrorMessage(err, 'Failed to load requisition form options.'));
+          const msg = getApiErrorMessage(err, 'Failed to load requisition details.');
+          if (isExisting) {
+            setLoadError(msg);
+          }
+          toast.error(msg);
         }
       } finally {
         if (active) setLoading(false);
       }
     };
 
-    loadDropdowns();
+    loadFormData();
     return () => {
       active = false;
     };
-  }, []);
+  }, [id, isExisting]);
 
-  const storeOptions = useMemo(
-    () => stores.map((s) => ({ value: String(s.id), label: s.store_name })),
-    [stores]
-  );
+  const currentStatus = String(requisitionMeta?.req_status || '').toUpperCase();
+  const isPendingStatus = !isExisting || ['PENDING', 'DRAFT'].includes(currentStatus);
+  const isViewMode = readOnly || (isExisting && Boolean(currentStatus) && !isPendingStatus);
+  const attemptedLockedEdit = !readOnly && isExisting && Boolean(currentStatus) && !isPendingStatus;
 
-  const itemOptions = useMemo(
-    () => items.map((it) => ({ value: String(it.id), label: `${it.item_name} (${it.sku_code})` })),
-    [items]
-  );
+  const storeOptions = useMemo(() => {
+    const opts = stores.map((s) => ({ value: String(s.id), label: s.store_name }));
+    if (
+      form.target_store_id &&
+      !opts.some((o) => o.value === String(form.target_store_id)) &&
+      form._currentStoreLabel
+    ) {
+      opts.unshift({ value: String(form.target_store_id), label: form._currentStoreLabel });
+    }
+    return opts;
+  }, [stores, form.target_store_id, form._currentStoreLabel]);
+
+  const itemOptions = useMemo(() => {
+    const opts = items.map((it) => ({
+      value: String(it.id),
+      label: `${it.item_name} (${it.sku_code})`,
+    }));
+    const existingIds = new Set(opts.map((o) => o.value));
+    for (const row of form.items) {
+      if (row.item_id && !existingIds.has(String(row.item_id)) && row._currentItemLabel) {
+        opts.unshift({ value: String(row.item_id), label: row._currentItemLabel });
+        existingIds.add(String(row.item_id));
+      }
+    }
+    return opts;
+  }, [items, form.items]);
 
   const requisitionTypeOptions = useMemo(
     () =>
@@ -109,6 +248,7 @@ const InventoryRequisitionForm = () => {
   );
 
   const handleRowChange = (idx, patch) => {
+    if (isViewMode) return;
     setForm((prev) => {
       const next = [...prev.items];
       next[idx] = { ...next[idx], ...patch };
@@ -117,6 +257,7 @@ const InventoryRequisitionForm = () => {
   };
 
   const handleAddLine = () => {
+    if (isViewMode) return;
     setForm((prev) => ({
       ...prev,
       items: [...prev.items, createEmptyLine()],
@@ -124,6 +265,7 @@ const InventoryRequisitionForm = () => {
   };
 
   const handleRemoveLine = (idx) => {
+    if (isViewMode) return;
     setForm((prev) => {
       if (prev.items.length <= 1) return prev;
       return {
@@ -135,7 +277,7 @@ const InventoryRequisitionForm = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (saving) return;
+    if (saving || isViewMode) return;
 
     if (!form.requisition_type) {
       toast.warning('Please select a Requisition Type.');
@@ -170,21 +312,50 @@ const InventoryRequisitionForm = () => {
 
     try {
       setSaving(true);
-      await createInventoryRequisitionApi(payload);
-      toast.success('Requisition submitted successfully.');
+      if (isExisting) {
+        await updateInventoryRequisitionApi(id, payload);
+        toast.success('Requisition updated successfully.');
+      } else {
+        await createInventoryRequisitionApi(payload);
+        toast.success('Requisition submitted successfully.');
+      }
       navigate('/admin/inventory/requisitions');
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to submit requisition.'));
+      toast.error(
+        getApiErrorMessage(
+          err,
+          isExisting ? 'Failed to update requisition.' : 'Failed to submit requisition.'
+        )
+      );
     } finally {
       setSaving(false);
     }
   };
 
+  const statusBadge = getReqStatusBadge(currentStatus);
+  const pageTitle = !isExisting
+    ? 'Create Requisition'
+    : isViewMode
+    ? 'View Requisition'
+    : 'Edit Requisition';
+
   return (
     <div className="content">
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col>
-          <h3 className="mb-0 fw-bold">Create Requisition</h3>
+          <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center">
+            <h3 className="mb-0 fw-bold">{pageTitle}</h3>
+            {requisitionMeta?.requisition_no && (
+              <Badge bg="light" text="primary" className="border fs-6">
+                {requisitionMeta.requisition_no}
+              </Badge>
+            )}
+            {currentStatus && (
+              <Badge bg={statusBadge.bg} text={statusBadge.text}>
+                {currentStatus}
+              </Badge>
+            )}
+          </Stack>
         </Col>
         <Col xs="auto">
           <Button
@@ -201,23 +372,76 @@ const InventoryRequisitionForm = () => {
         <Card className="shadow-sm">
           <Card.Body className="text-center py-5 text-muted">
             <Spinner animation="border" className="mb-2" />
-            <div>Loading requisition form...</div>
+            <div>Loading requisition details...</div>
           </Card.Body>
         </Card>
+      ) : loadError ? (
+        <Alert variant="danger" className="mb-0">
+          <div className="fw-semibold mb-2">{loadError}</div>
+          <Button
+            variant="outline-danger"
+            size="sm"
+            onClick={() => navigate('/admin/inventory/requisitions')}
+          >
+            Back to Requisitions
+          </Button>
+        </Alert>
       ) : (
         <Card className="shadow-sm">
           <Form onSubmit={handleSubmit}>
             <Card.Body>
+              {attemptedLockedEdit && (
+                <Alert variant="info" className="mb-4">
+                  This requisition is <strong>{currentStatus}</strong> and can no longer be edited.
+                  You are viewing it in read-only mode.
+                </Alert>
+              )}
+
+              {isExisting && requisitionMeta && (
+                <div className="bg-light border rounded p-3 mb-4">
+                  <Row className="g-3 small">
+                    <Col xs={6} md={3}>
+                      <div className="text-muted">Requester</div>
+                      <div className="fw-semibold">
+                        {requisitionMeta.requester_name?.trim() ||
+                          requisitionMeta.requester_role_type ||
+                          '-'}
+                      </div>
+                    </Col>
+                    <Col xs={6} md={3}>
+                      <div className="text-muted">Created At</div>
+                      <div className="fw-semibold">
+                        {formatDisplayDateTime(requisitionMeta.created_at)}
+                      </div>
+                    </Col>
+                    {requisitionMeta.reviewed_at && (
+                      <>
+                        <Col xs={6} md={3}>
+                          <div className="text-muted">Reviewed By</div>
+                          <div className="fw-semibold">
+                            {requisitionMeta.reviewer_name?.trim() || '-'}
+                          </div>
+                        </Col>
+                        <Col xs={6} md={3}>
+                          <div className="text-muted">Reviewed At</div>
+                          <div className="fw-semibold">
+                            {formatDisplayDateTime(requisitionMeta.reviewed_at)}
+                          </div>
+                        </Col>
+                      </>
+                    )}
+                  </Row>
+                </div>
+              )}
+
               {/* Section 1: Requisition Header */}
               <div className="mb-4">
-                <h5 className="fw-bold border-bottom pb-2 mb-3">
-                  Requisition Details
-                </h5>
+                <h5 className="fw-bold border-bottom pb-2 mb-3">Requisition Details</h5>
                 <Row className="g-3">
                   <Col md={3}>
                     <Form.Group controlId="reqType">
                       <Form.Label className="fw-semibold">
-                        Requisition Type <span className="text-danger">*</span>
+                        Requisition Type {!isViewMode && <span className="text-danger">*</span>}
                       </Form.Label>
                       <AppSelect
                         id="reqType"
@@ -231,6 +455,7 @@ const InventoryRequisitionForm = () => {
                         }
                         isSearchable={false}
                         isClearable={false}
+                        isDisabled={isViewMode}
                       />
                     </Form.Group>
                   </Col>
@@ -238,16 +463,21 @@ const InventoryRequisitionForm = () => {
                   <Col md={4}>
                     <Form.Group controlId="reqTargetStore">
                       <Form.Label className="fw-semibold">
-                        Target Store <span className="text-danger">*</span>
+                        Target Store {!isViewMode && <span className="text-danger">*</span>}
                       </Form.Label>
                       <AppSelect
                         id="reqTargetStore"
                         options={storeOptions}
                         value={findSelectOption(storeOptions, form.target_store_id)}
                         onChange={(opt) =>
-                          setForm({ ...form, target_store_id: opt ? opt.value : '' })
+                          setForm({
+                            ...form,
+                            target_store_id: opt ? opt.value : '',
+                            _currentStoreLabel: opt ? opt.label : '',
+                          })
                         }
                         placeholder="Select Target Store"
+                        isDisabled={isViewMode}
                       />
                     </Form.Group>
                   </Col>
@@ -264,6 +494,7 @@ const InventoryRequisitionForm = () => {
                         }
                         isSearchable={false}
                         isClearable={false}
+                        isDisabled={isViewMode}
                       />
                     </Form.Group>
                   </Col>
@@ -277,6 +508,7 @@ const InventoryRequisitionForm = () => {
                         onChange={(e) =>
                           setForm({ ...form, required_by_date: e.target.value })
                         }
+                        disabled={isViewMode}
                       />
                     </Form.Group>
                   </Col>
@@ -287,9 +519,14 @@ const InventoryRequisitionForm = () => {
                       <Form.Control
                         as="textarea"
                         rows={2}
-                        placeholder="Justification, department context, or delivery instructions"
+                        placeholder={
+                          isViewMode
+                            ? 'No remarks provided'
+                            : 'Justification, department context, or delivery instructions'
+                        }
                         value={form.remarks}
                         onChange={(e) => setForm({ ...form, remarks: e.target.value })}
+                        disabled={isViewMode}
                       />
                     </Form.Group>
                   </Col>
@@ -299,102 +536,164 @@ const InventoryRequisitionForm = () => {
               {/* Section 2: Requested Items Table */}
               <div>
                 <div className="d-flex flex-wrap justify-content-between align-items-center border-bottom pb-2 mb-3 gap-2">
-                  <h5 className="fw-bold mb-0">
-                    Requested Items
-                  </h5>
-                  <Button
-                    type="button"
-                    variant="outline-primary"
-                    onClick={handleAddLine}
-                  >
-                    + Add Line
-                  </Button>
+                  <h5 className="fw-bold mb-0">Requested Items</h5>
+                  {!isViewMode && (
+                    <Button type="button" variant="outline-primary" onClick={handleAddLine}>
+                      + Add Line
+                    </Button>
+                  )}
                 </div>
 
-                <Table bordered hover responsive className="align-middle mb-0">
-                  <thead className="table-light">
-                    <tr className="small text-muted">
-                      <th style={{ width: '48px' }} className="text-center">
-                        #
-                      </th>
-                      <th style={{ minWidth: '280px' }}>
-                        Catalog Item <span className="text-danger">*</span>
-                      </th>
-                      <th style={{ width: '150px' }}>
-                        Requested Qty <span className="text-danger">*</span>
-                      </th>
-                      <th style={{ minWidth: '220px' }}>Line Remarks</th>
-                      <th style={{ width: '70px' }} className="text-center">
-                        Action
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {form.items.map((row, idx) => (
-                      <tr key={idx}>
-                        <td className="text-center text-muted small fw-semibold">{idx + 1}</td>
-                        <td>
-                          <AppSelect
-                            options={itemOptions}
-                            value={findSelectOption(itemOptions, row.item_id)}
-                            onChange={(opt) =>
-                              handleRowChange(idx, { item_id: opt ? opt.value : '' })
-                            }
-                            placeholder="Select Catalog Item"
-                          />
-                        </td>
-                        <td>
-                          <Form.Control
-                            type="number"
-                            min="1"
-                            step="any"
-                            value={row.requested_qty}
-                            onChange={(e) =>
-                              handleRowChange(idx, { requested_qty: e.target.value })
-                            }
-                            required
-                          />
-                        </td>
-                        <td>
-                          <Form.Control
-                            type="text"
-                            placeholder="Optional line note"
-                            value={row.remarks}
-                            onChange={(e) => handleRowChange(idx, { remarks: e.target.value })}
-                          />
-                        </td>
-                        <td className="text-center">
-                          <Button
-                            type="button"
-                            variant="outline-danger"
-                            size="sm"
-                            title="Remove Line"
-                            disabled={form.items.length <= 1}
-                            onClick={() => handleRemoveLine(idx)}
-                          >
-                            Remove
-                          </Button>
-                        </td>
+                {isViewMode ? (
+                  <Table bordered hover responsive className="align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted">
+                        <th style={{ width: '48px' }} className="text-center">
+                          #
+                        </th>
+                        <th>Catalog Item</th>
+                        <th style={{ width: '140px' }} className="text-end">
+                          Requested Qty
+                        </th>
+                        <th style={{ width: '140px' }} className="text-end">
+                          Approved Qty
+                        </th>
+                        <th style={{ width: '140px' }} className="text-end">
+                          Fulfilled Qty
+                        </th>
+                        <th>Line Remarks</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </Table>
+                    </thead>
+                    <tbody>
+                      {form.items.map((row, idx) => {
+                        const matchedOpt = findSelectOption(itemOptions, row.item_id);
+                        const itemLabel =
+                          row._currentItemLabel || matchedOpt?.label || `Item #${row.item_id}`;
+                        const unitSuffix = row.unit_symbol ? ` ${row.unit_symbol}` : '';
+                        return (
+                          <tr key={idx}>
+                            <td className="text-center text-muted small fw-semibold">{idx + 1}</td>
+                            <td className="fw-semibold">{itemLabel}</td>
+                            <td className="text-end">
+                              {Number(row.requested_qty || 0)}
+                              {unitSuffix}
+                            </td>
+                            <td className="text-end">
+                              {row.approved_qty !== null && row.approved_qty !== undefined
+                                ? `${Number(row.approved_qty)}${unitSuffix}`
+                                : '-'}
+                            </td>
+                            <td className="text-end">
+                              {Number(row.fulfilled_qty || 0)}
+                              {unitSuffix}
+                            </td>
+                            <td className="text-muted small">{row.remarks || '-'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </Table>
+                ) : (
+                  <Table bordered hover responsive className="align-middle mb-0">
+                    <thead className="table-light">
+                      <tr className="small text-muted">
+                        <th style={{ width: '48px' }} className="text-center">
+                          #
+                        </th>
+                        <th style={{ minWidth: '280px' }}>
+                          Catalog Item <span className="text-danger">*</span>
+                        </th>
+                        <th style={{ width: '150px' }}>
+                          Requested Qty <span className="text-danger">*</span>
+                        </th>
+                        <th style={{ minWidth: '220px' }}>Line Remarks</th>
+                        <th style={{ width: '70px' }} className="text-center">
+                          Action
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {form.items.map((row, idx) => (
+                        <tr key={idx}>
+                          <td className="text-center text-muted small fw-semibold">{idx + 1}</td>
+                          <td>
+                            <AppSelect
+                              options={itemOptions}
+                              value={findSelectOption(itemOptions, row.item_id)}
+                              onChange={(opt) =>
+                                handleRowChange(idx, {
+                                  item_id: opt ? opt.value : '',
+                                  _currentItemLabel: opt ? opt.label : '',
+                                })
+                              }
+                              placeholder="Select Catalog Item"
+                            />
+                          </td>
+                          <td>
+                            <Form.Control
+                              type="number"
+                              min="1"
+                              step="any"
+                              value={row.requested_qty}
+                              onChange={(e) =>
+                                handleRowChange(idx, { requested_qty: e.target.value })
+                              }
+                              required
+                            />
+                          </td>
+                          <td>
+                            <Form.Control
+                              type="text"
+                              placeholder="Optional line note"
+                              value={row.remarks}
+                              onChange={(e) => handleRowChange(idx, { remarks: e.target.value })}
+                            />
+                          </td>
+                          <td className="text-center">
+                            <Button
+                              type="button"
+                              variant="outline-danger"
+                              size="sm"
+                              title="Remove Line"
+                              disabled={form.items.length <= 1}
+                              onClick={() => handleRemoveLine(idx)}
+                            >
+                              Remove
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                )}
               </div>
             </Card.Body>
 
             <Card.Footer className="bg-white d-flex justify-content-end gap-2">
-              <Button
-                type="button"
-                variant="outline-secondary"
-                onClick={() => navigate('/admin/inventory/requisitions')}
-                disabled={saving}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" variant="primary" disabled={saving}>
-                {saving && <Spinner animation="border" size="sm" className="me-2" />}
-                Submit Requisition
-              </Button>
+              {isViewMode ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => navigate('/admin/inventory/requisitions')}
+                >
+                  Back to Requisitions
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline-secondary"
+                    onClick={() => navigate('/admin/inventory/requisitions')}
+                    disabled={saving}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" variant="primary" disabled={saving}>
+                    {saving && <Spinner animation="border" size="sm" className="me-2" />}
+                    {isExisting ? 'Update Requisition' : 'Submit Requisition'}
+                  </Button>
+                </>
+              )}
             </Card.Footer>
           </Form>
         </Card>
