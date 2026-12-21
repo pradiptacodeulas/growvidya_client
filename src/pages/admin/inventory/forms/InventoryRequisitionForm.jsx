@@ -16,6 +16,7 @@ import {
 import AppSelect from '../../../../components/common/AppSelect';
 import {
   fetchInventoryStoresApi,
+  fetchInventoryCategoriesApi,
   fetchInventoryItemsApi,
   fetchInventoryOptionsApi,
   fetchInventoryRequisitionByIdApi,
@@ -29,6 +30,8 @@ import {
 } from '../../../../utils/inventoryHelpers';
 
 const createEmptyLine = () => ({
+  category_id: '',
+  _currentCategoryLabel: '',
   item_id: '',
   _currentItemLabel: '',
   requested_qty: '1',
@@ -83,6 +86,8 @@ const mapRequisitionToForm = (reqData) => {
   const mappedItems =
     Array.isArray(reqData.items) && reqData.items.length > 0
       ? reqData.items.map((ri) => ({
+          category_id: ri.category_id ? String(ri.category_id) : '',
+          _currentCategoryLabel: ri.category_name || '',
           item_id: ri.item_id ? String(ri.item_id) : '',
           _currentItemLabel: ri.item_name
             ? `${ri.item_name}${ri.sku_code ? ` (${ri.sku_code})` : ''}`
@@ -128,6 +133,7 @@ const InventoryRequisitionForm = ({ readOnly = false }) => {
   const [loadError, setLoadError] = useState('');
 
   const [stores, setStores] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [items, setItems] = useState([]);
   const [dbOptions, setDbOptions] = useState({
     requisitionTypes: [],
@@ -153,6 +159,7 @@ const InventoryRequisitionForm = ({ readOnly = false }) => {
 
         const requests = [
           fetchInventoryStoresApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
+          fetchInventoryCategoriesApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
           fetchInventoryItemsApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
           fetchInventoryOptionsApi().catch(() => ({ data: null })),
         ];
@@ -161,10 +168,11 @@ const InventoryRequisitionForm = ({ readOnly = false }) => {
           requests.push(fetchInventoryRequisitionByIdApi(id));
         }
 
-        const [stRes, itRes, optRes, reqRes] = await Promise.all(requests);
+        const [stRes, catRes, itRes, optRes, reqRes] = await Promise.all(requests);
         if (!active) return;
 
         setStores(unwrapListResponse(stRes));
+        setCategories(unwrapListResponse(catRes));
         setItems(unwrapListResponse(itRes));
         if (optRes?.data) {
           setDbOptions(optRes.data);
@@ -218,6 +226,34 @@ const InventoryRequisitionForm = ({ readOnly = false }) => {
     return opts;
   }, [stores, form.target_store_id, form._currentStoreLabel]);
 
+  const categoryOptions = useMemo(() => {
+    const opts = categories.map((c) => ({ value: String(c.id), label: c.category_name }));
+    const existingIds = new Set(opts.map((o) => o.value));
+    for (const row of form.items) {
+      if (row.category_id && !existingIds.has(String(row.category_id)) && row._currentCategoryLabel) {
+        opts.unshift({ value: String(row.category_id), label: row._currentCategoryLabel });
+        existingIds.add(String(row.category_id));
+      }
+    }
+    return opts;
+  }, [categories, form.items]);
+
+  const itemsByCategory = useMemo(() => {
+    const map = new Map();
+    for (const it of items) {
+      const catKey = it.category_id ? String(it.category_id) : '';
+      if (!catKey) continue;
+      if (!map.has(catKey)) {
+        map.set(catKey, []);
+      }
+      map.get(catKey).push({
+        value: String(it.id),
+        label: `${it.item_name} (${it.sku_code})`,
+      });
+    }
+    return map;
+  }, [items]);
+
   const itemOptions = useMemo(() => {
     const opts = items.map((it) => ({
       value: String(it.id),
@@ -252,6 +288,34 @@ const InventoryRequisitionForm = ({ readOnly = false }) => {
     setForm((prev) => {
       const next = [...prev.items];
       next[idx] = { ...next[idx], ...patch };
+      return { ...prev, items: next };
+    });
+  };
+
+  const handleCategorySelect = (idx, opt) => {
+    if (isViewMode) return;
+    const nextCategoryId = opt ? String(opt.value) : '';
+    const nextCategoryLabel = opt ? opt.label : '';
+    setForm((prev) => {
+      const next = [...prev.items];
+      const currentRow = next[idx];
+      const currentItem = items.find((it) => String(it.id) === String(currentRow.item_id));
+      const itemStillMatches = Boolean(
+        nextCategoryId &&
+          currentItem &&
+          String(currentItem.category_id) === nextCategoryId
+      );
+      next[idx] = {
+        ...currentRow,
+        category_id: nextCategoryId,
+        _currentCategoryLabel: nextCategoryLabel,
+        ...(itemStillMatches
+          ? {}
+          : {
+              item_id: '',
+              _currentItemLabel: '',
+            }),
+      };
       return { ...prev, items: next };
     });
   };
@@ -551,6 +615,7 @@ const InventoryRequisitionForm = ({ readOnly = false }) => {
                         <th style={{ width: '48px' }} className="text-center">
                           #
                         </th>
+                        <th>Category</th>
                         <th>Catalog Item</th>
                         <th style={{ width: '140px' }} className="text-end">
                           Requested Qty
@@ -566,6 +631,9 @@ const InventoryRequisitionForm = ({ readOnly = false }) => {
                     </thead>
                     <tbody>
                       {form.items.map((row, idx) => {
+                        const matchedCatOpt = findSelectOption(categoryOptions, row.category_id);
+                        const categoryLabel =
+                          row._currentCategoryLabel || matchedCatOpt?.label || '-';
                         const matchedOpt = findSelectOption(itemOptions, row.item_id);
                         const itemLabel =
                           row._currentItemLabel || matchedOpt?.label || `Item #${row.item_id}`;
@@ -573,6 +641,7 @@ const InventoryRequisitionForm = ({ readOnly = false }) => {
                         return (
                           <tr key={idx}>
                             <td className="text-center text-muted small fw-semibold">{idx + 1}</td>
+                            <td>{categoryLabel}</td>
                             <td className="fw-semibold">{itemLabel}</td>
                             <td className="text-end">
                               {Number(row.requested_qty || 0)}
@@ -600,69 +669,103 @@ const InventoryRequisitionForm = ({ readOnly = false }) => {
                         <th style={{ width: '48px' }} className="text-center">
                           #
                         </th>
-                        <th style={{ minWidth: '280px' }}>
+                        <th style={{ minWidth: '200px' }}>
+                          Category <span className="text-danger">*</span>
+                        </th>
+                        <th style={{ minWidth: '260px' }}>
                           Catalog Item <span className="text-danger">*</span>
                         </th>
                         <th style={{ width: '150px' }}>
                           Requested Qty <span className="text-danger">*</span>
                         </th>
-                        <th style={{ minWidth: '220px' }}>Line Remarks</th>
+                        <th style={{ minWidth: '200px' }}>Line Remarks</th>
                         <th style={{ width: '70px' }} className="text-center">
                           Action
                         </th>
                       </tr>
                     </thead>
                     <tbody>
-                      {form.items.map((row, idx) => (
-                        <tr key={idx}>
-                          <td className="text-center text-muted small fw-semibold">{idx + 1}</td>
-                          <td>
-                            <AppSelect
-                              options={itemOptions}
-                              value={findSelectOption(itemOptions, row.item_id)}
-                              onChange={(opt) =>
-                                handleRowChange(idx, {
-                                  item_id: opt ? opt.value : '',
-                                  _currentItemLabel: opt ? opt.label : '',
-                                })
-                              }
-                              placeholder="Select Catalog Item"
-                            />
-                          </td>
-                          <td>
-                            <Form.Control
-                              type="number"
-                              min="1"
-                              step="any"
-                              value={row.requested_qty}
-                              onChange={(e) =>
-                                handleRowChange(idx, { requested_qty: e.target.value })
-                              }
-                              required
-                            />
-                          </td>
-                          <td>
-                            <Form.Control
-                              type="text"
-                              placeholder="Optional line note"
-                              value={row.remarks}
-                              onChange={(e) => handleRowChange(idx, { remarks: e.target.value })}
-                            />
-                          </td>
-                          <td className="text-center">
-                            <Button
-                              type="button"
-                              variant="outline-danger"
-                              size="sm"
-                              title="Remove Line"
-                              disabled={form.items.length <= 1}
-                              onClick={() => handleRemoveLine(idx)}
-                            >
-                              Remove
-                            </Button>
-                          </td>
-                        </tr>
-                      ))}
+                      {form.items.map((row, idx) => {
+                        const baseCategoryItems = row.category_id
+                          ? itemsByCategory.get(String(row.category_id)) || []
+                          : [];
+                        const filteredItemOptions =
+                          row.item_id &&
+                          row._currentItemLabel &&
+                          row.category_id &&
+                          !baseCategoryItems.some((o) => o.value === String(row.item_id))
+                            ? [
+                                { value: String(row.item_id), label: row._currentItemLabel },
+                                ...baseCategoryItems,
+                              ]
+                            : baseCategoryItems;
+
+                        return (
+                          <tr key={idx}>
+                            <td className="text-center text-muted small fw-semibold">{idx + 1}</td>
+                            <td>
+                              <AppSelect
+                                options={categoryOptions}
+                                value={findSelectOption(categoryOptions, row.category_id)}
+                                onChange={(opt) => handleCategorySelect(idx, opt)}
+                                placeholder="Select Category"
+                                isClearable
+                              />
+                            </td>
+                            <td>
+                              <AppSelect
+                                options={filteredItemOptions}
+                                value={findSelectOption(filteredItemOptions, row.item_id)}
+                                onChange={(opt) =>
+                                  handleRowChange(idx, {
+                                    item_id: opt ? opt.value : '',
+                                    _currentItemLabel: opt ? opt.label : '',
+                                  })
+                                }
+                                placeholder={
+                                  row.category_id
+                                    ? 'Select Catalog Item'
+                                    : 'Select Category first'
+                                }
+                                isDisabled={!row.category_id}
+                                noOptionsMessage={() => 'No items found in this category'}
+                              />
+                            </td>
+                            <td>
+                              <Form.Control
+                                type="number"
+                                min="1"
+                                step="any"
+                                value={row.requested_qty}
+                                onChange={(e) =>
+                                  handleRowChange(idx, { requested_qty: e.target.value })
+                                }
+                                required
+                              />
+                            </td>
+                            <td>
+                              <Form.Control
+                                type="text"
+                                placeholder="Optional line note"
+                                value={row.remarks}
+                                onChange={(e) => handleRowChange(idx, { remarks: e.target.value })}
+                              />
+                            </td>
+                            <td className="text-center">
+                              <Button
+                                type="button"
+                                variant="outline-danger"
+                                size="sm"
+                                title="Remove Line"
+                                disabled={form.items.length <= 1}
+                                onClick={() => handleRemoveLine(idx)}
+                              >
+                                Remove
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </Table>
                 )}
