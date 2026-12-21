@@ -21,6 +21,8 @@ import adminFeesApi from '../../../api/adminFees.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import { fetchRoutesApi } from '../../../api/adminTransport.api';
 import { fetchHostelsApi } from '../../../api/adminHostel.api';
+import { fetchInventoryKitsApi } from '../../../api/adminInventory.api';
+import { unwrapListResponse } from '../../../utils/inventoryHelpers';
 import AppSelect from '../../../components/common/AppSelect';
 import { useBranch } from '../../../context/BranchContext';
 import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
@@ -62,6 +64,10 @@ const AUTO_ALLOCATE_OPTIONS = [
   { value: '0', label: 'No (Manual Assignment)' },
 ];
 
+const createEmptyAcademicKitRow = () => ({
+  kit_id: '',
+});
+
 const CreateFeeStructure = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -87,6 +93,9 @@ const CreateFeeStructure = () => {
   const [classes, setClasses] = useState([]);
   const [academicYears, setAcademicYears] = useState([]);
   const [feeComponents, setFeeComponents] = useState([]);
+  const [academicKits, setAcademicKits] = useState([]);
+  const [kitsLoading, setKitsLoading] = useState(false);
+  const [academicKitRows, setAcademicKitRows] = useState([createEmptyAcademicKitRow()]);
   const [, setTransportRoutes] = useState([]);
   const [, setHostels] = useState([]);
   const [isOriginallyPublished, setIsOriginallyPublished] = useState(false);
@@ -333,6 +342,172 @@ const CreateFeeStructure = () => {
     [feeComponents]
   );
 
+  // Fetch active Inventory Academic Kits for the selected Academic Year & active branch
+  useEffect(() => {
+    if (loading) return;
+    let active = true;
+
+    const loadAcademicKits = async () => {
+      try {
+        setKitsLoading(true);
+        const params = { status: 1 };
+        if (formData.academic_year_id) {
+          params.academicYearId = formData.academic_year_id;
+        }
+        const res = await fetchInventoryKitsApi(params);
+        if (!active) return;
+        setAcademicKits(unwrapListResponse(res));
+      } catch (err) {
+        if (active) {
+          setAcademicKits([]);
+          console.error('Failed to load academic kits:', err);
+        }
+      } finally {
+        if (active) setKitsLoading(false);
+      }
+    };
+
+    loadAcademicKits();
+    return () => {
+      active = false;
+    };
+  }, [loading, formData.academic_year_id, formData.branch_id, resolvedActiveBranchId]);
+
+  const availableAcademicKits = useMemo(() => {
+    const selectedIds = Array.isArray(formData.class_id)
+      ? formData.class_id.map((cid) => Number(cid)).filter((n) => Number.isFinite(n) && n > 0)
+      : [];
+    if (selectedIds.length === 0) return [];
+
+    const activeBranchFilter = parsePositiveBranchId(formData.branch_id || resolvedActiveBranchId);
+    return academicKits.filter((kit) => {
+      if (activeBranchFilter && kit.branch_id && Number(kit.branch_id) !== activeBranchFilter) {
+        return false;
+      }
+
+      const kitClassIds =
+        Array.isArray(kit.class_ids) && kit.class_ids.length > 0
+          ? kit.class_ids.map((idVal) => Number(idVal))
+          : kit.class_id
+          ? [Number(kit.class_id)]
+          : [];
+
+      if (kitClassIds.length === 0) {
+        return true;
+      }
+
+      return kitClassIds.some((cid) => selectedIds.includes(cid));
+    });
+  }, [formData.class_id, formData.branch_id, resolvedActiveBranchId, academicKits]);
+
+  const availableKitById = useMemo(() => {
+    const map = new Map();
+    for (const kit of availableAcademicKits) {
+      map.set(String(kit.id), kit);
+    }
+    return map;
+  }, [availableAcademicKits]);
+
+  const academicKitOptions = useMemo(
+    () =>
+      availableAcademicKits.map((kit) => {
+        const classLabel =
+          Array.isArray(kit.class_names) && kit.class_names.length > 0
+            ? ` — ${kit.class_names.join(', ')}`
+            : kit.class_name
+            ? ` — ${kit.class_name}`
+            : '';
+        return {
+          value: String(kit.id),
+          label: `${kit.bundle_name}${kit.bundle_code ? ` (${kit.bundle_code})` : ''}${classLabel}`,
+        };
+      }),
+    [availableAcademicKits]
+  );
+
+  // Clear any selected kit row that no longer matches the currently selected Target Classes
+  useEffect(() => {
+    setAcademicKitRows((prev) => {
+      let changed = false;
+      const next = prev.map((row) => {
+        if (row.kit_id && !availableKitById.has(String(row.kit_id))) {
+          changed = true;
+          return { ...row, kit_id: '' };
+        }
+        return row;
+      });
+      return changed ? next : prev;
+    });
+  }, [availableKitById]);
+
+  const handleAddAcademicKitRow = () => {
+    setAcademicKitRows((prev) => [...prev, createEmptyAcademicKitRow()]);
+  };
+
+  const handleRemoveAcademicKitRow = (idx) => {
+    setAcademicKitRows((prev) => {
+      if (prev.length <= 1) return prev;
+      return prev.filter((_, i) => i !== idx);
+    });
+  };
+
+  const handleAcademicKitRowChange = (idx, kitId) => {
+    setAcademicKitRows((prev) => {
+      const next = [...prev];
+      next[idx] = { ...next[idx], kit_id: kitId ? String(kitId) : '' };
+      return next;
+    });
+  };
+
+  const totalSelectedKitsValue = useMemo(() => {
+    return academicKitRows.reduce((sum, row) => {
+      const kit = row.kit_id ? availableKitById.get(String(row.kit_id)) : null;
+      if (!kit) return sum;
+      const kitItems = Array.isArray(kit.items) ? kit.items : [];
+      const kitValue =
+        kit.allocated_total !== undefined && kit.allocated_total !== null
+          ? Number(kit.allocated_total)
+          : kitItems.reduce(
+              (s, it) =>
+                s + (parseFloat(it.quantity) || 0) * (parseFloat(it.unit_price_allocated) || 0),
+              0
+            );
+      return sum + (Number.isFinite(kitValue) ? kitValue : 0);
+    }, 0);
+  }, [academicKitRows, availableKitById]);
+
+  const totalFeeComponentsAmount = useMemo(() => {
+    return formData.components.reduce((sum, comp) => {
+      if (!comp.fee_component_id) return sum;
+      const selectedFc = feeComponents.find(
+        (fc) => String(fc.id) === String(comp.fee_component_id)
+      );
+      const isSpecial =
+        selectedFc &&
+        (selectedFc.name?.toLowerCase().includes('hostel') ||
+          selectedFc.name?.toLowerCase().includes('transport') ||
+          selectedFc.code?.toLowerCase() === 'hostel' ||
+          selectedFc.code?.toLowerCase() === 'trans');
+      if (isSpecial) return sum;
+      return sum + (parseFloat(comp.amount) || 0);
+    }, 0);
+  }, [formData.components, feeComponents]);
+
+  const combinedTotalAmount = useMemo(
+    () => totalFeeComponentsAmount + totalSelectedKitsValue,
+    [totalFeeComponentsAmount, totalSelectedKitsValue]
+  );
+
+  const hasSelectedFeeComponents = useMemo(
+    () => formData.components.some((comp) => Boolean(comp.fee_component_id)),
+    [formData.components]
+  );
+
+  const hasSelectedAcademicKits = useMemo(
+    () => academicKitRows.some((row) => Boolean(row.kit_id) && availableKitById.has(String(row.kit_id))),
+    [academicKitRows, availableKitById]
+  );
+
   // Target Classes Handlers
   const handleClassCheckboxToggle = (classId) => {
     const cidStr = String(classId);
@@ -413,11 +588,6 @@ const CreateFeeStructure = () => {
       return { ...prev, components: updated };
     });
   };
-
-  // Dynamic Total Fee Calculation
-  const totalCalculatedFee = useMemo(() => {
-    return formData.components.reduce((sum, c) => sum + (parseFloat(c.amount) || 0), 0);
-  }, [formData.components]);
 
   // Form Submit Handler
   const handleSubmit = async (e, publishOverride = null) => {
@@ -880,21 +1050,10 @@ const CreateFeeStructure = () => {
 
         {/* Card 3: Fee Components & Total Calculation */}
         <Card className="shadow-sm mb-4">
-          <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <Card.Header className="bg-white py-3">
             <Card.Title as="h5" className="mb-0 text-dark fw-bold">
               3. Fee Line Items / Components Breakdown
             </Card.Title>
-            <Badge
-              bg="primary-subtle"
-              text="primary"
-              className="fs-6 py-2 px-3 border border-primary-subtle fw-bold"
-            >
-              Total Fee: ₹
-              {totalCalculatedFee.toLocaleString('en-IN', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </Badge>
           </Card.Header>
           <Card.Body className="p-4">
             <div className="mb-3">
@@ -993,19 +1152,6 @@ const CreateFeeStructure = () => {
                     );
                   })}
                 </tbody>
-                <tfoot className="table-light border-top">
-                  <tr>
-                    <th className="text-end fw-bold">Total Fee:</th>
-                    <th className="fw-bold text-primary fs-6">
-                      ₹
-                      {totalCalculatedFee.toLocaleString('en-IN', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </th>
-                    <th></th>
-                  </tr>
-                </tfoot>
               </Table>
             </div>
 
@@ -1015,11 +1161,180 @@ const CreateFeeStructure = () => {
           </Card.Body>
         </Card>
 
-        {/* Card 4: Description / Remarks */}
+        {/* Card 4: Academic Kit */}
+        <Card className="shadow-sm mb-4">
+          <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <Card.Title as="h5" className="mb-0 text-dark fw-bold">
+              4. Academic Kit
+            </Card.Title>
+            <Button
+              type="button"
+              variant="outline-primary"
+              size="sm"
+              onClick={handleAddAcademicKitRow}
+              disabled={formData.class_id.length === 0 || kitsLoading}
+            >
+              + Add Line
+            </Button>
+          </Card.Header>
+          <Card.Body className="p-4">
+            <Table bordered hover responsive className="align-middle mb-0">
+              <thead className="table-light">
+                <tr className="small text-muted">
+                  <th style={{ width: '48px' }} className="text-center">
+                    #
+                  </th>
+                  <th style={{ minWidth: '280px' }}>Academic Kit</th>
+                  <th style={{ minWidth: '260px' }}>Kit Items</th>
+                  <th style={{ width: '150px' }} className="text-end">
+                    Kit Value (₹)
+                  </th>
+                  <th style={{ width: '90px' }} className="text-center">
+                    Action
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {academicKitRows.map((row, idx) => {
+                  const selectedKit = row.kit_id ? availableKitById.get(String(row.kit_id)) : null;
+                  const kitItems = Array.isArray(selectedKit?.items) ? selectedKit.items : [];
+                  const kitValue = selectedKit
+                    ? selectedKit.allocated_total !== undefined &&
+                      selectedKit.allocated_total !== null
+                      ? Number(selectedKit.allocated_total)
+                      : kitItems.reduce(
+                          (sum, it) =>
+                            sum +
+                            (parseFloat(it.quantity) || 0) *
+                              (parseFloat(it.unit_price_allocated) || 0),
+                          0
+                        )
+                    : 0;
+
+                  const selectedInOtherRows = new Set(
+                    academicKitRows
+                      .filter((_, otherIdx) => otherIdx !== idx)
+                      .map((r) => String(r.kit_id))
+                      .filter(Boolean)
+                  );
+                  const rowKitOptions = academicKitOptions.filter(
+                    (opt) => !selectedInOtherRows.has(String(opt.value))
+                  );
+
+                  return (
+                    <tr key={`academic-kit-row-${idx}`}>
+                      <td className="text-center text-muted small fw-semibold">{idx + 1}</td>
+                      <td>
+                        <AppSelect
+                          inputId={`academic-kit-select-${idx}`}
+                          options={rowKitOptions}
+                          value={
+                            academicKitOptions.find(
+                              (opt) => String(opt.value) === String(row.kit_id)
+                            ) || null
+                          }
+                          onChange={(opt) =>
+                            handleAcademicKitRowChange(idx, opt ? opt.value : '')
+                          }
+                          placeholder={
+                            formData.class_id.length === 0
+                              ? 'Select Target Classes first'
+                              : kitsLoading
+                              ? 'Loading academic kits...'
+                              : 'Select Academic Kit'
+                          }
+                          isDisabled={formData.class_id.length === 0 || kitsLoading}
+                          isClearable
+                          noOptionsMessage={() => 'No academic kits found for selected classes'}
+                        />
+                      </td>
+                      <td className="small">
+                        {!selectedKit ? (
+                          <span className="text-muted">-</span>
+                        ) : kitItems.length === 0 ? (
+                          <span className="text-muted">No items listed</span>
+                        ) : (
+                          <div className="d-flex flex-wrap gap-1">
+                            {kitItems.map((it, itemIdx) => (
+                              <Badge
+                                key={`kit-${selectedKit.id}-item-${it.id || itemIdx}`}
+                                bg="light"
+                                text="dark"
+                                className="border fw-normal"
+                              >
+                                {it.item_name} &times; {Number(it.quantity || 0)}
+                                {it.unit_symbol ? ` ${it.unit_symbol}` : ''}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td className="text-end fw-semibold text-primary">
+                        {selectedKit
+                          ? `₹${kitValue.toLocaleString('en-IN', {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}`
+                          : '-'}
+                      </td>
+                      <td className="text-center">
+                        <Button
+                          type="button"
+                          variant="outline-danger"
+                          size="sm"
+                          title="Remove Line"
+                          disabled={academicKitRows.length <= 1}
+                          onClick={() => handleRemoveAcademicKitRow(idx)}
+                        >
+                          Remove
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              {totalSelectedKitsValue > 0 && (
+                <tfoot className="table-light border-top">
+                  <tr>
+                    <th colSpan={3} className="text-end fw-bold">
+                      Total Academic Kit Value:
+                    </th>
+                    <th className="text-end fw-bold text-primary fs-6">
+                      ₹
+                      {totalSelectedKitsValue.toLocaleString('en-IN', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </th>
+                    <th />
+                  </tr>
+                </tfoot>
+              )}
+            </Table>
+          </Card.Body>
+        </Card>
+
+        {/* Combined Total Amount (Fee Line Items + Academic Kit) */}
+        {(hasSelectedFeeComponents || hasSelectedAcademicKits) && (
+          <Card className="shadow-sm border-primary-subtle mb-4">
+            <Card.Body className="py-3 px-4 d-flex align-items-center justify-content-end gap-2">
+              <span className="fw-bold text-dark fs-6">Total Amount:</span>
+              <span className="fw-bold text-primary fs-5">
+                ₹
+                {combinedTotalAmount.toLocaleString('en-IN', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </span>
+            </Card.Body>
+          </Card>
+        )}
+
+        {/* Card 5: Description / Remarks */}
         <Card className="shadow-sm mb-4">
           <Card.Header className="bg-white py-3">
             <Card.Title as="h5" className="mb-0 text-dark fw-bold">
-              4. Description &amp; Notes
+              5. Description &amp; Notes
             </Card.Title>
           </Card.Header>
           <Card.Body className="p-4">

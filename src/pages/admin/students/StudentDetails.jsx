@@ -96,7 +96,6 @@ const StudentDetails = () => {
     new URLSearchParams(location.search).get('tab') === 'performance' ? 'performance' : 'personal'
   );
   const [subTab, setSubTab] = useState('hostel'); // Hostel vs Transportation tab in sidebar widget
-  const [showLoginModal, setShowLoginModal] = useState(false);
 
   // Academic Performance state (Assignments, Tests & Exam Results)
   const [performanceData, setPerformanceData] = useState(null);
@@ -404,13 +403,6 @@ const StudentDetails = () => {
             )}
             {!isTeacherPortal ? (
               <>
-                <Button
-                  type="button"
-                  variant="outline-secondary"
-                  onClick={() => setShowLoginModal(true)}
-                >
-                  <i className="ti ti-lock me-2"></i>Login Details
-                </Button>
                 {![3, 5].includes(Number(student.status)) ? (
                   <Button
                     as={Link}
@@ -2475,67 +2467,6 @@ const StudentDetails = () => {
             size="sm"
             className="px-4"
             onClick={() => setShowAnswerSheetModal(false)}
-          >
-            Close
-          </Button>
-        </Modal.Footer>
-      </Modal>
-
-      {/* Login Details Modal */}
-      <Modal
-        show={Boolean(showLoginModal && student)}
-        onHide={() => setShowLoginModal(false)}
-        centered
-      >
-        <Modal.Header closeButton>
-          <Modal.Title as="h5" className="fw-bold">
-            Student App Login Credentials
-          </Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <div className="bg-light p-3 rounded border">
-            <div className="mb-2">
-              <small className="text-muted d-block">App Username / Admission No</small>
-              <strong className="text-dark fs-6">{student.admission_number || (student.id ? `STU-${student.id}` : 'N/A')}</strong>
-            </div>
-            <div className="mb-2">
-              <small className="text-muted d-block">Student Name</small>
-              <strong className="text-dark">{student.first_name} {student.last_name || ''}</strong>
-            </div>
-            <div className="mb-2">
-              <small className="text-muted d-block">Student Email</small>
-              <strong className="text-dark">{student.email_address || 'N/A'}</strong>
-            </div>
-            <div className="mb-2">
-              <small className="text-muted d-block">Primary Contact Phone</small>
-              <strong className="text-dark">{student.primary_contact_number || 'N/A'}</strong>
-            </div>
-            <div className="mb-2">
-              <small className="text-muted d-block">Parent / Guardian Contact</small>
-              <strong className="text-dark">{student.parent_phone || student.father_phone || student.mother_phone || 'N/A'}</strong>
-            </div>
-            <div>
-              <small className="text-muted d-block">Account Status</small>
-              {(() => {
-                const statusMeta = getStudentStatusMeta(student.status);
-                return (
-                  <Badge
-                    bg={statusMeta.bg}
-                    text={statusMeta.text}
-                    className={`border ${statusMeta.border}`}
-                  >
-                    {statusMeta.loginLabel}
-                  </Badge>
-                );
-              })()}
-            </div>
-          </div>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button
-            type="button"
-            variant="outline-secondary"
-            onClick={() => setShowLoginModal(false)}
           >
             Close
           </Button>
