@@ -153,6 +153,68 @@ const InventoryPurchaseOrderForm = () => {
     [approvedRequisitions]
   );
 
+  const selectedRequisition = useMemo(
+    () =>
+      form.requisition_id
+        ? approvedRequisitions.find((r) => String(r.id) === String(form.requisition_id)) || null
+        : null,
+    [approvedRequisitions, form.requisition_id]
+  );
+
+  const requisitionLineItems = useMemo(() => {
+    if (!selectedRequisition || !Array.isArray(selectedRequisition.items)) return [];
+    const seen = new Set();
+    const list = [];
+    for (const ri of selectedRequisition.items) {
+      const idStr = ri.item_id ? String(ri.item_id) : '';
+      if (!idStr || seen.has(idStr)) continue;
+      seen.add(idStr);
+      const catalogItem = items.find((it) => String(it.id) === idStr);
+      const catId = ri.category_id ?? catalogItem?.category_id ?? '';
+      const catName =
+        ri.category_name ||
+        catalogItem?.category_name ||
+        categories.find((c) => String(c.id) === String(catId))?.category_name ||
+        '';
+      list.push({
+        item_id: idStr,
+        item_name: ri.item_name || catalogItem?.item_name || `Item #${idStr}`,
+        sku_code: ri.sku_code || catalogItem?.sku_code || '',
+        category_id: catId ? String(catId) : '',
+        category_name: catName,
+        standard_purchase_price:
+          ri.standard_purchase_price ?? catalogItem?.standard_purchase_price ?? 0,
+        tax_rate_pct: ri.tax_rate_pct ?? catalogItem?.tax_rate_pct ?? 0,
+      });
+    }
+    return list;
+  }, [selectedRequisition, items, categories]);
+
+  const requisitionCategoryOptions = useMemo(() => {
+    if (!selectedRequisition) return [];
+    const seen = new Set();
+    const opts = [];
+    for (const ri of requisitionLineItems) {
+      if (!ri.category_id || seen.has(ri.category_id)) continue;
+      seen.add(ri.category_id);
+      opts.push({
+        value: ri.category_id,
+        label: ri.category_name || `Category #${ri.category_id}`,
+      });
+    }
+    return opts;
+  }, [selectedRequisition, requisitionLineItems]);
+
+  const requisitionItemOptions = useMemo(
+    () =>
+      requisitionLineItems.map((ri) => ({
+        value: ri.item_id,
+        label: ri.sku_code ? `${ri.item_name} (${ri.sku_code})` : ri.item_name,
+        category_id: ri.category_id,
+      })),
+    [requisitionLineItems]
+  );
+
   const { subtotal, freight, grandTotal } = useMemo(() => {
     const sub = form.items.reduce((sum, row) => sum + computeLineTotal(row), 0);
     const fr = Math.max(0, Number(form.freight_charges) || 0);
@@ -166,25 +228,32 @@ const InventoryPurchaseOrderForm = () => {
   const handleRequisitionSelect = (opt) => {
     const reqId = opt ? opt.value : '';
     if (!reqId) {
-      setForm((prev) => ({ ...prev, requisition_id: '' }));
+      setForm((prev) => ({
+        ...prev,
+        requisition_id: '',
+        items: [createEmptyPoLine()],
+      }));
       return;
     }
 
     const selectedReq = approvedRequisitions.find((r) => String(r.id) === String(reqId));
     setForm((prev) => {
-      const hasAnySelectedItem = prev.items.some((row) => Number(row.item_id) > 0);
-      let nextItems = prev.items;
+      let nextItems = [createEmptyPoLine()];
 
-      if (!hasAnySelectedItem && Array.isArray(selectedReq?.items) && selectedReq.items.length > 0) {
+      if (Array.isArray(selectedReq?.items) && selectedReq.items.length > 0) {
         nextItems = selectedReq.items.map((ri) => {
           const catalogItem = items.find((it) => Number(it.id) === Number(ri.item_id));
+          const resolvedCategoryId = ri.category_id ?? catalogItem?.category_id ?? '';
+          const resolvedUnitPrice =
+            ri.standard_purchase_price ?? catalogItem?.standard_purchase_price ?? 0;
+          const resolvedTaxPct = ri.tax_rate_pct ?? catalogItem?.tax_rate_pct ?? 0;
           return {
-            category_id: catalogItem?.category_id ? String(catalogItem.category_id) : '',
+            category_id: resolvedCategoryId ? String(resolvedCategoryId) : '',
             item_id: ri.item_id ? String(ri.item_id) : '',
             ordered_qty: String(ri.approved_qty ?? ri.requested_qty ?? 1),
-            unit_price: String(catalogItem?.standard_purchase_price ?? 0),
+            unit_price: String(resolvedUnitPrice),
             discount_pct: '0',
-            tax_pct: String(catalogItem?.tax_rate_pct ?? 0),
+            tax_pct: String(resolvedTaxPct),
           };
         });
         toast.info(`Loaded ${nextItems.length} item(s) from ${selectedReq.requisition_no}.`);
@@ -194,8 +263,9 @@ const InventoryPurchaseOrderForm = () => {
         ...prev,
         requisition_id: reqId,
         receiving_store_id:
-          prev.receiving_store_id ||
-          (selectedReq?.target_store_id ? String(selectedReq.target_store_id) : ''),
+          selectedReq?.target_store_id
+            ? String(selectedReq.target_store_id)
+            : prev.receiving_store_id,
         items: nextItems,
       };
     });
@@ -214,9 +284,17 @@ const InventoryPurchaseOrderForm = () => {
     setForm((prev) => {
       const next = [...prev.items];
       const currentRow = next[idx];
-      const currentItem = items.find((it) => String(it.id) === String(currentRow.item_id));
-      const itemStillMatches =
-        nextCategoryId && currentItem && String(currentItem.category_id) === String(nextCategoryId);
+      const currentItem =
+        requisitionLineItems.find((it) => String(it.item_id) === String(currentRow.item_id)) ||
+        items.find((it) => String(it.id) === String(currentRow.item_id));
+      const itemStillMatches = selectedRequisition
+        ? !nextCategoryId ||
+          (currentItem && String(currentItem.category_id) === String(nextCategoryId))
+        : Boolean(
+            nextCategoryId &&
+              currentItem &&
+              String(currentItem.category_id) === String(nextCategoryId)
+          );
 
       next[idx] = {
         ...currentRow,
@@ -235,7 +313,9 @@ const InventoryPurchaseOrderForm = () => {
 
   const handleItemSelect = (idx, opt) => {
     const val = opt ? opt.value : '';
-    const selectedItem = items.find((it) => String(it.id) === String(val));
+    const selectedReqItem = requisitionLineItems.find((it) => String(it.item_id) === String(val));
+    const selectedCatalogItem = items.find((it) => String(it.id) === String(val));
+    const selectedItem = selectedReqItem || selectedCatalogItem;
     setForm((prev) => {
       const next = [...prev.items];
       next[idx] = {
@@ -519,18 +599,29 @@ const InventoryPurchaseOrderForm = () => {
                   <tbody>
                     {form.items.map((row, idx) => {
                       const lineTotal = computeLineTotal(row);
-                      const filteredItemOptions = row.category_id
-                        ? itemsByCategory.get(String(row.category_id)) || []
-                        : [];
+                      const rowCategoryOptions = selectedRequisition
+                        ? requisitionCategoryOptions
+                        : categoryOptions;
+                      const filteredItemOptions = selectedRequisition
+                        ? row.category_id
+                          ? requisitionItemOptions.filter(
+                              (opt) => String(opt.category_id) === String(row.category_id)
+                            )
+                          : requisitionItemOptions
+                        : row.category_id
+                          ? itemsByCategory.get(String(row.category_id)) || []
+                          : [];
+                      const isItemSelectDisabled = !selectedRequisition && !row.category_id;
                       return (
                         <tr key={idx}>
                           <td className="text-center text-muted small fw-semibold">{idx + 1}</td>
                           <td>
                             <AppSelect
-                              options={categoryOptions}
-                              value={findSelectOption(categoryOptions, row.category_id)}
+                              options={rowCategoryOptions}
+                              value={findSelectOption(rowCategoryOptions, row.category_id)}
                               onChange={(opt) => handleCategorySelect(idx, opt)}
                               placeholder="Select Category"
+                              isClearable={Boolean(selectedRequisition)}
                             />
                           </td>
                           <td>
@@ -539,12 +630,18 @@ const InventoryPurchaseOrderForm = () => {
                               value={findSelectOption(filteredItemOptions, row.item_id)}
                               onChange={(opt) => handleItemSelect(idx, opt)}
                               placeholder={
-                                row.category_id
-                                  ? 'Select Catalog Item'
-                                  : 'Select Category first'
+                                selectedRequisition
+                                  ? 'Select Requisition Item'
+                                  : row.category_id
+                                    ? 'Select Catalog Item'
+                                    : 'Select Category first'
                               }
-                              isDisabled={!row.category_id}
-                              noOptionsMessage={() => 'No items found in this category'}
+                              isDisabled={isItemSelectDisabled}
+                              noOptionsMessage={() =>
+                                selectedRequisition
+                                  ? 'No requisition items found'
+                                  : 'No items found in this category'
+                              }
                             />
                           </td>
                           <td>
