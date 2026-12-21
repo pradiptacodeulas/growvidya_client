@@ -22,7 +22,6 @@ import {
   updateInventoryItemApi,
 } from '../../../../api/adminInventory.api';
 import { uploadFileApi } from '../../../../api/upload.api';
-import adminFeesApi from '../../../../api/adminFees.api';
 import { resolveImageUrl } from '../../../../utils/url.util';
 import {
   unwrapListResponse,
@@ -48,9 +47,7 @@ const EMPTY_FORM = {
   image_path: '',
   standard_purchase_price: '',
   student_selling_price: '',
-  tax_rate_pct: '',
   min_reorder_level: '',
-  fee_component_id: '',
   is_serialized: 0,
   is_batch_tracked: 0,
   status: 1,
@@ -83,15 +80,10 @@ const mapItemToForm = (item) => {
       item.student_selling_price !== null && item.student_selling_price !== undefined
         ? String(item.student_selling_price)
         : '',
-    tax_rate_pct:
-      item.tax_rate_pct !== null && item.tax_rate_pct !== undefined
-        ? String(item.tax_rate_pct)
-        : '',
     min_reorder_level:
       item.min_reorder_level !== null && item.min_reorder_level !== undefined
         ? String(item.min_reorder_level)
         : '',
-    fee_component_id: item.fee_component_id ? String(item.fee_component_id) : '',
     is_serialized: Number(item.is_serialized) === 1 ? 1 : 0,
     is_batch_tracked: Number(item.is_batch_tracked) === 1 ? 1 : 0,
     status: Number(item.status) === 2 ? 2 : 1,
@@ -115,7 +107,6 @@ const InventoryItemForm = () => {
   const [categories, setCategories] = useState([]);
   const [units, setUnits] = useState([]);
   const [itemTypes, setItemTypes] = useState([]);
-  const [feeComponents, setFeeComponents] = useState([]);
 
   const [form, setForm] = useState(() =>
     isEdit && stateItem ? mapItemToForm(stateItem) : { ...EMPTY_FORM }
@@ -133,26 +124,18 @@ const InventoryItemForm = () => {
           fetchInventoryCategoriesApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
           fetchInventoryUnitsApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
           fetchInventoryItemTypesApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
-          adminFeesApi.getAllComponents().catch(() => ({ data: [] })),
         ];
 
         if (isEdit) {
           requests.push(fetchInventoryItemByIdApi(id));
         }
 
-        const [catRes, unitRes, itemTypeRes, feeRes, itemRes] = await Promise.all(requests);
+        const [catRes, unitRes, itemTypeRes, itemRes] = await Promise.all(requests);
         if (!active) return;
 
         setCategories(unwrapListResponse(catRes));
         setUnits(unwrapListResponse(unitRes));
         setItemTypes(unwrapListResponse(itemTypeRes));
-
-        const feeCompList = Array.isArray(feeRes?.data?.components)
-          ? feeRes.data.components
-          : Array.isArray(feeRes?.components)
-          ? feeRes.components
-          : unwrapListResponse(feeRes);
-        setFeeComponents(feeCompList);
 
         if (isEdit) {
           const fetchedItem = itemRes?.data ?? itemRes;
@@ -207,11 +190,6 @@ const InventoryItemForm = () => {
     }
     return base;
   }, [units, isEdit, form.base_unit_id, form._currentUnitLabel]);
-
-  const feeComponentOptions = useMemo(
-    () => feeComponents.map((fc) => ({ value: String(fc.id), label: fc.name })),
-    [feeComponents]
-  );
 
   const itemTypeOptions = useMemo(() => {
     const base = itemTypes.map((opt) => ({
@@ -304,9 +282,7 @@ const InventoryItemForm = () => {
         form.standard_purchase_price !== '' ? Number(form.standard_purchase_price) : 0,
       student_selling_price:
         form.student_selling_price !== '' ? Number(form.student_selling_price) : 0,
-      tax_rate_pct: form.tax_rate_pct !== '' ? Number(form.tax_rate_pct) : 0,
       min_reorder_level: form.min_reorder_level !== '' ? Number(form.min_reorder_level) : 0,
-      fee_component_id: form.fee_component_id ? Number(form.fee_component_id) : null,
       is_serialized: form.is_serialized ? 1 : 0,
       is_batch_tracked: form.is_batch_tracked ? 1 : 0,
       status: Number(form.status) === 2 ? 2 : 1,
@@ -577,7 +553,7 @@ const InventoryItemForm = () => {
                   Tracking &amp; Pricing
                 </h5>
                 <Row className="g-3">
-                  <Col md={3}>
+                  <Col md={4}>
                     <Form.Group controlId="itemPurchasePrice">
                       <Form.Label className="fw-semibold">
                         Standard Purchase Price (₹)
@@ -594,7 +570,7 @@ const InventoryItemForm = () => {
                       />
                     </Form.Group>
                   </Col>
-                  <Col md={3}>
+                  <Col md={4}>
                     <Form.Group controlId="itemSellingPrice">
                       <Form.Label className="fw-semibold">
                         Student Selling Price (₹)
@@ -611,21 +587,7 @@ const InventoryItemForm = () => {
                       />
                     </Form.Group>
                   </Col>
-                  <Col md={3}>
-                    <Form.Group controlId="itemTaxRate">
-                      <Form.Label className="fw-semibold">Tax Rate (%)</Form.Label>
-                      <Form.Control
-                        type="number"
-                        min="0"
-                        max="100"
-                        step="0.01"
-                        placeholder="0"
-                        value={form.tax_rate_pct}
-                        onChange={(e) => setForm({ ...form, tax_rate_pct: e.target.value })}
-                      />
-                    </Form.Group>
-                  </Col>
-                  <Col md={3}>
+                  <Col md={4}>
                     <Form.Group controlId="itemReorderLevel">
                       <Form.Label className="fw-semibold">Min Reorder Level</Form.Label>
                       <Form.Control
@@ -641,25 +603,7 @@ const InventoryItemForm = () => {
                     </Form.Group>
                   </Col>
 
-                  <Col md={6}>
-                    <Form.Group controlId="itemFeeComponent">
-                      <Form.Label className="fw-semibold">
-                        Linked Fee Component (Optional)
-                      </Form.Label>
-                      <AppSelect
-                        id="itemFeeComponent"
-                        options={feeComponentOptions}
-                        value={findSelectOption(feeComponentOptions, form.fee_component_id)}
-                        onChange={(opt) =>
-                          setForm({ ...form, fee_component_id: opt ? opt.value : '' })
-                        }
-                        placeholder="None"
-                        isClearable
-                      />
-                    </Form.Group>
-                  </Col>
-
-                  <Col md={6} className="d-flex align-items-end">
+                  <Col xs={12}>
                     <Row className="g-3 w-100 pb-1">
                       <Col sm={6}>
                         <Form.Check

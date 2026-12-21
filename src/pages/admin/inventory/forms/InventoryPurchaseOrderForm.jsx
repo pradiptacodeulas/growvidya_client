@@ -184,7 +184,6 @@ const InventoryPurchaseOrderForm = () => {
         category_name: catName,
         standard_purchase_price:
           ri.standard_purchase_price ?? catalogItem?.standard_purchase_price ?? 0,
-        tax_rate_pct: ri.tax_rate_pct ?? catalogItem?.tax_rate_pct ?? 0,
       });
     }
     return list;
@@ -246,14 +245,13 @@ const InventoryPurchaseOrderForm = () => {
           const resolvedCategoryId = ri.category_id ?? catalogItem?.category_id ?? '';
           const resolvedUnitPrice =
             ri.standard_purchase_price ?? catalogItem?.standard_purchase_price ?? 0;
-          const resolvedTaxPct = ri.tax_rate_pct ?? catalogItem?.tax_rate_pct ?? 0;
           return {
             category_id: resolvedCategoryId ? String(resolvedCategoryId) : '',
             item_id: ri.item_id ? String(ri.item_id) : '',
             ordered_qty: String(ri.approved_qty ?? ri.requested_qty ?? 1),
             unit_price: String(resolvedUnitPrice),
             discount_pct: '0',
-            tax_pct: String(resolvedTaxPct),
+            tax_pct: '0',
           };
         });
         toast.info(`Loaded ${nextItems.length} item(s) from ${selectedReq.requisition_no}.`);
@@ -327,7 +325,6 @@ const InventoryPurchaseOrderForm = () => {
                 ? String(selectedItem.category_id)
                 : next[idx].category_id,
               unit_price: String(selectedItem.standard_purchase_price ?? 0),
-              tax_pct: String(selectedItem.tax_rate_pct ?? 0),
             }
           : {}),
       };
