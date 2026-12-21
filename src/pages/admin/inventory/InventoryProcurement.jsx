@@ -778,6 +778,20 @@ const InventoryProcurement = () => {
                               gap={1}
                               className="justify-content-end flex-wrap"
                             >
+                              <Button
+                                type="button"
+                                variant="outline-secondary"
+                                size="sm"
+                                onClick={() =>
+                                  navigate(`/admin/inventory/purchase-orders/view/${po.id}`, {
+                                    state: { purchaseOrder: po },
+                                  })
+                                }
+                                title="View Purchase Order"
+                              >
+                                <i className="ti ti-eye me-1"></i>
+                                View
+                              </Button>
                               {canApprove && (
                                 <Button
                                   type="button"
@@ -825,9 +839,6 @@ const InventoryProcurement = () => {
                                 >
                                   Cancel
                                 </Button>
-                              )}
-                              {!canApprove && !canSendToVendor && !canReceiveGrn && !canCancel && (
-                                <span className="text-muted small">-</span>
                               )}
                             </Stack>
                           </td>

@@ -258,6 +258,11 @@ export const fetchInventoryPurchaseOrdersApi = async (params = {}) => {
   return res.data;
 };
 
+export const fetchInventoryPurchaseOrderByIdApi = async (id) => {
+  const res = await axiosInstance.get(`/admin/inventory/purchase-orders/${id}`);
+  return res.data;
+};
+
 export const createInventoryPurchaseOrderApi = async (data) => {
   const res = await axiosInstance.post('/admin/inventory/purchase-orders', data);
   return res.data;

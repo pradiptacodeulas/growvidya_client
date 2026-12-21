@@ -1,13 +1,16 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { toast } from '../../../../utils/toast';
 import {
+  Alert,
+  Badge,
   Button,
   Card,
   Col,
   Form,
   Row,
   Spinner,
+  Stack,
   Table,
 } from 'react-bootstrap';
 import AppSelect from '../../../../components/common/AppSelect';
@@ -17,6 +20,7 @@ import {
   fetchInventoryCategoriesApi,
   fetchInventoryItemsApi,
   fetchInventoryRequisitionsApi,
+  fetchInventoryPurchaseOrderByIdApi,
   createInventoryPurchaseOrderApi,
 } from '../../../../api/adminInventory.api';
 import {
@@ -49,11 +53,49 @@ const formatInr = (val) =>
     maximumFractionDigits: 2,
   })}`;
 
-const InventoryPurchaseOrderForm = () => {
+const formatDisplayDate = (val) => {
+  if (!val) return '-';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return String(val);
+  return d.toLocaleDateString('en-GB');
+};
+
+const formatDisplayDateTime = (val) => {
+  if (!val) return '-';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return String(val);
+  return d.toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+const getPoStatusBadge = (status) => {
+  const s = String(status || '').toUpperCase();
+  if (s === 'FULLY_RECEIVED' || s === 'APPROVED' || s === 'CLOSED') {
+    return { bg: 'success', text: undefined };
+  }
+  if (s === 'CANCELLED') return { bg: 'danger', text: undefined };
+  if (s === 'PENDING_APPROVAL') return { bg: 'warning', text: 'dark' };
+  if (s === 'DRAFT') return { bg: 'secondary', text: undefined };
+  return { bg: 'info', text: 'dark' };
+};
+
+const InventoryPurchaseOrderForm = ({ readOnly = false }) => {
+  const { id } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
+
+  const isViewMode = Boolean(readOnly && id);
+  const statePo = location.state?.purchaseOrder || null;
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [viewPo, setViewPo] = useState(() => (isViewMode && statePo ? statePo : null));
 
   const [suppliers, setSuppliers] = useState([]);
   const [stores, setStores] = useState([]);
@@ -75,9 +117,23 @@ const InventoryPurchaseOrderForm = () => {
   useEffect(() => {
     let active = true;
 
-    const loadDropdowns = async () => {
+    const loadFormData = async () => {
       try {
         setLoading(true);
+        setLoadError('');
+
+        if (isViewMode) {
+          const poRes = await fetchInventoryPurchaseOrderByIdApi(id);
+          if (!active) return;
+          const loadedPo = poRes?.data || null;
+          if (!loadedPo) {
+            setLoadError('Purchase order not found.');
+            return;
+          }
+          setViewPo(loadedPo);
+          return;
+        }
+
         const [supRes, stRes, catRes, itRes, reqRes] = await Promise.all([
           fetchInventorySuppliersApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
           fetchInventoryStoresApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
@@ -100,18 +156,25 @@ const InventoryPurchaseOrderForm = () => {
         setApprovedRequisitions(reqList);
       } catch (err) {
         if (active) {
-          toast.error(getApiErrorMessage(err, 'Failed to load purchase order form options.'));
+          const msg = getApiErrorMessage(
+            err,
+            isViewMode
+              ? 'Failed to load purchase order details.'
+              : 'Failed to load purchase order form options.'
+          );
+          if (isViewMode) setLoadError(msg);
+          toast.error(msg);
         }
       } finally {
         if (active) setLoading(false);
       }
     };
 
-    loadDropdowns();
+    loadFormData();
     return () => {
       active = false;
     };
-  }, []);
+  }, [id, isViewMode]);
 
   const supplierOptions = useMemo(
     () => suppliers.map((s) => ({ value: String(s.id), label: s.company_name })),
@@ -403,6 +466,300 @@ const InventoryPurchaseOrderForm = () => {
       setSaving(false);
     }
   };
+
+  if (isViewMode) {
+    const poBadge = getPoStatusBadge(viewPo?.po_status);
+    const poItems = Array.isArray(viewPo?.items) ? viewPo.items : [];
+    return (
+      <div className="content">
+        <Row className="align-items-center justify-content-between mb-3 g-2">
+          <Col>
+            <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center">
+              <h3 className="mb-0 fw-bold">View Purchase Order (PO)</h3>
+              {viewPo?.po_number && (
+                <Badge bg="light" text="primary" className="border fs-6">
+                  {viewPo.po_number}
+                </Badge>
+              )}
+              {viewPo?.po_status && (
+                <Badge bg={poBadge.bg} text={poBadge.text}>
+                  {viewPo.po_status}
+                </Badge>
+              )}
+            </Stack>
+          </Col>
+          <Col xs="auto">
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={() => navigate('/admin/inventory/purchase-orders')}
+            >
+              &larr; Back to Purchase Orders
+            </Button>
+          </Col>
+        </Row>
+
+        {loading ? (
+          <Card className="shadow-sm">
+            <Card.Body className="text-center py-5 text-muted">
+              <Spinner animation="border" className="mb-2" />
+              <div>Loading purchase order details...</div>
+            </Card.Body>
+          </Card>
+        ) : loadError || !viewPo ? (
+          <Alert variant="danger" className="mb-0">
+            <div className="fw-semibold mb-2">{loadError || 'Purchase order not found.'}</div>
+            <Button
+              variant="outline-danger"
+              size="sm"
+              onClick={() => navigate('/admin/inventory/purchase-orders')}
+            >
+              Back to Purchase Orders
+            </Button>
+          </Alert>
+        ) : (
+          <Card className="shadow-sm">
+            <Card.Body>
+              {/* Audit Metadata */}
+              <div className="bg-light border rounded p-3 mb-4">
+                <Row className="g-3 small">
+                  <Col xs={6} md={3}>
+                    <div className="text-muted">Created By</div>
+                    <div className="fw-semibold">{viewPo.created_by_name?.trim() || '-'}</div>
+                  </Col>
+                  <Col xs={6} md={3}>
+                    <div className="text-muted">Created At</div>
+                    <div className="fw-semibold">{formatDisplayDateTime(viewPo.created_at)}</div>
+                  </Col>
+                  {viewPo.approved_at && (
+                    <>
+                      <Col xs={6} md={3}>
+                        <div className="text-muted">Approved By</div>
+                        <div className="fw-semibold">{viewPo.approved_by_name?.trim() || '-'}</div>
+                      </Col>
+                      <Col xs={6} md={3}>
+                        <div className="text-muted">Approved At</div>
+                        <div className="fw-semibold">
+                          {formatDisplayDateTime(viewPo.approved_at)}
+                        </div>
+                      </Col>
+                    </>
+                  )}
+                </Row>
+              </div>
+
+              {/* Section 1: PO Header */}
+              <div className="mb-4">
+                <h5 className="fw-bold border-bottom pb-2 mb-3">Purchase Order Header</h5>
+                <Row className="g-3">
+                  <Col md={4}>
+                    <Form.Group>
+                      <Form.Label className="fw-semibold">Supplier</Form.Label>
+                      <Form.Control
+                        type="text"
+                        value={
+                          viewPo.supplier_name
+                            ? `${viewPo.supplier_name}${viewPo.supplier_code ? ` (${viewPo.supplier_code})` : ''}`
+                            : '-'
+                        }
+                        disabled
+                      />
+                    </Form.Group>
+                  </Col>
+
+                  <Col md={4}>
+                    <Form.Group>
+                      <Form.Label className="fw-semibold">Receiving Store</Form.Label>
+                      <Form.Control
+                        type="text"
+                        value={viewPo.receiving_store_name || '-'}
+                        disabled
+                      />
+                    </Form.Group>
+                  </Col>
+
+                  <Col md={4}>
+                    <Form.Group>
+                      <Form.Label className="fw-semibold">Linked Requisition</Form.Label>
+                      <Form.Control
+                        type="text"
+                        value={viewPo.requisition_no || 'None — Direct PO'}
+                        disabled
+                      />
+                    </Form.Group>
+                  </Col>
+
+                  <Col md={4}>
+                    <Form.Group>
+                      <Form.Label className="fw-semibold">Order Date</Form.Label>
+                      <Form.Control
+                        type="text"
+                        value={formatDisplayDate(viewPo.order_date)}
+                        disabled
+                      />
+                    </Form.Group>
+                  </Col>
+
+                  <Col md={4}>
+                    <Form.Group>
+                      <Form.Label className="fw-semibold">Expected Delivery Date</Form.Label>
+                      <Form.Control
+                        type="text"
+                        value={formatDisplayDate(viewPo.expected_delivery_date)}
+                        disabled
+                      />
+                    </Form.Group>
+                  </Col>
+
+                  <Col md={4}>
+                    <Form.Group>
+                      <Form.Label className="fw-semibold">Freight Charges (₹)</Form.Label>
+                      <Form.Control
+                        type="text"
+                        value={formatInr(viewPo.freight_charges)}
+                        disabled
+                      />
+                    </Form.Group>
+                  </Col>
+
+                  {(viewPo.supplier_phone || viewPo.supplier_email) && (
+                    <Col xs={12}>
+                      <div className="small text-muted">
+                        <strong>Supplier Contact:</strong>{' '}
+                        {[viewPo.supplier_phone, viewPo.supplier_email].filter(Boolean).join(' • ')}
+                      </div>
+                    </Col>
+                  )}
+
+                  <Col xs={12}>
+                    <Form.Group>
+                      <Form.Label className="fw-semibold">Remarks</Form.Label>
+                      <Form.Control
+                        as="textarea"
+                        rows={2}
+                        value={viewPo.remarks || ''}
+                        placeholder="No remarks provided"
+                        disabled
+                      />
+                    </Form.Group>
+                  </Col>
+                </Row>
+              </div>
+
+              {/* Section 2: Order Line Items Table */}
+              <div>
+                <h5 className="fw-bold border-bottom pb-2 mb-3">Order Line Items</h5>
+                <Table bordered hover responsive className="align-middle mb-0">
+                  <thead className="table-light">
+                    <tr className="small text-muted">
+                      <th style={{ width: '44px' }} className="text-center">
+                        #
+                      </th>
+                      <th>Category</th>
+                      <th>Catalog Item</th>
+                      <th className="text-end">Ordered Qty</th>
+                      <th className="text-end">Received Qty</th>
+                      <th className="text-end">Unit Price (₹)</th>
+                      <th className="text-end">Discount (%)</th>
+                      <th className="text-end">Tax (%)</th>
+                      <th className="text-end">Line Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {poItems.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="text-center py-3 text-muted">
+                          No line items recorded.
+                        </td>
+                      </tr>
+                    ) : (
+                      poItems.map((pi, idx) => {
+                        const unitSuffix = pi.unit_symbol ? ` ${pi.unit_symbol}` : '';
+                        return (
+                          <tr key={pi.id || idx}>
+                            <td className="text-center text-muted small fw-semibold">{idx + 1}</td>
+                            <td>{pi.category_name || '-'}</td>
+                            <td className="fw-semibold">
+                              {pi.item_name}
+                              {pi.sku_code ? (
+                                <span className="text-muted small ms-1">({pi.sku_code})</span>
+                              ) : null}
+                            </td>
+                            <td className="text-end">
+                              {Number(pi.ordered_qty || 0)}
+                              {unitSuffix}
+                            </td>
+                            <td className="text-end">
+                              {Number(pi.received_accepted_qty || 0)}
+                              {unitSuffix}
+                            </td>
+                            <td className="text-end">{formatInr(pi.unit_price)}</td>
+                            <td className="text-end">{Number(pi.discount_pct || 0)}%</td>
+                            <td className="text-end">{Number(pi.tax_pct || 0)}%</td>
+                            <td className="text-end fw-semibold">{formatInr(pi.line_total)}</td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                  <tfoot className="table-light">
+                    <tr>
+                      <td colSpan={8} className="text-end text-muted small fw-semibold">
+                        Subtotal
+                      </td>
+                      <td className="text-end fw-semibold">{formatInr(viewPo.subtotal_amount)}</td>
+                    </tr>
+                    {Number(viewPo.discount_amount || 0) > 0 && (
+                      <tr>
+                        <td colSpan={8} className="text-end text-muted small fw-semibold">
+                          Discount
+                        </td>
+                        <td className="text-end fw-semibold text-success">
+                          -{formatInr(viewPo.discount_amount)}
+                        </td>
+                      </tr>
+                    )}
+                    {Number(viewPo.tax_amount || 0) > 0 && (
+                      <tr>
+                        <td colSpan={8} className="text-end text-muted small fw-semibold">
+                          Tax
+                        </td>
+                        <td className="text-end fw-semibold">{formatInr(viewPo.tax_amount)}</td>
+                      </tr>
+                    )}
+                    <tr>
+                      <td colSpan={8} className="text-end text-muted small fw-semibold">
+                        Freight Charges
+                      </td>
+                      <td className="text-end fw-semibold">{formatInr(viewPo.freight_charges)}</td>
+                    </tr>
+                    <tr>
+                      <td colSpan={8} className="text-end fw-bold">
+                        Grand Total
+                      </td>
+                      <td className="text-end fw-bold text-primary fs-6">
+                        {formatInr(viewPo.grand_total)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </Table>
+              </div>
+            </Card.Body>
+
+            <Card.Footer className="bg-white d-flex justify-content-end">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => navigate('/admin/inventory/purchase-orders')}
+              >
+                Back to Purchase Orders
+              </Button>
+            </Card.Footer>
+          </Card>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="content">
