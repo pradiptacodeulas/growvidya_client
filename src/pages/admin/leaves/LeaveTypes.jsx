@@ -10,6 +10,7 @@ import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import { confirmAction } from '../../../utils/confirmModal';
 import { encodeParam } from '../../../utils/idHelper';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 
 const LeaveTypes = () => {
   const [types, setTypes] = useState([]);
@@ -19,15 +20,16 @@ const LeaveTypes = () => {
   const loadTypes = useCallback(async (branchOverride) => {
     try {
       setLoading(true);
-      const bId =
+      const rawBranch =
         branchOverride !== undefined
           ? branchOverride
-          : localStorage.getItem('active_branch_id') || 'all';
-      const params = bId && bId !== 'all' ? { branch_id: bId } : {};
+          : localStorage.getItem('active_branch_id');
+      const parsedBranchId = parsePositiveBranchId(rawBranch);
+      const params = parsedBranchId ? { branch_id: parsedBranchId } : {};
       const res = await fetchLeaveTypesApi(params);
       setTypes(res?.data?.types || res?.types || []);
       setSelectedIds([]);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load leave assigns.');
     } finally {
       setLoading(false);
@@ -35,11 +37,13 @@ const LeaveTypes = () => {
   }, []);
 
   useEffect(() => {
-    const currentBranch = localStorage.getItem('active_branch_id') || 'all';
+    const currentBranch = parsePositiveBranchId(localStorage.getItem('active_branch_id'));
     loadTypes(currentBranch);
 
     const handleBranchChange = (e) => {
-      const newBranch = e?.detail?.branchId ?? localStorage.getItem('active_branch_id') ?? 'all';
+      const newBranch = parsePositiveBranchId(
+        e?.detail?.branchId ?? localStorage.getItem('active_branch_id')
+      );
       loadTypes(newBranch);
     };
 
@@ -150,13 +154,7 @@ const LeaveTypes = () => {
               {row.branch_name}
             </Badge>
           ) : (
-            <Badge
-              bg="secondary-subtle"
-              text="secondary-emphasis"
-              className="border border-secondary-subtle d-inline-flex align-items-center"
-            >
-              <i className="ti ti-world me-1"></i>All Campuses
-            </Badge>
+            <span className="text-muted">—</span>
           ),
       },
       {

@@ -20,7 +20,6 @@ import adminAcademicApi from '../../../api/adminAcademic.api';
 import adminStudentApi from '../../../api/adminStudent.api';
 import {
   downloadFeeReceiptPdf,
-  openFeeReceiptByIdInTab,
   openFeeReceiptPdfInTab,
   printFeeReceiptPdf,
 } from '../../../pdf/feeReceiptPdf';
@@ -52,8 +51,6 @@ const FeesCollectionDashboard = () => {
   const [students, setStudents] = useState([]);
   const [loadingSections, setLoadingSections] = useState(false);
   const [loadingStudents, setLoadingStudents] = useState(false);
-  const [recentPayments, setRecentPayments] = useState([]);
-  const [loading, setLoading] = useState(true);
 
   const selectedYearRef = useRef('');
   const dashboardReqIdRef = useRef(0);
@@ -107,30 +104,20 @@ const FeesCollectionDashboard = () => {
   const loadDashboardMetrics = async (academicYearId = '') => {
     const reqId = ++dashboardReqIdRef.current;
     try {
-      setLoading(true);
       const params = academicYearId ? { academic_year_id: academicYearId } : {};
-      const [statsRes, payRes] = await Promise.all([
-        adminFeesApi.getCollectionStats(params),
-        adminFeesApi.getAllPayments(params),
-      ]);
+      const statsRes = await adminFeesApi.getCollectionStats(params);
       if (reqId !== dashboardReqIdRef.current) return;
 
       setStats(statsRes?.data || { totalInvoiced: 0, totalCollected: 0, totalDue: 0 });
-      setRecentPayments(payRes?.data?.payments || []);
     } catch (err) {
       if (reqId !== dashboardReqIdRef.current) return;
       console.error('Failed to load fees dashboard data:', err);
       toast.error('Failed to load fees collection overview');
-    } finally {
-      if (reqId === dashboardReqIdRef.current) {
-        setLoading(false);
-      }
     }
   };
 
   const fetchInitialData = async () => {
     try {
-      setLoading(true);
       setLoadingYears(true);
 
       // Reset quick-collect selections on initial load / branch switch
@@ -178,7 +165,6 @@ const FeesCollectionDashboard = () => {
     } catch (err) {
       console.error('Failed to load fees dashboard initial data:', err);
       toast.error('Failed to load fees collection overview');
-      setLoading(false);
     } finally {
       setLoadingYears(false);
     }
@@ -742,148 +728,6 @@ const FeesCollectionDashboard = () => {
               </Table>
             </div>
           )}
-        </Card.Body>
-      </Card>
-
-      {/* Recent Payments Log */}
-      <Card className="shadow-sm">
-        <Card.Header className="bg-white py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <Card.Title as="h5" className="mb-0 fw-bold">
-            Recent Fee Collections
-            <Badge bg="info-subtle" text="info" className="ms-2 border border-info-subtle fw-normal fs-12">
-              {activeAcademicYearLabel}
-            </Badge>
-          </Card.Title>
-          <Button as={Link} to="/admin/fees/payments" variant="link" size="sm" className="text-decoration-none">
-            View All Collections &rarr;
-          </Button>
-        </Card.Header>
-        <Card.Body className="p-0">
-          <Table striped bordered hover responsive className="align-middle mb-0">
-            <thead className="table-light">
-              <tr>
-                <th>Receipt #</th>
-                <th>Txn #</th>
-                <th>Student</th>
-                <th>Class &amp; Sec</th>
-                <th>Payment Method</th>
-                <th>Date</th>
-                <th>Amount Paid</th>
-                <th>Status</th>
-                <th>Receipt</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={9} className="text-center py-4 text-muted">
-                    <Spinner animation="border" variant="primary" size="sm" className="me-2" />
-                    Loading recent collections...
-                  </td>
-                </tr>
-              ) : recentPayments.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="text-center py-4">
-                    <NoData
-                      title="No Payment Records Found"
-                      message="No fee payment records found."
-                      imageHeight={90}
-                      py={2}
-                    />
-                  </td>
-                </tr>
-              ) : (
-                recentPayments.slice(0, 10).map((pay) => (
-                  <tr key={`pay-${pay.id}`}>
-                    <td className="fw-bold text-primary">{pay.receipt_no}</td>
-                    <td>
-                      <small className="text-muted">{pay.txn_no}</small>
-                    </td>
-                    <td className="fw-semibold">
-                      {pay.first_name || pay.student_name} {pay.last_name || ''}
-                      <br />
-                      <small className="text-muted">Adm: {pay.admission_number || pay.admission_no || '-'}</small>
-                    </td>
-                    <td>
-                      {pay.class_name || '-'} {pay.section_name && `- ${pay.section_name}`}
-                    </td>
-                    <td>
-                      <Badge bg="light" text="dark" className="border">
-                        {pay.payment_method === 'UPI' ? 'UPI / Online Transfer' : pay.payment_method}
-                      </Badge>
-                    </td>
-                    <td>
-                      {new Date(pay.payment_date).toLocaleDateString('en-GB', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
-                    </td>
-                    <td className="fw-bold text-success">
-                      ₹{Number(pay.amount_paid).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-                    <td>
-                      {(() => {
-                        const s = (pay.status || '').toLowerCase();
-                        if (s.includes('pending')) {
-                          return (
-                            <Badge
-                              bg=""
-                              className="bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1"
-                            >
-                              <i className="ti ti-clock me-1"></i>Pending Verification
-                            </Badge>
-                          );
-                        }
-                        if (s.includes('reject')) {
-                          return (
-                            <Badge
-                              bg=""
-                              className="bg-danger-subtle text-danger-emphasis border border-danger-subtle px-2 py-1"
-                            >
-                              <i className="ti ti-circle-x me-1"></i>Rejected
-                            </Badge>
-                          );
-                        }
-                        return (
-                          <Badge
-                            bg=""
-                            className="bg-success-subtle text-success-emphasis border border-success-subtle px-2 py-1"
-                          >
-                            <i className="ti ti-circle-check me-1"></i>Success
-                          </Badge>
-                        );
-                      })()}
-                    </td>
-                    <td>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline-secondary"
-                        onClick={async () => {
-                          try {
-                            await openFeeReceiptByIdInTab(pay.id, {
-                              receiptNo: pay.receipt_no || '',
-                              fallbackContext: {
-                                schoolName: user?.schoolName || user?.school_name || '',
-                              },
-                            });
-                          } catch (err) {
-                            console.error('Failed to open receipt PDF:', err);
-                            toast.error(
-                              err?.response?.data?.message || err?.message || 'Failed to open receipt PDF.'
-                            );
-                          }
-                        }}
-                      >
-                        <i className="ti ti-file-text me-1"></i>Receipt
-                      </Button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </Table>
         </Card.Body>
       </Card>
 

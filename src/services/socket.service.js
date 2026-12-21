@@ -2,13 +2,38 @@ import { io } from 'socket.io-client';
 import { getServerBaseUrl } from '../utils/url.util';
 
 let socket = null;
+let lastReconnectAt = 0;
 
 /**
  * Keep socket handshake auth synced whenever the access token is silently rotated
+ * or when switching parent school/branch; cleanly disconnects & reconnects so the
+ * server immediately leaves old branch/school Socket.IO rooms and joins new ones.
  */
+export const reconnectSocket = (token = null, { force = false } = {}) => {
+  if (!socket) return null;
+  const nextToken = token || getActiveAuthToken();
+  if (!nextToken) return socket;
+
+  const previousToken = socket.auth?.token;
+  socket.auth = { token: nextToken };
+
+  const tokenChanged = previousToken !== nextToken;
+  const recentlyReconnectedSameToken =
+    !tokenChanged && Date.now() - lastReconnectAt < 500;
+
+  if (tokenChanged || (force && !recentlyReconnectedSameToken)) {
+    lastReconnectAt = Date.now();
+    if (socket.connected) {
+      socket.disconnect();
+    }
+    socket.connect();
+  }
+  return socket;
+};
+
 export const updateSocketAuthToken = (token) => {
   if (socket && token) {
-    socket.auth = { token };
+    reconnectSocket(token);
   }
 };
 
@@ -68,6 +93,11 @@ export const connectSocket = () => {
   if (!effectiveToken) return null;
 
   if (socket && socket.connected) {
+    if (socket.auth?.token !== effectiveToken) {
+      socket.auth = { token: effectiveToken };
+      socket.disconnect();
+      socket.connect();
+    }
     return socket;
   }
 

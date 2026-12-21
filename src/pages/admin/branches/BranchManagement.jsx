@@ -563,16 +563,6 @@ const BranchManagement = () => {
           res.message ||
             'Branch and all its students, teachers, and campus data have been permanently deleted.'
         );
-        if (
-          typeof window !== 'undefined' &&
-          String(localStorage.getItem('active_branch_id')) === String(branchToDelete.id)
-        ) {
-          localStorage.setItem('active_branch_id', 'all');
-          localStorage.removeItem('active_branch_name');
-          window.dispatchEvent(
-            new CustomEvent('branch_changed', { detail: { branchId: null, branchName: null } })
-          );
-        }
         setShowDeleteModal(false);
         setBranchToDelete(null);
         setDeleteStep('warning');
@@ -580,6 +570,7 @@ const BranchManagement = () => {
         setDeleteOtp('');
         setDeleteOtpMeta(null);
         loadBranches();
+        // Triggers BranchContext.refreshBranches(), which smoothly switches to Main Campus if the active branch was deleted
         window.dispatchEvent(new CustomEvent('branch_list_updated'));
       } else {
         toast.error(res?.message || 'Failed to delete branch.');

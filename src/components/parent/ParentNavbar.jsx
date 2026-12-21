@@ -27,6 +27,7 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
   useEffect(() => {
     const loadAcademicYears = async () => {
       try {
+        setSelectedYear('');
         const res = await fetchParentAcademicYearsApi();
         const years = Array.isArray(res?.data?.data)
           ? res.data.data
@@ -57,7 +58,7 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
     };
 
     loadAcademicYears();
-  }, [activeSchoolId]);
+  }, [activeSchoolId, activeChild?.branch_id, activeChild?.id]);
 
   useEffect(() => {
     const loadNoticesAndActivities = async () => {

@@ -6,6 +6,11 @@ import { toast } from '../../../utils/toast';
 import { fetchStudyMaterialByIdApi, fetchStudyMaterialsApi } from '../../../api/adminAcademic.api';
 import { fetchTeacherStudyMaterialByIdApi, fetchTeacherStudyMaterialsApi } from '../../../api/teacherAcademic.api';
 import { resolveImageUrl, getApiBaseUrl } from '../../../utils/url.util';
+import {
+  shouldAttachAdminBranchHeader,
+  getAdminBranchHeaderValue,
+  getPortalTypeHeader,
+} from '../../../utils/branchHeader.util';
 import { decodeParam } from '../../../utils/idHelper';
 import RichTextViewer from '../../../components/common/RichTextViewer';
 
@@ -117,10 +122,19 @@ const ViewStudyMaterial = () => {
     const staticUrl = resolveImageUrl(material.attachment);
 
     try {
+      const portalTypeHeader = getPortalTypeHeader();
+      const adminBranchId =
+        !isTeacher && shouldAttachAdminBranchHeader(downloadPath)
+          ? getAdminBranchHeaderValue()
+          : null;
+
       // 1. Try backend download endpoint
       const res = await fetch(apiDownloadUrl, {
+        credentials: 'include',
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(portalTypeHeader ? { 'X-Portal-Type': portalTypeHeader } : {}),
+          ...(adminBranchId ? { 'X-Branch-Id': adminBranchId } : {}),
         },
       });
 

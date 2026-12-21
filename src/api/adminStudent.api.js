@@ -1,11 +1,22 @@
 import axios from 'axios';
 import { apiFetch } from './fetch.config';
+import {
+  parsePositiveBranchId,
+  shouldAttachAdminBranchHeader,
+} from '../utils/branchHeader.util';
 
 const CSV_API_BASE_URL = import.meta.env.VITE_CSV_API_BASE_URL;
 
 const getAdminAuthHeaders = () => {
+  if (typeof window === 'undefined') return {};
   const token = localStorage.getItem('admin_token') || localStorage.getItem('token');
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  const activeBranch = shouldAttachAdminBranchHeader('/admin/students/csv')
+    ? parsePositiveBranchId(localStorage.getItem('active_branch_id'))
+    : null;
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(activeBranch ? { 'X-Branch-Id': String(activeBranch) } : {}),
+  };
 };
 
 export const fetchStudentsApi = async (params = {}) => {

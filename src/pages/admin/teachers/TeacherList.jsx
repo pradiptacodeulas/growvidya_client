@@ -35,6 +35,7 @@ import InfiniteScrollFooter from '../../../components/common/InfiniteScrollFoote
 import useServerInfiniteScroll from '../../../hooks/useServerInfiniteScroll';
 import NoData from '../../../components/common/NoData';
 import { encodeParam } from '../../../utils/idHelper';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 
 const SERVER_BASE_URL = getServerBaseUrl();
 
@@ -115,6 +116,7 @@ const TeacherList = () => {
     qualification: '',
     gender: '1',
     status: 1,
+    branch_id: null,
   });
 
   const loadAcademicMasters = async () => {
@@ -293,6 +295,7 @@ const TeacherList = () => {
       qualification: '',
       gender: '1',
       status: 1,
+      branch_id: null,
     });
     setShowModal(true);
   };
@@ -314,6 +317,7 @@ const TeacherList = () => {
       qualification: t.qualification || '',
       gender: t.gender ? String(t.gender) : '',
       status: t.status !== undefined ? t.status : 1,
+      branch_id: t.branch_id ?? t.branchId ?? null,
     });
     setShowModal(true);
   };
@@ -330,13 +334,14 @@ const TeacherList = () => {
     }
 
     try {
-      const selectedBranchId = localStorage.getItem('selected_branch_id');
+      const activeBranchId = parsePositiveBranchId(localStorage.getItem('active_branch_id'));
+      const existingBranchId = parsePositiveBranchId(formData.branch_id);
+      const resolvedBranchId = editingTeacherId
+        ? existingBranchId ?? activeBranchId
+        : activeBranchId;
       const payload = {
         ...formData,
-        branch_id:
-          selectedBranchId && selectedBranchId !== 'all' && selectedBranchId !== 'null'
-            ? Number(selectedBranchId)
-            : null,
+        branch_id: resolvedBranchId ?? null,
       };
       if (imagePreview && imagePreview.startsWith('data:image')) {
         payload.picture = imagePreview;
@@ -422,9 +427,9 @@ const TeacherList = () => {
       const formData = new FormData();
       formData.append('file', importFile);
 
-      const activeBranchId = localStorage.getItem('active_branch_id') || localStorage.getItem('selected_branch_id');
-      if (activeBranchId && activeBranchId !== 'all' && activeBranchId !== 'null') {
-        formData.append('branch_id', activeBranchId);
+      const activeBranchId = parsePositiveBranchId(localStorage.getItem('active_branch_id'));
+      if (activeBranchId) {
+        formData.append('branch_id', String(activeBranchId));
       }
 
       const res = await uploadTeachersCsvApi(formData);

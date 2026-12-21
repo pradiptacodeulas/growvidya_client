@@ -174,8 +174,9 @@ const InventorySetupAndRules = ({ defaultTab = 'store_types' }) => {
   const [savingUnit, setSavingUnit] = useState(false);
   const unitReqSeq = useRef(0);
 
-  // Tab 4: Tenant Settings state
+  // Tab 4: Branch Inventory Settings state
   const [settings, setSettings] = useState(null);
+  const [settingsMessage, setSettingsMessage] = useState('');
   const [settingsLoading, setSettingsLoading] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const settingsReqSeq = useRef(0);
@@ -386,10 +387,19 @@ const InventorySetupAndRules = ({ defaultTab = 'store_types' }) => {
       if (seq !== settingsReqSeq.current) return;
       if (res?.data) {
         setSettings(res.data);
+        setSettingsMessage('');
+      } else {
+        setSettings(null);
+        setSettingsMessage(
+          res?.message ||
+            'Please select a campus branch to view or edit branch inventory governance settings.'
+        );
       }
     } catch (err) {
       if (seq !== settingsReqSeq.current) return;
-      toast.error(getApiErrorMessage(err, 'Failed to load inventory governance settings.'));
+      setSettings(null);
+      setSettingsMessage('');
+      toast.error(getApiErrorMessage(err, 'Failed to load branch inventory governance settings.'));
     } finally {
       if (seq === settingsReqSeq.current) {
         setSettingsLoading(false);
@@ -761,9 +771,9 @@ const InventorySetupAndRules = ({ defaultTab = 'store_types' }) => {
       setSavingSettings(true);
       const res = await updateInventorySettingsApi(settings);
       if (res?.data) setSettings(res.data);
-      toast.success('Inventory tenant settings saved.');
+      toast.success('Branch inventory settings saved.');
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to update settings.'));
+      toast.error(getApiErrorMessage(err, 'Failed to update branch inventory settings.'));
     } finally {
       setSavingSettings(false);
     }
@@ -1323,13 +1333,13 @@ const InventorySetupAndRules = ({ defaultTab = 'store_types' }) => {
           </Card>
         </Tab>
 
-        {/* TAB 4: TENANT INVENTORY RULES & PREFIXES */}
-        <Tab eventKey="settings" title="Tenant Rules & Prefixes">
+        {/* TAB 4: BRANCH INVENTORY RULES & PREFIXES */}
+        <Tab eventKey="settings" title="Branch Rules & Prefixes">
           {settings ? (
             <Card className="shadow-sm">
               <Card.Header className="bg-white py-3">
                 <Card.Title as="h5" className="mb-0 fw-bold">
-                  Tenant Inventory &amp; Asset Governance Settings
+                  Branch Inventory &amp; Asset Governance Settings
                 </Card.Title>
               </Card.Header>
               <Card.Body>
@@ -1464,7 +1474,7 @@ const InventorySetupAndRules = ({ defaultTab = 'store_types' }) => {
                   <div className="d-flex justify-content-end">
                     <Button type="submit" variant="primary" disabled={savingSettings}>
                       {savingSettings && <Spinner animation="border" size="sm" className="me-2" />}
-                      Save Inventory Governance Rules
+                      Save Branch Inventory Rules
                     </Button>
                   </div>
                 </Form>
@@ -1476,10 +1486,10 @@ const InventorySetupAndRules = ({ defaultTab = 'store_types' }) => {
                 {settingsLoading ? (
                   <>
                     <Spinner animation="border" size="sm" className="me-2" />
-                    Loading inventory governance settings...
+                    Loading branch inventory governance settings...
                   </>
                 ) : (
-                  'Inventory governance settings are unavailable.'
+                  settingsMessage || 'Inventory governance settings are unavailable.'
                 )}
               </Card.Body>
             </Card>

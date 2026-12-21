@@ -115,17 +115,17 @@ const AssignmentSectionView = () => {
                     <Col key={sec.id} xl={3} lg={4} md={6}>
                       <Link
                         to={`/admin/academics/assignments/subject/${encodeParam(classId)}/${encodeParam(sec.id)}`}
-                        className="text-decoration-none d-block h-100"
+                        className="text-decoration-none d-block h-100 card-hover-primary-link"
                       >
-                        <Card className="h-100 text-center border shadow-sm">
+                        <Card className="h-100 text-center border shadow-sm card-hover-primary">
                           <Card.Body className="p-4">
                             <div
-                              className="mb-3 mx-auto bg-primary-subtle text-primary rounded-circle d-flex align-items-center justify-content-center"
+                              className="mb-3 mx-auto bg-primary-subtle text-primary rounded-circle d-flex align-items-center justify-content-center card-hover-icon"
                               style={{ width: '56px', height: '56px' }}
                             >
                               <i className="ti ti-grid-dots fs-4"></i>
                             </div>
-                            <h6 className="mb-0 text-dark fw-bold fs-6">
+                            <h6 className="mb-0 text-dark fw-bold fs-6 card-hover-title">
                               {sec.section_name}
                             </h6>
                           </Card.Body>

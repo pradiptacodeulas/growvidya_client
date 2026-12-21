@@ -16,6 +16,12 @@ import {
 } from 'react-bootstrap';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
+import {
+  fetchTeacherClassesApi,
+  fetchTeacherSectionsApi,
+  fetchTeacherAcademicYearsApi,
+} from '../../../api/teacherAcademic.api';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 import AppSelect from '../../../components/common/AppSelect';
 import Avatar from '../../../components/common/Avatar';
 import TableActionMenu from '../../../components/common/TableActionMenu';
@@ -30,12 +36,23 @@ import {
 } from '../../../utils/dropdownSort.util';
 
 const ExamResultsList = () => {
-  const { teacher, isAuthenticated: isTeacherAuth } = useSelector((state) => state.teacherAuth);
-  const isTeacher = Boolean(
-    (typeof window !== 'undefined' && window.location.pathname.startsWith('/teacher')) ||
-      (isTeacherAuth && teacher)
-  );
+  const { teacher, isAuthenticated: isTeacherAuth } = useSelector((state) => state.teacherAuth || {});
+  const isAdminPath = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+  const isTeacherPath = typeof window !== 'undefined' && window.location.pathname.startsWith('/teacher');
+  const isTeacher = !isAdminPath && Boolean(isTeacherPath || (isTeacherAuth && teacher));
+  const teacherBranchId = teacher?.branch_id || teacher?.branchId || null;
   const basePath = isTeacher ? '/teacher' : '/admin';
+
+  const getEffectiveBranchParam = () => {
+    if (isTeacher) {
+      const parsed = parsePositiveBranchId(teacherBranchId);
+      return parsed ? { branch_id: parsed } : {};
+    }
+    const parsed = parsePositiveBranchId(
+      typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null
+    );
+    return parsed ? { branch_id: parsed } : {};
+  };
 
   const decodeParamId = (val) => {
     if (!val) return '';
@@ -86,10 +103,11 @@ const ExamResultsList = () => {
     }
     try {
       setSectionsLoading(true);
-      const activeBranchId = localStorage.getItem('active_branch_id');
-      const branchParam =
-        activeBranchId && activeBranchId !== 'all' ? { branch_id: activeBranchId } : {};
-      const res = await adminAcademicApi.fetchSectionsApi({
+      const branchParam = getEffectiveBranchParam();
+      const fetchSections = isTeacher
+        ? fetchTeacherSectionsApi
+        : adminAcademicApi.fetchSectionsApi;
+      const res = await fetchSections({
         class_id: classId,
         status: 1,
         ...branchParam,
@@ -117,9 +135,7 @@ const ExamResultsList = () => {
 
     try {
       setLoading(true);
-      const activeBranchId = localStorage.getItem('active_branch_id');
-      const branchParam =
-        activeBranchId && activeBranchId !== 'all' ? { branch_id: activeBranchId } : {};
+      const branchParam = getEffectiveBranchParam();
       const res = await adminExaminationApi.getExamResultsList({
         academic_year_id: yearId,
         exam_id: examId,
@@ -147,13 +163,15 @@ const ExamResultsList = () => {
     const loadInitial = async () => {
       try {
         setInitialLoading(true);
-        const activeBranchId = localStorage.getItem('active_branch_id');
-        const branchParam =
-          activeBranchId && activeBranchId !== 'all' ? { branch_id: activeBranchId } : {};
+        const branchParam = getEffectiveBranchParam();
+        const fetchClasses = isTeacher ? fetchTeacherClassesApi : adminAcademicApi.getAllClasses;
+        const fetchYears = isTeacher
+          ? fetchTeacherAcademicYearsApi
+          : adminAcademicApi.getAllAcademicYears;
         const [exRes, clsRes, ayRes] = await Promise.all([
           adminExaminationApi.getAllExams({ status: 1, ...branchParam }),
-          adminAcademicApi.getAllClasses({ status: 1, ...branchParam }),
-          adminAcademicApi.getAllAcademicYears(),
+          fetchClasses({ status: 1, ...branchParam }),
+          fetchYears(),
         ]);
         if (!active) return;
 
@@ -240,6 +258,11 @@ const ExamResultsList = () => {
     };
 
     loadInitial();
+    if (isTeacher) {
+      return () => {
+        active = false;
+      };
+    }
     const handleBranchChange = () => {
       loadInitial();
     };
@@ -249,7 +272,7 @@ const ExamResultsList = () => {
       window.removeEventListener('branch_changed', handleBranchChange);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [isTeacher, teacherBranchId]);
 
   const filteredExams = useMemo(() => {
     if (!selectedYear) return [];

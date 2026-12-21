@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { useDispatch as useReduxDispatch } from 'react-redux';
+import { useDispatch as useReduxDispatch, useSelector } from 'react-redux';
 import { toast } from '../utils/toast';
 import {
   fetchUnreadSummaryThunk,
   addIncomingMessage,
   markConversationRead,
+  clearAllUnread,
 } from '../store/slices/messageNotificationSlice';
-import { getSocket, getActiveAuthToken } from '../services/socket.service';
+import { getSocket, getActiveAuthToken, reconnectSocket } from '../services/socket.service';
+import { useBranch } from '../context/BranchContext';
 import {
   registerServiceWorker,
   subscribeToWebPush,
@@ -25,13 +27,66 @@ export const useMessageNotificationSync = () => {
   const dispatch = useReduxDispatch();
   const socketRef = useRef(null);
   const recentEventKeysRef = useRef(new Set());
+  const prevScopeKeyRef = useRef('');
+  const prevParentRoomKeyRef = useRef('');
+
+  const { user: adminUser } = useSelector((state) => state.auth || {});
+  const { teacher } = useSelector((state) => state.teacherAuth || {});
+  const { parent, activeSchool, activeChild } = useSelector((state) => state.parentAuth || {});
+  const { student } = useSelector((state) => state.studentAuth || {});
+  const { activeBranchId: adminActiveBranchId, isReady: isBranchReady } = useBranch();
+
+  const currentPath = typeof window !== 'undefined' ? window.location.pathname || '' : '';
+  const portal = currentPath.startsWith('/parent')
+    ? 'parent'
+    : currentPath.startsWith('/teacher')
+      ? 'teacher'
+      : currentPath.startsWith('/student')
+        ? 'student'
+        : currentPath.startsWith('/admin')
+          ? 'admin'
+          : 'unknown';
+
+  const parentRoomKey =
+    portal === 'parent'
+      ? `${activeSchool?.schoolId || parent?.schoolId || ''}:${activeChild?.branch_id || ''}`
+      : '';
+
+  const scopeKey =
+    portal === 'parent'
+      ? `parent:${parent?.id || ''}:${activeSchool?.schoolId || parent?.schoolId || ''}:${activeChild?.branch_id || ''}:${activeChild?.id || ''}`
+      : portal === 'admin'
+        ? `admin:${adminUser?.id || adminUser?.userId || ''}:${adminUser?.schoolId || ''}:${adminActiveBranchId || ''}`
+        : portal === 'teacher'
+          ? `teacher:${teacher?.id || teacher?.teacher_id || ''}:${teacher?.schoolId || teacher?.school_id || ''}:${teacher?.branch_id || teacher?.branchId || ''}`
+          : portal === 'student'
+            ? `student:${student?.id || ''}:${student?.schoolId || student?.school_id || ''}:${student?.branch_id || student?.branchId || ''}`
+            : '';
 
   useEffect(() => {
     const token = getActiveAuthToken();
-    const currentPath = typeof window !== 'undefined' ? window.location.pathname || '' : '';
-    const isAdminPath = currentPath.startsWith('/admin');
+    const isAdminPath = portal === 'admin';
 
     if (!token && !isAdminPath) return;
+    if (isAdminPath && !isBranchReady) return;
+
+    const isScopeChanged = Boolean(prevScopeKeyRef.current && prevScopeKeyRef.current !== scopeKey);
+    prevScopeKeyRef.current = scopeKey;
+
+    if (isScopeChanged) {
+      recentEventKeysRef.current.clear();
+      dispatch(clearAllUnread());
+    }
+
+    if (portal === 'parent') {
+      const isParentRoomChanged = Boolean(
+        prevParentRoomKeyRef.current && prevParentRoomKeyRef.current !== parentRoomKey
+      );
+      prevParentRoomKeyRef.current = parentRoomKey;
+      if (isParentRoomChanged) {
+        reconnectSocket(null, { force: true });
+      }
+    }
 
     const markEventHandled = (keys = []) => {
       const validKeys = keys.filter(Boolean).map(String);
@@ -131,7 +186,7 @@ export const useMessageNotificationSync = () => {
     }
 
     // 1. Fetch initial unread count & unread conversations summary
-    dispatch(fetchUnreadSummaryThunk());
+    dispatch(fetchUnreadSummaryThunk({ resetRecent: isScopeChanged }));
 
     // 2. Initialize or retrieve persistent socket connection
     const socket = getSocket();
@@ -326,7 +381,7 @@ export const useMessageNotificationSync = () => {
       socket.off('student_activity_added', handleStudentActivityAdded);
       window.removeEventListener('chat_messages_marked_read', handleLocalMessagesRead);
     };
-  }, [dispatch]);
+  }, [dispatch, portal, scopeKey, parentRoomKey, isBranchReady]);
 };
 
 export default useMessageNotificationSync;

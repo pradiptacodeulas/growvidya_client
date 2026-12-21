@@ -4,12 +4,40 @@
  * allowing seamless access from localhost, local network IP (e.g. 192.168.x.x), or domain.
  */
 
+/**
+ * Determine whether the Vite dev server same-origin proxy should be used.
+ * Over plain HTTP in local/LAN dev, browsers treat different hosts (e.g. `localhost` vs `192.168.x.x`)
+ * as cross-site and block `SameSite=Lax` HttpOnly refresh cookies. Routing cross-host HTTP dev calls
+ * through Vite's same-origin proxy keeps cookies first-party without weakening cookie security.
+ * Always returns false in production builds (`import.meta.env.DEV === false`) or over HTTPS.
+ */
+export const shouldUseDevSameOriginProxy = (
+  configuredUrl,
+  {
+    isDev = Boolean(import.meta.env?.DEV),
+    locationObj = typeof window !== 'undefined' ? window.location : null,
+  } = {}
+) => {
+  if (!isDev || !locationObj || !configuredUrl) return false;
+  if (locationObj.protocol !== 'http:') return false;
+  try {
+    const parsed = new URL(configuredUrl);
+    return parsed.hostname !== locationObj.hostname;
+  } catch {
+    return false;
+  }
+};
+
 export const getServerBaseUrl = () => {
   const hostname = typeof window !== 'undefined' && window.location?.hostname ? window.location.hostname : 'localhost';
   const protocol = typeof window !== 'undefined' && window.location?.protocol ? window.location.protocol : 'http:';
 
   if (import.meta.env?.VITE_SERVER_BASE_URL) {
-    return import.meta.env.VITE_SERVER_BASE_URL.replace('localhost', hostname).replace(/\/+$/, '');
+    const raw = import.meta.env.VITE_SERVER_BASE_URL.replace('localhost', hostname).replace(/\/+$/, '');
+    if (shouldUseDevSameOriginProxy(raw) && typeof window !== 'undefined' && window.location?.origin) {
+      return window.location.origin.replace(/\/+$/, '');
+    }
+    return raw;
   }
 
   return `${protocol}//${hostname}:5172`;
@@ -19,10 +47,31 @@ export const getApiBaseUrl = () => {
   const hostname = typeof window !== 'undefined' && window.location?.hostname ? window.location.hostname : 'localhost';
 
   if (import.meta.env?.VITE_API_BASE_URL) {
-    return import.meta.env.VITE_API_BASE_URL.replace('localhost', hostname).replace(/\/+$/, '');
+    const raw = import.meta.env.VITE_API_BASE_URL.replace('localhost', hostname).replace(/\/+$/, '');
+    if (shouldUseDevSameOriginProxy(raw) && typeof window !== 'undefined' && window.location?.origin) {
+      try {
+        const parsed = new URL(raw);
+        const pathPart = parsed.pathname.replace(/\/+$/, '');
+        return `${window.location.origin.replace(/\/+$/, '')}${pathPart}`;
+      } catch {
+        return `${window.location.origin.replace(/\/+$/, '')}/api/v1`;
+      }
+    }
+    return raw;
   }
 
   return `${getServerBaseUrl()}/api/v1`;
+};
+
+export const getCsvApiBaseUrl = () => {
+  const hostname = typeof window !== 'undefined' && window.location?.hostname ? window.location.hostname : 'localhost';
+  const protocol = typeof window !== 'undefined' && window.location?.protocol ? window.location.protocol : 'http:';
+
+  if (import.meta.env?.VITE_CSV_API_BASE_URL) {
+    return import.meta.env.VITE_CSV_API_BASE_URL.replace('localhost', hostname).replace(/\/+$/, '');
+  }
+
+  return `${protocol}//${hostname}:5175/api/v1`;
 };
 
 export const getOnboardingBaseUrl = () => {
@@ -34,6 +83,7 @@ export const getOnboardingBaseUrl = () => {
 
 export const SERVER_BASE_URL = getServerBaseUrl();
 export const API_BASE_URL = getApiBaseUrl();
+export const CSV_API_BASE_URL = getCsvApiBaseUrl();
 export const ONBOARDING_BASE_URL = getOnboardingBaseUrl();
 
 import maleUserDefault from '../assets/male-user.png';

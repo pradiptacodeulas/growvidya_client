@@ -1,6 +1,5 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useSelector } from 'react-redux';
 import { toast } from '../../../utils/toast';
 import {
   Alert,
@@ -124,21 +123,13 @@ const parsePaginatedResponse = (res, fallbackPage, fallbackLimit) => {
 const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user } = useSelector((state) => state.auth || {});
-  const { can, isSuperAdmin } = usePermission();
+  const { can } = usePermission();
 
   const canAdd = can('library/catalog', 'add');
   const canEdit = can('library/catalog', 'edit');
   const canDelete = can('library/catalog', 'delete');
 
-  const isMultiBranch =
-    String(user?.registrationType || user?.registration_type || '').toLowerCase() === 'multiple';
-  const [activeBranchId, setActiveBranchId] = useState(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') || 'all' : 'all'
-  );
   const [branchVersion, setBranchVersion] = useState(0);
-  const isAllBranchesView =
-    isMultiBranch && isSuperAdmin && (!activeBranchId || activeBranchId === 'all');
 
   const activeTab = resolveTabFromLocation(location.pathname, defaultTab);
 
@@ -409,9 +400,6 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
   // Reset forms, filters, pagination & trigger clean reload on campus branch switch
   useEffect(() => {
     const onBranchChange = () => {
-      const nextBranch =
-        typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') || 'all' : 'all';
-      setActiveBranchId(nextBranch);
       setShowLibModal(false);
       setEditingLibraryId(null);
       setLibraryForm(EMPTY_LIBRARY_FORM);
@@ -517,10 +505,6 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
   const handleSubmitLibrary = async (e) => {
     e.preventDefault();
     if (submittingLib) return;
-    if (isAllBranchesView && !editingLibraryId) {
-      toast.warning('Please select a specific campus branch before creating a campus library.');
-      return;
-    }
 
     const code = libraryForm.library_code.trim().toUpperCase();
     const name = libraryForm.library_name.trim();
@@ -636,10 +620,6 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
   const handleSubmitRack = async (e) => {
     e.preventDefault();
     if (submittingRack) return;
-    if (isAllBranchesView && !editingRackId) {
-      toast.warning('Please select a specific campus branch before creating a rack & shelf.');
-      return;
-    }
 
     if (!rackForm.selected_library?.id) {
       toast.error('Please select a Campus Library.');
@@ -814,11 +794,6 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col xs="auto" className="d-flex align-items-center gap-2 flex-wrap">
           <h3 className="mb-0 fw-bold">Libraries &amp; Racks</h3>
-          {isAllBranchesView && (
-            <Badge bg="info" text="dark">
-              All Branches View
-            </Badge>
-          )}
         </Col>
         <Col xs="auto">
           <Button variant="outline-primary" onClick={handleRefresh} disabled={isRefreshing}>
@@ -878,12 +853,6 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                         variant="primary"
                         style={{ textWrap: 'nowrap' }}
                         onClick={openCreateLibraryModal}
-                        disabled={isAllBranchesView}
-                        title={
-                          isAllBranchesView
-                            ? 'Select a specific campus branch to add a library'
-                            : undefined
-                        }
                       >
                         <i className="ti ti-plus me-1"></i>
                         Add
@@ -1070,16 +1039,7 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
                     </Col>
                     {canAdd && (
                       <Col xs="auto">
-                        <Button
-                          variant="primary"
-                          onClick={openCreateRackModal}
-                          disabled={isAllBranchesView}
-                          title={
-                            isAllBranchesView
-                              ? 'Select a specific campus branch to add a rack & shelf'
-                              : undefined
-                          }
-                        >
+                        <Button variant="primary" onClick={openCreateRackModal}>
                           <i className="ti ti-plus me-1"></i>
                           Add
                         </Button>
@@ -1231,12 +1191,6 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
             </Modal.Title>
           </Modal.Header>
           <Modal.Body>
-            {isAllBranchesView && !editingLibraryId && (
-              <Alert variant="warning" className="py-2 mb-3">
-                You are viewing <strong>All Branches</strong>. Select a specific campus branch
-                from the header if you want to create a library under a particular branch.
-              </Alert>
-            )}
             <Row className="g-3">
               <Col md={5}>
                 <Form.Group controlId="libCode">
@@ -1402,11 +1356,7 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
             >
               Cancel
             </Button>
-            <Button
-              variant="primary"
-              type="submit"
-              disabled={submittingLib || (isAllBranchesView && !editingLibraryId)}
-            >
+            <Button variant="primary" type="submit" disabled={submittingLib}>
               {submittingLib && <Spinner animation="border" size="sm" className="me-2" />}
               {editingLibraryId ? 'Update' : 'Create'}
             </Button>
@@ -1429,13 +1379,6 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
             </Modal.Title>
           </Modal.Header>
           <Modal.Body>
-            {isAllBranchesView && !editingRackId && (
-              <Alert variant="warning" className="py-2 mb-3">
-                You are viewing <strong>All Branches</strong>. Select a specific campus branch
-                from the header if you want to create a rack &amp; shelf under a particular
-                branch.
-              </Alert>
-            )}
             <Row className="g-3">
               <Col xs={12}>
                 <Form.Group controlId="rackLibrary">
@@ -1574,11 +1517,7 @@ const LibraryLocationsAndRacks = ({ defaultTab = 'libraries' }) => {
             >
               Cancel
             </Button>
-            <Button
-              variant="primary"
-              type="submit"
-              disabled={submittingRack || (isAllBranchesView && !editingRackId)}
-            >
+            <Button variant="primary" type="submit" disabled={submittingRack}>
               {submittingRack && <Spinner animation="border" size="sm" className="me-2" />}
               {editingRackId ? 'Update' : 'Create'}
             </Button>

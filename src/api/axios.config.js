@@ -5,9 +5,15 @@ import { sortResponseDropdowns } from '../utils/dropdownSort.util';
 import { extractUserFriendlyMessage } from '../utils/toast';
 import {
   clearPortalAccessToken,
+  getPortalHeaderForPortal,
   refreshPortalSession,
+  resolveRequestPortal,
   shouldSkipRefreshUrl,
 } from '../utils/sessionManager';
+import {
+  shouldAttachAdminBranchHeader,
+  getAdminBranchHeaderValue,
+} from '../utils/branchHeader.util';
 
 /**
  * Axios API Client configured for Hybrid Cookie + Bearer Token Authentication
@@ -108,16 +114,23 @@ apiClient.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`;
   }
 
-  const activeBranchId = typeof window !== 'undefined' ? (localStorage.getItem('active_branch_id') || 'all') : null;
-  if (activeBranchId && !config.headers['X-Branch-Id']) {
-    config.headers['X-Branch-Id'] = activeBranchId;
+  if (
+    typeof window !== 'undefined' &&
+    !config.headers['X-Branch-Id'] &&
+    shouldAttachAdminBranchHeader(config.url)
+  ) {
+    const activeBranchId = getAdminBranchHeaderValue();
+    if (activeBranchId) {
+      config.headers['X-Branch-Id'] = activeBranchId;
+    }
   }
 
   if (typeof window !== 'undefined' && !config.headers['X-Portal-Type']) {
-    const p = window.location.pathname || '';
-    if (p.startsWith('/teacher')) config.headers['X-Portal-Type'] = 'TeacherPortal';
-    else if (p.startsWith('/parent')) config.headers['X-Portal-Type'] = 'ParentPortal';
-    else if (p.startsWith('/student')) config.headers['X-Portal-Type'] = 'StudentPortal';
+    const requestPortal = resolveRequestPortal(config.url, window.location.pathname || '');
+    const portalHeader = getPortalHeaderForPortal(requestPortal);
+    if (portalHeader) {
+      config.headers['X-Portal-Type'] = portalHeader;
+    }
   }
 
   // 1. Encode URL path numeric ID parameters (skipping order/invoice reference routes and 401 retries)
@@ -174,22 +187,7 @@ apiClient.interceptors.response.use(
 
       if (originalRequest && !shouldSkipRefreshUrl(reqUrl)) {
         const pathname = window.location.pathname || '';
-        let portal = 'admin';
-        if (pathname.startsWith('/teacher')) {
-          portal = 'teacher';
-        } else if (pathname.startsWith('/parent')) {
-          portal = 'parent';
-        } else if (pathname.startsWith('/student')) {
-          portal = 'student';
-        } else if (pathname.startsWith('/admin')) {
-          portal = 'admin';
-        } else if (reqUrl.includes('/v1/teacher') || reqUrl.includes('/teacher/')) {
-          portal = 'teacher';
-        } else if (reqUrl.includes('/v1/parent') || reqUrl.includes('/parent/')) {
-          portal = 'parent';
-        } else if (reqUrl.includes('/v1/student') || reqUrl.includes('/student/')) {
-          portal = 'student';
-        }
+        const portal = resolveRequestPortal(reqUrl, pathname);
 
         if (!originalRequest._retry) {
           originalRequest._retry = true;

@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { toast } from '../../../utils/toast';
 import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import AppSelect from '../../../components/common/AppSelect';
 import adminExaminationApi from '../../../api/adminExamination.api';
-import { fetchBranchesApi } from '../../../api/branch.api';
+import { useBranch } from '../../../context/BranchContext';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 import { decodeParam } from '../../../utils/idHelper';
 
 const STATUS_OPTIONS = [
@@ -18,8 +20,19 @@ const AddGradeSetting = () => {
   const id = decodeParam(rawId);
   const isEdit = Boolean(id);
 
-  const [branches, setBranches] = useState([]);
-  const [branchesLoading, setBranchesLoading] = useState(false);
+  const { user } = useSelector((state) => state.auth || {});
+  const { activeBranchId } = useBranch();
+
+  const resolvedActiveBranchId = useMemo(
+    () =>
+      parsePositiveBranchId(activeBranchId) ||
+      parsePositiveBranchId(
+        typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null
+      ) ||
+      parsePositiveBranchId(user?.branch_id ?? user?.branchId),
+    [activeBranchId, user?.branch_id, user?.branchId]
+  );
+
   const [formData, setFormData] = useState({
     grade_name: '',
     min_percentage: '',
@@ -31,60 +44,35 @@ const AddGradeSetting = () => {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    loadBranches();
-    if (isEdit) {
-      fetchGradeDetails();
-    }
-  }, [id]);
-
-  const loadBranches = async () => {
-    try {
-      setBranchesLoading(true);
-      const res = await fetchBranchesApi({ status: 1 });
-      const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
-      setBranches(list);
-
-      if (!isEdit) {
-        const activeBranchId = localStorage.getItem('active_branch_id');
-        if (activeBranchId && activeBranchId !== 'all') {
-          setFormData((prev) => ({
-            ...prev,
-            branch_id: prev.branch_id || String(activeBranchId),
-          }));
+    if (!isEdit || !id) return;
+    const fetchGradeDetails = async () => {
+      try {
+        setLoading(true);
+        const res = await adminExaminationApi.getGradeById(id);
+        if (res?.data?.grade) {
+          const g = res.data.grade;
+          const existingBranchId = parsePositiveBranchId(g.branch_id);
+          setFormData({
+            grade_name: g.grade_name || '',
+            min_percentage: g.min_percentage !== undefined ? g.min_percentage : '',
+            max_percentage: g.max_percentage !== undefined ? g.max_percentage : '',
+            status: g.status !== undefined ? g.status : 1,
+            branch_id: existingBranchId ? String(existingBranchId) : '',
+          });
+        } else {
+          toast.error('Grade setting not found.');
+          navigate('/admin/examinations/grades');
         }
-      }
-    } catch (e) {
-      console.error('Failed to load branches:', e);
-    } finally {
-      setBranchesLoading(false);
-    }
-  };
-
-  const fetchGradeDetails = async () => {
-    try {
-      setLoading(true);
-      const res = await adminExaminationApi.getGradeById(id);
-      if (res?.data?.grade) {
-        const g = res.data.grade;
-        setFormData({
-          grade_name: g.grade_name || '',
-          min_percentage: g.min_percentage !== undefined ? g.min_percentage : '',
-          max_percentage: g.max_percentage !== undefined ? g.max_percentage : '',
-          status: g.status !== undefined ? g.status : 1,
-          branch_id: g.branch_id ? String(g.branch_id) : '',
-        });
-      } else {
-        toast.error('Grade setting not found.');
+      } catch (err) {
+        console.error('Error fetching grade details:', err);
+        toast.error(err.message || 'Failed to fetch grade details.');
         navigate('/admin/examinations/grades');
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      console.error('Error fetching grade details:', err);
-      toast.error(err.message || 'Failed to fetch grade details.');
-      navigate('/admin/examinations/grades');
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
+    fetchGradeDetails();
+  }, [id, isEdit, navigate]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -114,11 +102,12 @@ const AddGradeSetting = () => {
       return;
     }
 
-    const activeBranchId = localStorage.getItem('active_branch_id');
-    const branchVal = formData.branch_id || (activeBranchId && activeBranchId !== 'all' ? activeBranchId : null);
+    const resolvedBranchId = isEdit
+      ? parsePositiveBranchId(formData.branch_id) || resolvedActiveBranchId
+      : resolvedActiveBranchId || parsePositiveBranchId(formData.branch_id);
     const payload = {
       ...formData,
-      branch_id: branchVal ? Number(branchVal) : null,
+      branch_id: resolvedBranchId || null,
     };
 
     try {
@@ -138,20 +127,6 @@ const AddGradeSetting = () => {
       setSaving(false);
     }
   };
-
-  const branchOptions = useMemo(
-    () =>
-      branches.map((b) => ({
-        value: String(b.id),
-        label: `${b.branch_name}${b.is_main_branch === 1 ? ' (Main Campus)' : ''}`,
-      })),
-    [branches]
-  );
-
-  const selectedBranchOption = useMemo(
-    () => branchOptions.find((o) => String(o.value) === String(formData.branch_id)) || null,
-    [branchOptions, formData.branch_id]
-  );
 
   return (
     <div className="content">
@@ -198,7 +173,7 @@ const AddGradeSetting = () => {
                 </Card.Header>
                 <Card.Body>
                   <Row className="g-3">
-                    <Col md={4}>
+                    <Col md={6}>
                       <Form.Group controlId="grade_name">
                         <Form.Label className="fw-semibold">
                           Grade <span className="text-danger">*</span>
@@ -213,29 +188,7 @@ const AddGradeSetting = () => {
                         />
                       </Form.Group>
                     </Col>
-                    <Col md={4}>
-                      <Form.Group controlId="branch_id">
-                        <Form.Label className="fw-semibold">
-                          Campus / Branch
-                        </Form.Label>
-                        <AppSelect
-                          inputId="branch_id"
-                          options={branchOptions}
-                          value={selectedBranchOption}
-                          onChange={(opt) =>
-                            setFormData((prev) => ({
-                              ...prev,
-                              branch_id: opt ? opt.value : '',
-                            }))
-                          }
-                          isLoading={branchesLoading}
-                          isDisabled={saving}
-                          placeholder="All Campuses (School-wide)"
-                          isClearable
-                        />
-                      </Form.Group>
-                    </Col>
-                    <Col md={4}>
+                    <Col md={6}>
                       <Form.Group controlId="status">
                         <Form.Label className="fw-semibold">
                           Status <span className="text-danger">*</span>

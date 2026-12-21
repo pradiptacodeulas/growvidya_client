@@ -135,6 +135,18 @@ const messageNotificationSlice = createSlice({
         state.loading = false;
         state.unreadCount = action.payload.unreadCount;
         state.unreadConversations = action.payload.unreadConversations;
+        if (action.payload.unreadCount === 0 || action.meta?.arg?.resetRecent) {
+          state.recentIncoming = [];
+        } else {
+          const unreadKeys = new Set(
+            action.payload.unreadConversations.map(
+              (c) => `${String(c.role || '').toLowerCase()}:${Number(c.id)}`
+            )
+          );
+          state.recentIncoming = state.recentIncoming.filter((m) =>
+            unreadKeys.has(`${String(m.sender_role || '').toLowerCase()}:${Number(m.sender)}`)
+          );
+        }
       })
       .addCase(fetchUnreadSummaryThunk.rejected, (state, action) => {
         state.loading = false;

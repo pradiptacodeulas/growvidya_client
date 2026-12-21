@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import ParentNavbar from '../components/parent/ParentNavbar';
 import ParentSidebar from '../components/parent/ParentSidebar';
 import Footer from '../components/common/Footer';
@@ -11,6 +12,8 @@ import { useMessageNotificationSync } from '../hooks/useMessageNotificationSync'
 const ParentLayout = () => {
   useMessageNotificationSync();
   const location = useLocation();
+  const { activeSchool, activeChild } = useSelector((state) => state.parentAuth || {});
+  const parentOutletKey = `${activeSchool?.schoolId || ''}:${activeChild?.branch_id || ''}:${activeChild?.id || ''}`;
 
   // Initialize collapsed state from localStorage so state persists across reloads
   const [isCollapsed, setIsCollapsed] = useState(() => {
@@ -95,9 +98,9 @@ const ParentLayout = () => {
       <div className="page-wrapper d-flex flex-column justify-content-between">
         <NotificationPermissionBanner />
         <div className="flex-grow-1">
-          <RouteErrorBoundary resetKey={location.pathname}>
+          <RouteErrorBoundary resetKey={`${location.pathname}:${parentOutletKey}`}>
             <React.Suspense fallback={<PageLoader />}>
-              <Outlet />
+              <Outlet key={parentOutletKey} />
             </React.Suspense>
           </RouteErrorBoundary>
         </div>

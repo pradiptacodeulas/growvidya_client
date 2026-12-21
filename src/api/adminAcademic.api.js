@@ -1,5 +1,5 @@
 import { apiFetch } from './fetch.config';
-import apiClient from './axios.config';
+import csvClient from './csv.config';
 import {
   sortAcademicYearsDesc,
   sortClassesDesc,
@@ -7,6 +7,42 @@ import {
   sortSubjectsDesc,
   sortDropdownDesc,
 } from '../utils/dropdownSort.util';
+import {
+  parsePositiveBranchId,
+  shouldAttachAdminBranchHeader,
+} from '../utils/branchHeader.util';
+
+const isTeacherPath = () =>
+  typeof window !== 'undefined' && (window.location.pathname || '').startsWith('/teacher');
+
+const applyAdminBranchQueryParam = (queryParams) => {
+  const hasExplicitBranch =
+    Object.prototype.hasOwnProperty.call(queryParams, 'branch_id') ||
+    Object.prototype.hasOwnProperty.call(queryParams, 'branchId');
+
+  if (hasExplicitBranch) {
+    const rawBranch = queryParams.branch_id ?? queryParams.branchId;
+    delete queryParams.branch_id;
+    delete queryParams.branchId;
+    const parsed = parsePositiveBranchId(rawBranch);
+    if (parsed) {
+      queryParams.branch_id = String(parsed);
+    }
+    return queryParams;
+  }
+
+  if (
+    !isTeacherPath() &&
+    typeof window !== 'undefined' &&
+    shouldAttachAdminBranchHeader('/admin/academics')
+  ) {
+    const activeBranch = parsePositiveBranchId(localStorage.getItem('active_branch_id'));
+    if (activeBranch) {
+      queryParams.branch_id = String(activeBranch);
+    }
+  }
+  return queryParams;
+};
 
 export const fetchAcademicOverviewApi = async () => {
   return await apiFetch('/admin/academics/overview');
@@ -39,15 +75,11 @@ export const fetchClassesApi = async (params = {}) => {
   let queryParams = {};
   if (typeof params === 'object' && params !== null) {
     queryParams = { ...params };
-  } else if (params && params !== 'all') {
-    queryParams = { branch_id: params };
+  } else if (params) {
+    const parsed = parsePositiveBranchId(params);
+    if (parsed) queryParams = { branch_id: String(parsed) };
   }
-  if (queryParams.branch_id === undefined && queryParams.branchId === undefined) {
-    const activeBranch = typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null;
-    if (activeBranch && activeBranch !== 'all') {
-      queryParams.branch_id = activeBranch;
-    }
-  }
+  applyAdminBranchQueryParam(queryParams);
   const query = new URLSearchParams(queryParams).toString();
   res = await apiFetch(`/admin/academics/classes${query ? `?${query}` : ''}`);
   if (Array.isArray(res)) return sortClassesDesc(res);
@@ -64,26 +96,38 @@ export const deleteClassApi = async (id) => await apiFetch(`/admin/academics/cla
 // Sections
 export const fetchSectionsApi = async (paramsOrClassId = null) => {
   let res;
+  const queryParams = {};
+
   if (typeof paramsOrClassId === 'object' && paramsOrClassId !== null) {
-    const query = new URLSearchParams();
     const classId = paramsOrClassId.class_id ?? paramsOrClassId.classId;
     if (classId) {
-      query.set('class_id', classId);
-      query.set('classId', classId);
+      queryParams.class_id = String(classId);
+      queryParams.classId = String(classId);
     }
     if (paramsOrClassId.status !== undefined) {
-      query.set('status', paramsOrClassId.status);
+      queryParams.status = String(paramsOrClassId.status);
     } else if (classId) {
-      query.set('status', '1');
+      queryParams.status = '1';
     }
-    if (paramsOrClassId.activeOnly !== undefined) query.set('activeOnly', paramsOrClassId.activeOnly);
-    const qs = query.toString();
-    res = await apiFetch(`/admin/academics/sections${qs ? `?${qs}` : ''}`);
+    if (paramsOrClassId.activeOnly !== undefined) {
+      queryParams.activeOnly = String(paramsOrClassId.activeOnly);
+    }
+    if (
+      Object.prototype.hasOwnProperty.call(paramsOrClassId, 'branch_id') ||
+      Object.prototype.hasOwnProperty.call(paramsOrClassId, 'branchId')
+    ) {
+      queryParams.branch_id = paramsOrClassId.branch_id ?? paramsOrClassId.branchId;
+    }
   } else if (paramsOrClassId) {
-    res = await apiFetch(`/admin/academics/sections?class_id=${paramsOrClassId}&classId=${paramsOrClassId}&status=1`);
-  } else {
-    res = await apiFetch('/admin/academics/sections');
+    queryParams.class_id = String(paramsOrClassId);
+    queryParams.classId = String(paramsOrClassId);
+    queryParams.status = '1';
   }
+
+  applyAdminBranchQueryParam(queryParams);
+  const qs = new URLSearchParams(queryParams).toString();
+  res = await apiFetch(`/admin/academics/sections${qs ? `?${qs}` : ''}`);
+
   if (Array.isArray(res)) return sortSectionsDesc(res);
   if (Array.isArray(res?.data)) res.data = sortSectionsDesc(res.data);
   if (Array.isArray(res?.data?.sections)) res.data.sections = sortSectionsDesc(res.data.sections);
@@ -100,15 +144,11 @@ export const fetchSubjectsApi = async (params = {}) => {
   let queryParams = {};
   if (typeof params === 'object' && params !== null) {
     queryParams = { ...params };
-  } else if (params && params !== 'all') {
-    queryParams = { branch_id: params };
+  } else if (params) {
+    const parsed = parsePositiveBranchId(params);
+    if (parsed) queryParams = { branch_id: String(parsed) };
   }
-  if (queryParams.branch_id === undefined && queryParams.branchId === undefined) {
-    const activeBranch = typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null;
-    if (activeBranch && activeBranch !== 'all') {
-      queryParams.branch_id = activeBranch;
-    }
-  }
+  applyAdminBranchQueryParam(queryParams);
   const query = new URLSearchParams(queryParams).toString();
   const res = await apiFetch(`/admin/academics/subjects${query ? `?${query}` : ''}`);
   if (Array.isArray(res)) return sortSubjectsDesc(res);
@@ -160,18 +200,16 @@ export const deletePeriodApi = async (id) => await apiFetch(`/admin/academics/pe
 
 // Days
 export const fetchDaysApi = async (paramsOrBranchId = null) => {
-  let res;
+  let queryParams = {};
   if (typeof paramsOrBranchId === 'object' && paramsOrBranchId !== null) {
-    const query = new URLSearchParams();
-    const branchId = paramsOrBranchId.branch_id ?? paramsOrBranchId.branchId;
-    if (branchId) query.set('branch_id', branchId);
-    const qs = query.toString();
-    res = await apiFetch(`/admin/academics/days${qs ? `?${qs}` : ''}`);
-  } else if (paramsOrBranchId && paramsOrBranchId !== 'all') {
-    res = await apiFetch(`/admin/academics/days?branch_id=${paramsOrBranchId}`);
-  } else {
-    res = await apiFetch('/admin/academics/days');
+    queryParams = { ...paramsOrBranchId };
+  } else if (paramsOrBranchId !== null && paramsOrBranchId !== undefined) {
+    const parsed = parsePositiveBranchId(paramsOrBranchId);
+    if (parsed) queryParams.branch_id = String(parsed);
   }
+  applyAdminBranchQueryParam(queryParams);
+  const qs = new URLSearchParams(queryParams).toString();
+  const res = await apiFetch(`/admin/academics/days${qs ? `?${qs}` : ''}`);
   if (Array.isArray(res)) return sortDropdownDesc(res);
   if (Array.isArray(res?.data)) res.data = sortDropdownDesc(res.data);
   return res;
@@ -252,13 +290,13 @@ export const createAssignmentApi = async (data) => await apiFetch('/admin/academ
 export const updateAssignmentApi = async (id, data) => await apiFetch(`/admin/academics/assignments/${id}`, { method: 'PUT', body: JSON.stringify(data) });
 export const deleteAssignmentApi = async (id) => await apiFetch(`/admin/academics/assignments/${id}`, { method: 'DELETE' });
 export const downloadAssignmentQuestionsTemplateApi = async () => {
-  const res = await apiClient.get('/admin/academics/assignments/questions/template', {
+  const res = await csvClient.get('/admin/academics/assignments/questions/template.xlsx', {
     responseType: 'blob',
   });
   return res.data;
 };
 export const parseAssignmentQuestionsExcelApi = async (formData) => {
-  const res = await apiClient.post('/admin/academics/assignments/questions/parse-excel', formData, {
+  const res = await csvClient.post('/admin/academics/assignments/questions/parse-excel', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
   return res.data;
@@ -278,15 +316,11 @@ export const fetchStudyMaterialsApi = async (params = {}) => {
   let queryParams = {};
   if (typeof params === 'object' && params !== null) {
     queryParams = { ...params };
-  } else if (params && params !== 'all') {
-    queryParams = { branch_id: params };
+  } else if (params) {
+    const parsed = parsePositiveBranchId(params);
+    if (parsed) queryParams = { branch_id: String(parsed) };
   }
-  if (queryParams.branch_id === undefined && queryParams.branchId === undefined) {
-    const activeBranch = typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null;
-    if (activeBranch && activeBranch !== 'all') {
-      queryParams.branch_id = activeBranch;
-    }
-  }
+  applyAdminBranchQueryParam(queryParams);
   const query = new URLSearchParams(queryParams).toString();
   return await apiFetch(`/admin/academics/study-materials${query ? `?${query}` : ''}`);
 };

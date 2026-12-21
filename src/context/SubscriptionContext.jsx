@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { getSubscriptionStatus, upgradeSubscription } from '../api/subscription.api';
+import { isAdminPortalPath } from '../utils/branchHeader.util';
 
 const SubscriptionContext = createContext(null);
 
@@ -40,6 +41,7 @@ export const useSubscription = () => {
 
 export const SubscriptionProvider = ({ children }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useSelector((state) => state.auth || {});
   const [subscription, setSubscription] = useState(null);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -167,16 +169,14 @@ export const SubscriptionProvider = ({ children }) => {
   }, [user, user?.schoolId]);
 
   const refreshSubscription = useCallback(async () => {
+    const currentPath = location.pathname || (typeof window !== 'undefined' ? window.location.pathname : '');
+    if (!isAdminPortalPath(currentPath)) return;
+
     const hasAdminToken =
       typeof window !== 'undefined' &&
       (localStorage.getItem('admin_token') || localStorage.getItem('token'));
-    const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
-    const isProtectedAdminPath =
-      currentPath.startsWith('/admin') &&
-      !currentPath.startsWith('/admin/login') &&
-      currentPath !== '/account/login/adminlogin';
 
-    if (!hasAdminToken && !user && !isProtectedAdminPath) return;
+    if (!hasAdminToken && !user) return;
 
     try {
       setLoading(true);
@@ -215,7 +215,7 @@ export const SubscriptionProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, location.pathname]);
 
   useEffect(() => {
     refreshSubscription();

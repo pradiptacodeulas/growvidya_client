@@ -4,9 +4,15 @@ import { sortResponseDropdowns } from '../utils/dropdownSort.util';
 import { extractUserFriendlyMessage } from '../utils/toast';
 import {
   clearPortalAccessToken,
+  getPortalHeaderForPortal,
   refreshPortalSession,
+  resolveRequestPortal,
   shouldSkipRefreshUrl,
 } from '../utils/sessionManager';
+import {
+  shouldAttachAdminBranchHeader,
+  getAdminBranchHeaderValue,
+} from '../utils/branchHeader.util';
 
 const SUBSCRIPTION_LOCK_CODES = new Set([
   'SUBSCRIPTION_EXPIRED',
@@ -51,7 +57,11 @@ export const apiFetch = async (endpoint, options = {}) => {
     }
     // 2. Portal-specific API routes (strictly prefix matched)
     else if (cleanEndpoint.startsWith('/admin') || cleanEndpoint.startsWith('/v1/admin')) {
-      token = localStorage.getItem('admin_token') || localStorage.getItem('token') || (currentPath.startsWith('/teacher') ? localStorage.getItem('teacher_token') : null);
+      if (currentPath.startsWith('/teacher')) {
+        token = localStorage.getItem('teacher_token') || localStorage.getItem('token');
+      } else {
+        token = localStorage.getItem('admin_token') || localStorage.getItem('token');
+      }
     } else if (cleanEndpoint.startsWith('/teacher') || cleanEndpoint.startsWith('/v1/teacher') || cleanEndpoint.includes('/teacheraccount')) {
       token = localStorage.getItem('teacher_token');
     } else if (
@@ -79,40 +89,14 @@ export const apiFetch = async (endpoint, options = {}) => {
   }
 
   let activeBranchId = null;
-  if (typeof window !== 'undefined') {
-    const currentPath = window.location.pathname || '';
-    const cleanEndpoint = String(endpoint || '').replace(/^\/api/, '');
-    const isTeacherCtx =
-      currentPath.startsWith('/teacher') ||
-      cleanEndpoint.startsWith('/teacher') ||
-      cleanEndpoint.startsWith('/v1/teacher');
-
-    if (isTeacherCtx) {
-      try {
-        const rawTeacher =
-          localStorage.getItem('teacher_user') ||
-          localStorage.getItem('teacher') ||
-          localStorage.getItem('teacher_data');
-        if (rawTeacher) {
-          const parsedTeacher = JSON.parse(rawTeacher);
-          const tBranch = parsedTeacher?.branch_id || parsedTeacher?.branchId;
-          if (tBranch) activeBranchId = String(tBranch);
-        }
-      } catch {
-        // Ignore malformed teacher payload in localStorage
-      }
-    } else {
-      activeBranchId = localStorage.getItem('active_branch_id') || 'all';
-    }
+  if (typeof window !== 'undefined' && shouldAttachAdminBranchHeader(endpoint)) {
+    activeBranchId = getAdminBranchHeaderValue();
   }
 
-  let portalTypeHeader = null;
-  if (typeof window !== 'undefined') {
-    const p = window.location.pathname || '';
-    if (p.startsWith('/teacher')) portalTypeHeader = 'TeacherPortal';
-    else if (p.startsWith('/parent')) portalTypeHeader = 'ParentPortal';
-    else if (p.startsWith('/student')) portalTypeHeader = 'StudentPortal';
-  }
+  const portalTypeHeader =
+    typeof window !== 'undefined'
+      ? getPortalHeaderForPortal(resolveRequestPortal(endpoint, window.location.pathname || ''))
+      : null;
 
   const headers = {
     'Content-Type': 'application/json',
@@ -156,22 +140,7 @@ export const apiFetch = async (endpoint, options = {}) => {
     if (response.status === 401 && typeof window !== 'undefined') {
       const reqUrl = String(endpoint || '');
       if (!shouldSkipRefreshUrl(reqUrl)) {
-        let portal = 'admin';
-        if (currentPath.startsWith('/teacher')) {
-          portal = 'teacher';
-        } else if (currentPath.startsWith('/parent')) {
-          portal = 'parent';
-        } else if (currentPath.startsWith('/student')) {
-          portal = 'student';
-        } else if (currentPath.startsWith('/admin')) {
-          portal = 'admin';
-        } else if (reqUrl.includes('/v1/teacher') || reqUrl.includes('/teacher/')) {
-          portal = 'teacher';
-        } else if (reqUrl.includes('/v1/parent') || reqUrl.includes('/parent/')) {
-          portal = 'parent';
-        } else if (reqUrl.includes('/v1/student') || reqUrl.includes('/student/')) {
-          portal = 'student';
-        }
+        const portal = resolveRequestPortal(reqUrl, currentPath);
 
         if (!_retry) {
           const refreshRes = await refreshPortalSession(portal, { force: true });

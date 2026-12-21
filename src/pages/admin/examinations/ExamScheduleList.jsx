@@ -5,6 +5,11 @@ import { toast } from '../../../utils/toast';
 import { Badge, Button, Card, Col, Form, Modal, Row, Spinner, Stack } from 'react-bootstrap';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
+import {
+  fetchTeacherClassesApi,
+  fetchTeacherAcademicYearsApi,
+} from '../../../api/teacherAcademic.api';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 import { openExamSchedulePdfInTab } from '../../../pdf/academicAndNoticePdf';
 import AppSelect from '../../../components/common/AppSelect';
 import DataTable from '../../../components/common/DataTable';
@@ -16,12 +21,23 @@ import {
 } from '../../../utils/dropdownSort.util';
 
 const ExamScheduleList = () => {
-  const { teacher, isAuthenticated: isTeacherAuth } = useSelector((state) => state.teacherAuth);
-  const isTeacher = Boolean(
-    (typeof window !== 'undefined' && window.location.pathname.startsWith('/teacher')) ||
-    (isTeacherAuth && teacher)
-  );
+  const { teacher, isAuthenticated: isTeacherAuth } = useSelector((state) => state.teacherAuth || {});
+  const isAdminPath = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+  const isTeacherPath = typeof window !== 'undefined' && window.location.pathname.startsWith('/teacher');
+  const isTeacher = !isAdminPath && Boolean(isTeacherPath || (isTeacherAuth && teacher));
+  const teacherBranchId = teacher?.branch_id || teacher?.branchId || null;
   const basePath = isTeacher ? '/teacher' : '/admin';
+
+  const getEffectiveBranchParam = () => {
+    if (isTeacher) {
+      const parsed = parsePositiveBranchId(teacherBranchId);
+      return parsed ? { branch_id: parsed } : {};
+    }
+    const parsed = parsePositiveBranchId(
+      typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null
+    );
+    return parsed ? { branch_id: parsed } : {};
+  };
 
   const decodeParamId = (val) => {
     if (!val) return '';
@@ -57,19 +73,21 @@ const ExamScheduleList = () => {
 
   useEffect(() => {
     fetchInitialExamsAndClasses();
+    if (isTeacher) return undefined;
     const handleBranchChange = () => fetchInitialExamsAndClasses();
     window.addEventListener('branch_changed', handleBranchChange);
     return () => window.removeEventListener('branch_changed', handleBranchChange);
-  }, []);
+  }, [isTeacher, teacherBranchId]);
 
   const fetchInitialExamsAndClasses = async () => {
     try {
       setInitialLoading(true);
-      const activeBranchId = localStorage.getItem('active_branch_id');
-      const branchParam = activeBranchId && activeBranchId !== 'all' ? { branch_id: activeBranchId } : {};
+      const branchParam = getEffectiveBranchParam();
+      const fetchYears = isTeacher ? fetchTeacherAcademicYearsApi : adminAcademicApi.getAllAcademicYears;
+      const fetchClasses = isTeacher ? fetchTeacherClassesApi : adminAcademicApi.getAllClasses;
       const [ayRes, clsRes] = await Promise.all([
-        adminAcademicApi.getAllAcademicYears().catch(() => ({ data: [] })),
-        adminAcademicApi.getAllClasses({ status: 1, ...branchParam }).catch(() => ({ data: [] })),
+        fetchYears().catch(() => ({ data: [] })),
+        fetchClasses({ status: 1, ...branchParam }).catch(() => ({ data: [] })),
       ]);
 
       const ayList = Array.isArray(ayRes?.data)
@@ -115,10 +133,9 @@ const ExamScheduleList = () => {
   const fetchExamsForYear = async (academicYearId) => {
     try {
       setExamsLoading(true);
-      const activeBranchId = localStorage.getItem('active_branch_id');
-      const params = { status: 1 };
+      const branchParam = getEffectiveBranchParam();
+      const params = { status: 1, ...branchParam };
       if (academicYearId) params.academic_year_id = academicYearId;
-      if (activeBranchId && activeBranchId !== 'all') params.branch_id = activeBranchId;
       const exRes = await adminExaminationApi.getAllExams(params).catch(() => ({ data: [] }));
 
       const examsList = Array.isArray(exRes?.data?.exams)
@@ -138,12 +155,11 @@ const ExamScheduleList = () => {
   const fetchSchedule = async (examId = selectedExamId, classId = selectedClassId, yearId = selectedAcademicYearId) => {
     try {
       setLoading(true);
-      const activeBranchId = localStorage.getItem('active_branch_id');
-      const params = {};
+      const branchParam = getEffectiveBranchParam();
+      const params = { ...branchParam };
       if (examId) params.exam_id = examId;
       if (classId) params.class_id = classId;
       if (yearId) params.academic_year_id = yearId;
-      if (activeBranchId && activeBranchId !== 'all') params.branch_id = activeBranchId;
 
       const res = await adminExaminationApi.getExamSchedules(params);
       const list = Array.isArray(res?.data?.schedules)

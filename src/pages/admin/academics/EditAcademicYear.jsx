@@ -9,6 +9,7 @@ import {
   updateAcademicYearApi,
 } from '../../../api/adminAcademic.api';
 import { decodeParam } from '../../../utils/idHelper';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 import AppSelect from '../../../components/common/AppSelect';
 
 const STATUS_OPTIONS = [
@@ -136,12 +137,11 @@ const EditAcademicYear = () => {
 
     try {
       setSaving(true);
-      const selectedBranchId = localStorage.getItem('selected_branch_id');
-      const resolvedBranchId =
-        formData.branch_id ||
-        (selectedBranchId && selectedBranchId !== 'all' && selectedBranchId !== 'null'
-          ? Number(selectedBranchId)
-          : undefined);
+      const existingBranchId = parsePositiveBranchId(formData.branch_id);
+      const activeBranchId = parsePositiveBranchId(localStorage.getItem('active_branch_id'));
+      const resolvedBranchId = isEdit
+        ? existingBranchId ?? activeBranchId ?? undefined
+        : activeBranchId ?? undefined;
 
       const payload = {
         academic_year: formData.academic_year.replace(/\s*\(current\)\s*$/i, '').trim(),

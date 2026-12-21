@@ -177,15 +177,10 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth || {});
-  const { can, isSuperAdmin } = usePermission();
+  const { can } = usePermission();
 
   const isMultiBranch =
     String(user?.registrationType || user?.registration_type || '').toLowerCase() === 'multiple';
-  const [activeBranchId, setActiveBranchId] = useState(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') || 'all' : 'all'
-  );
-  const isAllBranchesView =
-    isMultiBranch && isSuperAdmin && (!activeBranchId || activeBranchId === 'all');
 
   // Granular RBAC permissions
   const canViewCatalog = can('library/catalog', 'view');
@@ -695,10 +690,6 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
   // Listen for branch switch from header selector (use branchVersion to avoid stale closures)
   useEffect(() => {
     const onBranchChanged = () => {
-      const nextBranch =
-        typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') || 'all' : 'all';
-      setActiveBranchId(nextBranch);
-
       setShowCatModal(false);
       setEditingCatId(null);
       setCatForm(EMPTY_CATEGORY_FORM);
@@ -874,10 +865,6 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
   const handleSaveCategory = async (e) => {
     e.preventDefault();
     if (savingCat || savingCatRef.current) return;
-    if (isAllBranchesView && !editingCatId) {
-      toast.warning('Please select a specific campus branch before adding a book category.');
-      return;
-    }
 
     const categoryCode = catForm.category_code.trim().toUpperCase();
     const categoryName = catForm.category_name.trim();
@@ -952,10 +939,6 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
   const handleSaveAuthor = async (e) => {
     e.preventDefault();
     if (savingAuth || savingAuthRef.current) return;
-    if (isAllBranchesView && !editingAuthId) {
-      toast.warning('Please select a specific campus branch before adding an author.');
-      return;
-    }
 
     const authorName = authForm.author_name.trim();
     if (!authorName) {
@@ -1044,10 +1027,6 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
   const handleSavePublisher = async (e) => {
     e.preventDefault();
     if (savingPub || savingPubRef.current) return;
-    if (isAllBranchesView && !editingPubId) {
-      toast.warning('Please select a specific campus branch before adding a publisher.');
-      return;
-    }
 
     const publisherName = pubForm.publisher_name.trim();
     if (!publisherName) {
@@ -1140,10 +1119,6 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
   const handleSavePolicy = async (e) => {
     e.preventDefault();
     if (savingPol || savingPolRef.current) return;
-    if (isAllBranchesView && !editingPolId) {
-      toast.warning('Please select a specific campus branch before adding a borrowing policy.');
-      return;
-    }
 
     const policyName = polForm.policy_name.trim();
     const memberType = polForm.member_type || '';
@@ -1383,17 +1358,6 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
         </Alert>
       )}
 
-      {isAllBranchesView && (
-        <Alert variant="warning" className="mb-3 d-flex align-items-start gap-2">
-          <i className="ti ti-alert-triangle"></i>
-          <div>
-            <strong>All Branches View:</strong> You are viewing consolidated records across all
-            branches. Select a specific campus branch from the header selector to add new
-            categories, authors, publishers, or borrowing policies.
-          </div>
-        </Alert>
-      )}
-
       {/* Official React-Bootstrap Tabs */}
       <Tabs
         id="library-book-structure-tabs"
@@ -1439,11 +1403,7 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
                         )}
                       </InputGroup>
                       {canAddCatalog && (
-                        <Button
-                          variant="primary"
-                          onClick={openAddCategoryModal}
-                          disabled={isAllBranchesView}
-                        >
+                        <Button variant="primary" onClick={openAddCategoryModal}>
                           <i className="ti ti-plus me-1"></i>
                           Add
                         </Button>
@@ -1598,11 +1558,7 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
                         )}
                       </InputGroup>
                       {canAddCatalog && (
-                        <Button
-                          variant="primary"
-                          onClick={openAddAuthorModal}
-                          disabled={isAllBranchesView}
-                        >
+                        <Button variant="primary" onClick={openAddAuthorModal}>
                           <i className="ti ti-plus me-1"></i>
                           Add
                         </Button>
@@ -1751,11 +1707,7 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
                         )}
                       </InputGroup>
                       {canAddCatalog && (
-                        <Button
-                          variant="primary"
-                          onClick={openAddPublisherModal}
-                          disabled={isAllBranchesView}
-                        >
+                        <Button variant="primary" onClick={openAddPublisherModal}>
                           <i className="ti ti-plus me-1"></i>
                           Add
                         </Button>
@@ -1932,11 +1884,7 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
                           )}
                         </InputGroup>
                         {canAddPolicy && (
-                          <Button
-                            variant="primary"
-                            onClick={openAddPolicyModal}
-                            disabled={isAllBranchesView}
-                          >
+                          <Button variant="primary" onClick={openAddPolicyModal}>
                             <i className="ti ti-plus me-1"></i>
                             Add
                           </Button>
@@ -2135,7 +2083,7 @@ const LibraryBookStructure = ({ defaultTab = 'categories' }) => {
                       <i className="ti ti-alert-triangle"></i>
                       <div>
                         {settingsMessage ||
-                          'Please select a specific campus branch from the header to view or configure branch governance settings.'}
+                          'Branch library governance settings are currently unavailable for this branch.'}
                       </div>
                     </Alert>
                   ) : (

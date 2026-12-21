@@ -1,11 +1,22 @@
-import React from 'react';
+import { useCallback } from 'react';
 import { Navigate, Outlet, Link } from 'react-router-dom';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import { checkAdminAuth } from '../../store/slices/authSlice';
 import LoadingScreen from './LoadingScreen';
+import SessionReconnectScreen from './SessionReconnectScreen';
 
 const ProtectedRoute = ({ allowedRoles, module, action = 'view', children }) => {
-  const { user, isAuthenticated, loading, checkingAuth } = useSelector((state) => state.auth);
+  const dispatch = useDispatch();
+  const { user, isAuthenticated, loading, checkingAuth, transientError } = useSelector((state) => state.auth);
   const token = typeof window !== 'undefined' ? localStorage.getItem('admin_token') : null;
+
+  const handleRetryAuth = useCallback(() => {
+    dispatch(checkAdminAuth());
+  }, [dispatch]);
+
+  if (token && transientError && !loading && !checkingAuth && (!user || !isAuthenticated)) {
+    return <SessionReconnectScreen message={transientError} onRetry={handleRetryAuth} />;
+  }
 
   // While validating an existing session, always show loading screen and prevent redirection flicker
   if (token && (loading || checkingAuth || !user || !isAuthenticated)) {

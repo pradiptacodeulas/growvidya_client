@@ -9,6 +9,7 @@ import {
 } from '../../api/parentAuth.api';
 import { unsubscribeFromWebPush } from '../../services/webPush.service';
 import { disconnectSocket } from '../../services/socket.service';
+import { clearAllUnread } from './messageNotificationSlice';
 import {
   broadcastPortalLogout,
   cancelProactiveRefresh,
@@ -28,7 +29,7 @@ export const loginParent = createAsyncThunk(
       const parent = resData.parent;
 
       if (token) {
-        setPortalAccessToken('parent', token, { broadcast: false });
+        setPortalAccessToken('parent', token, { broadcast: false, expiresIn: resData.expiresIn ?? null });
       }
       return { parent, token };
     } catch (error) {
@@ -66,7 +67,7 @@ export const loginParentWithPasscode = createAsyncThunk(
       const parent = resData.parent;
 
       if (token) {
-        setPortalAccessToken('parent', token, { broadcast: false });
+        setPortalAccessToken('parent', token, { broadcast: false, expiresIn: resData.expiresIn ?? null });
       }
       return { parent, token, requiresPasswordSetup: false };
     } catch (error) {
@@ -93,7 +94,7 @@ export const completeParentInitialPassword = createAsyncThunk(
       const parent = resData.parent;
 
       if (token) {
-        setPortalAccessToken('parent', token, { broadcast: false });
+        setPortalAccessToken('parent', token, { broadcast: false, expiresIn: resData.expiresIn ?? null });
       }
       return { parent, token };
     } catch (error) {
@@ -108,26 +109,39 @@ export const completeParentInitialPassword = createAsyncThunk(
 export const checkParentAuth = createAsyncThunk(
   'parentAuth/checkParentAuth',
   async (studentId, { rejectWithValue }) => {
+    const tokenAtStart = typeof window !== 'undefined' ? localStorage.getItem('parent_token') : null;
     try {
       const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
-      const hasParentToken = typeof window !== 'undefined' ? localStorage.getItem('parent_token') : null;
       const isProtectedParentPath =
         currentPath.startsWith('/parent') &&
         !currentPath.startsWith('/parentaccount') &&
         !currentPath.startsWith('/parent/login');
 
       // If not on a protected parent path and no token exists, skip request
-      if (!isProtectedParentPath && !hasParentToken) {
-        return rejectWithValue('No active parent session');
+      if (!isProtectedParentPath && !tokenAtStart) {
+        return rejectWithValue({ terminal: true, message: 'No active parent session' });
       }
 
       const response = await getParentProfileApi(studentId);
       const resData = response.data?.data || response.data || {};
       scheduleProactiveRefresh('parent');
       return resData.parent || resData;
-    } catch {
-      clearPortalAccessToken('parent');
-      return rejectWithValue('Parent session invalid or expired');
+    } catch (error) {
+      const status = error?.response?.status;
+      const isTerminalAuthError = status === 401 || status === 403;
+      if (isTerminalAuthError) {
+        if (typeof window !== 'undefined') {
+          const currentToken = localStorage.getItem('parent_token');
+          if (!currentToken || currentToken === tokenAtStart) {
+            clearPortalAccessToken('parent');
+          }
+        }
+        return rejectWithValue({ terminal: true, message: 'Parent session invalid or expired' });
+      }
+      return rejectWithValue({
+        transient: true,
+        message: 'Unable to reach the server right now. Retrying automatically...',
+      });
     }
   }
 );
@@ -155,7 +169,7 @@ export const switchStudent = createAsyncThunk(
   }
 );
 
-export const logoutParent = createAsyncThunk('parentAuth/logoutParent', async () => {
+export const logoutParent = createAsyncThunk('parentAuth/logoutParent', async (_, { dispatch }) => {
   cancelProactiveRefresh('parent');
   const token = typeof window !== 'undefined' ? localStorage.getItem('parent_token') : null;
   // Unregister web push & disconnect socket BEFORE clearing auth credentials
@@ -168,11 +182,15 @@ export const logoutParent = createAsyncThunk('parentAuth/logoutParent', async ()
     // Ignore network errors during logout
   } finally {
     clearPortalAccessToken('parent');
+    dispatch(clearAllUnread());
     broadcastPortalLogout('parent');
   }
 });
 
 const initialParentPathname = typeof window !== 'undefined' ? window.location.pathname || '' : '';
+const isInitialParentRoute =
+  initialParentPathname.startsWith('/parent') ||
+  initialParentPathname.startsWith('/parentaccount');
 const isInitialProtectedParentPath =
   initialParentPathname.startsWith('/parent') &&
   !initialParentPathname.startsWith('/parentaccount') &&
@@ -183,6 +201,7 @@ const applyAuthenticatedParent = (state, parent) => {
   state.loading = false;
   state.isAuthenticated = true;
   state.checkingAuth = false;
+  state.transientError = null;
   state.parent = parent;
   state.schools = Array.isArray(parent?.schools) ? parent.schools : [];
   state.activeSchool = parent?.activeSchool || (state.schools.length > 0 ? state.schools[0] : null);
@@ -201,7 +220,8 @@ const parentAuthSlice = createSlice({
     children: [],
     isAuthenticated: false,
     loading: false,
-    checkingAuth: hasParentToken || isInitialProtectedParentPath,
+    checkingAuth: (hasParentToken && isInitialParentRoute) || isInitialProtectedParentPath,
+    transientError: null,
     error: null,
   },
   reducers: {
@@ -218,6 +238,7 @@ const parentAuthSlice = createSlice({
       state.isAuthenticated = false;
       state.loading = false;
       state.checkingAuth = false;
+      state.transientError = null;
       state.error = null;
     },
     updateParentState: (state, action) => {
@@ -293,12 +314,19 @@ const parentAuthSlice = createSlice({
       // Check Auth
       .addCase(checkParentAuth.pending, (state) => {
         state.checkingAuth = true;
+        state.transientError = null;
       })
       .addCase(checkParentAuth.fulfilled, (state, action) => {
         applyAuthenticatedParent(state, action.payload);
       })
-      .addCase(checkParentAuth.rejected, (state) => {
+      .addCase(checkParentAuth.rejected, (state, action) => {
+        if (action.payload?.transient) {
+          state.checkingAuth = false;
+          state.transientError = action.payload.message || 'Connection interrupted.';
+          return;
+        }
         state.checkingAuth = false;
+        state.transientError = null;
         state.isAuthenticated = false;
         state.parent = null;
         state.schools = [];
@@ -350,6 +378,7 @@ const parentAuthSlice = createSlice({
         state.activeChild = null;
         state.isAuthenticated = false;
         state.checkingAuth = false;
+        state.transientError = null;
         state.error = null;
       });
   },

@@ -4,7 +4,7 @@ import { Col, Row } from 'react-bootstrap';
 import ChatBox from '../../components/chat/ChatBox';
 
 const ParentMessages = () => {
-  const { parent } = useSelector((state) => state.parentAuth);
+  const { parent, activeSchool, activeChild } = useSelector((state) => state.parentAuth || {});
 
   return (
     <div className="content">
@@ -26,6 +26,7 @@ const ParentMessages = () => {
       </Row>
 
       <ChatBox
+        key={`${activeSchool?.schoolId || ''}:${activeChild?.branch_id || ''}:${activeChild?.id || ''}`}
         currentUserRole="parent"
         currentUserId={parent?.schoolProfileId || parent?.id}
         title="Messages"

@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useSelector } from 'react-redux';
 import { toast } from '../../../utils/toast';
 import {
   Alert,
@@ -199,16 +198,7 @@ const formatPublisherOption = (pub) => ({
 
 const LibraryCatalogAndCopies = () => {
   const navigate = useNavigate();
-  const { user } = useSelector((state) => state.auth || {});
-  const { can, isSuperAdmin } = usePermission();
-
-  const isMultiBranch =
-    String(user?.registrationType || user?.registration_type || '').toLowerCase() === 'multiple';
-  const [activeBranchId, setActiveBranchId] = useState(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') || 'all' : 'all'
-  );
-  const isAllBranchesView =
-    isMultiBranch && isSuperAdmin && (!activeBranchId || activeBranchId === 'all');
+  const { can } = usePermission();
 
   // Granular RBAC
   const canAddBook = can('library/catalog', 'add');
@@ -465,10 +455,6 @@ const LibraryCatalogAndCopies = () => {
   // Branch switch handler (resets all caches/rows/filters and bumps branchVersion so React flushes before fetching)
   useEffect(() => {
     const onBranchChanged = () => {
-      const nextBranch =
-        typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') || 'all' : 'all';
-      setActiveBranchId(nextBranch);
-
       bookReqSeq.current += 1;
       staticLookupReqSeq.current += 1;
       bookModalLookupSeq.current += 1;
@@ -681,10 +667,6 @@ const LibraryCatalogAndCopies = () => {
   const handleSaveBook = async (e) => {
     e.preventDefault();
     if (savingBookRef.current) return;
-    if (isAllBranchesView && !editingBookId) {
-      toast.warning('Please select a specific campus branch before adding a book.');
-      return;
-    }
     const title = bookForm.title.trim();
     if (!title) {
       toast.warning('Book title is required.');
@@ -784,10 +766,6 @@ const LibraryCatalogAndCopies = () => {
   const handleAddCopiesSubmit = async (e) => {
     e.preventDefault();
     if (savingCopiesRef.current || !addCopiesTarget) return;
-    if (isAllBranchesView) {
-      toast.warning('Please select a specific campus branch before adding physical copies.');
-      return;
-    }
 
     const qty = Number.parseInt(addCopiesForm.quantity, 10);
     if (!Number.isFinite(qty) || qty < 1 || qty > 500) {
@@ -1010,7 +988,7 @@ const LibraryCatalogAndCopies = () => {
               Refresh
             </Button>
             {canAddBook && (
-              <Button variant="primary" onClick={openAddBookModal} disabled={isAllBranchesView}>
+              <Button variant="primary" onClick={openAddBookModal}>
                 <i className="ti ti-plus me-1"></i>
                 Add
               </Button>
@@ -1023,17 +1001,6 @@ const LibraryCatalogAndCopies = () => {
         <Alert variant="danger" dismissible onClose={() => setLoadError('')}>
           <i className="ti ti-alert-circle me-2"></i>
           {loadError}
-        </Alert>
-      )}
-
-      {isAllBranchesView && (
-        <Alert variant="warning" className="mb-3 d-flex align-items-start gap-2">
-          <i className="ti ti-alert-triangle"></i>
-          <div>
-            <strong>All Branches View:</strong> You are viewing consolidated catalog records across
-            all branches. Select a specific campus branch from the header selector to add new books
-            or physical copies.
-          </div>
         </Alert>
       )}
 
@@ -1231,7 +1198,6 @@ const LibraryCatalogAndCopies = () => {
                               <Button
                                 variant="outline-success"
                                 title="Add Physical Copies"
-                                disabled={isAllBranchesView}
                                 onClick={() => openAddCopiesModal(bk)}
                               >
                                 <i className="ti ti-copy-plus"></i>
@@ -1287,7 +1253,6 @@ const LibraryCatalogAndCopies = () => {
                               {canAddCopy && (
                                 <Button
                                   variant="outline-primary"
-                                  disabled={isAllBranchesView}
                                   onClick={() => openAddCopiesModal(bk)}
                                 >
                                   Add More Copies

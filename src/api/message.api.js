@@ -1,5 +1,10 @@
 import { apiFetch } from './fetch.config';
 import { getApiBaseUrl } from '../utils/url.util';
+import {
+  shouldAttachAdminBranchHeader,
+  getAdminBranchHeaderValue,
+  getPortalTypeHeader,
+} from '../utils/branchHeader.util';
 
 /**
  * Message REST API Client
@@ -38,8 +43,13 @@ export const fetchUnreadCountApi = async () => {
  */
 export const uploadChatAttachmentApi = async (file) => {
   let token = null;
+  let portalTypeHeader = null;
+  let adminBranchId = null;
+
   if (typeof window !== 'undefined') {
     const currentPath = window.location.pathname || '';
+    portalTypeHeader = getPortalTypeHeader(currentPath);
+
     if (currentPath.startsWith('/parent')) {
       token = localStorage.getItem('parent_token');
     } else if (currentPath.startsWith('/teacher')) {
@@ -48,6 +58,9 @@ export const uploadChatAttachmentApi = async (file) => {
       token = localStorage.getItem('student_token');
     } else {
       token = localStorage.getItem('admin_token') || localStorage.getItem('token');
+      if (shouldAttachAdminBranchHeader('/messages/upload', currentPath)) {
+        adminBranchId = getAdminBranchHeaderValue();
+      }
     }
   }
 
@@ -60,6 +73,8 @@ export const uploadChatAttachmentApi = async (file) => {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(portalTypeHeader ? { 'X-Portal-Type': portalTypeHeader } : {}),
+      ...(adminBranchId ? { 'X-Branch-Id': adminBranchId } : {}),
     },
     body: formData,
     credentials: 'include',

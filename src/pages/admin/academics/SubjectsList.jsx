@@ -6,14 +6,12 @@ import adminAcademicApi, { deleteSubjectApi } from '../../../api/adminAcademic.a
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import { encodeParam } from '../../../utils/idHelper';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 
 const SubjectsList = () => {
   const [subjects, setSubjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedIds, setSelectedIds] = useState([]);
-  const [activeBranch, setActiveBranch] = useState(
-    typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') || 'all' : 'all'
-  );
 
   // Delete modal state
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -21,13 +19,13 @@ const SubjectsList = () => {
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    const currentBranch = localStorage.getItem('active_branch_id') || 'all';
-    setActiveBranch(currentBranch);
+    const currentBranch = parsePositiveBranchId(localStorage.getItem('active_branch_id'));
     fetchSubjects(currentBranch);
 
     const handleBranchChange = (e) => {
-      const newBranch = e?.detail?.branchId ?? localStorage.getItem('active_branch_id') ?? 'all';
-      setActiveBranch(String(newBranch));
+      const newBranch = parsePositiveBranchId(
+        e?.detail?.branchId ?? localStorage.getItem('active_branch_id')
+      );
       fetchSubjects(newBranch);
     };
 
@@ -38,8 +36,10 @@ const SubjectsList = () => {
   const fetchSubjects = async (branchIdOverride) => {
     try {
       setLoading(true);
-      const bId = branchIdOverride !== undefined ? branchIdOverride : (localStorage.getItem('active_branch_id') || 'all');
-      const params = (bId && bId !== 'all') ? { branch_id: bId } : {};
+      const bId = parsePositiveBranchId(
+        branchIdOverride !== undefined ? branchIdOverride : localStorage.getItem('active_branch_id')
+      );
+      const params = bId ? { branch_id: bId } : {};
       const res = await adminAcademicApi.fetchSubjectsApi(params);
       const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
       setSubjects(list);

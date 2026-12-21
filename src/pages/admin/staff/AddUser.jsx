@@ -1,6 +1,7 @@
 import { resolveImageUrl } from '../../../utils/url.util';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { toast } from '../../../utils/toast';
 import {
   Breadcrumb,
@@ -31,6 +32,8 @@ import {
 } from '../../../api/adminStaff.api';
 import apiClient from '../../../api/axios.config';
 import { decodeParam } from '../../../utils/idHelper';
+import { useBranch } from '../../../context/BranchContext';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 
 const AddUser = () => {
   const { id: rawId } = useParams();
@@ -38,6 +41,23 @@ const AddUser = () => {
   const navigate = useNavigate();
   const isEditMode = Boolean(id);
   const fileInputRef = useRef(null);
+  const { user } = useSelector((state) => state.auth || {});
+  const {
+    branches: contextBranches,
+    activeBranchId,
+    isMultiBranch,
+    isSuperAdmin,
+  } = useBranch();
+
+  const resolvedActiveBranchId = useMemo(() => {
+    const parsed =
+      parsePositiveBranchId(activeBranchId) ||
+      parsePositiveBranchId(
+        typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null
+      ) ||
+      parsePositiveBranchId(user?.branch_id ?? user?.branchId);
+    return parsed ? String(parsed) : '';
+  }, [activeBranchId, user?.branch_id, user?.branchId]);
 
   const [activeTab, setActiveTab] = useState('PersonalInformationTab');
   const [loading, setLoading] = useState(false);
@@ -63,15 +83,17 @@ const AddUser = () => {
   const [loadingRooms, setLoadingRooms] = useState(false);
 
   // Form State
-  const activeBranchId = localStorage.getItem('active_branch_id');
-  const defaultBranchId =
-    activeBranchId && activeBranchId !== 'all' && activeBranchId !== '0' ? activeBranchId : '';
+  const effectiveBranches = useMemo(
+    () => (branches.length > 0 ? branches : Array.isArray(contextBranches) ? contextBranches : []),
+    [branches, contextBranches]
+  );
+  const showBranchSelector = Boolean(isSuperAdmin && isMultiBranch && effectiveBranches.length > 0);
 
   const [pictureFile, setPictureFile] = useState(null);
   const [picturePreview, setPicturePreview] = useState('');
 
   const [personalInfo, setPersonalInfo] = useState({
-    branch_id: defaultBranchId,
+    branch_id: resolvedActiveBranchId,
     first_name: '',
     last_name: '',
     email: '',
@@ -132,46 +154,63 @@ const AddUser = () => {
     { id: 'PasswordTab', title: 'Password' },
   ];
 
+  const loadStaffOptions = async (branchIdParam = '') => {
+    const parsedBranch = parsePositiveBranchId(branchIdParam);
+    const res = await fetchStaffOptionsApi(parsedBranch ? { branch_id: parsedBranch } : {});
+    if (res?.data) {
+      const data = res.data;
+      setRoles(data.roles || []);
+      setCountries(data.countries || []);
+      setRoutes(data.routes || []);
+      setVehicles(data.vehicles || []);
+      setHostels(data.hostels || []);
+      setDocumentTypes(data.documentTypes || []);
+      setBloodGroups(Array.isArray(data.bloodGroups) ? data.bloodGroups : []);
+      setGenders(Array.isArray(data.genders) ? data.genders : []);
+
+      if (data.documentTypes?.length > 0) {
+        setCurrentDocType((prev) => prev || String(data.documentTypes[0].id));
+      }
+    }
+    return res?.data || {};
+  };
+
   // Load Master Options
+  const prevActiveBranchRef = useRef(resolvedActiveBranchId);
   useEffect(() => {
     const loadMasterData = async () => {
       try {
-        const res = await fetchStaffOptionsApi();
-        if (res?.data) {
-          const data = res.data;
-          setRoles(data.roles || []);
-          setCountries(data.countries || []);
-          setRoutes(data.routes || []);
-          setVehicles(data.vehicles || []);
-          setHostels(data.hostels || []);
-          setDocumentTypes(data.documentTypes || []);
-          setBloodGroups(Array.isArray(data.bloodGroups) ? data.bloodGroups : []);
-          setGenders(Array.isArray(data.genders) ? data.genders : []);
+        const activeBranchChanged = prevActiveBranchRef.current !== resolvedActiveBranchId;
+        prevActiveBranchRef.current = resolvedActiveBranchId;
+        let initialBranch = resolvedActiveBranchId;
 
-          if (data.documentTypes?.length > 0) {
-            setCurrentDocType(String(data.documentTypes[0].id));
+        if (isSuperAdmin && isMultiBranch) {
+          try {
+            const bRes = await apiClient.get('/admin/branches', { params: { status: 1 } });
+            if (bRes?.data?.data) {
+              const rawList = Array.isArray(bRes.data.data) ? bRes.data.data : [];
+              const list = rawList.filter((b) => b && Number(b.status ?? 1) === 1);
+              setBranches(list);
+
+              if (!isEditMode && list.length > 0) {
+                const isCurrentValid = list.some((b) => String(b.id) === String(initialBranch));
+                if (activeBranchChanged && isCurrentValid) {
+                  setPersonalInfo((prev) => ({ ...prev, branch_id: initialBranch }));
+                } else if (!isCurrentValid) {
+                  const mainBranch = list.find((b) => Number(b.is_main_branch) === 1) || list[0];
+                  initialBranch = mainBranch ? String(mainBranch.id) : '';
+                  setPersonalInfo((prev) => ({ ...prev, branch_id: initialBranch }));
+                }
+              }
+            }
+          } catch (bErr) {
+            console.warn('Failed to load branches:', bErr);
           }
         }
 
-        try {
-          const bRes = await apiClient.get('/admin/branches');
-          if (bRes?.data?.data) {
-            const list = Array.isArray(bRes.data.data) ? bRes.data.data : [];
-            setBranches(list);
-
-            if (!isEditMode && list.length > 0) {
-              setPersonalInfo((prev) => {
-                const isCurrentValid = list.some((b) => String(b.id) === String(prev.branch_id));
-                if (!isCurrentValid) {
-                  const mainBranch = list.find((b) => Number(b.is_main_branch) === 1) || list[0];
-                  return { ...prev, branch_id: mainBranch ? String(mainBranch.id) : '' };
-                }
-                return prev;
-              });
-            }
-          }
-        } catch (bErr) {
-          console.warn('Failed to load branches:', bErr);
+        await loadStaffOptions(initialBranch);
+        if (!isEditMode && (!isSuperAdmin || !isMultiBranch) && initialBranch) {
+          setPersonalInfo((prev) => ({ ...prev, branch_id: initialBranch }));
         }
       } catch (err) {
         console.error('Error loading master options:', err);
@@ -179,7 +218,7 @@ const AddUser = () => {
     };
 
     loadMasterData();
-  }, [isEditMode]);
+  }, [isEditMode, resolvedActiveBranchId, isSuperAdmin, isMultiBranch]);
 
   // Load User Details if in Edit Mode
   useEffect(() => {
@@ -190,13 +229,35 @@ const AddUser = () => {
           const res = await fetchStaffByIdApi(id);
           if (res?.data?.staff) {
             const u = res.data.staff;
-            const isSuperAdmin =
+            const isTargetSuperAdmin =
               Number(u.admin_type) === 1 ||
               String(u.role_name || '').toLowerCase().trim() === 'super admin';
-            setIsSuperAdminUser(isSuperAdmin);
+            setIsSuperAdminUser(isTargetSuperAdmin);
+
+            const existingBranchId = parsePositiveBranchId(u.branch_id);
+            const fallbackBranchId =
+              prevActiveBranchRef.current ||
+              (parsePositiveBranchId(
+                typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null
+              )
+                ? String(
+                    parsePositiveBranchId(
+                      typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null
+                    )
+                  )
+                : '');
+            const resolvedEditBranchId = existingBranchId
+              ? String(existingBranchId)
+              : !isTargetSuperAdmin
+                ? fallbackBranchId
+                : '';
+
+            if (resolvedEditBranchId) {
+              await loadStaffOptions(resolvedEditBranchId).catch(() => {});
+            }
 
             setPersonalInfo({
-              branch_id: u.branch_id ? String(u.branch_id) : '',
+              branch_id: resolvedEditBranchId,
               first_name: u.first_name || '',
               last_name: u.last_name || '',
               email: u.email || '',
@@ -284,6 +345,39 @@ const AddUser = () => {
     }
   }, [isEditMode, id]);
 
+  const handleBranchChange = async (selectedOption) => {
+    const nextBranchId = selectedOption ? String(selectedOption.value) : '';
+    if (!nextBranchId || String(nextBranchId) === String(personalInfo.branch_id || '')) {
+      return;
+    }
+
+    if (errors.branch_id) {
+      setErrors((prev) => ({ ...prev, branch_id: null }));
+    }
+
+    setPersonalInfo((prev) => ({
+      ...prev,
+      branch_id: nextBranchId,
+    }));
+    setTransportInfo({
+      route: '',
+      vehicle_number: '',
+      pickup_point: '',
+      drop_point: '',
+    });
+    setHostelInfo({
+      hostel_name: '',
+      room_no: '',
+    });
+    setRooms([]);
+
+    try {
+      await loadStaffOptions(nextBranchId);
+    } catch (err) {
+      console.error('Error reloading staff options for branch:', err);
+    }
+  };
+
   const handleCountryChange = async (selectedOption) => {
     const countryId = selectedOption ? selectedOption.value : '';
     setPersonalInfo((prev) => ({
@@ -354,11 +448,11 @@ const AddUser = () => {
 
   const branchOptions = useMemo(
     () =>
-      branches.map((b) => ({
+      effectiveBranches.map((b) => ({
         value: String(b.id),
         label: `${b.branch_name}${b.is_main_branch ? ' (Main Campus)' : ''}`,
       })),
-    [branches]
+    [effectiveBranches]
   );
 
   const roleOptions = useMemo(
@@ -606,6 +700,9 @@ const AddUser = () => {
     const newErrors = {};
 
     if (tabId === 'PersonalInformationTab') {
+      if (showBranchSelector && !isSuperAdminUser && !parsePositiveBranchId(personalInfo.branch_id)) {
+        newErrors.branch_id = 'Campus / Branch is required.';
+      }
       if (!String(personalInfo.first_name || '').trim()) {
         newErrors.first_name = 'First Name is required.';
       }
@@ -759,9 +856,17 @@ const AddUser = () => {
       }
 
       const trimmedPassword = String(passwordInfo.password || '').trim();
+      const resolvedSubmitBranchId = showBranchSelector
+        ? parsePositiveBranchId(personalInfo.branch_id) ||
+          (!isSuperAdminUser ? parsePositiveBranchId(resolvedActiveBranchId) : null)
+        : isEditMode
+          ? parsePositiveBranchId(personalInfo.branch_id) ||
+            parsePositiveBranchId(resolvedActiveBranchId)
+          : parsePositiveBranchId(resolvedActiveBranchId) ||
+            parsePositiveBranchId(personalInfo.branch_id);
 
       const payload = {
-        branch_id: personalInfo.branch_id ? Number(personalInfo.branch_id) : null,
+        branch_id: resolvedSubmitBranchId || null,
         first_name: String(personalInfo.first_name || '').trim(),
         last_name: String(personalInfo.last_name || '').trim(),
         email: String(personalInfo.email || '').trim(),
@@ -935,28 +1040,34 @@ const AddUser = () => {
 
                   {/* Form Inputs */}
                   <Row className="g-3">
-                    <Col lg={4} md={6}>
-                      <Form.Group controlId="staffBranch">
-                        <Form.Label className="fw-semibold">Campus / Branch</Form.Label>
-                        <AppSelect
-                          inputId="staffBranch"
-                          options={branchOptions}
-                          value={
-                            branchOptions.find(
-                              (o) => o.value === String(personalInfo.branch_id || '')
-                            ) || null
-                          }
-                          onChange={(opt) =>
-                            setPersonalInfo({
-                              ...personalInfo,
-                              branch_id: opt ? opt.value : '',
-                            })
-                          }
-                          placeholder="Default / Main Campus"
-                          isClearable
-                        />
-                      </Form.Group>
-                    </Col>
+                    {showBranchSelector && (
+                      <Col lg={4} md={6}>
+                        <Form.Group controlId="staffBranch">
+                          <Form.Label className="fw-semibold">
+                            Campus / Branch <span className="text-danger">*</span>
+                          </Form.Label>
+                          <AppSelect
+                            inputId="staffBranch"
+                            options={branchOptions}
+                            value={
+                              branchOptions.find(
+                                (o) => o.value === String(personalInfo.branch_id || '')
+                              ) || null
+                            }
+                            onChange={handleBranchChange}
+                            placeholder="Select Campus / Branch"
+                            isClearable={false}
+                            isInvalid={Boolean(errors.branch_id)}
+                            className={errors.branch_id ? 'is-invalid' : ''}
+                          />
+                          {errors.branch_id && (
+                            <Form.Control.Feedback type="invalid" className="d-block">
+                              {errors.branch_id}
+                            </Form.Control.Feedback>
+                          )}
+                        </Form.Group>
+                      </Col>
+                    )}
 
                     <Col lg={4} md={6}>
                       <Form.Group controlId="staffFirstName">

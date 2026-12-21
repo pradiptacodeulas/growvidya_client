@@ -500,7 +500,7 @@ const AddAssignmentForm = () => {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      window.URL.revokeObjectURL(url);
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
       toast.success('Excel template downloaded successfully.');
     } catch (err) {
       console.error('Download template error:', err);
@@ -521,7 +521,9 @@ const AddAssignmentForm = () => {
 
     const uploadData = new FormData();
     uploadData.append('file', file);
-    uploadData.append('existingQuestions', JSON.stringify(nonEmptyExisting));
+    const existingJson = JSON.stringify(nonEmptyExisting);
+    uploadData.append('existingQuestions', existingJson);
+    uploadData.append('existing_questions', existingJson);
 
     try {
       setParsingExcel(true);
@@ -972,27 +974,6 @@ const AddAssignmentForm = () => {
       </div>
       {/* /Page Header */}
 
-      {/* Summary Header Card */}
-      <Card className="shadow-sm mb-4">
-        <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3 px-4 flex-wrap gap-2">
-          <h5 className="mb-0 text-dark fw-bold">
-            {subjectInfo?.subject_name || 'Subject'}
-          </h5>
-          <div className="d-flex align-items-center gap-2 flex-wrap">
-            <Badge bg="light" text="primary" className="border px-3 py-2 fw-semibold">
-              <i className="ti ti-school me-1"></i> Class {classInfo?.class_name || classId} - {sectionInfo?.section_name || sectionId}
-            </Badge>
-            <Badge
-              bg="primary-subtle"
-              text="primary-emphasis"
-              className="border border-primary-subtle px-3 py-2 fw-semibold"
-            >
-              <i className="ti ti-help-circle me-1"></i> {questions.length} Question{questions.length !== 1 ? 's' : ''} ({calculatedQuestionMarks} Marks)
-            </Badge>
-          </div>
-        </Card.Header>
-      </Card>
-
       <Form onSubmit={handleSubmit} id="assignmentForm">
         <input type="hidden" name="subject_id" value={subjectId || ''} />
         <input type="hidden" name="class_id" value={classId || ''} />
@@ -1004,13 +985,19 @@ const AddAssignmentForm = () => {
             <Card.Title as="h5" className="mb-0 fw-bold">
               Assignment Overview &amp; Time Configuration
             </Card.Title>
-            <Badge
-              bg="info-subtle"
-              text="info-emphasis"
-              className="border border-info-subtle px-3 py-1 fw-semibold"
-            >
-              <i className="ti ti-calendar-time me-1"></i> Server-Enforced Schedule &amp; Countdown Timer
-            </Badge>
+            <div className="d-flex align-items-center gap-2 flex-wrap small text-muted fw-semibold">
+              <span className="text-dark fw-bold">
+                {subjectInfo?.subject_name || 'Subject'}
+              </span>
+              <span>•</span>
+              <span>
+                Class {classInfo?.class_name || classId} - {sectionInfo?.section_name || sectionId}
+              </span>
+              <span>•</span>
+              <span>
+                {questions.length} Question{questions.length !== 1 ? 's' : ''} ({calculatedQuestionMarks} Marks)
+              </span>
+            </div>
           </Card.Header>
           <Card.Body className="p-4">
             <Row className="g-3">
@@ -1234,13 +1221,24 @@ const AddAssignmentForm = () => {
           </Card.Body>
         </Card>
 
-        {/* Bulk Question Upload Through Excel Card */}
+        {/* Questions & Options Container */}
         <Card className="shadow-sm mb-4">
-          <Card.Header className="bg-white py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3 px-4 flex-wrap gap-2">
             <Card.Title as="h5" className="mb-0 fw-bold">
-              Bulk Question Upload via Excel
+              Questions Management ({questions.length})
             </Card.Title>
             <div className="d-flex align-items-center gap-2 flex-wrap">
+              {marksMismatch && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline-warning"
+                  className="fw-semibold"
+                  onClick={handleSyncTotalMarks}
+                >
+                  <i className="ti ti-refresh me-1"></i> Sync Total Marks
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline-success"
@@ -1271,272 +1269,231 @@ const AddAssignmentForm = () => {
               </label>
             </div>
           </Card.Header>
-
-          {excelPreview && (
-            <Card.Body className="p-4 bg-white">
-              {/* Validation Summary Banner */}
-              <div className="d-flex align-items-center justify-content-between flex-wrap gap-3 p-3 rounded-3 border bg-light mb-3">
-                <div className="d-flex align-items-center gap-3 flex-wrap">
-                  <div>
-                    <span className="text-muted small d-block">Uploaded File</span>
-                    <strong className="text-dark small">
-                      <i className="ti ti-file-spreadsheet text-success me-1"></i>
-                      {selectedExcelFileName || 'questions.xlsx'}
-                    </strong>
-                  </div>
-                  <Badge
-                    bg="secondary-subtle"
-                    text="secondary-emphasis"
-                    className="border border-secondary-subtle px-3 py-1"
-                  >
-                    Total Rows: <strong>{excelPreview.totalRows || 0}</strong>
-                  </Badge>
-                  <Badge
-                    bg="success-subtle"
-                    text="success-emphasis"
-                    className="border border-success-subtle px-3 py-1"
-                  >
-                    Valid Questions: <strong>{excelPreview.validCount || 0}</strong>
-                  </Badge>
-                  <Badge
-                    bg={excelPreview.errorCount > 0 ? 'danger-subtle' : 'light'}
-                    text={excelPreview.errorCount > 0 ? 'danger-emphasis' : 'secondary'}
-                    className={`border px-3 py-1 ${
-                      excelPreview.errorCount > 0 ? 'border-danger-subtle' : ''
-                    }`}
-                  >
-                    Errors: <strong>{excelPreview.errorCount || 0}</strong>
-                  </Badge>
-                  <Badge
-                    bg="primary-subtle"
-                    text="primary-emphasis"
-                    className="border border-primary-subtle px-3 py-1"
-                  >
-                    Total Valid Marks: <strong>{excelPreview.totalValidMarks ?? excelPreview.totalMarks ?? 0}</strong>
-                  </Badge>
-                </div>
-
-                <div className="d-flex align-items-center gap-2 flex-wrap">
-                  {excelPreview.validCount > 0 && (
-                    <>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="primary"
-                        className="fw-semibold d-inline-flex align-items-center"
-                        onClick={() => handleConfirmImportQuestions('append')}
-                      >
-                        <i className="ti ti-check me-1"></i> Confirm &amp; Import Valid ({excelPreview.validCount})
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline-primary"
-                        className="fw-semibold d-inline-flex align-items-center"
-                        onClick={() => handleConfirmImportQuestions('replace')}
-                      >
-                        <i className="ti ti-replace me-1"></i> Replace Current Questions
-                      </Button>
-                    </>
-                  )}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline-secondary"
-                    onClick={() => {
-                      setExcelPreview(null);
-                      setSelectedExcelFileName('');
-                    }}
-                  >
-                    Dismiss Preview
-                  </Button>
-                </div>
-              </div>
-
-              {/* Validation Errors List */}
-              {Array.isArray(excelPreview.errors) && excelPreview.errors.length > 0 && (
-                <Alert variant="danger" className="rounded-3 mb-3 p-3">
-                  <h6 className="fw-bold text-danger mb-2 d-flex align-items-center">
-                    <i className="ti ti-alert-triangle me-2 fs-5"></i>
-                    Validation Errors Found ({excelPreview.errors.length} Issue{excelPreview.errors.length !== 1 ? 's' : ''})
-                  </h6>
-                  <div
-                    className="table-responsive"
-                    style={{ maxHeight: '220px', overflowY: 'auto' }}
-                  >
-                    <Table size="sm" bordered hover className="bg-white mb-0 small align-middle">
-                      <thead className="table-light sticky-top">
-                        <tr>
-                          <th style={{ width: '90px' }}>Excel Row #</th>
-                          <th style={{ width: '240px' }}>Question Snippet</th>
-                          <th>Error Description</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {excelPreview.errors.map((errItem, eIdx) => (
-                          <tr key={eIdx}>
-                            <td className="fw-bold text-danger">Row {errItem.rowNumber}</td>
-                            <td className="text-muted text-truncate" style={{ maxWidth: '240px' }}>
-                              {errItem.question || '—'}
-                            </td>
-                            <td className="text-danger">
-                              {Array.isArray(errItem.errors)
-                                ? errItem.errors.join(' | ')
-                                : errItem.error || errItem.message}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </Table>
-                  </div>
-                </Alert>
-              )}
-
-              {/* Preview Table of Uploaded Rows */}
-              {Array.isArray(excelPreview.rows || excelPreview.previewRows) &&
-                (excelPreview.rows || excelPreview.previewRows).length > 0 && (
-                <div>
-                  <h6 className="fw-bold text-dark mb-2">
-                    Uploaded Questions Preview
-                  </h6>
-                  <div
-                    className="table-responsive border rounded-3"
-                    style={{ maxHeight: '420px', overflowY: 'auto' }}
-                  >
-                    <Table striped bordered hover size="sm" className="align-middle mb-0 small">
-                      <thead className="table-light sticky-top">
-                        <tr>
-                          <th className="ps-3" style={{ width: '70px' }}>Row #</th>
-                          <th style={{ width: '120px' }}>Type</th>
-                          <th style={{ minWidth: '220px' }}>Question</th>
-                          <th style={{ minWidth: '220px' }}>Options / Reference Answer</th>
-                          <th style={{ width: '140px' }}>Correct Answer</th>
-                          <th className="text-center" style={{ width: '80px' }}>Marks</th>
-                          <th style={{ width: '110px' }}>Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(excelPreview.rows || excelPreview.previewRows).map((pRow, pIdx) => (
-                          <tr key={pIdx} className={pRow.isValid ? '' : 'table-danger'}>
-                            <td className="ps-3 fw-bold">#{pRow.rowNumber}</td>
-                            <td>
-                              <Badge
-                                bg="primary-subtle"
-                                text="primary-emphasis"
-                                className="border border-primary-subtle"
-                              >
-                                {pRow.question_type_label || QUESTION_TYPE_LABELS[pRow.question_type] || pRow.question_type}
-                              </Badge>
-                            </td>
-                            <td className="fw-medium text-dark">
-                              <div>{pRow.question || <span className="text-danger fst-italic">Missing question</span>}</div>
-                              {pRow.instructions && (
-                                <small className="text-muted d-block mt-1">
-                                  <i className="ti ti-info-circle me-1"></i>
-                                  {pRow.instructions}
-                                </small>
-                              )}
-                            </td>
-                            <td>
-                              {pRow.question_type === 'MCQ' || pRow.question_type === 'TRUE_FALSE' ? (
-                                <div className="d-flex flex-wrap gap-1">
-                                  {(pRow.options || []).map((o, oIdx) => (
-                                    <Badge
-                                      key={oIdx}
-                                      bg={pRow.correct_answer === oIdx ? 'success-subtle' : 'light'}
-                                      text={pRow.correct_answer === oIdx ? 'success-emphasis' : 'dark'}
-                                      className={`border ${
-                                        pRow.correct_answer === oIdx ? 'border-success' : ''
-                                      }`}
-                                    >
-                                      {o.letter || getOptionLetter(oIdx)}: {o.text}
-                                    </Badge>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="text-muted">
-                                  {pRow.correct_answer_text ? (
-                                    <>Key: <strong className="text-dark">{pRow.correct_answer_text}</strong></>
-                                  ) : (
-                                    <span className="fst-italic">Written response</span>
-                                  )}
-                                </span>
-                              )}
-                            </td>
-                            <td className="fw-semibold text-success">
-                              {pRow.correct_answer_label || pRow.correct_answer_display || '—'}
-                            </td>
-                            <td className="text-center fw-bold">{pRow.marks || pRow.marks_raw || '—'}</td>
-                            <td>
-                              {pRow.isValid ? (
-                                <Badge
-                                  bg="success-subtle"
-                                  text="success-emphasis"
-                                  className="border border-success-subtle"
-                                >
-                                  <i className="ti ti-check me-1"></i> Valid
-                                </Badge>
-                              ) : (
-                                <Badge
-                                  bg="danger-subtle"
-                                  text="danger-emphasis"
-                                  className="border border-danger-subtle"
-                                  title={(pRow.errors || []).join(', ')}
-                                >
-                                  <i className="ti ti-x me-1"></i> Invalid
-                                </Badge>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </Table>
-                  </div>
-                </div>
-              )}
-            </Card.Body>
-          )}
-        </Card>
-
-        {/* Questions & Options Container */}
-        <Card className="shadow-sm mb-4">
-          <Card.Header className="bg-white d-flex align-items-center justify-content-between py-3 px-4 flex-wrap gap-2">
-            <Card.Title as="h5" className="mb-0 fw-bold">
-              Questions Management ({questions.length})
-            </Card.Title>
-            <div className="d-flex align-items-center gap-2 flex-wrap">
-              <Badge
-                bg={marksMismatch ? 'warning-subtle' : 'success-subtle'}
-                text={marksMismatch ? 'warning-emphasis' : 'success-emphasis'}
-                className={`border px-3 py-2 fw-semibold ${
-                  marksMismatch ? 'border-warning' : 'border-success'
-                }`}
-              >
-                Question Marks Sum: <strong>{calculatedQuestionMarks}</strong> / Configured Total: <strong>{formData.total_marks || 0}</strong>
-              </Badge>
-              {marksMismatch && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline-warning"
-                  className="fw-semibold"
-                  onClick={handleSyncTotalMarks}
-                >
-                  <i className="ti ti-refresh me-1"></i> Sync Total Marks
-                </Button>
-              )}
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                className="rounded-pill px-3 d-inline-flex align-items-center"
-                onClick={handleAddQuestion}
-              >
-                <i className="ti ti-plus me-1"></i> Add Question
-              </Button>
-            </div>
-          </Card.Header>
           <Card.Body className="p-4">
+            {excelPreview && (
+              <div className="mb-4 pb-4 border-bottom">
+                {/* Validation Summary Banner */}
+                <div className="d-flex align-items-center justify-content-between flex-wrap gap-3 p-3 rounded-3 border bg-light mb-3">
+                  <div className="d-flex align-items-center gap-3 flex-wrap">
+                    <div>
+                      <span className="text-muted small d-block">Uploaded File</span>
+                      <strong className="text-dark small">
+                        <i className="ti ti-file-spreadsheet text-success me-1"></i>
+                        {selectedExcelFileName || 'questions.xlsx'}
+                      </strong>
+                    </div>
+                    <Badge
+                      bg="secondary-subtle"
+                      text="secondary-emphasis"
+                      className="border border-secondary-subtle px-3 py-1"
+                    >
+                      Total Rows: <strong>{excelPreview.totalRows || 0}</strong>
+                    </Badge>
+                    <Badge
+                      bg="success-subtle"
+                      text="success-emphasis"
+                      className="border border-success-subtle px-3 py-1"
+                    >
+                      Valid Questions: <strong>{excelPreview.validCount || 0}</strong>
+                    </Badge>
+                    <Badge
+                      bg={excelPreview.errorCount > 0 ? 'danger-subtle' : 'light'}
+                      text={excelPreview.errorCount > 0 ? 'danger-emphasis' : 'secondary'}
+                      className={`border px-3 py-1 ${
+                        excelPreview.errorCount > 0 ? 'border-danger-subtle' : ''
+                      }`}
+                    >
+                      Errors: <strong>{excelPreview.errorCount || 0}</strong>
+                    </Badge>
+                    <Badge
+                      bg="primary-subtle"
+                      text="primary-emphasis"
+                      className="border border-primary-subtle px-3 py-1"
+                    >
+                      Total Valid Marks: <strong>{excelPreview.totalValidMarks ?? excelPreview.totalMarks ?? 0}</strong>
+                    </Badge>
+                  </div>
+
+                  <div className="d-flex align-items-center gap-2 flex-wrap">
+                    {excelPreview.validCount > 0 && (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="primary"
+                          className="fw-semibold d-inline-flex align-items-center"
+                          onClick={() => handleConfirmImportQuestions('append')}
+                        >
+                          <i className="ti ti-check me-1"></i> Confirm &amp; Import Valid ({excelPreview.validCount})
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline-primary"
+                          className="fw-semibold d-inline-flex align-items-center"
+                          onClick={() => handleConfirmImportQuestions('replace')}
+                        >
+                          <i className="ti ti-replace me-1"></i> Replace Current Questions
+                        </Button>
+                      </>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline-secondary"
+                      onClick={() => {
+                        setExcelPreview(null);
+                        setSelectedExcelFileName('');
+                      }}
+                    >
+                      Dismiss Preview
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Validation Errors List */}
+                {Array.isArray(excelPreview.errors) && excelPreview.errors.length > 0 && (
+                  <Alert variant="danger" className="rounded-3 mb-3 p-3">
+                    <h6 className="fw-bold text-danger mb-2 d-flex align-items-center">
+                      <i className="ti ti-alert-triangle me-2 fs-5"></i>
+                      Validation Errors Found ({excelPreview.errors.length} Issue{excelPreview.errors.length !== 1 ? 's' : ''})
+                    </h6>
+                    <div
+                      className="table-responsive"
+                      style={{ maxHeight: '220px', overflowY: 'auto' }}
+                    >
+                      <Table size="sm" bordered hover className="bg-white mb-0 small align-middle">
+                        <thead className="table-light sticky-top">
+                          <tr>
+                            <th style={{ width: '90px' }}>Excel Row #</th>
+                            <th style={{ width: '240px' }}>Question Snippet</th>
+                            <th>Error Description</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {excelPreview.errors.map((errItem, eIdx) => (
+                            <tr key={eIdx}>
+                              <td className="fw-bold text-danger">Row {errItem.rowNumber}</td>
+                              <td className="text-muted text-truncate" style={{ maxWidth: '240px' }}>
+                                {errItem.question || '—'}
+                              </td>
+                              <td className="text-danger">
+                                {Array.isArray(errItem.errors)
+                                  ? errItem.errors.join(' | ')
+                                  : errItem.error || errItem.message}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </Table>
+                    </div>
+                  </Alert>
+                )}
+
+                {/* Preview Table of Uploaded Rows */}
+                {Array.isArray(excelPreview.rows || excelPreview.previewRows) &&
+                  (excelPreview.rows || excelPreview.previewRows).length > 0 && (
+                  <div>
+                    <h6 className="fw-bold text-dark mb-2">
+                      Uploaded Questions Preview
+                    </h6>
+                    <div
+                      className="table-responsive border rounded-3"
+                      style={{ maxHeight: '420px', overflowY: 'auto' }}
+                    >
+                      <Table striped bordered hover size="sm" className="align-middle mb-0 small">
+                        <thead className="table-light sticky-top">
+                          <tr>
+                            <th className="ps-3" style={{ width: '70px' }}>Row #</th>
+                            <th style={{ width: '120px' }}>Type</th>
+                            <th style={{ minWidth: '220px' }}>Question</th>
+                            <th style={{ minWidth: '220px' }}>Options / Reference Answer</th>
+                            <th style={{ width: '140px' }}>Correct Answer</th>
+                            <th className="text-center" style={{ width: '80px' }}>Marks</th>
+                            <th style={{ width: '110px' }}>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(excelPreview.rows || excelPreview.previewRows).map((pRow, pIdx) => (
+                            <tr key={pIdx} className={pRow.isValid ? '' : 'table-danger'}>
+                              <td className="ps-3 fw-bold">#{pRow.rowNumber}</td>
+                              <td>
+                                <Badge
+                                  bg="primary-subtle"
+                                  text="primary-emphasis"
+                                  className="border border-primary-subtle"
+                                >
+                                  {pRow.question_type_label || QUESTION_TYPE_LABELS[pRow.question_type] || pRow.question_type}
+                                </Badge>
+                              </td>
+                              <td className="fw-medium text-dark">
+                                <div>{pRow.question || <span className="text-danger fst-italic">Missing question</span>}</div>
+                                {pRow.instructions && (
+                                  <small className="text-muted d-block mt-1">
+                                    <i className="ti ti-info-circle me-1"></i>
+                                    {pRow.instructions}
+                                  </small>
+                                )}
+                              </td>
+                              <td>
+                                {pRow.question_type === 'MCQ' || pRow.question_type === 'TRUE_FALSE' ? (
+                                  <div className="d-flex flex-wrap gap-1">
+                                    {(pRow.options || []).map((o, oIdx) => (
+                                      <Badge
+                                        key={oIdx}
+                                        bg={pRow.correct_answer === oIdx ? 'success-subtle' : 'light'}
+                                        text={pRow.correct_answer === oIdx ? 'success-emphasis' : 'dark'}
+                                        className={`border ${
+                                          pRow.correct_answer === oIdx ? 'border-success' : ''
+                                        }`}
+                                      >
+                                        {o.letter || getOptionLetter(oIdx)}: {o.text}
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="text-muted">
+                                    {pRow.correct_answer_text ? (
+                                      <>Key: <strong className="text-dark">{pRow.correct_answer_text}</strong></>
+                                    ) : (
+                                      <span className="fst-italic">Written response</span>
+                                    )}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="fw-semibold text-success">
+                                {pRow.correct_answer_label || pRow.correct_answer_display || '—'}
+                              </td>
+                              <td className="text-center fw-bold">{pRow.marks || pRow.marks_raw || '—'}</td>
+                              <td>
+                                {pRow.isValid ? (
+                                  <Badge
+                                    bg="success-subtle"
+                                    text="success-emphasis"
+                                    className="border border-success-subtle"
+                                  >
+                                    <i className="ti ti-check me-1"></i> Valid
+                                  </Badge>
+                                ) : (
+                                  <Badge
+                                    bg="danger-subtle"
+                                    text="danger-emphasis"
+                                    className="border border-danger-subtle"
+                                    title={(pRow.errors || []).join(', ')}
+                                  >
+                                    <i className="ti ti-x me-1"></i> Invalid
+                                  </Badge>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </Table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <div id="questions-wrapper">
               {questions.map((q, qIndex) => {
                 const qType = q.question_type || 'MCQ';
@@ -1547,14 +1504,9 @@ const AddAssignmentForm = () => {
                     data-qindex={qIndex}
                   >
                     <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-2 border-bottom">
-                      <div className="d-flex align-items-center gap-2">
-                        <h6 className="fw-bold text-primary mb-0">
-                          Question #{qIndex + 1}
-                        </h6>
-                        <Badge bg="white" text="dark" className="border px-2 py-1">
-                          {QUESTION_TYPE_LABELS[qType] || qType}
-                        </Badge>
-                      </div>
+                      <h6 className="fw-bold text-primary mb-0">
+                        Question #{qIndex + 1}
+                      </h6>
                       <div className="d-flex align-items-center gap-2 flex-wrap">
                         {/* Question Type Selector */}
                         <div className="d-flex align-items-center gap-1">
@@ -1784,6 +1736,17 @@ const AddAssignmentForm = () => {
                   </div>
                 );
               })}
+            </div>
+            <div className="d-flex justify-content-end mt-3">
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                className="rounded-pill px-3 d-inline-flex align-items-center"
+                onClick={handleAddQuestion}
+              >
+                <i className="ti ti-plus me-1"></i> Add Question
+              </Button>
             </div>
           </Card.Body>
 

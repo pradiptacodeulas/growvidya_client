@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Badge,
@@ -22,9 +22,11 @@ import { fetchClassesApi, fetchSectionsApi } from '../../../api/adminAcademic.ap
 import { fetchBranchesApi } from '../../../api/branch.api';
 import adminPermissionApi from '../../../api/adminPermission.api';
 import usePermission from '../../../hooks/usePermission';
+import { useBranch } from '../../../context/BranchContext';
 import AppSelect from '../../../components/common/AppSelect';
 import RichTextEditor from '../../../components/common/RichTextEditor';
 import { clearRichTextDraft, isRichTextEmpty } from '../../../utils/richText.util';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 import { decodeParam } from '../../../utils/idHelper';
 
 const NOTICE_DRAFT_KEY = 'growvidya_draft_notice';
@@ -54,10 +56,7 @@ const getCurrentDateTimeLocal = (dateInput) => {
 
 const getInitialActiveBranchId = () => {
   if (typeof window === 'undefined') return null;
-  const raw = localStorage.getItem('active_branch_id');
-  if (!raw || raw === 'all') return null;
-  const parsed = Number(raw);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+  return parsePositiveBranchId(localStorage.getItem('active_branch_id'));
 };
 
 const EditNotice = () => {
@@ -66,13 +65,19 @@ const EditNotice = () => {
   const id = decodeParam(rawId);
   const isEdit = Boolean(id);
   const { isSuperAdmin } = usePermission();
+  const { branches: contextBranches, activeBranchId } = useBranch();
+
+  const activeGlobalBranchId = useMemo(
+    () => parsePositiveBranchId(activeBranchId) || getInitialActiveBranchId(),
+    [activeBranchId]
+  );
 
   const [formData, setFormData] = useState({
     title: '',
     publish_on: getCurrentDateTimeLocal(),
     message: '',
     status: 1,
-    branch_id: getInitialActiveBranchId(),
+    branch_id: activeGlobalBranchId,
     target_type: 'all', // 'all' | 'class_section' | 'specific_users'
     target_classes: [],
     target_sections: [],
@@ -85,8 +90,15 @@ const EditNotice = () => {
   const [classList, setClassList] = useState([]);
   const [sectionList, setSectionList] = useState([]);
   const [staffRoleList, setStaffRoleList] = useState([]);
-  const [branchList, setBranchList] = useState([]);
+  const [branchList, setBranchList] = useState(() =>
+    isSuperAdmin && Array.isArray(contextBranches)
+      ? contextBranches.filter((b) => b && Number(b.status ?? 1) === 1)
+      : []
+  );
   const [masterLoading, setMasterLoading] = useState(false);
+
+  const prevGlobalBranchRef = useRef(activeGlobalBranchId);
+  const hasManualCampusChoiceRef = useRef(false);
 
   const [userSearchQuery, setUserSearchQuery] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('');
@@ -102,14 +114,64 @@ const EditNotice = () => {
     return () => clearInterval(timer);
   }, []);
 
+  const loadClassesAndSectionsForBranch = async (targetBranchId) => {
+    const parsedBranch = parsePositiveBranchId(targetBranchId);
+    const branchParam = parsedBranch ? { branch_id: parsedBranch } : { branch_id: 'all' };
+    const [cRes, sRes] = await Promise.allSettled([
+      fetchClassesApi(branchParam),
+      fetchSectionsApi(branchParam),
+    ]);
+    if (cRes.status === 'fulfilled') {
+      const raw =
+        cRes.value?.data?.classes || cRes.value?.classes || cRes.value?.data || cRes.value;
+      setClassList(Array.isArray(raw) ? raw : []);
+    }
+    if (sRes.status === 'fulfilled') {
+      const raw =
+        sRes.value?.data?.sections || sRes.value?.sections || sRes.value?.data || sRes.value;
+      setSectionList(Array.isArray(raw) ? raw : []);
+    }
+  };
+
+  // Sync Add mode default Target Campus when global active branch hydrates or switches
+  useEffect(() => {
+    if (isEdit) return;
+    if (activeGlobalBranchId === prevGlobalBranchRef.current) return;
+    const hadPrevious = Boolean(prevGlobalBranchRef.current);
+    prevGlobalBranchRef.current = activeGlobalBranchId;
+
+    if (!activeGlobalBranchId) return;
+    if (!hadPrevious && hasManualCampusChoiceRef.current) return;
+
+    hasManualCampusChoiceRef.current = false;
+    setFormData((prev) => ({
+      ...prev,
+      branch_id: activeGlobalBranchId,
+      ...(hadPrevious
+        ? {
+            target_classes: [],
+            target_sections: [],
+            target_user_ids: [],
+          }
+        : {}),
+    }));
+    if (hadPrevious) {
+      setUserSuggestions([]);
+      setUserSearchQuery('');
+    }
+    loadClassesAndSectionsForBranch(activeGlobalBranchId).catch(() => {});
+  }, [activeGlobalBranchId, isEdit]);
+
   // 1. Load Classes, Sections, Dynamic Staff Roles & Active Branches (for Super Admin)
   useEffect(() => {
     const loadMasterData = async () => {
       try {
         setMasterLoading(true);
+        const initialBranch = getInitialActiveBranchId();
+        const branchParam = initialBranch ? { branch_id: initialBranch } : { branch_id: 'all' };
         const [cRes, sRes, rRes, bRes] = await Promise.allSettled([
-          fetchClassesApi(),
-          fetchSectionsApi(),
+          fetchClassesApi(branchParam),
+          fetchSectionsApi(branchParam),
           adminPermissionApi.getAllRoles(),
           isSuperAdmin ? fetchBranchesApi({ status: 1 }) : Promise.resolve(null),
         ]);
@@ -229,17 +291,18 @@ const EditNotice = () => {
               )
             : [];
 
+          const resolvedNoticeBranchId = parsePositiveBranchId(notice.branch_id);
+
+          if (resolvedNoticeBranchId !== getInitialActiveBranchId()) {
+            await loadClassesAndSectionsForBranch(resolvedNoticeBranchId).catch(() => {});
+          }
+
           setFormData({
             title: notice.title || '',
             publish_on: getCurrentDateTimeLocal(notice.publish_on || notice.notice_date),
             message: notice.message || '',
             status: parsedStatus,
-            branch_id:
-              notice.branch_id !== null &&
-              notice.branch_id !== undefined &&
-              Number(notice.branch_id) > 0
-                ? Number(notice.branch_id)
-                : null,
+            branch_id: resolvedNoticeBranchId,
             target_type: notice.target_type || 'all',
             target_classes: Array.isArray(notice.target_classes)
               ? notice.target_classes.map(Number)
@@ -270,7 +333,11 @@ const EditNotice = () => {
     const timer = setTimeout(async () => {
       try {
         setLoadingSuggestions(true);
-        const res = await searchAnnouncementUsersApi(userSearchQuery, userRoleFilter);
+        const res = await searchAnnouncementUsersApi(
+          userSearchQuery,
+          userRoleFilter,
+          formData.branch_id
+        );
         setUserSuggestions(Array.isArray(res?.data) ? res.data : []);
       } catch (err) {
         console.error('Error fetching user suggestions:', err);
@@ -279,7 +346,7 @@ const EditNotice = () => {
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [userSearchQuery, userRoleFilter, formData.target_type]);
+  }, [userSearchQuery, userRoleFilter, formData.target_type, formData.branch_id]);
 
   const classSectionsMap = useMemo(() => {
     const map = {};
@@ -395,6 +462,31 @@ const EditNotice = () => {
       }),
     [userSuggestions, formData.target_user_ids]
   );
+
+  const handleTargetCampusChange = async (opt) => {
+    hasManualCampusChoiceRef.current = true;
+    const nextBranchId = opt && opt.value !== 'all' ? parsePositiveBranchId(opt.value) : null;
+    if (nextBranchId === formData.branch_id) return;
+
+    setFormData((prev) => ({
+      ...prev,
+      branch_id: nextBranchId,
+      target_classes: [],
+      target_sections: [],
+      target_user_ids: [],
+    }));
+    setUserSuggestions([]);
+    setUserSearchQuery('');
+
+    try {
+      setMasterLoading(true);
+      await loadClassesAndSectionsForBranch(nextBranchId);
+    } catch (err) {
+      console.error('Error reloading classes/sections for selected campus:', err);
+    } finally {
+      setMasterLoading(false);
+    }
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -665,12 +757,7 @@ const EditNotice = () => {
                       name="branch_id"
                       options={branchOptions}
                       value={selectedBranchOption}
-                      onChange={(opt) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          branch_id: opt && opt.value !== 'all' ? Number(opt.value) : null,
-                        }))
-                      }
+                      onChange={handleTargetCampusChange}
                       isSearchable={false}
                       isClearable={false}
                       isDisabled={submitting || masterLoading}

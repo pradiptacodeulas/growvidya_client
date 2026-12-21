@@ -7,6 +7,7 @@ import {
 } from '../../api/studentAuth.api';
 import { unsubscribeFromWebPush } from '../../services/webPush.service';
 import { disconnectSocket } from '../../services/socket.service';
+import { clearAllUnread } from './messageNotificationSlice';
 import {
   broadcastPortalLogout,
   cancelProactiveRefresh,
@@ -26,7 +27,7 @@ export const loginStudent = createAsyncThunk(
       const student = resData.student;
 
       if (token) {
-        setPortalAccessToken('student', token, { broadcast: false });
+        setPortalAccessToken('student', token, { broadcast: false, expiresIn: resData.expiresIn ?? null });
       }
       return { student, token };
     } catch (error) {
@@ -56,7 +57,7 @@ export const loginStudentWithPasscode = createAsyncThunk(
       const student = resData.student;
 
       if (token) {
-        setPortalAccessToken('student', token, { broadcast: false });
+        setPortalAccessToken('student', token, { broadcast: false, expiresIn: resData.expiresIn ?? null });
       }
       return { student, token };
     } catch (error) {
@@ -71,30 +72,43 @@ export const loginStudentWithPasscode = createAsyncThunk(
 export const checkStudentAuth = createAsyncThunk(
   'studentAuth/checkStudentAuth',
   async (_, { rejectWithValue }) => {
+    const tokenAtStart = typeof window !== 'undefined' ? localStorage.getItem('student_token') : null;
     try {
       const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
-      const hasStudentToken = typeof window !== 'undefined' ? localStorage.getItem('student_token') : null;
       const isProtectedStudentPath =
         currentPath.startsWith('/student') &&
         !currentPath.startsWith('/studentaccount') &&
         !currentPath.startsWith('/student/login');
 
-      if (!isProtectedStudentPath && !hasStudentToken) {
-        return rejectWithValue('No active student session');
+      if (!isProtectedStudentPath && !tokenAtStart) {
+        return rejectWithValue({ terminal: true, message: 'No active student session' });
       }
 
       const response = await getStudentProfileApi();
       const resData = response.data?.data || response.data || {};
       scheduleProactiveRefresh('student');
       return resData.student || resData;
-    } catch {
-      clearPortalAccessToken('student');
-      return rejectWithValue('Student session invalid or expired');
+    } catch (error) {
+      const status = error?.response?.status;
+      const isTerminalAuthError = status === 401 || status === 403;
+      if (isTerminalAuthError) {
+        if (typeof window !== 'undefined') {
+          const currentToken = localStorage.getItem('student_token');
+          if (!currentToken || currentToken === tokenAtStart) {
+            clearPortalAccessToken('student');
+          }
+        }
+        return rejectWithValue({ terminal: true, message: 'Student session invalid or expired' });
+      }
+      return rejectWithValue({
+        transient: true,
+        message: 'Unable to reach the server right now. Retrying automatically...',
+      });
     }
   }
 );
 
-export const logoutStudent = createAsyncThunk('studentAuth/logoutStudent', async () => {
+export const logoutStudent = createAsyncThunk('studentAuth/logoutStudent', async (_, { dispatch }) => {
   cancelProactiveRefresh('student');
   const token = typeof window !== 'undefined' ? localStorage.getItem('student_token') : null;
   // Unregister web push & disconnect socket BEFORE clearing auth credentials
@@ -107,11 +121,15 @@ export const logoutStudent = createAsyncThunk('studentAuth/logoutStudent', async
     // Ignore network errors
   } finally {
     clearPortalAccessToken('student');
+    dispatch(clearAllUnread());
     broadcastPortalLogout('student');
   }
 });
 
 const initialStudentPathname = typeof window !== 'undefined' ? window.location.pathname || '' : '';
+const isInitialStudentRoute =
+  initialStudentPathname.startsWith('/student') ||
+  initialStudentPathname.startsWith('/studentaccount');
 const isInitialProtectedStudentPath =
   initialStudentPathname.startsWith('/student') &&
   !initialStudentPathname.startsWith('/studentaccount') &&
@@ -124,7 +142,8 @@ const studentAuthSlice = createSlice({
     student: null,
     isAuthenticated: false,
     loading: false,
-    checkingAuth: hasStudentToken || isInitialProtectedStudentPath,
+    checkingAuth: (hasStudentToken && isInitialStudentRoute) || isInitialProtectedStudentPath,
+    transientError: null,
     error: null,
   },
   reducers: {
@@ -137,6 +156,7 @@ const studentAuthSlice = createSlice({
       state.isAuthenticated = false;
       state.loading = false;
       state.checkingAuth = false;
+      state.transientError = null;
       state.error = null;
     },
     updateStudentState: (state, action) => {
@@ -154,6 +174,7 @@ const studentAuthSlice = createSlice({
         state.loading = false;
         state.isAuthenticated = true;
         state.checkingAuth = false;
+        state.transientError = null;
         state.student = action.payload.student;
         state.error = null;
       })
@@ -178,6 +199,7 @@ const studentAuthSlice = createSlice({
         state.loading = false;
         state.isAuthenticated = true;
         state.checkingAuth = false;
+        state.transientError = null;
         state.student = action.payload.student;
         state.error = null;
       })
@@ -191,15 +213,23 @@ const studentAuthSlice = createSlice({
       // checkStudentAuth
       .addCase(checkStudentAuth.pending, (state) => {
         state.checkingAuth = true;
+        state.transientError = null;
       })
       .addCase(checkStudentAuth.fulfilled, (state, action) => {
         state.checkingAuth = false;
+        state.transientError = null;
         state.isAuthenticated = true;
         state.student = action.payload;
         state.error = null;
       })
-      .addCase(checkStudentAuth.rejected, (state) => {
+      .addCase(checkStudentAuth.rejected, (state, action) => {
+        if (action.payload?.transient) {
+          state.checkingAuth = false;
+          state.transientError = action.payload.message || 'Connection interrupted.';
+          return;
+        }
         state.checkingAuth = false;
+        state.transientError = null;
         state.isAuthenticated = false;
         state.student = null;
       })
@@ -208,6 +238,7 @@ const studentAuthSlice = createSlice({
         state.isAuthenticated = false;
         state.student = null;
         state.checkingAuth = false;
+        state.transientError = null;
         state.error = null;
       });
   },

@@ -1,12 +1,13 @@
-import { useEffect, Suspense, lazy } from 'react';
+import { useEffect, useRef, Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
-import { Provider, useDispatch } from 'react-redux';
+import { Provider, useDispatch, useSelector } from 'react-redux';
 
 import { store } from './store/store';
 import { checkAdminAuth, resetAdminAuthState } from './store/slices/authSlice';
 import { checkTeacherAuth, resetTeacherAuthState } from './store/slices/teacherAuthSlice';
 import { checkParentAuth, resetParentAuthState } from './store/slices/parentAuthSlice';
 import { checkStudentAuth, resetStudentAuthState } from './store/slices/studentAuthSlice';
+import { clearAllUnread } from './store/slices/messageNotificationSlice';
 import { disconnectSocket } from './services/socket.service';
 import { setupVisibilityRefresh, subscribeAuthSync } from './utils/sessionManager';
 import { SubscriptionProvider } from './context/SubscriptionContext';
@@ -32,6 +33,108 @@ function ScrollToTop() {
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
   }, [pathname]);
+
+  return null;
+}
+
+function PortalAuthBootstrap() {
+  const dispatch = useDispatch();
+  const location = useLocation();
+  const adminAuthenticated = useSelector((state) => state.auth.isAuthenticated);
+  const teacherAuthenticated = useSelector((state) => state.teacherAuth.isAuthenticated);
+  const parentAuthenticated = useSelector((state) => state.parentAuth.isAuthenticated);
+  const studentAuthenticated = useSelector((state) => state.studentAuth.isAuthenticated);
+
+  const bootstrappedRef = useRef({
+    admin: false,
+    teacher: false,
+    parent: false,
+    student: false,
+  });
+
+  useEffect(() => {
+    const currentPath = location.pathname || '';
+    const searchParams = new URLSearchParams(location.search || '');
+    const isOnboardingOrCallback =
+      currentPath.startsWith('/auth/callback') ||
+      currentPath.startsWith('/register') ||
+      currentPath.startsWith('/configure') ||
+      currentPath.startsWith('/pricing') ||
+      Boolean(searchParams.get('registered') === '1');
+
+    const isAdminRoute =
+      currentPath.startsWith('/admin') ||
+      currentPath.startsWith('/account/login/adminlogin') ||
+      currentPath.startsWith('/account/login/stafflogin') ||
+      currentPath.startsWith('/records/') ||
+      currentPath.startsWith('/dev/records/');
+    const isProtectedAdminPath =
+      currentPath.startsWith('/admin') && !currentPath.startsWith('/admin/login');
+
+    const isTeacherRoute =
+      currentPath.startsWith('/teacher') || currentPath.startsWith('/teacheraccount');
+    const isProtectedTeacherPath =
+      currentPath.startsWith('/teacher') &&
+      !currentPath.startsWith('/teacheraccount') &&
+      !currentPath.startsWith('/teacher/login');
+
+    const isParentRoute =
+      currentPath.startsWith('/parent') || currentPath.startsWith('/parentaccount');
+    const isProtectedParentPath =
+      currentPath.startsWith('/parent') &&
+      !currentPath.startsWith('/parentaccount') &&
+      !currentPath.startsWith('/parent/login');
+
+    const isStudentRoute =
+      currentPath.startsWith('/student') || currentPath.startsWith('/studentaccount');
+    const isProtectedStudentPath =
+      currentPath.startsWith('/student') &&
+      !currentPath.startsWith('/studentaccount') &&
+      !currentPath.startsWith('/student/login');
+
+    if (
+      isAdminRoute &&
+      !isOnboardingOrCallback &&
+      !adminAuthenticated &&
+      !bootstrappedRef.current.admin &&
+      (localStorage.getItem('admin_token') || isProtectedAdminPath)
+    ) {
+      bootstrappedRef.current.admin = true;
+      dispatch(checkAdminAuth());
+    } else if (
+      isTeacherRoute &&
+      !teacherAuthenticated &&
+      !bootstrappedRef.current.teacher &&
+      (localStorage.getItem('teacher_token') || isProtectedTeacherPath)
+    ) {
+      bootstrappedRef.current.teacher = true;
+      dispatch(checkTeacherAuth());
+    } else if (
+      isParentRoute &&
+      !parentAuthenticated &&
+      !bootstrappedRef.current.parent &&
+      (localStorage.getItem('parent_token') || isProtectedParentPath)
+    ) {
+      bootstrappedRef.current.parent = true;
+      dispatch(checkParentAuth());
+    } else if (
+      isStudentRoute &&
+      !studentAuthenticated &&
+      !bootstrappedRef.current.student &&
+      (localStorage.getItem('student_token') || isProtectedStudentPath)
+    ) {
+      bootstrappedRef.current.student = true;
+      dispatch(checkStudentAuth());
+    }
+  }, [
+    dispatch,
+    location.pathname,
+    location.search,
+    adminAuthenticated,
+    teacherAuthenticated,
+    parentAuthenticated,
+    studentAuthenticated,
+  ]);
 
   return null;
 }
@@ -64,45 +167,6 @@ function AppContent() {
     };
   }, []);
 
-  useEffect(() => {
-    const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
-    const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-    const isOnboardingOrCallback =
-      currentPath.startsWith('/auth/callback') ||
-      currentPath.startsWith('/register') ||
-      currentPath.startsWith('/configure') ||
-      currentPath.startsWith('/pricing') ||
-      Boolean(searchParams?.get('registered') === '1');
-
-    const isProtectedAdminPath =
-      currentPath.startsWith('/admin') && !currentPath.startsWith('/admin/login');
-    const isProtectedTeacherPath =
-      currentPath.startsWith('/teacher') &&
-      !currentPath.startsWith('/teacheraccount') &&
-      !currentPath.startsWith('/teacher/login');
-    const isProtectedParentPath =
-      currentPath.startsWith('/parent') &&
-      !currentPath.startsWith('/parentaccount') &&
-      !currentPath.startsWith('/parent/login');
-    const isProtectedStudentPath =
-      currentPath.startsWith('/student') &&
-      !currentPath.startsWith('/studentaccount') &&
-      !currentPath.startsWith('/student/login');
-
-    if ((localStorage.getItem('admin_token') || isProtectedAdminPath) && !isOnboardingOrCallback) {
-      dispatch(checkAdminAuth());
-    }
-    if (localStorage.getItem('teacher_token') || isProtectedTeacherPath) {
-      dispatch(checkTeacherAuth());
-    }
-    if (localStorage.getItem('parent_token') || isProtectedParentPath) {
-      dispatch(checkParentAuth());
-    }
-    if (localStorage.getItem('student_token') || isProtectedStudentPath) {
-      dispatch(checkStudentAuth());
-    }
-  }, [dispatch]);
-
   // Synchronize forced 401 session expiry (axios + apiFetch) and cross-tab logouts into Redux
   useEffect(() => {
     const resetPortalAuth = (portal) => {
@@ -115,6 +179,7 @@ function AppContent() {
       } else {
         dispatch(resetAdminAuthState());
       }
+      dispatch(clearAllUnread());
       disconnectSocket();
     };
 
@@ -141,6 +206,7 @@ function AppContent() {
         dispatch(resetTeacherAuthState());
         dispatch(resetParentAuthState());
         dispatch(resetStudentAuthState());
+        dispatch(clearAllUnread());
         disconnectSocket();
         return;
       }
@@ -168,6 +234,7 @@ function AppContent() {
   return (
     <Router>
       <ScrollToTop />
+      <PortalAuthBootstrap />
       <SubscriptionProvider>
         <RouteErrorBoundary>
           <Suspense fallback={<LoadingScreen />}>

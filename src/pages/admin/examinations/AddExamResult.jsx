@@ -21,6 +21,12 @@ import Avatar from '../../../components/common/Avatar';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import adminExaminationApi from '../../../api/adminExamination.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
+import {
+  fetchTeacherClassesApi,
+  fetchTeacherSectionsApi,
+  fetchTeacherAcademicYearsApi,
+} from '../../../api/teacherAcademic.api';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 import NoData from '../../../components/common/NoData';
 import {
   sortAcademicYearsDesc,
@@ -33,12 +39,23 @@ import {
 } from '../../../utils/dropdownSort.util';
 
 const AddExamResult = () => {
-  const { teacher, isAuthenticated: isTeacherAuth } = useSelector((state) => state.teacherAuth);
-  const isTeacher = Boolean(
-    (typeof window !== 'undefined' && window.location.pathname.startsWith('/teacher')) ||
-    (isTeacherAuth && teacher)
-  );
+  const { teacher, isAuthenticated: isTeacherAuth } = useSelector((state) => state.teacherAuth || {});
+  const isAdminPath = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+  const isTeacherPath = typeof window !== 'undefined' && window.location.pathname.startsWith('/teacher');
+  const isTeacher = !isAdminPath && Boolean(isTeacherPath || (isTeacherAuth && teacher));
+  const teacherBranchId = teacher?.branch_id || teacher?.branchId || null;
   const basePath = isTeacher ? '/teacher' : '/admin';
+
+  const getEffectiveBranchParam = () => {
+    if (isTeacher) {
+      const parsed = parsePositiveBranchId(teacherBranchId);
+      return parsed ? { branch_id: parsed } : {};
+    }
+    const parsed = parsePositiveBranchId(
+      typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null
+    );
+    return parsed ? { branch_id: parsed } : {};
+  };
 
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -103,6 +120,11 @@ const AddExamResult = () => {
 
   useEffect(() => {
     fetchInitialData();
+    if (isTeacher) {
+      return () => {
+        if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+      };
+    }
     const handleBranchChange = () => {
       fetchInitialData();
     };
@@ -111,7 +133,7 @@ const AddExamResult = () => {
       window.removeEventListener('branch_changed', handleBranchChange);
       if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     };
-  }, []);
+  }, [isTeacher, teacherBranchId]);
 
   const fetchSectionsForClass = async (classId) => {
     if (!classId) {
@@ -120,9 +142,11 @@ const AddExamResult = () => {
     }
     try {
       setSectionsLoading(true);
-      const activeBranchId = localStorage.getItem('active_branch_id');
-      const branchParam = activeBranchId && activeBranchId !== 'all' ? { branch_id: activeBranchId } : {};
-      const res = await adminAcademicApi.fetchSectionsApi({ class_id: classId, status: 1, ...branchParam });
+      const branchParam = getEffectiveBranchParam();
+      const fetchSections = isTeacher
+        ? fetchTeacherSectionsApi
+        : adminAcademicApi.fetchSectionsApi;
+      const res = await fetchSections({ class_id: classId, status: 1, ...branchParam });
       const secList = Array.isArray(res?.data)
         ? res.data
         : Array.isArray(res?.data?.sections)
@@ -142,13 +166,16 @@ const AddExamResult = () => {
   const fetchInitialData = async () => {
     try {
       setInitialLoading(true);
-      const activeBranchId = localStorage.getItem('active_branch_id');
-      const branchParam = activeBranchId && activeBranchId !== 'all' ? { branch_id: activeBranchId } : {};
+      const branchParam = getEffectiveBranchParam();
+      const fetchClasses = isTeacher ? fetchTeacherClassesApi : adminAcademicApi.getAllClasses;
+      const fetchYears = isTeacher
+        ? fetchTeacherAcademicYearsApi
+        : adminAcademicApi.getAllAcademicYears;
       const [exRes, clsRes, grRes, yrRes] = await Promise.all([
         adminExaminationApi.getAllExams({ status: 1, ...branchParam }).catch(() => ({ data: [] })),
-        adminAcademicApi.getAllClasses({ status: 1, ...branchParam }).catch(() => ({ data: [] })),
+        fetchClasses({ status: 1, ...branchParam }).catch(() => ({ data: [] })),
         adminExaminationApi.getAllGrades({ status: 1, ...branchParam }).catch(() => ({ data: [] })),
-        adminAcademicApi.getAllAcademicYears().catch(() => ({ data: [] })),
+        fetchYears().catch(() => ({ data: [] })),
       ]);
 
       const examsList = Array.isArray(exRes?.data?.exams)
@@ -308,8 +335,7 @@ const AddExamResult = () => {
       const targetLimit = Math.max(1, Number(limit) || 10);
       setCurrentPage(targetPage);
 
-      const activeBranchId = localStorage.getItem('active_branch_id');
-      const branchParam = activeBranchId && activeBranchId !== 'all' ? { branch_id: activeBranchId } : {};
+      const branchParam = getEffectiveBranchParam();
       const params = {
         exam_id: examId,
         class_id: classId,
@@ -395,8 +421,7 @@ const AddExamResult = () => {
     try {
       let exportList = students;
       if (totalRecords > students.length) {
-        const activeBranchId = localStorage.getItem('active_branch_id');
-        const branchParam = activeBranchId && activeBranchId !== 'all' ? { branch_id: activeBranchId } : {};
+        const branchParam = getEffectiveBranchParam();
         const params = {
           exam_id: selectedExam,
           class_id: selectedClass,
@@ -443,8 +468,7 @@ const AddExamResult = () => {
       setShowModal(true);
       setModalLoading(true);
 
-      const activeBranchId = localStorage.getItem('active_branch_id');
-      const branchParam = activeBranchId && activeBranchId !== 'all' ? { branch_id: activeBranchId } : {};
+      const branchParam = getEffectiveBranchParam();
       const [configRes, marksheetRes] = await Promise.all([
         adminExaminationApi.getExamSubjectConfig({
           exam_id: selectedExam,
@@ -787,13 +811,13 @@ const AddExamResult = () => {
 
     try {
       setSaving(true);
-      const activeBranchId = localStorage.getItem('active_branch_id');
+      const branchParam = getEffectiveBranchParam();
       await adminExaminationApi.saveStudentMarksBatch({
         academic_year_id: selectedYear || undefined,
         exam_id: selectedExam,
         class_id: selectedClass,
         student_id: studentId,
-        ...(activeBranchId && activeBranchId !== 'all' ? { branch_id: Number(activeBranchId) } : {}),
+        ...branchParam,
         items,
       });
 

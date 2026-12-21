@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { toast } from '../../../utils/toast';
 import { Alert, Badge, Button, Card, Col, Dropdown, Form, InputGroup, Row, Spinner, Table } from 'react-bootstrap';
 import adminPermissionApi from '../../../api/adminPermission.api';
@@ -11,9 +12,14 @@ const RolePermissionForm = () => {
   const roleId = decodeParam(rawRoleId);
   const navigate = useNavigate();
   const isEditing = Boolean(roleId);
+  const user = useSelector((state) => state.auth?.user);
+  const isSuperAdmin = Boolean(
+    user?.isSuperAdmin || Number(user?.adminType ?? user?.admin_type) === 1
+  );
 
   const [roleName, setRoleName] = useState('');
-  const [isReadOnlyRole, setIsReadOnlyRole] = useState(false);
+  const [isSystemRole, setIsSystemRole] = useState(false);
+  const isReadOnlyRole = isSystemRole || !isSuperAdmin;
   const [modulesState, setModulesState] = useState([]); // Flat array of modules with permission state
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -71,13 +77,13 @@ const RolePermissionForm = () => {
             roleObj?.is_system_role ||
             String(roleObj?.role_name || '').toLowerCase().trim() === 'super admin'
           );
-          setIsReadOnlyRole(isSystem);
+          setIsSystemRole(isSystem);
           setRoleName(roleObj?.role_name || '');
           const grouped = res.data.groupedModules || {};
           flattenAndSync(grouped);
         }
       } else {
-        setIsReadOnlyRole(false);
+        setIsSystemRole(false);
         // Fetch all system modules
         const res = await adminPermissionApi.getAllModules();
         if (res?.data) {
@@ -219,7 +225,11 @@ const RolePermissionForm = () => {
       e.preventDefault();
     }
     if (isReadOnlyRole) {
-      toast.error('The Super Admin role is system-protected and cannot be modified.');
+      toast.error(
+        isSystemRole
+          ? 'The Super Admin role is system-protected and cannot be modified.'
+          : 'Only the Super Admin can create or modify roles and permissions.'
+      );
       return;
     }
     if (roleName.trim().toLowerCase() === 'super admin') {
@@ -471,11 +481,19 @@ const RolePermissionForm = () => {
               </div>
             ) : (
               <>
-                {isReadOnlyRole && (
+                {isSystemRole && (
                   <Alert variant="warning" className="d-flex align-items-center mx-3 my-2 shadow-sm rounded-3">
                     <i className="ti ti-shield-lock fs-4 me-2 text-warning"></i>
                     <div>
                       <strong>Protected System Role:</strong> The Super Admin role has permanent full access to all system modules. Its role name and permission configuration are system-locked and cannot be modified.
+                    </div>
+                  </Alert>
+                )}
+                {!isSystemRole && !isSuperAdmin && (
+                  <Alert variant="info" className="d-flex align-items-center mx-3 my-2 shadow-sm rounded-3">
+                    <i className="ti ti-info-circle fs-4 me-2 text-info"></i>
+                    <div>
+                      <strong>Read-Only View:</strong> Roles and permission templates are managed centrally by the Super Admin.
                     </div>
                   </Alert>
                 )}

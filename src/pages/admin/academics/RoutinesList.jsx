@@ -135,17 +135,17 @@ const RoutinesList = () => {
                         <Col key={cls.id} xl={3} lg={4} md={6}>
                           <Link
                             to={`/admin/academics/routines/section/${encodeParam(cls.id)}`}
-                            className="text-decoration-none d-block h-100"
+                            className="text-decoration-none d-block h-100 card-hover-primary-link"
                           >
-                            <Card className="h-100 text-center shadow-sm border">
+                            <Card className="h-100 text-center shadow-sm border card-hover-primary">
                               <Card.Body className="p-4">
                                 <div
-                                  className="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary"
+                                  className="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary card-hover-icon"
                                   style={{ width: '56px', height: '56px', fontSize: '24px' }}
                                 >
                                   <i className="ti ti-school"></i>
                                 </div>
-                                <h6 className="mb-0 text-dark fw-bold fs-6">{cls.class_name}</h6>
+                                <h6 className="mb-0 text-dark fw-bold fs-6 card-hover-title">{cls.class_name}</h6>
                               </Card.Body>
                             </Card>
                           </Link>
@@ -178,17 +178,17 @@ const RoutinesList = () => {
                       <Col key={cls.id} xl={3} lg={4} md={6}>
                         <Link
                           to={`/admin/academics/routines/section/${encodeParam(cls.id)}`}
-                          className="text-decoration-none d-block h-100"
+                          className="text-decoration-none d-block h-100 card-hover-primary-link"
                         >
-                          <Card className="h-100 text-center shadow-sm border">
+                          <Card className="h-100 text-center shadow-sm border card-hover-primary">
                             <Card.Body className="p-4">
                               <div
-                                className="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary"
+                                className="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary card-hover-icon"
                                 style={{ width: '56px', height: '56px', fontSize: '24px' }}
                               >
                                 <i className="ti ti-school"></i>
                               </div>
-                              <h6 className="mb-0 text-dark fw-bold fs-6">{cls.class_name}</h6>
+                              <h6 className="mb-0 text-dark fw-bold fs-6 card-hover-title">{cls.class_name}</h6>
                             </Card.Body>
                           </Card>
                         </Link>

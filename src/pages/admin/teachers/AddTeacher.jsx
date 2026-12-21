@@ -1,6 +1,7 @@
 import { getServerBaseUrl, resolveImageUrl } from '../../../utils/url.util';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { toast } from '../../../utils/toast';
 import {
   Alert,
@@ -28,6 +29,8 @@ import {
   checkTeacherDuplicateApi,
 } from '../../../api/adminTeacher.api';
 import { decodeParam } from '../../../utils/idHelper';
+import { useBranch } from '../../../context/BranchContext';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 
 const SERVER_BASE_URL = getServerBaseUrl();
 
@@ -53,6 +56,18 @@ const AddTeacher = () => {
   const { id: rawId } = useParams();
   const id = decodeParam(rawId);
   const isEditMode = Boolean(id);
+  const { user } = useSelector((state) => state.auth || {});
+  const { activeBranchId } = useBranch();
+
+  const resolvedActiveBranchId = useMemo(() => {
+    const parsed =
+      parsePositiveBranchId(activeBranchId) ||
+      parsePositiveBranchId(
+        typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null
+      ) ||
+      parsePositiveBranchId(user?.branch_id ?? user?.branchId);
+    return parsed ? String(parsed) : '';
+  }, [activeBranchId, user?.branch_id, user?.branchId]);
 
   // Tabs List matching AddStudent structure
   const tabList = [
@@ -86,7 +101,6 @@ const AddTeacher = () => {
   };
 
   // Dropdowns Options
-  const [branches, setBranches] = useState([]);
   const [academicYears, setAcademicYears] = useState([]);
   const [classes, setClasses] = useState([]);
   const [genders, setGenders] = useState([]);
@@ -110,13 +124,10 @@ const AddTeacher = () => {
   const [permanentCities, setPermanentCities] = useState([]);
 
   // TAB 1: Personal Information State
-  const activeBranchId = localStorage.getItem('active_branch_id');
-  const defaultBranchId = (activeBranchId && activeBranchId !== 'all' && activeBranchId !== '0') ? activeBranchId : '';
-
   const [personalImgPreview, setPersonalImgPreview] = useState('');
   const [personalImgFile, setPersonalImgFile] = useState(null);
   const [personalInfo, setPersonalInfo] = useState({
-    branch_id: defaultBranchId,
+    branch_id: resolvedActiveBranchId,
     academic_year: '',
     teacher_id: '',
     first_name: '',
@@ -249,16 +260,23 @@ const AddTeacher = () => {
   };
 
   const getEffectiveBranchId = (overrideBranchId = undefined) => {
-    const candidate = overrideBranchId !== undefined ? overrideBranchId : personalInfo.branch_id;
-    if (candidate && candidate !== 'all' && candidate !== '0') return String(candidate);
-    const stored = localStorage.getItem('active_branch_id');
-    if (stored && stored !== 'all' && stored !== '0') return String(stored);
-    return '';
+    const candidate =
+      overrideBranchId !== undefined
+        ? parsePositiveBranchId(overrideBranchId)
+        : parsePositiveBranchId(personalInfo.branch_id);
+    if (candidate) return String(candidate);
+    const fallback =
+      parsePositiveBranchId(resolvedActiveBranchId) ||
+      parsePositiveBranchId(
+        typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null
+      ) ||
+      parsePositiveBranchId(user?.branch_id ?? user?.branchId);
+    return fallback ? String(fallback) : '';
   };
 
   const loadOptionsForBranch = async (branchIdParam = '') => {
-    const cleanBranch = branchIdParam && branchIdParam !== 'all' && branchIdParam !== '0' ? branchIdParam : '';
-    const optRes = await fetchTeacherOptionsApi(cleanBranch ? { branch_id: cleanBranch } : {});
+    const parsedBranch = parsePositiveBranchId(branchIdParam);
+    const optRes = await fetchTeacherOptionsApi(parsedBranch ? { branch_id: String(parsedBranch) } : {});
     const opts = optRes?.data || {};
 
     setAcademicYears(opts.academic_years || []);
@@ -275,65 +293,14 @@ const AddTeacher = () => {
     return opts;
   };
 
-  const handleFormBranchChange = async (newBranchId) => {
-    setPersonalInfo((prev) => ({
-      ...prev,
-      branch_id: newBranchId,
-      class: '',
-      section_student: '',
-    }));
-    setClassTeacherSections([]);
-    setClassAssignRows([
-      { id: Date.now(), class_id: '', subject_ids: [], availableSubjects: [], loadingSubjects: false },
-    ]);
-    setPayrollInfo((prev) => ({ ...prev, work_shift: '' }));
-    setTransportInfo((prev) => ({ ...prev, route: '' }));
-    setHostelInfo({ hostel_name: '', room_no: '' });
-    setHostelRooms([]);
-
-    try {
-      const opts = await loadOptionsForBranch(newBranchId);
-      if (!isEditMode && opts.academic_years?.length > 0) {
-        const cur = opts.academic_years.find((y) => y.is_current === 1) || opts.academic_years[0];
-        setPersonalInfo((prev) => ({ ...prev, branch_id: newBranchId, academic_year: String(cur.id) }));
-      }
-      if (personalInfo.email_address && personalInfo.email_address.includes('@')) {
-        handleEmailBlur(personalInfo.email_address, newBranchId);
-      }
-      if (personalInfo.primary_contact_number && String(personalInfo.primary_contact_number).trim()) {
-        handlePhoneBlur(personalInfo.primary_contact_number, newBranchId);
-      }
-    } catch (err) {
-      console.error('Error reloading branch options:', err);
-    }
-  };
-
   // Fetch initial master dropdowns
+  const prevActiveBranchRef = useRef(resolvedActiveBranchId);
+  const latestBranchSyncHelpersRef = useRef({});
   useEffect(() => {
     const init = async () => {
       try {
         setLoading(true);
-        const currentActiveBranch = localStorage.getItem('active_branch_id');
-        const initialBranch =
-          currentActiveBranch && currentActiveBranch !== 'all' && currentActiveBranch !== '0'
-            ? currentActiveBranch
-            : '';
-
-        let loadedBranches = [];
-        try {
-          const bRes = await apiClient.get('/admin/branches');
-          if (bRes?.data?.data) {
-            loadedBranches = Array.isArray(bRes.data.data) ? bRes.data.data : [];
-            setBranches(loadedBranches);
-          }
-        } catch (bErr) {
-          console.warn('Failed to load branches:', bErr);
-        }
-
-        const effectiveInitBranch =
-          initialBranch ||
-          (loadedBranches.length === 1 ? String(loadedBranches[0].id) : '');
-
+        const effectiveInitBranch = prevActiveBranchRef.current;
         const opts = await loadOptionsForBranch(effectiveInitBranch);
 
         if (!isEditMode) {
@@ -360,25 +327,61 @@ const AddTeacher = () => {
     init();
   }, [id, isEditMode]);
 
-  // Listen for navbar branch switcher changes
+  // Keep Add mode synced with global active branch changes
   useEffect(() => {
-    const onNavbarBranchChange = async (e) => {
-      const switchedBranch = e?.detail !== undefined ? e.detail : localStorage.getItem('active_branch_id');
-      const cleanSwitched =
-        switchedBranch && switchedBranch !== 'all' && switchedBranch !== '0'
-          ? String(switchedBranch)
-          : '';
+    if (isEditMode) return;
+    if (resolvedActiveBranchId === prevActiveBranchRef.current) return;
+    const hadPreviousBranch = Boolean(prevActiveBranchRef.current);
+    prevActiveBranchRef.current = resolvedActiveBranchId;
 
-      if (isEditMode && id) {
-        await loadTeacherForEdit(id);
+    const syncActiveBranch = async () => {
+      if (hadPreviousBranch) {
+        setPersonalInfo((prev) => ({
+          ...prev,
+          branch_id: resolvedActiveBranchId,
+          class: '',
+          section_student: '',
+        }));
+        setClassTeacherSections([]);
+        setClassAssignRows([
+          { id: Date.now(), class_id: '', subject_ids: [], availableSubjects: [], loadingSubjects: false },
+        ]);
+        setPayrollInfo((prev) => ({ ...prev, work_shift: '' }));
+        setTransportInfo((prev) => ({ ...prev, route: '' }));
+        setHostelInfo({ hostel_name: '', room_no: '' });
+        setHostelRooms([]);
       } else {
-        await handleFormBranchChange(cleanSwitched);
+        setPersonalInfo((prev) => ({
+          ...prev,
+          branch_id: resolvedActiveBranchId,
+        }));
+      }
+
+      try {
+        const opts = await loadOptionsForBranch(resolvedActiveBranchId);
+        if (opts.academic_years?.length > 0) {
+          const cur = opts.academic_years.find((y) => y.is_current === 1) || opts.academic_years[0];
+          setPersonalInfo((prev) => ({
+            ...prev,
+            branch_id: resolvedActiveBranchId,
+            academic_year: String(cur.id),
+          }));
+        }
+        const { emailAddress, primaryContact, onEmailBlur, onPhoneBlur } =
+          latestBranchSyncHelpersRef.current;
+        if (emailAddress && emailAddress.includes('@')) {
+          onEmailBlur?.(emailAddress, resolvedActiveBranchId);
+        }
+        if (primaryContact && String(primaryContact).trim()) {
+          onPhoneBlur?.(primaryContact, resolvedActiveBranchId);
+        }
+      } catch (err) {
+        console.error('Error reloading branch options:', err);
       }
     };
 
-    window.addEventListener('branch_changed', onNavbarBranchChange);
-    return () => window.removeEventListener('branch_changed', onNavbarBranchChange);
-  }, [id, isEditMode]);
+    syncActiveBranch();
+  }, [resolvedActiveBranchId, isEditMode]);
 
   // Load teacher details for edit mode
   const loadTeacherForEdit = async (teacherId) => {
@@ -391,7 +394,10 @@ const AddTeacher = () => {
         return;
       }
 
-      const teacherBranchStr = t.branch_id ? String(t.branch_id) : '';
+      const parsedTeacherBranch = parsePositiveBranchId(t.branch_id);
+      const teacherBranchStr = parsedTeacherBranch
+        ? String(parsedTeacherBranch)
+        : resolvedActiveBranchId;
       if (teacherBranchStr) {
         await loadOptionsForBranch(teacherBranchStr);
       }
@@ -703,6 +709,15 @@ const AddTeacher = () => {
       clearError('primary_contact_number');
     }
   };
+
+  useEffect(() => {
+    latestBranchSyncHelpersRef.current = {
+      emailAddress: personalInfo.email_address,
+      primaryContact: personalInfo.primary_contact_number,
+      onEmailBlur: handleEmailBlur,
+      onPhoneBlur: handlePhoneBlur,
+    };
+  });
 
   // Address Country -> States
   const handleCurrentCountryChange = async (countryId) => {
@@ -1461,15 +1476,6 @@ const AddTeacher = () => {
   };
 
   // Memoized AppSelect option lists
-  const branchOptions = useMemo(
-    () =>
-      branches.map((b) => ({
-        value: String(b.id),
-        label: `${b.branch_name || ''}${b.is_main_branch ? ' (Main Campus)' : ''}`,
-      })),
-    [branches]
-  );
-
   const academicYearOptions = useMemo(
     () =>
       academicYears.map((ay) => ({
@@ -1773,23 +1779,6 @@ const AddTeacher = () => {
 
               {/* Fields Grid */}
               <Row className="g-3">
-                <Col xl={3} md={6}>
-                  <Form.Group controlId="teacherBranch">
-                    <Form.Label className="fw-semibold">Campus / Branch</Form.Label>
-                    <AppSelect
-                      inputId="teacherBranch"
-                      options={branchOptions}
-                      value={
-                        branchOptions.find(
-                          (o) => String(o.value) === String(personalInfo.branch_id || '')
-                        ) || null
-                      }
-                      onChange={(opt) => handleFormBranchChange(opt ? opt.value : '')}
-                      placeholder="Default / Main Campus"
-                    />
-                  </Form.Group>
-                </Col>
-
                 <Col xl={3} md={6}>
                   <Form.Group controlId="teacherAcademicYear">
                     <Form.Label className="fw-semibold">

@@ -22,6 +22,7 @@ import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import Avatar from '../../../components/common/Avatar';
 import { encodeParam } from '../../../utils/idHelper';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 
 const StaffList = () => {
   const [staffList, setStaffList] = useState([]);
@@ -164,9 +165,9 @@ const StaffList = () => {
       const formData = new FormData();
       formData.append('file', importFile);
 
-      const activeBranchId = localStorage.getItem('active_branch_id') || localStorage.getItem('selected_branch_id');
-      if (activeBranchId && activeBranchId !== 'all' && activeBranchId !== 'null') {
-        formData.append('branch_id', activeBranchId);
+      const activeBranchId = parsePositiveBranchId(localStorage.getItem('active_branch_id'));
+      if (activeBranchId) {
+        formData.append('branch_id', String(activeBranchId));
       }
 
       const res = await uploadUsersCsvApi(formData);

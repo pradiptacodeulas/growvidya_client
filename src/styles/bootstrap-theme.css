@@ -176,3 +176,60 @@
   -webkit-text-decoration-color: rgba(22, 59, 97, var(--bs-link-underline-opacity, 1)) !important;
   text-decoration-color: rgba(22, 59, 97, var(--bs-link-underline-opacity, 1)) !important;
 }
+
+/* Clickable Navigation Cards (Primary Background on Hover/Focus) */
+.card-hover-primary-link:focus-visible {
+  outline: none;
+}
+
+.card-hover-primary {
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.card-hover-primary .card-hover-icon,
+.card-hover-primary .card-hover-title,
+.card-hover-primary .badge {
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.card-hover-primary:hover,
+.card-hover-primary-link:focus-visible .card-hover-primary {
+  background-color: var(--bs-primary) !important;
+  border-color: var(--bs-primary) !important;
+  color: #ffffff !important;
+  transform: translateY(-2px);
+  box-shadow: 0 0.5rem 1rem rgba(var(--bs-primary-rgb), 0.22) !important;
+}
+
+.card-hover-primary-link:focus-visible .card-hover-primary {
+  box-shadow:
+    0 0 0 0.25rem var(--bs-focus-ring-color),
+    0 0.5rem 1rem rgba(var(--bs-primary-rgb), 0.22) !important;
+}
+
+.card-hover-primary:hover .card-hover-title,
+.card-hover-primary-link:focus-visible .card-hover-primary .card-hover-title {
+  color: #ffffff !important;
+}
+
+.card-hover-primary:hover .card-hover-icon,
+.card-hover-primary-link:focus-visible .card-hover-primary .card-hover-icon {
+  background-color: rgba(255, 255, 255, 0.16) !important;
+  color: #ffffff !important;
+}
+
+.card-hover-primary:hover .badge.bg-primary-subtle,
+.card-hover-primary-link:focus-visible .card-hover-primary .badge.bg-primary-subtle {
+  background-color: rgba(255, 255, 255, 0.16) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+}

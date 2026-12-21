@@ -2,6 +2,7 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { teacherLoginApi, verifyTeacherPasscodeApi, getTeacherProfileApi, teacherLogoutApi } from '../../api/teacherAuth.api';
 import { unsubscribeFromWebPush } from '../../services/webPush.service';
 import { disconnectSocket } from '../../services/socket.service';
+import { clearAllUnread } from './messageNotificationSlice';
 import {
   broadcastPortalLogout,
   cancelProactiveRefresh,
@@ -21,7 +22,7 @@ export const loginTeacher = createAsyncThunk(
       const teacher = resData.teacher;
 
       if (token) {
-        setPortalAccessToken('teacher', token, { broadcast: false });
+        setPortalAccessToken('teacher', token, { broadcast: false, expiresIn: resData.expiresIn ?? null });
       }
       return { teacher, token };
     } catch (error) {
@@ -43,7 +44,7 @@ export const loginTeacherWithPasscode = createAsyncThunk(
       const teacher = resData.teacher;
 
       if (token) {
-        setPortalAccessToken('teacher', token, { broadcast: false });
+        setPortalAccessToken('teacher', token, { broadcast: false, expiresIn: resData.expiresIn ?? null });
       }
       return { teacher, token };
     } catch (error) {
@@ -58,13 +59,13 @@ export const loginTeacherWithPasscode = createAsyncThunk(
 export const checkTeacherAuth = createAsyncThunk(
   'teacherAuth/checkTeacherAuth',
   async (_, { rejectWithValue }) => {
+    const tokenAtStart = typeof window !== 'undefined' ? localStorage.getItem('teacher_token') : null;
     try {
       const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
-      const hasTeacherToken = typeof window !== 'undefined' ? localStorage.getItem('teacher_token') : null;
       const isProtectedTeacherPath = currentPath.startsWith('/teacher') && !currentPath.startsWith('/teacheraccount') && !currentPath.startsWith('/teacher/login');
 
-      if (!isProtectedTeacherPath && !hasTeacherToken) {
-        return rejectWithValue('No active teacher session');
+      if (!isProtectedTeacherPath && !tokenAtStart) {
+        return rejectWithValue({ terminal: true, message: 'No active teacher session' });
       }
 
       const response = await getTeacherProfileApi();
@@ -72,13 +73,26 @@ export const checkTeacherAuth = createAsyncThunk(
       scheduleProactiveRefresh('teacher');
       return resData.teacher || resData;
     } catch (error) {
-      clearPortalAccessToken('teacher');
-      return rejectWithValue('Teacher session invalid or expired');
+      const status = error?.response?.status;
+      const isTerminalAuthError = status === 401 || status === 403;
+      if (isTerminalAuthError) {
+        if (typeof window !== 'undefined') {
+          const currentToken = localStorage.getItem('teacher_token');
+          if (!currentToken || currentToken === tokenAtStart) {
+            clearPortalAccessToken('teacher');
+          }
+        }
+        return rejectWithValue({ terminal: true, message: 'Teacher session invalid or expired' });
+      }
+      return rejectWithValue({
+        transient: true,
+        message: 'Unable to reach the server right now. Retrying automatically...',
+      });
     }
   }
 );
 
-export const logoutTeacher = createAsyncThunk('teacherAuth/logoutTeacher', async () => {
+export const logoutTeacher = createAsyncThunk('teacherAuth/logoutTeacher', async (_, { dispatch }) => {
   cancelProactiveRefresh('teacher');
   const token = typeof window !== 'undefined' ? localStorage.getItem('teacher_token') : null;
   // Unregister web push & disconnect socket BEFORE clearing auth credentials
@@ -91,11 +105,15 @@ export const logoutTeacher = createAsyncThunk('teacherAuth/logoutTeacher', async
     // Ignore network errors during logout
   } finally {
     clearPortalAccessToken('teacher');
+    dispatch(clearAllUnread());
     broadcastPortalLogout('teacher');
   }
 });
 
 const initialTeacherPathname = typeof window !== 'undefined' ? window.location.pathname || '' : '';
+const isInitialTeacherRoute =
+  initialTeacherPathname.startsWith('/teacher') ||
+  initialTeacherPathname.startsWith('/teacheraccount');
 const isInitialProtectedTeacherPath =
   initialTeacherPathname.startsWith('/teacher') &&
   !initialTeacherPathname.startsWith('/teacheraccount') &&
@@ -108,7 +126,8 @@ const teacherAuthSlice = createSlice({
     teacher: null,
     isAuthenticated: false,
     loading: false,
-    checkingAuth: hasTeacherToken || isInitialProtectedTeacherPath,
+    checkingAuth: (hasTeacherToken && isInitialTeacherRoute) || isInitialProtectedTeacherPath,
+    transientError: null,
     error: null,
   },
   reducers: {
@@ -121,6 +140,7 @@ const teacherAuthSlice = createSlice({
       state.isAuthenticated = false;
       state.loading = false;
       state.checkingAuth = false;
+      state.transientError = null;
       state.error = null;
     },
     updateTeacherState: (state, action) => {
@@ -138,6 +158,7 @@ const teacherAuthSlice = createSlice({
         state.loading = false;
         state.isAuthenticated = true;
         state.checkingAuth = false;
+        state.transientError = null;
         state.teacher = action.payload.teacher;
         state.error = null;
       })
@@ -156,6 +177,7 @@ const teacherAuthSlice = createSlice({
         state.loading = false;
         state.isAuthenticated = true;
         state.checkingAuth = false;
+        state.transientError = null;
         state.teacher = action.payload.teacher;
         state.error = null;
       })
@@ -168,14 +190,22 @@ const teacherAuthSlice = createSlice({
       // Check Auth Session
       .addCase(checkTeacherAuth.pending, (state) => {
         state.checkingAuth = true;
+        state.transientError = null;
       })
       .addCase(checkTeacherAuth.fulfilled, (state, action) => {
         state.checkingAuth = false;
+        state.transientError = null;
         state.isAuthenticated = true;
         state.teacher = action.payload;
       })
-      .addCase(checkTeacherAuth.rejected, (state) => {
+      .addCase(checkTeacherAuth.rejected, (state, action) => {
+        if (action.payload?.transient) {
+          state.checkingAuth = false;
+          state.transientError = action.payload.message || 'Connection interrupted.';
+          return;
+        }
         state.checkingAuth = false;
+        state.transientError = null;
         state.isAuthenticated = false;
         state.teacher = null;
       })
@@ -184,6 +214,7 @@ const teacherAuthSlice = createSlice({
         state.teacher = null;
         state.isAuthenticated = false;
         state.checkingAuth = false;
+        state.transientError = null;
         state.error = null;
       });
   },

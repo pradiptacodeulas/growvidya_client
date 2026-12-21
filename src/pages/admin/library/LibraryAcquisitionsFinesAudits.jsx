@@ -1,6 +1,5 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useSelector } from 'react-redux';
 import { toast } from '../../../utils/toast';
 import {
   Alert,
@@ -244,8 +243,7 @@ const ServerPaginationFooter = ({ pagination, loading, onPageChange, onLimitChan
 const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user } = useSelector((state) => state.auth || {});
-  const { can, hasAny, isSuperAdmin } = usePermission();
+  const { can, hasAny } = usePermission();
 
   // Granular RBAC permissions
   const canViewAcquisitions = can('library/acquisitions', 'view');
@@ -285,15 +283,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
     'view'
   );
 
-  // Multi-branch "All Branches" guard for Super Admin
-  const isMultiBranch =
-    String(user?.registrationType || user?.registration_type || '').toLowerCase() === 'multiple';
-  const [activeBranchId, setActiveBranchId] = useState(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') || 'all' : 'all'
-  );
   const [branchVersion, setBranchVersion] = useState(0);
-  const isAllBranchesView =
-    isMultiBranch && isSuperAdmin && (!activeBranchId || activeBranchId === 'all');
 
   const requestedTab = resolveTabFromLocation(location.pathname, defaultTab);
 
@@ -825,9 +815,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   // Reload everything cleanly & reset all branch-scoped forms/pickers on header branch switch
   useEffect(() => {
     const onBranchChange = () => {
-      const nextBranch = localStorage.getItem('active_branch_id') || 'all';
-      setActiveBranchId(nextBranch);
-
       noDuesCheckSeq.current += 1;
       auditCopiesSeq.current += 1;
 
@@ -1322,10 +1309,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   const handleCreateAcquisition = async (e) => {
     e.preventDefault();
     if (savingAcq || savingAcqRef.current) return;
-    if (isAllBranchesView) {
-      toast.warning('Please select a specific campus branch before recording an acquisition.');
-      return;
-    }
     if (!acqForm.selected_library?.id) {
       toast.warning('Please select a receiving Campus Library.');
       return;
@@ -1420,10 +1403,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   const handleCreateVendor = async (e) => {
     e.preventDefault();
     if (savingVendor || savingVendorRef.current) return;
-    if (isAllBranchesView) {
-      toast.warning('Please select a specific campus branch before adding a vendor.');
-      return;
-    }
     const vendorCode = vendorForm.vendor_code.trim().toUpperCase();
     const vendorName = vendorForm.vendor_name.trim();
     if (!vendorCode || !vendorName) {
@@ -1459,10 +1438,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   const handleCreateFine = async (e) => {
     e.preventDefault();
     if (savingFine || savingFineRef.current) return;
-    if (isAllBranchesView) {
-      toast.warning('Please select a specific campus branch before assessing a manual fine.');
-      return;
-    }
     if (!fineForm.selected_member?.id) {
       toast.warning('Please select a library member.');
       return;
@@ -1568,10 +1543,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
   const handleIssueClearanceCertificate = async (e) => {
     e.preventDefault();
     if (issuingCert || issuingCertRef.current) return;
-    if (isAllBranchesView) {
-      toast.warning('Please select a specific campus branch before issuing a clearance certificate.');
-      return;
-    }
     if (!noDuesResult?.isCleared) {
       toast.warning('Clearance certificate can only be issued when there are no pending library dues.');
       return;
@@ -1681,10 +1652,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
 
   const handleConfirmAuditSubmit = async () => {
     if (submittingAudit || submittingAuditRef.current) return;
-    if (isAllBranchesView) {
-      toast.warning('Please select a specific campus branch before running a stock audit.');
-      return;
-    }
     if (!auditLibrary?.id) {
       toast.warning('Please select a Campus Library to audit.');
       return;
@@ -1762,17 +1729,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
         </Col>
       </Row>
 
-      {isAllBranchesView && (
-        <Alert variant="warning" className="mb-3 d-flex align-items-start gap-2">
-          <i className="ti ti-alert-triangle"></i>
-          <div>
-            <strong>All Branches View:</strong> You are viewing consolidated records across all
-            branches. Select a specific campus branch from the header selector to record new
-            acquisitions, vendors, fines, or shelf audits.
-          </div>
-        </Alert>
-      )}
-
       <Tabs activeKey={activeTab} onSelect={handleTabSelect} className="mb-4">
         {/* ========================================================= */}
         {/* TAB 1: ACQUISITIONS & VENDORS                             */}
@@ -1784,7 +1740,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
               <Stack direction="horizontal" gap={2} className="mb-3 flex-wrap">
                 <Button
                   variant={showAcqForm ? 'secondary' : 'primary'}
-                  disabled={isAllBranchesView}
                   onClick={() => {
                     setShowVendorForm(false);
                     if (!showAcqForm) {
@@ -1799,7 +1754,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                 </Button>
                 <Button
                   variant={showVendorForm ? 'secondary' : 'outline-primary'}
-                  disabled={isAllBranchesView}
                   onClick={() => {
                     setShowAcqForm(false);
                     setShowVendorForm((prev) => !prev);
@@ -2037,7 +1991,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                         type="button"
                                         title="Add New Book to Catalog"
                                         aria-label="Add New Book to Catalog"
-                                        disabled={savingAcq || isAllBranchesView}
+                                        disabled={savingAcq}
                                         onClick={() => {
                                           setAddBookTargetLineKey(item.key);
                                           setShowAddBookModal(true);
@@ -2697,7 +2651,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
               <div className="mb-3">
                 <Button
                   variant={showFineForm ? 'secondary' : 'primary'}
-                  disabled={isAllBranchesView}
                   onClick={() => {
                     if (!showFineForm) loadMembersLookup();
                     setShowFineForm((prev) => !prev);
@@ -3369,13 +3322,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                             </Card.Title>
                           </Card.Header>
                           <Card.Body>
-                            {isAllBranchesView && (
-                              <Alert variant="warning" className="mb-3">
-                                <i className="ti ti-alert-triangle me-2"></i>
-                                Select a specific campus branch from the header selector before
-                                issuing a Library Clearance Certificate.
-                              </Alert>
-                            )}
                             <Form onSubmit={handleIssueClearanceCertificate}>
                               <Row className="g-3 align-items-end">
                                 <Col md={5}>
@@ -3387,7 +3333,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                       type="text"
                                       maxLength={150}
                                       required
-                                      disabled={issuingCert || isAllBranchesView}
+                                      disabled={issuingCert}
                                       value={certReason}
                                       onChange={(e) => setCertReason(e.target.value)}
                                       placeholder="e.g., Transfer Certificate, Graduation, Annual Promotion, Resignation"
@@ -3402,7 +3348,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                     <Form.Control
                                       type="text"
                                       maxLength={500}
-                                      disabled={issuingCert || isAllBranchesView}
+                                      disabled={issuingCert}
                                       value={certRemarks}
                                       onChange={(e) => setCertRemarks(e.target.value)}
                                       placeholder="Optional notes for the certificate..."
@@ -3414,9 +3360,7 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
                                     variant="success"
                                     type="submit"
                                     className="w-100"
-                                    disabled={
-                                      issuingCert || isAllBranchesView || !certReason.trim()
-                                    }
+                                    disabled={issuingCert || !certReason.trim()}
                                   >
                                     {issuingCert && (
                                       <Spinner animation="border" size="sm" className="me-2" />
@@ -4058,7 +4002,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
               <div className="mb-3">
                 <Button
                   variant={showAuditForm ? 'secondary' : 'primary'}
-                  disabled={isAllBranchesView}
                   onClick={() => {
                     if (!showAuditForm) loadLibrariesLookup();
                     setConfirmingAuditSubmit(false);
@@ -4745,7 +4688,6 @@ const LibraryAcquisitionsFinesAudits = ({ defaultTab = 'acquisitions' }) => {
           setAddBookTargetLineKey(null);
         }}
         onBookCreated={handleCatalogBookCreated}
-        isAllBranchesView={isAllBranchesView}
         branchVersion={branchVersion}
       />
     </div>

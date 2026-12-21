@@ -1,12 +1,23 @@
 import axios from 'axios';
 import apiClient from './axios.config';
 import { sortDropdownDesc } from '../utils/dropdownSort.util';
+import {
+  parsePositiveBranchId,
+  shouldAttachAdminBranchHeader,
+} from '../utils/branchHeader.util';
 
 const CSV_API_BASE_URL = import.meta.env.VITE_CSV_API_BASE_URL;
 
 const getAdminAuthHeaders = () => {
+  if (typeof window === 'undefined') return {};
   const token = localStorage.getItem('admin_token') || localStorage.getItem('token');
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  const activeBranch = shouldAttachAdminBranchHeader('/admin/users/csv')
+    ? parsePositiveBranchId(localStorage.getItem('active_branch_id'))
+    : null;
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(activeBranch ? { 'X-Branch-Id': String(activeBranch) } : {}),
+  };
 };
 
 /**
@@ -63,8 +74,8 @@ export const fetchStaffRolesApi = async () => {
 /**
  * Fetch master options for user form (roles, countries, routes, vehicles, hostels, documentTypes)
  */
-export const fetchStaffOptionsApi = async () => {
-  const response = await apiClient.get('/admin/staff/meta/options');
+export const fetchStaffOptionsApi = async (params = {}) => {
+  const response = await apiClient.get('/admin/staff/meta/options', { params });
   const data = response.data;
   if (data?.options && typeof data.options === 'object') {
     Object.keys(data.options).forEach((k) => {

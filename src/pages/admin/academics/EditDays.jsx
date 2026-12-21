@@ -1,9 +1,11 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { toast } from '../../../utils/toast';
 import { fetchDayByIdApi, fetchDaysApi, updateDayApi, createDayApi } from '../../../api/adminAcademic.api';
-import { fetchBranchesApi } from '../../../api/branch.api';
+import { useBranch } from '../../../context/BranchContext';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 import { decodeParam } from '../../../utils/idHelper';
 import AppSelect from '../../../components/common/AppSelect';
 
@@ -18,7 +20,19 @@ const EditDays = () => {
   const id = decodeParam(rawId);
   const isEdit = Boolean(id);
 
-  const [branches, setBranches] = useState([]);
+  const { user } = useSelector((state) => state.auth || {});
+  const { activeBranchId } = useBranch();
+
+  const resolvedActiveBranchId = useMemo(
+    () =>
+      parsePositiveBranchId(activeBranchId) ||
+      parsePositiveBranchId(
+        typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null
+      ) ||
+      parsePositiveBranchId(user?.branch_id ?? user?.branchId),
+    [activeBranchId, user?.branch_id, user?.branchId]
+  );
+
   const [formData, setFormData] = useState({
     day_name: '',
     branch_id: '',
@@ -27,80 +41,40 @@ const EditDays = () => {
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
 
-  const branchOptions = useMemo(
-    () =>
-      branches.map((b) => ({
-        value: String(b.id),
-        label: `${b.branch_name}${b.is_main_branch ? ' (Main Campus)' : ''}`,
-      })),
-    [branches]
-  );
-
   useEffect(() => {
-    loadBranches();
-    if (isEdit) {
-      fetchDayDetails();
-    }
-  }, [rawId]);
-
-  const loadBranches = async () => {
-    try {
-      const res = await fetchBranchesApi({ status: 1 });
-      const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
-      setBranches(list);
-
-      // Pre-select active branch or default main branch in Add mode
-      if (!isEdit) {
-        const activeBranchId = localStorage.getItem('active_branch_id');
-        if (activeBranchId && activeBranchId !== 'all') {
-          setFormData((prev) => ({
-            ...prev,
-            branch_id: prev.branch_id || String(activeBranchId),
-          }));
-        } else if (list.length > 0) {
-          const mainBranch = list.find((b) => b.is_main_branch === 1) || list[0];
-          if (mainBranch) {
-            setFormData((prev) => ({
-              ...prev,
-              branch_id: prev.branch_id || String(mainBranch.id),
-            }));
-          }
-        }
-      }
-    } catch (e) {
-      console.error('Failed to load branches', e);
-    }
-  };
-
-  const fetchDayDetails = async () => {
-    try {
-      setLoading(true);
-      let dayData = null;
+    if (!isEdit || !id) return;
+    const fetchDayDetails = async () => {
       try {
-        const res = await fetchDayByIdApi(id);
-        dayData = res?.data || res;
-      } catch (e) {
-        // Fallback to fetch all days and find matching id
-        const allRes = await fetchDaysApi();
-        const daysList = Array.isArray(allRes?.data) ? allRes.data : Array.isArray(allRes) ? allRes : [];
-        dayData = daysList.find((d) => String(d.id) === String(id));
-      }
+        setLoading(true);
+        let dayData = null;
+        try {
+          const res = await fetchDayByIdApi(id);
+          dayData = res?.data || res;
+        } catch {
+          // Fallback to fetch all days and find matching id
+          const allRes = await fetchDaysApi();
+          const daysList = Array.isArray(allRes?.data) ? allRes.data : Array.isArray(allRes) ? allRes : [];
+          dayData = daysList.find((d) => String(d.id) === String(id));
+        }
 
-      if (dayData) {
-        setFormData({
-          day_name: dayData.day_name || '',
-          branch_id: dayData.branch_id ? String(dayData.branch_id) : '',
-          status: dayData.status === 2 || dayData.status === 0 ? '2' : '1',
-        });
-      } else {
-        toast.error('Day record not found.');
+        if (dayData) {
+          const existingBranchId = parsePositiveBranchId(dayData.branch_id);
+          setFormData({
+            day_name: dayData.day_name || '',
+            branch_id: existingBranchId ? String(existingBranchId) : '',
+            status: dayData.status === 2 || dayData.status === 0 ? '2' : '1',
+          });
+        } else {
+          toast.error('Day record not found.');
+        }
+      } catch (err) {
+        toast.error(err.message || 'Failed to load day details.');
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      toast.error(err.message || 'Failed to load day details.');
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
+    fetchDayDetails();
+  }, [id, isEdit]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -118,10 +92,9 @@ const EditDays = () => {
 
     try {
       setSaving(true);
-      const activeBranchId = localStorage.getItem('active_branch_id');
-      const resolvedBranchId = formData.branch_id
-        ? Number(formData.branch_id)
-        : (activeBranchId && activeBranchId !== 'all' ? Number(activeBranchId) : null);
+      const resolvedBranchId = isEdit
+        ? parsePositiveBranchId(formData.branch_id) || resolvedActiveBranchId || null
+        : resolvedActiveBranchId || parsePositiveBranchId(formData.branch_id) || null;
 
       const payload = {
         day_name: formData.day_name.trim(),
@@ -181,31 +154,7 @@ const EditDays = () => {
             </Card.Header>
             <Card.Body>
               <Row className="g-3">
-                <Col md={4}>
-                  <Form.Group controlId="branch_id">
-                    <Form.Label className="fw-semibold">Campus / Branch</Form.Label>
-                    <AppSelect
-                      id="branch_id"
-                      options={branchOptions}
-                      value={
-                        branchOptions.find(
-                          (opt) => String(opt.value) === String(formData.branch_id)
-                        ) || null
-                      }
-                      onChange={(opt) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          branch_id: opt?.value ?? '',
-                        }))
-                      }
-                      placeholder="Default / Main Campus"
-                      isDisabled={saving}
-                      isClearable
-                    />
-                  </Form.Group>
-                </Col>
-
-                <Col md={4}>
+                <Col md={6}>
                   <Form.Group controlId="day_name">
                     <Form.Label className="fw-semibold">
                       Day Name <span className="text-danger">*</span>
@@ -221,7 +170,7 @@ const EditDays = () => {
                   </Form.Group>
                 </Col>
 
-                <Col md={4}>
+                <Col md={6}>
                   <Form.Group controlId="status">
                     <Form.Label className="fw-semibold">Status</Form.Label>
                     <AppSelect

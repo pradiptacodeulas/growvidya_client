@@ -1,4 +1,5 @@
 import axiosInstance from './axios.config';
+import { parsePositiveBranchId } from '../utils/branchHeader.util';
 
 // ================= NOTICE API =================
 export const fetchNoticesApi = async (params = {}) => {
@@ -26,10 +27,18 @@ export const deleteNoticeApi = async (id) => {
   return response.data;
 };
 
-export const searchAnnouncementUsersApi = async (query = '', role = '') => {
+export const searchAnnouncementUsersApi = async (query = '', role = '', branchId = null) => {
   const params = new URLSearchParams();
   if (query) params.set('q', query);
   if (role) params.set('role', role);
+  if (branchId === 'all') {
+    params.set('branch_id', 'all');
+  } else {
+    const parsedBranchId = parsePositiveBranchId(branchId);
+    if (parsedBranchId) {
+      params.set('branch_id', String(parsedBranchId));
+    }
+  }
   const qs = params.toString();
   const response = await axiosInstance.get(`/admin/announcement/search-users${qs ? `?${qs}` : ''}`);
   return response.data;

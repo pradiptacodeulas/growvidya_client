@@ -1,5 +1,5 @@
 import { apiFetch } from './fetch.config';
-import apiClient from './axios.config';
+import csvClient from './csv.config';
 import {
   sortClassesDesc,
   sortSectionsDesc,
@@ -168,14 +168,14 @@ export const fetchTeacherAssignmentTypesApi = async (params = {}) => {
 };
 
 export const downloadTeacherAssignmentQuestionsTemplateApi = async () => {
-  const res = await apiClient.get('/teacher/academics/assignments/questions/template', {
+  const res = await csvClient.get('/teacher/academics/assignments/questions/template.xlsx', {
     responseType: 'blob',
   });
   return res.data;
 };
 
 export const parseTeacherAssignmentQuestionsExcelApi = async (formData) => {
-  const res = await apiClient.post('/teacher/academics/assignments/questions/parse-excel', formData, {
+  const res = await csvClient.post('/teacher/academics/assignments/questions/parse-excel', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
   return res.data;

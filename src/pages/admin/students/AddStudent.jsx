@@ -1,6 +1,7 @@
 import { getServerBaseUrl, resolveImageUrl } from '../../../utils/url.util';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { toast } from '../../../utils/toast';
 import {
   Alert,
@@ -21,6 +22,8 @@ import Avatar from '../../../components/common/Avatar';
 import apiClient from '../../../api/axios.config';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
 import { useSubscription } from '../../../context/SubscriptionContext';
+import { useBranch } from '../../../context/BranchContext';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 
 const SERVER_BASE_URL = getServerBaseUrl();
 
@@ -170,6 +173,18 @@ const AddStudent = () => {
   const id = decodeParam(rawId);
   const isEditMode = Boolean(id);
   const { subscription, refreshSubscription } = useSubscription();
+  const { user } = useSelector((state) => state.auth || {});
+  const { activeBranchId } = useBranch();
+
+  const resolvedActiveBranchId = useMemo(() => {
+    const parsed =
+      parsePositiveBranchId(activeBranchId) ||
+      parsePositiveBranchId(
+        typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null
+      ) ||
+      parsePositiveBranchId(user?.branch_id ?? user?.branchId);
+    return parsed ? String(parsed) : '';
+  }, [activeBranchId, user?.branch_id, user?.branchId]);
 
   const maxStudentSeats = Number(subscription?.max_students) || 0;
   const currentEnrolledStudents = Number(subscription?.active_student_count) || 0;
@@ -193,7 +208,6 @@ const AddStudent = () => {
   const [completedStepIndex, setCompletedStepIndex] = useState(0);
 
   // Master Data Dropdowns
-  const [branches, setBranches] = useState([]);
   const [academicYears, setAcademicYears] = useState([]);
   const [classes, setClasses] = useState([]);
   const [sections, setSections] = useState([]);
@@ -258,13 +272,10 @@ const AddStudent = () => {
   const [admDateBadInput, setAdmDateBadInput] = useState(false);
 
   // Tab 1: Personal Info State
-  const activeBranchId = localStorage.getItem('active_branch_id');
-  const defaultBranchId = (activeBranchId && activeBranchId !== 'all' && activeBranchId !== '0') ? activeBranchId : '';
-
   const [personalImgPreview, setPersonalImgPreview] = useState('');
   const [personalImgFile, setPersonalImgFile] = useState(null);
   const [personalInfo, setPersonalInfo] = useState({
-    branch_id: defaultBranchId,
+    branch_id: resolvedActiveBranchId,
     academic_year: '',
     admission_number: '',
     admission_date: getLocalTodayDate(),
@@ -451,9 +462,11 @@ const AddStudent = () => {
   };
 
   // Fetch initial master dropdowns & student data if edit mode
+  const prevActiveBranchRef = useRef(resolvedActiveBranchId);
+  const fetchInitialMastersRef = useRef(null);
   useEffect(() => {
     const init = async () => {
-      const masters = await fetchInitialMasters();
+      const masters = await fetchInitialMasters(prevActiveBranchRef.current);
       if (isEditMode && id) {
         setCompletedStepIndex(tabList.length - 1);
         await fetchStudentDetails(id, masters);
@@ -462,6 +475,45 @@ const AddStudent = () => {
     init();
   }, [id, isEditMode]);
 
+  // Keep Add mode synced with active global branch changes
+  useEffect(() => {
+    if (isEditMode) return;
+    if (resolvedActiveBranchId === prevActiveBranchRef.current) return;
+    const hadPreviousBranch = Boolean(prevActiveBranchRef.current);
+    prevActiveBranchRef.current = resolvedActiveBranchId;
+
+    const syncActiveBranch = async () => {
+      if (hadPreviousBranch) {
+        setPersonalInfo((prev) => ({
+          ...prev,
+          branch_id: resolvedActiveBranchId,
+          class_student: '',
+          section_student: '',
+          roll_number: '',
+          house: '',
+          academic_year: '',
+        }));
+        setSections([]);
+        setRollNumberError('');
+        setTransportInfo({ route: '', pickup_point: '', drop_point: '' });
+        setHostelInfo({ hostel_name: '', hostel_room: '' });
+        setHostelRooms([]);
+        setSiblingSearchResults([]);
+        setHasSearchedSibling(false);
+        setSiblings((prev) => prev.filter((s) => !s.is_linked));
+      } else {
+        setPersonalInfo((prev) => ({
+          ...prev,
+          branch_id: resolvedActiveBranchId,
+        }));
+      }
+
+      await fetchInitialMastersRef.current?.(resolvedActiveBranchId);
+    };
+
+    syncActiveBranch();
+  }, [resolvedActiveBranchId, isEditMode]);
+
   const fetchStudentDetails = async (studentId, masters = {}) => {
     try {
       setLoading(true);
@@ -469,14 +521,26 @@ const AddStudent = () => {
       const s = res.data?.data?.student;
       if (!s) return;
 
-      const academicYearId = resolveId(masters.academicYears || academicYears, s.academic_year_id ?? s.academic_year, 'academic_year');
-      const classId = resolveId(masters.classes || classes, s.class_id ?? s.class, 'class_name');
-      const genderId = resolveId(masters.genders || genders, s.gender_id ?? s.gender, 'gender');
-      const bloodGroupId = resolveId(masters.bloodGroups || bloodGroups, s.blood_group_id ?? s.blood_group, 'blood_group');
-      const houseId = resolveId(masters.houses || houses, s.house_id ?? s.house, 'house_name');
-      const religionId = resolveId(masters.religions || religions, s.religion_id ?? s.religion, 'religion');
-      const categoryId = resolveId(masters.categories || categories, s.category_id ?? s.category, 'category');
-      const motherTongueId = resolveId(masters.motherTongues || motherTongues, s.mother_tongue_id ?? s.mother_tongue, 'mother_tongue');
+      const existingBranchId = parsePositiveBranchId(s.branch_id);
+      const resolvedEditBranchId = existingBranchId
+        ? String(existingBranchId)
+        : resolvedActiveBranchId;
+
+      let effectiveMasters = masters;
+      if (existingBranchId && String(existingBranchId) !== String(resolvedActiveBranchId)) {
+        effectiveMasters = await fetchInitialMasters(String(existingBranchId), {
+          manageLoading: false,
+        });
+      }
+
+      const academicYearId = resolveId(effectiveMasters.academicYears || academicYears, s.academic_year_id ?? s.academic_year, 'academic_year');
+      const classId = resolveId(effectiveMasters.classes || classes, s.class_id ?? s.class, 'class_name');
+      const genderId = resolveId(effectiveMasters.genders || genders, s.gender_id ?? s.gender, 'gender');
+      const bloodGroupId = resolveId(effectiveMasters.bloodGroups || bloodGroups, s.blood_group_id ?? s.blood_group, 'blood_group');
+      const houseId = resolveId(effectiveMasters.houses || houses, s.house_id ?? s.house, 'house_name');
+      const religionId = resolveId(effectiveMasters.religions || religions, s.religion_id ?? s.religion, 'religion');
+      const categoryId = resolveId(effectiveMasters.categories || categories, s.category_id ?? s.category, 'category');
+      const motherTongueId = resolveId(effectiveMasters.motherTongues || motherTongues, s.mother_tongue_id ?? s.mother_tongue, 'mother_tongue');
 
       const studentStatusCode = Number(s.status);
       if (studentStatusCode === 3 || studentStatusCode === 5) {
@@ -491,7 +555,7 @@ const AddStudent = () => {
       }
 
       setPersonalInfo({
-        branch_id: s.branch_id ? String(s.branch_id) : '',
+        branch_id: resolvedEditBranchId,
         academic_year: academicYearId,
         admission_number: s.admission_number || '',
         admission_date: s.admission_date ? s.admission_date.slice(0, 10) : '',
@@ -533,7 +597,7 @@ const AddStudent = () => {
           const secRes = await apiClient.get('/admin/academics/sections', {
             params: {
               classId: targetClass,
-              branch_id: s.branch_id || undefined,
+              branch_id: resolvedEditBranchId || undefined,
             },
           });
           const secData = secRes.data?.data || [];
@@ -592,7 +656,7 @@ const AddStudent = () => {
               const sibSecRes = await apiClient.get('/admin/academics/sections', {
                 params: {
                   classId: sib.class_id,
-                  branch_id: s.branch_id || undefined,
+                  branch_id: resolvedEditBranchId || undefined,
                 },
               });
               setSiblingSectionsMap((prev) => ({
@@ -939,10 +1003,13 @@ const AddStudent = () => {
     }
   };
 
-  const fetchInitialMasters = async (branchIdOverride) => {
+  const fetchInitialMasters = async (branchIdOverride, { manageLoading = true } = {}) => {
     try {
-      setLoading(true);
-      const branchParam = branchIdOverride !== undefined ? branchIdOverride : personalInfo.branch_id;
+      if (manageLoading) setLoading(true);
+      const branchParam =
+        branchIdOverride !== undefined
+          ? branchIdOverride
+          : personalInfo.branch_id || resolvedActiveBranchId;
       const res = await apiClient.get('/admin/academics/student-masters', {
         params: branchParam ? { branch_id: branchParam } : {},
       });
@@ -963,9 +1030,15 @@ const AddStudent = () => {
       const loadedDocTypes = data.documentTypes || [];
 
       setAcademicYears(loadedYears);
-      if (loadedYears.length > 0 && !personalInfo.academic_year && !isEditMode) {
+      if (loadedYears.length > 0 && !isEditMode) {
         const currentYear = loadedYears.find((y) => y.is_current === 1 || y.is_current === '1') || loadedYears[0];
-        setPersonalInfo((prev) => ({ ...prev, academic_year: String(currentYear.id) }));
+        setPersonalInfo((prev) => {
+          const isExistingValid =
+            prev.academic_year &&
+            loadedYears.some((y) => String(y.id) === String(prev.academic_year));
+          if (isExistingValid) return prev;
+          return { ...prev, academic_year: currentYear ? String(currentYear.id) : '' };
+        });
       }
 
       setClasses(loadedClasses);
@@ -979,22 +1052,6 @@ const AddStudent = () => {
       setTransportRoutes(loadedTransportRoutes);
       setHostels(loadedHostels);
       setDocumentTypes(loadedDocTypes);
-
-      try {
-        const bRes = await apiClient.get('/admin/branches');
-        if (bRes?.data?.data) {
-          const loadedBranches = Array.isArray(bRes.data.data) ? bRes.data.data : [];
-          setBranches(loadedBranches);
-          if (loadedBranches.length > 0 && !personalInfo.branch_id && !isEditMode) {
-            const mainBranch = loadedBranches.find((b) => b.is_main_branch === 1 || b.is_main_branch === '1') || loadedBranches[0];
-            if (mainBranch?.id) {
-              setPersonalInfo((prev) => ({ ...prev, branch_id: prev.branch_id || String(mainBranch.id) }));
-            }
-          }
-        }
-      } catch (bErr) {
-        console.warn('Failed to load branches:', bErr);
-      }
 
       return {
         academicYears: loadedYears,
@@ -1016,9 +1073,13 @@ const AddStudent = () => {
       toast.error('Failed to load master dropdown data.');
       return {};
     } finally {
-      setLoading(false);
+      if (manageLoading) setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchInitialMastersRef.current = fetchInitialMasters;
+  });
 
   // Helper to format academic year display (e.g. 'January 2026 - November 2026')
   const formatAcademicYearLabel = (y) => {
@@ -1067,7 +1128,7 @@ const AddStudent = () => {
       const res = await apiClient.get('/admin/academics/sections', {
         params: {
           classId,
-          branch_id: personalInfo.branch_id || undefined,
+          branch_id: personalInfo.branch_id || resolvedActiveBranchId || undefined,
         },
       });
       if (res.data?.success) {
@@ -1095,7 +1156,7 @@ const AddStudent = () => {
           class_id: personalInfo.class_student,
           section_id: secId,
           academic_year: personalInfo.academic_year || undefined,
-          branch_id: personalInfo.branch_id || undefined,
+          branch_id: personalInfo.branch_id || resolvedActiveBranchId || undefined,
         },
       });
       if (res.data?.success && res.data.data?.roll_number !== undefined && res.data.data?.roll_number !== null) {
@@ -1112,7 +1173,10 @@ const AddStudent = () => {
     const targetClass = overrides.class_student !== undefined ? overrides.class_student : personalInfo.class_student;
     const targetSection = overrides.section_student !== undefined ? overrides.section_student : personalInfo.section_student;
     const targetYear = overrides.academic_year !== undefined ? overrides.academic_year : personalInfo.academic_year;
-    const targetBranch = overrides.branch_id !== undefined ? overrides.branch_id : personalInfo.branch_id;
+    const targetBranch =
+      overrides.branch_id !== undefined
+        ? overrides.branch_id
+        : personalInfo.branch_id || resolvedActiveBranchId;
 
     const formatCheck = validateRollNumberFormat(targetRoll);
     if (!formatCheck.valid) {
@@ -1380,7 +1444,10 @@ const AddStudent = () => {
       return false;
     }
 
-    const targetBranch = branchOverride !== undefined ? branchOverride : personalInfo.branch_id;
+    const targetBranch =
+      branchOverride !== undefined
+        ? branchOverride
+        : personalInfo.branch_id || resolvedActiveBranchId;
 
     try {
       setIsCheckingAdmissionNumber(true);
@@ -1444,7 +1511,10 @@ const AddStudent = () => {
       return false;
     }
 
-    const targetBranch = branchOverride !== undefined ? branchOverride : personalInfo.branch_id;
+    const targetBranch =
+      branchOverride !== undefined
+        ? branchOverride
+        : personalInfo.branch_id || resolvedActiveBranchId;
 
     try {
       setIsCheckingEmail(true);
@@ -1680,10 +1750,10 @@ const AddStudent = () => {
 
   // Sibling Search & Hybrid Rows Management
   const getEffectiveSiblingBranchId = () => {
-    if (personalInfo.branch_id) return String(personalInfo.branch_id);
-    const mainBranch = branches.find((b) => Number(b.is_main_branch) === 1);
-    if (mainBranch) return String(mainBranch.id);
-    return branches[0]?.id ? String(branches[0].id) : '';
+    const effective =
+      parsePositiveBranchId(personalInfo.branch_id) ||
+      parsePositiveBranchId(resolvedActiveBranchId);
+    return effective ? String(effective) : '';
   };
 
   const handleSearchSibling = async () => {
@@ -1788,7 +1858,7 @@ const AddStudent = () => {
       const res = await apiClient.get('/admin/academics/sections', {
         params: {
           classId,
-          branch_id: personalInfo.branch_id || undefined,
+          branch_id: personalInfo.branch_id || resolvedActiveBranchId || undefined,
         },
       });
       if (res.data?.success) {
@@ -2172,8 +2242,12 @@ const AddStudent = () => {
 
     try {
       setSubmitting(true);
+      const effectiveBranchId =
+        parsePositiveBranchId(personalInfo.branch_id) ||
+        parsePositiveBranchId(resolvedActiveBranchId);
       const payload = {
         ...personalInfo,
+        branch_id: effectiveBranchId ? String(effectiveBranchId) : '',
         email_address: personalInfo.email_address?.trim() || null,
         picture: personalImgPreview || personalInfo.picture || null,
         class_id: personalInfo.class_student,
@@ -2291,15 +2365,6 @@ const AddStudent = () => {
     if (val === undefined || val === null || val === '') return null;
     return options.find((opt) => String(opt.value) === String(val)) || null;
   };
-
-  const branchOptions = useMemo(
-    () =>
-      branches.map((b) => ({
-        value: String(b.id),
-        label: `${b.branch_name}${b.is_main_branch ? ' (Main Campus)' : ''}`,
-      })),
-    [branches]
-  );
 
   const academicYearOptions = useMemo(
     () =>
@@ -2732,50 +2797,6 @@ const AddStudent = () => {
                   </div>
 
                   <Row className="g-3">
-                    <Col xl={3} md={6}>
-                      <Form.Group>
-                        <Form.Label className="fw-semibold">Campus / Branch</Form.Label>
-                        <AppSelect
-                          id="student-branch-select"
-                          options={branchOptions}
-                          value={findSelectedOption(branchOptions, personalInfo.branch_id)}
-                          placeholder="Default / Main Campus"
-                          isLoading={loading}
-                          onChange={(opt) => {
-                            const nextBranchId = opt?.value || '';
-                            const prevBranchId = personalInfo.branch_id;
-                            setPersonalInfo((prev) => ({ ...prev, branch_id: nextBranchId }));
-                            fetchInitialMasters(nextBranchId);
-                            if (String(nextBranchId) !== String(prevBranchId)) {
-                              setSiblingSearchResults([]);
-                              setHasSearchedSibling(false);
-                              const hasLinkedSib = siblings.some((s) => s.is_linked);
-                              if (hasLinkedSib) {
-                                setSiblings((prev) => prev.filter((s) => !s.is_linked));
-                                toast.info(
-                                  'Linked enrolled siblings were cleared because the campus/branch changed. Siblings must be in the same branch.'
-                                );
-                              }
-                            }
-                            if (personalInfo.admission_number?.trim()) {
-                              checkDuplicateAdmissionNumber(
-                                personalInfo.admission_number,
-                                nextBranchId
-                              );
-                            }
-                            if (personalInfo.email_address?.trim()) {
-                              checkDuplicateEmail(personalInfo.email_address, nextBranchId);
-                            }
-                            if (personalInfo.roll_number?.trim() && personalInfo.class_student) {
-                              checkDuplicateRollNumber(personalInfo.roll_number, {
-                                branch_id: nextBranchId,
-                              });
-                            }
-                          }}
-                        />
-                      </Form.Group>
-                    </Col>
-
                     <Col xl={3} md={6}>
                       <Form.Group>
                         <Form.Label className="fw-semibold">

@@ -9,17 +9,19 @@ import PageLoader from '../components/common/PageLoader';
 import RouteErrorBoundary from '../components/common/RouteErrorBoundary';
 import NotificationPermissionBanner from '../components/common/NotificationPermissionBanner';
 import { useSubscription } from '../context/SubscriptionContext';
+import { BranchProvider, useBranch } from '../context/BranchContext';
 import usePermission from '../hooks/usePermission';
 import { useMessageNotificationSync } from '../hooks/useMessageNotificationSync';
 import { logoutAdmin } from '../store/slices/authSlice';
 import { confirmLogout } from '../utils/confirmModal';
 
-const AdminLayout = () => {
+const AdminLayoutContent = () => {
   useMessageNotificationSync();
   const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { isSuperAdmin } = usePermission();
+  const { activeBranchId, isReady } = useBranch();
   const {
     isExpired,
     isSuspended,
@@ -172,10 +174,12 @@ const AdminLayout = () => {
                 </div>
               </div>
             </div>
+          ) : !isReady ? (
+            <PageLoader />
           ) : (
-            <RouteErrorBoundary resetKey={location.pathname}>
+            <RouteErrorBoundary resetKey={`${location.pathname}:${activeBranchId}`}>
               <React.Suspense fallback={<PageLoader />}>
-                <Outlet />
+                <Outlet key={activeBranchId} />
               </React.Suspense>
             </RouteErrorBoundary>
           )}
@@ -192,5 +196,11 @@ const AdminLayout = () => {
     </div>
   );
 };
+
+const AdminLayout = () => (
+  <BranchProvider>
+    <AdminLayoutContent />
+  </BranchProvider>
+);
 
 export default AdminLayout;

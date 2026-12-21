@@ -2,6 +2,7 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { adminLoginApi, verifyAdminOtpApi, getAdminProfileApi, adminLogoutApi, exchangeHandoverTokenApi } from '../../api/adminAuth.api';
 import { unsubscribeFromWebPush } from '../../services/webPush.service';
 import { disconnectSocket } from '../../services/socket.service';
+import { clearAllUnread } from './messageNotificationSlice';
 import {
   broadcastPortalLogout,
   cancelProactiveRefresh,
@@ -14,19 +15,22 @@ export const clearAdminSessionStorage = () => {
   clearPortalAccessToken('admin');
 };
 
-const syncAdminSessionStorage = (token, user) => {
+const syncAdminSessionStorage = (token, user, expiresIn = null) => {
   if (typeof window === 'undefined' || !token) return;
-  setPortalAccessToken('admin', token, { broadcast: false });
+  setPortalAccessToken('admin', token, { broadcast: false, expiresIn });
   localStorage.removeItem('active_branch_name');
 
-  const isSuperAdmin =
-    Boolean(user?.isSuperAdmin) ||
-    Number(user?.admin_type ?? user?.adminType) === 1 ||
-    String(user?.roleName || user?.role_name || '').toLowerCase() === 'super admin';
+  const userSchoolId = user?.schoolId ?? user?.school_id;
+  if (userSchoolId !== undefined && userSchoolId !== null && String(userSchoolId).trim() !== '') {
+    localStorage.setItem('active_branch_school_id', String(userSchoolId));
+  } else {
+    localStorage.removeItem('active_branch_school_id');
+  }
+
   const userBranchId = user?.branch_id || user?.branchId;
   const userBranchName = user?.branch_name || user?.branchName;
 
-  if (!isSuperAdmin && userBranchId) {
+  if (userBranchId && Number(userBranchId) > 0) {
     localStorage.setItem('active_branch_id', String(userBranchId));
     if (userBranchName) {
       localStorage.setItem('active_branch_name', String(userBranchName));
@@ -37,7 +41,8 @@ const syncAdminSessionStorage = (token, user) => {
       })
     );
   } else {
-    localStorage.setItem('active_branch_id', 'all');
+    localStorage.removeItem('active_branch_id');
+    localStorage.removeItem('active_branch_name');
     window.dispatchEvent(
       new CustomEvent('branch_changed', {
         detail: { branchId: null, branchName: null },
@@ -60,7 +65,7 @@ export const loginWithHandoverToken = createAsyncThunk(
       const user = resData.user;
 
       if (token) {
-        syncAdminSessionStorage(token, user);
+        syncAdminSessionStorage(token, user, resData.expiresIn ?? null);
       }
       return { user, token };
     } catch (error) {
@@ -82,7 +87,7 @@ export const loginAdmin = createAsyncThunk(
       const user = resData.user;
 
       if (token) {
-        syncAdminSessionStorage(token, user);
+        syncAdminSessionStorage(token, user, resData.expiresIn ?? null);
       }
       return { user, token };
     } catch (error) {
@@ -104,7 +109,7 @@ export const loginAdminWithOtp = createAsyncThunk(
       const user = resData.user;
 
       if (token) {
-        syncAdminSessionStorage(token, user);
+        syncAdminSessionStorage(token, user, resData.expiresIn ?? null);
       }
       return { user, token };
     } catch (error) {
@@ -152,6 +157,19 @@ export const checkAdminAuth = createAsyncThunk(
       const user = resData.user || resData;
       if (typeof window !== 'undefined' && user) {
         scheduleProactiveRefresh('admin');
+        const userSchoolId = user.schoolId ?? user.school_id;
+        const userSchoolIdStr =
+          userSchoolId !== undefined && userSchoolId !== null && String(userSchoolId).trim() !== ''
+            ? String(userSchoolId)
+            : '';
+        const storedSchoolId = localStorage.getItem('active_branch_school_id');
+        const isSchoolMismatch = Boolean(
+          userSchoolIdStr && (!storedSchoolId || storedSchoolId !== userSchoolIdStr)
+        );
+        const registrationType = String(
+          user.registrationType || user.registration_type || ''
+        ).toLowerCase();
+        const isMultiBranch = registrationType === 'multiple';
         const userBranchId = user.branch_id || user.branchId;
         const userBranchName = user.branch_name || user.branchName;
         const isSuperAdmin =
@@ -159,6 +177,12 @@ export const checkAdminAuth = createAsyncThunk(
           Number(user.admin_type ?? user.adminType) === 1 ||
           String(user.roleName || user.role_name || '').toLowerCase() === 'super admin';
         const existingBranch = localStorage.getItem('active_branch_id');
+
+        const parsedExistingBranch =
+          existingBranch && existingBranch !== 'all' && Number(existingBranch) > 0
+            ? String(Number(existingBranch))
+            : '';
+
         if (!isSuperAdmin && userBranchId) {
           localStorage.setItem('active_branch_id', String(userBranchId));
           if (userBranchName) {
@@ -166,25 +190,53 @@ export const checkAdminAuth = createAsyncThunk(
           } else {
             localStorage.removeItem('active_branch_name');
           }
-        } else if (!existingBranch) {
-          localStorage.setItem('active_branch_id', 'all');
-          localStorage.removeItem('active_branch_name');
+        } else if (
+          !isMultiBranch ||
+          (!isSuperAdmin && !userBranchId) ||
+          isSchoolMismatch ||
+          !parsedExistingBranch
+        ) {
+          if (userBranchId && Number(userBranchId) > 0) {
+            localStorage.setItem('active_branch_id', String(userBranchId));
+            if (userBranchName) {
+              localStorage.setItem('active_branch_name', String(userBranchName));
+            } else {
+              localStorage.removeItem('active_branch_name');
+            }
+          } else {
+            localStorage.removeItem('active_branch_id');
+            localStorage.removeItem('active_branch_name');
+          }
+        }
+
+        if (userSchoolIdStr) {
+          localStorage.setItem('active_branch_school_id', userSchoolIdStr);
+        } else {
+          localStorage.removeItem('active_branch_school_id');
         }
       }
       return user;
     } catch (error) {
-      if (typeof window !== 'undefined') {
-        const currentToken = localStorage.getItem('admin_token');
-        if (!currentToken || currentToken === tokenAtStart) {
-          clearAdminSessionStorage();
+      const status = error?.response?.status;
+      const isTerminalAuthError = status === 401 || status === 403;
+      if (isTerminalAuthError) {
+        if (typeof window !== 'undefined') {
+          const currentToken = localStorage.getItem('admin_token');
+          if (!currentToken || currentToken === tokenAtStart) {
+            clearAdminSessionStorage();
+          }
         }
+        return rejectWithValue({ terminal: true, message: 'Session invalid or expired' });
       }
-      return rejectWithValue('Session invalid or expired');
+      return rejectWithValue({
+        transient: true,
+        message: 'Unable to reach the server right now. Retrying automatically...',
+      });
     }
   }
 );
 
-export const logoutAdmin = createAsyncThunk('auth/logoutAdmin', async () => {
+export const logoutAdmin = createAsyncThunk('auth/logoutAdmin', async (_, { dispatch }) => {
   cancelProactiveRefresh('admin');
   const token = typeof window !== 'undefined' ? localStorage.getItem('admin_token') || localStorage.getItem('token') : null;
   // Unregister web push & disconnect real-time socket BEFORE clearing auth tokens/cookies
@@ -197,11 +249,18 @@ export const logoutAdmin = createAsyncThunk('auth/logoutAdmin', async () => {
     // Ignore network errors during logout
   } finally {
     clearAdminSessionStorage();
+    dispatch(clearAllUnread());
     broadcastPortalLogout('admin');
   }
 });
 
 const initialPathname = typeof window !== 'undefined' ? window.location.pathname || '' : '';
+const isInitialAdminRoute =
+  initialPathname.startsWith('/admin') ||
+  initialPathname.startsWith('/account/login/adminlogin') ||
+  initialPathname.startsWith('/account/login/stafflogin') ||
+  initialPathname.startsWith('/records/') ||
+  initialPathname.startsWith('/dev/records/');
 const isInitialProtectedAdminPath =
   initialPathname.startsWith('/admin') &&
   !initialPathname.startsWith('/admin/login');
@@ -213,7 +272,8 @@ const authSlice = createSlice({
     user: null,
     isAuthenticated: false,
     loading: false,
-    checkingAuth: hasAdminToken || isInitialProtectedAdminPath,
+    checkingAuth: (hasAdminToken && isInitialAdminRoute) || isInitialProtectedAdminPath,
+    transientError: null,
     error: null,
   },
   reducers: {
@@ -222,10 +282,16 @@ const authSlice = createSlice({
     },
     resetAdminAuthState: (state) => {
       cancelProactiveRefresh('admin');
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('active_branch_id');
+        localStorage.removeItem('active_branch_name');
+        localStorage.removeItem('active_branch_school_id');
+      }
       state.user = null;
       state.isAuthenticated = false;
       state.loading = false;
       state.checkingAuth = false;
+      state.transientError = null;
       state.error = null;
     },
     updateUserState: (state, action) => {
@@ -254,6 +320,7 @@ const authSlice = createSlice({
         state.loading = false;
         state.isAuthenticated = true;
         state.checkingAuth = false;
+        state.transientError = null;
         state.user = action.payload.user;
         state.error = null;
       })
@@ -272,6 +339,7 @@ const authSlice = createSlice({
         state.loading = false;
         state.isAuthenticated = true;
         state.checkingAuth = false;
+        state.transientError = null;
         state.user = action.payload.user;
         state.error = null;
       })
@@ -289,6 +357,7 @@ const authSlice = createSlice({
         state.loading = false;
         state.isAuthenticated = true;
         state.checkingAuth = false;
+        state.transientError = null;
         state.user = action.payload.user;
         state.error = null;
       })
@@ -301,9 +370,11 @@ const authSlice = createSlice({
       // Check Auth
       .addCase(checkAdminAuth.pending, (state) => {
         state.checkingAuth = true;
+        state.transientError = null;
       })
       .addCase(checkAdminAuth.fulfilled, (state, action) => {
         state.checkingAuth = false;
+        state.transientError = null;
         state.isAuthenticated = true;
         state.user = action.payload;
       })
@@ -312,7 +383,13 @@ const authSlice = createSlice({
           state.checkingAuth = false;
           return;
         }
+        if (action.payload?.transient) {
+          state.checkingAuth = false;
+          state.transientError = action.payload.message || 'Connection interrupted.';
+          return;
+        }
         state.checkingAuth = false;
+        state.transientError = null;
         state.isAuthenticated = false;
         state.user = null;
       })
@@ -321,6 +398,7 @@ const authSlice = createSlice({
         state.user = null;
         state.isAuthenticated = false;
         state.checkingAuth = false;
+        state.transientError = null;
         state.error = null;
       });
   },

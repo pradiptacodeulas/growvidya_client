@@ -1,9 +1,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useSelector } from 'react-redux';
 import { toast } from '../../../utils/toast';
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -253,8 +251,7 @@ const ServerPaginationFooter = ({
 const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user } = useSelector((state) => state.auth || {});
-  const { can, isSuperAdmin } = usePermission();
+  const { can } = usePermission();
 
   // Granular RBAC
   const canViewCirculation = can('library/circulation', 'view');
@@ -269,15 +266,6 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
   const canViewReservations = can('library/reservations', 'view');
   const canAddReservation = can('library/reservations', 'add');
   const canEditReservation = can('library/reservations', 'edit');
-
-  // Multi-branch "All Branches" guard for Super Admin
-  const isMultiBranch =
-    String(user?.registrationType || user?.registration_type || '').toLowerCase() === 'multiple';
-  const [activeBranchId, setActiveBranchId] = useState(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') || 'all' : 'all'
-  );
-  const isAllBranchesView =
-    isMultiBranch && isSuperAdmin && (!activeBranchId || activeBranchId === 'all');
 
   const requestedTab = resolveTabFromPath(location.pathname, defaultTab);
   const activeTab = useMemo(() => {
@@ -598,10 +586,6 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
   }, []);
 
   const openIssueModal = () => {
-    if (isAllBranchesView) {
-      toast.warning('Please select a specific campus branch before issuing a book.');
-      return;
-    }
     setModalTodayStr(getLocalTodayStr());
     setIssueMemberType('');
     setIssueClassId('');
@@ -620,10 +604,6 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
   const handleIssueSubmit = async (e) => {
     e.preventDefault();
     if (issuing || issuingRef.current) return;
-    if (isAllBranchesView) {
-      toast.warning('Please select a specific campus branch before issuing a book.');
-      return;
-    }
     const memberId = issueSelectedMember[0]?.id;
     const copyId = issueSelectedCopy[0]?.id;
     const trimmedScan = issueScanCode.trim();
@@ -893,10 +873,6 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
   }, []);
 
   const openEnrollModal = () => {
-    if (isAllBranchesView) {
-      toast.warning('Please select a specific campus branch before enrolling a member.');
-      return;
-    }
     setModalTodayStr(getLocalTodayStr());
     const defaultType = MEMBER_TYPE_OPTIONS[0].id;
     setEnrollMemberType(defaultType);
@@ -918,10 +894,6 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
   const handleEnrollSubmit = async (e) => {
     e.preventDefault();
     if (enrolling || enrollingRef.current) return;
-    if (isAllBranchesView) {
-      toast.warning('Please select a specific campus branch before enrolling a member.');
-      return;
-    }
     const refId = enrollSelectedCandidate[0]?.id;
     const policyId = enrollSelectedPolicy[0]?.id;
 
@@ -1115,10 +1087,6 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
   }, []);
 
   const openResvModal = () => {
-    if (isAllBranchesView) {
-      toast.warning('Please select a specific campus branch before queuing a reservation.');
-      return;
-    }
     setResvSelectedLibrary([]);
     setResvSelectedBook([]);
     setResvMemberType('');
@@ -1136,10 +1104,6 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
   const handleCreateReservationSubmit = async (e) => {
     e.preventDefault();
     if (creatingResv || creatingResvRef.current) return;
-    if (isAllBranchesView) {
-      toast.warning('Please select a specific campus branch before queuing a reservation.');
-      return;
-    }
     const libraryId = resvSelectedLibrary[0]?.id;
     const bookId = resvSelectedBook[0]?.id;
     const memberId = resvSelectedMember[0]?.id;
@@ -1237,9 +1201,6 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
   // Refresh active tab, close open modals & clear branch-scoped pickers when branch switcher changes
   useEffect(() => {
     const onBranchChange = () => {
-      const nextBranch = localStorage.getItem('active_branch_id') || 'all';
-      setActiveBranchId(nextBranch);
-
       circReqSeq.current += 1;
       memberReqSeq.current += 1;
       resvReqSeq.current += 1;
@@ -1340,17 +1301,6 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
         </Col>
       </Row>
 
-      {isAllBranchesView && (
-        <Alert variant="warning" className="mb-3 d-flex align-items-start gap-2">
-          <i className="ti ti-alert-triangle"></i>
-          <div>
-            <strong>All Branches View:</strong> You are viewing consolidated records across all
-            branches. Select a specific campus branch from the header selector to enroll members,
-            issue books, or queue reservations.
-          </div>
-        </Alert>
-      )}
-
       <Tabs activeKey={activeTab} onSelect={handleTabSelect} className="mb-3">
         {/* TAB 1: LIBRARY MEMBERS */}
         {canViewMembers && (
@@ -1410,16 +1360,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                       </Button>
                     )}
                     {canAddMember && (
-                      <Button
-                        variant="primary"
-                        disabled={isAllBranchesView}
-                        title={
-                          isAllBranchesView
-                            ? 'Select a specific campus branch to enroll members.'
-                            : undefined
-                        }
-                        onClick={openEnrollModal}
-                      >
+                      <Button variant="primary" onClick={openEnrollModal}>
                         Enroll Member
                       </Button>
                     )}
@@ -1597,16 +1538,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                       </Button>
                     )}
                     {canAddCirculation && (
-                      <Button
-                        variant="primary"
-                        disabled={isAllBranchesView}
-                        title={
-                          isAllBranchesView
-                            ? 'Select a specific campus branch to issue books.'
-                            : undefined
-                        }
-                        onClick={openIssueModal}
-                      >
+                      <Button variant="primary" onClick={openIssueModal}>
                         Issue Book
                       </Button>
                     )}
@@ -1812,16 +1744,7 @@ const LibraryCirculationAndReservations = ({ defaultTab = 'members' }) => {
                       </Button>
                     )}
                     {canAddReservation && (
-                      <Button
-                        variant="primary"
-                        disabled={isAllBranchesView}
-                        title={
-                          isAllBranchesView
-                            ? 'Select a specific campus branch to queue reservations.'
-                            : undefined
-                        }
-                        onClick={openResvModal}
-                      >
+                      <Button variant="primary" onClick={openResvModal}>
                         Queue Reservation
                       </Button>
                     )}

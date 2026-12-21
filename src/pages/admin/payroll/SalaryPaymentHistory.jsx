@@ -22,6 +22,7 @@ import {
   retryFailedSalariesApi,
 } from '../../../api/adminPayroll.api';
 import { fetchTeacherSalariesApi } from '../../../api/teacherPayroll.api';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 import AppSelect from '../../../components/common/AppSelect';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
@@ -105,20 +106,21 @@ const SalaryPaymentHistory = () => {
   const [salaryDateSetting, setSalaryDateSetting] = useState(null);
 
   const resolveActiveBranchFilter = useCallback(() => {
+    if (isTeacher) {
+      const teacherBranch = teacherUser?.branch_id || teacherUser?.branchId || null;
+      return parsePositiveBranchId(teacherBranch);
+    }
     const isSuper =
       Boolean(currentUser?.isSuperAdmin) ||
       Number(currentUser?.admin_type ?? currentUser?.adminType) === 1;
     const userAssignedBranch = currentUser?.branch_id || currentUser?.branchId || null;
     if (!isSuper && userAssignedBranch) {
-      return Number(userAssignedBranch);
+      return parsePositiveBranchId(userAssignedBranch);
     }
     const storedBranch =
       typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null;
-    if (storedBranch && storedBranch !== 'all') {
-      return Number(storedBranch) || null;
-    }
-    return null;
-  }, [currentUser]);
+    return parsePositiveBranchId(storedBranch);
+  }, [isTeacher, teacherUser, currentUser]);
 
   const isEmployeeActive = useCallback((record) => {
     if (!record) return false;
@@ -162,13 +164,17 @@ const SalaryPaymentHistory = () => {
     const handleRefresh = () => {
       loadData();
     };
-    window.addEventListener('branch_changed', handleRefresh);
+    if (!isTeacher) {
+      window.addEventListener('branch_changed', handleRefresh);
+    }
     window.addEventListener('salary_date_updated', handleRefresh);
     return () => {
-      window.removeEventListener('branch_changed', handleRefresh);
+      if (!isTeacher) {
+        window.removeEventListener('branch_changed', handleRefresh);
+      }
       window.removeEventListener('salary_date_updated', handleRefresh);
     };
-  }, [loadData]);
+  }, [loadData, isTeacher]);
 
   const handleStatusChange = async (id, newStatus) => {
     if (isTeacher) return;

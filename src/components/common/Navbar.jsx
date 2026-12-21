@@ -6,9 +6,9 @@ import { logoutAdmin } from '../../store/slices/authSlice';
 import { confirmLogout } from '../../utils/confirmModal';
 import { fetchAcademicYearsApi } from '../../api/adminAcademic.api';
 import { fetchNoticesApi } from '../../api/adminAnnouncement.api';
-import { fetchBranchesApi } from '../../api/branch.api';
 import usePermission from '../../hooks/usePermission';
 import { useSubscription } from '../../context/SubscriptionContext';
+import { useBranch } from '../../context/BranchContext';
 import NavbarNotificationDropdown from './NavbarNotificationDropdown';
 import Avatar from './Avatar';
 import logoDark from '../../assets/logo_dark.png';
@@ -21,16 +21,20 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
   const { can, isSuperAdmin } = usePermission();
   const { subscription, isTrial, isExpired, isPending, isActivePaid, isActiveTrial, daysLeft } =
     useSubscription();
+  const {
+    branches,
+    activeBranchId,
+    activeBranchName,
+    isMultiBranch,
+    isReady: isBranchReady,
+    selectBranch,
+  } = useBranch();
 
   const [currentYearText, setCurrentYearText] = useState('');
   const [notifications, setNotifications] = useState([]);
-  const [branches, setBranches] = useState([]);
-  const [activeBranchId, setActiveBranchId] = useState(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') || 'all' : 'all'
-  );
 
   useEffect(() => {
-    if (isExpired) return;
+    if (isExpired || !isBranchReady) return;
     const loadNotices = async () => {
       try {
         const res = await fetchNoticesApi();
@@ -69,10 +73,10 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
     return () => {
       window.removeEventListener('growvidya:new_notice', loadNotices);
     };
-  }, [isExpired, user?.id, user?.userId, user?.schoolId, isSuperAdmin]);
+  }, [isExpired, isBranchReady, activeBranchId, user?.id, user?.userId, user?.schoolId, isSuperAdmin]);
 
   useEffect(() => {
-    if (isExpired) return;
+    if (isExpired || !isBranchReady) return;
     const loadCurrentAcademicYear = async () => {
       try {
         setCurrentYearText('');
@@ -102,91 +106,18 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
     };
 
     loadCurrentAcademicYear();
-  }, [isExpired, user?.schoolId, user?.id]);
-
-  useEffect(() => {
-    if (isExpired || !isSuperAdmin) return;
-    const loadBranches = async () => {
-      try {
-        setBranches([]);
-        const res = await fetchBranchesApi({ status: 1 });
-        const list = Array.isArray(res?.data) ? res.data : [];
-        setBranches(list);
-
-        const currentActive = localStorage.getItem('active_branch_id');
-        if (currentActive && currentActive !== 'all' && list.length > 0) {
-          const isValid = list.some((b) => String(b.id) === String(currentActive));
-          if (!isValid) {
-            localStorage.setItem('active_branch_id', 'all');
-            localStorage.removeItem('active_branch_name');
-            setActiveBranchId('all');
-            window.dispatchEvent(
-              new CustomEvent('branch_changed', { detail: { branchId: null, branchName: null } })
-            );
-          } else {
-            const activeObj = list.find((b) => String(b.id) === String(currentActive));
-            setActiveBranchId(String(currentActive));
-            if (activeObj?.branch_name) {
-              localStorage.setItem('active_branch_name', activeObj.branch_name);
-            } else {
-              localStorage.removeItem('active_branch_name');
-            }
-            window.dispatchEvent(
-              new CustomEvent('branch_changed', {
-                detail: {
-                  branchId: Number(currentActive),
-                  branchName: activeObj?.branch_name || null,
-                },
-              })
-            );
-          }
-        } else {
-          localStorage.removeItem('active_branch_name');
-          setActiveBranchId('all');
-          window.dispatchEvent(
-            new CustomEvent('branch_changed', { detail: { branchId: null, branchName: null } })
-          );
-        }
-      } catch (err) {
-        console.error('Failed to load branches for navbar:', err);
-      }
-    };
-    loadBranches();
-
-    window.addEventListener('branch_list_updated', loadBranches);
-    return () => {
-      window.removeEventListener('branch_list_updated', loadBranches);
-    };
-  }, [isExpired, isSuperAdmin, user?.schoolId, user?.id]);
+  }, [isExpired, isBranchReady, activeBranchId, user?.schoolId, user?.id]);
 
   const handleSelectBranch = (branchId) => {
-    if (!branchId || branchId === 'all') {
-      localStorage.setItem('active_branch_id', 'all');
-      localStorage.removeItem('active_branch_name');
-      setActiveBranchId('all');
-      window.dispatchEvent(
-        new CustomEvent('branch_changed', { detail: { branchId: null, branchName: null } })
-      );
-    } else {
-      localStorage.setItem('active_branch_id', String(branchId));
-      const activeObj = branches.find((b) => String(b.id) === String(branchId));
-      if (activeObj?.branch_name) {
-        localStorage.setItem('active_branch_name', activeObj.branch_name);
-      }
-      setActiveBranchId(String(branchId));
-      window.dispatchEvent(
-        new CustomEvent('branch_changed', {
-          detail: { branchId: Number(branchId), branchName: activeObj?.branch_name || null },
-        })
-      );
-    }
-    window.location.reload();
+    selectBranch(branchId);
   };
 
-  const activeBranchName =
-    !activeBranchId || activeBranchId === 'all'
-      ? 'All Branches'
-      : branches.find((b) => String(b.id) === String(activeBranchId))?.branch_name || 'Campus';
+  const activeBranchLabel =
+    activeBranchName ||
+    branches.find((b) => String(b.id) === String(activeBranchId))?.branch_name ||
+    user?.branchName ||
+    user?.branch_name ||
+    'Campus';
 
   const handleLogout = async (e) => {
     e.preventDefault();
@@ -230,10 +161,7 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
   const showNonSuperAdminCampus =
     !isExpired && !isSuperAdmin && Boolean(user?.branchName || user?.branch_name);
   const showSuperAdminBranchSwitcher =
-    !isExpired &&
-    isSuperAdmin &&
-    String(user?.registrationType || user?.registration_type || '').toLowerCase() === 'multiple' &&
-    branches.length > 0;
+    !isExpired && isSuperAdmin && isMultiBranch && branches.length > 0;
 
   return (
     <div className="header is-fixed">
@@ -437,22 +365,14 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
                   size="sm"
                   variant="link"
                   className="branch-switcher-toggle d-flex align-items-center gap-1 border-0 text-dark text-decoration-none shadow-none px-2 py-1"
-                  title={activeBranchName}
+                  title={activeBranchLabel}
                 >
                   <strong className="text-dark text-truncate branch-switcher-label">
-                    {activeBranchName}
+                    {activeBranchLabel}
                   </strong>
                 </Dropdown.Toggle>
                 <Dropdown.Menu className="branch-dropdown-menu border-0 shadow-sm py-1">
                   <div className="branch-dropdown-list">
-                    <Dropdown.Item
-                      active={!activeBranchId || activeBranchId === 'all'}
-                      onClick={() => handleSelectBranch(null)}
-                      className="branch-dropdown-item d-flex align-items-center gap-2 py-2 px-3"
-                    >
-                      <i className="ti ti-world text-muted flex-shrink-0"></i>
-                      <span>All Branches</span>
-                    </Dropdown.Item>
                     {branches.map((b) => {
                       const isSelected = String(activeBranchId) === String(b.id);
                       return (

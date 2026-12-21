@@ -21,8 +21,9 @@ import adminFeesApi from '../../../api/adminFees.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import { fetchRoutesApi } from '../../../api/adminTransport.api';
 import { fetchHostelsApi } from '../../../api/adminHostel.api';
-import { fetchBranchesApi } from '../../../api/branch.api';
 import AppSelect from '../../../components/common/AppSelect';
+import { useBranch } from '../../../context/BranchContext';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 
 const MONTHS_OPTIONS = [
   { value: 1, label: 'January' },
@@ -68,29 +69,31 @@ const CreateFeeStructure = () => {
 
   const { user } = useSelector((state) => state.auth || {});
   const { isSuperAdmin } = usePermission();
+  const { activeBranchId } = useBranch();
 
-  const userBranchId =
-    user?.branch_id ||
-    user?.branchId ||
-    (localStorage.getItem('active_branch_id') !== 'all'
-      ? localStorage.getItem('active_branch_id')
-      : null);
-  const userBranchName =
-    user?.branchName || user?.branch_name || localStorage.getItem('active_branch_name') || '';
+  const userBranchId = parsePositiveBranchId(user?.branch_id ?? user?.branchId);
+  const resolvedActiveBranchId = useMemo(
+    () =>
+      parsePositiveBranchId(activeBranchId) ||
+      parsePositiveBranchId(
+        typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null
+      ) ||
+      userBranchId,
+    [activeBranchId, userBranchId]
+  );
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [classes, setClasses] = useState([]);
   const [academicYears, setAcademicYears] = useState([]);
   const [feeComponents, setFeeComponents] = useState([]);
-  const [branches, setBranches] = useState([]);
   const [, setTransportRoutes] = useState([]);
   const [, setHostels] = useState([]);
   const [isOriginallyPublished, setIsOriginallyPublished] = useState(false);
 
   const [formData, setFormData] = useState({
     name: '',
-    branch_id: !isSuperAdmin && userBranchId ? String(userBranchId) : '',
+    branch_id: resolvedActiveBranchId ? String(resolvedActiveBranchId) : '',
     class_id: [],
     academic_year_id: '',
     frequency: '',
@@ -108,53 +111,67 @@ const CreateFeeStructure = () => {
     components: [],
   });
 
+  const loadBranchScopedMasters = async (targetBranchId) => {
+    const parsedBranch = parsePositiveBranchId(targetBranchId);
+    const baseParams = parsedBranch ? { status: 1, branch_id: parsedBranch } : { status: 1 };
+
+    const [classRes, yearRes, compRes] = await Promise.all([
+      adminAcademicApi.getAllClasses(baseParams).catch(() => ({ data: [] })),
+      adminAcademicApi.getAllAcademicYears(baseParams).catch(() => ({ data: [] })),
+      adminFeesApi.getAllComponents(baseParams).catch(() => ({ data: { components: [] } })),
+    ]);
+
+    const classesList = Array.isArray(classRes?.data)
+      ? classRes.data
+      : Array.isArray(classRes?.data?.classes)
+      ? classRes.data.classes
+      : Array.isArray(classRes)
+      ? classRes
+      : [];
+    const yearsList = Array.isArray(yearRes?.data?.academicYears)
+      ? yearRes.data.academicYears
+      : Array.isArray(yearRes?.data)
+      ? yearRes.data
+      : [];
+    const compsList =
+      compRes?.data?.components || (Array.isArray(compRes?.data) ? compRes.data : []);
+
+    return { classesList, yearsList, compsList };
+  };
+
   useEffect(() => {
     let isMounted = true;
 
     const loadInitialData = async () => {
       setLoading(true);
       try {
-        const [classRes, yearRes, compRes, routesRes, hostelsRes, branchRes] = await Promise.all([
-          adminAcademicApi.getAllClasses({ status: 1 }).catch(() => ({ data: [] })),
-          adminAcademicApi.getAllAcademicYears({ status: 1 }).catch(() => ({ data: [] })),
-          adminFeesApi.getAllComponents({ status: 1 }).catch(() => ({ data: { components: [] } })),
-          fetchRoutesApi().catch(() => ({ data: [] })),
-          fetchHostelsApi().catch(() => ({ data: [] })),
-          fetchBranchesApi().catch(() => ({ data: [] })),
-        ]);
+        const initialBranchId = !isSuperAdmin && userBranchId
+          ? userBranchId
+          : resolvedActiveBranchId;
 
-        const classesList = Array.isArray(classRes?.data)
-          ? classRes.data
-          : Array.isArray(classRes?.data?.classes)
-          ? classRes.data.classes
-          : Array.isArray(classRes)
-          ? classRes
-          : [];
-        const yearsList = Array.isArray(yearRes?.data?.academicYears)
-          ? yearRes.data.academicYears
-          : Array.isArray(yearRes?.data)
-          ? yearRes.data
-          : [];
-        const compsList =
-          compRes?.data?.components || (Array.isArray(compRes?.data) ? compRes.data : []);
+        const [{ classesList, yearsList, compsList }, routesRes, hostelsRes] =
+          await Promise.all([
+            loadBranchScopedMasters(initialBranchId),
+            fetchRoutesApi().catch(() => ({ data: [] })),
+            fetchHostelsApi().catch(() => ({ data: [] })),
+          ]);
+
         const routesList = Array.isArray(routesRes?.data)
           ? routesRes.data
           : Array.isArray(routesRes?.routes)
           ? routesRes.routes
           : [];
         const hostelsList = Array.isArray(hostelsRes?.data) ? hostelsRes.data : [];
-        const branchesList = Array.isArray(branchRes?.data)
-          ? branchRes.data
-          : Array.isArray(branchRes)
-          ? branchRes
-          : [];
 
         if (!isMounted) return;
 
-        setClasses(classesList);
-        setAcademicYears(yearsList);
-        setFeeComponents(compsList);
-        setBranches(branchesList);
+        let activeClasses = classesList;
+        let activeYears = yearsList;
+        let activeComps = compsList;
+
+        setClasses(activeClasses);
+        setAcademicYears(activeYears);
+        setFeeComponents(activeComps);
         if (routesList.length > 0) setTransportRoutes(routesList);
         if (hostelsList.length > 0) setHostels(hostelsList);
 
@@ -186,6 +203,18 @@ const CreateFeeStructure = () => {
             }
           }
 
+          const detailBranchId = parsePositiveBranchId(detail.branch_id);
+          if (String(detailBranchId || '') !== String(initialBranchId || '')) {
+            const branchScoped = await loadBranchScopedMasters(detailBranchId);
+            if (!isMounted) return;
+            activeClasses = branchScoped.classesList;
+            activeYears = branchScoped.yearsList;
+            activeComps = branchScoped.compsList;
+            setClasses(activeClasses);
+            setAcademicYears(activeYears);
+            setFeeComponents(activeComps);
+          }
+
           setIsOriginallyPublished(false);
 
           const selectedClassIds = detail.class_id
@@ -207,16 +236,18 @@ const CreateFeeStructure = () => {
           } else {
             mappedComps = [
               {
-                fee_component_id: compsList.length > 0 ? String(compsList[0].id) : '',
+                fee_component_id: activeComps.length > 0 ? String(activeComps[0].id) : '',
                 amount: '0.00',
                 isLocked: false,
               },
             ];
           }
 
+          const preservedBranchId = detailBranchId || initialBranchId;
+
           setFormData({
             name: detail.name || '',
-            branch_id: detail.branch_id ? String(detail.branch_id) : '',
+            branch_id: preservedBranchId ? String(preservedBranchId) : '',
             class_id: selectedClassIds,
             academic_year_id: detail.academic_year_id || '',
             frequency: detail.frequency || '',
@@ -237,23 +268,16 @@ const CreateFeeStructure = () => {
         } else {
           // Create Mode: set defaults
           const defaultYear =
-            yearsList.find(
+            activeYears.find(
               (a) => Number(a.is_current) === 1 || String(a.is_current) === '1' || a.isCurrent
-            )?.id || (yearsList.length > 0 ? yearsList[0].id : '');
+            )?.id || (activeYears.length > 0 ? activeYears[0].id : '');
 
-          let defaultBranchId = '';
-          if (isSuperAdmin) {
-            const activeBranch = localStorage.getItem('active_branch_id');
-            defaultBranchId =
-              activeBranch && activeBranch !== '0' && activeBranch !== 'all' ? activeBranch : '';
-          } else {
-            defaultBranchId = userBranchId ? String(userBranchId) : '';
-          }
+          const defaultBranchId = initialBranchId ? String(initialBranchId) : '';
 
           setFormData({
             name: '',
             branch_id: defaultBranchId,
-            class_id: classesList.map((c) => String(c.id)),
+            class_id: activeClasses.map((c) => String(c.id)),
             academic_year_id: defaultYear,
             frequency: '',
             start_month: 1,
@@ -269,7 +293,7 @@ const CreateFeeStructure = () => {
             auto_allocate: true,
             components: [
               {
-                fee_component_id: compsList.length > 0 ? String(compsList[0].id) : '',
+                fee_component_id: activeComps.length > 0 ? String(activeComps[0].id) : '',
                 amount: '0.00',
                 isLocked: false,
               },
@@ -289,16 +313,7 @@ const CreateFeeStructure = () => {
     return () => {
       isMounted = false;
     };
-  }, [id, isEditMode, navigate]);
-
-  const branchOptions = useMemo(
-    () =>
-      branches.map((b) => ({
-        value: String(b.id),
-        label: `${b.branch_name}${b.branch_code ? ` (${b.branch_code})` : ''}`,
-      })),
-    [branches]
-  );
+  }, [id, isEditMode, navigate, isSuperAdmin, userBranchId, resolvedActiveBranchId]);
 
   const academicYearOptions = useMemo(
     () =>
@@ -471,13 +486,9 @@ const CreateFeeStructure = () => {
       if (!confirmPublish) return;
     }
 
-    const targetBranchId = !isSuperAdmin
-      ? userBranchId
-        ? Number(userBranchId)
-        : null
-      : formData.branch_id
-      ? Number(formData.branch_id)
-      : null;
+    const targetBranchId = isEditMode
+      ? parsePositiveBranchId(formData.branch_id) || resolvedActiveBranchId || null
+      : resolvedActiveBranchId || parsePositiveBranchId(formData.branch_id) || null;
 
     const payload = {
       ...formData,
@@ -567,7 +578,7 @@ const CreateFeeStructure = () => {
           </Card.Header>
           <Card.Body className="p-4">
             <Row className="g-3 mb-4">
-              <Col md={4}>
+              <Col md={5}>
                 <Form.Group controlId="structureName">
                   <Form.Label className="fw-semibold">
                     Structure Name <span className="text-danger">*</span>
@@ -587,59 +598,6 @@ const CreateFeeStructure = () => {
               </Col>
 
               <Col md={3}>
-                <Form.Group controlId="structureBranch">
-                  <Form.Label className="fw-semibold">Campus / Branch</Form.Label>
-                  {isSuperAdmin ? (
-                    <>
-                      <AppSelect
-                        inputId="structureBranch"
-                        options={branchOptions}
-                        value={
-                          branchOptions.find(
-                            (o) => String(o.value) === String(formData.branch_id)
-                          ) || null
-                        }
-                        onChange={(opt) =>
-                          setFormData({ ...formData, branch_id: opt ? opt.value : '' })
-                        }
-                        placeholder="All Campuses (School-wide)"
-                        isClearable
-                      />
-                      <Form.Text className="text-muted">
-                        Select specific campus or apply school-wide
-                      </Form.Text>
-                    </>
-                  ) : (
-                    <>
-                      <InputGroup>
-                        <InputGroup.Text className="bg-light border-end-0">
-                          <i className="ti ti-building-community text-primary"></i>
-                        </InputGroup.Text>
-                        <Form.Control
-                          type="text"
-                          className="bg-light text-dark fw-medium border-start-0"
-                          value={
-                            userBranchName ||
-                            branches.find((b) => String(b.id) === String(userBranchId))
-                              ?.branch_name ||
-                            'Assigned Campus'
-                          }
-                          disabled
-                          readOnly
-                        />
-                        <InputGroup.Text className="bg-light border-start-0 text-muted small">
-                          <i className="ti ti-lock me-1"></i>Locked
-                        </InputGroup.Text>
-                      </InputGroup>
-                      <Form.Text className="text-muted">
-                        Restricted to your assigned campus
-                      </Form.Text>
-                    </>
-                  )}
-                </Form.Group>
-              </Col>
-
-              <Col md={2}>
                 <Form.Group controlId="structureAcademicYear">
                   <Form.Label className="fw-semibold">
                     Academic Year <span className="text-danger">*</span>
@@ -662,7 +620,7 @@ const CreateFeeStructure = () => {
                 </Form.Group>
               </Col>
 
-              <Col md={3}>
+              <Col md={4}>
                 <Form.Group controlId="structureStatus">
                   <Form.Label className="fw-semibold">
                     Operational Status <span className="text-danger">*</span>

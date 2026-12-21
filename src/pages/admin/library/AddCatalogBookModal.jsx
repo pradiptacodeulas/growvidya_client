@@ -57,7 +57,6 @@ const AddCatalogBookModal = ({
   show,
   onHide,
   onBookCreated,
-  isAllBranchesView = false,
   branchVersion = 0,
 }) => {
   const [bookForm, setBookForm] = useState(EMPTY_BOOK_FORM);
@@ -152,11 +151,6 @@ const AddCatalogBookModal = ({
   const handleSaveBook = async (e) => {
     e.preventDefault();
     if (savingBookRef.current) return;
-
-    if (isAllBranchesView) {
-      toast.warning('Please select a specific campus branch before adding a book.');
-      return;
-    }
 
     const title = bookForm.title.trim();
     if (!title) {

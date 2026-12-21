@@ -26,6 +26,7 @@ import { fetchBranchesApi } from '../../../api/branch.api';
 import NoData from '../../../components/common/NoData';
 import AppSelect from '../../../components/common/AppSelect';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 
 const MONTHS_OPTIONS = [
   { value: 1, label: 'January' },
@@ -56,11 +57,8 @@ const FeesStructures = () => {
   const { user } = useSelector((state) => state.auth || {});
   const { isSuperAdmin } = usePermission();
   const userBranchId =
-    user?.branch_id ||
-    user?.branchId ||
-    (localStorage.getItem('active_branch_id') !== 'all'
-      ? localStorage.getItem('active_branch_id')
-      : null);
+    parsePositiveBranchId(user?.branch_id ?? user?.branchId) ||
+    parsePositiveBranchId(localStorage.getItem('active_branch_id'));
 
   const canManageStruct = (struct) => {
     if (isSuperAdmin) return true;
@@ -518,7 +516,7 @@ const FeesStructures = () => {
                     <td>{(safePage - 1) * pageSize + idx + 1}</td>
                     <td>
                       <div className="fw-bold text-dark">{struct.name}</div>
-                      {struct.branch_name ? (
+                      {struct.branch_name && (
                         <Badge
                           bg="primary-subtle"
                           text="primary"
@@ -533,10 +531,6 @@ const FeesStructures = () => {
                         >
                           <i className="ti ti-building me-1 flex-shrink-0"></i>
                           <span>{struct.branch_name}</span>
-                        </Badge>
-                      ) : (
-                        <Badge bg="light" text="secondary" className="border mt-1">
-                          All Campuses
                         </Badge>
                       )}
                     </td>
@@ -807,15 +801,7 @@ const FeesStructures = () => {
                         <span>{viewStructure.branch_name}</span>
                       </Badge>
                     ) : (
-                      <Badge
-                        bg="light"
-                        text="secondary"
-                        className="text-wrap text-start py-1 px-2 border d-inline-flex align-items-center"
-                        style={{ whiteSpace: 'normal', lineHeight: '1.4' }}
-                      >
-                        <i className="ti ti-building me-1 flex-shrink-0"></i>
-                        <span>All Campuses (School-wide)</span>
-                      </Badge>
+                      <span className="text-muted">—</span>
                     )}
                   </div>
                 </Col>

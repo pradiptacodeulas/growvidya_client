@@ -10,6 +10,7 @@ import {
   fetchClassesApi,
 } from '../../../api/adminAcademic.api';
 import { decodeParam } from '../../../utils/idHelper';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 import AppSelect from '../../../components/common/AppSelect';
 
 const STATUS_OPTIONS = [
@@ -59,10 +60,13 @@ const EditSubject = () => {
     try {
       setLoading(true);
 
-      const currentBranch = typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') || 'all' : 'all';
+      const currentBranch =
+        typeof window !== 'undefined'
+          ? parsePositiveBranchId(localStorage.getItem('active_branch_id'))
+          : null;
       let classList = [];
       try {
-        const clsParams = (currentBranch && currentBranch !== 'all') ? { branch_id: currentBranch } : {};
+        const clsParams = currentBranch ? { branch_id: currentBranch } : {};
         const clsRes = await fetchClassesApi(clsParams);
         classList = Array.isArray(clsRes?.data) ? clsRes.data : Array.isArray(clsRes) ? clsRes : [];
         setClasses(classList);
@@ -127,11 +131,14 @@ const EditSubject = () => {
 
     try {
       setSaving(true);
-      const activeBranch = typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null;
+      const activeBranch =
+        typeof window !== 'undefined'
+          ? parsePositiveBranchId(localStorage.getItem('active_branch_id'))
+          : null;
 
       if (isEdit) {
         const selectedClass = classes.find((c) => String(c.id) === String(formData.class_id));
-        const resolvedBranch = selectedClass?.branch_id || (activeBranch && activeBranch !== 'all' ? Number(activeBranch) : null) || (formData.branch_id ? Number(formData.branch_id) : null);
+        const resolvedBranch = selectedClass?.branch_id || activeBranch || parsePositiveBranchId(formData.branch_id);
 
         const payload = {
           class_id: formData.class_id,
@@ -149,7 +156,7 @@ const EditSubject = () => {
 
         for (const clsId of formData.class_ids) {
           const selectedClass = classes.find((c) => String(c.id) === String(clsId));
-          const resolvedBranch = selectedClass?.branch_id || (activeBranch && activeBranch !== 'all' ? Number(activeBranch) : null) || (formData.branch_id ? Number(formData.branch_id) : null);
+          const resolvedBranch = selectedClass?.branch_id || activeBranch || parsePositiveBranchId(formData.branch_id);
 
           const payload = {
             class_id: clsId,

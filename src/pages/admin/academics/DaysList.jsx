@@ -6,6 +6,7 @@ import adminAcademicApi, { deleteDayApi } from '../../../api/adminAcademic.api';
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import { encodeParam } from '../../../utils/idHelper';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 
 const DaysList = () => {
   const [days, setDays] = useState([]);
@@ -26,11 +27,13 @@ const DaysList = () => {
   const fetchDays = async () => {
     try {
       setLoading(true);
-      const activeBranchId = localStorage.getItem('active_branch_id');
-      const res = await adminAcademicApi.fetchDaysApi(activeBranchId);
+      const activeBranchId = parsePositiveBranchId(localStorage.getItem('active_branch_id'));
+      const res = await adminAcademicApi.fetchDaysApi(
+        activeBranchId ? { branch_id: activeBranchId } : {}
+      );
       const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
       setDays(list);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load days.');
     } finally {
       setLoading(false);
@@ -92,7 +95,7 @@ const DaysList = () => {
               <i className="ti ti-building me-1"></i>{row.branch_name}
             </Badge>
           ) : (
-            <Badge bg="light" text="dark" className="border">All Campuses</Badge>
+            <span className="text-muted">—</span>
           )
         ),
       },

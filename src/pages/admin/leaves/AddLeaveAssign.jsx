@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { toast } from '../../../utils/toast';
 import { Breadcrumb, Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import AppSelect from '../../../components/common/AppSelect';
@@ -8,7 +9,8 @@ import {
   createLeaveTypeApi,
   updateLeaveTypeApi,
 } from '../../../api/adminLeave.api';
-import { fetchBranchesApi } from '../../../api/branch.api';
+import { useBranch } from '../../../context/BranchContext';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 import { decodeParam } from '../../../utils/idHelper';
 
 const ROLE_OPTIONS = [
@@ -38,9 +40,20 @@ const AddLeaveAssign = () => {
   const navigate = useNavigate();
   const isEditMode = Boolean(id);
 
-  const [branches, setBranches] = useState([]);
-  const [branchesLoading, setBranchesLoading] = useState(false);
-  const [selectedBranchId, setSelectedBranchId] = useState('');
+  const { user } = useSelector((state) => state.auth || {});
+  const { activeBranchId } = useBranch();
+
+  const resolvedActiveBranchId = useMemo(
+    () =>
+      parsePositiveBranchId(activeBranchId) ||
+      parsePositiveBranchId(
+        typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null
+      ) ||
+      parsePositiveBranchId(user?.branch_id ?? user?.branchId),
+    [activeBranchId, user?.branch_id, user?.branchId]
+  );
+
+  const [recordBranchId, setRecordBranchId] = useState(null);
   const [role, setRole] = useState('1'); // '1' = Staff, '2' = Teacher, '3' = Driver
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -58,45 +71,6 @@ const AddLeaveAssign = () => {
     },
   ]);
 
-  const loadBranches = async () => {
-    try {
-      setBranchesLoading(true);
-      const res = await fetchBranchesApi({ status: 1 });
-      const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
-      setBranches(list);
-
-      if (!isEditMode) {
-        const activeBranchId = localStorage.getItem('active_branch_id');
-        if (activeBranchId && activeBranchId !== 'all') {
-          setSelectedBranchId(String(activeBranchId));
-        } else if (list.length > 0) {
-          const mainBranch = list.find((b) => b.is_main_branch === 1) || list[0];
-          if (mainBranch) {
-            setSelectedBranchId(String(mainBranch.id));
-          }
-        }
-      }
-    } catch (e) {
-      console.error('Failed to load branches', e);
-    } finally {
-      setBranchesLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadBranches();
-
-    const handleBranchChange = (e) => {
-      const newBranch = e?.detail?.branchId ?? localStorage.getItem('active_branch_id');
-      if (newBranch && newBranch !== 'all' && !isEditMode) {
-        setSelectedBranchId(String(newBranch));
-      }
-    };
-
-    window.addEventListener('branch_changed', handleBranchChange);
-    return () => window.removeEventListener('branch_changed', handleBranchChange);
-  }, [isEditMode]);
-
   // Load existing data in Edit Mode
   useEffect(() => {
     if (isEditMode && id) {
@@ -107,9 +81,7 @@ const AddLeaveAssign = () => {
           if (res?.data?.type || res?.type) {
             const t = res?.data?.type || res?.type;
             setRole(String(t.role || '1'));
-            if (t.branch_id) {
-              setSelectedBranchId(String(t.branch_id));
-            }
+            setRecordBranchId(parsePositiveBranchId(t.branch_id));
             setLeaveRows([
               {
                 id: t.id,
@@ -133,20 +105,6 @@ const AddLeaveAssign = () => {
       loadDetails();
     }
   }, [isEditMode, id]);
-
-  const branchOptions = useMemo(
-    () =>
-      branches.map((b) => ({
-        value: String(b.id),
-        label: `${b.branch_name}${b.is_main_branch ? ' (Main Campus)' : ''}`,
-      })),
-    [branches]
-  );
-
-  const selectedBranchOption = useMemo(
-    () => branchOptions.find((opt) => String(opt.value) === String(selectedBranchId)) || null,
-    [branchOptions, selectedBranchId]
-  );
 
   const selectedRoleOption = useMemo(
     () => ROLE_OPTIONS.find((opt) => String(opt.value) === String(role)) || null,
@@ -186,11 +144,6 @@ const AddLeaveAssign = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!selectedBranchId) {
-      toast.warning('Please select a Campus / Branch.');
-      return;
-    }
-
     if (!role) {
       toast.warning('Please select a Role.');
       return;
@@ -213,6 +166,10 @@ const AddLeaveAssign = () => {
       }
     }
 
+    const targetBranchId = isEditMode
+      ? recordBranchId || resolvedActiveBranchId || null
+      : resolvedActiveBranchId || null;
+
     try {
       setSubmitting(true);
 
@@ -226,13 +183,13 @@ const AddLeaveAssign = () => {
           no_leave: Number(row.no_leave),
           sort_order: Number(row.sort_order),
           status: Number(row.status),
-          branch_id: Number(selectedBranchId),
+          branch_id: targetBranchId,
         });
         toast.success('Leave assignment updated successfully!');
       } else {
         await createLeaveTypeApi({
           role: Number(role),
-          branch_id: Number(selectedBranchId),
+          branch_id: targetBranchId,
           leaveRows: leaveRows.map((r) => ({
             ...r,
             is_paid: Number(r.is_paid !== undefined ? r.is_paid : 1),
@@ -292,24 +249,6 @@ const AddLeaveAssign = () => {
               <Card.Body>
                 <Row className="g-3 mb-4">
                   <Col md={4}>
-                    <Form.Group controlId="branch_id">
-                      <Form.Label className="fw-semibold">
-                        Campus / Branch <span className="text-danger">*</span>
-                      </Form.Label>
-                      <AppSelect
-                        id="branch_id"
-                        options={branchOptions}
-                        value={selectedBranchOption}
-                        onChange={(opt) => setSelectedBranchId(opt ? String(opt.value) : '')}
-                        placeholder="Select Campus / Branch"
-                        isLoading={branchesLoading}
-                        isDisabled={submitting}
-                        isClearable
-                      />
-                    </Form.Group>
-                  </Col>
-
-                  <Col md={3}>
                     <Form.Group controlId="role">
                       <Form.Label className="fw-semibold">
                         Type <span className="text-danger">*</span>

@@ -31,6 +31,7 @@ import InfiniteScrollFooter from '../../../components/common/InfiniteScrollFoote
 import useServerInfiniteScroll from '../../../hooks/useServerInfiniteScroll';
 import NoData from '../../../components/common/NoData';
 import { encodeParam } from '../../../utils/idHelper';
+import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 
 const StudentList = () => {
   const navigate = useNavigate();
@@ -354,9 +355,9 @@ const StudentList = () => {
       const formData = new FormData();
       formData.append('file', importFile);
 
-      const activeBranchId = localStorage.getItem('active_branch_id') || localStorage.getItem('selected_branch_id');
-      if (activeBranchId && activeBranchId !== 'all' && activeBranchId !== 'null') {
-        formData.append('branch_id', activeBranchId);
+      const activeBranchId = parsePositiveBranchId(localStorage.getItem('active_branch_id'));
+      if (activeBranchId) {
+        formData.append('branch_id', String(activeBranchId));
       }
 
       const res = await uploadStudentsCsvApi(formData);

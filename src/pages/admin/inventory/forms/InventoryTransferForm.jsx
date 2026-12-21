@@ -69,6 +69,11 @@ const InventoryTransferForm = () => {
     return () => window.removeEventListener('branch_changed', onBranchChange);
   }, [loadReferenceData]);
 
+  const selectedFromStore = useMemo(
+    () => stores.find((s) => String(s.id) === String(form.from_store_id)) || null,
+    [stores, form.from_store_id]
+  );
+
   const sourceStoreOptions = useMemo(
     () =>
       stores.map((s) => ({
@@ -81,21 +86,29 @@ const InventoryTransferForm = () => {
   const destinationStoreOptions = useMemo(
     () =>
       stores
-        .filter((s) => String(s.id) !== String(form.from_store_id))
+        .filter((s) => {
+          if (String(s.id) === String(form.from_store_id)) return false;
+          if (selectedFromStore && Number(s.branch_id) !== Number(selectedFromStore.branch_id)) {
+            return false;
+          }
+          return true;
+        })
         .map((s) => ({
           value: String(s.id),
           label: `${s.store_name} (${s.branch_name || 'Main'})`,
         })),
-    [stores, form.from_store_id]
+    [stores, form.from_store_id, selectedFromStore]
   );
 
   const itemOptions = useMemo(
     () =>
-      items.map((it) => ({
-        value: String(it.id),
-        label: `${it.item_name} (${it.sku_code})`,
-      })),
-    [items]
+      items
+        .filter((it) => !selectedFromStore || Number(it.branch_id) === Number(selectedFromStore.branch_id))
+        .map((it) => ({
+          value: String(it.id),
+          label: `${it.item_name} (${it.sku_code})`,
+        })),
+    [items, selectedFromStore]
   );
 
   const handleUpdateLine = (idx, patch) => {
@@ -171,7 +184,7 @@ const InventoryTransferForm = () => {
     <div className="content">
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col>
-          <h3 className="mb-0 fw-bold">Create Two-Phase Stock Transfer</h3>
+          <h3 className="mb-0 fw-bold">Create Store-to-Store Stock Transfer</h3>
         </Col>
         <Col xs="auto">
           <Button
@@ -212,14 +225,30 @@ const InventoryTransferForm = () => {
                       value={findSelectOption(sourceStoreOptions, form.from_store_id)}
                       onChange={(opt) => {
                         const nextFrom = opt ? opt.value : '';
-                        setForm((prev) => ({
-                          ...prev,
-                          from_store_id: nextFrom,
-                          to_store_id:
-                            String(prev.to_store_id) === String(nextFrom)
-                              ? ''
-                              : prev.to_store_id,
-                        }));
+                        const nextStoreObj = stores.find((s) => String(s.id) === String(nextFrom));
+                        setForm((prev) => {
+                          const prevToStoreObj = stores.find((s) => String(s.id) === String(prev.to_store_id));
+                          const invalidToStore =
+                            String(prev.to_store_id) === String(nextFrom) ||
+                            (nextStoreObj &&
+                              prevToStoreObj &&
+                              Number(prevToStoreObj.branch_id) !== Number(nextStoreObj.branch_id));
+                          const nextItems = nextStoreObj
+                            ? prev.items.map((line) => {
+                                const itObj = items.find((i) => String(i.id) === String(line.item_id));
+                                if (itObj && Number(itObj.branch_id) !== Number(nextStoreObj.branch_id)) {
+                                  return { ...line, item_id: '' };
+                                }
+                                return line;
+                              })
+                            : prev.items;
+                          return {
+                            ...prev,
+                            from_store_id: nextFrom,
+                            to_store_id: invalidToStore ? '' : prev.to_store_id,
+                            items: nextItems,
+                          };
+                        });
                       }}
                       placeholder="Select Source Store"
                     />

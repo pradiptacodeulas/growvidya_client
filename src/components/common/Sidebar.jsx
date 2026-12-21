@@ -8,7 +8,7 @@ import logoSmall from '../../assets/logo-small.png';
 import { resolveImageUrl } from '../../utils/url.util';
 import usePermission from '../../hooks/usePermission';
 import { useSubscription } from '../../context/SubscriptionContext';
-import { fetchBranchesApi } from '../../api/branch.api';
+import { useBranch } from '../../context/BranchContext';
 import { toast } from '../../utils/toast';
 
 const WARD_MODULES = ['ward/students', 'ward/parents'];
@@ -173,59 +173,7 @@ const Sidebar = ({
     }
   };
 
-  const [activeBranchName, setActiveBranchName] = useState('');
-
-  useEffect(() => {
-    const resolveActiveBranch = async () => {
-      const activeBranchId = typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null;
-      if (!activeBranchId || activeBranchId === 'all') {
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem('active_branch_name');
-        }
-        setActiveBranchName('');
-        return;
-      }
-
-      if (!isSuperAdmin) {
-        const assignedBranchName = user?.branchName || user?.branch_name || '';
-        setActiveBranchName(assignedBranchName);
-        return;
-      }
-
-      try {
-        const res = await fetchBranchesApi({ status: 1 });
-        const list = Array.isArray(res?.data) ? res.data : [];
-        const matched = list.find((b) => String(b.id) === String(activeBranchId));
-        if (matched?.branch_name) {
-          setActiveBranchName(matched.branch_name);
-          localStorage.setItem('active_branch_name', matched.branch_name);
-        } else {
-          localStorage.setItem('active_branch_id', 'all');
-          localStorage.removeItem('active_branch_name');
-          setActiveBranchName('');
-        }
-      } catch (_) {}
-    };
-
-    resolveActiveBranch();
-
-    const handleBranchChanged = (e) => {
-      const bId = e.detail?.branchId;
-      const newName = e.detail?.branchName || '';
-      if (!bId || bId === 'all') {
-        setActiveBranchName('');
-      } else {
-        setActiveBranchName(newName);
-      }
-    };
-
-    window.addEventListener('branch_changed', handleBranchChanged);
-    window.addEventListener('branch_list_updated', resolveActiveBranch);
-    return () => {
-      window.removeEventListener('branch_changed', handleBranchChanged);
-      window.removeEventListener('branch_list_updated', resolveActiveBranch);
-    };
-  }, [isSuperAdmin, user?.schoolId, user?.id, user?.branchName, user?.branch_name]);
+  const { activeBranchId, activeBranchName, isMultiBranch } = useBranch();
 
   const rawSchoolLogo = resolveImageUrl(user?.schoolLogo || user?.school_logo);
   const [logoError, setLogoError] = useState(false);
@@ -234,7 +182,12 @@ const Sidebar = ({
   }, [rawSchoolLogo]);
   const schoolLogoSrc = !logoError ? rawSchoolLogo : '';
   const schoolName = user?.schoolName || user?.school_name || '';
-  const currentBranchName = activeBranchName || (!isSuperAdmin ? (user?.branchName || user?.branch_name) : '');
+  const currentBranchName =
+    activeBranchId && activeBranchName
+      ? activeBranchName
+      : !isSuperAdmin
+      ? user?.branchName || user?.branch_name || ''
+      : '';
   const displayName = currentBranchName || schoolName;
 
   const isSchoolSuperAdmin = Boolean(
@@ -242,9 +195,7 @@ const Sidebar = ({
       Number(user?.adminType || user?.admin_type) === 1 ||
       String(user?.roleName || user?.role_name || '').toLowerCase() === 'super admin'
   );
-  const isMultiBranchSuperAdmin =
-    String(user?.registrationType || user?.registration_type || '').toLowerCase() === 'multiple' &&
-    isSchoolSuperAdmin;
+  const isMultiBranchSuperAdmin = isMultiBranch && isSchoolSuperAdmin;
   const homeDashboardPath = isSchoolSuperAdmin ? '/admin/super-admin/dashboard' : '/admin/dashboard';
 
   const getActiveMenuFromPath = (path) => {

@@ -158,7 +158,7 @@ const ParentProfile = () => {
       setLoading(true);
       const [cList, profileRes] = await Promise.all([
         fetchLookups(),
-        getParentProfileApi().catch(() => null),
+        getParentProfileApi(activeChild?.id).catch(() => null),
       ]);
 
       const p = profileRes?.data?.data?.parent || profileRes?.data?.parent || parent || {};
@@ -225,7 +225,8 @@ const ParentProfile = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSchool?.schoolId, activeChild?.id]);
 
   useEffect(() => {
     loadProfile();

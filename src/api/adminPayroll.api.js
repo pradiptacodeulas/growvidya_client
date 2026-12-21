@@ -1,23 +1,57 @@
 import axiosInstance from './axios.config';
+import {
+  parsePositiveBranchId,
+  shouldAttachAdminBranchHeader,
+} from '../utils/branchHeader.util';
+
+const resolveActiveAdminBranchId = () => {
+  if (typeof window === 'undefined' || !shouldAttachAdminBranchHeader('/admin/payroll')) {
+    return null;
+  }
+  return parsePositiveBranchId(localStorage.getItem('active_branch_id'));
+};
 
 const withActiveBranchParams = (params = {}) => {
   const queryParams = typeof params === 'object' && params !== null ? { ...params } : {};
-  if (queryParams.branch_id === undefined && queryParams.branchId === undefined) {
-    const activeBranch = typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null;
-    if (activeBranch && activeBranch !== 'all') {
-      queryParams.branch_id = Number(activeBranch) || activeBranch;
+  const hasExplicit = queryParams.branch_id !== undefined || queryParams.branchId !== undefined;
+  if (hasExplicit) {
+    const raw = queryParams.branch_id ?? queryParams.branchId;
+    delete queryParams.branch_id;
+    delete queryParams.branchId;
+    const parsed = parsePositiveBranchId(raw);
+    if (parsed) {
+      queryParams.branch_id = parsed;
     }
+    return queryParams;
+  }
+  delete queryParams.branch_id;
+  delete queryParams.branchId;
+  const activeBranch = resolveActiveAdminBranchId();
+  if (activeBranch) {
+    queryParams.branch_id = activeBranch;
   }
   return queryParams;
 };
 
 const withActiveBranchPayload = (data = {}) => {
   const payload = typeof data === 'object' && data !== null ? { ...data } : {};
-  if (payload.branch_id === undefined && payload.branchId === undefined) {
-    const activeBranch = typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null;
-    if (activeBranch && activeBranch !== 'all') {
-      payload.branch_id = Number(activeBranch) || activeBranch;
+  const hasExplicit = payload.branch_id !== undefined || payload.branchId !== undefined;
+  if (hasExplicit) {
+    const raw = payload.branch_id ?? payload.branchId;
+    delete payload.branchId;
+    const parsed = parsePositiveBranchId(raw);
+    if (parsed) {
+      payload.branch_id = parsed;
+    } else if (payload.branch_id !== null) {
+      delete payload.branch_id;
     }
+    return payload;
+  }
+  delete payload.branch_id;
+  delete payload.branchId;
+  const activeBranch = resolveActiveAdminBranchId();
+  if (activeBranch) {
+    payload.branch_id = activeBranch;
   }
   return payload;
 };

@@ -185,17 +185,17 @@ const AssignmentsList = () => {
                           <Col key={cls.id} xl={3} lg={4} md={6}>
                             <Link
                               to={`/admin/academics/assignments/section/${encodeParam(cls.id)}`}
-                              className="text-decoration-none d-block h-100"
+                              className="text-decoration-none d-block h-100 card-hover-primary-link"
                             >
-                              <Card className="h-100 text-center border shadow-sm">
+                              <Card className="h-100 text-center border shadow-sm card-hover-primary">
                                 <Card.Body className="p-4">
                                   <div
-                                    className="mb-3 mx-auto bg-primary-subtle text-primary rounded-circle d-flex align-items-center justify-content-center"
+                                    className="mb-3 mx-auto bg-primary-subtle text-primary rounded-circle d-flex align-items-center justify-content-center card-hover-icon"
                                     style={{ width: '56px', height: '56px' }}
                                   >
                                     <i className="ti ti-school fs-4"></i>
                                   </div>
-                                  <h6 className="mb-1 text-dark fw-bold fs-6">{cls.class_name}</h6>
+                                  <h6 className="mb-1 text-dark fw-bold fs-6 card-hover-title">{cls.class_name}</h6>
                                   <Badge
                                     bg={clsSections.length > 0 ? 'primary-subtle' : 'warning-subtle'}
                                     text={clsSections.length > 0 ? 'primary-emphasis' : 'warning-emphasis'}
@@ -236,17 +236,17 @@ const AssignmentsList = () => {
                         <Col key={cls.id} xl={3} lg={4} md={6}>
                           <Link
                             to={`/admin/academics/assignments/section/${encodeParam(cls.id)}`}
-                            className="text-decoration-none d-block h-100"
+                            className="text-decoration-none d-block h-100 card-hover-primary-link"
                           >
-                            <Card className="h-100 text-center border shadow-sm">
+                            <Card className="h-100 text-center border shadow-sm card-hover-primary">
                               <Card.Body className="p-4">
                                 <div
-                                  className="mb-3 mx-auto bg-secondary-subtle text-secondary rounded-circle d-flex align-items-center justify-content-center"
+                                  className="mb-3 mx-auto bg-secondary-subtle text-secondary rounded-circle d-flex align-items-center justify-content-center card-hover-icon"
                                   style={{ width: '56px', height: '56px' }}
                                 >
                                   <i className="ti ti-school fs-4"></i>
                                 </div>
-                                <h6 className="mb-1 text-dark fw-bold fs-6">{cls.class_name}</h6>
+                                <h6 className="mb-1 text-dark fw-bold fs-6 card-hover-title">{cls.class_name}</h6>
                                 <Badge
                                   bg={clsSections.length > 0 ? 'primary-subtle' : 'warning-subtle'}
                                   text={clsSections.length > 0 ? 'primary-emphasis' : 'warning-emphasis'}

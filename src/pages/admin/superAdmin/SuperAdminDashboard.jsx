@@ -149,20 +149,14 @@ const SuperAdminDashboard = () => {
         ''
     ).toLowerCase() === 'multiple';
 
-  // Load consolidated or branch-filtered organization stats
+  // Always load consolidated organization-wide metrics across all campuses
+  // (ignoring the globally selected navbar branch; Branch Dashboard handles per-branch metrics)
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const savedBranchId =
-        typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null;
-      const branchQueryParam =
-        savedBranchId && savedBranchId !== 'all' && savedBranchId !== '0'
-          ? savedBranchId
-          : null;
-
-      const statsRes = await fetchSuperAdminDashboardApi(branchQueryParam);
+      const statsRes = await fetchSuperAdminDashboardApi(null);
       if (statsRes?.data) {
         setStats(statsRes.data);
       }
@@ -193,13 +187,6 @@ const SuperAdminDashboard = () => {
 
   useEffect(() => {
     loadData();
-    const handleBranchChange = () => {
-      loadData();
-    };
-    window.addEventListener('branch_changed', handleBranchChange);
-    return () => {
-      window.removeEventListener('branch_changed', handleBranchChange);
-    };
   }, [loadData]);
 
   const school = stats?.school || {};
@@ -791,7 +778,6 @@ const SuperAdminDashboard = () => {
                   >
                     <i className="ti ti-building-community fs-3"></i>
                   </div>
-                  <Badge bg="primary">Campuses</Badge>
                 </div>
                 <h3 className="fw-bold mb-1 text-dark">
                   {loading ? '...' : branchesStats.total}
@@ -819,7 +805,6 @@ const SuperAdminDashboard = () => {
                   >
                     <i className="ti ti-chalkboard fs-3"></i>
                   </div>
-                  <Badge bg="primary">Academics</Badge>
                 </div>
                 <h3 className="fw-bold mb-1 text-dark">
                   {loading ? '...' : classes.total}
@@ -849,7 +834,6 @@ const SuperAdminDashboard = () => {
                 >
                   <i className="ti ti-school fs-3"></i>
                 </div>
-                <Badge bg="info" text="dark">Students</Badge>
               </div>
               <h3 className="fw-bold mb-1 text-dark">
                 {loading ? '...' : students.total}
@@ -882,7 +866,6 @@ const SuperAdminDashboard = () => {
                 >
                   <i className="ti ti-users fs-3"></i>
                 </div>
-                <Badge bg="warning" text="dark">Faculty</Badge>
               </div>
               <h3 className="fw-bold mb-1 text-dark">
                 {loading ? '...' : teachers.total}
@@ -911,7 +894,6 @@ const SuperAdminDashboard = () => {
                 >
                   <i className="ti ti-user-check fs-3"></i>
                 </div>
-                <Badge bg="secondary">Staff</Badge>
               </div>
               <h3 className="fw-bold mb-1 text-dark">
                 {loading ? '...' : staff.total}
@@ -1496,7 +1478,7 @@ const SuperAdminDashboard = () => {
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
               <Card.Title as="h5" className="mb-0 fw-bold">Branch Performance Overview</Card.Title>
               <Button as={Link} to="/admin/settings/branches" variant="outline-primary" size="sm">
-                <i className="ti ti-plus me-1"></i>Add
+                Add
               </Button>
             </Card.Header>
 

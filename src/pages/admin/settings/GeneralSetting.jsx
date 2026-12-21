@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { toast } from '../../../utils/toast';
-import { Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
+import { Alert, Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import AppSelect from '../../../components/common/AppSelect';
 import {
   getGeneralSettingsApi,
@@ -13,6 +13,7 @@ import {
 import { uploadFileApi } from '../../../api/upload.api';
 import { resolveImageUrl } from '../../../utils/url.util';
 import { updateUserSchoolInfo } from '../../../store/slices/authSlice';
+import { useBranch } from '../../../context/BranchContext';
 
 const DAYS_OF_WEEK = [
   { id: 1, name: 'Monday' },
@@ -29,9 +30,15 @@ const WEEKEND_OPTIONS = DAYS_OF_WEEK.map((d) => ({ value: d.id, label: d.name })
 const GeneralSetting = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const user = useSelector((state) => state.auth?.user);
+  const { activeBranchName, isMultiBranch } = useBranch();
+  const isSuperAdmin = Boolean(
+    user?.isSuperAdmin || Number(user?.adminType ?? user?.admin_type) === 1
+  );
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [branchVersion, setBranchVersion] = useState(0);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -104,6 +111,12 @@ const GeneralSetting = () => {
     [selectedWeekends]
   );
 
+  useEffect(() => {
+    const onBranchChanged = () => setBranchVersion((v) => v + 1);
+    window.addEventListener('branch_changed', onBranchChanged);
+    return () => window.removeEventListener('branch_changed', onBranchChanged);
+  }, []);
+
   // Fetch initial general settings
   useEffect(() => {
     const fetchSettings = async () => {
@@ -152,7 +165,7 @@ const GeneralSetting = () => {
     };
 
     fetchSettings();
-  }, []);
+  }, [branchVersion]);
 
   // Handle Country change -> load states
   const handleCountryChange = async (countryId) => {
@@ -235,6 +248,27 @@ const GeneralSetting = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (selectedWeekends.length === 0) {
+      toast.error('Please select at least one weekend day.');
+      return;
+    }
+
+    if (!isSuperAdmin) {
+      try {
+        setSaving(true);
+        await updateGeneralSettingsApi({
+          weekends: selectedWeekends.map(Number),
+        });
+        toast.success('Branch weekend settings updated successfully.');
+      } catch (err) {
+        console.error('Error saving branch weekends:', err);
+        toast.error(err.response?.data?.message || 'Failed to update branch weekend settings.');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     if (!formData.school_title.trim()) {
       toast.error('Please enter school title.');
       return;
@@ -261,10 +295,6 @@ const GeneralSetting = () => {
     }
     if (!formData.postal_code.trim()) {
       toast.error('Please enter postal code.');
-      return;
-    }
-    if (selectedWeekends.length === 0) {
-      toast.error('Please select at least one weekend day.');
       return;
     }
 
@@ -380,6 +410,11 @@ const GeneralSetting = () => {
                 </Card.Header>
 
                 <Card.Body className="pb-1">
+                  {!isSuperAdmin && (
+                    <Alert variant="info" className="mb-3">
+                      Organization profile, branding, and bank details can only be modified by the Super Admin. You may update the <strong>Weekends</strong> configuration for your branch below.
+                    </Alert>
+                  )}
                   <Row>
                     {/* School Logo Upload Field */}
                     <Col xs={12} className="mb-4">
@@ -420,35 +455,37 @@ const GeneralSetting = () => {
 
                           {/* Upload Controls & Instructions */}
                           <div className="flex-grow-1">
-                            <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                              <label
-                                htmlFor="school_logo_input"
-                                className="btn btn-primary btn-sm d-inline-flex align-items-center mb-0"
-                                style={{ cursor: 'pointer' }}
-                              >
-                                <i className="ti ti-upload me-1"></i>
-                                {logoPreview || formData.school_logo ? 'Change School Logo' : 'Upload School Logo'}
-                              </label>
-                              <input
-                                type="file"
-                                id="school_logo_input"
-                                className="d-none"
-                                accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml"
-                                onChange={handleLogoFileChange}
-                              />
-                              {(logoPreview || formData.school_logo) && (
-                                <Button
-                                  type="button"
-                                  variant="outline-danger"
-                                  size="sm"
-                                  className="d-inline-flex align-items-center"
-                                  onClick={handleRemoveLogo}
+                            {isSuperAdmin && (
+                              <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                                <label
+                                  htmlFor="school_logo_input"
+                                  className="btn btn-primary btn-sm d-inline-flex align-items-center mb-0"
+                                  style={{ cursor: 'pointer' }}
                                 >
-                                  <i className="ti ti-trash me-1"></i>
-                                  Remove
-                                </Button>
-                              )}
-                            </div>
+                                  <i className="ti ti-upload me-1"></i>
+                                  {logoPreview || formData.school_logo ? 'Change School Logo' : 'Upload School Logo'}
+                                </label>
+                                <input
+                                  type="file"
+                                  id="school_logo_input"
+                                  className="d-none"
+                                  accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml"
+                                  onChange={handleLogoFileChange}
+                                />
+                                {(logoPreview || formData.school_logo) && (
+                                  <Button
+                                    type="button"
+                                    variant="outline-danger"
+                                    size="sm"
+                                    className="d-inline-flex align-items-center"
+                                    onClick={handleRemoveLogo}
+                                  >
+                                    <i className="ti ti-trash me-1"></i>
+                                    Remove
+                                  </Button>
+                                )}
+                              </div>
+                            )}
                             <small className="text-muted d-block">
                               Upload the official school branding logo. Recommended format: PNG or SVG with transparent background (200x200 px).
                             </small>
@@ -475,7 +512,8 @@ const GeneralSetting = () => {
                           onChange={(e) =>
                             setFormData({ ...formData, school_title: e.target.value })
                           }
-                          required
+                          disabled={!isSuperAdmin}
+                          required={isSuperAdmin}
                         />
                       </Form.Group>
                     </Col>
@@ -494,7 +532,8 @@ const GeneralSetting = () => {
                           onChange={(e) =>
                             setFormData({ ...formData, phone: e.target.value })
                           }
-                          required
+                          disabled={!isSuperAdmin}
+                          required={isSuperAdmin}
                         />
                       </Form.Group>
                     </Col>
@@ -530,7 +569,8 @@ const GeneralSetting = () => {
                           onChange={(e) =>
                             setFormData({ ...formData, address: e.target.value })
                           }
-                          required
+                          disabled={!isSuperAdmin}
+                          required={isSuperAdmin}
                         />
                       </Form.Group>
                     </Col>
@@ -549,6 +589,7 @@ const GeneralSetting = () => {
                             null
                           }
                           placeholder="Select Country"
+                          isDisabled={!isSuperAdmin}
                           onChange={(opt) => handleCountryChange(opt ? String(opt.value) : '')}
                         />
                       </Form.Group>
@@ -568,7 +609,7 @@ const GeneralSetting = () => {
                             null
                           }
                           placeholder="Select State"
-                          isDisabled={!formData.country}
+                          isDisabled={!isSuperAdmin || !formData.country}
                           onChange={(opt) => handleStateChange(opt ? String(opt.value) : '')}
                         />
                       </Form.Group>
@@ -588,7 +629,7 @@ const GeneralSetting = () => {
                             null
                           }
                           placeholder="Select City"
-                          isDisabled={!formData.state}
+                          isDisabled={!isSuperAdmin || !formData.state}
                           onChange={(opt) =>
                             setFormData({ ...formData, city: opt ? String(opt.value) : '' })
                           }
@@ -610,7 +651,8 @@ const GeneralSetting = () => {
                           onChange={(e) =>
                             setFormData({ ...formData, postal_code: e.target.value })
                           }
-                          required
+                          disabled={!isSuperAdmin}
+                          required={isSuperAdmin}
                         />
                       </Form.Group>
                     </Col>
@@ -619,7 +661,13 @@ const GeneralSetting = () => {
                     <Col md={3}>
                       <Form.Group className="mb-3" controlId="weekends_select">
                         <Form.Label className="text-dark fw-semibold">
-                          Weekends <span className="text-danger">*</span>
+                          Weekends
+                          {isMultiBranch && (activeBranchName || user?.branchName) ? (
+                            <span className="text-muted fw-normal small ms-1">
+                              ({activeBranchName || user?.branchName})
+                            </span>
+                          ) : null}{' '}
+                          <span className="text-danger">*</span>
                         </Form.Label>
                         <AppSelect
                           inputId="weekends_select"
@@ -651,7 +699,8 @@ const GeneralSetting = () => {
                           onChange={(e) =>
                             setFormData({ ...formData, established_year: e.target.value })
                           }
-                          required
+                          disabled={!isSuperAdmin}
+                          required={isSuperAdmin}
                         />
                       </Form.Group>
                     </Col>
@@ -670,7 +719,8 @@ const GeneralSetting = () => {
                           onChange={(e) =>
                             setFormData({ ...formData, website: e.target.value })
                           }
-                          required
+                          disabled={!isSuperAdmin}
+                          required={isSuperAdmin}
                         />
                       </Form.Group>
                     </Col>
@@ -689,7 +739,8 @@ const GeneralSetting = () => {
                           onChange={(e) =>
                             setFormData({ ...formData, affiliation_board: e.target.value })
                           }
-                          required
+                          disabled={!isSuperAdmin}
+                          required={isSuperAdmin}
                         />
                       </Form.Group>
                     </Col>
@@ -740,35 +791,37 @@ const GeneralSetting = () => {
 
                           {/* Upload Controls & Instructions */}
                           <div className="flex-grow-1">
-                            <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                              <label
-                                htmlFor="school_qr_input"
-                                className="btn btn-primary btn-sm d-inline-flex align-items-center mb-0"
-                                style={{ cursor: 'pointer' }}
-                              >
-                                <i className="ti ti-upload me-1"></i>
-                                {qrPreview || formData.qr_code ? 'Change QR Code' : 'Upload QR Code'}
-                              </label>
-                              <input
-                                type="file"
-                                id="school_qr_input"
-                                className="d-none"
-                                accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml"
-                                onChange={handleQrFileChange}
-                              />
-                              {(qrPreview || formData.qr_code) && (
-                                <Button
-                                  type="button"
-                                  variant="outline-danger"
-                                  size="sm"
-                                  className="d-inline-flex align-items-center"
-                                  onClick={handleRemoveQr}
+                            {isSuperAdmin && (
+                              <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                                <label
+                                  htmlFor="school_qr_input"
+                                  className="btn btn-primary btn-sm d-inline-flex align-items-center mb-0"
+                                  style={{ cursor: 'pointer' }}
                                 >
-                                  <i className="ti ti-trash me-1"></i>
-                                  Remove
-                                </Button>
-                              )}
-                            </div>
+                                  <i className="ti ti-upload me-1"></i>
+                                  {qrPreview || formData.qr_code ? 'Change QR Code' : 'Upload QR Code'}
+                                </label>
+                                <input
+                                  type="file"
+                                  id="school_qr_input"
+                                  className="d-none"
+                                  accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml"
+                                  onChange={handleQrFileChange}
+                                />
+                                {(qrPreview || formData.qr_code) && (
+                                  <Button
+                                    type="button"
+                                    variant="outline-danger"
+                                    size="sm"
+                                    className="d-inline-flex align-items-center"
+                                    onClick={handleRemoveQr}
+                                  >
+                                    <i className="ti ti-trash me-1"></i>
+                                    Remove
+                                  </Button>
+                                )}
+                              </div>
+                            )}
                             <small className="text-muted d-block">
                               Upload official payment QR Code (UPI, PhonePe, Google Pay, Paytm, or bank QR). Supported formats: PNG, JPG, WEBP, SVG.
                             </small>
@@ -795,6 +848,7 @@ const GeneralSetting = () => {
                           onChange={(e) =>
                             setFormData({ ...formData, bank_name: e.target.value })
                           }
+                          disabled={!isSuperAdmin}
                         />
                       </Form.Group>
                     </Col>
@@ -813,6 +867,7 @@ const GeneralSetting = () => {
                           onChange={(e) =>
                             setFormData({ ...formData, account_holder_name: e.target.value })
                           }
+                          disabled={!isSuperAdmin}
                         />
                       </Form.Group>
                     </Col>
@@ -832,6 +887,7 @@ const GeneralSetting = () => {
                           onChange={(e) =>
                             setFormData({ ...formData, account_number: e.target.value })
                           }
+                          disabled={!isSuperAdmin}
                         />
                       </Form.Group>
                     </Col>
@@ -851,6 +907,7 @@ const GeneralSetting = () => {
                           onChange={(e) =>
                             setFormData({ ...formData, ifsc_code: e.target.value.toUpperCase() })
                           }
+                          disabled={!isSuperAdmin}
                         />
                       </Form.Group>
                     </Col>
@@ -869,6 +926,7 @@ const GeneralSetting = () => {
                           onChange={(e) =>
                             setFormData({ ...formData, branch_name: e.target.value })
                           }
+                          disabled={!isSuperAdmin}
                         />
                       </Form.Group>
                     </Col>
@@ -887,6 +945,7 @@ const GeneralSetting = () => {
                           onChange={(e) =>
                             setFormData({ ...formData, upi_id: e.target.value })
                           }
+                          disabled={!isSuperAdmin}
                         />
                       </Form.Group>
                     </Col>
@@ -914,8 +973,10 @@ const GeneralSetting = () => {
                           <Spinner animation="border" size="sm" className="me-2" />
                           Saving...
                         </>
-                      ) : (
+                      ) : isSuperAdmin ? (
                         'Submit'
+                      ) : (
+                        'Save Branch Weekends'
                       )}
                     </Button>
                   </div>

@@ -1,12 +1,23 @@
 import axios from 'axios';
 import apiClient from './axios.config';
 import { sortDropdownDesc } from '../utils/dropdownSort.util';
+import {
+  parsePositiveBranchId,
+  shouldAttachAdminBranchHeader,
+} from '../utils/branchHeader.util';
 
 const CSV_API_BASE_URL = import.meta.env.VITE_CSV_API_BASE_URL;
 
 const getAdminAuthHeaders = () => {
+  if (typeof window === 'undefined') return {};
   const token = localStorage.getItem('admin_token') || localStorage.getItem('token');
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  const activeBranch = shouldAttachAdminBranchHeader('/admin/teachers/csv')
+    ? parsePositiveBranchId(localStorage.getItem('active_branch_id'))
+    : null;
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(activeBranch ? { 'X-Branch-Id': String(activeBranch) } : {}),
+  };
 };
 
 export const fetchTeachersApi = async (params = {}) => {
@@ -50,29 +61,32 @@ export const fetchTeacherOptionsApi = async (params = {}) => {
 };
 
 export const checkTeacherEmailApi = async (email, excludeId = null, branchId = null) => {
+  const parsedBranchId = parsePositiveBranchId(branchId);
   const res = await apiClient.post('/admin/teachers/check-email', {
     email,
     exclude_id: excludeId,
-    ...(branchId ? { branch_id: branchId } : {}),
+    ...(parsedBranchId ? { branch_id: parsedBranchId } : {}),
   });
   return res.data;
 };
 
 export const checkTeacherPhoneApi = async (phone, excludeId = null, branchId = null) => {
+  const parsedBranchId = parsePositiveBranchId(branchId);
   const res = await apiClient.post('/admin/teachers/check-phone', {
     phone,
     exclude_id: excludeId,
-    ...(branchId ? { branch_id: branchId } : {}),
+    ...(parsedBranchId ? { branch_id: parsedBranchId } : {}),
   });
   return res.data;
 };
 
 export const checkTeacherDuplicateApi = async ({ email, phone, branch_id = null }, excludeId = null) => {
+  const parsedBranchId = parsePositiveBranchId(branch_id);
   const res = await apiClient.post('/admin/teachers/check-duplicate', {
     email,
     phone,
     exclude_id: excludeId,
-    ...(branch_id ? { branch_id } : {}),
+    ...(parsedBranchId ? { branch_id: parsedBranchId } : {}),
   });
   return res.data;
 };

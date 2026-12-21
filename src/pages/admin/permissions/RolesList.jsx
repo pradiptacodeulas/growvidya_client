@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { toast } from '../../../utils/toast';
 import { Badge, Button, Modal, Spinner } from 'react-bootstrap';
 import adminPermissionApi from '../../../api/adminPermission.api';
@@ -16,8 +17,13 @@ const isSuperAdminRole = (role) => {
 };
 
 const RolesList = () => {
+  const user = useSelector((state) => state.auth?.user);
+  const isSuperAdmin = Boolean(
+    user?.isSuperAdmin || Number(user?.adminType ?? user?.admin_type) === 1
+  );
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [branchVersion, setBranchVersion] = useState(0);
 
   // Delete Modal State
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -25,8 +31,14 @@ const RolesList = () => {
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
-    fetchRoles();
+    const onBranchChanged = () => setBranchVersion((v) => v + 1);
+    window.addEventListener('branch_changed', onBranchChanged);
+    return () => window.removeEventListener('branch_changed', onBranchChanged);
   }, []);
+
+  useEffect(() => {
+    fetchRoles();
+  }, [branchVersion]);
 
   const fetchRoles = async () => {
     try {
@@ -146,15 +158,16 @@ const RolesList = () => {
         sortable: false,
         cell: ({ row }) => {
           const isSystem = isSuperAdminRole(row);
+          const canEditRole = isSuperAdmin && !isSystem;
           const actionItems = [
             {
-              label: isSystem ? 'View Permissions' : 'Edit Permissions',
-              icon: isSystem ? 'ti ti-eye text-primary' : 'ti ti-edit-circle text-primary',
+              label: canEditRole ? 'Edit Permissions' : 'View Permissions',
+              icon: canEditRole ? 'ti ti-edit-circle text-primary' : 'ti ti-eye text-primary',
               to: `/admin/roles-permissions/edit/${encodeParam(row.id)}`,
             },
           ];
 
-          if (!isSystem) {
+          if (canEditRole) {
             actionItems.push({
               label: 'Delete',
               icon: 'ti ti-trash-x',
@@ -167,7 +180,7 @@ const RolesList = () => {
         },
       },
     ],
-    []
+    [isSuperAdmin]
   );
 
   return (
@@ -219,14 +232,16 @@ const RolesList = () => {
             ]}
           />
 
-          <Button
-            as={Link}
-            to="/admin/roles-permissions/add"
-            variant="primary"
-            className="d-flex align-items-center"
-          >
-            <i className="ti ti-plus me-1"></i>Add
-          </Button>
+          {isSuperAdmin && (
+            <Button
+              as={Link}
+              to="/admin/roles-permissions/add"
+              variant="primary"
+              className="d-flex align-items-center"
+            >
+              <i className="ti ti-plus me-1"></i>Add
+            </Button>
+          )}
         </div>
       </div>
 
