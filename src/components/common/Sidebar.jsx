@@ -1312,17 +1312,19 @@ const Sidebar = ({
                               </NavLink>
                             </li>
                           )}
-                          {(isSuperAdmin || can('inventory/stock', 'view')) && (
+                          {(isSuperAdmin || can('inventory/stock', 'view') || can('inventory/masters', 'view')) && (
                             <li>
                               <NavLink
-                                to="/admin/inventory/stock"
+                                to="/admin/inventory/serials"
                                 className={({ isActive: navActive }) =>
-                                  navActive || location.pathname.includes('/inventory/serials')
+                                  navActive ||
+                                  location.pathname.includes('/inventory/serials') ||
+                                  location.pathname.includes('/inventory/batches')
                                     ? 'active'
                                     : ''
                                 }
                               >
-                                <span>Live Stock &amp; Fixed Assets</span>
+                                <span>Fixed Assets &amp; Batches</span>
                               </NavLink>
                             </li>
                           )}

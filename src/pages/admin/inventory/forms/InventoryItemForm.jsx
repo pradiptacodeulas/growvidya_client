@@ -17,6 +17,7 @@ import {
   fetchInventoryCategoriesApi,
   fetchInventoryUnitsApi,
   fetchInventoryItemTypesApi,
+  fetchInventoryStoresApi,
   fetchInventoryItemByIdApi,
   createInventoryItemApi,
   updateInventoryItemApi,
@@ -48,9 +49,22 @@ const EMPTY_FORM = {
   standard_purchase_price: '',
   student_selling_price: '',
   min_reorder_level: '',
-  is_serialized: 0,
+  store_id: '',
+  quantity: '',
+  warranty_expiry_date: '',
+  manufactured_date: '',
+  expiry_date: '',
+  is_serialized: 1,
   is_batch_tracked: 0,
   status: 1,
+};
+
+const normalizeDateInput = (val) => {
+  if (!val) return '';
+  const str = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+  const parsed = new Date(str);
+  return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
 };
 
 const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
@@ -84,8 +98,13 @@ const mapItemToForm = (item) => {
       item.min_reorder_level !== null && item.min_reorder_level !== undefined
         ? String(item.min_reorder_level)
         : '',
-    is_serialized: Number(item.is_serialized) === 1 ? 1 : 0,
+    store_id: '',
+    quantity: '',
+    warranty_expiry_date: normalizeDateInput(item.warranty_expiry_date),
+    manufactured_date: '',
+    expiry_date: '',
     is_batch_tracked: Number(item.is_batch_tracked) === 1 ? 1 : 0,
+    is_serialized: Number(item.is_batch_tracked) === 1 ? 0 : 1,
     status: Number(item.status) === 2 ? 2 : 1,
   };
 };
@@ -107,6 +126,7 @@ const InventoryItemForm = () => {
   const [categories, setCategories] = useState([]);
   const [units, setUnits] = useState([]);
   const [itemTypes, setItemTypes] = useState([]);
+  const [stores, setStores] = useState([]);
 
   const [form, setForm] = useState(() =>
     isEdit && stateItem ? mapItemToForm(stateItem) : { ...EMPTY_FORM }
@@ -124,18 +144,20 @@ const InventoryItemForm = () => {
           fetchInventoryCategoriesApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
           fetchInventoryUnitsApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
           fetchInventoryItemTypesApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
+          fetchInventoryStoresApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
         ];
 
         if (isEdit) {
           requests.push(fetchInventoryItemByIdApi(id));
         }
 
-        const [catRes, unitRes, itemTypeRes, itemRes] = await Promise.all(requests);
+        const [catRes, unitRes, itemTypeRes, storeRes, itemRes] = await Promise.all(requests);
         if (!active) return;
 
         setCategories(unwrapListResponse(catRes));
         setUnits(unwrapListResponse(unitRes));
         setItemTypes(unwrapListResponse(itemTypeRes));
+        setStores(unwrapListResponse(storeRes));
 
         if (isEdit) {
           const fetchedItem = itemRes?.data ?? itemRes;
@@ -206,6 +228,11 @@ const InventoryItemForm = () => {
     return base;
   }, [itemTypes, isEdit, form.item_type_id, form._currentItemTypeLabel]);
 
+  const storeOptions = useMemo(
+    () => stores.map((s) => ({ value: String(s.id), label: s.store_name })),
+    [stores]
+  );
+
   const resolvedItemImageUrl = useMemo(
     () => (form.image_path ? resolveImageUrl(form.image_path) : null),
     [form.image_path]
@@ -270,6 +297,49 @@ const InventoryItemForm = () => {
       return;
     }
 
+    const isBatchTracked = Boolean(form.is_batch_tracked);
+    const isSerialized = !isBatchTracked;
+    const hasStore = Boolean(form.store_id);
+    const hasQty = String(form.quantity ?? '').trim() !== '';
+    const parsedQty = hasQty ? Number(form.quantity) : NaN;
+
+    if (!isEdit) {
+      if (!hasStore) {
+        toast.warning('Please select a Target Store.');
+        return;
+      }
+      if (!hasQty || !Number.isFinite(parsedQty) || parsedQty < 1) {
+        toast.warning('Please enter a valid Quantity (minimum 1).');
+        return;
+      }
+      if (isSerialized && !Number.isInteger(parsedQty)) {
+        toast.warning('Quantity must be a whole number for Serialized Fixed Assets.');
+        return;
+      }
+    } else if (hasStore !== hasQty) {
+      toast.warning('Please provide both Target Store and Quantity to add stock, or leave both empty.');
+      return;
+    } else if (hasStore && hasQty) {
+      if (!Number.isFinite(parsedQty) || parsedQty < 1) {
+        toast.warning('Please enter a valid Quantity (minimum 1).');
+        return;
+      }
+      if (isSerialized && !Number.isInteger(parsedQty)) {
+        toast.warning('Quantity must be a whole number for Serialized Fixed Assets.');
+        return;
+      }
+    }
+
+    if (
+      isBatchTracked &&
+      form.manufactured_date &&
+      form.expiry_date &&
+      form.expiry_date < form.manufactured_date
+    ) {
+      toast.warning('Expiry Date cannot be earlier than Manufactured Date.');
+      return;
+    }
+
     const payload = {
       sku_code: form.sku_code.trim(),
       item_name: form.item_name.trim(),
@@ -283,19 +353,42 @@ const InventoryItemForm = () => {
       student_selling_price:
         form.student_selling_price !== '' ? Number(form.student_selling_price) : 0,
       min_reorder_level: form.min_reorder_level !== '' ? Number(form.min_reorder_level) : 0,
-      is_serialized: form.is_serialized ? 1 : 0,
-      is_batch_tracked: form.is_batch_tracked ? 1 : 0,
+      warranty_expiry_date: form.warranty_expiry_date || null,
+      is_serialized: isSerialized ? 1 : 0,
+      is_batch_tracked: isBatchTracked ? 1 : 0,
       status: Number(form.status) === 2 ? 2 : 1,
+      ...(hasStore && hasQty
+        ? {
+            store_id: Number(form.store_id),
+            quantity: parsedQty,
+          }
+        : {}),
+      ...(isBatchTracked
+        ? {
+            manufactured_date: form.manufactured_date || null,
+            expiry_date: form.expiry_date || null,
+          }
+        : {}),
     };
 
     try {
       setSaving(true);
       if (isEdit) {
-        await updateInventoryItemApi(id, payload);
-        toast.success('Catalog item updated successfully.');
+        const res = await updateInventoryItemApi(id, payload);
+        const batchNo = res?.data?.batch_no;
+        toast.success(
+          batchNo
+            ? `Catalog item updated. Auto-generated Batch: ${batchNo}`
+            : 'Catalog item updated successfully.'
+        );
       } else {
-        await createInventoryItemApi(payload);
-        toast.success('Catalog item created successfully.');
+        const res = await createInventoryItemApi(payload);
+        const batchNo = res?.data?.batch_no;
+        toast.success(
+          batchNo
+            ? `Catalog item created with Batch No: ${batchNo}`
+            : 'Catalog item created successfully.'
+        );
       }
       navigate('/admin/inventory/masters');
     } catch (err) {
@@ -603,6 +696,54 @@ const InventoryItemForm = () => {
                     </Form.Group>
                   </Col>
 
+                  <Col md={4}>
+                    <Form.Group controlId="itemTargetStore">
+                      <Form.Label className="fw-semibold">
+                        Target Store {!isEdit && <span className="text-danger">*</span>}
+                      </Form.Label>
+                      <AppSelect
+                        id="itemTargetStore"
+                        options={storeOptions}
+                        value={findSelectOption(storeOptions, form.store_id)}
+                        onChange={(opt) =>
+                          setForm({ ...form, store_id: opt ? opt.value : '' })
+                        }
+                        placeholder={isEdit ? 'Optional — Add Stock to Store' : 'Select Target Store'}
+                        isClearable={isEdit}
+                      />
+                    </Form.Group>
+                  </Col>
+
+                  <Col md={4}>
+                    <Form.Group controlId="itemQuantity">
+                      <Form.Label className="fw-semibold">
+                        Quantity {!isEdit && <span className="text-danger">*</span>}
+                      </Form.Label>
+                      <Form.Control
+                        type="number"
+                        min="1"
+                        step={form.is_batch_tracked ? 'any' : '1'}
+                        placeholder={isEdit ? 'Optional — Qty to add' : 'Enter quantity'}
+                        value={form.quantity}
+                        onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+                        required={!isEdit}
+                      />
+                    </Form.Group>
+                  </Col>
+
+                  <Col md={4}>
+                    <Form.Group controlId="itemWarrantyExpiry">
+                      <Form.Label className="fw-semibold">Warranty Expiry Date</Form.Label>
+                      <Form.Control
+                        type="date"
+                        value={form.warranty_expiry_date}
+                        onChange={(e) =>
+                          setForm({ ...form, warranty_expiry_date: e.target.value })
+                        }
+                      />
+                    </Form.Group>
+                  </Col>
+
                   <Col xs={12}>
                     <Row className="g-3 w-100 pb-1">
                       <Col sm={6}>
@@ -610,17 +751,21 @@ const InventoryItemForm = () => {
                           type="switch"
                           id="chkSerialized"
                           checked={Boolean(form.is_serialized)}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const checked = e.target.checked;
                             setForm({
                               ...form,
-                              is_serialized: e.target.checked ? 1 : 0,
-                              is_batch_tracked: e.target.checked ? 0 : form.is_batch_tracked,
-                            })
-                          }
-                          label="Serialized Fixed Asset"
+                              is_serialized: checked ? 1 : 0,
+                              is_batch_tracked: checked ? 0 : 1,
+                              ...(checked
+                                ? { manufactured_date: '', expiry_date: '' }
+                                : {}),
+                            });
+                          }}
+                          label="Serialized Fixed Asset (Default)"
                         />
                         <Form.Text className="text-muted d-block">
-                          Track each unit by unique asset tag / serial no.
+                          Track each unit by unique asset tag / serial no. Selected automatically unless Batch / Expiry Tracked is enabled.
                         </Form.Text>
                       </Col>
                       <Col sm={6}>
@@ -628,21 +773,61 @@ const InventoryItemForm = () => {
                           type="switch"
                           id="chkBatch"
                           checked={Boolean(form.is_batch_tracked)}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const checked = e.target.checked;
                             setForm({
                               ...form,
-                              is_batch_tracked: e.target.checked ? 1 : 0,
-                              is_serialized: e.target.checked ? 0 : form.is_serialized,
-                            })
-                          }
+                              is_batch_tracked: checked ? 1 : 0,
+                              is_serialized: checked ? 0 : 1,
+                              ...(!checked
+                                ? { manufactured_date: '', expiry_date: '' }
+                                : {}),
+                            });
+                          }}
                           label="Batch / Expiry Tracked"
                         />
                         <Form.Text className="text-muted d-block">
-                          Track stock by batch lot &amp; expiry date (FEFO).
+                          Track stock by batch lot &amp; expiry date (FEFO). A unique Batch Number is automatically generated on save.
                         </Form.Text>
                       </Col>
                     </Row>
                   </Col>
+
+                  {Boolean(form.is_batch_tracked) && (
+                    <>
+                      <Col md={4}>
+                        <Form.Group controlId="itemManufacturedDate">
+                          <Form.Label className="fw-semibold">Manufactured Date</Form.Label>
+                          <Form.Control
+                            type="date"
+                            value={form.manufactured_date}
+                            onChange={(e) =>
+                              setForm({ ...form, manufactured_date: e.target.value })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col md={4}>
+                        <Form.Group controlId="itemExpiryDate">
+                          <Form.Label className="fw-semibold">Expiry Date</Form.Label>
+                          <Form.Control
+                            type="date"
+                            min={form.manufactured_date || undefined}
+                            value={form.expiry_date}
+                            onChange={(e) =>
+                              setForm({ ...form, expiry_date: e.target.value })
+                            }
+                          />
+                        </Form.Group>
+                      </Col>
+                      <Col md={4} className="d-flex align-items-end">
+                        <div className="w-100 p-2 px-3 rounded border bg-light text-muted small">
+                          <i className="ti ti-barcode me-1 text-primary"></i>
+                          A unique <strong>Batch Number</strong> will be automatically generated and saved.
+                        </div>
+                      </Col>
+                    </>
+                  )}
                 </Row>
               </div>
             </Card.Body>

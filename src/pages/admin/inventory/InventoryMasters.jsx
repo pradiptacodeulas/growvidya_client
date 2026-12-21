@@ -680,13 +680,6 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
         <Col xs="auto">
           <Stack direction="horizontal" gap={2}>
             <Button
-              type="button"
-              variant="outline-secondary"
-              onClick={() => navigate('/admin/inventory/stock')}
-            >
-              Post Opening Stock &rarr;
-            </Button>
-            <Button
               variant="outline-primary"
               onClick={handleRefreshActiveTab}
               disabled={isCurrentTabLoading}

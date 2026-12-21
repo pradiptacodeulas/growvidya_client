@@ -1247,9 +1247,6 @@ const SuperAdminDashboard = () => {
         <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
           <Card.Title as="h5" className="mb-0 fw-bold">Organization Inventory &amp; Asset Overview</Card.Title>
           <div className="d-flex align-items-center flex-wrap gap-2">
-            <Button as={Link} to="/admin/inventory/stock" size="sm" variant="outline-primary">
-              Live Stock
-            </Button>
             <Button as={Link} to="/admin/inventory/issuance" size="sm" variant="outline-success">
               Issuance &amp; Kits
             </Button>

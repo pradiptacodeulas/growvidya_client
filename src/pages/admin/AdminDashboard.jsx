@@ -1008,9 +1008,6 @@ const AdminDashboard = () => {
           <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
             <Card.Title as="h5" className="mb-0 fw-bold">Inventory &amp; Asset Management</Card.Title>
             <div className="d-flex align-items-center flex-wrap gap-2">
-              <Button as={Link} to="/admin/inventory/stock" size="sm" variant="outline-primary">
-                Live Stock
-              </Button>
               <Button as={Link} to="/admin/inventory/issuance" size="sm" variant="outline-success">
                 Issue Stock / Kits
               </Button>
@@ -1116,8 +1113,8 @@ const AdminDashboard = () => {
                     <h6 className="fw-bold text-danger small text-uppercase mb-0">
                       <i className="ti ti-bell-ringing me-1"></i>Immediate Reorder Attention
                     </h6>
-                    <Link to="/admin/inventory/stock" className="small fw-semibold">
-                      View All Stock &rarr;
+                    <Link to="/admin/inventory/masters" className="small fw-semibold">
+                      View Catalog &amp; Stores &rarr;
                     </Link>
                   </div>
                   <Row className="g-2">

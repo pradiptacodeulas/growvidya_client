@@ -216,17 +216,7 @@ export const deleteInventoryKitApi = async (id) => {
   return res.data;
 };
 
-// 8. Stock Balances, Opening Stock, Batches & Serials
-export const fetchInventoryStockApi = async (params = {}) => {
-  const res = await axiosInstance.get('/admin/inventory/stock', { params });
-  return res.data;
-};
-
-export const postInventoryOpeningStockApi = async (data) => {
-  const res = await axiosInstance.post('/admin/inventory/stock/opening', data);
-  return res.data;
-};
-
+// 8. Batches & Serials
 export const fetchInventoryBatchesApi = async (params = {}) => {
   const res = await axiosInstance.get('/admin/inventory/batches', { params });
   return res.data;

@@ -1138,8 +1138,8 @@ export const adminRoutes = (
       <Route path="inventory/requisitions" element={<InventoryProcurement />} />
       <Route path="inventory/purchase-orders" element={<InventoryProcurement />} />
       <Route path="inventory/grn" element={<InventoryProcurement />} />
-      <Route path="inventory/stock" element={<InventoryStockAndAssets />} />
       <Route path="inventory/serials" element={<InventoryStockAndAssets />} />
+      <Route path="inventory/batches" element={<InventoryStockAndAssets />} />
       <Route path="inventory/issuance" element={<InventoryIssuanceAndReturns />} />
       <Route path="inventory/returns" element={<InventoryIssuanceAndReturns />} />
       <Route path="inventory/transfers" element={<InventoryTransfersAuditsReports />} />

@@ -8,7 +8,6 @@ import {
   Col,
   Form,
   InputGroup,
-  Modal,
   Row,
   Spinner,
   Stack,
@@ -27,17 +26,14 @@ import {
   getApiErrorMessage,
 } from '../../../utils/inventoryHelpers';
 import {
-  fetchInventoryStockApi,
-  postInventoryOpeningStockApi,
   fetchInventoryBatchesApi,
   fetchInventorySerialsApi,
   fetchInventoryStoresApi,
-  fetchInventoryItemsApi,
 } from '../../../api/adminInventory.api';
 
 const TAB_ROUTES = {
-  balances: '/admin/inventory/stock',
   serials: '/admin/inventory/serials',
+  batches: '/admin/inventory/batches',
 };
 
 const LIFECYCLE_STATE_OPTIONS = [
@@ -48,52 +44,22 @@ const LIFECYCLE_STATE_OPTIONS = [
   { value: 'DISPOSED', label: 'Disposed' },
 ];
 
-const INITIAL_OPENING_FORM = {
-  store_id: '',
-  item_id: '',
-  quantity: '',
-  unit_cost: '',
-  rack_bin_code: '',
-  batch_no: '',
-  expiry_date: '',
-  warranty_expiry_date: '',
-  remarks: '',
-};
-
 const InventoryStockAndAssets = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
   const resolveTabFromPath = useCallback((pathname) => {
-    if (pathname.includes('/serials')) return 'serials';
-    return 'balances';
+    if (pathname.includes('/batches')) return 'batches';
+    return 'serials';
   }, []);
 
   const [activeTab, setActiveTab] = useState(() => resolveTabFromPath(location.pathname));
   const [branchVersion, setBranchVersion] = useState(0);
 
-  // Reference lookup lists
+  // Reference store lookup list
   const [stores, setStores] = useState([]);
-  const [items, setItems] = useState([]);
 
-  // Tab 1: Live Stock Balances state
-  const [balances, setBalances] = useState([]);
-  const [balancesPagination, setBalancesPagination] = useState(EMPTY_PAGINATION);
-  const [balancesLoading, setBalancesLoading] = useState(false);
-  const [balPage, setBalPage] = useState(1);
-  const [balLimit, setBalLimit] = useState(10);
-  const [balSearch, setBalSearch] = useState('');
-  const [debouncedBalSearch, setDebouncedBalSearch] = useState('');
-  const [balStoreFilter, setBalStoreFilter] = useState('');
-  const [lowStockFilter, setLowStockFilter] = useState(false);
-  const balancesReqSeq = useRef(0);
-
-  // Opening Stock Modal state
-  const [showOpeningModal, setShowOpeningModal] = useState(false);
-  const [openingForm, setOpeningForm] = useState(INITIAL_OPENING_FORM);
-  const [savingOpening, setSavingOpening] = useState(false);
-
-  // Tab 2: Serialized Fixed Assets state
+  // Tab 1: Serialized Fixed Assets state
   const [serials, setSerials] = useState([]);
   const [serialsPagination, setSerialsPagination] = useState(EMPTY_PAGINATION);
   const [serialsLoading, setSerialsLoading] = useState(false);
@@ -124,18 +90,12 @@ const InventoryStockAndAssets = () => {
     [stores]
   );
 
-  const itemOptions = useMemo(
-    () => items.map((it) => ({ value: String(it.id), label: `${it.item_name} (${it.sku_code})` })),
-    [items]
-  );
-
   useEffect(() => {
     setActiveTab(resolveTabFromPath(location.pathname));
   }, [location.pathname, resolveTabFromPath]);
 
   useEffect(() => {
     const onBranchChange = () => {
-      setBalPage(1);
       setSerPage(1);
       setBatPage(1);
       setBranchVersion((prev) => prev + 1);
@@ -145,16 +105,6 @@ const InventoryStockAndAssets = () => {
   }, []);
 
   // Debounce search inputs (350ms) and reset page to 1
-  useEffect(() => {
-    const trimmed = balSearch.trim();
-    if (trimmed === debouncedBalSearch) return undefined;
-    const timer = setTimeout(() => {
-      setDebouncedBalSearch(trimmed);
-      setBalPage(1);
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [balSearch, debouncedBalSearch]);
-
   useEffect(() => {
     const trimmed = serSearch.trim();
     if (trimmed === debouncedSerSearch) return undefined;
@@ -175,17 +125,15 @@ const InventoryStockAndAssets = () => {
     return () => clearTimeout(timer);
   }, [batSearch, debouncedBatSearch]);
 
-  // Load reference stores & catalog items
+  // Load reference stores
   const loadReferenceLookups = useCallback(async () => {
     try {
-      const [stRes, itRes] = await Promise.all([
-        fetchInventoryStoresApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
-        fetchInventoryItemsApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
-      ]);
+      const stRes = await fetchInventoryStoresApi({ limit: 500, status: 1 }).catch(() => ({
+        data: [],
+      }));
       setStores(unwrapListResponse(stRes));
-      setItems(unwrapListResponse(itRes));
     } catch {
-      // Non-blocking lookups
+      // Non-blocking lookup
     }
   }, []);
 
@@ -194,31 +142,6 @@ const InventoryStockAndAssets = () => {
   }, [loadReferenceLookups, branchVersion]);
 
   // Per-tab server-paginated loaders with request-sequence guards
-  const loadBalances = useCallback(async () => {
-    const seq = ++balancesReqSeq.current;
-    try {
-      setBalancesLoading(true);
-      const res = await fetchInventoryStockApi({
-        page: balPage,
-        limit: balLimit,
-        search: debouncedBalSearch || undefined,
-        storeId: balStoreFilter || undefined,
-        lowStockOnly: lowStockFilter || undefined,
-      });
-      if (seq !== balancesReqSeq.current) return;
-      const parsed = parsePaginatedResponse(res, balPage, balLimit);
-      setBalances(parsed.items);
-      setBalancesPagination(parsed.pagination);
-    } catch (err) {
-      if (seq !== balancesReqSeq.current) return;
-      toast.error(getApiErrorMessage(err, 'Failed to load live stock balances.'));
-    } finally {
-      if (seq === balancesReqSeq.current) {
-        setBalancesLoading(false);
-      }
-    }
-  }, [balPage, balLimit, debouncedBalSearch, balStoreFilter, lowStockFilter]);
-
   const loadSerials = useCallback(async () => {
     const seq = ++serialsReqSeq.current;
     try {
@@ -270,12 +193,6 @@ const InventoryStockAndAssets = () => {
   }, [batPage, batLimit, debouncedBatSearch, batStoreFilter, expiringSoonFilter]);
 
   useEffect(() => {
-    if (activeTab === 'balances') {
-      loadBalances();
-    }
-  }, [activeTab, loadBalances, branchVersion]);
-
-  useEffect(() => {
     if (activeTab === 'serials') {
       loadSerials();
     }
@@ -296,57 +213,12 @@ const InventoryStockAndAssets = () => {
     }
   };
 
-  const isCurrentTabLoading =
-    activeTab === 'balances'
-      ? balancesLoading
-      : activeTab === 'serials'
-      ? serialsLoading
-      : batchesLoading;
+  const isCurrentTabLoading = activeTab === 'serials' ? serialsLoading : batchesLoading;
 
   const handleRefreshActiveTab = () => {
     loadReferenceLookups();
-    if (activeTab === 'balances') loadBalances();
-    else if (activeTab === 'serials') loadSerials();
+    if (activeTab === 'serials') loadSerials();
     else if (activeTab === 'batches') loadBatches();
-  };
-
-  // Opening Stock modal handlers
-  const openOpeningModal = () => {
-    setOpeningForm({
-      ...INITIAL_OPENING_FORM,
-      store_id: balStoreFilter || '',
-    });
-    setShowOpeningModal(true);
-  };
-
-  const closeOpeningModal = () => {
-    if (savingOpening) return;
-    setShowOpeningModal(false);
-    setOpeningForm(INITIAL_OPENING_FORM);
-  };
-
-  const handlePostOpeningStock = async (e) => {
-    e.preventDefault();
-    if (!openingForm.store_id) {
-      toast.warning('Please select a Target Store.');
-      return;
-    }
-    if (!openingForm.item_id) {
-      toast.warning('Please select a Catalog Item.');
-      return;
-    }
-    try {
-      setSavingOpening(true);
-      await postInventoryOpeningStockApi(openingForm);
-      toast.success('Opening stock posted to balance & immutable ledger.');
-      setShowOpeningModal(false);
-      setOpeningForm(INITIAL_OPENING_FORM);
-      loadBalances();
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to post opening stock.'));
-    } finally {
-      setSavingOpening(false);
-    }
   };
 
   useEffect(() => {
@@ -391,10 +263,9 @@ const InventoryStockAndAssets = () => {
     <div className="content">
       <Row className="align-items-center justify-content-between mb-3 g-2">
         <Col>
-          <h3 className="mb-1 fw-bold">Live Stock, FEFO Batches &amp; Serialized Assets</h3>
+          <h3 className="mb-1 fw-bold">Fixed Assets &amp; FEFO Batch Lots</h3>
           <p className="text-muted small mb-0">
-            Real-time store stock snapshots, Weighted Average Cost valuation, expiry lots &amp; QR
-            fixed asset tags
+            Serialized fixed asset custody register, warranty tracking &amp; batch expiry lots
           </p>
         </Col>
         <Col xs="auto">
@@ -419,157 +290,7 @@ const InventoryStockAndAssets = () => {
         onSelect={handleTabSelect}
         className="mb-3"
       >
-        {/* TAB 1: LIVE STOCK BALANCES */}
-        <Tab eventKey="balances" title="Live Stock Balances">
-          <Card className="shadow-sm">
-            <Card.Header className="bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-              <Card.Title as="h5" className="mb-0 fw-bold">
-                Store-wise Live Stock Snapshot
-              </Card.Title>
-              <Stack direction="horizontal" gap={2} className="flex-wrap align-items-center">
-                <InputGroup className="datatable-search-input">
-                  <InputGroup.Text>
-                    <i className="ti ti-search"></i>
-                  </InputGroup.Text>
-                  <Form.Control
-                    type="text"
-                    placeholder="Search SKU / Item / Bin..."
-                    value={balSearch}
-                    onChange={(e) => setBalSearch(e.target.value)}
-                  />
-                  {balSearch && (
-                    <Button
-                      variant="outline-secondary"
-                      title="Clear search"
-                      onClick={() => setBalSearch('')}
-                    >
-                      <i className="ti ti-x"></i>
-                    </Button>
-                  )}
-                </InputGroup>
-                <div style={{ minWidth: '195px' }}>
-                  <AppSelect
-                    id="balances-store-filter"
-                    options={storeOptions}
-                    value={findSelectOption(storeOptions, balStoreFilter)}
-                    onChange={(opt) => {
-                      setBalStoreFilter(opt ? opt.value : '');
-                      setBalPage(1);
-                    }}
-                    placeholder="All Campus Stores"
-                    isClearable
-                  />
-                </div>
-                <div
-                  className="border rounded px-3 py-1 d-flex align-items-center bg-white"
-                  style={{ minHeight: '36px' }}
-                >
-                  <Form.Check
-                    type="checkbox"
-                    id="chkLowOnly"
-                    className="mb-0"
-                    checked={lowStockFilter}
-                    onChange={(e) => {
-                      setLowStockFilter(e.target.checked);
-                      setBalPage(1);
-                    }}
-                    label={
-                      <span className="fw-semibold text-danger text-nowrap">Low Stock Only</span>
-                    }
-                  />
-                </div>
-                <Button type="button" variant="primary" onClick={openOpeningModal}>
-                  <i className="ti ti-plus me-1"></i>
-                  Post Opening Stock
-                </Button>
-              </Stack>
-            </Card.Header>
-            <Card.Body className="p-0">
-              <Table striped bordered hover responsive className="align-middle mb-0">
-                <thead className="table-light">
-                  <tr className="small text-muted">
-                    <th>Store / Bin</th>
-                    <th>Item (SKU)</th>
-                    <th className="text-end">On Hand</th>
-                    <th className="text-end">Reserved</th>
-                    <th className="text-end">Available</th>
-                    <th className="text-end">Avg Cost (₹)</th>
-                    <th className="text-end">Valuation (₹)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {balancesLoading ? (
-                    <tr>
-                      <td colSpan={7} className="text-center py-4 text-muted">
-                        <Spinner animation="border" size="sm" className="me-2" />
-                        Loading live stock balances...
-                      </td>
-                    </tr>
-                  ) : balances.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="text-center py-4 text-muted">
-                        {debouncedBalSearch || balStoreFilter || lowStockFilter
-                          ? 'No stock balances match your filters.'
-                          : 'No stock balances recorded yet.'}
-                      </td>
-                    </tr>
-                  ) : (
-                    balances.map((b) => {
-                      const isLow =
-                        Number(b.effective_reorder_level) > 0 &&
-                        Number(b.available_qty) <= Number(b.effective_reorder_level);
-                      return (
-                        <tr key={b.id}>
-                          <td>
-                            <span className="fw-semibold d-block">{b.store_name}</span>
-                            {b.rack_bin_code && (
-                              <span className="small text-muted">Bin: {b.rack_bin_code}</span>
-                            )}
-                          </td>
-                          <td>
-                            <span className="fw-bold text-dark d-block">{b.item_name}</span>
-                            <span className="small text-primary">{b.sku_code}</span>
-                          </td>
-                          <td className="text-end fw-semibold">
-                            {Number(b.on_hand_qty)} {b.unit_symbol || ''}
-                          </td>
-                          <td className="text-end text-warning">{Number(b.reserved_qty)}</td>
-                          <td className="text-end">
-                            <Badge bg={isLow ? 'danger' : 'success'}>
-                              {Number(b.available_qty)} {b.unit_symbol || ''}
-                            </Badge>
-                          </td>
-                          <td className="text-end">
-                            ₹{Number(b.avg_unit_cost || 0).toLocaleString('en-IN')}
-                          </td>
-                          <td className="text-end fw-bold text-dark">
-                            ₹{Number(b.stock_valuation || 0).toLocaleString('en-IN')}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </Table>
-            </Card.Body>
-            <TablePaginationFooter
-              page={balancesPagination.page}
-              limit={balancesPagination.limit}
-              total={balancesPagination.total}
-              totalPages={balancesPagination.totalPages}
-              onPageChange={setBalPage}
-              onLimitChange={(newLimit) => {
-                setBalLimit(newLimit);
-                setBalPage(1);
-              }}
-              pageSizeOptions={PAGE_SIZE_OPTIONS}
-              itemLabel="stock balances"
-              loading={balancesLoading}
-            />
-          </Card>
-        </Tab>
-
-        {/* TAB 2: SERIALIZED FIXED ASSETS */}
+        {/* TAB 1: SERIALIZED FIXED ASSETS */}
         <Tab eventKey="serials" title="Serialized Fixed Assets">
           <Card className="shadow-sm">
             <Card.Header className="bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -894,173 +615,6 @@ const InventoryStockAndAssets = () => {
           </Card>
         </Tab>
       </Tabs>
-
-      {/* POST OPENING STOCK MODAL */}
-      <Modal show={showOpeningModal} onHide={closeOpeningModal} centered size="lg">
-        <Form onSubmit={handlePostOpeningStock}>
-          <Modal.Header closeButton>
-            <Modal.Title as="h5" className="fw-bold">
-              Post Opening Stock
-            </Modal.Title>
-          </Modal.Header>
-          <Modal.Body>
-            <Row className="g-3">
-              <Col md={6}>
-                <Form.Group controlId="modalOpeningStore">
-                  <Form.Label className="fw-semibold">
-                    Target Store <span className="text-danger">*</span>
-                  </Form.Label>
-                  <AppSelect
-                    id="modalOpeningStore"
-                    options={storeOptions}
-                    value={findSelectOption(storeOptions, openingForm.store_id)}
-                    onChange={(opt) =>
-                      setOpeningForm({ ...openingForm, store_id: opt ? opt.value : '' })
-                    }
-                    placeholder="Select Store"
-                    isClearable={false}
-                    isDisabled={savingOpening}
-                  />
-                </Form.Group>
-              </Col>
-              <Col md={6}>
-                <Form.Group controlId="modalOpeningItem">
-                  <Form.Label className="fw-semibold">
-                    Catalog Item <span className="text-danger">*</span>
-                  </Form.Label>
-                  <AppSelect
-                    id="modalOpeningItem"
-                    options={itemOptions}
-                    value={findSelectOption(itemOptions, openingForm.item_id)}
-                    onChange={(opt) => {
-                      const val = opt ? opt.value : '';
-                      const sel = items.find((i) => Number(i.id) === Number(val));
-                      setOpeningForm({
-                        ...openingForm,
-                        item_id: val,
-                        unit_cost: sel ? sel.standard_purchase_price ?? '' : '',
-                      });
-                    }}
-                    placeholder="Select Item"
-                    isClearable={false}
-                    isDisabled={savingOpening}
-                  />
-                </Form.Group>
-              </Col>
-              <Col md={6}>
-                <Form.Group controlId="modalOpeningQty">
-                  <Form.Label className="fw-semibold">
-                    Quantity <span className="text-danger">*</span>
-                  </Form.Label>
-                  <Form.Control
-                    type="number"
-                    min="1"
-                    value={openingForm.quantity}
-                    onChange={(e) => setOpeningForm({ ...openingForm, quantity: e.target.value })}
-                    disabled={savingOpening}
-                    required
-                  />
-                </Form.Group>
-              </Col>
-              <Col md={6}>
-                <Form.Group controlId="modalOpeningUnitCost">
-                  <Form.Label className="fw-semibold">Unit Cost (₹)</Form.Label>
-                  <Form.Control
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={openingForm.unit_cost}
-                    onChange={(e) => setOpeningForm({ ...openingForm, unit_cost: e.target.value })}
-                    disabled={savingOpening}
-                  />
-                </Form.Group>
-              </Col>
-              <Col md={6}>
-                <Form.Group controlId="modalOpeningRackBin">
-                  <Form.Label className="fw-semibold">Rack / Bin Code</Form.Label>
-                  <Form.Control
-                    type="text"
-                    placeholder="e.g. RACK-A2"
-                    value={openingForm.rack_bin_code}
-                    onChange={(e) =>
-                      setOpeningForm({ ...openingForm, rack_bin_code: e.target.value })
-                    }
-                    disabled={savingOpening}
-                  />
-                </Form.Group>
-              </Col>
-              <Col md={6}>
-                <Form.Group controlId="modalOpeningBatchNo">
-                  <Form.Label className="fw-semibold">Batch No (If Batch)</Form.Label>
-                  <Form.Control
-                    type="text"
-                    placeholder="e.g. BATCH-2026-01"
-                    value={openingForm.batch_no}
-                    onChange={(e) => setOpeningForm({ ...openingForm, batch_no: e.target.value })}
-                    disabled={savingOpening}
-                  />
-                </Form.Group>
-              </Col>
-              <Col md={6}>
-                <Form.Group controlId="modalOpeningExpiryDate">
-                  <Form.Label className="fw-semibold">Expiry Date</Form.Label>
-                  <Form.Control
-                    type="date"
-                    value={openingForm.expiry_date}
-                    onChange={(e) =>
-                      setOpeningForm({ ...openingForm, expiry_date: e.target.value })
-                    }
-                    disabled={savingOpening}
-                  />
-                </Form.Group>
-              </Col>
-              <Col md={6}>
-                <Form.Group controlId="modalOpeningWarrantyExpiry">
-                  <Form.Label className="fw-semibold">Warranty Expiry</Form.Label>
-                  <Form.Control
-                    type="date"
-                    value={openingForm.warranty_expiry_date}
-                    onChange={(e) =>
-                      setOpeningForm({
-                        ...openingForm,
-                        warranty_expiry_date: e.target.value,
-                      })
-                    }
-                    disabled={savingOpening}
-                  />
-                </Form.Group>
-              </Col>
-              <Col md={12}>
-                <Form.Group controlId="modalOpeningRemarks">
-                  <Form.Label className="fw-semibold">Remarks</Form.Label>
-                  <Form.Control
-                    as="textarea"
-                    rows={2}
-                    placeholder="Optional notes for this opening stock entry..."
-                    value={openingForm.remarks}
-                    onChange={(e) => setOpeningForm({ ...openingForm, remarks: e.target.value })}
-                    disabled={savingOpening}
-                  />
-                </Form.Group>
-              </Col>
-            </Row>
-          </Modal.Body>
-          <Modal.Footer>
-            <Button
-              type="button"
-              variant="outline-secondary"
-              onClick={closeOpeningModal}
-              disabled={savingOpening}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" disabled={savingOpening}>
-              {savingOpening && <Spinner animation="border" size="sm" className="me-2" />}
-              Post Opening Stock
-            </Button>
-          </Modal.Footer>
-        </Form>
-      </Modal>
     </div>
   );
 };
