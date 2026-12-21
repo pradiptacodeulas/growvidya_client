@@ -27,6 +27,7 @@ import NoData from '../../../components/common/NoData';
 import AppSelect from '../../../components/common/AppSelect';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
+import { encodeParam } from '../../../utils/idHelper';
 
 const MONTHS_OPTIONS = [
   { value: 1, label: 'January' },
@@ -369,6 +370,7 @@ const FeesStructures = () => {
 
   // Derived View Modal data
   const viewComps = viewStructure?.components || [];
+  const viewAcademicKits = viewStructure?.academic_kits || [];
   const viewHasHostelComp = viewComps.some((c) => {
     const name = String(c.component_name || c.name || '').toLowerCase();
     const code = String(c.code || c.component_code || '').toLowerCase();
@@ -379,7 +381,12 @@ const FeesStructures = () => {
     const code = String(c.code || c.component_code || '').toLowerCase();
     return name.includes('transport') || code === 'trans';
   });
-  const viewTotalFee = viewComps.reduce((sum, c) => sum + (parseFloat(c.amount) || 0), 0);
+  const viewCompsTotal = viewComps.reduce((sum, c) => sum + (parseFloat(c.amount) || 0), 0);
+  const viewAcademicKitsTotal = viewAcademicKits.reduce(
+    (sum, k) => sum + (parseFloat(k.allocated_total ?? k.amount) || 0),
+    0
+  );
+  const viewTotalFee = viewCompsTotal + viewAcademicKitsTotal;
 
   return (
     <div className="content">
@@ -676,7 +683,7 @@ const FeesStructures = () => {
                         {struct.is_published !== 1 && canManageStruct(struct) && (
                           <Button
                             as={Link}
-                            to={`/admin/fees/structures/edit/${struct.id}`}
+                            to={`/admin/fees/structures/edit/${encodeParam(struct.id)}`}
                             size="sm"
                             variant="outline-primary"
                             title="Edit"
@@ -923,8 +930,8 @@ const FeesStructures = () => {
                   text="primary"
                   className="py-2 px-3 border border-primary-subtle fw-semibold"
                 >
-                  Total Fee: ₹
-                  {viewTotalFee.toLocaleString('en-IN', {
+                  Components Total: ₹
+                  {viewCompsTotal.toLocaleString('en-IN', {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
                   })}
@@ -990,11 +997,11 @@ const FeesStructures = () => {
                 <tfoot className="table-light border-top">
                   <tr>
                     <th colSpan={3} className="text-end fw-bold">
-                      Total Fee:
+                      Components Total:
                     </th>
                     <th className="text-end fw-bold text-dark fs-6">
                       ₹
-                      {viewTotalFee.toLocaleString('en-IN', {
+                      {viewCompsTotal.toLocaleString('en-IN', {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
                       })}
@@ -1002,6 +1009,83 @@ const FeesStructures = () => {
                   </tr>
                 </tfoot>
               </Table>
+
+              {/* Academic Kits Breakdown Section */}
+              {viewAcademicKits.length > 0 && (
+                <div className="mt-4">
+                  <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+                    <h6 className="fw-bold text-dark mb-0">Academic Kit</h6>
+                    <Badge
+                      bg="primary-subtle"
+                      text="primary"
+                      className="py-2 px-3 border border-primary-subtle fw-semibold"
+                    >
+                      Kit Total: ₹
+                      {viewAcademicKitsTotal.toLocaleString('en-IN', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </Badge>
+                  </div>
+                  <Table striped bordered hover responsive className="align-middle mb-0">
+                    <thead className="table-light">
+                      <tr>
+                        <th style={{ width: '60px' }}>#</th>
+                        <th>Academic Kit</th>
+                        <th>Kit Items</th>
+                        <th className="text-end" style={{ width: '180px' }}>
+                          Kit Value (₹)
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {viewAcademicKits.map((kit, idx) => {
+                        const kItems = Array.isArray(kit.items) ? kit.items : [];
+                        const kVal = parseFloat(kit.allocated_total ?? kit.amount) || 0;
+                        return (
+                          <tr key={`vk-${kit.id || idx}`}>
+                            <td>{idx + 1}</td>
+                            <td>
+                              <div className="fw-semibold text-dark">{kit.bundle_name}</div>
+                              {kit.bundle_code && (
+                                <Badge bg="light" text="primary" className="border mt-1">
+                                  {kit.bundle_code}
+                                </Badge>
+                              )}
+                            </td>
+                            <td className="small">
+                              {kItems.length === 0 ? (
+                                <span className="text-muted">-</span>
+                              ) : (
+                                <div className="d-flex flex-wrap gap-1">
+                                  {kItems.map((it, itemIdx) => (
+                                    <Badge
+                                      key={`vk-item-${it.id || itemIdx}`}
+                                      bg="light"
+                                      text="dark"
+                                      className="border fw-normal"
+                                    >
+                                      {it.item_name} &times; {Number(it.quantity || 0)}
+                                      {it.unit_symbol ? ` ${it.unit_symbol}` : ''}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                            <td className="text-end fw-bold text-dark">
+                              ₹
+                              {kVal.toLocaleString('en-IN', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </Table>
+                </div>
+              )}
 
               {/* Hostel Fees Breakdown Section */}
               {viewHasHostelComp && (

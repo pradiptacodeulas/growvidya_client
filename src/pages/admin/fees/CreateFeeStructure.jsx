@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from '../../../utils/toast';
 import {
@@ -26,6 +26,7 @@ import { unwrapListResponse } from '../../../utils/inventoryHelpers';
 import AppSelect from '../../../components/common/AppSelect';
 import { useBranch } from '../../../context/BranchContext';
 import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
+import { decodeParam, encodeParam } from '../../../utils/idHelper';
 
 const MONTHS_OPTIONS = [
   { value: 1, label: 'January' },
@@ -69,9 +70,25 @@ const createEmptyAcademicKitRow = () => ({
 });
 
 const CreateFeeStructure = () => {
-  const { id } = useParams();
+  const { id: rawId } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
+  const id = useMemo(() => {
+    if (!rawId) return null;
+    const decoded = decodeParam(rawId);
+    return decoded ? String(decoded) : null;
+  }, [rawId]);
   const isEditMode = Boolean(id);
+
+  // Ensure edit URL always displays encoded ID (e.g. /edit/Mw== instead of /edit/3)
+  useEffect(() => {
+    if (!rawId || !id) return;
+    const encoded = encodeParam(id);
+    if (encoded && rawId !== encoded && /^\d+$/.test(String(rawId).trim())) {
+      const encodedPath = location.pathname.replace(/\/[^/]+$/, `/${encoded}`);
+      navigate(`${encodedPath}${location.search || ''}`, { replace: true });
+    }
+  }, [rawId, id, location.pathname, location.search, navigate]);
 
   const { user } = useSelector((state) => state.auth || {});
   const { isSuperAdmin } = usePermission();
@@ -94,7 +111,9 @@ const CreateFeeStructure = () => {
   const [academicYears, setAcademicYears] = useState([]);
   const [feeComponents, setFeeComponents] = useState([]);
   const [academicKits, setAcademicKits] = useState([]);
+  const [savedAcademicKits, setSavedAcademicKits] = useState([]);
   const [kitsLoading, setKitsLoading] = useState(false);
+  const [kitsLoaded, setKitsLoaded] = useState(false);
   const [academicKitRows, setAcademicKitRows] = useState([createEmptyAcademicKitRow()]);
   const [, setTransportRoutes] = useState([]);
   const [, setHostels] = useState([]);
@@ -253,6 +272,15 @@ const CreateFeeStructure = () => {
           }
 
           const preservedBranchId = detailBranchId || initialBranchId;
+          const detailAcademicKits = Array.isArray(detail.academic_kits) ? detail.academic_kits : [];
+          setSavedAcademicKits(detailAcademicKits);
+          setAcademicKitRows(
+            detailAcademicKits.length > 0
+              ? detailAcademicKits.map((ak) => ({
+                  kit_id: String(ak.kit_bundle_id ?? ak.kit_id ?? ak.id),
+                }))
+              : [createEmptyAcademicKitRow()]
+          );
 
           setFormData({
             name: detail.name || '',
@@ -276,6 +304,8 @@ const CreateFeeStructure = () => {
           });
         } else {
           // Create Mode: set defaults
+          setSavedAcademicKits([]);
+          setAcademicKitRows([createEmptyAcademicKitRow()]);
           const defaultYear =
             activeYears.find(
               (a) => Number(a.is_current) === 1 || String(a.is_current) === '1' || a.isCurrent
@@ -357,9 +387,11 @@ const CreateFeeStructure = () => {
         const res = await fetchInventoryKitsApi(params);
         if (!active) return;
         setAcademicKits(unwrapListResponse(res));
+        setKitsLoaded(true);
       } catch (err) {
         if (active) {
           setAcademicKits([]);
+          setKitsLoaded(true);
           console.error('Failed to load academic kits:', err);
         }
       } finally {
@@ -379,9 +411,34 @@ const CreateFeeStructure = () => {
       : [];
     if (selectedIds.length === 0) return [];
 
+    // Merge fetched active kits with any previously saved kits from edit detail
+    // so saved selections always render immediately and cleanly
+    const mergedMap = new Map();
+    for (const sk of savedAcademicKits) {
+      const skId = Number(sk.kit_bundle_id ?? sk.kit_id ?? sk.id);
+      if (skId > 0) {
+        mergedMap.set(String(skId), { ...sk, id: skId });
+      }
+    }
+    for (const kit of academicKits) {
+      const kId = Number(kit.id);
+      if (kId > 0) {
+        mergedMap.set(String(kId), kit);
+      }
+    }
+
     const activeBranchFilter = parsePositiveBranchId(formData.branch_id || resolvedActiveBranchId);
-    return academicKits.filter((kit) => {
-      if (activeBranchFilter && kit.branch_id && Number(kit.branch_id) !== activeBranchFilter) {
+    const savedIdSet = new Set(
+      savedAcademicKits.map((sk) => String(sk.kit_bundle_id ?? sk.kit_id ?? sk.id))
+    );
+
+    return Array.from(mergedMap.values()).filter((kit) => {
+      if (
+        !savedIdSet.has(String(kit.id)) &&
+        activeBranchFilter &&
+        kit.branch_id &&
+        Number(kit.branch_id) !== activeBranchFilter
+      ) {
         return false;
       }
 
@@ -398,7 +455,13 @@ const CreateFeeStructure = () => {
 
       return kitClassIds.some((cid) => selectedIds.includes(cid));
     });
-  }, [formData.class_id, formData.branch_id, resolvedActiveBranchId, academicKits]);
+  }, [
+    formData.class_id,
+    formData.branch_id,
+    resolvedActiveBranchId,
+    academicKits,
+    savedAcademicKits,
+  ]);
 
   const availableKitById = useMemo(() => {
     const map = new Map();
@@ -426,7 +489,9 @@ const CreateFeeStructure = () => {
   );
 
   // Clear any selected kit row that no longer matches the currently selected Target Classes
+  // (only after kits have finished loading so edit-mode saved kits are never cleared prematurely)
   useEffect(() => {
+    if (loading || kitsLoading || !kitsLoaded) return;
     setAcademicKitRows((prev) => {
       let changed = false;
       const next = prev.map((row) => {
@@ -438,7 +503,7 @@ const CreateFeeStructure = () => {
       });
       return changed ? next : prev;
     });
-  }, [availableKitById]);
+  }, [loading, kitsLoading, kitsLoaded, availableKitById]);
 
   const handleAddAcademicKitRow = () => {
     setAcademicKitRows((prev) => [...prev, createEmptyAcademicKitRow()]);
@@ -446,7 +511,9 @@ const CreateFeeStructure = () => {
 
   const handleRemoveAcademicKitRow = (idx) => {
     setAcademicKitRows((prev) => {
-      if (prev.length <= 1) return prev;
+      if (prev.length <= 1) {
+        return prev[0]?.kit_id ? [createEmptyAcademicKitRow()] : prev;
+      }
       return prev.filter((_, i) => i !== idx);
     });
   };
@@ -660,6 +727,29 @@ const CreateFeeStructure = () => {
       ? parsePositiveBranchId(formData.branch_id) || resolvedActiveBranchId || null
       : resolvedActiveBranchId || parsePositiveBranchId(formData.branch_id) || null;
 
+    const resolvedAcademicKits = [];
+    const seenKitIds = new Set();
+    for (const row of academicKitRows) {
+      const kitId = parseInt(row.kit_id, 10);
+      if (!kitId || seenKitIds.has(kitId)) continue;
+      seenKitIds.add(kitId);
+      const kitObj = availableKitById.get(String(kitId));
+      const kitItems = Array.isArray(kitObj?.items) ? kitObj.items : [];
+      const kitAmount = kitObj
+        ? kitObj.allocated_total !== undefined && kitObj.allocated_total !== null
+          ? Number(kitObj.allocated_total)
+          : kitItems.reduce(
+              (sum, it) =>
+                sum + (parseFloat(it.quantity) || 0) * (parseFloat(it.unit_price_allocated) || 0),
+              0
+            )
+        : 0;
+      resolvedAcademicKits.push({
+        kit_bundle_id: kitId,
+        amount: Number.isFinite(kitAmount) ? kitAmount : 0,
+      });
+    }
+
     const payload = {
       ...formData,
       status: parseInt(formData.status, 10) || 1,
@@ -671,6 +761,7 @@ const CreateFeeStructure = () => {
       branch_id: targetBranchId,
       class_id: formData.class_id.join(','),
       components: resolvedComponents,
+      academic_kits: resolvedAcademicKits,
       auto_allocate: formData.auto_allocate !== false,
     };
 
@@ -1283,7 +1374,7 @@ const CreateFeeStructure = () => {
                           variant="outline-danger"
                           size="sm"
                           title="Remove Line"
-                          disabled={academicKitRows.length <= 1}
+                          disabled={academicKitRows.length <= 1 && !row.kit_id}
                           onClick={() => handleRemoveAcademicKitRow(idx)}
                         >
                           Remove
