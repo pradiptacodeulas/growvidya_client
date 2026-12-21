@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Form, Modal, Spinner, Stack } from 'react-bootstrap';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Col, Form, Modal, Row, Spinner, Stack } from 'react-bootstrap';
+import apiClient from '../../api/axios.config';
 import {
   fetchStudentsApi,
   addStudentActivityApi,
   updateStudentActivityApi,
 } from '../../api/adminStudent.api';
+import { fetchTeacherSectionsApi } from '../../api/teacherAcademic.api';
 import { uploadFileApi } from '../../api/upload.api';
 import AppSelect from '../common/AppSelect';
 import Avatar from '../common/Avatar';
@@ -47,11 +49,18 @@ const ActivityFormModal = ({
   mode = 'create',
   activity = null,
   fixedStudent = null,
+  classes = [],
+  isTeacherPortal = false,
   onSaved,
   onPreviewImage,
 }) => {
   const isEdit = mode === 'edit';
   const showStudentCombobox = !isEdit && !fixedStudent;
+
+  const [modalClassId, setModalClassId] = useState('');
+  const [modalSectionId, setModalSectionId] = useState('');
+  const [modalSections, setModalSections] = useState([]);
+  const [loadingModalSections, setLoadingModalSections] = useState(false);
 
   const [selectedStudentOption, setSelectedStudentOption] = useState(null);
   const [studentOptions, setStudentOptions] = useState([]);
@@ -69,6 +78,26 @@ const ActivityFormModal = ({
   const photoPreviewRef = useRef('');
   const searchTimeoutRef = useRef(null);
   const searchRequestIdRef = useRef(0);
+  const studentSearchRef = useRef('');
+  const sectionRequestIdRef = useRef(0);
+
+  const classOptions = useMemo(
+    () =>
+      (classes || []).map((cls) => ({
+        value: String(cls.id),
+        label: cls.class_name || cls.name,
+      })),
+    [classes]
+  );
+
+  const sectionOptions = useMemo(
+    () =>
+      (modalSections || []).map((sec) => ({
+        value: String(sec.id),
+        label: sec.section_name || sec.name,
+      })),
+    [modalSections]
+  );
 
   const clearPhotoSelection = useCallback(() => {
     if (photoPreviewRef.current) {
@@ -82,35 +111,40 @@ const ActivityFormModal = ({
     }
   }, []);
 
-  const loadStudents = useCallback(async (searchText = '') => {
-    searchRequestIdRef.current += 1;
-    const reqId = searchRequestIdRef.current;
-    setLoadingStudents(true);
-    try {
-      const res = await fetchStudentsApi({
-        search: (searchText || '').trim(),
-        limit: 30,
-        status: 1,
-      });
-      if (reqId !== searchRequestIdRef.current) return;
-      const list = Array.isArray(res?.data?.students)
-        ? res.data.students
-        : Array.isArray(res?.students)
-        ? res.students
-        : Array.isArray(res?.data)
-        ? res.data
-        : [];
-      setStudentOptions(list.map(mapStudentOption));
-    } catch (err) {
-      if (reqId !== searchRequestIdRef.current) return;
-      console.error('Failed to search students:', err);
-      setStudentOptions([]);
-    } finally {
-      if (reqId === searchRequestIdRef.current) {
-        setLoadingStudents(false);
+  const loadStudents = useCallback(
+    async (searchText = '', nextClassId = modalClassId, nextSectionId = modalSectionId) => {
+      searchRequestIdRef.current += 1;
+      const reqId = searchRequestIdRef.current;
+      setLoadingStudents(true);
+      try {
+        const res = await fetchStudentsApi({
+          classId: nextClassId || '',
+          sectionId: nextSectionId || '',
+          search: (searchText || '').trim(),
+          limit: 50,
+          status: 1,
+        });
+        if (reqId !== searchRequestIdRef.current) return;
+        const list = Array.isArray(res?.data?.students)
+          ? res.data.students
+          : Array.isArray(res?.students)
+          ? res.students
+          : Array.isArray(res?.data)
+          ? res.data
+          : [];
+        setStudentOptions(list.map(mapStudentOption));
+      } catch (err) {
+        if (reqId !== searchRequestIdRef.current) return;
+        console.error('Failed to search students:', err);
+        setStudentOptions([]);
+      } finally {
+        if (reqId === searchRequestIdRef.current) {
+          setLoadingStudents(false);
+        }
       }
-    }
-  }, []);
+    },
+    [modalClassId, modalSectionId]
+  );
 
   useEffect(() => {
     return () => {
@@ -123,9 +157,16 @@ const ActivityFormModal = ({
   }, []);
 
   const handleModalEnter = () => {
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    sectionRequestIdRef.current += 1;
     clearPhotoSelection();
     setRemoveImage(false);
     setIsDragging(false);
+    setModalClassId('');
+    setModalSectionId('');
+    setModalSections([]);
+    setLoadingModalSections(false);
+    studentSearchRef.current = '';
 
     if (isEdit && activity) {
       setDate(String(activity.date || '').split('T')[0] || getTodayStr());
@@ -136,23 +177,83 @@ const ActivityFormModal = ({
       setDescription('');
       setSelectedStudentOption(null);
       if (showStudentCombobox) {
-        loadStudents('');
+        loadStudents('', '', '');
       }
     }
   };
 
   const handleModalExited = () => {
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    sectionRequestIdRef.current += 1;
     clearPhotoSelection();
     setRemoveImage(false);
     setIsDragging(false);
+    setModalClassId('');
+    setModalSectionId('');
+    setModalSections([]);
+    setLoadingModalSections(false);
+    studentSearchRef.current = '';
+  };
+
+  const handleClassChange = async (nextClassId) => {
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    setModalClassId(nextClassId);
+    setModalSectionId('');
+    setModalSections([]);
+    setSelectedStudentOption(null);
+    loadStudents(studentSearchRef.current, nextClassId, '');
+
+    sectionRequestIdRef.current += 1;
+    const reqId = sectionRequestIdRef.current;
+
+    if (!nextClassId) {
+      setLoadingModalSections(false);
+      return;
+    }
+
+    try {
+      setLoadingModalSections(true);
+      if (isTeacherPortal) {
+        const res = await fetchTeacherSectionsApi(nextClassId);
+        if (reqId !== sectionRequestIdRef.current) return;
+        const list = Array.isArray(res?.data)
+          ? res.data
+          : Array.isArray(res?.data?.sections)
+          ? res.data.sections
+          : [];
+        setModalSections(list);
+      } else {
+        const res = await apiClient.get('/admin/academics/sections', {
+          params: { classId: nextClassId },
+        });
+        if (reqId !== sectionRequestIdRef.current) return;
+        const list = Array.isArray(res.data?.data) ? res.data.data : [];
+        setModalSections(list);
+      }
+    } catch {
+      if (reqId === sectionRequestIdRef.current) {
+        setModalSections([]);
+      }
+    } finally {
+      if (reqId === sectionRequestIdRef.current) {
+        setLoadingModalSections(false);
+      }
+    }
+  };
+
+  const handleSectionChange = (nextSectionId) => {
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    setModalSectionId(nextSectionId);
+    setSelectedStudentOption(null);
+    loadStudents(studentSearchRef.current, modalClassId, nextSectionId);
   };
 
   const handleStudentInputChange = (inputValue, actionMeta) => {
     if (actionMeta?.action !== 'input-change') return;
+    studentSearchRef.current = inputValue;
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
     searchTimeoutRef.current = setTimeout(() => {
-      loadStudents(inputValue);
+      loadStudents(inputValue, modalClassId, modalSectionId);
     }, 250);
   };
 
@@ -363,26 +464,67 @@ const ActivityFormModal = ({
 
         <Modal.Body className="p-4">
           {showStudentCombobox ? (
-            <Form.Group controlId="activity-modal-student" className="mb-3">
-              <Form.Label className="fw-semibold">
-                Student <span className="text-danger">*</span>
-              </Form.Label>
-              <AppSelect
-                inputId="activity-modal-student"
-                options={studentOptions}
-                value={selectedStudentOption}
-                onChange={(opt) => setSelectedStudentOption(opt || null)}
-                onInputChange={handleStudentInputChange}
-                filterOption={() => true}
-                formatOptionLabel={formatOptionLabel}
-                isLoading={loadingStudents}
-                isDisabled={saving}
-                isClearable
-                placeholder="Search student by name, admission no, or roll no..."
-                noOptionsMessage="No active students found"
-                loadingMessage="Searching students..."
-              />
-            </Form.Group>
+            <>
+              <Row className="g-2 mb-3">
+                <Col xs={12} sm={6}>
+                  <Form.Group controlId="activity-modal-class">
+                    <Form.Label className="fw-semibold">Class</Form.Label>
+                    <AppSelect
+                      inputId="activity-modal-class"
+                      options={classOptions}
+                      value={
+                        classOptions.find((opt) => String(opt.value) === String(modalClassId)) ||
+                        null
+                      }
+                      onChange={(opt) => handleClassChange(opt ? opt.value : '')}
+                      placeholder="All Classes"
+                      isClearable
+                      isDisabled={saving}
+                    />
+                  </Form.Group>
+                </Col>
+                <Col xs={12} sm={6}>
+                  <Form.Group controlId="activity-modal-section">
+                    <Form.Label className="fw-semibold">Section</Form.Label>
+                    <AppSelect
+                      inputId="activity-modal-section"
+                      options={sectionOptions}
+                      value={
+                        sectionOptions.find(
+                          (opt) => String(opt.value) === String(modalSectionId)
+                        ) || null
+                      }
+                      onChange={(opt) => handleSectionChange(opt ? opt.value : '')}
+                      placeholder="All Sections"
+                      isClearable
+                      isDisabled={saving || !modalClassId}
+                      isLoading={loadingModalSections}
+                    />
+                  </Form.Group>
+                </Col>
+              </Row>
+
+              <Form.Group controlId="activity-modal-student" className="mb-3">
+                <Form.Label className="fw-semibold">
+                  Student <span className="text-danger">*</span>
+                </Form.Label>
+                <AppSelect
+                  inputId="activity-modal-student"
+                  options={studentOptions}
+                  value={selectedStudentOption}
+                  onChange={(opt) => setSelectedStudentOption(opt || null)}
+                  onInputChange={handleStudentInputChange}
+                  filterOption={() => true}
+                  formatOptionLabel={formatOptionLabel}
+                  isLoading={loadingStudents}
+                  isDisabled={saving}
+                  isClearable
+                  placeholder="Search student by name, admission no, or roll no..."
+                  noOptionsMessage="No active students found"
+                  loadingMessage="Searching students..."
+                />
+              </Form.Group>
+            </>
           ) : pillStudent ? (
             <div className="d-flex align-items-center gap-2 px-3 py-2 rounded border bg-light mb-3">
               <Avatar

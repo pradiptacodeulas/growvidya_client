@@ -767,6 +767,8 @@ const StudentActivitiesManage = () => {
         show={formModal.show}
         mode={formModal.mode}
         activity={formModal.activity}
+        classes={classes}
+        isTeacherPortal={isTeacherPortal}
         onHide={() => setFormModal((prev) => ({ ...prev, show: false }))}
         onSaved={handleActivitySaved}
         onPreviewImage={(info) =>
