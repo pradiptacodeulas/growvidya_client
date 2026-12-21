@@ -22,7 +22,6 @@ import {
   updateInventoryKitApi,
 } from '../../../../api/adminInventory.api';
 import { fetchClassesApi, fetchAcademicYearsApi } from '../../../../api/adminAcademic.api';
-import adminFeesApi from '../../../../api/adminFees.api';
 import {
   unwrapListResponse,
   findSelectOption,
@@ -51,13 +50,11 @@ const createEmptyKitRow = () => ({
 });
 
 const EMPTY_FORM = {
+  academic_year_id: '',
+  class_ids: [],
   bundle_code: '',
   bundle_name: '',
-  class_id: '',
-  academic_year_id: '',
   applicable_gender_id: '',
-  bundle_selling_price: '',
-  fee_component_id: '',
   description: '',
   status: 1,
   items: [createEmptyKitRow()],
@@ -80,17 +77,20 @@ const mapKitToForm = (kit) => {
         }))
       : [createEmptyKitRow()];
 
+  const mappedClassIds = Array.isArray(kit.class_ids) && kit.class_ids.length > 0
+    ? kit.class_ids.map((cid) => String(cid))
+    : Array.isArray(kit.classes) && kit.classes.length > 0
+    ? kit.classes.map((c) => String(c.id))
+    : kit.class_id
+    ? [String(kit.class_id)]
+    : [];
+
   return {
+    academic_year_id: kit.academic_year_id ? String(kit.academic_year_id) : '',
+    class_ids: mappedClassIds,
     bundle_code: kit.bundle_code ?? '',
     bundle_name: kit.bundle_name ?? '',
-    class_id: kit.class_id ? String(kit.class_id) : '',
-    academic_year_id: kit.academic_year_id ? String(kit.academic_year_id) : '',
     applicable_gender_id: kit.applicable_gender_id ? String(kit.applicable_gender_id) : '',
-    bundle_selling_price:
-      kit.bundle_selling_price !== null && kit.bundle_selling_price !== undefined
-        ? String(kit.bundle_selling_price)
-        : '',
-    fee_component_id: kit.fee_component_id ? String(kit.fee_component_id) : '',
     description: kit.description ?? '',
     status: Number(kit.status) === 2 ? 2 : 1,
     items: mappedItems,
@@ -112,7 +112,6 @@ const InventoryKitForm = () => {
   const [items, setItems] = useState([]);
   const [classes, setClasses] = useState([]);
   const [academicYears, setAcademicYears] = useState([]);
-  const [feeComponents, setFeeComponents] = useState([]);
   const [dbOptions, setDbOptions] = useState({ applicableGenders: [] });
 
   const [form, setForm] = useState(() =>
@@ -131,7 +130,6 @@ const InventoryKitForm = () => {
           fetchInventoryItemsApi({ status: 1 }).catch(() => ({ data: [] })),
           fetchClassesApi().catch(() => ({ data: [] })),
           fetchAcademicYearsApi().catch(() => ({ data: [] })),
-          adminFeesApi.getAllComponents().catch(() => ({ data: [] })),
           fetchInventoryOptionsApi().catch(() => ({ data: null })),
         ];
 
@@ -139,7 +137,7 @@ const InventoryKitForm = () => {
           requests.push(fetchInventoryKitByIdApi(id));
         }
 
-        const [itemRes, clsRes, ayRes, feeRes, optRes, kitRes] = await Promise.all(requests);
+        const [itemRes, clsRes, ayRes, optRes, kitRes] = await Promise.all(requests);
         if (!active) return;
 
         setItems(unwrapListResponse(itemRes));
@@ -161,13 +159,6 @@ const InventoryKitForm = () => {
           ? ayRes
           : [];
         setAcademicYears(ayList);
-
-        const feeCompList = Array.isArray(feeRes?.data?.components)
-          ? feeRes.data.components
-          : Array.isArray(feeRes?.components)
-          ? feeRes.components
-          : unwrapListResponse(feeRes);
-        setFeeComponents(feeCompList);
 
         if (optRes?.data) {
           setDbOptions(optRes.data);
@@ -229,9 +220,9 @@ const InventoryKitForm = () => {
     [academicYears]
   );
 
-  const feeComponentOptions = useMemo(
-    () => feeComponents.map((fc) => ({ value: String(fc.id), label: fc.name })),
-    [feeComponents]
+  const selectedClassOptions = useMemo(
+    () => classOptions.filter((opt) => form.class_ids.includes(opt.value)),
+    [classOptions, form.class_ids]
   );
 
   const genderOptions = useMemo(
@@ -304,10 +295,6 @@ const InventoryKitForm = () => {
       toast.warning('Please enter a Bundle Name.');
       return;
     }
-    if (form.bundle_selling_price === '' || Number(form.bundle_selling_price) < 0) {
-      toast.warning('Please enter a valid Bundle Selling Price.');
-      return;
-    }
 
     const cleanItems = form.items
       .filter((i) => Number(i.item_id) > 0 && Number(i.quantity) > 0)
@@ -323,13 +310,11 @@ const InventoryKitForm = () => {
     }
 
     const payload = {
+      academic_year_id: form.academic_year_id ? Number(form.academic_year_id) : null,
+      class_ids: form.class_ids.map((cid) => Number(cid)).filter((cid) => cid > 0),
       bundle_code: form.bundle_code.trim(),
       bundle_name: form.bundle_name.trim(),
-      class_id: form.class_id ? Number(form.class_id) : null,
-      academic_year_id: form.academic_year_id ? Number(form.academic_year_id) : null,
       applicable_gender_id: form.applicable_gender_id ? Number(form.applicable_gender_id) : null,
-      bundle_selling_price: Number(form.bundle_selling_price),
-      fee_component_id: form.fee_component_id ? Number(form.fee_component_id) : null,
       description: form.description.trim() || null,
       status: Number(form.status) === 2 ? 2 : 1,
       items: cleanItems,
@@ -407,6 +392,42 @@ const InventoryKitForm = () => {
                 </h5>
                 <Row className="g-3">
                   <Col md={4}>
+                    <Form.Group controlId="kitAcademicYear">
+                      <Form.Label className="fw-semibold">Academic Year</Form.Label>
+                      <AppSelect
+                        id="kitAcademicYear"
+                        options={academicYearOptions}
+                        value={findSelectOption(academicYearOptions, form.academic_year_id)}
+                        onChange={(opt) =>
+                          setForm({ ...form, academic_year_id: opt ? opt.value : '' })
+                        }
+                        placeholder="All Sessions"
+                        isClearable
+                      />
+                    </Form.Group>
+                  </Col>
+                  <Col md={8}>
+                    <Form.Group controlId="kitClass">
+                      <Form.Label className="fw-semibold">Class</Form.Label>
+                      <AppSelect
+                        id="kitClass"
+                        isMulti
+                        closeMenuOnSelect={false}
+                        options={classOptions}
+                        value={selectedClassOptions}
+                        onChange={(opts) =>
+                          setForm({
+                            ...form,
+                            class_ids: Array.isArray(opts) ? opts.map((o) => String(o.value)) : [],
+                          })
+                        }
+                        placeholder="All Classes (select one or more)"
+                        isClearable
+                      />
+                    </Form.Group>
+                  </Col>
+
+                  <Col md={4}>
                     <Form.Group controlId="kitBundleCode">
                       <Form.Label className="fw-semibold">
                         Bundle Code <span className="text-danger">*</span>
@@ -420,7 +441,7 @@ const InventoryKitForm = () => {
                       />
                     </Form.Group>
                   </Col>
-                  <Col md={isEdit ? 5 : 8}>
+                  <Col md={isEdit ? 3 : 4}>
                     <Form.Group controlId="kitBundleName">
                       <Form.Label className="fw-semibold">
                         Bundle Name <span className="text-danger">*</span>
@@ -434,8 +455,23 @@ const InventoryKitForm = () => {
                       />
                     </Form.Group>
                   </Col>
+                  <Col md={isEdit ? 3 : 4}>
+                    <Form.Group controlId="kitApplicableGender">
+                      <Form.Label className="fw-semibold">Applicable Gender</Form.Label>
+                      <AppSelect
+                        id="kitApplicableGender"
+                        options={genderOptions}
+                        value={findSelectOption(genderOptions, form.applicable_gender_id)}
+                        onChange={(opt) =>
+                          setForm({ ...form, applicable_gender_id: opt ? opt.value : '' })
+                        }
+                        placeholder="All Genders"
+                        isClearable
+                      />
+                    </Form.Group>
+                  </Col>
                   {isEdit && (
-                    <Col md={3}>
+                    <Col md={2}>
                       <Form.Group controlId="kitStatus">
                         <Form.Label className="fw-semibold">Status</Form.Label>
                         <AppSelect
@@ -451,86 +487,6 @@ const InventoryKitForm = () => {
                       </Form.Group>
                     </Col>
                   )}
-
-                  <Col md={4}>
-                    <Form.Group controlId="kitClass">
-                      <Form.Label className="fw-semibold">Class</Form.Label>
-                      <AppSelect
-                        id="kitClass"
-                        options={classOptions}
-                        value={findSelectOption(classOptions, form.class_id)}
-                        onChange={(opt) => setForm({ ...form, class_id: opt ? opt.value : '' })}
-                        placeholder="All Classes"
-                        isClearable
-                      />
-                    </Form.Group>
-                  </Col>
-                  <Col md={4}>
-                    <Form.Group controlId="kitAcademicYear">
-                      <Form.Label className="fw-semibold">Academic Year</Form.Label>
-                      <AppSelect
-                        id="kitAcademicYear"
-                        options={academicYearOptions}
-                        value={findSelectOption(academicYearOptions, form.academic_year_id)}
-                        onChange={(opt) =>
-                          setForm({ ...form, academic_year_id: opt ? opt.value : '' })
-                        }
-                        placeholder="All Sessions"
-                        isClearable
-                      />
-                    </Form.Group>
-                  </Col>
-                  <Col md={4}>
-                    <Form.Group controlId="kitApplicableGender">
-                      <Form.Label className="fw-semibold">Applicable Gender</Form.Label>
-                      <AppSelect
-                        id="kitApplicableGender"
-                        options={genderOptions}
-                        value={findSelectOption(genderOptions, form.applicable_gender_id)}
-                        onChange={(opt) =>
-                          setForm({ ...form, applicable_gender_id: opt ? opt.value : '' })
-                        }
-                        placeholder="All Genders"
-                        isClearable
-                      />
-                    </Form.Group>
-                  </Col>
-
-                  <Col md={4}>
-                    <Form.Group controlId="kitSellingPrice">
-                      <Form.Label className="fw-semibold">
-                        Bundle Selling Price (₹) <span className="text-danger">*</span>
-                      </Form.Label>
-                      <Form.Control
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        placeholder="0.00"
-                        value={form.bundle_selling_price}
-                        onChange={(e) =>
-                          setForm({ ...form, bundle_selling_price: e.target.value })
-                        }
-                        required
-                      />
-                    </Form.Group>
-                  </Col>
-                  <Col md={8}>
-                    <Form.Group controlId="kitFeeComponent">
-                      <Form.Label className="fw-semibold">
-                        Linked Fee Component (Optional)
-                      </Form.Label>
-                      <AppSelect
-                        id="kitFeeComponent"
-                        options={feeComponentOptions}
-                        value={findSelectOption(feeComponentOptions, form.fee_component_id)}
-                        onChange={(opt) =>
-                          setForm({ ...form, fee_component_id: opt ? opt.value : '' })
-                        }
-                        placeholder="Default Fee Heading"
-                        isClearable
-                      />
-                    </Form.Group>
-                  </Col>
 
                   <Col xs={12}>
                     <Form.Group controlId="kitDescription">

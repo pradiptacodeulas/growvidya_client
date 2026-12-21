@@ -214,9 +214,7 @@ const InventoryIssueForm = () => {
     () =>
       kits.map((k) => ({
         value: String(k.id),
-        label: `${k.bundle_name} (${k.bundle_code}) - ₹${Number(
-          k.bundle_selling_price || 0
-        ).toLocaleString('en-IN')}`,
+        label: `${k.bundle_name} (${k.bundle_code})`,
       })),
     [kits]
   );
@@ -237,7 +235,13 @@ const InventoryIssueForm = () => {
 
   const estimatedTotal = useMemo(() => {
     if (selectedKit) {
-      return Number(selectedKit.bundle_selling_price || 0);
+      if (selectedKit.allocated_total !== undefined && selectedKit.allocated_total !== null) {
+        return Number(selectedKit.allocated_total || 0);
+      }
+      return (selectedKit.items || []).reduce(
+        (sum, ki) => sum + Number(ki.quantity || 0) * Number(ki.unit_price_allocated || 0),
+        0
+      );
     }
     return form.items.reduce(
       (sum, row) => sum + Number(row.issued_qty || 0) * Number(row.unit_selling_price || 0),
@@ -605,10 +609,10 @@ const InventoryIssueForm = () => {
                       </div>
                     </div>
                     <div className="text-end">
-                      <div className="small text-muted">Bundle Price</div>
+                      <div className="small text-muted">Allocated Items Total</div>
                       <div className="fw-bold fs-5">
                         ₹
-                        {Number(selectedKit.bundle_selling_price || 0).toLocaleString('en-IN', {
+                        {estimatedTotal.toLocaleString('en-IN', {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
                         })}

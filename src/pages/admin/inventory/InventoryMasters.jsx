@@ -909,33 +909,39 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
                     <th>Class / Session</th>
                     <th>Composition</th>
                     <th>Status</th>
-                    <th className="text-end">Price (₹)</th>
                     <th className="text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {kitsLoading ? (
                     <tr>
-                      <td colSpan={7} className="text-center py-4 text-muted">
+                      <td colSpan={6} className="text-center py-4 text-muted">
                         <Spinner animation="border" size="sm" className="me-2" />
                         Loading academic kit bundles...
                       </td>
                     </tr>
                   ) : kits.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="text-center py-4 text-muted">
+                      <td colSpan={6} className="text-center py-4 text-muted">
                         {debouncedKitSearch || kitClassFilter || kitAcademicYearFilter
                           ? 'No academic kit bundles match your filters.'
                           : 'No academic kit bundles configured yet.'}
                       </td>
                     </tr>
                   ) : (
-                    kits.map((k) => (
+                    kits.map((k) => {
+                      const classLabel =
+                        Array.isArray(k.classes) && k.classes.length > 0
+                          ? k.classes.map((c) => `Class ${c.class_name}`).join(', ')
+                          : k.class_name
+                          ? `Class ${k.class_name}`
+                          : 'All Classes';
+                      return (
                       <tr key={k.id}>
                         <td className="fw-semibold text-primary">{k.bundle_code}</td>
                         <td className="fw-bold text-dark">{k.bundle_name}</td>
                         <td>
-                          {k.class_name ? `Class ${k.class_name}` : 'All Classes'}
+                          {classLabel}
                           {k.academic_year ? ` (${k.academic_year})` : ''}
                         </td>
                         <td className="small">
@@ -949,9 +955,6 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
                           ) : (
                             <Badge bg="success">Active</Badge>
                           )}
-                        </td>
-                        <td className="text-end fw-bold">
-                          ₹{Number(k.bundle_selling_price || 0).toLocaleString('en-IN')}
                         </td>
                         <td className="text-end">
                           <Stack direction="horizontal" gap={1} className="justify-content-end">
@@ -980,7 +983,8 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
                           </Stack>
                         </td>
                       </tr>
-                    ))
+                      );
+                    })
                   )}
                 </tbody>
               </Table>

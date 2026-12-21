@@ -223,25 +223,38 @@ const ParentInventory = () => {
                 </p>
               ) : (
                 <div className="d-flex flex-column gap-2">
-                  {data.applicableKits.map((k) => (
-                    <div className="border rounded p-3 bg-white" key={k.id}>
-                      <div className="d-flex justify-content-between align-items-center mb-1 gap-2">
-                        <span className="fw-semibold text-dark">{k.bundle_name}</span>
-                        <Badge
-                          bg="primary-subtle"
-                          text="primary-emphasis"
-                          className="border border-primary-subtle"
-                        >
-                          ₹{Number(k.bundle_selling_price || 0).toLocaleString('en-IN')}
-                        </Badge>
+                  {data.applicableKits.map((k) => {
+                    const kitTotal =
+                      k.allocated_total !== undefined && k.allocated_total !== null
+                        ? Number(k.allocated_total || 0)
+                        : (k.items || []).reduce(
+                            (sum, ki) =>
+                              sum +
+                              Number(ki.quantity || 0) * Number(ki.unit_price_allocated || 0),
+                            0
+                          );
+                    return (
+                      <div className="border rounded p-3 bg-white" key={k.id}>
+                        <div className="d-flex justify-content-between align-items-center mb-1 gap-2">
+                          <span className="fw-semibold text-dark">{k.bundle_name}</span>
+                          {kitTotal > 0 && (
+                            <Badge
+                              bg="primary-subtle"
+                              text="primary-emphasis"
+                              className="border border-primary-subtle"
+                            >
+                              ₹{kitTotal.toLocaleString('en-IN')}
+                            </Badge>
+                          )}
+                        </div>
+                        <span className="small text-muted d-block">
+                          {(k.items || [])
+                            .map((ki) => `${ki.item_name} (${Number(ki.quantity)})`)
+                            .join(', ') || '-'}
+                        </span>
                       </div>
-                      <span className="small text-muted d-block">
-                        {(k.items || [])
-                          .map((ki) => `${ki.item_name} (${Number(ki.quantity)})`)
-                          .join(', ') || '-'}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </Card.Body>
