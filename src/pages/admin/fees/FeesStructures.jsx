@@ -1207,18 +1207,11 @@ const FeesStructures = () => {
                           </tr>
                         ))
                       ) : (
-                        <>
-                          <tr>
-                            <td>1</td>
-                            <td className="fw-semibold text-dark">Simurali-Chakdaha Main</td>
-                            <td className="text-end fw-bold text-primary">₹800.00</td>
-                          </tr>
-                          <tr>
-                            <td>2</td>
-                            <td className="fw-semibold text-dark">MADANPUR-SIMURALI (MAIN)</td>
-                            <td className="text-end fw-bold text-primary">₹1000.00</td>
-                          </tr>
-                        </>
+                        <tr>
+                          <td colSpan={3} className="text-center text-muted py-3">
+                            No transport routes registered yet.
+                          </td>
+                        </tr>
                       )}
                     </tbody>
                   </Table>
