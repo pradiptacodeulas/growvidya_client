@@ -8,7 +8,7 @@ import { fetchStudentNoticesApi } from '../../api/studentPortal.api';
 import { resolveImageUrl } from '../../utils/url.util';
 import Avatar from '../common/Avatar';
 import StudentNotificationDropdown from './StudentNotificationDropdown';
-import logoLight from '../../assets/logo_light.png';
+import logoDark from '../../assets/logo_dark.png';
 
 const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
   const dispatch = useDispatch();
@@ -77,7 +77,7 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
         title={isMobileMenuOpen ? 'Close Menu' : 'Open Menu'}
       >
         {isMobileMenuOpen ? (
-          <i className="ti ti-x fs-4 text-white"></i>
+          <i className="ti ti-x fs-4 text-primary"></i>
         ) : (
           <span className="bar-icon">
             <span></span>
@@ -94,7 +94,7 @@ const StudentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
             className="d-flex d-lg-none align-items-center text-decoration-none me-2"
           >
             <img
-              src={logoLight}
+              src={logoDark}
               alt="Growvidya Logo"
               style={{ height: '30px', width: 'auto', maxWidth: '135px', objectFit: 'contain' }}
             />

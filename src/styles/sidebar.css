@@ -261,9 +261,8 @@ table.small tbody td,
     left: var(--sidebar-width);
     width: auto;
     height: 56px;
-    background: var(--bs-primary, #0a2540);
-    color: rgba(255, 255, 255, 0.92);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--bs-body-bg, #ffffff);
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
     z-index: 1020;
     transition: left 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   }
@@ -412,9 +411,8 @@ table.small tbody td,
     right: 0;
     width: auto;
     height: 56px;
-    background: var(--bs-primary, #0a2540);
-    color: rgba(255, 255, 255, 0.92);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--bs-body-bg, #ffffff);
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
     z-index: 1020;
   }
 
@@ -428,7 +426,7 @@ table.small tbody td,
     width: 40px;
     height: 40px;
     padding: 0;
-    color: #ffffff;
+    color: var(--bs-primary, #0a2540);
     z-index: 1030;
     cursor: pointer;
     text-decoration: none;
@@ -446,7 +444,7 @@ table.small tbody td,
     width: 22px;
     height: 2.5px;
     border-radius: 2px;
-    background-color: #ffffff;
+    background-color: var(--bs-primary, #0a2540);
   }
 
   .header .mobile_btn .bar-icon span:nth-child(2) {
@@ -468,43 +466,16 @@ table.small tbody td,
   }
 }
 
-/* Primary Navy Header Icon Action Buttons & Portal Badge */
-.header .user-menu > div > .btn-outline-secondary,
-.header .user-menu > div > .dropdown > .btn-outline-secondary {
-  color: rgba(255, 255, 255, 0.9);
-  background-color: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.22);
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-.header .user-menu > div > .btn-outline-secondary:hover,
-.header .user-menu > div > .btn-outline-secondary:focus-visible,
-.header .user-menu > div > .dropdown > .btn-outline-secondary:hover,
-.header .user-menu > div > .dropdown > .btn-outline-secondary:focus-visible,
-.header .user-menu > div > .dropdown > .btn-outline-secondary.show {
-  color: #ffffff;
-  background-color: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.38);
-}
-
-.header .header-portal-badge {
-  background-color: rgba(255, 255, 255, 0.14) !important;
-  color: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.24) !important;
-}
-
 /* Admin Navbar Branch Switcher */
 .branch-switcher-toggle {
   background-color: transparent;
-  color: #ffffff !important;
   border-radius: 6px;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease;
 }
 
 .branch-switcher-toggle:hover,
 .branch-switcher-toggle.show {
-  background-color: rgba(255, 255, 255, 0.14);
-  color: #ffffff !important;
+  background-color: #f3f4f6;
 }
 
 .branch-switcher-label {
