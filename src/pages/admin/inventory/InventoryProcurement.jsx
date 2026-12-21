@@ -550,52 +550,53 @@ const InventoryProcurement = () => {
                             {(() => {
                               const statusUpper = String(r.req_status || '').toUpperCase();
                               const isPendingApproval = ['PENDING', 'DRAFT'].includes(statusUpper);
-                              const actionItems = isPendingApproval
-                                ? [
-                                    {
-                                      key: 'edit',
-                                      label: 'Edit',
-                                      icon: 'ti ti-edit',
-                                      variant: 'primary',
-                                      disabled: isActing,
-                                      onClick: () =>
-                                        navigate(`/admin/inventory/requisitions/edit/${r.id}`, {
-                                          state: { requisition: r },
-                                        }),
-                                    },
-                                    ...(statusUpper === 'PENDING'
-                                      ? [
-                                          { divider: true },
-                                          {
-                                            key: 'approve',
-                                            label: isActing ? 'Processing...' : 'Approve',
-                                            icon: 'ti ti-check',
-                                            variant: 'success',
-                                            disabled: isActing,
-                                            onClick: () => handleReviewRequisition(r, 'APPROVE'),
-                                          },
-                                          {
-                                            key: 'reject',
-                                            label: 'Reject',
-                                            icon: 'ti ti-x',
-                                            variant: 'danger',
-                                            disabled: isActing,
-                                            onClick: () => handleReviewRequisition(r, 'REJECT'),
-                                          },
-                                        ]
-                                      : []),
-                                  ]
-                                : [
-                                    {
-                                      key: 'view',
-                                      label: 'View',
-                                      icon: 'ti ti-eye',
-                                      onClick: () =>
-                                        navigate(`/admin/inventory/requisitions/view/${r.id}`, {
-                                          state: { requisition: r },
-                                        }),
-                                    },
-                                  ];
+                              const actionItems = [
+                                {
+                                  key: 'view',
+                                  label: 'View',
+                                  icon: 'ti ti-eye',
+                                  onClick: () =>
+                                    navigate(`/admin/inventory/requisitions/view/${r.id}`, {
+                                      state: { requisition: r },
+                                    }),
+                                },
+                                ...(isPendingApproval
+                                  ? [
+                                      {
+                                        key: 'edit',
+                                        label: 'Edit',
+                                        icon: 'ti ti-edit',
+                                        variant: 'primary',
+                                        disabled: isActing,
+                                        onClick: () =>
+                                          navigate(`/admin/inventory/requisitions/edit/${r.id}`, {
+                                            state: { requisition: r },
+                                          }),
+                                      },
+                                    ]
+                                  : []),
+                                ...(statusUpper === 'PENDING'
+                                  ? [
+                                      { divider: true },
+                                      {
+                                        key: 'approve',
+                                        label: isActing ? 'Processing...' : 'Approve',
+                                        icon: 'ti ti-check',
+                                        variant: 'success',
+                                        disabled: isActing,
+                                        onClick: () => handleReviewRequisition(r, 'APPROVE'),
+                                      },
+                                      {
+                                        key: 'reject',
+                                        label: 'Reject',
+                                        icon: 'ti ti-x',
+                                        variant: 'danger',
+                                        disabled: isActing,
+                                        onClick: () => handleReviewRequisition(r, 'REJECT'),
+                                      },
+                                    ]
+                                  : []),
+                              ];
 
                               return (
                                 <TableActionMenu
