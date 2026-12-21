@@ -20,9 +20,6 @@ import {
 import { usePermission } from '../../../hooks/usePermission';
 import adminFeesApi from '../../../api/adminFees.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
-import { fetchRoutesApi } from '../../../api/adminTransport.api';
-import { fetchHostelsApi } from '../../../api/adminHostel.api';
-import { fetchBranchesApi } from '../../../api/branch.api';
 import NoData from '../../../components/common/NoData';
 import AppSelect from '../../../components/common/AppSelect';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
@@ -99,10 +96,6 @@ const FeesStructures = () => {
   const [structures, setStructures] = useState([]);
   const [classes, setClasses] = useState([]);
   const [academicYears, setAcademicYears] = useState([]);
-  const [, setFeeComponents] = useState([]);
-  const [transportRoutes, setTransportRoutes] = useState([]);
-  const [hostels, setHostels] = useState([]);
-  const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Filters, Search & Pagination
@@ -111,10 +104,6 @@ const FeesStructures = () => {
   const [selectedStatus, setSelectedStatus] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-
-  // Modal State for View / Details
-  const [showViewModal, setShowViewModal] = useState(false);
-  const [viewStructure, setViewStructure] = useState(null);
 
   const [reloadTrigger, setReloadTrigger] = useState(0);
 
@@ -132,16 +121,11 @@ const FeesStructures = () => {
     let isMounted = true;
     const fetchInitialData = async () => {
       try {
-        const [structRes, classRes, yearRes, compRes, routesRes, hostelsRes, branchRes] =
-          await Promise.all([
-            adminFeesApi.getAllStructures(),
-            adminAcademicApi.getAllClasses({ status: 1 }).catch(() => ({ data: [] })),
-            adminAcademicApi.getAllAcademicYears({ status: 1 }).catch(() => ({ data: [] })),
-            adminFeesApi.getAllComponents({ status: 1 }).catch(() => ({ data: { components: [] } })),
-            fetchRoutesApi().catch(() => ({ data: [] })),
-            fetchHostelsApi().catch(() => ({ data: [] })),
-            fetchBranchesApi().catch(() => ({ data: [] })),
-          ]);
+        const [structRes, classRes, yearRes] = await Promise.all([
+          adminFeesApi.getAllStructures(),
+          adminAcademicApi.getAllClasses({ status: 1 }).catch(() => ({ data: [] })),
+          adminAcademicApi.getAllAcademicYears({ status: 1 }).catch(() => ({ data: [] })),
+        ]);
 
         const structsList = structRes?.data?.structures || [];
         const classesList = Array.isArray(classRes?.data)
@@ -156,28 +140,11 @@ const FeesStructures = () => {
           : Array.isArray(yearRes?.data)
           ? yearRes.data
           : [];
-        const compsList =
-          compRes?.data?.components || (Array.isArray(compRes?.data) ? compRes.data : []);
-        const routesList = Array.isArray(routesRes?.data)
-          ? routesRes.data
-          : Array.isArray(routesRes?.routes)
-          ? routesRes.routes
-          : [];
-        const hostelsList = Array.isArray(hostelsRes?.data) ? hostelsRes.data : [];
-        const branchesList = Array.isArray(branchRes?.data)
-          ? branchRes.data
-          : Array.isArray(branchRes)
-          ? branchRes
-          : [];
 
         if (isMounted) {
           setStructures(structsList);
           setClasses(classesList);
           setAcademicYears(yearsList);
-          setFeeComponents(compsList);
-          setBranches(branchesList);
-          if (routesList.length > 0) setTransportRoutes(routesList);
-          if (hostelsList.length > 0) setHostels(hostelsList);
         }
       } catch (err) {
         console.error('Failed to load fee structures initial data:', err);
@@ -217,35 +184,6 @@ const FeesStructures = () => {
     return struct.class_name || struct.class_names || 'All Classes';
   };
 
-  const handleOpenViewModal = async (struct) => {
-    try {
-      const res = await adminFeesApi.getStructureById(struct.id);
-      const detail = res?.data || struct;
-      const merged = {
-        ...struct,
-        ...detail,
-        class_name: detail.class_name || struct.class_name,
-        class_names: detail.class_names || struct.class_names,
-        academic_year: detail.academic_year || struct.academic_year,
-        branch_name: detail.branch_name || struct.branch_name,
-      };
-      if (!merged.branch_name && merged.branch_id) {
-        const foundBranch = branches.find((b) => String(b.id) === String(merged.branch_id));
-        if (foundBranch) merged.branch_name = foundBranch.branch_name;
-      }
-      setViewStructure(merged);
-      setShowViewModal(true);
-    } catch {
-      const fallback = { ...struct };
-      if (!fallback.branch_name && fallback.branch_id) {
-        const foundBranch = branches.find((b) => String(b.id) === String(fallback.branch_id));
-        if (foundBranch) fallback.branch_name = foundBranch.branch_name;
-      }
-      setViewStructure(fallback);
-      setShowViewModal(true);
-    }
-  };
-
   // Publish Confirmation Modal State
   const [publishModal, setPublishModal] = useState({
     show: false,
@@ -273,7 +211,6 @@ const FeesStructures = () => {
       const res = await adminFeesApi.togglePublishStructure(publishModal.struct.id, 1);
       toast.success(res?.message || 'Fee structure published successfully.');
       setPublishModal({ show: false, struct: null, processing: false });
-      setShowViewModal(false);
       setReloadTrigger((prev) => prev + 1);
     } catch (err) {
       console.error('Failed to publish fee structure:', err);
@@ -313,9 +250,6 @@ const FeesStructures = () => {
           `Fee structure marked ${statusModal.targetStatus === 1 ? 'Active' : 'Inactive'}.`
       );
       setStatusModal({ show: false, struct: null, targetStatus: 1, processing: false });
-      if (showViewModal && viewStructure?.id === statusModal.struct.id) {
-        setViewStructure((prev) => ({ ...prev, status: statusModal.targetStatus }));
-      }
       setReloadTrigger((prev) => prev + 1);
     } catch (err) {
       console.error('Failed to update status:', err);
@@ -395,25 +329,6 @@ const FeesStructures = () => {
     const startIdx = (safePage - 1) * pageSize;
     return filteredStructures.slice(startIdx, startIdx + pageSize);
   }, [filteredStructures, safePage, pageSize]);
-
-  // Derived View Modal data
-  const viewComps = viewStructure?.components || [];
-  const viewAcademicKits = viewStructure?.academic_kits || [];
-  const viewHasHostelComp = viewComps.some((c) => {
-    const name = String(c.component_name || c.name || '').toLowerCase();
-    const code = String(c.code || c.component_code || '').toLowerCase();
-    return name.includes('hostel') || code === 'hostel';
-  });
-  const viewHasTransportComp = viewComps.some((c) => {
-    const name = String(c.component_name || c.name || '').toLowerCase();
-    const code = String(c.code || c.component_code || '').toLowerCase();
-    return name.includes('transport') || code === 'trans';
-  });
-  const {
-    componentsTotal: viewCompsTotal,
-    academicKitsTotal: viewAcademicKitsTotal,
-    totalAmount: viewTotalFee,
-  } = computeStructureTotals(viewStructure);
 
   return (
     <div className="content">
@@ -693,10 +608,11 @@ const FeesStructures = () => {
                     <td>
                       <Stack direction="horizontal" gap={1} className="flex-wrap">
                         <Button
-                          type="button"
+                          as={Link}
+                          to={`/admin/fees/structures/view/${encodeParam(struct.id)}`}
+                          state={{ structure: struct }}
                           size="sm"
                           variant="outline-info"
-                          onClick={() => handleOpenViewModal(struct)}
                           title="View Details"
                         >
                           <i className="ti ti-eye me-1"></i>View
@@ -781,485 +697,6 @@ const FeesStructures = () => {
           loading={loading}
         />
       </Card>
-
-      {/* View Structure Details Modal */}
-      <Modal
-        show={showViewModal && Boolean(viewStructure)}
-        onHide={() => setShowViewModal(false)}
-        centered
-        size="lg"
-        scrollable
-      >
-        <Modal.Header closeButton closeVariant="white" className="bg-info text-white">
-          <Modal.Title as="h5" className="text-white fw-bold">
-            Fee Structure Details
-          </Modal.Title>
-        </Modal.Header>
-
-        {viewStructure && (
-          <>
-            <Modal.Body className="p-4">
-              <Row className="g-3 mb-4 pb-3 border-bottom align-items-start">
-                <Col xs={12} md={6}>
-                  <div className="text-muted small text-uppercase fw-semibold mb-1">
-                    Structure Name
-                  </div>
-                  <h5 className="fw-bold text-dark mb-0 text-break">
-                    {viewStructure.name || '-'}
-                  </h5>
-                </Col>
-                <Col xs={12} md={6}>
-                  <div className="text-muted small text-uppercase fw-semibold mb-1">
-                    Campus / Branch
-                  </div>
-                  <div>
-                    {viewStructure.branch_name ? (
-                      <Badge
-                        bg="primary-subtle"
-                        text="primary"
-                        className="text-wrap text-start text-break py-1 px-2 border border-primary-subtle d-inline-flex align-items-center"
-                        style={{
-                          whiteSpace: 'normal',
-                          wordBreak: 'break-word',
-                          maxWidth: '100%',
-                          lineHeight: '1.4',
-                        }}
-                      >
-                        <i className="ti ti-building me-1 flex-shrink-0"></i>
-                        <span>{viewStructure.branch_name}</span>
-                      </Badge>
-                    ) : (
-                      <span className="text-muted">—</span>
-                    )}
-                  </div>
-                </Col>
-                <Col xs={12} md={5}>
-                  <div className="text-muted small text-uppercase fw-semibold mb-1">
-                    Target Class
-                  </div>
-                  <div>
-                    <Badge
-                      bg="primary"
-                      className="text-wrap text-start text-break py-1 px-2 d-inline-flex align-items-center"
-                      style={{
-                        whiteSpace: 'normal',
-                        wordBreak: 'break-word',
-                        maxWidth: '100%',
-                        lineHeight: '1.4',
-                      }}
-                    >
-                      <i className="ti ti-school me-1 flex-shrink-0"></i>
-                      <span>{getClassNamesDisplay(viewStructure)}</span>
-                    </Badge>
-                  </div>
-                </Col>
-                <Col xs={12} md={3}>
-                  <div className="text-muted small text-uppercase fw-semibold mb-1">
-                    Academic Year
-                  </div>
-                  <div className="d-inline-flex align-items-center gap-2 py-1 text-dark fw-semibold">
-                    <i className="ti ti-calendar text-muted"></i>
-                    <span>{viewStructure.academic_year || '-'}</span>
-                  </div>
-                </Col>
-                <Col xs={6} md={2}>
-                  <div className="text-muted small text-uppercase fw-semibold mb-1">Publish</div>
-                  <div>
-                    {viewStructure.is_published === 1 ? (
-                      <Badge bg="success" className="py-1 px-2">
-                        <i className="ti ti-check me-1"></i>Published
-                      </Badge>
-                    ) : (
-                      <Badge bg="warning" text="dark" className="py-1 px-2">
-                        <i className="ti ti-clock me-1"></i>Draft
-                      </Badge>
-                    )}
-                  </div>
-                </Col>
-                <Col xs={6} md={2}>
-                  <div className="text-muted small text-uppercase fw-semibold mb-1">Status</div>
-                  <div>
-                    {Number(viewStructure.status) === 2 ? (
-                      <Badge
-                        bg="danger-subtle"
-                        text="danger"
-                        className="border border-danger-subtle py-1 px-2"
-                      >
-                        <i className="ti ti-circle-x me-1"></i>Inactive
-                      </Badge>
-                    ) : (
-                      <Badge
-                        bg="success-subtle"
-                        text="success"
-                        className="border border-success-subtle py-1 px-2"
-                      >
-                        <i className="ti ti-circle-check me-1"></i>Active
-                      </Badge>
-                    )}
-                  </div>
-                </Col>
-              </Row>
-
-              <Row className="g-3 mb-4 p-3 bg-light rounded border mx-0">
-                <Col xs={6} md={2}>
-                  <small className="text-muted d-block">Start Month &amp; Day</small>
-                  <span className="fw-bold text-primary">
-                    {getMonthName(viewStructure.start_month || 1)}, Day{' '}
-                    {viewStructure.generate_on_day || 1}
-                  </span>
-                </Col>
-                <Col xs={6} md={2}>
-                  <small className="text-muted d-block">Billing Frequency</small>
-                  <span className="fw-bold text-dark">{viewStructure.frequency || '-'}</span>
-                </Col>
-                <Col xs={6} md={2}>
-                  <small className="text-muted d-block">Total Fee</small>
-                  <span className="fw-bold text-success">
-                    ₹
-                    {viewTotalFee.toLocaleString('en-IN', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </span>
-                </Col>
-                <Col xs={6} md={2}>
-                  <small className="text-muted d-block">Due Day</small>
-                  <span className="fw-bold text-dark">Day {viewStructure.due_day || 10}</span>
-                </Col>
-                <Col xs={6} md={2}>
-                  <small className="text-muted d-block">Grace Period</small>
-                  <span className="fw-bold text-dark">
-                    {viewStructure.grace_period_days || 0} Days
-                  </span>
-                </Col>
-                <Col xs={6} md={2}>
-                  <small className="text-muted d-block">Late Fee Rule</small>
-                  <span className="fw-bold text-danger">
-                    {parseFloat(viewStructure.late_fee_amount) > 0
-                      ? `₹${parseFloat(viewStructure.late_fee_amount).toFixed(2)}`
-                      : 'None'}
-                  </span>
-                </Col>
-              </Row>
-
-              <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-                <h6 className="fw-bold text-dark mb-0">
-                  Fee Line Items / Components Breakdown
-                </h6>
-                <Badge
-                  bg="primary-subtle"
-                  text="primary"
-                  className="py-2 px-3 border border-primary-subtle fw-semibold"
-                >
-                  Components Total: ₹
-                  {viewCompsTotal.toLocaleString('en-IN', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </Badge>
-              </div>
-
-              <Table striped bordered hover responsive className="align-middle mb-0">
-                <thead className="table-light">
-                  <tr>
-                    <th>#</th>
-                    <th>Component Name</th>
-                    <th>Code</th>
-                    <th className="text-end">Amount (₹)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {viewComps.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="text-center text-muted py-3">
-                        No fee components configured for this structure.
-                      </td>
-                    </tr>
-                  ) : (
-                    viewComps.map((comp, idx) => {
-                      const amt = parseFloat(comp.amount) || 0;
-                      const compNameLower = String(
-                        comp.component_name || comp.name || ''
-                      ).toLowerCase();
-                      const compCodeLower = String(
-                        comp.code || comp.component_code || ''
-                      ).toLowerCase();
-                      const isDynamic =
-                        compNameLower.includes('hostel') ||
-                        compNameLower.includes('transport') ||
-                        compCodeLower === 'hostel' ||
-                        compCodeLower === 'trans';
-
-                      return (
-                        <tr key={`vc-${comp.id || idx}`}>
-                          <td>{idx + 1}</td>
-                          <td className="fw-semibold text-dark">
-                            {comp.component_name || comp.name}
-                          </td>
-                          <td>
-                            <Badge bg="light" text="secondary" className="border">
-                              {comp.code || comp.component_code || '-'}
-                            </Badge>
-                          </td>
-                          <td className="text-end fw-bold text-dark">
-                            {isDynamic && amt === 0 ? (
-                              <Badge bg="light" text="primary" className="border">
-                                <i className="ti ti-user-check me-1"></i>Dynamic per Student
-                              </Badge>
-                            ) : (
-                              `₹${amt.toFixed(2)}`
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-                <tfoot className="table-light border-top">
-                  <tr>
-                    <th colSpan={3} className="text-end fw-bold">
-                      Components Total:
-                    </th>
-                    <th className="text-end fw-bold text-dark fs-6">
-                      ₹
-                      {viewCompsTotal.toLocaleString('en-IN', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </th>
-                  </tr>
-                </tfoot>
-              </Table>
-
-              {/* Academic Kits Breakdown Section */}
-              {viewAcademicKits.length > 0 && (
-                <div className="mt-4">
-                  <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-                    <h6 className="fw-bold text-dark mb-0">Academic Kit</h6>
-                    <Badge
-                      bg="primary-subtle"
-                      text="primary"
-                      className="py-2 px-3 border border-primary-subtle fw-semibold"
-                    >
-                      Kit Total: ₹
-                      {viewAcademicKitsTotal.toLocaleString('en-IN', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </Badge>
-                  </div>
-                  <Table striped bordered hover responsive className="align-middle mb-0">
-                    <thead className="table-light">
-                      <tr>
-                        <th style={{ width: '60px' }}>#</th>
-                        <th>Academic Kit</th>
-                        <th>Kit Items</th>
-                        <th className="text-end" style={{ width: '180px' }}>
-                          Kit Value (₹)
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {viewAcademicKits.map((kit, idx) => {
-                        const kItems = Array.isArray(kit.items) ? kit.items : [];
-                        const kVal = parseFloat(kit.allocated_total ?? kit.amount) || 0;
-                        return (
-                          <tr key={`vk-${kit.id || idx}`}>
-                            <td>{idx + 1}</td>
-                            <td>
-                              <div className="fw-semibold text-dark">{kit.bundle_name}</div>
-                              {kit.bundle_code && (
-                                <Badge bg="light" text="primary" className="border mt-1">
-                                  {kit.bundle_code}
-                                </Badge>
-                              )}
-                            </td>
-                            <td className="small">
-                              {kItems.length === 0 ? (
-                                <span className="text-muted">-</span>
-                              ) : (
-                                <div className="d-flex flex-wrap gap-1">
-                                  {kItems.map((it, itemIdx) => (
-                                    <Badge
-                                      key={`vk-item-${it.id || itemIdx}`}
-                                      bg="light"
-                                      text="dark"
-                                      className="border fw-normal"
-                                    >
-                                      {it.item_name} &times; {Number(it.quantity || 0)}
-                                      {it.unit_symbol ? ` ${it.unit_symbol}` : ''}
-                                    </Badge>
-                                  ))}
-                                </div>
-                              )}
-                            </td>
-                            <td className="text-end fw-bold text-dark">
-                              ₹
-                              {kVal.toLocaleString('en-IN', {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2,
-                              })}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                    <tfoot className="table-light border-top">
-                      <tr>
-                        <th colSpan={3} className="text-end fw-bold">
-                          Kit Total:
-                        </th>
-                        <th className="text-end fw-bold text-dark fs-6">
-                          ₹
-                          {viewAcademicKitsTotal.toLocaleString('en-IN', {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}
-                        </th>
-                      </tr>
-                    </tfoot>
-                  </Table>
-                </div>
-              )}
-
-              {/* Combined Grand Total Summary */}
-              {viewAcademicKits.length > 0 && (
-                <div className="mt-3 p-3 bg-light border border-primary-subtle rounded d-flex align-items-center justify-content-end gap-2">
-                  <span className="fw-bold text-dark fs-6">Total Amount:</span>
-                  <span className="fw-bold text-primary fs-5">
-                    ₹
-                    {viewTotalFee.toLocaleString('en-IN', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </span>
-                </div>
-              )}
-
-              {/* Hostel Fees Breakdown Section */}
-              {viewHasHostelComp && (
-                <div className="mt-4">
-                  <h6 className="fw-bold text-dark mb-3">
-                    Hostel List &amp; Fee Amount
-                  </h6>
-                  <Table striped bordered hover responsive className="align-middle mb-0">
-                    <thead className="table-light">
-                      <tr>
-                        <th style={{ width: '60px' }}>#</th>
-                        <th>Hostel Name</th>
-                        <th className="text-end" style={{ width: '200px' }}>
-                          Hostel Fee (₹)
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {hostels.length === 0 ? (
-                        <tr>
-                          <td colSpan={3} className="text-center text-muted py-3">
-                            No hostels registered yet.
-                          </td>
-                        </tr>
-                      ) : (
-                        hostels.map((h, idx) => (
-                          <tr key={`h-${h.id || idx}`}>
-                            <td>{idx + 1}</td>
-                            <td className="fw-semibold text-dark">
-                              {h.hostel_name || h.name || 'Hostel'}
-                            </td>
-                            <td className="text-end fw-bold text-primary">
-                              ₹{parseFloat(h.hostel_fee || h.fee || 0).toFixed(2)}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </Table>
-                </div>
-              )}
-
-              {/* Transport Fees Breakdown Section */}
-              {viewHasTransportComp && (
-                <div className="mt-4">
-                  <h6 className="fw-bold text-dark mb-3">
-                    Transport Route List &amp; Fare Amount
-                  </h6>
-                  <Table striped bordered hover responsive className="align-middle mb-0">
-                    <thead className="table-light">
-                      <tr>
-                        <th style={{ width: '60px' }}>#</th>
-                        <th>Route Name</th>
-                        <th className="text-end" style={{ width: '200px' }}>
-                          Route Fare (₹)
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {transportRoutes.length > 0 ? (
-                        transportRoutes.map((r, idx) => (
-                          <tr key={`r-${r.id}`}>
-                            <td>{idx + 1}</td>
-                            <td className="fw-semibold text-dark">
-                              {r.transport_route || r.name}
-                            </td>
-                            <td className="text-end fw-bold text-primary">
-                              ₹{parseFloat(r.fare || 0).toFixed(2)}
-                            </td>
-                          </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td colSpan={3} className="text-center text-muted py-3">
-                            No transport routes registered yet.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </Table>
-                </div>
-              )}
-            </Modal.Body>
-            <Modal.Footer className="bg-light">
-              <Button
-                type="button"
-                variant="outline-secondary"
-                onClick={() => setShowViewModal(false)}
-              >
-                Close
-              </Button>
-              {canManageStruct(viewStructure) &&
-                (Number(viewStructure.status) === 2 ? (
-                  <Button
-                    type="button"
-                    variant="outline-success"
-                    onClick={() => handleOpenStatusModal(viewStructure, 1)}
-                  >
-                    <i className="ti ti-player-play me-1"></i>
-                    Activate Structure
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline-warning"
-                    onClick={() => handleOpenStatusModal(viewStructure, 2)}
-                  >
-                    <i className="ti ti-player-pause me-1"></i>
-                    Deactivate Structure
-                  </Button>
-                ))}
-              {viewStructure.is_published !== 1 && canManageStruct(viewStructure) && (
-                <Button
-                  type="button"
-                  variant="success"
-                  onClick={() => handleOpenPublishModal(viewStructure)}
-                >
-                  <i className="ti ti-check me-1"></i>
-                  Publish Structure
-                </Button>
-              )}
-            </Modal.Footer>
-          </>
-        )}
-      </Modal>
 
       {/* Delete Confirmation Modal */}
       <Modal

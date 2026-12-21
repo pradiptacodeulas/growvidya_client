@@ -123,6 +123,7 @@ const GenerateMarksheet = lazy(() => import('../pages/admin/examinations/Generat
 const FeesComponents = lazy(() => import('../pages/admin/fees/FeesComponents'));
 const FeesStructures = lazy(() => import('../pages/admin/fees/FeesStructures'));
 const CreateFeeStructure = lazy(() => import('../pages/admin/fees/CreateFeeStructure'));
+const ViewFeeStructure = lazy(() => import('../pages/admin/fees/ViewFeeStructure'));
 const FeesAllocations = lazy(() => import('../pages/admin/fees/FeesAllocations'));
 const FeesInvoices = lazy(() => import('../pages/admin/fees/FeesInvoices'));
 const FeesCollectionDashboard = lazy(() => import('../pages/admin/fees/FeesCollectionDashboard'));
@@ -853,10 +854,12 @@ export const adminRoutes = (
         <Route path="fees/structures/create" element={<CreateFeeStructure />} />
         <Route path="fees/structures/add" element={<CreateFeeStructure />} />
         <Route path="fees/structures/edit/:id" element={<CreateFeeStructure />} />
+        <Route path="fees/structures/view/:id" element={<ViewFeeStructure />} />
         <Route path="feesmanagement/structures" element={<FeesStructures />} />
         <Route path="feesmanagement/structures/create" element={<CreateFeeStructure />} />
         <Route path="feesmanagement/structures/add" element={<CreateFeeStructure />} />
         <Route path="feesmanagement/structures/edit/:id" element={<CreateFeeStructure />} />
+        <Route path="feesmanagement/structures/view/:id" element={<ViewFeeStructure />} />
       </Route>
 
       <Route element={<ProtectedRoute module="feesmanagement/allocations" action="view" />}>
