@@ -14,6 +14,7 @@ import AppSelect from '../../../../components/common/AppSelect';
 import {
   fetchInventorySuppliersApi,
   fetchInventoryStoresApi,
+  fetchInventoryCategoriesApi,
   fetchInventoryItemsApi,
   fetchInventoryRequisitionsApi,
   createInventoryPurchaseOrderApi,
@@ -25,6 +26,7 @@ import {
 } from '../../../../utils/inventoryHelpers';
 
 const createEmptyPoLine = () => ({
+  category_id: '',
   item_id: '',
   ordered_qty: '1',
   unit_price: '0',
@@ -55,6 +57,7 @@ const InventoryPurchaseOrderForm = () => {
 
   const [suppliers, setSuppliers] = useState([]);
   const [stores, setStores] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [items, setItems] = useState([]);
   const [approvedRequisitions, setApprovedRequisitions] = useState([]);
 
@@ -75,9 +78,10 @@ const InventoryPurchaseOrderForm = () => {
     const loadDropdowns = async () => {
       try {
         setLoading(true);
-        const [supRes, stRes, itRes, reqRes] = await Promise.all([
+        const [supRes, stRes, catRes, itRes, reqRes] = await Promise.all([
           fetchInventorySuppliersApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
           fetchInventoryStoresApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
+          fetchInventoryCategoriesApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
           fetchInventoryItemsApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
           fetchInventoryRequisitionsApi({ reqStatus: 'APPROVED', limit: 200 }).catch(() => ({
             data: [],
@@ -87,6 +91,7 @@ const InventoryPurchaseOrderForm = () => {
 
         setSuppliers(unwrapListResponse(supRes));
         setStores(unwrapListResponse(stRes));
+        setCategories(unwrapListResponse(catRes));
         setItems(unwrapListResponse(itRes));
 
         const reqList = unwrapListResponse(reqRes).filter(
@@ -118,10 +123,26 @@ const InventoryPurchaseOrderForm = () => {
     [stores]
   );
 
-  const itemOptions = useMemo(
-    () => items.map((it) => ({ value: String(it.id), label: `${it.item_name} (${it.sku_code})` })),
-    [items]
+  const categoryOptions = useMemo(
+    () => categories.map((c) => ({ value: String(c.id), label: c.category_name })),
+    [categories]
   );
+
+  const itemsByCategory = useMemo(() => {
+    const map = new Map();
+    for (const it of items) {
+      const catKey = it.category_id ? String(it.category_id) : '';
+      if (!catKey) continue;
+      if (!map.has(catKey)) {
+        map.set(catKey, []);
+      }
+      map.get(catKey).push({
+        value: String(it.id),
+        label: `${it.item_name} (${it.sku_code})`,
+      });
+    }
+    return map;
+  }, [items]);
 
   const requisitionOptions = useMemo(
     () =>
@@ -158,6 +179,7 @@ const InventoryPurchaseOrderForm = () => {
         nextItems = selectedReq.items.map((ri) => {
           const catalogItem = items.find((it) => Number(it.id) === Number(ri.item_id));
           return {
+            category_id: catalogItem?.category_id ? String(catalogItem.category_id) : '',
             item_id: ri.item_id ? String(ri.item_id) : '',
             ordered_qty: String(ri.approved_qty ?? ri.requested_qty ?? 1),
             unit_price: String(catalogItem?.standard_purchase_price ?? 0),
@@ -187,6 +209,30 @@ const InventoryPurchaseOrderForm = () => {
     });
   };
 
+  const handleCategorySelect = (idx, opt) => {
+    const nextCategoryId = opt ? opt.value : '';
+    setForm((prev) => {
+      const next = [...prev.items];
+      const currentRow = next[idx];
+      const currentItem = items.find((it) => String(it.id) === String(currentRow.item_id));
+      const itemStillMatches =
+        nextCategoryId && currentItem && String(currentItem.category_id) === String(nextCategoryId);
+
+      next[idx] = {
+        ...currentRow,
+        category_id: nextCategoryId,
+        ...(itemStillMatches
+          ? {}
+          : {
+              item_id: '',
+              unit_price: '0',
+              tax_pct: '0',
+            }),
+      };
+      return { ...prev, items: next };
+    });
+  };
+
   const handleItemSelect = (idx, opt) => {
     const val = opt ? opt.value : '';
     const selectedItem = items.find((it) => String(it.id) === String(val));
@@ -197,6 +243,9 @@ const InventoryPurchaseOrderForm = () => {
         item_id: val,
         ...(selectedItem
           ? {
+              category_id: selectedItem.category_id
+                ? String(selectedItem.category_id)
+                : next[idx].category_id,
               unit_price: String(selectedItem.standard_purchase_price ?? 0),
               tax_pct: String(selectedItem.tax_rate_pct ?? 0),
             }
@@ -445,7 +494,10 @@ const InventoryPurchaseOrderForm = () => {
                       <th style={{ width: '44px' }} className="text-center">
                         #
                       </th>
-                      <th style={{ minWidth: '250px' }}>
+                      <th style={{ minWidth: '185px' }}>
+                        Category <span className="text-danger">*</span>
+                      </th>
+                      <th style={{ minWidth: '230px' }}>
                         Catalog Item <span className="text-danger">*</span>
                       </th>
                       <th style={{ width: '110px' }}>
@@ -467,15 +519,32 @@ const InventoryPurchaseOrderForm = () => {
                   <tbody>
                     {form.items.map((row, idx) => {
                       const lineTotal = computeLineTotal(row);
+                      const filteredItemOptions = row.category_id
+                        ? itemsByCategory.get(String(row.category_id)) || []
+                        : [];
                       return (
                         <tr key={idx}>
                           <td className="text-center text-muted small fw-semibold">{idx + 1}</td>
                           <td>
                             <AppSelect
-                              options={itemOptions}
-                              value={findSelectOption(itemOptions, row.item_id)}
+                              options={categoryOptions}
+                              value={findSelectOption(categoryOptions, row.category_id)}
+                              onChange={(opt) => handleCategorySelect(idx, opt)}
+                              placeholder="Select Category"
+                            />
+                          </td>
+                          <td>
+                            <AppSelect
+                              options={filteredItemOptions}
+                              value={findSelectOption(filteredItemOptions, row.item_id)}
                               onChange={(opt) => handleItemSelect(idx, opt)}
-                              placeholder="Select Catalog Item"
+                              placeholder={
+                                row.category_id
+                                  ? 'Select Catalog Item'
+                                  : 'Select Category first'
+                              }
+                              isDisabled={!row.category_id}
+                              noOptionsMessage={() => 'No items found in this category'}
                             />
                           </td>
                           <td>
@@ -545,21 +614,21 @@ const InventoryPurchaseOrderForm = () => {
                   </tbody>
                   <tfoot className="table-light">
                     <tr>
-                      <td colSpan={6} className="text-end text-muted small fw-semibold">
+                      <td colSpan={7} className="text-end text-muted small fw-semibold">
                         Subtotal (Net of Discount &amp; Tax)
                       </td>
                       <td className="text-end fw-semibold">{formatInr(subtotal)}</td>
                       <td />
                     </tr>
                     <tr>
-                      <td colSpan={6} className="text-end text-muted small fw-semibold">
+                      <td colSpan={7} className="text-end text-muted small fw-semibold">
                         Freight Charges
                       </td>
                       <td className="text-end fw-semibold">{formatInr(freight)}</td>
                       <td />
                     </tr>
                     <tr>
-                      <td colSpan={6} className="text-end fw-bold">
+                      <td colSpan={7} className="text-end fw-bold">
                         Estimated Grand Total
                       </td>
                       <td className="text-end fw-bold text-primary fs-6">
