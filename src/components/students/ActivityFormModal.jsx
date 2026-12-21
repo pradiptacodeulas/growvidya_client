@@ -1,0 +1,557 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Button, Form, Modal, Spinner, Stack } from 'react-bootstrap';
+import {
+  fetchStudentsApi,
+  addStudentActivityApi,
+  updateStudentActivityApi,
+} from '../../api/adminStudent.api';
+import { uploadFileApi } from '../../api/upload.api';
+import AppSelect from '../common/AppSelect';
+import Avatar from '../common/Avatar';
+import { toast } from '../../utils/toast';
+import { resolveImageUrl } from '../../utils/url.util';
+import maleUser from '../../assets/male-user.png';
+import femaleUser from '../../assets/female-user.png';
+
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+const getTodayStr = () => {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+};
+
+const getStudentFullName = (stu) =>
+  stu?.full_name ||
+  `${stu?.first_name || ''} ${stu?.last_name || ''}`.trim() ||
+  'Student';
+
+const getStudentAvatar = (stu) => {
+  const gender = stu?.gender || stu?.gender_name;
+  const fallback = gender === 'Female' || String(gender) === '2' ? femaleUser : maleUser;
+  return resolveImageUrl(stu?.picture, fallback);
+};
+
+const mapStudentOption = (stu) => ({
+  value: String(stu.id),
+  label: getStudentFullName(stu),
+  student: stu,
+});
+
+const ActivityFormModal = ({
+  show,
+  onHide,
+  mode = 'create',
+  activity = null,
+  fixedStudent = null,
+  onSaved,
+  onPreviewImage,
+}) => {
+  const isEdit = mode === 'edit';
+  const showStudentCombobox = !isEdit && !fixedStudent;
+
+  const [selectedStudentOption, setSelectedStudentOption] = useState(null);
+  const [studentOptions, setStudentOptions] = useState([]);
+  const [loadingStudents, setLoadingStudents] = useState(false);
+
+  const [date, setDate] = useState(getTodayStr);
+  const [description, setDescription] = useState('');
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState('');
+  const [removeImage, setRemoveImage] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const fileInputRef = useRef(null);
+  const photoPreviewRef = useRef('');
+  const searchTimeoutRef = useRef(null);
+  const searchRequestIdRef = useRef(0);
+
+  const clearPhotoSelection = useCallback(() => {
+    if (photoPreviewRef.current) {
+      URL.revokeObjectURL(photoPreviewRef.current);
+      photoPreviewRef.current = '';
+    }
+    setPhotoFile(null);
+    setPhotoPreviewUrl('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  }, []);
+
+  const loadStudents = useCallback(async (searchText = '') => {
+    searchRequestIdRef.current += 1;
+    const reqId = searchRequestIdRef.current;
+    setLoadingStudents(true);
+    try {
+      const res = await fetchStudentsApi({
+        search: (searchText || '').trim(),
+        limit: 30,
+        status: 1,
+      });
+      if (reqId !== searchRequestIdRef.current) return;
+      const list = Array.isArray(res?.data?.students)
+        ? res.data.students
+        : Array.isArray(res?.students)
+        ? res.students
+        : Array.isArray(res?.data)
+        ? res.data
+        : [];
+      setStudentOptions(list.map(mapStudentOption));
+    } catch (err) {
+      if (reqId !== searchRequestIdRef.current) return;
+      console.error('Failed to search students:', err);
+      setStudentOptions([]);
+    } finally {
+      if (reqId === searchRequestIdRef.current) {
+        setLoadingStudents(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+      if (photoPreviewRef.current) {
+        URL.revokeObjectURL(photoPreviewRef.current);
+        photoPreviewRef.current = '';
+      }
+    };
+  }, []);
+
+  const handleModalEnter = () => {
+    clearPhotoSelection();
+    setRemoveImage(false);
+    setIsDragging(false);
+
+    if (isEdit && activity) {
+      setDate(String(activity.date || '').split('T')[0] || getTodayStr());
+      setDescription(activity.activity_description || '');
+      setSelectedStudentOption(null);
+    } else {
+      setDate(getTodayStr());
+      setDescription('');
+      setSelectedStudentOption(null);
+      if (showStudentCombobox) {
+        loadStudents('');
+      }
+    }
+  };
+
+  const handleModalExited = () => {
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    clearPhotoSelection();
+    setRemoveImage(false);
+    setIsDragging(false);
+  };
+
+  const handleStudentInputChange = (inputValue, actionMeta) => {
+    if (actionMeta?.action !== 'input-change') return;
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    searchTimeoutRef.current = setTimeout(() => {
+      loadStudents(inputValue);
+    }, 250);
+  };
+
+  const applyPhotoFile = (file) => {
+    if (!file) return;
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      toast.warning('Please select a valid image file (JPG, PNG, WEBP, or GIF).');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast.warning('Activity photo must be 10 MB or smaller.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    if (photoPreviewRef.current) {
+      URL.revokeObjectURL(photoPreviewRef.current);
+    }
+    const nextUrl = URL.createObjectURL(file);
+    photoPreviewRef.current = nextUrl;
+    setPhotoFile(file);
+    setPhotoPreviewUrl(nextUrl);
+    setRemoveImage(false);
+  };
+
+  const handleFileInputChange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) applyPhotoFile(file);
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    if (!saving && !isDragging) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (saving) return;
+    const file = e.dataTransfer?.files?.[0];
+    if (file) applyPhotoFile(file);
+  };
+
+  const handleRemovePhoto = () => {
+    clearPhotoSelection();
+    if (isEdit && activity?.activity_image) {
+      setRemoveImage(true);
+    }
+  };
+
+  const handleClose = () => {
+    if (saving) return;
+    clearPhotoSelection();
+    setRemoveImage(false);
+    onHide?.();
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (saving) return;
+
+    const targetStudentId = isEdit
+      ? activity?.student_id
+      : fixedStudent?.id || selectedStudentOption?.student?.id;
+
+    if (!isEdit && !targetStudentId) {
+      toast.warning('Please select a student.');
+      return;
+    }
+    if (!date) {
+      toast.warning('Please select an activity date.');
+      return;
+    }
+    if (!description.trim()) {
+      toast.warning('Please enter an activity description.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      let uploadedPath = null;
+      if (photoFile) {
+        const uploadRes = await uploadFileApi(photoFile, 'student_activities');
+        uploadedPath = uploadRes?.data?.file_path || uploadRes?.file_path || '';
+        if (!uploadedPath) {
+          throw new Error('Failed to upload activity photo.');
+        }
+      }
+
+      if (isEdit) {
+        const payload = {
+          date,
+          activity_description: description.trim(),
+        };
+        if (uploadedPath) {
+          payload.activity_image = uploadedPath;
+        } else if (removeImage) {
+          payload.remove_image = true;
+        }
+
+        const res = await updateStudentActivityApi(activity.id, payload);
+        if (!res?.success) {
+          toast.error(res?.message || 'Failed to update activity.');
+          return;
+        }
+
+        const updatedAct = res?.data?.activity || {
+          id: activity.id,
+          student_id: activity.student_id,
+          date,
+          activity_description: description.trim(),
+          activity_image: uploadedPath
+            ? uploadedPath
+            : removeImage
+            ? null
+            : activity.activity_image ?? null,
+        };
+        toast.success('Activity updated successfully.');
+        clearPhotoSelection();
+        setRemoveImage(false);
+        onSaved?.({ mode: 'edit', activity: updatedAct });
+        onHide?.();
+      } else {
+        const res = await addStudentActivityApi(targetStudentId, {
+          date,
+          activity_description: description.trim(),
+          activity_image: uploadedPath,
+          notify_parents: true,
+        });
+        if (!res?.success) {
+          toast.error(res?.message || 'Failed to add student activity.');
+          return;
+        }
+
+        toast.success(res.message || 'Activity added successfully!');
+        clearPhotoSelection();
+        onSaved?.({ mode: 'create', activity: res?.data?.activity || null });
+        onHide?.();
+      }
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message ||
+          err.message ||
+          (isEdit ? 'Failed to update activity.' : 'Failed to add student activity.')
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const pillStudent = fixedStudent || activity;
+  const existingPhotoUrl =
+    isEdit && !removeImage && activity?.activity_image
+      ? resolveImageUrl(activity.activity_image)
+      : '';
+  const displayPhotoUrl = photoPreviewUrl || existingPhotoUrl;
+  const displayPhotoLabel = photoFile ? photoFile.name : 'Current photo';
+
+  const formatOptionLabel = (option, { context }) => {
+    const stu = option?.student;
+    const fullName = getStudentFullName(stu);
+    if (context === 'value') {
+      return `${fullName} — Adm: ${stu?.admission_number || '-'} (${stu?.class_name || '-'})`;
+    }
+    return (
+      <div className="d-flex align-items-center gap-2 py-1">
+        <Avatar
+          src={getStudentAvatar(stu)}
+          name={fullName}
+          size={28}
+          rounded={true}
+          className="rounded-circle border flex-shrink-0"
+        />
+        <div className="min-w-0 lh-sm">
+          <div className="fw-semibold text-truncate">{fullName}</div>
+          <div className="small opacity-75 text-truncate" style={{ fontSize: '0.75rem' }}>
+            Adm: {stu?.admission_number || '-'} &bull; Roll: {stu?.roll_number || '-'} &bull;{' '}
+            {stu?.class_name || '-'}
+            {stu?.section_name ? ` (${stu.section_name})` : ''}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const today = getTodayStr();
+
+  return (
+    <Modal
+      show={show}
+      onHide={handleClose}
+      onEntering={handleModalEnter}
+      onExited={handleModalExited}
+      centered
+    >
+      <Form onSubmit={handleSubmit}>
+        <Modal.Header closeButton={!saving}>
+          <Modal.Title as="h5" className="fw-bold">
+            {isEdit ? 'Edit Activity' : 'Add Activity'}
+          </Modal.Title>
+        </Modal.Header>
+
+        <Modal.Body className="p-4">
+          {showStudentCombobox ? (
+            <Form.Group controlId="activity-modal-student" className="mb-3">
+              <Form.Label className="fw-semibold">
+                Student <span className="text-danger">*</span>
+              </Form.Label>
+              <AppSelect
+                inputId="activity-modal-student"
+                options={studentOptions}
+                value={selectedStudentOption}
+                onChange={(opt) => setSelectedStudentOption(opt || null)}
+                onInputChange={handleStudentInputChange}
+                filterOption={() => true}
+                formatOptionLabel={formatOptionLabel}
+                isLoading={loadingStudents}
+                isDisabled={saving}
+                isClearable
+                placeholder="Search student by name, admission no, or roll no..."
+                noOptionsMessage="No active students found"
+                loadingMessage="Searching students..."
+              />
+            </Form.Group>
+          ) : pillStudent ? (
+            <div className="d-flex align-items-center gap-2 px-3 py-2 rounded border bg-light mb-3">
+              <Avatar
+                src={getStudentAvatar(pillStudent)}
+                name={getStudentFullName(pillStudent)}
+                size={34}
+                rounded={true}
+                className="rounded-circle border flex-shrink-0"
+              />
+              <div className="min-w-0 lh-sm">
+                <div className="fw-semibold text-dark small text-truncate">
+                  {getStudentFullName(pillStudent)}
+                </div>
+                <div className="text-muted text-truncate" style={{ fontSize: '0.75rem' }}>
+                  Adm: {pillStudent.admission_number || '-'} &bull;{' '}
+                  {pillStudent.class_name || '-'}
+                  {pillStudent.section_name ? ` (${pillStudent.section_name})` : ''}
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          <Form.Group controlId="activity-modal-date" className="mb-3">
+            <Form.Label className="fw-semibold">
+              Activity Date <span className="text-danger">*</span>
+            </Form.Label>
+            <Form.Control
+              type="date"
+              max={today}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              disabled={saving}
+              required
+            />
+          </Form.Group>
+
+          <Form.Group controlId="activity-modal-description" className="mb-3">
+            <Form.Label className="fw-semibold">
+              Activity Description <span className="text-danger">*</span>
+            </Form.Label>
+            <Form.Control
+              as="textarea"
+              rows={3}
+              placeholder="Enter activity description..."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              disabled={saving}
+              required
+            />
+          </Form.Group>
+
+          <Form.Group controlId="activity-modal-photo" className="mb-0">
+            <Form.Label className="fw-semibold">Activity Photo (Optional)</Form.Label>
+            <input
+              ref={fileInputRef}
+              id="activity-modal-photo"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              className="d-none"
+              onChange={handleFileInputChange}
+              disabled={saving}
+            />
+
+            {displayPhotoUrl ? (
+              <div className="d-flex align-items-center gap-3 p-2 border rounded bg-light">
+                <img
+                  src={displayPhotoUrl}
+                  alt="Activity preview"
+                  onClick={() =>
+                    onPreviewImage?.({
+                      imageUrl: displayPhotoUrl,
+                      title: 'Activity Photo',
+                      subtitle: displayPhotoLabel,
+                    })
+                  }
+                  className="rounded border bg-white flex-shrink-0"
+                  style={{
+                    width: '64px',
+                    height: '64px',
+                    objectFit: 'cover',
+                    cursor: onPreviewImage ? 'pointer' : 'default',
+                  }}
+                />
+                <div className="flex-grow-1 min-w-0">
+                  <div className="small fw-medium text-dark text-truncate mb-2">
+                    {displayPhotoLabel}
+                  </div>
+                  <Stack direction="horizontal" gap={2} className="flex-wrap">
+                    <Button
+                      type="button"
+                      variant="outline-primary"
+                      size="sm"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={saving}
+                    >
+                      Replace
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline-danger"
+                      size="sm"
+                      onClick={handleRemovePhoto}
+                      disabled={saving}
+                    >
+                      Remove
+                    </Button>
+                  </Stack>
+                </div>
+              </div>
+            ) : (
+              <div
+                role="button"
+                tabIndex={saving ? -1 : 0}
+                onClick={() => !saving && fileInputRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (!saving && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className="rounded p-3 text-center"
+                style={{
+                  border: isDragging
+                    ? '1px dashed var(--bs-primary, #0d6efd)'
+                    : '1px dashed #ced4da',
+                  backgroundColor: isDragging ? 'rgba(13, 110, 253, 0.04)' : '#fafbfc',
+                  cursor: saving ? 'not-allowed' : 'pointer',
+                  transition: 'border-color 0.15s ease, background-color 0.15s ease',
+                }}
+              >
+                <i className="ti ti-photo-plus fs-4 text-primary d-block mb-1"></i>
+                <div className="fw-semibold small text-dark">Add Photo (Optional)</div>
+                <div className="text-muted" style={{ fontSize: '0.78rem' }}>
+                  JPG, PNG, WEBP, GIF &bull; Max 10 MB
+                </div>
+              </div>
+            )}
+          </Form.Group>
+        </Modal.Body>
+
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="outline-secondary"
+            onClick={handleClose}
+            disabled={saving}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={
+              saving ||
+              !date ||
+              !description.trim() ||
+              (showStudentCombobox && !selectedStudentOption?.student?.id)
+            }
+          >
+            {saving && <Spinner animation="border" size="sm" className="me-2" />}
+            {saving ? 'Saving...' : isEdit ? 'Update' : 'Save Activity'}
+          </Button>
+        </Modal.Footer>
+      </Form>
+    </Modal>
+  );
+};
+
+export default ActivityFormModal;

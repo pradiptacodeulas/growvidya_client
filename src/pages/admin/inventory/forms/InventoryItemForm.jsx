@@ -52,9 +52,7 @@ const EMPTY_FORM = {
   store_id: '',
   quantity: '',
   warranty_expiry_date: '',
-  manufactured_date: '',
   expiry_date: '',
-  is_serialized: 1,
   is_batch_tracked: 0,
   status: 1,
 };
@@ -101,10 +99,8 @@ const mapItemToForm = (item) => {
     store_id: '',
     quantity: '',
     warranty_expiry_date: normalizeDateInput(item.warranty_expiry_date),
-    manufactured_date: '',
     expiry_date: '',
     is_batch_tracked: Number(item.is_batch_tracked) === 1 ? 1 : 0,
-    is_serialized: Number(item.is_batch_tracked) === 1 ? 0 : 1,
     status: Number(item.status) === 2 ? 2 : 1,
   };
 };
@@ -330,13 +326,8 @@ const InventoryItemForm = () => {
       }
     }
 
-    if (
-      isBatchTracked &&
-      form.manufactured_date &&
-      form.expiry_date &&
-      form.expiry_date < form.manufactured_date
-    ) {
-      toast.warning('Expiry Date cannot be earlier than Manufactured Date.');
+    if (isBatchTracked && (!isEdit || (hasStore && hasQty)) && !form.expiry_date) {
+      toast.warning('Please enter an Expiry Date.');
       return;
     }
 
@@ -365,7 +356,6 @@ const InventoryItemForm = () => {
         : {}),
       ...(isBatchTracked
         ? {
-            manufactured_date: form.manufactured_date || null,
             expiry_date: form.expiry_date || null,
           }
         : {}),
@@ -744,89 +734,51 @@ const InventoryItemForm = () => {
                     </Form.Group>
                   </Col>
 
-                  <Col xs={12}>
-                    <Row className="g-3 w-100 pb-1">
-                      <Col sm={6}>
-                        <Form.Check
-                          type="switch"
-                          id="chkSerialized"
-                          checked={Boolean(form.is_serialized)}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setForm({
-                              ...form,
-                              is_serialized: checked ? 1 : 0,
-                              is_batch_tracked: checked ? 0 : 1,
-                              ...(checked
-                                ? { manufactured_date: '', expiry_date: '' }
-                                : {}),
-                            });
-                          }}
-                          label="Serialized Fixed Asset (Default)"
-                        />
-                        <Form.Text className="text-muted d-block">
-                          Track each unit by unique asset tag / serial no. Selected automatically unless Batch / Expiry Tracked is enabled.
-                        </Form.Text>
-                      </Col>
-                      <Col sm={6}>
-                        <Form.Check
-                          type="switch"
-                          id="chkBatch"
-                          checked={Boolean(form.is_batch_tracked)}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setForm({
-                              ...form,
-                              is_batch_tracked: checked ? 1 : 0,
-                              is_serialized: checked ? 0 : 1,
-                              ...(!checked
-                                ? { manufactured_date: '', expiry_date: '' }
-                                : {}),
-                            });
-                          }}
-                          label="Batch / Expiry Tracked"
-                        />
-                        <Form.Text className="text-muted d-block">
-                          Track stock by batch lot &amp; expiry date (FEFO). A unique Batch Number is automatically generated on save.
-                        </Form.Text>
-                      </Col>
-                    </Row>
+                  <Col md={4} className="d-flex align-items-end">
+                    <div className="d-flex align-items-center" style={{ minHeight: '38px' }}>
+                      <Form.Check
+                        type="switch"
+                        id="chkBatch"
+                        className="mb-0"
+                        checked={Boolean(form.is_batch_tracked)}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setForm({
+                            ...form,
+                            is_batch_tracked: checked ? 1 : 0,
+                            ...(!checked ? { expiry_date: '' } : {}),
+                          });
+                        }}
+                        label={<span className="fw-semibold">Batch / Expiry Tracked</span>}
+                      />
+                    </div>
                   </Col>
 
                   {Boolean(form.is_batch_tracked) && (
-                    <>
-                      <Col md={4}>
-                        <Form.Group controlId="itemManufacturedDate">
-                          <Form.Label className="fw-semibold">Manufactured Date</Form.Label>
-                          <Form.Control
-                            type="date"
-                            value={form.manufactured_date}
-                            onChange={(e) =>
-                              setForm({ ...form, manufactured_date: e.target.value })
-                            }
-                          />
-                        </Form.Group>
-                      </Col>
-                      <Col md={4}>
-                        <Form.Group controlId="itemExpiryDate">
-                          <Form.Label className="fw-semibold">Expiry Date</Form.Label>
-                          <Form.Control
-                            type="date"
-                            min={form.manufactured_date || undefined}
-                            value={form.expiry_date}
-                            onChange={(e) =>
-                              setForm({ ...form, expiry_date: e.target.value })
-                            }
-                          />
-                        </Form.Group>
-                      </Col>
-                      <Col md={4} className="d-flex align-items-end">
-                        <div className="w-100 p-2 px-3 rounded border bg-light text-muted small">
-                          <i className="ti ti-barcode me-1 text-primary"></i>
-                          A unique <strong>Batch Number</strong> will be automatically generated and saved.
-                        </div>
-                      </Col>
-                    </>
+                    <Col md={4}>
+                      <Form.Group controlId="itemExpiryDate">
+                        <Form.Label className="fw-semibold">
+                          Expiry Date{' '}
+                          {(!isEdit ||
+                            Boolean(form.store_id) ||
+                            String(form.quantity ?? '').trim() !== '') && (
+                            <span className="text-danger">*</span>
+                          )}
+                        </Form.Label>
+                        <Form.Control
+                          type="date"
+                          value={form.expiry_date}
+                          onChange={(e) =>
+                            setForm({ ...form, expiry_date: e.target.value })
+                          }
+                          required={
+                            !isEdit ||
+                            Boolean(form.store_id) ||
+                            String(form.quantity ?? '').trim() !== ''
+                          }
+                        />
+                      </Form.Group>
+                    </Col>
                   )}
                 </Row>
               </div>
