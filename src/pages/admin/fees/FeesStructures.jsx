@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from '../../../utils/toast';
 import {
@@ -14,7 +14,6 @@ import {
   Modal,
   Row,
   Spinner,
-  Stack,
   Table,
 } from 'react-bootstrap';
 import { usePermission } from '../../../hooks/usePermission';
@@ -22,6 +21,7 @@ import adminFeesApi from '../../../api/adminFees.api';
 import adminAcademicApi from '../../../api/adminAcademic.api';
 import NoData from '../../../components/common/NoData';
 import AppSelect from '../../../components/common/AppSelect';
+import TableActionMenu from '../../../components/common/TableActionMenu';
 import TablePaginationFooter from '../../../components/common/TablePaginationFooter';
 import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 import { encodeParam } from '../../../utils/idHelper';
@@ -80,6 +80,7 @@ const computeStructureTotals = (struct) => {
 };
 
 const FeesStructures = () => {
+  const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth || {});
   const { isSuperAdmin } = usePermission();
   const userBranchId =
@@ -437,7 +438,7 @@ const FeesStructures = () => {
                 <th>Late Fee Rule</th>
                 <th>Publish</th>
                 <th>Status</th>
-                <th>Action</th>
+                <th className="text-center">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -605,76 +606,81 @@ const FeesStructures = () => {
                         </Badge>
                       )}
                     </td>
-                    <td>
-                      <Stack direction="horizontal" gap={1} className="flex-wrap">
-                        <Button
-                          as={Link}
-                          to={`/admin/fees/structures/view/${encodeParam(struct.id)}`}
-                          state={{ structure: struct }}
-                          size="sm"
-                          variant="outline-info"
-                          title="View Details"
-                        >
-                          <i className="ti ti-eye me-1"></i>View
-                        </Button>
-                        {struct.is_published !== 1 && canManageStruct(struct) && (
-                          <Button
-                            as={Link}
-                            to={`/admin/fees/structures/edit/${encodeParam(struct.id)}`}
-                            size="sm"
-                            variant="outline-primary"
-                            title="Edit"
-                          >
-                            <i className="ti ti-edit me-1"></i>Edit
-                          </Button>
-                        )}
-                        {struct.is_published !== 1 && canManageStruct(struct) && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline-success"
-                            onClick={() => handleOpenPublishModal(struct)}
-                            title="Publish Structure"
-                          >
-                            <i className="ti ti-check me-1"></i>Publish
-                          </Button>
-                        )}
-                        {canManageStruct(struct) &&
-                          (Number(struct.status) === 2 ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline-success"
-                              onClick={() => handleOpenStatusModal(struct, 1)}
-                              title="Activate Structure"
-                            >
-                              <i className="ti ti-player-play me-1"></i>Activate
-                            </Button>
-                          ) : (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline-warning"
-                              onClick={() => handleOpenStatusModal(struct, 2)}
-                              title="Deactivate Structure"
-                            >
-                              <i className="ti ti-player-pause me-1"></i>Deactivate
-                            </Button>
-                          ))}
-                        {struct.is_published !== 1 && canManageStruct(struct) && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline-danger"
-                            onClick={() =>
-                              handleDelete(struct.id, struct.name, struct.is_published)
-                            }
-                            title="Delete"
-                          >
-                            <i className="ti ti-trash me-1"></i>Delete
-                          </Button>
-                        )}
-                      </Stack>
+                    <td className="text-center">
+                      {(() => {
+                        const manageable = canManageStruct(struct);
+                        const isDraft = struct.is_published !== 1;
+                        const isInactive = Number(struct.status) === 2;
+                        const actionItems = [
+                          {
+                            key: 'view',
+                            label: 'View Details',
+                            icon: 'ti ti-eye',
+                            onClick: () =>
+                              navigate(`/admin/fees/structures/view/${encodeParam(struct.id)}`, {
+                                state: { structure: struct },
+                              }),
+                          },
+                          ...(isDraft && manageable
+                            ? [
+                                {
+                                  key: 'edit',
+                                  label: 'Edit',
+                                  icon: 'ti ti-edit',
+                                  variant: 'primary',
+                                  to: `/admin/fees/structures/edit/${encodeParam(struct.id)}`,
+                                },
+                                {
+                                  key: 'publish',
+                                  label: 'Publish',
+                                  icon: 'ti ti-check',
+                                  variant: 'success',
+                                  onClick: () => handleOpenPublishModal(struct),
+                                },
+                              ]
+                            : []),
+                          ...(manageable
+                            ? [
+                                isInactive
+                                  ? {
+                                      key: 'activate',
+                                      label: 'Activate',
+                                      icon: 'ti ti-player-play',
+                                      variant: 'success',
+                                      onClick: () => handleOpenStatusModal(struct, 1),
+                                    }
+                                  : {
+                                      key: 'deactivate',
+                                      label: 'Deactivate',
+                                      icon: 'ti ti-player-pause',
+                                      variant: 'warning',
+                                      onClick: () => handleOpenStatusModal(struct, 2),
+                                    },
+                              ]
+                            : []),
+                          ...(isDraft && manageable
+                            ? [
+                                { divider: true },
+                                {
+                                  key: 'delete',
+                                  label: 'Delete',
+                                  icon: 'ti ti-trash',
+                                  variant: 'danger',
+                                  onClick: () =>
+                                    handleDelete(struct.id, struct.name, struct.is_published),
+                                },
+                              ]
+                            : []),
+                        ];
+
+                        return (
+                          <TableActionMenu
+                            inline={false}
+                            items={actionItems}
+                            menuWidth="175px"
+                          />
+                        );
+                      })()}
                     </td>
                   </tr>
                 ))
