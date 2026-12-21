@@ -392,6 +392,52 @@ const InventoryKitForm = () => {
                 </h5>
                 <Row className="g-3">
                   <Col md={4}>
+                    <Form.Group controlId="kitBundleCode">
+                      <Form.Label className="fw-semibold">
+                        Bundle Code <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Control
+                        type="text"
+                        placeholder="e.g. KIT-CLS5-2026"
+                        value={form.bundle_code}
+                        onChange={(e) => setForm({ ...form, bundle_code: e.target.value })}
+                        required
+                      />
+                    </Form.Group>
+                  </Col>
+                  <Col md={isEdit ? 5 : 8}>
+                    <Form.Group controlId="kitBundleName">
+                      <Form.Label className="fw-semibold">
+                        Bundle Name <span className="text-danger">*</span>
+                      </Form.Label>
+                      <Form.Control
+                        type="text"
+                        placeholder="e.g. Class 5 Complete Books & Uniform Kit"
+                        value={form.bundle_name}
+                        onChange={(e) => setForm({ ...form, bundle_name: e.target.value })}
+                        required
+                      />
+                    </Form.Group>
+                  </Col>
+                  {isEdit && (
+                    <Col md={3}>
+                      <Form.Group controlId="kitStatus">
+                        <Form.Label className="fw-semibold">Status</Form.Label>
+                        <AppSelect
+                          id="kitStatus"
+                          options={MASTER_STATUS_OPTIONS}
+                          value={findSelectOption(MASTER_STATUS_OPTIONS, String(form.status))}
+                          onChange={(opt) =>
+                            setForm({ ...form, status: opt ? Number(opt.value) : 1 })
+                          }
+                          isSearchable={false}
+                          isClearable={false}
+                        />
+                      </Form.Group>
+                    </Col>
+                  )}
+
+                  <Col md={4}>
                     <Form.Group controlId="kitAcademicYear">
                       <Form.Label className="fw-semibold">Academic Year</Form.Label>
                       <AppSelect
@@ -406,7 +452,7 @@ const InventoryKitForm = () => {
                       />
                     </Form.Group>
                   </Col>
-                  <Col md={8}>
+                  <Col md={4}>
                     <Form.Group controlId="kitClass">
                       <Form.Label className="fw-semibold">Class</Form.Label>
                       <AppSelect
@@ -426,36 +472,7 @@ const InventoryKitForm = () => {
                       />
                     </Form.Group>
                   </Col>
-
                   <Col md={4}>
-                    <Form.Group controlId="kitBundleCode">
-                      <Form.Label className="fw-semibold">
-                        Bundle Code <span className="text-danger">*</span>
-                      </Form.Label>
-                      <Form.Control
-                        type="text"
-                        placeholder="e.g. KIT-CLS5-2026"
-                        value={form.bundle_code}
-                        onChange={(e) => setForm({ ...form, bundle_code: e.target.value })}
-                        required
-                      />
-                    </Form.Group>
-                  </Col>
-                  <Col md={isEdit ? 3 : 4}>
-                    <Form.Group controlId="kitBundleName">
-                      <Form.Label className="fw-semibold">
-                        Bundle Name <span className="text-danger">*</span>
-                      </Form.Label>
-                      <Form.Control
-                        type="text"
-                        placeholder="e.g. Class 5 Complete Books & Uniform Kit"
-                        value={form.bundle_name}
-                        onChange={(e) => setForm({ ...form, bundle_name: e.target.value })}
-                        required
-                      />
-                    </Form.Group>
-                  </Col>
-                  <Col md={isEdit ? 3 : 4}>
                     <Form.Group controlId="kitApplicableGender">
                       <Form.Label className="fw-semibold">Applicable Gender</Form.Label>
                       <AppSelect
@@ -470,23 +487,6 @@ const InventoryKitForm = () => {
                       />
                     </Form.Group>
                   </Col>
-                  {isEdit && (
-                    <Col md={2}>
-                      <Form.Group controlId="kitStatus">
-                        <Form.Label className="fw-semibold">Status</Form.Label>
-                        <AppSelect
-                          id="kitStatus"
-                          options={MASTER_STATUS_OPTIONS}
-                          value={findSelectOption(MASTER_STATUS_OPTIONS, String(form.status))}
-                          onChange={(opt) =>
-                            setForm({ ...form, status: opt ? Number(opt.value) : 1 })
-                          }
-                          isSearchable={false}
-                          isClearable={false}
-                        />
-                      </Form.Group>
-                    </Col>
-                  )}
 
                   <Col xs={12}>
                     <Form.Group controlId="kitDescription">

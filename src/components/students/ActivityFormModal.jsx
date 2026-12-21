@@ -16,7 +16,6 @@ import maleUser from '../../assets/male-user.png';
 import femaleUser from '../../assets/female-user.png';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 const getTodayStr = () => {
   const now = new Date();
@@ -261,11 +260,6 @@ const ActivityFormModal = ({
     if (!file) return;
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       toast.warning('Please select a valid image file (JPG, PNG, WEBP, or GIF).');
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-    if (file.size > MAX_IMAGE_BYTES) {
-      toast.warning('Activity photo must be 10 MB or smaller.');
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
@@ -661,7 +655,7 @@ const ActivityFormModal = ({
                 <i className="ti ti-photo-plus fs-4 text-primary d-block mb-1"></i>
                 <div className="fw-semibold small text-dark">Add Photo (Optional)</div>
                 <div className="text-muted" style={{ fontSize: '0.78rem' }}>
-                  JPG, PNG, WEBP, GIF &bull; Max 10 MB
+                  JPG, PNG, WEBP, GIF
                 </div>
               </div>
             )}
