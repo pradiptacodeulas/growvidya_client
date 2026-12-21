@@ -1272,6 +1272,7 @@ const Sidebar = ({
                                 className={({ isActive: navActive }) =>
                                   navActive ||
                                   location.pathname.includes('/inventory/store-types') ||
+                                  location.pathname.includes('/inventory/stores') ||
                                   location.pathname.includes('/inventory/item-types') ||
                                   location.pathname.includes('/inventory/categories') ||
                                   location.pathname.includes('/inventory/units') ||
@@ -1301,7 +1302,6 @@ const Sidebar = ({
                                   navActive ||
                                   location.pathname.includes('/inventory/masters') ||
                                   location.pathname.includes('/inventory/items') ||
-                                  location.pathname.includes('/inventory/stores') ||
                                   location.pathname.includes('/inventory/suppliers') ||
                                   location.pathname.includes('/inventory/kits')
                                     ? 'active'

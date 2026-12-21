@@ -29,13 +29,7 @@ import {
 } from '../../../utils/inventoryHelpers';
 import {
   fetchInventoryCategoriesApi,
-  fetchInventoryStoreTypesApi,
   fetchInventoryItemTypesApi,
-  fetchInventoryStoreKeepersApi,
-  fetchInventoryStoresApi,
-  createInventoryStoreApi,
-  updateInventoryStoreApi,
-  deleteInventoryStoreApi,
   fetchInventoryItemsApi,
   deleteInventoryItemApi,
   fetchInventorySuppliersApi,
@@ -50,7 +44,6 @@ import { fetchClassesApi, fetchAcademicYearsApi } from '../../../api/adminAcadem
 
 const TAB_ROUTES = {
   items: '/admin/inventory/masters',
-  stores: '/admin/inventory/stores',
   suppliers: '/admin/inventory/suppliers',
   kits: '/admin/inventory/kits',
 };
@@ -59,18 +52,6 @@ const MASTER_STATUS_OPTIONS = [
   { value: '1', label: 'Active' },
   { value: '2', label: 'Inactive' },
 ];
-
-const INITIAL_STORE_FORM = {
-  id: null,
-  store_code: '',
-  store_name: '',
-  store_type_id: '',
-  _currentStoreTypeLabel: '',
-  keeper_user_id: '',
-  location_details: '',
-  is_default_store: 0,
-  status: 1,
-};
 
 const INITIAL_SUPPLIER_FORM = {
   id: null,
@@ -94,7 +75,6 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
 
   const resolveTabFromPath = useCallback(
     (pathname) => {
-      if (pathname.includes('/inventory/stores')) return 'stores';
       if (pathname.includes('/inventory/suppliers')) return 'suppliers';
       if (pathname.includes('/inventory/kits')) return 'kits';
       if (pathname.includes('/inventory/masters')) return 'items';
@@ -108,9 +88,7 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
 
   // Reference dropdown lookup data
   const [categories, setCategories] = useState([]);
-  const [storeTypes, setStoreTypes] = useState([]);
   const [itemTypes, setItemTypes] = useState([]);
-  const [storeKeepers, setStoreKeepers] = useState([]);
   const [classes, setClasses] = useState([]);
   const [academicYears, setAcademicYears] = useState([]);
 
@@ -126,20 +104,7 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
   const [itemTypeFilter, setItemTypeFilter] = useState('');
   const itemsReqSeq = useRef(0);
 
-  // Tab 2: Campus Stores state
-  const [stores, setStores] = useState([]);
-  const [storesPagination, setStoresPagination] = useState(EMPTY_PAGINATION);
-  const [storesLoading, setStoresLoading] = useState(false);
-  const [storePage, setStorePage] = useState(1);
-  const [storeLimit, setStoreLimit] = useState(10);
-  const [storeSearch, setStoreSearch] = useState('');
-  const [debouncedStoreSearch, setDebouncedStoreSearch] = useState('');
-  const [showStoreModal, setShowStoreModal] = useState(false);
-  const [storeForm, setStoreForm] = useState(INITIAL_STORE_FORM);
-  const [savingStore, setSavingStore] = useState(false);
-  const storesReqSeq = useRef(0);
-
-  // Tab 3: Suppliers state
+  // Tab 2: Suppliers state
   const [suppliers, setSuppliers] = useState([]);
   const [suppliersPagination, setSuppliersPagination] = useState(EMPTY_PAGINATION);
   const [suppliersLoading, setSuppliersLoading] = useState(false);
@@ -179,34 +144,6 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
     [itemTypes]
   );
 
-  const storeTypeOptions = useMemo(() => {
-    const base = storeTypes.map((st) => ({
-      value: String(st.id),
-      label: st.type_code ? `${st.type_name} (${st.type_code})` : st.type_name,
-    }));
-    if (
-      storeForm.id &&
-      storeForm.store_type_id &&
-      !base.some((o) => o.value === String(storeForm.store_type_id))
-    ) {
-      base.push({
-        value: String(storeForm.store_type_id),
-        label: `${storeForm._currentStoreTypeLabel || `Store Type #${storeForm.store_type_id}`} (Inactive)`,
-        isDisabled: true,
-      });
-    }
-    return base;
-  }, [storeTypes, storeForm.id, storeForm.store_type_id, storeForm._currentStoreTypeLabel]);
-
-  const storeKeeperOptions = useMemo(
-    () =>
-      storeKeepers.map((k) => ({
-        value: String(k.id),
-        label: k.email ? `${k.name} (${k.email})` : k.name,
-      })),
-    [storeKeepers]
-  );
-
   const classOptions = useMemo(
     () => classes.map((c) => ({ value: String(c.id), label: `Class ${c.class_name}` })),
     [classes]
@@ -224,7 +161,6 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
   useEffect(() => {
     const onBranchChange = () => {
       setItemPage(1);
-      setStorePage(1);
       setSupplierPage(1);
       setKitPage(1);
       setBranchVersion((prev) => prev + 1);
@@ -243,16 +179,6 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
     }, 350);
     return () => clearTimeout(timer);
   }, [itemSearch, debouncedItemSearch]);
-
-  useEffect(() => {
-    const trimmed = storeSearch.trim();
-    if (trimmed === debouncedStoreSearch) return undefined;
-    const timer = setTimeout(() => {
-      setDebouncedStoreSearch(trimmed);
-      setStorePage(1);
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [storeSearch, debouncedStoreSearch]);
 
   useEffect(() => {
     const trimmed = supplierSearch.trim();
@@ -277,19 +203,15 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
   // Load reference lookups
   const loadReferenceLookups = useCallback(async () => {
     try {
-      const [catRes, storeTypeRes, itemTypeRes, storeKeeperRes, clsRes, ayRes] = await Promise.all([
+      const [catRes, itemTypeRes, clsRes, ayRes] = await Promise.all([
         fetchInventoryCategoriesApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
-        fetchInventoryStoreTypesApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
         fetchInventoryItemTypesApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
-        fetchInventoryStoreKeepersApi().catch(() => ({ data: [] })),
         fetchClassesApi().catch(() => ({ data: [] })),
         fetchAcademicYearsApi().catch(() => ({ data: [] })),
       ]);
 
       setCategories(unwrapListResponse(catRes));
-      setStoreTypes(unwrapListResponse(storeTypeRes));
       setItemTypes(unwrapListResponse(itemTypeRes));
-      setStoreKeepers(unwrapListResponse(storeKeeperRes));
       setClasses(unwrapListResponse(clsRes));
       setAcademicYears(unwrapListResponse(ayRes));
     } catch {
@@ -326,29 +248,6 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
       }
     }
   }, [itemPage, itemLimit, debouncedItemSearch, itemCategoryFilter, itemTypeFilter]);
-
-  const loadStores = useCallback(async () => {
-    const seq = ++storesReqSeq.current;
-    try {
-      setStoresLoading(true);
-      const res = await fetchInventoryStoresApi({
-        page: storePage,
-        limit: storeLimit,
-        search: debouncedStoreSearch || undefined,
-      });
-      if (seq !== storesReqSeq.current) return;
-      const parsed = parsePaginatedResponse(res, storePage, storeLimit);
-      setStores(parsed.items);
-      setStoresPagination(parsed.pagination);
-    } catch (err) {
-      if (seq !== storesReqSeq.current) return;
-      toast.error(getApiErrorMessage(err, 'Failed to load campus stores.'));
-    } finally {
-      if (seq === storesReqSeq.current) {
-        setStoresLoading(false);
-      }
-    }
-  }, [storePage, storeLimit, debouncedStoreSearch]);
 
   const loadSuppliers = useCallback(async () => {
     const seq = ++suppliersReqSeq.current;
@@ -405,12 +304,6 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
   }, [activeTab, loadItems, branchVersion]);
 
   useEffect(() => {
-    if (activeTab === 'stores') {
-      loadStores();
-    }
-  }, [activeTab, loadStores, branchVersion]);
-
-  useEffect(() => {
     if (activeTab === 'suppliers') {
       loadSuppliers();
     }
@@ -434,8 +327,6 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
   const isCurrentTabLoading =
     activeTab === 'items'
       ? itemsLoading
-      : activeTab === 'stores'
-      ? storesLoading
       : activeTab === 'suppliers'
       ? suppliersLoading
       : kitsLoading;
@@ -443,7 +334,6 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
   const handleRefreshActiveTab = () => {
     loadReferenceLookups();
     if (activeTab === 'items') loadItems();
-    else if (activeTab === 'stores') loadStores();
     else if (activeTab === 'suppliers') loadSuppliers();
     else if (activeTab === 'kits') loadKits();
   };
@@ -468,92 +358,6 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
       }
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to delete item.'));
-    }
-  };
-
-  // Campus Store modal & CRUD handlers
-  const openCreateStoreModal = () => {
-    setStoreForm(INITIAL_STORE_FORM);
-    setShowStoreModal(true);
-  };
-
-  const openEditStoreModal = (s) => {
-    const typeLabel = s.store_type_code
-      ? `${s.store_type_name || s.store_type_code} (${s.store_type_code})`
-      : s.store_type_name || '';
-    setStoreForm({
-      id: s.id,
-      store_code: s.store_code || '',
-      store_name: s.store_name || '',
-      store_type_id: s.store_type_id ? String(s.store_type_id) : '',
-      _currentStoreTypeLabel: typeLabel,
-      keeper_user_id: s.keeper_user_id ? String(s.keeper_user_id) : '',
-      location_details: s.location_details || '',
-      is_default_store: Number(s.is_default_store) === 1 ? 1 : 0,
-      status: Number(s.status) === 2 ? 2 : 1,
-    });
-    setShowStoreModal(true);
-  };
-
-  const closeStoreModal = () => {
-    if (savingStore) return;
-    setShowStoreModal(false);
-    setStoreForm(INITIAL_STORE_FORM);
-  };
-
-  const handleSaveStore = async (e) => {
-    e.preventDefault();
-    if (!storeForm.store_type_id) {
-      toast.warning('Please select a Store Type.');
-      return;
-    }
-    try {
-      setSavingStore(true);
-      const payload = {
-        store_code: storeForm.store_code.trim(),
-        store_name: storeForm.store_name.trim(),
-        store_type_id: Number(storeForm.store_type_id),
-        keeper_user_id: storeForm.keeper_user_id ? Number(storeForm.keeper_user_id) : null,
-        location_details: storeForm.location_details.trim(),
-        is_default_store: storeForm.is_default_store ? 1 : 0,
-        status: Number(storeForm.status) === 2 ? 2 : 1,
-      };
-      if (storeForm.id) {
-        await updateInventoryStoreApi(storeForm.id, payload);
-        toast.success('Store updated.');
-      } else {
-        await createInventoryStoreApi(payload);
-        toast.success('Store created.');
-      }
-      setShowStoreModal(false);
-      setStoreForm(INITIAL_STORE_FORM);
-      loadStores();
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to save store.'));
-    } finally {
-      setSavingStore(false);
-    }
-  };
-
-  const handleDeleteStore = async (s) => {
-    const ok = await confirmAction({
-      title: 'Delete Campus Store',
-      message: `Are you sure you want to delete store "${s.store_name}" (${s.store_code})?`,
-      confirmText: 'Delete',
-      variant: 'danger',
-    });
-    if (!ok) return;
-
-    try {
-      await deleteInventoryStoreApi(s.id);
-      toast.success('Store deleted.');
-      if (stores.length === 1 && storePage > 1) {
-        setStorePage((prev) => prev - 1);
-      } else {
-        loadStores();
-      }
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to delete store.'));
     }
   };
 
@@ -903,147 +707,7 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
           </Card>
         </Tab>
 
-        {/* TAB 2: CAMPUS STORES */}
-        <Tab eventKey="stores" title="Campus Stores">
-          <Card className="shadow-sm">
-            <Card.Header className="bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-              <Card.Title as="h5" className="mb-0 fw-bold">
-                Campus Stores &amp; Warehouses
-              </Card.Title>
-              <Stack direction="horizontal" gap={2} className="flex-wrap">
-                <InputGroup className="datatable-search-input">
-                  <InputGroup.Text>
-                    <i className="ti ti-search"></i>
-                  </InputGroup.Text>
-                  <Form.Control
-                    type="text"
-                    placeholder="Search stores..."
-                    value={storeSearch}
-                    onChange={(e) => setStoreSearch(e.target.value)}
-                  />
-                  {storeSearch && (
-                    <Button
-                      variant="outline-secondary"
-                      title="Clear search"
-                      onClick={() => setStoreSearch('')}
-                    >
-                      <i className="ti ti-x"></i>
-                    </Button>
-                  )}
-                </InputGroup>
-                <Button type="button" variant="primary" onClick={openCreateStoreModal}>
-                  <i className="ti ti-plus me-1"></i>
-                  Add
-                </Button>
-              </Stack>
-            </Card.Header>
-            <Card.Body className="p-0">
-              <Table striped bordered hover responsive className="align-middle mb-0">
-                <thead className="table-light">
-                  <tr className="small text-muted">
-                    <th>Code</th>
-                    <th>Store Name</th>
-                    <th>Type</th>
-                    <th>Store Keeper</th>
-                    <th>Campus</th>
-                    <th>Status</th>
-                    <th className="text-end">Stock Valuation</th>
-                    <th className="text-end">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {storesLoading ? (
-                    <tr>
-                      <td colSpan={8} className="text-center py-4 text-muted">
-                        <Spinner animation="border" size="sm" className="me-2" />
-                        Loading campus stores...
-                      </td>
-                    </tr>
-                  ) : stores.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="text-center py-4 text-muted">
-                        {debouncedStoreSearch
-                          ? 'No campus stores match your search.'
-                          : 'No campus stores configured yet.'}
-                      </td>
-                    </tr>
-                  ) : (
-                    stores.map((s) => (
-                      <tr key={s.id}>
-                        <td className="fw-semibold text-primary">{s.store_code}</td>
-                        <td className="fw-bold text-dark">
-                          {s.store_name}
-                          {Number(s.is_default_store) === 1 && (
-                            <Badge bg="primary" className="ms-2">
-                              Default
-                            </Badge>
-                          )}
-                        </td>
-                        <td>{s.store_type_name || s.store_type_code || '—'}</td>
-                        <td>
-                          {s.keeper_name ? (
-                            <span className="text-dark">{s.keeper_name}</span>
-                          ) : (
-                            <span className="text-muted small">Unassigned</span>
-                          )}
-                        </td>
-                        <td>{s.branch_name || 'Main Campus'}</td>
-                        <td>
-                          {Number(s.status) === 2 ? (
-                            <Badge bg="danger">Inactive</Badge>
-                          ) : (
-                            <Badge bg="success">Active</Badge>
-                          )}
-                        </td>
-                        <td className="text-end fw-bold text-success">
-                          ₹{Number(s.total_stock_value || 0).toLocaleString('en-IN')}
-                        </td>
-                        <td className="text-end">
-                          <Stack direction="horizontal" gap={1} className="justify-content-end">
-                            <Button
-                              type="button"
-                              variant="outline-secondary"
-                              size="sm"
-                              title="Edit Store"
-                              onClick={() => openEditStoreModal(s)}
-                            >
-                              <i className="ti ti-edit"></i>
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline-danger"
-                              size="sm"
-                              title="Delete Store"
-                              onClick={() => handleDeleteStore(s)}
-                            >
-                              <i className="ti ti-trash"></i>
-                            </Button>
-                          </Stack>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </Table>
-            </Card.Body>
-            <TablePaginationFooter
-              page={storesPagination.page}
-              limit={storesPagination.limit}
-              total={storesPagination.total}
-              totalPages={storesPagination.totalPages}
-              onPageChange={setStorePage}
-              onLimitChange={(newLimit) => {
-                setStoreLimit(newLimit);
-                setStorePage(1);
-              }}
-              pageSizeOptions={PAGE_SIZE_OPTIONS}
-              itemLabel="stores"
-              loading={storesLoading}
-            />
-          </Card>
-        </Tab>
-
-        {/* TAB 3: SUPPLIERS */}
+        {/* TAB 2: SUPPLIERS */}
         <Tab eventKey="suppliers" title="Suppliers">
           <Card className="shadow-sm">
             <Card.Header className="bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -1338,142 +1002,6 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
           </Card>
         </Tab>
       </Tabs>
-
-      {/* CAMPUS STORE MODAL */}
-      <Modal show={showStoreModal} onHide={closeStoreModal} centered>
-        <Form onSubmit={handleSaveStore}>
-          <Modal.Header closeButton>
-            <Modal.Title as="h5" className="fw-bold">
-              {storeForm.id ? 'Edit Campus Store' : 'Add Campus Store'}
-            </Modal.Title>
-          </Modal.Header>
-          <Modal.Body>
-            <Form.Group className="mb-3" controlId="modalStoreCode">
-              <Form.Label className="fw-semibold">
-                Store Code <span className="text-danger">*</span>
-              </Form.Label>
-              <Form.Control
-                type="text"
-                placeholder="e.g. MAIN_STORE"
-                value={storeForm.store_code}
-                onChange={(e) => setStoreForm({ ...storeForm, store_code: e.target.value })}
-                disabled={savingStore}
-                required
-              />
-            </Form.Group>
-
-            <Form.Group className="mb-3" controlId="modalStoreName">
-              <Form.Label className="fw-semibold">
-                Store Name <span className="text-danger">*</span>
-              </Form.Label>
-              <Form.Control
-                type="text"
-                placeholder="e.g. Central Campus Store"
-                value={storeForm.store_name}
-                onChange={(e) => setStoreForm({ ...storeForm, store_name: e.target.value })}
-                disabled={savingStore}
-                required
-              />
-            </Form.Group>
-
-            <Form.Group className="mb-3" controlId="modalStoreType">
-              <Form.Label className="fw-semibold">
-                Store Type <span className="text-danger">*</span>
-              </Form.Label>
-              <AppSelect
-                id="modalStoreType"
-                options={storeTypeOptions}
-                value={findSelectOption(storeTypeOptions, storeForm.store_type_id)}
-                onChange={(opt) =>
-                  setStoreForm({
-                    ...storeForm,
-                    store_type_id: opt ? opt.value : '',
-                  })
-                }
-                placeholder="Select Store Type"
-                isSearchable={storeTypeOptions.length > 6}
-                isClearable={false}
-                isDisabled={savingStore}
-              />
-            </Form.Group>
-
-            <Form.Group className="mb-3" controlId="modalStoreKeeper">
-              <Form.Label className="fw-semibold">Store Keeper</Form.Label>
-              <AppSelect
-                id="modalStoreKeeper"
-                options={storeKeeperOptions}
-                value={findSelectOption(storeKeeperOptions, storeForm.keeper_user_id)}
-                onChange={(opt) =>
-                  setStoreForm({
-                    ...storeForm,
-                    keeper_user_id: opt ? opt.value : '',
-                  })
-                }
-                placeholder="Select Store Keeper (Optional)"
-                isSearchable
-                isClearable
-                isDisabled={savingStore}
-              />
-            </Form.Group>
-
-            <Form.Group className="mb-3" controlId="modalStoreLocation">
-              <Form.Label className="fw-semibold">Location Details</Form.Label>
-              <Form.Control
-                type="text"
-                placeholder="e.g. Ground Floor, Admin Block"
-                value={storeForm.location_details}
-                onChange={(e) => setStoreForm({ ...storeForm, location_details: e.target.value })}
-                disabled={savingStore}
-              />
-            </Form.Group>
-
-            {storeForm.id && (
-              <Form.Group className="mb-3" controlId="modalStoreStatus">
-                <Form.Label className="fw-semibold">Status</Form.Label>
-                <AppSelect
-                  id="modalStoreStatus"
-                  options={MASTER_STATUS_OPTIONS}
-                  value={findSelectOption(MASTER_STATUS_OPTIONS, String(storeForm.status))}
-                  onChange={(opt) =>
-                    setStoreForm({
-                      ...storeForm,
-                      status: opt ? Number(opt.value) : 1,
-                    })
-                  }
-                  isSearchable={false}
-                  isClearable={false}
-                  isDisabled={savingStore}
-                />
-              </Form.Group>
-            )}
-
-            <Form.Check
-              type="checkbox"
-              id="modalChkDefaultStore"
-              checked={Boolean(storeForm.is_default_store)}
-              onChange={(e) =>
-                setStoreForm({ ...storeForm, is_default_store: e.target.checked ? 1 : 0 })
-              }
-              disabled={savingStore}
-              label="Set as Default Campus Store"
-            />
-          </Modal.Body>
-          <Modal.Footer>
-            <Button
-              type="button"
-              variant="outline-secondary"
-              onClick={closeStoreModal}
-              disabled={savingStore}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" disabled={savingStore}>
-              {savingStore && <Spinner animation="border" size="sm" className="me-2" />}
-              {storeForm.id ? 'Update' : 'Create'}
-            </Button>
-          </Modal.Footer>
-        </Form>
-      </Modal>
 
       {/* SUPPLIER MODAL */}
       <Modal show={showSupplierModal} onHide={closeSupplierModal} centered size="lg">

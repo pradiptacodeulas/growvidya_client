@@ -1124,15 +1124,15 @@ export const adminRoutes = (
 
       {/* Inventory & Asset Management Routes (No separate dashboard - integrated into SMS Dashboard) */}
       <Route path="inventory" element={<Navigate to="/admin/inventory/masters" replace />} />
-      {/* Inventory Setup: Store Types, Item Types, Categories, Units / UOM, Tenant Rules */}
+      {/* Inventory Setup: Store Types, Campus Stores, Item Types, Categories, Units / UOM, Tenant Rules */}
       <Route path="inventory/store-types" element={<InventorySetupAndRules defaultTab="store_types" />} />
+      <Route path="inventory/stores" element={<InventorySetupAndRules defaultTab="stores" />} />
       <Route path="inventory/item-types" element={<InventorySetupAndRules defaultTab="item_types" />} />
       <Route path="inventory/categories" element={<InventorySetupAndRules defaultTab="categories" />} />
       <Route path="inventory/units" element={<InventorySetupAndRules defaultTab="units" />} />
       <Route path="inventory/settings" element={<InventorySetupAndRules defaultTab="settings" />} />
-      {/* Catalog & Stores: Catalog Items, Campus Stores, Suppliers, Academic Kits */}
+      {/* Catalog & Stores: Catalog Items, Suppliers, Academic Kits */}
       <Route path="inventory/masters" element={<InventoryMasters defaultTab="items" />} />
-      <Route path="inventory/stores" element={<InventoryMasters defaultTab="stores" />} />
       <Route path="inventory/suppliers" element={<InventoryMasters defaultTab="suppliers" />} />
       <Route path="inventory/kits" element={<InventoryMasters defaultTab="kits" />} />
       <Route path="inventory/requisitions" element={<InventoryProcurement />} />
