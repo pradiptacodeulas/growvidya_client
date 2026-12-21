@@ -3,7 +3,7 @@ import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { logoutParent } from '../../store/slices/parentAuthSlice';
 import { confirmLogout } from '../../utils/confirmModal';
-import logoDark from '../../assets/logo_dark.png';
+import logoLight from '../../assets/logo_light.png';
 import logoSmall from '../../assets/logo-small.png';
 import { resolveImageUrl } from '../../utils/url.util';
 
@@ -58,7 +58,7 @@ const ParentSidebar = ({
       <div className="sidebar-logo d-flex align-items-center justify-content-between ps-3 pe-2">
         <Link to="/parent/dashboard" className="d-flex align-items-center text-decoration-none">
           <img
-            src={showFullLogo ? logoDark : logoSmall}
+            src={showFullLogo ? logoLight : logoSmall}
             alt="Growvidya Logo"
             style={{
               width: showFullLogo ? '185px' : '38px',
@@ -79,12 +79,12 @@ const ParentSidebar = ({
             e.preventDefault();
             if (onToggleSidebar) onToggleSidebar();
           }}
-          className={`d-none d-lg-flex text-dark fs-5 align-items-center justify-content-center ${
+          className={`d-none d-lg-flex text-white fs-5 align-items-center justify-content-center ${
             isCollapsed ? 'active' : ''
           }`}
           title={isCollapsed ? 'Permanently Expand Sidebar' : 'Collapse Sidebar'}
         >
-          <i className="ti ti-menu-deep fs-5 text-dark"></i>
+          <i className="ti ti-menu-deep fs-5 text-white"></i>
         </a>
 
         {/* Mobile Close Button (shown on smaller screens < 992px) */}
@@ -94,7 +94,7 @@ const ParentSidebar = ({
             e.preventDefault();
             if (onCloseMobileMenu) onCloseMobileMenu();
           }}
-          className="d-flex d-lg-none btn btn-sm btn-outline-secondary rounded-circle align-items-center justify-content-center"
+          className="d-flex d-lg-none btn btn-sm btn-outline-light rounded-circle align-items-center justify-content-center"
           title="Close Sidebar"
           style={{ width: '32px', height: '32px' }}
         >

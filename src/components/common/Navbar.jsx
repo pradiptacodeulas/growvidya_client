@@ -11,7 +11,7 @@ import { useSubscription } from '../../context/SubscriptionContext';
 import { useBranch } from '../../context/BranchContext';
 import NavbarNotificationDropdown from './NavbarNotificationDropdown';
 import Avatar from './Avatar';
-import logoDark from '../../assets/logo_dark.png';
+import logoLight from '../../assets/logo_light.png';
 
 const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
   const dispatch = useDispatch();
@@ -176,7 +176,7 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
         title={isMobileMenuOpen ? 'Close Menu' : 'Open Menu'}
       >
         {isMobileMenuOpen ? (
-          <i className="ti ti-x fs-4 text-primary"></i>
+          <i className="ti ti-x fs-4 text-white"></i>
         ) : (
           <span className="bar-icon">
             <span></span>
@@ -193,7 +193,7 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
             className="d-flex d-lg-none align-items-center text-decoration-none me-2"
           >
             <img
-              src={logoDark}
+              src={logoLight}
               alt="Growvidya Logo"
               style={{ height: '30px', width: 'auto', maxWidth: '135px', objectFit: 'contain' }}
             />
@@ -353,7 +353,7 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
                 className="d-none d-sm-flex align-items-center px-2"
                 title={user?.branchName || user?.branch_name || 'My Campus'}
               >
-                <strong className="text-dark text-truncate branch-switcher-label">
+                <strong className="text-white text-truncate branch-switcher-label">
                   {user?.branchName || user?.branch_name || 'My Campus'}
                 </strong>
               </div>
@@ -364,10 +364,10 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
                 <Dropdown.Toggle
                   size="sm"
                   variant="link"
-                  className="branch-switcher-toggle d-flex align-items-center gap-1 border-0 text-dark text-decoration-none shadow-none px-2 py-1"
+                  className="branch-switcher-toggle d-flex align-items-center gap-1 border-0 text-white text-decoration-none shadow-none px-2 py-1"
                   title={activeBranchLabel}
                 >
-                  <strong className="text-dark text-truncate branch-switcher-label">
+                  <strong className="text-white text-truncate branch-switcher-label">
                     {activeBranchLabel}
                   </strong>
                 </Dropdown.Toggle>
@@ -406,7 +406,7 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
 
             {(showNonSuperAdminCampus || showSuperAdminBranchSwitcher) && currentYearText && (
               <span
-                className="vr d-none d-sm-inline-block mx-1 text-secondary opacity-25 align-self-center"
+                className="vr d-none d-sm-inline-block mx-1 text-white opacity-25 align-self-center"
                 style={{ height: '18px' }}
                 aria-hidden="true"
               />
@@ -414,7 +414,7 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
 
             {!isExpired && currentYearText && (
               <div
-                className="me-2 d-none d-sm-flex align-items-center text-dark fw-medium px-1"
+                className="me-2 d-none d-sm-flex align-items-center text-white fw-medium px-1"
                 style={{ fontSize: '0.9rem' }}
               >
                 <span>Academic Year: {currentYearText}</span>
@@ -493,7 +493,7 @@ const Navbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
               className="d-inline-flex align-items-center justify-content-center me-1"
               style={{ width: '34px', height: '34px' }}
             >
-              <i className="ti ti-headset text-primary"></i>
+              <i className="ti ti-headset"></i>
             </Button>
 
             <Button

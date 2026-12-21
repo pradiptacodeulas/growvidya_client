@@ -11,7 +11,7 @@ import {
 } from '../../api/parentChild.api';
 import NavbarNotificationDropdown from '../common/NavbarNotificationDropdown';
 import Avatar from '../common/Avatar';
-import logoDark from '../../assets/logo_dark.png';
+import logoLight from '../../assets/logo_light.png';
 
 const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
   const dispatch = useDispatch();
@@ -181,7 +181,7 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
         title={isMobileMenuOpen ? 'Close Menu' : 'Open Menu'}
       >
         {isMobileMenuOpen ? (
-          <i className="ti ti-x fs-4 text-primary"></i>
+          <i className="ti ti-x fs-4 text-white"></i>
         ) : (
           <span className="bar-icon">
             <span></span>
@@ -198,7 +198,7 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
             className="d-flex d-lg-none align-items-center text-decoration-none me-2"
           >
             <img
-              src={logoDark}
+              src={logoLight}
               alt="Growvidya Logo"
               style={{ height: '30px', width: 'auto', maxWidth: '135px', objectFit: 'contain' }}
             />
@@ -209,7 +209,7 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
           <div className="d-flex align-items-center gap-1">
             {selectedYear && (
               <div
-                className="me-2 d-none d-sm-flex align-items-center text-dark fw-medium"
+                className="me-2 d-none d-sm-flex align-items-center text-white fw-medium"
                 style={{ fontSize: '0.9rem' }}
               >
                 <span>Academic Year: {selectedYear}</span>
@@ -220,9 +220,9 @@ const ParentNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
               <Dropdown align="end" className="me-1">
                 <Dropdown.Toggle
                   size="sm"
-                  variant="outline-primary"
+                  variant="light"
                   disabled={switching}
-                  className="rounded-pill d-flex align-items-center gap-2 bg-white text-dark"
+                  className="rounded-pill d-flex align-items-center gap-2 bg-white text-dark border-0"
                 >
                   <Avatar src={activeChild?.picture} name={activeChildName} size={22} rounded />
                   <span

@@ -3,7 +3,7 @@ import { NavLink, Link, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { logoutTeacher } from '../../store/slices/teacherAuthSlice';
 import { confirmLogout } from '../../utils/confirmModal';
-import logoDark from '../../assets/logo_dark.png';
+import logoLight from '../../assets/logo_light.png';
 import logoSmall from '../../assets/logo-small.png';
 import { resolveImageUrl } from '../../utils/url.util';
 import Avatar from '../common/Avatar';
@@ -86,7 +86,7 @@ const TeacherSidebar = ({
       <div className="sidebar-logo d-flex align-items-center justify-content-between ps-3 pe-2">
         <Link to="/teacher/dashboard" className="d-flex align-items-center text-decoration-none">
           <img
-            src={showFullLogo ? logoDark : logoSmall}
+            src={showFullLogo ? logoLight : logoSmall}
             alt="Growvidya Logo"
             style={{
               width: showFullLogo ? '185px' : '38px',
@@ -107,10 +107,10 @@ const TeacherSidebar = ({
             e.preventDefault();
             onToggleSidebar();
           }}
-          className={`d-none d-lg-flex text-dark fs-5 align-items-center justify-content-center ${isCollapsed ? 'active' : ''}`}
+          className={`d-none d-lg-flex text-white fs-5 align-items-center justify-content-center ${isCollapsed ? 'active' : ''}`}
           title={isCollapsed ? 'Permanently Expand Sidebar' : 'Collapse Sidebar'}
         >
-          <i className="ti ti-menu-deep fs-5 text-dark"></i>
+          <i className="ti ti-menu-deep fs-5 text-white"></i>
         </a>
 
         {/* Mobile Close Button */}
@@ -120,7 +120,7 @@ const TeacherSidebar = ({
             e.preventDefault();
             if (onCloseMobileMenu) onCloseMobileMenu();
           }}
-          className="d-flex d-lg-none btn btn-sm btn-outline-secondary rounded-circle align-items-center justify-content-center"
+          className="d-flex d-lg-none btn btn-sm btn-outline-light rounded-circle align-items-center justify-content-center"
           title="Close Sidebar"
           style={{ width: '32px', height: '32px' }}
         >

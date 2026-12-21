@@ -8,7 +8,7 @@ import { fetchTeacherAcademicYearsApi } from '../../api/teacherAcademic.api';
 import { fetchTeacherNoticesApi } from '../../api/teacherAnnouncement.api';
 import Avatar from '../common/Avatar';
 import NavbarNotificationDropdown from '../common/NavbarNotificationDropdown';
-import logoDark from '../../assets/logo_dark.png';
+import logoLight from '../../assets/logo_light.png';
 
 const TeacherNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
   const dispatch = useDispatch();
@@ -104,7 +104,7 @@ const TeacherNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
         title={isMobileMenuOpen ? 'Close Menu' : 'Open Menu'}
       >
         {isMobileMenuOpen ? (
-          <i className="ti ti-x fs-4 text-primary"></i>
+          <i className="ti ti-x fs-4 text-white"></i>
         ) : (
           <span className="bar-icon">
             <span></span>
@@ -121,7 +121,7 @@ const TeacherNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
             className="d-flex d-lg-none align-items-center text-decoration-none me-2"
           >
             <img
-              src={logoDark}
+              src={logoLight}
               alt="Growvidya Logo"
               style={{ height: '30px', width: 'auto', maxWidth: '135px', objectFit: 'contain' }}
             />
@@ -132,7 +132,7 @@ const TeacherNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
           <div className="d-flex align-items-center gap-1">
             {currentYearText && (
               <div
-                className="me-2 d-none d-sm-flex align-items-center text-dark fw-medium"
+                className="me-2 d-none d-sm-flex align-items-center text-white fw-medium"
                 style={{ fontSize: '0.9rem' }}
               >
                 <span>Academic Year: {currentYearText}</span>
@@ -140,9 +140,8 @@ const TeacherNavbar = ({ onToggleMobileMenu, isMobileMenuOpen }) => {
             )}
 
             <Badge
-              bg="primary-subtle"
-              text="primary-emphasis"
-              className="border border-primary-subtle me-1 d-none d-md-inline-flex align-items-center py-2 px-2"
+              bg="transparent"
+              className="header-portal-badge me-1 d-none d-md-inline-flex align-items-center py-2 px-2"
             >
               <i className="ti ti-user-star me-1"></i>Teacher Portal
             </Badge>

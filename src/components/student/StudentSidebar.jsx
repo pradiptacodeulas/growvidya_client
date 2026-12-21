@@ -4,7 +4,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { Badge } from 'react-bootstrap';
 import { logoutStudent } from '../../store/slices/studentAuthSlice';
 import { confirmLogout } from '../../utils/confirmModal';
-import logoDark from '../../assets/logo_dark.png';
+import logoLight from '../../assets/logo_light.png';
 import logoSmall from '../../assets/logo-small.png';
 import Avatar from '../common/Avatar';
 
@@ -83,7 +83,7 @@ const StudentSidebar = ({
       <div className="sidebar-logo d-flex align-items-center justify-content-between ps-3 pe-2">
         <Link to="/student/dashboard" className="d-flex align-items-center text-decoration-none">
           <img
-            src={showFullLogo ? logoDark : logoSmall}
+            src={showFullLogo ? logoLight : logoSmall}
             alt="Growvidya Logo"
             style={{
               width: showFullLogo ? '185px' : '38px',
@@ -104,12 +104,12 @@ const StudentSidebar = ({
             e.preventDefault();
             if (onToggleSidebar) onToggleSidebar();
           }}
-          className={`d-none d-lg-flex text-dark fs-5 align-items-center justify-content-center ${
+          className={`d-none d-lg-flex text-white fs-5 align-items-center justify-content-center ${
             isCollapsed ? 'active' : ''
           }`}
           title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
         >
-          <i className="ti ti-menu-deep fs-5 text-dark"></i>
+          <i className="ti ti-menu-deep fs-5 text-white"></i>
         </a>
 
         {/* Mobile Close Button */}
@@ -119,7 +119,7 @@ const StudentSidebar = ({
             e.preventDefault();
             if (onCloseMobileMenu) onCloseMobileMenu();
           }}
-          className="d-flex d-lg-none btn btn-sm btn-outline-secondary rounded-circle align-items-center justify-content-center"
+          className="d-flex d-lg-none btn btn-sm btn-outline-light rounded-circle align-items-center justify-content-center"
           style={{ width: '32px', height: '32px' }}
           title="Close Sidebar"
         >
