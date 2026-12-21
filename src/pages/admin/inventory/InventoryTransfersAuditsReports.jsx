@@ -109,6 +109,7 @@ const InventoryTransfersAuditsReports = () => {
 
   // Shared lookups
   const [stores, setStores] = useState([]);
+  const [schoolStores, setSchoolStores] = useState([]);
   const [items, setItems] = useState([]);
   const [dbOptions, setDbOptions] = useState({ txnTypes: [] });
 
@@ -184,11 +185,13 @@ const InventoryTransfersAuditsReports = () => {
     let active = true;
     Promise.all([
       fetchInventoryStoresApi({ limit: 500 }).catch(() => ({ data: [] })),
+      fetchInventoryStoresApi({ limit: 500, scope: 'school' }).catch(() => ({ data: [] })),
       fetchInventoryItemsApi({ limit: 500 }).catch(() => ({ data: [] })),
       fetchInventoryOptionsApi().catch(() => ({ data: null })),
-    ]).then(([stRes, itRes, optRes]) => {
+    ]).then(([stRes, schoolStRes, itRes, optRes]) => {
       if (!active) return;
       setStores(unwrapListResponse(stRes));
+      setSchoolStores(unwrapListResponse(schoolStRes));
       setItems(unwrapListResponse(itRes));
       if (optRes?.data) {
         setDbOptions(optRes.data);
@@ -202,6 +205,15 @@ const InventoryTransfersAuditsReports = () => {
   const storeOptions = useMemo(
     () => stores.map((s) => ({ value: String(s.id), label: s.store_name })),
     [stores]
+  );
+
+  const auditStoreOptions = useMemo(
+    () =>
+      schoolStores.map((s) => ({
+        value: String(s.id),
+        label: s.branch_name ? `${s.store_name} (${s.branch_name})` : s.store_name,
+      })),
+    [schoolStores]
   );
 
   const itemOptions = useMemo(
@@ -752,7 +764,7 @@ const InventoryTransfersAuditsReports = () => {
               <Row className="align-items-center justify-content-between g-2">
                 <Col xs={12} xl="auto">
                   <Card.Title as="h5" className="mb-0 fw-bold">
-                    Physical Audits &amp; Variance Reconciliation
+                    Physical Audits &amp; Variance Reconciliation (School-Wide)
                   </Card.Title>
                 </Col>
                 <Col xs={12} xl>
@@ -785,8 +797,8 @@ const InventoryTransfersAuditsReports = () => {
                     <div style={{ minWidth: '185px' }}>
                       <AppSelect
                         id="audit-store-filter"
-                        options={storeOptions}
-                        value={findSelectOption(storeOptions, auditStoreFilter)}
+                        options={auditStoreOptions}
+                        value={findSelectOption(auditStoreOptions, auditStoreFilter)}
                         onChange={(opt) => {
                           setAuditStoreFilter(opt ? opt.value : '');
                           setAuditPage(1);
@@ -856,7 +868,12 @@ const InventoryTransfersAuditsReports = () => {
                         <tr key={a.id}>
                           <td className="fw-bold text-primary">{a.audit_number}</td>
                           <td>
-                            <span className="fw-bold d-block">{a.store_name}</span>
+                            <span className="fw-bold d-block">
+                              {a.store_name}
+                              {a.branch_name ? (
+                                <span className="fw-normal text-muted ms-1">({a.branch_name})</span>
+                              ) : null}
+                            </span>
                             <span className="small text-muted">
                               {a.audit_date
                                 ? new Date(a.audit_date).toLocaleDateString('en-GB')

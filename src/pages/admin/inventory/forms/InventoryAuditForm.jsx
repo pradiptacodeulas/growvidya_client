@@ -51,8 +51,12 @@ const InventoryAuditForm = () => {
     try {
       setLoading(true);
       const [stRes, itRes] = await Promise.all([
-        fetchInventoryStoresApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
-        fetchInventoryItemsApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
+        fetchInventoryStoresApi({ limit: 500, status: 1, scope: 'school' }).catch(() => ({
+          data: [],
+        })),
+        fetchInventoryItemsApi({ limit: 500, status: 1, scope: 'school' }).catch(() => ({
+          data: [],
+        })),
       ]);
 
       setStores(unwrapListResponse(stRes));
@@ -84,7 +88,7 @@ const InventoryAuditForm = () => {
     () =>
       items.map((it) => ({
         value: String(it.id),
-        label: `${it.item_name} (${it.sku_code})`,
+        label: `${it.item_name} (${it.sku_code})${it.branch_name ? ` — ${it.branch_name}` : ''}`,
       })),
     [items]
   );
