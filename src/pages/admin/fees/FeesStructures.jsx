@@ -54,6 +54,34 @@ const STATUS_FILTER_OPTIONS = [
   { value: '2', label: 'Inactive' },
 ];
 
+const computeStructureTotals = (struct) => {
+  if (!struct) {
+    return { componentsTotal: 0, academicKitsTotal: 0, totalAmount: 0 };
+  }
+  const comps = Array.isArray(struct.components) ? struct.components : [];
+  const kits = Array.isArray(struct.academic_kits) ? struct.academic_kits : [];
+
+  const componentsTotal =
+    comps.length > 0
+      ? comps.reduce((sum, c) => sum + (parseFloat(c.amount) || 0), 0)
+      : parseFloat(struct.components_total) || 0;
+
+  const academicKitsTotal =
+    kits.length > 0
+      ? kits.reduce((sum, k) => sum + (parseFloat(k.allocated_total ?? k.amount) || 0), 0)
+      : parseFloat(struct.academic_kits_total) || 0;
+
+  const computed = Number((componentsTotal + academicKitsTotal).toFixed(2));
+  const totalAmount =
+    comps.length > 0 || kits.length > 0 ? computed : parseFloat(struct.total_amount) || 0;
+
+  return {
+    componentsTotal: Number(componentsTotal.toFixed(2)),
+    academicKitsTotal: Number(academicKitsTotal.toFixed(2)),
+    totalAmount: Number(totalAmount.toFixed(2)),
+  };
+};
+
 const FeesStructures = () => {
   const { user } = useSelector((state) => state.auth || {});
   const { isSuperAdmin } = usePermission();
@@ -381,12 +409,11 @@ const FeesStructures = () => {
     const code = String(c.code || c.component_code || '').toLowerCase();
     return name.includes('transport') || code === 'trans';
   });
-  const viewCompsTotal = viewComps.reduce((sum, c) => sum + (parseFloat(c.amount) || 0), 0);
-  const viewAcademicKitsTotal = viewAcademicKits.reduce(
-    (sum, k) => sum + (parseFloat(k.allocated_total ?? k.amount) || 0),
-    0
-  );
-  const viewTotalFee = viewCompsTotal + viewAcademicKitsTotal;
+  const {
+    componentsTotal: viewCompsTotal,
+    academicKitsTotal: viewAcademicKitsTotal,
+    totalAmount: viewTotalFee,
+  } = computeStructureTotals(viewStructure);
 
   return (
     <div className="content">
@@ -559,13 +586,7 @@ const FeesStructures = () => {
                     <td>
                       <span className="fw-bold text-dark">
                         ₹
-                        {(struct.components && struct.components.length > 0
-                          ? struct.components.reduce(
-                              (sum, c) => sum + (parseFloat(c.amount) || 0),
-                              0
-                            )
-                          : parseFloat(struct.total_amount) || 0
-                        ).toLocaleString('en-IN', {
+                        {computeStructureTotals(struct).totalAmount.toLocaleString('en-IN', {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
                         })}
@@ -1083,7 +1104,35 @@ const FeesStructures = () => {
                         );
                       })}
                     </tbody>
+                    <tfoot className="table-light border-top">
+                      <tr>
+                        <th colSpan={3} className="text-end fw-bold">
+                          Kit Total:
+                        </th>
+                        <th className="text-end fw-bold text-dark fs-6">
+                          ₹
+                          {viewAcademicKitsTotal.toLocaleString('en-IN', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </th>
+                      </tr>
+                    </tfoot>
                   </Table>
+                </div>
+              )}
+
+              {/* Combined Grand Total Summary */}
+              {viewAcademicKits.length > 0 && (
+                <div className="mt-3 p-3 bg-light border border-primary-subtle rounded d-flex align-items-center justify-content-end gap-2">
+                  <span className="fw-bold text-dark fs-6">Total Amount:</span>
+                  <span className="fw-bold text-primary fs-5">
+                    ₹
+                    {viewTotalFee.toLocaleString('en-IN', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
                 </div>
               )}
 
