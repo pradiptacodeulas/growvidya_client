@@ -537,7 +537,7 @@ const InventoryTransfersAuditsReports = () => {
             Stock Transfers, Physical Audits &amp; Bin Card Reports
           </h3>
           <p className="text-muted small mb-0">
-            Two-phase store-to-store transfers within branch, blind audit reconciliation &amp; immutable
+            Two-phase school-wide store-to-store transfers, blind audit reconciliation &amp; immutable
             append-only stock ledger
           </p>
         </Col>
@@ -570,7 +570,7 @@ const InventoryTransfersAuditsReports = () => {
               <Row className="align-items-center justify-content-between g-2">
                 <Col xs={12} md="auto">
                   <Card.Title as="h5" className="mb-0 fw-bold">
-                    Inter-Store Stock Transfers (Within Branch)
+                    Inter-Store Stock Transfers (School-Wide)
                   </Card.Title>
                 </Col>
                 <Col xs={12} md>

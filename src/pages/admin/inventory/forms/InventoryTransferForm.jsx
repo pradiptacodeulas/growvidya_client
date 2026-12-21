@@ -49,8 +49,12 @@ const InventoryTransferForm = () => {
     try {
       setLoading(true);
       const [stRes, itRes] = await Promise.all([
-        fetchInventoryStoresApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
-        fetchInventoryItemsApi({ limit: 500, status: 1 }).catch(() => ({ data: [] })),
+        fetchInventoryStoresApi({ limit: 500, status: 1, scope: 'school' }).catch(() => ({
+          data: [],
+        })),
+        fetchInventoryItemsApi({ limit: 500, status: 1, scope: 'school' }).catch(() => ({
+          data: [],
+        })),
       ]);
 
       setStores(unwrapListResponse(stRes));
@@ -69,11 +73,6 @@ const InventoryTransferForm = () => {
     return () => window.removeEventListener('branch_changed', onBranchChange);
   }, [loadReferenceData]);
 
-  const selectedFromStore = useMemo(
-    () => stores.find((s) => String(s.id) === String(form.from_store_id)) || null,
-    [stores, form.from_store_id]
-  );
-
   const sourceStoreOptions = useMemo(
     () =>
       stores.map((s) => ({
@@ -86,29 +85,21 @@ const InventoryTransferForm = () => {
   const destinationStoreOptions = useMemo(
     () =>
       stores
-        .filter((s) => {
-          if (String(s.id) === String(form.from_store_id)) return false;
-          if (selectedFromStore && Number(s.branch_id) !== Number(selectedFromStore.branch_id)) {
-            return false;
-          }
-          return true;
-        })
+        .filter((s) => String(s.id) !== String(form.from_store_id))
         .map((s) => ({
           value: String(s.id),
           label: `${s.store_name} (${s.branch_name || 'Main'})`,
         })),
-    [stores, form.from_store_id, selectedFromStore]
+    [stores, form.from_store_id]
   );
 
   const itemOptions = useMemo(
     () =>
-      items
-        .filter((it) => !selectedFromStore || Number(it.branch_id) === Number(selectedFromStore.branch_id))
-        .map((it) => ({
-          value: String(it.id),
-          label: `${it.item_name} (${it.sku_code})`,
-        })),
-    [items, selectedFromStore]
+      items.map((it) => ({
+        value: String(it.id),
+        label: `${it.item_name} (${it.sku_code})${it.branch_name ? ` — ${it.branch_name}` : ''}`,
+      })),
+    [items]
   );
 
   const handleUpdateLine = (idx, patch) => {
@@ -225,30 +216,12 @@ const InventoryTransferForm = () => {
                       value={findSelectOption(sourceStoreOptions, form.from_store_id)}
                       onChange={(opt) => {
                         const nextFrom = opt ? opt.value : '';
-                        const nextStoreObj = stores.find((s) => String(s.id) === String(nextFrom));
-                        setForm((prev) => {
-                          const prevToStoreObj = stores.find((s) => String(s.id) === String(prev.to_store_id));
-                          const invalidToStore =
-                            String(prev.to_store_id) === String(nextFrom) ||
-                            (nextStoreObj &&
-                              prevToStoreObj &&
-                              Number(prevToStoreObj.branch_id) !== Number(nextStoreObj.branch_id));
-                          const nextItems = nextStoreObj
-                            ? prev.items.map((line) => {
-                                const itObj = items.find((i) => String(i.id) === String(line.item_id));
-                                if (itObj && Number(itObj.branch_id) !== Number(nextStoreObj.branch_id)) {
-                                  return { ...line, item_id: '' };
-                                }
-                                return line;
-                              })
-                            : prev.items;
-                          return {
-                            ...prev,
-                            from_store_id: nextFrom,
-                            to_store_id: invalidToStore ? '' : prev.to_store_id,
-                            items: nextItems,
-                          };
-                        });
+                        setForm((prev) => ({
+                          ...prev,
+                          from_store_id: nextFrom,
+                          to_store_id:
+                            String(prev.to_store_id) === String(nextFrom) ? '' : prev.to_store_id,
+                        }));
                       }}
                       placeholder="Select Source Store"
                     />
