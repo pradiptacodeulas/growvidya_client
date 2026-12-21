@@ -21,16 +21,18 @@ import apiClient from '../../../api/axios.config';
 import {
   fetchStudentsApi,
   fetchStudentActivitiesListApi,
-  bulkAddStudentActivitiesApi,
+  addStudentActivityApi,
   updateStudentActivityApi,
   deleteStudentActivityApi,
 } from '../../../api/adminStudent.api';
+import { uploadFileApi } from '../../../api/upload.api';
 import {
   fetchTeacherClassesApi,
   fetchTeacherSectionsApi,
 } from '../../../api/teacherAcademic.api';
 import AppSelect from '../../../components/common/AppSelect';
 import Avatar from '../../../components/common/Avatar';
+import ImagePreviewModal from '../../../components/common/ImagePreviewModal';
 import NoData from '../../../components/common/NoData';
 import { confirmAction } from '../../../utils/confirmModal';
 import { encodeParam } from '../../../utils/idHelper';
@@ -39,6 +41,8 @@ import maleUser from '../../../assets/male-user.png';
 import femaleUser from '../../../assets/female-user.png';
 
 const PAGE_SIZE = 20;
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 const getTodayStr = () => {
   const now = new Date();
@@ -87,7 +91,11 @@ const StudentActivitiesManage = () => {
   const [assignSearch, setAssignSearch] = useState('');
   const [activityDate, setActivityDate] = useState(getTodayStr);
   const [activityDescription, setActivityDescription] = useState('');
-  const [selectedStudentIds, setSelectedStudentIds] = useState([]);
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [activityPhotoFile, setActivityPhotoFile] = useState(null);
+  const [activityPhotoPreview, setActivityPhotoPreview] = useState('');
+  const activityPhotoInputRef = useRef(null);
+  const activityPhotoPreviewRef = useRef('');
   const [submitting, setSubmitting] = useState(false);
 
   // Infinite Scroll State for Student Roster
@@ -131,7 +139,20 @@ const StudentActivitiesManage = () => {
   const [editingActivity, setEditingActivity] = useState(null);
   const [editDate, setEditDate] = useState('');
   const [editDescription, setEditDescription] = useState('');
+  const [editPhotoFile, setEditPhotoFile] = useState(null);
+  const [editPhotoPreview, setEditPhotoPreview] = useState('');
+  const [editRemoveImage, setEditRemoveImage] = useState(false);
+  const editPhotoInputRef = useRef(null);
+  const editPhotoPreviewRef = useRef('');
   const [savingEdit, setSavingEdit] = useState(false);
+
+  // Full-size Photo Preview Modal State
+  const [previewModal, setPreviewModal] = useState({
+    show: false,
+    imageUrl: '',
+    title: 'Activity Photo',
+    subtitle: '',
+  });
 
   const getStudentAvatar = (student) => {
     const pic = student?.picture;
@@ -161,11 +182,17 @@ const StudentActivitiesManage = () => {
     }
   }, [isTeacherPortal]);
 
-  // Cleanup debounce timers on unmount
+  // Cleanup debounce timers & object URLs on unmount
   useEffect(() => {
     return () => {
       if (assignSearchTimeoutRef.current) clearTimeout(assignSearchTimeoutRef.current);
       if (historySearchTimeoutRef.current) clearTimeout(historySearchTimeoutRef.current);
+      if (activityPhotoPreviewRef.current) {
+        URL.revokeObjectURL(activityPhotoPreviewRef.current);
+      }
+      if (editPhotoPreviewRef.current) {
+        URL.revokeObjectURL(editPhotoPreviewRef.current);
+      }
     };
   }, []);
 
@@ -391,13 +418,13 @@ const StudentActivitiesManage = () => {
   const handleAssignClassChange = (val) => {
     setAssignClassId(val);
     setAssignSectionId('');
-    setSelectedStudentIds([]);
+    setSelectedStudent(null);
     fetchRosterBatch(1, false, { classId: val, sectionId: '' });
   };
 
   const handleAssignSectionChange = (val) => {
     setAssignSectionId(val);
-    setSelectedStudentIds([]);
+    setSelectedStudent(null);
     fetchRosterBatch(1, false, { sectionId: val });
   };
 
@@ -410,33 +437,48 @@ const StudentActivitiesManage = () => {
     }, 350);
   };
 
-  // Selection Helpers
-  const isAllLoadedSelected =
-    rosterStudents.length > 0 &&
-    rosterStudents.every((s) => selectedStudentIds.includes(Number(s.id)));
-
-  const handleToggleSelectAllLoaded = () => {
-    const loadedIds = rosterStudents.map((s) => Number(s.id));
-    if (isAllLoadedSelected) {
-      setSelectedStudentIds((prev) => prev.filter((id) => !loadedIds.includes(id)));
-    } else {
-      setSelectedStudentIds((prev) => Array.from(new Set([...prev, ...loadedIds])));
+  const clearActivityPhoto = () => {
+    if (activityPhotoPreviewRef.current) {
+      URL.revokeObjectURL(activityPhotoPreviewRef.current);
+      activityPhotoPreviewRef.current = '';
+    }
+    setActivityPhotoFile(null);
+    setActivityPhotoPreview('');
+    if (activityPhotoInputRef.current) {
+      activityPhotoInputRef.current.value = '';
     }
   };
 
-  const handleToggleStudent = (studentId) => {
-    const numId = Number(studentId);
-    setSelectedStudentIds((prev) =>
-      prev.includes(numId) ? prev.filter((id) => id !== numId) : [...prev, numId]
-    );
+  const handleActivityPhotoChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      toast.warning('Please select a valid image file (JPG, PNG, WEBP, or GIF).');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast.warning('Activity photo must be 10 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
+
+    if (activityPhotoPreviewRef.current) {
+      URL.revokeObjectURL(activityPhotoPreviewRef.current);
+    }
+    const nextUrl = URL.createObjectURL(file);
+    activityPhotoPreviewRef.current = nextUrl;
+    setActivityPhotoFile(file);
+    setActivityPhotoPreview(nextUrl);
   };
 
-  // Save Activity (Push notification is handled automatically in the backend)
+  // Save Single Student Activity (upload photo only on submit -> zero orphan uploads)
   const handleSaveActivity = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
 
-    if (selectedStudentIds.length === 0) {
-      toast.warning('Please select at least one student from the list.');
+    if (!selectedStudent?.id) {
+      toast.warning('Please select a student from the list.');
       return;
     }
     if (!activityDate) {
@@ -448,28 +490,35 @@ const StudentActivitiesManage = () => {
       return;
     }
 
-    const entries = selectedStudentIds.map((sid) => ({
-      student_id: Number(sid),
-      date: activityDate,
-      activity_description: activityDescription.trim(),
-    }));
-
     try {
       setSubmitting(true);
-      const res = await bulkAddStudentActivitiesApi({
-        entries,
+      let uploadedImagePath = null;
+
+      if (activityPhotoFile) {
+        const uploadRes = await uploadFileApi(activityPhotoFile, 'student_activities');
+        uploadedImagePath = uploadRes?.data?.file_path || uploadRes?.file_path || '';
+        if (!uploadedImagePath) {
+          throw new Error('Failed to upload activity photo.');
+        }
+      }
+
+      const res = await addStudentActivityApi(selectedStudent.id, {
+        date: activityDate,
+        activity_description: activityDescription.trim(),
+        activity_image: uploadedImagePath,
         notify_parents: true,
       });
 
       if (res?.success) {
         toast.success(res.message || 'Activity added successfully!');
         setActivityDescription('');
-        setSelectedStudentIds([]);
+        setSelectedStudent(null);
+        clearActivityPhoto();
       } else {
         toast.error(res?.message || 'Failed to add student activity.');
       }
     } catch (err) {
-      toast.error(err.message || 'Failed to add student activity.');
+      toast.error(err?.response?.data?.message || err.message || 'Failed to add student activity.');
     } finally {
       setSubmitting(false);
     }
@@ -580,7 +629,7 @@ const StudentActivitiesManage = () => {
       loadClasses();
       setAssignClassId('');
       setAssignSectionId('');
-      setSelectedStudentIds([]);
+      setSelectedStudent(null);
       setHistoryClassId('');
       setHistorySectionId('');
       if (activeTabRef.current === 'history') {
@@ -667,10 +716,56 @@ const StudentActivitiesManage = () => {
     fetchHistoryBatch(1, false, { classId: '', sectionId: '', date: '', search: '' });
   };
 
+  const clearEditPhotoSelection = () => {
+    if (editPhotoPreviewRef.current) {
+      URL.revokeObjectURL(editPhotoPreviewRef.current);
+      editPhotoPreviewRef.current = '';
+    }
+    setEditPhotoFile(null);
+    setEditPhotoPreview('');
+    if (editPhotoInputRef.current) {
+      editPhotoInputRef.current.value = '';
+    }
+  };
+
+  const handleCloseEditModal = () => {
+    if (savingEdit) return;
+    clearEditPhotoSelection();
+    setEditRemoveImage(false);
+    setEditingActivity(null);
+  };
+
   const handleOpenEditModal = (act) => {
+    clearEditPhotoSelection();
+    setEditRemoveImage(false);
     setEditingActivity(act);
     setEditDate(String(act.date || '').split('T')[0] || getTodayStr());
     setEditDescription(act.activity_description || '');
+  };
+
+  const handleEditPhotoChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      toast.warning('Please select a valid image file (JPG, PNG, WEBP, or GIF).');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast.warning('Activity photo must be 10 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
+
+    if (editPhotoPreviewRef.current) {
+      URL.revokeObjectURL(editPhotoPreviewRef.current);
+    }
+    const nextUrl = URL.createObjectURL(file);
+    editPhotoPreviewRef.current = nextUrl;
+    setEditPhotoFile(file);
+    setEditPhotoPreview(nextUrl);
+    setEditRemoveImage(false);
   };
 
   const handleSaveEditActivity = async (e) => {
@@ -683,25 +778,51 @@ const StudentActivitiesManage = () => {
 
     try {
       setSavingEdit(true);
-      const res = await updateStudentActivityApi(editingActivity.id, {
+      const payload = {
         date: editDate,
         activity_description: editDescription.trim(),
-      });
+      };
+
+      if (editPhotoFile) {
+        const uploadRes = await uploadFileApi(editPhotoFile, 'student_activities');
+        const uploadedPath = uploadRes?.data?.file_path || uploadRes?.file_path || '';
+        if (!uploadedPath) {
+          throw new Error('Failed to upload replacement activity photo.');
+        }
+        payload.activity_image = uploadedPath;
+      } else if (editRemoveImage) {
+        payload.remove_image = true;
+      }
+
+      const res = await updateStudentActivityApi(editingActivity.id, payload);
       if (res?.success) {
+        const updatedAct = res?.data?.activity;
         toast.success('Activity updated successfully.');
         setActivitiesList((prev) =>
           prev.map((item) =>
             item.id === editingActivity.id
-              ? { ...item, date: editDate, activity_description: editDescription.trim() }
+              ? {
+                  ...item,
+                  date: updatedAct?.date ?? editDate,
+                  activity_description: updatedAct?.activity_description ?? editDescription.trim(),
+                  activity_image:
+                    updatedAct && Object.prototype.hasOwnProperty.call(updatedAct, 'activity_image')
+                      ? updatedAct.activity_image
+                      : editRemoveImage
+                      ? null
+                      : item.activity_image,
+                }
               : item
           )
         );
+        clearEditPhotoSelection();
+        setEditRemoveImage(false);
         setEditingActivity(null);
       } else {
         toast.error(res?.message || 'Failed to update activity.');
       }
     } catch (err) {
-      toast.error(err.message || 'Failed to update activity.');
+      toast.error(err?.response?.data?.message || err.message || 'Failed to update activity.');
     } finally {
       setSavingEdit(false);
     }
@@ -854,8 +975,53 @@ const StudentActivitiesManage = () => {
                 </Col>
               </Row>
 
-              {/* Simple Add Activity Form Row */}
+              {/* Selected Student Chip + Single Activity Composer */}
               <Form onSubmit={handleSaveActivity} className="mt-3 pt-3 border-top">
+                <div className="mb-3">
+                  {selectedStudent ? (
+                    <div className="d-inline-flex align-items-center gap-2 px-3 py-2 rounded border border-primary bg-primary-subtle">
+                      <Avatar
+                        src={getStudentAvatar(selectedStudent)}
+                        name={
+                          selectedStudent.full_name ||
+                          `${selectedStudent.first_name || ''} ${selectedStudent.last_name || ''}`.trim() ||
+                          'Student'
+                        }
+                        size={32}
+                        rounded={true}
+                        className="rounded-circle border flex-shrink-0"
+                      />
+                      <div className="lh-sm">
+                        <div className="fw-semibold text-dark small">
+                          {selectedStudent.full_name ||
+                            `${selectedStudent.first_name || ''} ${selectedStudent.last_name || ''}`.trim() ||
+                            'Student'}
+                        </div>
+                        <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+                          Adm: {selectedStudent.admission_number || '-'} •{' '}
+                          {selectedStudent.class_name || '-'}{' '}
+                          {selectedStudent.section_name ? `(${selectedStudent.section_name})` : ''}
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="p-0 ms-2 text-danger text-decoration-none"
+                        onClick={() => setSelectedStudent(null)}
+                        title="Clear selected student"
+                      >
+                        <i className="ti ti-x fs-5"></i>
+                      </Button>
+                    </div>
+                  ) : (
+                    <span className="small text-muted">
+                      <i className="ti ti-hand-click me-1 text-primary"></i>
+                      Select a student from the roster below to log an activity.
+                    </span>
+                  )}
+                </div>
+
                 <Row className="g-3 align-items-end">
                   <Col xs={12} sm={4} md={3}>
                     <Form.Group controlId="activity-date-input">
@@ -864,6 +1030,7 @@ const StudentActivitiesManage = () => {
                       </Form.Label>
                       <Form.Control
                         type="date"
+                        max={getTodayStr()}
                         value={activityDate}
                         onChange={(e) => setActivityDate(e.target.value)}
                         required
@@ -871,14 +1038,14 @@ const StudentActivitiesManage = () => {
                     </Form.Group>
                   </Col>
 
-                  <Col xs={12} sm={8} md={6}>
+                  <Col xs={12} sm={8} md={5}>
                     <Form.Group controlId="activity-description-input">
                       <Form.Label className="fw-semibold mb-1">
                         Activity Description <span className="text-danger">*</span>
                       </Form.Label>
                       <Form.Control
                         type="text"
-                        placeholder="Enter activity description for selected students..."
+                        placeholder="Enter activity description for the selected student..."
                         value={activityDescription}
                         onChange={(e) => setActivityDescription(e.target.value)}
                         required
@@ -886,15 +1053,70 @@ const StudentActivitiesManage = () => {
                     </Form.Group>
                   </Col>
 
-                  <Col xs={12} md={3}>
+                  <Col xs={12} sm={7} md={2}>
+                    <Form.Group controlId="activity-photo-input">
+                      <Form.Label className="fw-semibold mb-1">Photo (Optional)</Form.Label>
+                      <input
+                        ref={activityPhotoInputRef}
+                        id="activity-photo-input"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        className="d-none"
+                        onChange={handleActivityPhotoChange}
+                        disabled={submitting}
+                      />
+                      {activityPhotoPreview ? (
+                        <div className="d-flex align-items-center gap-2">
+                          <img
+                            src={activityPhotoPreview}
+                            alt="Selected activity"
+                            onClick={() =>
+                              setPreviewModal({
+                                show: true,
+                                imageUrl: activityPhotoPreview,
+                                title: 'Selected Activity Photo',
+                                subtitle: activityPhotoFile?.name || '',
+                              })
+                            }
+                            className="rounded border flex-shrink-0"
+                            style={{
+                              width: '38px',
+                              height: '38px',
+                              objectFit: 'cover',
+                              cursor: 'pointer',
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline-danger"
+                            size="sm"
+                            onClick={clearActivityPhoto}
+                            disabled={submitting}
+                            title="Remove selected photo"
+                          >
+                            <i className="ti ti-trash"></i>
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline-secondary"
+                          className="w-100 text-nowrap"
+                          onClick={() => activityPhotoInputRef.current?.click()}
+                          disabled={submitting}
+                        >
+                          <i className="ti ti-photo-plus me-1"></i>
+                          Add Photo
+                        </Button>
+                      )}
+                    </Form.Group>
+                  </Col>
+
+                  <Col xs={12} sm={5} md={2}>
                     <Button
                       type="submit"
                       variant="primary"
-                      disabled={
-                        submitting ||
-                        selectedStudentIds.length === 0 ||
-                        !activityDescription.trim()
-                      }
+                      disabled={submitting || !selectedStudent?.id || !activityDescription.trim()}
                       className="w-100 d-flex align-items-center justify-content-center gap-1"
                     >
                       {submitting ? (
@@ -905,10 +1127,7 @@ const StudentActivitiesManage = () => {
                       ) : (
                         <>
                           <i className="ti ti-check"></i>
-                          <span>
-                            Save Activity{' '}
-                            {selectedStudentIds.length > 0 ? `(${selectedStudentIds.length})` : ''}
-                          </span>
+                          <span>Save Activity</span>
                         </>
                       )}
                     </Button>
@@ -917,44 +1136,28 @@ const StudentActivitiesManage = () => {
               </Form>
             </Card.Header>
 
-            {/* Selection Summary Sub-bar */}
+            {/* Roster Count Sub-bar */}
             <div className="px-3 py-2 bg-light border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
               <span className="small text-muted">
                 Showing <strong>{rosterStudents.length}</strong> of{' '}
                 <strong>{totalRosterStudents}</strong> active students
-                {selectedStudentIds.length > 0 && (
+                {selectedStudent && (
                   <Badge bg="primary" className="ms-2">
-                    {selectedStudentIds.length} Selected
+                    1 Selected
                   </Badge>
                 )}
               </span>
 
-              {rosterStudents.length > 0 && (
-                <Stack direction="horizontal" gap={2}>
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    onClick={handleToggleSelectAllLoaded}
-                    className="p-0 text-decoration-none fw-semibold"
-                  >
-                    {isAllLoadedSelected ? 'Unselect All' : 'Select All'}
-                  </Button>
-                  {selectedStudentIds.length > 0 && (
-                    <>
-                      <span className="text-muted">•</span>
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="sm"
-                        onClick={() => setSelectedStudentIds([])}
-                        className="p-0 text-danger text-decoration-none"
-                      >
-                        Clear
-                      </Button>
-                    </>
-                  )}
-                </Stack>
+              {selectedStudent && (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  onClick={() => setSelectedStudent(null)}
+                  className="p-0 text-danger text-decoration-none"
+                >
+                  Clear Selection
+                </Button>
               )}
             </div>
 
@@ -981,16 +1184,7 @@ const StudentActivitiesManage = () => {
                   <Table striped bordered hover className="align-middle mb-0">
                     <thead className="table-light" style={{ position: 'sticky', top: 0, zIndex: 1 }}>
                       <tr>
-                        <th style={{ width: '48px' }} className="ps-3">
-                          <Form.Check
-                            type="checkbox"
-                            className="mb-0"
-                            checked={isAllLoadedSelected}
-                            onChange={handleToggleSelectAllLoaded}
-                            aria-label="Select all students"
-                          />
-                        </th>
-                        <th>Admission No</th>
+                        <th className="ps-3">Admission No</th>
                         <th>Roll No</th>
                         <th>Student Name</th>
                         <th>Class &amp; Section</th>
@@ -1000,7 +1194,7 @@ const StudentActivitiesManage = () => {
                     <tbody>
                       {rosterStudents.map((stu) => {
                         const sid = Number(stu.id);
-                        const isChecked = selectedStudentIds.includes(sid);
+                        const isSelected = Number(selectedStudent?.id) === sid;
                         const fullName =
                           stu.full_name ||
                           `${stu.first_name || ''} ${stu.last_name || ''}`.trim() ||
@@ -1009,20 +1203,11 @@ const StudentActivitiesManage = () => {
                         return (
                           <tr
                             key={sid}
-                            className={isChecked ? 'table-primary' : ''}
-                            onClick={() => handleToggleStudent(sid)}
+                            className={isSelected ? 'table-primary' : ''}
+                            onClick={() => setSelectedStudent(isSelected ? null : stu)}
                             style={{ cursor: 'pointer' }}
                           >
-                            <td className="ps-3" onClick={(e) => e.stopPropagation()}>
-                              <Form.Check
-                                type="checkbox"
-                                className="mb-0"
-                                checked={isChecked}
-                                onChange={() => handleToggleStudent(sid)}
-                                aria-label={`Select ${fullName}`}
-                              />
-                            </td>
-                            <td>
+                            <td className="ps-3">
                               <span className="text-primary fw-semibold">
                                 {stu.admission_number || '-'}
                               </span>
@@ -1048,14 +1233,28 @@ const StudentActivitiesManage = () => {
                               className="text-end pe-3"
                               onClick={(e) => e.stopPropagation()}
                             >
-                              <Button
-                                as={Link}
-                                to={`${basePath}/students/${encodeParam(sid)}`}
-                                variant="outline-primary"
-                                size="sm"
+                              <Stack
+                                direction="horizontal"
+                                gap={2}
+                                className="justify-content-end"
                               >
-                                View
-                              </Button>
+                                <Button
+                                  type="button"
+                                  variant={isSelected ? 'primary' : 'outline-primary'}
+                                  size="sm"
+                                  onClick={() => setSelectedStudent(isSelected ? null : stu)}
+                                >
+                                  {isSelected ? 'Selected' : 'Select'}
+                                </Button>
+                                <Button
+                                  as={Link}
+                                  to={`${basePath}/students/${encodeParam(sid)}`}
+                                  variant="outline-secondary"
+                                  size="sm"
+                                >
+                                  View
+                                </Button>
+                              </Stack>
                             </td>
                           </tr>
                         );
@@ -1090,9 +1289,11 @@ const StudentActivitiesManage = () => {
                   <strong>{totalRosterStudents || rosterStudents.length}</strong>{' '}
                   {(totalRosterStudents || rosterStudents.length) === 1 ? 'student' : 'students'}
                 </span>
-                {selectedStudentIds.length > 0 && (
+                {selectedStudent && (
                   <span className="text-primary small fw-semibold">
-                    {selectedStudentIds.length} selected
+                    Selected:{' '}
+                    {selectedStudent.full_name ||
+                      `${selectedStudent.first_name || ''} ${selectedStudent.last_name || ''}`.trim()}
                   </span>
                 )}
               </Card.Footer>
@@ -1222,6 +1423,9 @@ const StudentActivitiesManage = () => {
                         <th>Student</th>
                         <th>Class &amp; Section</th>
                         <th>Activity Description</th>
+                        <th style={{ width: '76px' }} className="text-center">
+                          Photo
+                        </th>
                         <th className="text-end pe-3">Actions</th>
                       </tr>
                     </thead>
@@ -1231,6 +1435,9 @@ const StudentActivitiesManage = () => {
                           act.full_name ||
                           `${act.first_name || ''} ${act.last_name || ''}`.trim() ||
                           'Student';
+                        const photoUrl = act.activity_image
+                          ? resolveImageUrl(act.activity_image)
+                          : null;
                         return (
                           <tr key={act.id}>
                             <td className="ps-3 text-nowrap">
@@ -1264,6 +1471,31 @@ const StudentActivitiesManage = () => {
                               {act.section_name ? `(${act.section_name})` : ''}
                             </td>
                             <td>{act.activity_description}</td>
+                            <td className="text-center">
+                              {photoUrl ? (
+                                <img
+                                  src={photoUrl}
+                                  alt={`${fullName} activity`}
+                                  onClick={() =>
+                                    setPreviewModal({
+                                      show: true,
+                                      imageUrl: photoUrl,
+                                      title: `${fullName} — Activity Photo`,
+                                      subtitle: `${formatDisplayDate(act.date)} • ${act.activity_description || ''}`,
+                                    })
+                                  }
+                                  className="rounded border"
+                                  style={{
+                                    width: '48px',
+                                    height: '48px',
+                                    objectFit: 'cover',
+                                    cursor: 'pointer',
+                                  }}
+                                />
+                              ) : (
+                                <span className="text-muted">—</span>
+                              )}
+                            </td>
                             <td className="text-end pe-3">
                               <Stack
                                 direction="horizontal"
@@ -1336,7 +1568,7 @@ const StudentActivitiesManage = () => {
       {/* Edit Activity Modal */}
       <Modal
         show={Boolean(editingActivity)}
-        onHide={() => !savingEdit && setEditingActivity(null)}
+        onHide={handleCloseEditModal}
         centered
       >
         <Form onSubmit={handleSaveEditActivity}>
@@ -1366,12 +1598,13 @@ const StudentActivitiesManage = () => {
               </Form.Label>
               <Form.Control
                 type="date"
+                max={getTodayStr()}
                 value={editDate}
                 onChange={(e) => setEditDate(e.target.value)}
                 required
               />
             </Form.Group>
-            <Form.Group controlId="edit-activity-description" className="mb-0">
+            <Form.Group controlId="edit-activity-description" className="mb-3">
               <Form.Label className="fw-semibold">
                 Activity Description <span className="text-danger">*</span>
               </Form.Label>
@@ -1383,12 +1616,91 @@ const StudentActivitiesManage = () => {
                 required
               />
             </Form.Group>
+            <Form.Group controlId="edit-activity-photo" className="mb-0">
+              <Form.Label className="fw-semibold">Activity Photo (Optional)</Form.Label>
+              <input
+                ref={editPhotoInputRef}
+                id="edit-activity-photo"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="d-none"
+                onChange={handleEditPhotoChange}
+                disabled={savingEdit}
+              />
+              {(() => {
+                const existingUrl =
+                  !editRemoveImage && editingActivity?.activity_image
+                    ? resolveImageUrl(editingActivity.activity_image)
+                    : null;
+                const displayUrl = editPhotoPreview || existingUrl;
+                return (
+                  <div className="d-flex align-items-center gap-3 p-2 border rounded bg-light">
+                    {displayUrl ? (
+                      <img
+                        src={displayUrl}
+                        alt="Activity preview"
+                        onClick={() =>
+                          setPreviewModal({
+                            show: true,
+                            imageUrl: displayUrl,
+                            title: 'Activity Photo',
+                            subtitle: editDate ? formatDisplayDate(editDate) : '',
+                          })
+                        }
+                        className="rounded border bg-white flex-shrink-0"
+                        style={{
+                          width: '64px',
+                          height: '64px',
+                          objectFit: 'cover',
+                          cursor: 'pointer',
+                        }}
+                      />
+                    ) : (
+                      <div
+                        className="d-flex align-items-center justify-content-center border rounded bg-white text-muted small flex-shrink-0"
+                        style={{ width: '64px', height: '64px' }}
+                      >
+                        No Photo
+                      </div>
+                    )}
+                    <Stack direction="horizontal" gap={2} className="flex-wrap">
+                      <Button
+                        type="button"
+                        variant="outline-primary"
+                        size="sm"
+                        onClick={() => editPhotoInputRef.current?.click()}
+                        disabled={savingEdit}
+                      >
+                        {displayUrl ? 'Replace Photo' : 'Upload Photo'}
+                      </Button>
+                      {displayUrl && (
+                        <Button
+                          type="button"
+                          variant="outline-danger"
+                          size="sm"
+                          onClick={() => {
+                            if (editPhotoFile) {
+                              clearEditPhotoSelection();
+                            } else {
+                              setEditRemoveImage(true);
+                            }
+                          }}
+                          disabled={savingEdit}
+                        >
+                          Remove Photo
+                        </Button>
+                      )}
+                    </Stack>
+                  </div>
+                );
+              })()}
+            </Form.Group>
           </Modal.Body>
           <Modal.Footer>
             <Button
               type="button"
               variant="outline-secondary"
-              onClick={() => setEditingActivity(null)}
+              onClick={handleCloseEditModal}
               disabled={savingEdit}
             >
               Cancel
@@ -1400,6 +1712,14 @@ const StudentActivitiesManage = () => {
           </Modal.Footer>
         </Form>
       </Modal>
+
+      <ImagePreviewModal
+        show={previewModal.show}
+        onHide={() => setPreviewModal((prev) => ({ ...prev, show: false }))}
+        imageUrl={previewModal.imageUrl}
+        title={previewModal.title}
+        subtitle={previewModal.subtitle}
+      />
     </div>
   );
 };

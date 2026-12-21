@@ -6,6 +6,7 @@ import { Badge, Button, Card, Form, InputGroup, ListGroup, Spinner } from 'react
 import { fetchChildActivitiesApi } from '../../api/parentChild.api';
 import { resolveImageUrl } from '../../utils/url.util';
 import Avatar from '../../components/common/Avatar';
+import ImagePreviewModal from '../../components/common/ImagePreviewModal';
 import NoData from '../../components/common/NoData';
 
 const ParentActivities = () => {
@@ -15,6 +16,12 @@ const ParentActivities = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [activities, setActivities] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [previewModal, setPreviewModal] = useState({
+    show: false,
+    imageUrl: '',
+    title: 'Activity Photo',
+    subtitle: '',
+  });
 
   const loadActivities = useCallback(
     async (isManualRefresh = false) => {
@@ -204,37 +211,75 @@ const ParentActivities = () => {
             />
           ) : (
             <ListGroup variant="flush">
-              {filteredActivities.map((act) => (
-                <ListGroup.Item
-                  key={act.id}
-                  className="p-3 border rounded mb-2 d-flex align-items-center justify-content-between flex-wrap gap-2 bg-white"
-                >
-                  <div className="d-flex align-items-center">
-                    <div
-                      className="bg-info-subtle text-info-emphasis rounded-circle me-3 flex-shrink-0 d-inline-flex align-items-center justify-content-center"
-                      style={{ width: '42px', height: '42px' }}
-                    >
-                      <i className="ti ti-star fs-5"></i>
+              {filteredActivities.map((act) => {
+                const activityPhotoUrl = act.activity_image
+                  ? resolveImageUrl(act.activity_image)
+                  : null;
+                const desc =
+                  act.activity_description || act.title || act.description || 'Student Activity';
+                return (
+                  <ListGroup.Item
+                    key={act.id}
+                    className="p-3 border rounded mb-2 bg-white"
+                  >
+                    <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                      <div className="d-flex align-items-center">
+                        <div
+                          className="bg-info-subtle text-info-emphasis rounded-circle me-3 flex-shrink-0 d-inline-flex align-items-center justify-content-center"
+                          style={{ width: '42px', height: '42px' }}
+                        >
+                          <i className="ti ti-star fs-5"></i>
+                        </div>
+                        <div>
+                          <h6 className="fw-bold text-dark mb-1">{desc}</h6>
+                          <small className="text-muted">
+                            <i className="ti ti-clock me-1"></i>Logged Activity
+                          </small>
+                        </div>
+                      </div>
+                      <Badge bg="light" text="dark" className="border px-3 py-2 fw-normal">
+                        <i className="ti ti-calendar-event me-1 text-primary"></i>
+                        {formatDate(act.date || act.created_at)}
+                      </Badge>
                     </div>
-                    <div>
-                      <h6 className="fw-bold text-dark mb-1">
-                        {act.activity_description || act.title || act.description || 'Student Activity'}
-                      </h6>
-                      <small className="text-muted">
-                        <i className="ti ti-clock me-1"></i>Logged Activity
-                      </small>
-                    </div>
-                  </div>
-                  <Badge bg="light" text="dark" className="border px-3 py-2 fw-normal">
-                    <i className="ti ti-calendar-event me-1 text-primary"></i>
-                    {formatDate(act.date || act.created_at)}
-                  </Badge>
-                </ListGroup.Item>
-              ))}
+                    {activityPhotoUrl && (
+                      <div className="mt-3 pt-2 border-top">
+                        <img
+                          src={activityPhotoUrl}
+                          alt={desc}
+                          onClick={() =>
+                            setPreviewModal({
+                              show: true,
+                              imageUrl: activityPhotoUrl,
+                              title: `${fullName} — Activity Photo`,
+                              subtitle: `${formatDate(act.date || act.created_at)} • ${desc}`,
+                            })
+                          }
+                          className="rounded border"
+                          style={{
+                            maxWidth: '240px',
+                            maxHeight: '160px',
+                            objectFit: 'cover',
+                            cursor: 'pointer',
+                          }}
+                        />
+                      </div>
+                    )}
+                  </ListGroup.Item>
+                );
+              })}
             </ListGroup>
           )}
         </Card.Body>
       </Card>
+
+      <ImagePreviewModal
+        show={previewModal.show}
+        onHide={() => setPreviewModal((prev) => ({ ...prev, show: false }))}
+        imageUrl={previewModal.imageUrl}
+        title={previewModal.title}
+        subtitle={previewModal.subtitle}
+      />
     </div>
   );
 };

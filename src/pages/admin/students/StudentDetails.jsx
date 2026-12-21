@@ -1,6 +1,6 @@
 import { getServerBaseUrl, resolveImageUrl, maleUserDefault, femaleUserDefault } from '../../../utils/url.util';
 import { confirmAction } from '../../../utils/confirmModal';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   Alert,
@@ -22,10 +22,13 @@ import {
 import {
   fetchStudentByIdApi,
   addStudentActivityApi,
+  updateStudentActivityApi,
   deleteStudentActivityApi,
 } from '../../../api/adminStudent.api';
+import { uploadFileApi } from '../../../api/upload.api';
 import { toast } from '../../../utils/toast';
 import Avatar from '../../../components/common/Avatar';
+import ImagePreviewModal from '../../../components/common/ImagePreviewModal';
 import NoData from '../../../components/common/NoData';
 import { decodeParam, encodeParam } from '../../../utils/idHelper';
 import {
@@ -39,6 +42,12 @@ import {
 
 const SERVER_BASE_URL = getServerBaseUrl();
 const ICON_BOX_STYLE = { width: '40px', height: '40px' };
+const ALLOWED_ACTIVITY_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+const MAX_ACTIVITY_IMAGE_BYTES = 10 * 1024 * 1024;
+const getTodayLocalDateStr = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
 
 const getStudentStatusMeta = (statusCode) => {
   const code = Number(statusCode);
@@ -156,47 +165,233 @@ const StudentDetails = () => {
     }
   };
 
-  // Activity state
-  const [activityRows, setActivityRows] = useState([]);
+  // Single-activity form state
+  const [activityDate, setActivityDate] = useState(getTodayLocalDateStr);
+  const [activityDescription, setActivityDescription] = useState('');
+  const [activityPhotoFile, setActivityPhotoFile] = useState(null);
+  const [activityPhotoPreview, setActivityPhotoPreview] = useState('');
+  const activityPhotoInputRef = useRef(null);
+  const activityPhotoPreviewRef = useRef('');
   const [submittingActivity, setSubmittingActivity] = useState(false);
 
-  const addActivityRow = () => {
-    setActivityRows((prev) => [
-      ...prev,
-      { id: Date.now() + Math.random(), date: '', activity_description: '' },
-    ]);
+  // Edit Activity Modal state
+  const [editingActivity, setEditingActivity] = useState(null);
+  const [editActivityDate, setEditActivityDate] = useState('');
+  const [editActivityDescription, setEditActivityDescription] = useState('');
+  const [editActivityPhotoFile, setEditActivityPhotoFile] = useState(null);
+  const [editActivityPhotoPreview, setEditActivityPhotoPreview] = useState('');
+  const [editActivityRemoveImage, setEditActivityRemoveImage] = useState(false);
+  const editActivityPhotoInputRef = useRef(null);
+  const editActivityPhotoPreviewRef = useRef('');
+  const [savingActivityEdit, setSavingActivityEdit] = useState(false);
+
+  // Activity Photo Preview Modal state
+  const [activityPreviewModal, setActivityPreviewModal] = useState({
+    show: false,
+    imageUrl: '',
+    title: 'Activity Photo',
+    subtitle: '',
+  });
+
+  useEffect(() => {
+    return () => {
+      if (activityPhotoPreviewRef.current) {
+        URL.revokeObjectURL(activityPhotoPreviewRef.current);
+      }
+      if (editActivityPhotoPreviewRef.current) {
+        URL.revokeObjectURL(editActivityPhotoPreviewRef.current);
+      }
+    };
+  }, []);
+
+  const clearActivityPhoto = () => {
+    if (activityPhotoPreviewRef.current) {
+      URL.revokeObjectURL(activityPhotoPreviewRef.current);
+      activityPhotoPreviewRef.current = '';
+    }
+    setActivityPhotoFile(null);
+    setActivityPhotoPreview('');
+    if (activityPhotoInputRef.current) {
+      activityPhotoInputRef.current.value = '';
+    }
   };
 
-  const removeActivityRow = (rowId) => {
-    setActivityRows((prev) => prev.filter((r) => r.id !== rowId));
-  };
-
-  const updateActivityRow = (rowId, field, value) => {
-    setActivityRows((prev) =>
-      prev.map((r) => (r.id === rowId ? { ...r, [field]: value } : r))
-    );
+  const handleActivityPhotoChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!ALLOWED_ACTIVITY_IMAGE_TYPES.includes(file.type)) {
+      toast.warning('Please select a valid image file (JPG, PNG, WEBP, or GIF).');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > MAX_ACTIVITY_IMAGE_BYTES) {
+      toast.warning('Activity photo must be 10 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
+    if (activityPhotoPreviewRef.current) {
+      URL.revokeObjectURL(activityPhotoPreviewRef.current);
+    }
+    const nextUrl = URL.createObjectURL(file);
+    activityPhotoPreviewRef.current = nextUrl;
+    setActivityPhotoFile(file);
+    setActivityPhotoPreview(nextUrl);
   };
 
   const handleSubmitActivity = async (e) => {
     e.preventDefault();
-    if (activityRows.length === 0) return;
+    if (!activityDate) {
+      toast.warning('Please select an activity date.');
+      return;
+    }
+    if (!activityDescription.trim()) {
+      toast.warning('Please enter an activity description.');
+      return;
+    }
     setSubmittingActivity(true);
     try {
-      const res = await addStudentActivityApi(id, activityRows);
+      let uploadedImagePath = null;
+      if (activityPhotoFile) {
+        const uploadRes = await uploadFileApi(activityPhotoFile, 'student_activities');
+        uploadedImagePath = uploadRes?.data?.file_path || uploadRes?.file_path || '';
+        if (!uploadedImagePath) {
+          throw new Error('Failed to upload activity photo.');
+        }
+      }
+
+      const res = await addStudentActivityApi(id, {
+        date: activityDate,
+        activity_description: activityDescription.trim(),
+        activity_image: uploadedImagePath,
+        notify_parents: true,
+      });
       if (res.success) {
-        toast.success('Activities added successfully!');
-        setActivityRows([]);
+        toast.success('Activity added successfully!');
+        setActivityDescription('');
+        setActivityDate(getTodayLocalDateStr());
+        clearActivityPhoto();
         const reloadRes = await fetchStudentByIdApi(id);
         if (reloadRes.success && reloadRes.data) {
           setStudent(reloadRes.data.student);
         }
       } else {
-        toast.error(res.message || 'Failed to add activities.');
+        toast.error(res.message || 'Failed to add activity.');
       }
     } catch (err) {
-      toast.error(err.message || 'Failed to submit activities.');
+      toast.error(err?.response?.data?.message || err.message || 'Failed to submit activity.');
     } finally {
       setSubmittingActivity(false);
+    }
+  };
+
+  const clearEditActivityPhoto = () => {
+    if (editActivityPhotoPreviewRef.current) {
+      URL.revokeObjectURL(editActivityPhotoPreviewRef.current);
+      editActivityPhotoPreviewRef.current = '';
+    }
+    setEditActivityPhotoFile(null);
+    setEditActivityPhotoPreview('');
+    if (editActivityPhotoInputRef.current) {
+      editActivityPhotoInputRef.current.value = '';
+    }
+  };
+
+  const handleCloseEditActivityModal = () => {
+    if (savingActivityEdit) return;
+    clearEditActivityPhoto();
+    setEditActivityRemoveImage(false);
+    setEditingActivity(null);
+  };
+
+  const handleOpenEditActivityModal = (act) => {
+    clearEditActivityPhoto();
+    setEditActivityRemoveImage(false);
+    setEditingActivity(act);
+    setEditActivityDate(String(act.date || '').split('T')[0] || getTodayLocalDateStr());
+    setEditActivityDescription(act.activity_description || '');
+  };
+
+  const handleEditActivityPhotoChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!ALLOWED_ACTIVITY_IMAGE_TYPES.includes(file.type)) {
+      toast.warning('Please select a valid image file (JPG, PNG, WEBP, or GIF).');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > MAX_ACTIVITY_IMAGE_BYTES) {
+      toast.warning('Activity photo must be 10 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
+    if (editActivityPhotoPreviewRef.current) {
+      URL.revokeObjectURL(editActivityPhotoPreviewRef.current);
+    }
+    const nextUrl = URL.createObjectURL(file);
+    editActivityPhotoPreviewRef.current = nextUrl;
+    setEditActivityPhotoFile(file);
+    setEditActivityPhotoPreview(nextUrl);
+    setEditActivityRemoveImage(false);
+  };
+
+  const handleSaveEditActivity = async (e) => {
+    e.preventDefault();
+    if (!editingActivity) return;
+    if (!editActivityDate || !editActivityDescription.trim()) {
+      toast.warning('Both date and activity description are required.');
+      return;
+    }
+
+    setSavingActivityEdit(true);
+    try {
+      const payload = {
+        date: editActivityDate,
+        activity_description: editActivityDescription.trim(),
+      };
+      if (editActivityPhotoFile) {
+        const uploadRes = await uploadFileApi(editActivityPhotoFile, 'student_activities');
+        const uploadedPath = uploadRes?.data?.file_path || uploadRes?.file_path || '';
+        if (!uploadedPath) {
+          throw new Error('Failed to upload replacement activity photo.');
+        }
+        payload.activity_image = uploadedPath;
+      } else if (editActivityRemoveImage) {
+        payload.remove_image = true;
+      }
+
+      const res = await updateStudentActivityApi(editingActivity.id, payload);
+      if (res?.success) {
+        const updatedAct = res?.data?.activity;
+        toast.success('Activity updated successfully.');
+        setStudent((prev) => ({
+          ...prev,
+          activities: (prev.activities || []).map((a) =>
+            a.id === editingActivity.id
+              ? {
+                  ...a,
+                  date: updatedAct?.date ?? editActivityDate,
+                  activity_description:
+                    updatedAct?.activity_description ?? editActivityDescription.trim(),
+                  activity_image:
+                    updatedAct && Object.prototype.hasOwnProperty.call(updatedAct, 'activity_image')
+                      ? updatedAct.activity_image
+                      : editActivityRemoveImage
+                      ? null
+                      : a.activity_image,
+                }
+              : a
+          ),
+        }));
+        clearEditActivityPhoto();
+        setEditActivityRemoveImage(false);
+        setEditingActivity(null);
+      } else {
+        toast.error(res?.message || 'Failed to update activity.');
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err.message || 'Failed to update activity.');
+    } finally {
+      setSavingActivityEdit(false);
     }
   };
 
@@ -1687,34 +1882,77 @@ const StudentDetails = () => {
                           </Badge>
                         </Card.Header>
                         <Card.Body className="p-3">
-                          {student.activities.map((act) => (
-                            <div
-                              key={act.id}
-                              className="border rounded p-3 mb-3 bg-white d-flex align-items-center justify-content-between"
-                            >
-                              <Row className="w-100 align-items-center g-2">
-                                <Col md={3}>
-                                  <p className="text-dark fw-medium mb-1">Date</p>
-                                  <p className="mb-0 text-muted">{formatDate(act.date)}</p>
-                                </Col>
-                                <Col md={8}>
-                                  <p className="text-dark fw-medium mb-1">Activity Description</p>
-                                  <p className="mb-0 text-dark">{act.activity_description}</p>
-                                </Col>
-                                <Col md={1} className="text-end">
-                                  <Button
-                                    type="button"
-                                    variant="outline-danger"
-                                    size="sm"
-                                    title="Delete Activity"
-                                    onClick={() => handleDeleteSavedActivity(act.id)}
-                                  >
-                                    <i className="ti ti-trash"></i>
-                                  </Button>
-                                </Col>
-                              </Row>
-                            </div>
-                          ))}
+                          {student.activities.map((act) => {
+                            const photoUrl = act.activity_image
+                              ? resolveImageUrl(act.activity_image)
+                              : null;
+                            return (
+                              <div
+                                key={act.id}
+                                className="border rounded p-3 mb-3 bg-white d-flex align-items-center justify-content-between"
+                              >
+                                <Row className="w-100 align-items-center g-2">
+                                  <Col md={2}>
+                                    <p className="text-dark fw-medium mb-1">Date</p>
+                                    <p className="mb-0 text-muted">{formatDate(act.date)}</p>
+                                  </Col>
+                                  <Col md={photoUrl ? 6 : 8}>
+                                    <p className="text-dark fw-medium mb-1">Activity Description</p>
+                                    <p className="mb-0 text-dark">{act.activity_description}</p>
+                                  </Col>
+                                  {photoUrl && (
+                                    <Col md={2} className="text-md-center">
+                                      <img
+                                        src={photoUrl}
+                                        alt="Activity"
+                                        onClick={() =>
+                                          setActivityPreviewModal({
+                                            show: true,
+                                            imageUrl: photoUrl,
+                                            title: 'Activity Photo',
+                                            subtitle: `${formatDate(act.date)} • ${act.activity_description || ''}`,
+                                          })
+                                        }
+                                        className="rounded border"
+                                        style={{
+                                          width: '56px',
+                                          height: '56px',
+                                          objectFit: 'cover',
+                                          cursor: 'pointer',
+                                        }}
+                                      />
+                                    </Col>
+                                  )}
+                                  <Col md={2} className="text-end">
+                                    <Stack
+                                      direction="horizontal"
+                                      gap={2}
+                                      className="justify-content-end"
+                                    >
+                                      <Button
+                                        type="button"
+                                        variant="outline-secondary"
+                                        size="sm"
+                                        title="Edit Activity"
+                                        onClick={() => handleOpenEditActivityModal(act)}
+                                      >
+                                        <i className="ti ti-edit"></i>
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="outline-danger"
+                                        size="sm"
+                                        title="Delete Activity"
+                                        onClick={() => handleDeleteSavedActivity(act.id)}
+                                      >
+                                        <i className="ti ti-trash"></i>
+                                      </Button>
+                                    </Stack>
+                                  </Col>
+                                </Row>
+                              </div>
+                            );
+                          })}
                         </Card.Body>
                       </Card>
                     </Col>
@@ -1728,98 +1966,121 @@ const StudentDetails = () => {
                       </Card.Header>
                       <Card.Body>
                         <Form id="activityForm" onSubmit={handleSubmitActivity}>
-                          <div id="activityRows">
-                            {activityRows.map((row) => (
-                              <div
-                                key={row.id}
-                                className="position-relative mb-3 border rounded p-3 bg-light"
-                              >
-                                <div className="pe-5">
-                                  <Row className="g-3">
-                                    <Col md={4}>
-                                      <Form.Group>
-                                        <Form.Label className="fw-semibold">
-                                          Date <span className="text-danger">*</span>
-                                        </Form.Label>
-                                        <Form.Control
-                                          type="date"
-                                          name="date[]"
-                                          value={row.date}
-                                          onChange={(e) =>
-                                            updateActivityRow(row.id, 'date', e.target.value)
-                                          }
-                                          required
-                                        />
-                                      </Form.Group>
-                                    </Col>
-                                    <Col md={12}>
-                                      <Form.Group>
-                                        <Form.Label className="fw-semibold">
-                                          Activity Description <span className="text-danger">*</span>
-                                        </Form.Label>
-                                        <Form.Control
-                                          as="textarea"
-                                          rows={3}
-                                          name="activity_description[]"
-                                          value={row.activity_description}
-                                          onChange={(e) =>
-                                            updateActivityRow(
-                                              row.id,
-                                              'activity_description',
-                                              e.target.value
-                                            )
-                                          }
-                                          required
-                                        />
-                                      </Form.Group>
-                                    </Col>
-                                  </Row>
+                          <Row className="g-3">
+                            <Col md={4}>
+                              <Form.Group controlId="studentActivityDate">
+                                <Form.Label className="fw-semibold">
+                                  Date <span className="text-danger">*</span>
+                                </Form.Label>
+                                <Form.Control
+                                  type="date"
+                                  max={getTodayLocalDateStr()}
+                                  value={activityDate}
+                                  onChange={(e) => setActivityDate(e.target.value)}
+                                  required
+                                />
+                              </Form.Group>
+                            </Col>
+                            <Col md={8}>
+                              <Form.Group controlId="studentActivityPhoto">
+                                <Form.Label className="fw-semibold">
+                                  Activity Photo (Optional)
+                                </Form.Label>
+                                <input
+                                  ref={activityPhotoInputRef}
+                                  id="studentActivityPhoto"
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp,image/gif"
+                                  className="d-none"
+                                  onChange={handleActivityPhotoChange}
+                                  disabled={submittingActivity}
+                                />
+                                <div className="d-flex align-items-center gap-3">
+                                  {activityPhotoPreview ? (
+                                    <>
+                                      <img
+                                        src={activityPhotoPreview}
+                                        alt="Activity preview"
+                                        onClick={() =>
+                                          setActivityPreviewModal({
+                                            show: true,
+                                            imageUrl: activityPhotoPreview,
+                                            title: 'Selected Activity Photo',
+                                            subtitle: activityPhotoFile?.name || '',
+                                          })
+                                        }
+                                        className="rounded border flex-shrink-0"
+                                        style={{
+                                          width: '48px',
+                                          height: '48px',
+                                          objectFit: 'cover',
+                                          cursor: 'pointer',
+                                        }}
+                                      />
+                                      <Button
+                                        type="button"
+                                        variant="outline-secondary"
+                                        size="sm"
+                                        onClick={() => activityPhotoInputRef.current?.click()}
+                                        disabled={submittingActivity}
+                                      >
+                                        Change Photo
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="outline-danger"
+                                        size="sm"
+                                        onClick={clearActivityPhoto}
+                                        disabled={submittingActivity}
+                                      >
+                                        Remove
+                                      </Button>
+                                    </>
+                                  ) : (
+                                    <Button
+                                      type="button"
+                                      variant="outline-secondary"
+                                      onClick={() => activityPhotoInputRef.current?.click()}
+                                      disabled={submittingActivity}
+                                    >
+                                      <i className="ti ti-photo-plus me-1"></i>
+                                      Choose Photo (JPG, PNG, WEBP, GIF — max 10 MB)
+                                    </Button>
+                                  )}
                                 </div>
+                              </Form.Group>
+                            </Col>
+                            <Col md={12}>
+                              <Form.Group controlId="studentActivityDescription">
+                                <Form.Label className="fw-semibold">
+                                  Activity Description <span className="text-danger">*</span>
+                                </Form.Label>
+                                <Form.Control
+                                  as="textarea"
+                                  rows={3}
+                                  placeholder="Enter activity description..."
+                                  value={activityDescription}
+                                  onChange={(e) => setActivityDescription(e.target.value)}
+                                  required
+                                />
+                              </Form.Group>
+                            </Col>
+                          </Row>
 
-                                <Button
-                                  type="button"
-                                  variant="outline-danger"
-                                  size="sm"
-                                  className="position-absolute d-inline-flex align-items-center justify-content-center"
-                                  style={{ top: '12px', right: '12px', width: '34px', height: '34px' }}
-                                  onClick={() => removeActivityRow(row.id)}
-                                  title="Remove row"
-                                >
-                                  <i className="ti ti-trash"></i>
-                                </Button>
-                              </div>
-                            ))}
-                          </div>
-
-                          <div
-                            className="mb-3 pt-2 text-end"
-                            id="submitContainer"
-                            style={{ display: activityRows.length > 0 ? 'block' : 'none' }}
-                          >
+                          <div className="pt-3 text-end">
                             <Button
                               type="submit"
                               variant="primary"
                               className="d-inline-flex align-items-center"
-                              disabled={submittingActivity}
+                              disabled={submittingActivity || !activityDescription.trim()}
                             >
                               {submittingActivity && (
                                 <Spinner animation="border" size="sm" className="me-2" />
                               )}
-                              {submittingActivity ? 'Submitting...' : 'Submit'}
+                              {submittingActivity ? 'Saving...' : 'Save Activity'}
                             </Button>
                           </div>
                         </Form>
-
-                        <div className="pt-2">
-                          <Button
-                            type="button"
-                            variant="primary"
-                            className="d-inline-flex align-items-center"
-                            onClick={addActivityRow}
-                          >
-                            <i className="ti ti-circle-plus me-2"></i>Add New Activity
-                          </Button>
-                        </div>
                       </Card.Body>
                     </Card>
                   </Col>
@@ -2551,6 +2812,148 @@ const StudentDetails = () => {
           </Button>
         </Modal.Footer>
       </Modal>
+
+      {/* Edit Activity Modal */}
+      <Modal
+        show={Boolean(editingActivity)}
+        onHide={handleCloseEditActivityModal}
+        centered
+      >
+        <Form onSubmit={handleSaveEditActivity}>
+          <Modal.Header closeButton={!savingActivityEdit}>
+            <Modal.Title as="h5" className="fw-bold">
+              Edit Activity
+            </Modal.Title>
+          </Modal.Header>
+          <Modal.Body className="p-4">
+            <Form.Group controlId="studentEditActivityDate" className="mb-3">
+              <Form.Label className="fw-semibold">
+                Date <span className="text-danger">*</span>
+              </Form.Label>
+              <Form.Control
+                type="date"
+                max={getTodayLocalDateStr()}
+                value={editActivityDate}
+                onChange={(e) => setEditActivityDate(e.target.value)}
+                required
+              />
+            </Form.Group>
+            <Form.Group controlId="studentEditActivityDescription" className="mb-3">
+              <Form.Label className="fw-semibold">
+                Activity Description <span className="text-danger">*</span>
+              </Form.Label>
+              <Form.Control
+                as="textarea"
+                rows={3}
+                value={editActivityDescription}
+                onChange={(e) => setEditActivityDescription(e.target.value)}
+                required
+              />
+            </Form.Group>
+            <Form.Group controlId="studentEditActivityPhoto" className="mb-0">
+              <Form.Label className="fw-semibold">Activity Photo (Optional)</Form.Label>
+              <input
+                ref={editActivityPhotoInputRef}
+                id="studentEditActivityPhoto"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="d-none"
+                onChange={handleEditActivityPhotoChange}
+                disabled={savingActivityEdit}
+              />
+              {(() => {
+                const existingUrl =
+                  !editActivityRemoveImage && editingActivity?.activity_image
+                    ? resolveImageUrl(editingActivity.activity_image)
+                    : null;
+                const displayUrl = editActivityPhotoPreview || existingUrl;
+                return (
+                  <div className="d-flex align-items-center gap-3 p-2 border rounded bg-light">
+                    {displayUrl ? (
+                      <img
+                        src={displayUrl}
+                        alt="Activity preview"
+                        onClick={() =>
+                          setActivityPreviewModal({
+                            show: true,
+                            imageUrl: displayUrl,
+                            title: 'Activity Photo',
+                            subtitle: editActivityDate ? formatDate(editActivityDate) : '',
+                          })
+                        }
+                        className="rounded border bg-white flex-shrink-0"
+                        style={{
+                          width: '64px',
+                          height: '64px',
+                          objectFit: 'cover',
+                          cursor: 'pointer',
+                        }}
+                      />
+                    ) : (
+                      <div
+                        className="d-flex align-items-center justify-content-center border rounded bg-white text-muted small flex-shrink-0"
+                        style={{ width: '64px', height: '64px' }}
+                      >
+                        No Photo
+                      </div>
+                    )}
+                    <Stack direction="horizontal" gap={2} className="flex-wrap">
+                      <Button
+                        type="button"
+                        variant="outline-primary"
+                        size="sm"
+                        onClick={() => editActivityPhotoInputRef.current?.click()}
+                        disabled={savingActivityEdit}
+                      >
+                        {displayUrl ? 'Replace Photo' : 'Upload Photo'}
+                      </Button>
+                      {displayUrl && (
+                        <Button
+                          type="button"
+                          variant="outline-danger"
+                          size="sm"
+                          onClick={() => {
+                            if (editActivityPhotoFile) {
+                              clearEditActivityPhoto();
+                            } else {
+                              setEditActivityRemoveImage(true);
+                            }
+                          }}
+                          disabled={savingActivityEdit}
+                        >
+                          Remove Photo
+                        </Button>
+                      )}
+                    </Stack>
+                  </div>
+                );
+              })()}
+            </Form.Group>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              type="button"
+              variant="outline-secondary"
+              onClick={handleCloseEditActivityModal}
+              disabled={savingActivityEdit}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={savingActivityEdit}>
+              {savingActivityEdit && <Spinner animation="border" size="sm" className="me-2" />}
+              {savingActivityEdit ? 'Saving...' : 'Update'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
+
+      <ImagePreviewModal
+        show={activityPreviewModal.show}
+        onHide={() => setActivityPreviewModal((prev) => ({ ...prev, show: false }))}
+        imageUrl={activityPreviewModal.imageUrl}
+        title={activityPreviewModal.title}
+        subtitle={activityPreviewModal.subtitle}
+      />
     </div>
   );
 };

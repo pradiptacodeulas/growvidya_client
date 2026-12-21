@@ -27,10 +27,15 @@ export const fetchStudentsApi = async (params = {}) => {
 export const fetchStudentByIdApi = async (id) => await apiFetch(`/admin/students/${id}`);
 export const createStudentApi = async (data) => await apiFetch('/admin/students', { method: 'POST', body: JSON.stringify(data) });
 export const updateStudentApi = async (id, data) => await apiFetch(`/admin/students/${id}`, { method: 'PUT', body: JSON.stringify(data) });
-export const addStudentActivityApi = async (id, activities, notify_parents = true) =>
+export const addStudentActivityApi = async (id, data) =>
   await apiFetch(`/admin/students/${id}/activity`, {
     method: 'POST',
-    body: JSON.stringify({ activities, notify_parents }),
+    body: JSON.stringify({
+      date: data?.date,
+      activity_description: data?.activity_description,
+      ...(data?.activity_image !== undefined ? { activity_image: data.activity_image } : {}),
+      ...(data?.notify_parents !== undefined ? { notify_parents: data.notify_parents } : {}),
+    }),
   });
 
 export const fetchStudentActivitiesListApi = async (params = {}) => {
@@ -43,12 +48,6 @@ export const fetchStudentActivitiesListApi = async (params = {}) => {
   const query = new URLSearchParams(cleanParams).toString();
   return await apiFetch(`/admin/students/activities/list${query ? `?${query}` : ''}`);
 };
-
-export const bulkAddStudentActivitiesApi = async (data) =>
-  await apiFetch('/admin/students/activities/bulk', {
-    method: 'POST',
-    body: JSON.stringify(data),
-  });
 
 export const updateStudentActivityApi = async (activityId, data) =>
   await apiFetch(`/admin/students/activity/${activityId}`, {
@@ -124,7 +123,6 @@ const adminStudentApi = {
   updateStudent: updateStudentApi,
   addStudentActivity: addStudentActivityApi,
   fetchStudentActivitiesList: fetchStudentActivitiesListApi,
-  bulkAddStudentActivities: bulkAddStudentActivitiesApi,
   updateStudentActivity: updateStudentActivityApi,
   deleteStudentActivity: deleteStudentActivityApi,
   downloadStudentTemplate: downloadStudentTemplateApi,

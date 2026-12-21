@@ -5,6 +5,7 @@ import { Badge, Button, ButtonGroup, Card, Col, ProgressBar, Row } from 'react-b
 import Chart from 'chart.js/auto';
 import { fetchDashboardStatsApi } from '../../api/adminDashboard.api';
 import Avatar from '../../components/common/Avatar';
+import ImagePreviewModal from '../../components/common/ImagePreviewModal';
 import usePermission from '../../hooks/usePermission';
 import NoData from '../../components/common/NoData';
 import { resolveImageUrl } from '../../utils/url.util';
@@ -130,6 +131,13 @@ const AdminDashboard = () => {
   const { hasAny, isSuperAdmin } = usePermission();
   const [searchParams] = useSearchParams();
   const isBranchView = searchParams.get('view') === 'branch';
+
+  const [activityPhotoModal, setActivityPhotoModal] = useState({
+    show: false,
+    imageUrl: '',
+    title: 'Activity Photo',
+    subtitle: '',
+  });
 
   const [stats, setStats] = useState({
     branchInfo: null,
@@ -1445,6 +1453,33 @@ const AdminDashboard = () => {
                         {act.description || '-'}
                       </p>
                     </div>
+                    {act.activity_image && (
+                      <button
+                        type="button"
+                        className="btn p-0 border-0 ms-2 flex-shrink-0"
+                        title="View activity photo"
+                        onClick={() =>
+                          setActivityPhotoModal({
+                            show: true,
+                            imageUrl: resolveImageUrl(act.activity_image),
+                            title: act.name ? `${act.name} — Activity Photo` : 'Activity Photo',
+                            subtitle: act.date || '',
+                          })
+                        }
+                      >
+                        <img
+                          src={resolveImageUrl(act.activity_image)}
+                          alt={`${act.name || 'Student'} activity`}
+                          className="rounded border"
+                          style={{
+                            width: 40,
+                            height: 40,
+                            objectFit: 'cover',
+                            display: 'block',
+                          }}
+                        />
+                      </button>
+                    )}
                   </div>
                 ))
               ) : (
@@ -1462,6 +1497,16 @@ const AdminDashboard = () => {
         </Col>
       </Row>
       {/* /Row 5 */}
+
+      <ImagePreviewModal
+        show={activityPhotoModal.show}
+        onHide={() =>
+          setActivityPhotoModal((prev) => ({ ...prev, show: false }))
+        }
+        imageUrl={activityPhotoModal.imageUrl}
+        title={activityPhotoModal.title}
+        subtitle={activityPhotoModal.subtitle}
+      />
     </div>
   );
 };
