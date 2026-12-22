@@ -295,14 +295,28 @@ const authSlice = createSlice({
       state.error = null;
     },
     updateUserState: (state, action) => {
-      state.user = { ...state.user, ...action.payload };
+      const payload = action.payload;
+      if (!payload || typeof payload !== 'object') return;
+      if (!state.user) {
+        state.user = { ...payload };
+        return;
+      }
+      const hasChanges = Object.keys(payload).some((key) => state.user[key] !== payload[key]);
+      if (!hasChanges) return;
+      Object.assign(state.user, payload);
     },
     updateUserSchoolInfo: (state, action) => {
-      if (state.user) {
-        if (action.payload.schoolName !== undefined) {
+      if (state.user && action.payload) {
+        if (
+          action.payload.schoolName !== undefined &&
+          state.user.schoolName !== action.payload.schoolName
+        ) {
           state.user.schoolName = action.payload.schoolName;
         }
-        if (action.payload.schoolLogo !== undefined) {
+        if (
+          action.payload.schoolLogo !== undefined &&
+          state.user.schoolLogo !== action.payload.schoolLogo
+        ) {
           state.user.schoolLogo = action.payload.schoolLogo;
         }
       }

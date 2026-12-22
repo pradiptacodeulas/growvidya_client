@@ -2,12 +2,14 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { toast } from '../../../utils/toast';
 import {
+  Badge,
   Breadcrumb,
   Button,
   Card,
   Col,
   Form,
   InputGroup,
+  Modal,
   Row,
   Spinner,
   Stack,
@@ -385,6 +387,9 @@ const StudentActivitiesManage = () => {
     fetchActivitiesBatch(1, false, { classId: '', sectionId: '', date: '', search: '' });
   };
 
+  const [batchDeleteTarget, setBatchDeleteTarget] = useState(null);
+  const [deletingBatchScope, setDeletingBatchScope] = useState(null);
+
   const handleOpenCreateModal = () => {
     setFormModal({ show: true, mode: 'create', activity: null });
   };
@@ -393,8 +398,8 @@ const StudentActivitiesManage = () => {
     setFormModal({ show: true, mode: 'edit', activity: act });
   };
 
-  const handleActivitySaved = ({ mode, activity: savedAct }) => {
-    if (mode === 'edit' && savedAct) {
+  const handleActivitySaved = ({ mode, activity: savedAct, appliedToBatch = false }) => {
+    if (mode === 'edit' && !appliedToBatch && savedAct) {
       setActivitiesList((prev) =>
         prev.map((item) =>
           item.id === savedAct.id
@@ -418,7 +423,55 @@ const StudentActivitiesManage = () => {
     fetchActivitiesBatch(1, false);
   };
 
-  const handleDeleteActivity = async (actId) => {
+  const executeDeleteActivity = async (act, scope = 'single') => {
+    const actId = act?.id;
+    if (!actId) return;
+
+    setDeletingBatchScope(scope);
+    try {
+      const res = await deleteStudentActivityApi(actId, { scope });
+      if (res?.success) {
+        toast.success(res?.message || 'Activity deleted successfully.');
+        setBatchDeleteTarget(null);
+
+        if (scope === 'batch' && act.batch_id) {
+          const deletedCount = Number(res?.data?.deletedCount || act.batch_count || 1);
+          const nextList = activitiesList.filter((item) => item.batch_id !== act.batch_id);
+          setActivitiesList(nextList);
+          setTotalRecords((prev) => Math.max(0, prev - deletedCount));
+          if (nextList.length === 0 && hasMore) {
+            fetchActivitiesBatch(1, false);
+          }
+        } else {
+          const nextList = activitiesList
+            .filter((item) => item.id !== actId)
+            .map((item) =>
+              act.batch_id && item.batch_id === act.batch_id
+                ? { ...item, batch_count: Math.max(1, Number(item.batch_count || 1) - 1) }
+                : item
+            );
+          setActivitiesList(nextList);
+          setTotalRecords((prev) => Math.max(0, prev - 1));
+          if (nextList.length === 0 && hasMore) {
+            fetchActivitiesBatch(1, false);
+          }
+        }
+      } else {
+        toast.error(res?.message || 'Failed to delete activity.');
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err.message || 'Failed to delete activity.');
+    } finally {
+      setDeletingBatchScope(null);
+    }
+  };
+
+  const handleDeleteActivity = async (act) => {
+    if (act?.batch_id && Number(act?.batch_count) > 1) {
+      setBatchDeleteTarget(act);
+      return;
+    }
+
     const confirmed = await confirmAction({
       title: 'Delete Activity',
       message: 'Are you sure you want to delete this activity?',
@@ -427,22 +480,7 @@ const StudentActivitiesManage = () => {
     });
     if (!confirmed) return;
 
-    try {
-      const res = await deleteStudentActivityApi(actId);
-      if (res?.success) {
-        toast.success('Activity deleted successfully.');
-        const remainingCount = activitiesList.filter((item) => item.id !== actId).length;
-        setActivitiesList((prev) => prev.filter((item) => item.id !== actId));
-        setTotalRecords((prev) => Math.max(0, prev - 1));
-        if (remainingCount === 0 && hasMore) {
-          fetchActivitiesBatch(1, false);
-        }
-      } else {
-        toast.error(res?.message || 'Failed to delete activity.');
-      }
-    } catch (err) {
-      toast.error(err.message || 'Failed to delete activity.');
-    }
+    await executeDeleteActivity(act, 'single');
   };
 
   const classOptions = useMemo(
@@ -671,8 +709,20 @@ const StudentActivitiesManage = () => {
                           </div>
                         </td>
                         <td>
-                          {act.class_name || '-'}{' '}
-                          {act.section_name ? `(${act.section_name})` : ''}
+                          <span>
+                            {act.class_name || '-'}{' '}
+                            {act.section_name ? `(${act.section_name})` : ''}
+                          </span>
+                          {act.batch_id && Number(act.batch_count) > 1 && (
+                            <Badge
+                              bg="primary-subtle"
+                              text="primary"
+                              className="ms-2 fw-medium"
+                              title={`Sent as part of a bulk batch to ${act.batch_count} students`}
+                            >
+                              Bulk ({act.batch_count})
+                            </Badge>
+                          )}
                         </td>
                         <td>{act.activity_description}</td>
                         <td className="text-center">
@@ -719,7 +769,7 @@ const StudentActivitiesManage = () => {
                               type="button"
                               size="sm"
                               variant="outline-danger"
-                              onClick={() => handleDeleteActivity(act.id)}
+                              onClick={() => handleDeleteActivity(act)}
                               title="Delete"
                             >
                               <i className="ti ti-trash"></i>
@@ -788,6 +838,65 @@ const StudentActivitiesManage = () => {
         title={previewModal.title}
         subtitle={previewModal.subtitle}
       />
+
+      <Modal
+        show={Boolean(batchDeleteTarget)}
+        onHide={() => !deletingBatchScope && setBatchDeleteTarget(null)}
+        centered
+      >
+        <Modal.Header closeButton={!deletingBatchScope}>
+          <Modal.Title as="h5" className="fw-bold">
+            Delete Bulk Activity
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p className="mb-2">
+            This activity was sent in bulk to{' '}
+            <strong>{batchDeleteTarget?.batch_count} students</strong> on{' '}
+            <strong>{formatDisplayDate(batchDeleteTarget?.date)}</strong>.
+          </p>
+          <p className="text-muted small mb-0">
+            Choose whether to delete it only for{' '}
+            <strong>
+              {batchDeleteTarget?.full_name ||
+                `${batchDeleteTarget?.first_name || ''} ${batchDeleteTarget?.last_name || ''}`.trim()}
+            </strong>{' '}
+            or for all <strong>{batchDeleteTarget?.batch_count} students</strong> in this batch.
+          </p>
+        </Modal.Body>
+        <Modal.Footer className="flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline-secondary"
+            onClick={() => setBatchDeleteTarget(null)}
+            disabled={Boolean(deletingBatchScope)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="outline-danger"
+            onClick={() => executeDeleteActivity(batchDeleteTarget, 'single')}
+            disabled={Boolean(deletingBatchScope)}
+          >
+            {deletingBatchScope === 'single' && (
+              <Spinner animation="border" size="sm" className="me-2" />
+            )}
+            This Student Only
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            onClick={() => executeDeleteActivity(batchDeleteTarget, 'batch')}
+            disabled={Boolean(deletingBatchScope)}
+          >
+            {deletingBatchScope === 'batch' && (
+              <Spinner animation="border" size="sm" className="me-2" />
+            )}
+            All {batchDeleteTarget?.batch_count} Students
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };

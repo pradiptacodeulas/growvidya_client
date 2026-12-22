@@ -1,28 +1,28 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { toast } from '../../../utils/toast';
 import { Badge, Button, Card, Col, Row, Spinner, Tab, Tabs } from 'react-bootstrap';
 import { getAdminFullProfileApi } from '../../../api/adminAuth.api';
 import { updateUserState } from '../../../store/slices/authSlice';
-import { getServerBaseUrl, resolveImageUrl } from '../../../utils/url.util';
+import { resolveImageUrl } from '../../../utils/url.util';
 import Avatar from '../../../components/common/Avatar';
 import NoData from '../../../components/common/NoData';
-
-const SERVER_BASE_URL = getServerBaseUrl();
 
 const AdminProfile = () => {
   const dispatch = useDispatch();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('details');
-  const [sidebarTab, setSidebarTab] = useState('hostel');
 
   useEffect(() => {
+    let cancelled = false;
+
     const loadProfile = async () => {
       try {
         setLoading(true);
         const res = await getAdminFullProfileApi();
+        if (cancelled) return;
         const data = res?.data?.profile || res?.profile || res?.data || null;
         if (!data) {
           toast.error('Unable to load profile details.');
@@ -39,26 +39,21 @@ const AdminProfile = () => {
           })
         );
       } catch (err) {
+        if (cancelled) return;
         console.error('Failed to load admin profile:', err);
         toast.error(err.response?.data?.message || 'Failed to load profile details.');
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
     loadProfile();
+    return () => {
+      cancelled = true;
+    };
   }, [dispatch]);
-
-  const formatDate = (dateStr) => {
-    if (!dateStr || dateStr === '0000-00-00 00:00:00' || dateStr === '0000-00-00') return 'N/A';
-    try {
-      const d = new Date(dateStr);
-      if (isNaN(d.getTime())) return String(dateStr).split(' ')[0] || 'N/A';
-      return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-    } catch {
-      return String(dateStr).split(' ')[0] || 'N/A';
-    }
-  };
 
   const getDocumentFileUrl = (doc) => {
     const raw = doc?.file_url || doc?.attachments || doc?.file_name || '';
@@ -116,15 +111,9 @@ const AdminProfile = () => {
   const hostel = profile.hostel_details || null;
   const documents = Array.isArray(profile.documents) ? profile.documents : [];
 
-  const locationText = [profile.city_name || profile.city, profile.state_name, profile.country_name]
-    .filter(Boolean)
-    .join(', ');
-
   const hasBankData = bank && (bank.account_name || bank.account_number || bank.bank_name || bank.ifsc_code || bank.branch_name);
   const hasTransportData = transport && (transport.route_name || transport.vehicle_name || transport.pickup_point || transport.drop_point);
   const hasHostelData = hostel && (hostel.hostel_label || hostel.room_label || hostel.hostel_name);
-  const effectiveSidebarTab =
-    hasHostelData && hasTransportData ? sidebarTab : hasHostelData ? 'hostel' : 'transport';
 
   return (
     <div className="content" style={{ transform: 'none' }}>
@@ -159,348 +148,114 @@ const AdminProfile = () => {
         </Col>
         {/* /Page Header */}
 
-        {/* Left Profile Card */}
-        <Col xxl={3} xl={4} className="mb-4">
-          <Card className="border-0 shadow-sm mb-3">
-            <Card.Header className="bg-white pb-3 border-bottom">
-              <div className="d-flex align-items-center flex-wrap row-gap-3">
-                <Avatar
-                  src={profile.picture}
-                  name={fullName}
-                  size={76}
-                  rounded={false}
-                  className="me-3 flex-shrink-0 border"
-                  style={{ borderRadius: '12px' }}
-                />
-                <div className="overflow-hidden">
-                  <h5 className="mb-1 text-truncate fw-bold text-dark">{fullName}</h5>
-                  <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle fw-semibold mb-1 me-1">
-                    {roleName}
-                  </Badge>
-                  <p className="text-muted small mb-0">
-                    ID: <strong className="text-dark">U-{profile.id}</strong>
-                  </p>
-                </div>
-              </div>
-            </Card.Header>
-            <Card.Body>
-              <h6 className="mb-3 fw-bold text-dark">Basic Information</h6>
-              <div className="small">
-                <Row className="mb-2 align-items-center">
-                  <Col xs={5} className="fw-medium text-muted">Status</Col>
-                  <Col xs={7}>
-                    <Badge
-                      bg={isActive ? 'success-subtle' : 'danger-subtle'}
-                      text={isActive ? 'success-emphasis' : 'danger-emphasis'}
-                      className={`border ${isActive ? 'border-success-subtle' : 'border-danger-subtle'} d-inline-flex align-items-center px-2 py-1`}
-                    >
-                      <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} me-1`}></i>
-                      {isActive ? 'Active' : 'Inactive'}
-                    </Badge>
-                  </Col>
-                </Row>
-
-                <Row className="mb-2 align-items-center">
-                  <Col xs={5} className="fw-medium text-muted">Role</Col>
-                  <Col xs={7} className="text-dark fw-semibold text-break">{roleName}</Col>
-                </Row>
-
-                {profile.school_name && (
-                  <Row className="mb-2 align-items-start">
-                    <Col xs={5} className="fw-medium text-muted">School</Col>
-                    <Col xs={7} className="text-dark fw-medium text-break">{profile.school_name}</Col>
-                  </Row>
-                )}
-
-                <Row className="mb-2 align-items-start">
-                  <Col xs={5} className="fw-medium text-muted">Campus</Col>
-                  <Col xs={7} className="text-dark">
-                    {profile.branch_name ? (
-                      <Badge
-                        bg="primary-subtle"
-                        text="primary-emphasis"
-                        className="text-wrap text-break d-inline-flex align-items-start text-start py-1 px-2 border border-primary-subtle"
-                        style={{
-                          maxWidth: '100%',
-                          whiteSpace: 'normal',
-                          wordBreak: 'break-word',
-                          lineHeight: '1.35',
-                        }}
-                        title={profile.branch_name}
-                      >
-                        <i className="ti ti-building me-1 flex-shrink-0"></i>
-                        <span className="text-break">{profile.branch_name}</span>
-                      </Badge>
-                    ) : (
-                      <span className="text-muted">Main Campus</span>
-                    )}
-                    {profile.branch_code && (
-                      <span className="text-muted small d-block mt-1">
-                        Code: {profile.branch_code}
-                      </span>
-                    )}
-                  </Col>
-                </Row>
-
-                <Row className="mb-2 align-items-center">
-                  <Col xs={5} className="fw-medium text-muted">Gender</Col>
-                  <Col xs={7} className="text-dark">{profile.gender_name || 'N/A'}</Col>
-                </Row>
-
-                <Row className="mb-2 align-items-center">
-                  <Col xs={5} className="fw-medium text-muted">Blood Group</Col>
-                  <Col xs={7} className="text-dark">
-                    {profile.blood_group_name ? (
-                      <Badge bg="danger-subtle" text="danger-emphasis" className="border border-danger-subtle px-2 py-1 fw-semibold">
-                        {profile.blood_group_name}
-                      </Badge>
-                    ) : (
-                      <span className="text-muted">N/A</span>
-                    )}
-                  </Col>
-                </Row>
-
-                <Row className="mb-0 align-items-center">
-                  <Col xs={5} className="fw-medium text-muted">Joined Date</Col>
-                  <Col xs={7} className="text-dark">{formatDate(profile.created_on)}</Col>
-                </Row>
-              </div>
-            </Card.Body>
-          </Card>
-
-          {/* Contact Information */}
-          <Card className="border-0 shadow-sm mb-3">
-            <Card.Body>
-              <h6 className="mb-3 fw-bold text-dark">Contact Information</h6>
-              <div className="d-flex align-items-center mb-3">
-                <span
-                  className="d-inline-flex align-items-center justify-content-center bg-light rounded me-3 flex-shrink-0 text-primary border"
-                  style={{ width: '40px', height: '40px' }}
-                >
-                  <i className="ti ti-phone fs-5"></i>
-                </span>
-                <div className="overflow-hidden">
-                  <span className="text-muted small mb-0 d-block">Phone Number</span>
-                  <span className="text-dark fw-semibold small">{profile.phone || 'N/A'}</span>
-                </div>
-              </div>
-              <div className="d-flex align-items-center mb-3">
-                <span
-                  className="d-inline-flex align-items-center justify-content-center bg-light rounded me-3 flex-shrink-0 text-primary border"
-                  style={{ width: '40px', height: '40px' }}
-                >
-                  <i className="ti ti-mail fs-5"></i>
-                </span>
-                <div className="overflow-hidden">
-                  <span className="text-muted small mb-0 d-block">Email Address</span>
-                  <span className="text-dark fw-semibold small text-truncate d-block" title={profile.email}>
-                    {profile.email || 'N/A'}
-                  </span>
-                </div>
-              </div>
-              <div className="d-flex align-items-start">
-                <span
-                  className="d-inline-flex align-items-center justify-content-center bg-light rounded me-3 flex-shrink-0 text-primary border mt-1"
-                  style={{ width: '40px', height: '40px' }}
-                >
-                  <i className="ti ti-map-pin fs-5"></i>
-                </span>
-                <div>
-                  <span className="text-muted small mb-0 d-block">Location</span>
-                  <span className="text-dark fw-semibold small">{locationText || 'N/A'}</span>
-                </div>
-              </div>
-            </Card.Body>
-          </Card>
-
-          {/* Quick Transport & Hostel Widget */}
-          {(hasTransportData || hasHostelData) && (
-            <Card className="border-0 shadow-sm mb-3">
-              <Card.Body className="pb-3">
-                <Tabs
-                  id="admin-profile-sidebar-tabs"
-                  activeKey={effectiveSidebarTab}
-                  onSelect={(k) => k && setSidebarTab(k)}
-                  className="mb-3"
-                >
-                  {hasHostelData && (
-                    <Tab eventKey="hostel" title="Hostel">
-                      <div className="d-flex align-items-center">
-                        <span
-                          className="d-inline-flex align-items-center justify-content-center bg-light rounded me-2 flex-shrink-0 text-primary border"
-                          style={{ width: '40px', height: '40px' }}
-                        >
-                          <i className="ti ti-building-community fs-5"></i>
-                        </span>
-                        <div>
-                          <h6 className="mb-1 fw-bold small">{hostel?.hostel_label || 'Hostel Assigned'}</h6>
-                          <p className="text-primary mb-0 small fw-medium">
-                            Room No: {hostel?.room_label || 'N/A'}
-                          </p>
-                        </div>
-                      </div>
-                    </Tab>
-                  )}
-
-                  {hasTransportData && (
-                    <Tab eventKey="transport" title="Transport">
-                      <div className="d-flex align-items-center mb-2">
-                        <span
-                          className="d-inline-flex align-items-center justify-content-center bg-light rounded me-2 flex-shrink-0 text-primary border"
-                          style={{ width: '40px', height: '40px' }}
-                        >
-                          <i className="ti ti-bus fs-5"></i>
-                        </span>
-                        <div>
-                          <span className="small text-muted d-block">Route</span>
-                          <p className="text-dark fw-semibold mb-0 small">
-                            {transport?.route_name || 'N/A'}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="d-flex align-items-center">
-                        <span
-                          className="d-inline-flex align-items-center justify-content-center bg-light rounded me-2 flex-shrink-0 text-muted border"
-                          style={{ width: '32px', height: '32px' }}
-                        >
-                          <i className="ti ti-steering-wheel"></i>
-                        </span>
-                        <div>
-                          <span className="small text-muted d-block">Vehicle</span>
-                          <p className="text-dark small fw-medium mb-0">
-                            {transport?.vehicle_name || 'N/A'}
-                          </p>
-                        </div>
-                      </div>
-                    </Tab>
-                  )}
-                </Tabs>
-              </Card.Body>
-            </Card>
-          )}
-        </Col>
-
-        {/* Right Content Area */}
-        <Col xxl={9} xl={8} className="mb-4">
+        {/* Full-Width Tabs Content Area */}
+        <Col md={12} className="mb-4">
           <Tabs
             id="admin-profile-main-tabs"
             activeKey={activeTab}
             onSelect={(k) => k && setActiveTab(k)}
             className="mb-3"
           >
-            {/* Tab 1: Personal Details */}
+            {/* Tab 1: Personal Information */}
             <Tab
               eventKey="details"
-              title="Personal Details"
+              title="Personal Information"
             >
               <Card className="border-0 shadow-sm mb-4">
-                <Card.Header className="bg-white border-bottom d-flex align-items-center justify-content-between py-3">
-                  <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                    Profile Information
-                  </Card.Title>
-                  <Button as={Link} to="/admin/profile/edit" size="sm" variant="outline-primary">
-                    <i className="ti ti-edit me-1"></i>Edit Profile
-                  </Button>
-                </Card.Header>
-                <Card.Body>
-                  <Row className="g-3">
-                    <Col md={6} lg={4}>
-                      <div className="p-3 bg-light rounded border">
-                        <span className="text-muted small d-block mb-1">First Name</span>
-                        <span className="fw-semibold text-dark">{profile.first_name || '—'}</span>
-                      </div>
-                    </Col>
-                    <Col md={6} lg={4}>
-                      <div className="p-3 bg-light rounded border">
-                        <span className="text-muted small d-block mb-1">Last Name</span>
-                        <span className="fw-semibold text-dark">{profile.last_name || '—'}</span>
-                      </div>
-                    </Col>
-                    <Col md={6} lg={4}>
-                      <div className="p-3 bg-light rounded border">
-                        <span className="text-muted small d-block mb-1">Role</span>
-                        <Badge bg="primary" className="fw-semibold px-2 py-1">
-                          {roleName}
-                        </Badge>
-                      </div>
-                    </Col>
-                    <Col md={6} lg={4}>
-                      <div className="p-3 bg-light rounded border">
-                        <span className="text-muted small d-block mb-1">Email Address</span>
-                        <span className="fw-semibold text-dark text-break">{profile.email || '—'}</span>
-                      </div>
-                    </Col>
-                    <Col md={6} lg={4}>
-                      <div className="p-3 bg-light rounded border">
-                        <span className="text-muted small d-block mb-1">Mobile Phone</span>
-                        <span className="fw-semibold text-dark">{profile.phone || '—'}</span>
-                      </div>
-                    </Col>
-                    <Col md={6} lg={4}>
-                      <div className="p-3 bg-light rounded border">
-                        <span className="text-muted small d-block mb-1">Status</span>
-                        <Badge
-                          bg={isActive ? 'success-subtle' : 'danger-subtle'}
-                          text={isActive ? 'success-emphasis' : 'danger-emphasis'}
-                          className={`border ${isActive ? 'border-success-subtle' : 'border-danger-subtle'} fw-semibold px-2 py-1`}
-                        >
-                          <i className={`ti ${isActive ? 'ti-circle-check' : 'ti-circle-x'} me-1`}></i>
-                          {isActive ? 'Active' : 'Inactive'}
-                        </Badge>
-                      </div>
-                    </Col>
-                    <Col md={6} lg={4}>
-                      <div className="p-3 bg-light rounded border h-100">
-                        <span className="text-muted small d-block mb-1">Campus / Branch</span>
-                        <div className="d-flex align-items-start">
-                          <i className="ti ti-building text-primary me-2 mt-1 flex-shrink-0"></i>
-                          <div className="overflow-hidden">
-                            <span className="fw-semibold text-dark d-block text-break">
-                              {profile.branch_name || 'Main Campus'}
-                            </span>
-                            {profile.branch_code && (
-                              <span className="text-muted small d-block">
-                                Code: {profile.branch_code}
-                              </span>
-                            )}
-                          </div>
+                <Card.Body className="p-4">
+                  <Row className="g-4 mb-3 align-items-stretch">
+                    <Col xs={12} md="auto" className="d-flex">
+                      <div
+                        className="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-center py-2 px-md-3"
+                        style={{ minWidth: '200px', minHeight: '230px' }}
+                      >
+                        <Avatar
+                          src={profile.picture}
+                          name={fullName}
+                          size={176}
+                          fontSize="44px"
+                          rounded={false}
+                          className="border mb-3"
+                          style={{ borderRadius: '14px' }}
+                        />
+                        <div className="d-flex align-items-center justify-content-center flex-wrap gap-1">
+                          <Badge
+                            bg="primary-subtle"
+                            text="primary-emphasis"
+                            className="border border-primary-subtle fw-semibold"
+                          >
+                            {roleName}
+                          </Badge>
+                          <Badge
+                            bg={isActive ? 'success-subtle' : 'danger-subtle'}
+                            text={isActive ? 'success-emphasis' : 'danger-emphasis'}
+                            className={`border ${isActive ? 'border-success-subtle' : 'border-danger-subtle'}`}
+                          >
+                            {isActive ? 'Active' : 'Inactive'}
+                          </Badge>
                         </div>
                       </div>
                     </Col>
-                    <Col md={6} lg={4}>
-                      <div className="p-3 bg-light rounded border">
-                        <span className="text-muted small d-block mb-1">Gender</span>
-                        <span className="fw-semibold text-dark">{profile.gender_name || '—'}</span>
-                      </div>
+
+                    <Col xs={12} md>
+                      <Row className="g-3 h-100">
+                        <Col md={6}>
+                          <div className="p-3 bg-light rounded border h-100">
+                            <span className="text-muted small d-block mb-1">First Name</span>
+                            <span className="fw-semibold text-dark">{profile.first_name || '—'}</span>
+                          </div>
+                        </Col>
+                        <Col md={6}>
+                          <div className="p-3 bg-light rounded border h-100">
+                            <span className="text-muted small d-block mb-1">Last Name</span>
+                            <span className="fw-semibold text-dark">{profile.last_name || '—'}</span>
+                          </div>
+                        </Col>
+                        <Col md={6}>
+                          <div className="p-3 bg-light rounded border h-100">
+                            <span className="text-muted small d-block mb-1">Email Address</span>
+                            <span className="fw-semibold text-dark text-break">{profile.email || '—'}</span>
+                          </div>
+                        </Col>
+                        <Col md={6}>
+                          <div className="p-3 bg-light rounded border h-100">
+                            <span className="text-muted small d-block mb-1">Mobile Phone</span>
+                            <span className="fw-semibold text-dark">{profile.phone || '—'}</span>
+                          </div>
+                        </Col>
+                        <Col md={6}>
+                          <div className="p-3 bg-light rounded border h-100">
+                            <span className="text-muted small d-block mb-1">Gender</span>
+                            <span className="fw-semibold text-dark">{profile.gender_name || '—'}</span>
+                          </div>
+                        </Col>
+                        <Col md={6}>
+                          <div className="p-3 bg-light rounded border h-100">
+                            <span className="text-muted small d-block mb-1">Blood Group</span>
+                            <span className="fw-semibold text-dark">
+                              {profile.blood_group_name || '—'}
+                            </span>
+                          </div>
+                        </Col>
+                      </Row>
                     </Col>
-                    <Col md={6} lg={4}>
-                      <div className="p-3 bg-light rounded border">
-                        <span className="text-muted small d-block mb-1">Blood Group</span>
-                        <span className="fw-semibold text-dark">
-                          {profile.blood_group_name ? (
-                            <Badge bg="danger-subtle" text="danger-emphasis" className="border border-danger-subtle px-2 py-1">
-                              {profile.blood_group_name}
-                            </Badge>
-                          ) : (
-                            '—'
-                          )}
-                        </span>
-                      </div>
-                    </Col>
-                    <Col md={6} lg={4}>
-                      <div className="p-3 bg-light rounded border">
+                  </Row>
+
+                  <Row className="g-3">
+                    <Col md={4}>
+                      <div className="p-3 bg-light rounded border h-100">
                         <span className="text-muted small d-block mb-1">Country</span>
                         <span className="fw-semibold text-dark">{profile.country_name || '—'}</span>
                       </div>
                     </Col>
-                    <Col md={6} lg={4}>
-                      <div className="p-3 bg-light rounded border">
+                    <Col md={4}>
+                      <div className="p-3 bg-light rounded border h-100">
                         <span className="text-muted small d-block mb-1">State / Province</span>
                         <span className="fw-semibold text-dark">{profile.state_name || '—'}</span>
                       </div>
                     </Col>
-                    <Col md={6} lg={4}>
-                      <div className="p-3 bg-light rounded border">
+                    <Col md={4}>
+                      <div className="p-3 bg-light rounded border h-100">
                         <span className="text-muted small d-block mb-1">City</span>
                         <span className="fw-semibold text-dark">{profile.city_name || profile.city || '—'}</span>
                       </div>

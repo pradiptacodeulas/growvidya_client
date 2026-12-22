@@ -4,6 +4,7 @@ import apiClient from '../../api/axios.config';
 import {
   fetchStudentsApi,
   addStudentActivityApi,
+  addBulkStudentActivitiesApi,
   updateStudentActivityApi,
 } from '../../api/adminStudent.api';
 import { fetchTeacherSectionsApi } from '../../api/teacherAcademic.api';
@@ -65,11 +66,15 @@ const ActivityFormModal = ({
   const [studentOptions, setStudentOptions] = useState([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
 
+  const [bulkTargetCount, setBulkTargetCount] = useState(null);
+  const [loadingTargetCount, setLoadingTargetCount] = useState(false);
+
   const [date, setDate] = useState(getTodayStr);
   const [description, setDescription] = useState('');
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState('');
   const [removeImage, setRemoveImage] = useState(false);
+  const [applyToBatch, setApplyToBatch] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -77,6 +82,7 @@ const ActivityFormModal = ({
   const photoPreviewRef = useRef('');
   const searchTimeoutRef = useRef(null);
   const searchRequestIdRef = useRef(0);
+  const targetCountRequestIdRef = useRef(0);
   const studentSearchRef = useRef('');
   const sectionRequestIdRef = useRef(0);
 
@@ -155,16 +161,57 @@ const ActivityFormModal = ({
     };
   }, []);
 
+  const loadTargetCount = useCallback(async (nextClassId, nextSectionId) => {
+    targetCountRequestIdRef.current += 1;
+    const reqId = targetCountRequestIdRef.current;
+
+    if (!nextClassId) {
+      setBulkTargetCount(null);
+      setLoadingTargetCount(false);
+      return;
+    }
+
+    setLoadingTargetCount(true);
+    try {
+      const params = {
+        classId: nextClassId,
+        status: 1,
+        page: 1,
+        limit: 1,
+      };
+      if (nextSectionId) {
+        params.sectionId = nextSectionId;
+      }
+      const res = await fetchStudentsApi(params);
+      if (reqId !== targetCountRequestIdRef.current) return;
+
+      const total = res?.data?.pagination?.total;
+      setBulkTargetCount(Number.isFinite(Number(total)) ? Number(total) : null);
+    } catch (err) {
+      if (reqId !== targetCountRequestIdRef.current) return;
+      console.error('Failed to count target students:', err);
+      setBulkTargetCount(null);
+    } finally {
+      if (reqId === targetCountRequestIdRef.current) {
+        setLoadingTargetCount(false);
+      }
+    }
+  }, []);
+
   const handleModalEnter = () => {
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
     sectionRequestIdRef.current += 1;
+    targetCountRequestIdRef.current += 1;
     clearPhotoSelection();
     setRemoveImage(false);
+    setApplyToBatch(false);
     setIsDragging(false);
     setModalClassId('');
     setModalSectionId('');
     setModalSections([]);
     setLoadingModalSections(false);
+    setBulkTargetCount(null);
+    setLoadingTargetCount(false);
     studentSearchRef.current = '';
 
     if (isEdit && activity) {
@@ -184,13 +231,17 @@ const ActivityFormModal = ({
   const handleModalExited = () => {
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
     sectionRequestIdRef.current += 1;
+    targetCountRequestIdRef.current += 1;
     clearPhotoSelection();
     setRemoveImage(false);
+    setApplyToBatch(false);
     setIsDragging(false);
     setModalClassId('');
     setModalSectionId('');
     setModalSections([]);
     setLoadingModalSections(false);
+    setBulkTargetCount(null);
+    setLoadingTargetCount(false);
     studentSearchRef.current = '';
   };
 
@@ -201,6 +252,7 @@ const ActivityFormModal = ({
     setModalSections([]);
     setSelectedStudentOption(null);
     loadStudents(studentSearchRef.current, nextClassId, '');
+    loadTargetCount(nextClassId, '');
 
     sectionRequestIdRef.current += 1;
     const reqId = sectionRequestIdRef.current;
@@ -245,6 +297,7 @@ const ActivityFormModal = ({
     setModalSectionId(nextSectionId);
     setSelectedStudentOption(null);
     loadStudents(studentSearchRef.current, modalClassId, nextSectionId);
+    loadTargetCount(modalClassId, nextSectionId);
   };
 
   const handleStudentInputChange = (inputValue, actionMeta) => {
@@ -311,16 +364,35 @@ const ActivityFormModal = ({
     onHide?.();
   };
 
+  const selectedStudent = selectedStudentOption?.student || null;
+  const isBulkCreate = showStudentCombobox && !selectedStudent && Boolean(modalClassId);
+  const canApplyToBatch =
+    isEdit && !fixedStudent && Boolean(activity?.batch_id) && Number(activity?.batch_count) > 1;
+
+  const selectedClassLabel = useMemo(
+    () => classOptions.find((opt) => String(opt.value) === String(modalClassId))?.label || '',
+    [classOptions, modalClassId]
+  );
+
+  const selectedSectionLabel = useMemo(
+    () => sectionOptions.find((opt) => String(opt.value) === String(modalSectionId))?.label || '',
+    [sectionOptions, modalSectionId]
+  );
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (saving) return;
 
     const targetStudentId = isEdit
       ? activity?.student_id
-      : fixedStudent?.id || selectedStudentOption?.student?.id;
+      : fixedStudent?.id || selectedStudent?.id;
 
-    if (!isEdit && !targetStudentId) {
-      toast.warning('Please select a student.');
+    if (!isEdit && !targetStudentId && !modalClassId) {
+      toast.warning('Please select at least a Class or a Specific Student.');
+      return;
+    }
+    if (!isEdit && isBulkCreate && (!bulkTargetCount || bulkTargetCount <= 0)) {
+      toast.warning('No active students found for the selected Class/Section.');
       return;
     }
     if (!date) {
@@ -353,6 +425,9 @@ const ActivityFormModal = ({
         } else if (removeImage) {
           payload.remove_image = true;
         }
+        if (canApplyToBatch && applyToBatch) {
+          payload.apply_to_batch = true;
+        }
 
         const res = await updateStudentActivityApi(activity.id, payload);
         if (!res?.success) {
@@ -363,6 +438,8 @@ const ActivityFormModal = ({
         const updatedAct = res?.data?.activity || {
           id: activity.id,
           student_id: activity.student_id,
+          batch_id: activity.batch_id || null,
+          batch_count: activity.batch_count || 1,
           date,
           activity_description: description.trim(),
           activity_image: uploadedPath
@@ -371,12 +448,21 @@ const ActivityFormModal = ({
             ? null
             : activity.activity_image ?? null,
         };
-        toast.success('Activity updated successfully.');
+        const appliedToBatch = Boolean(res?.data?.appliedToBatch);
+        const updatedCount = Number(res?.data?.updatedCount || 1);
+
+        toast.success(
+          res.message ||
+            (appliedToBatch
+              ? `Updated activity for ${updatedCount} students.`
+              : 'Activity updated successfully.')
+        );
         clearPhotoSelection();
         setRemoveImage(false);
-        onSaved?.({ mode: 'edit', activity: updatedAct });
+        setApplyToBatch(false);
+        onSaved?.({ mode: 'edit', activity: updatedAct, appliedToBatch, updatedCount });
         onHide?.();
-      } else {
+      } else if (targetStudentId) {
         const res = await addStudentActivityApi(targetStudentId, {
           date,
           activity_description: description.trim(),
@@ -392,12 +478,35 @@ const ActivityFormModal = ({
         clearPhotoSelection();
         onSaved?.({ mode: 'create', activity: res?.data?.activity || null });
         onHide?.();
+      } else {
+        const res = await addBulkStudentActivitiesApi({
+          class_id: modalClassId,
+          ...(modalSectionId ? { section_id: modalSectionId } : {}),
+          date,
+          activity_description: description.trim(),
+          activity_image: uploadedPath,
+          notify_parents: true,
+        });
+        if (!res?.success) {
+          toast.error(res?.message || 'Failed to send bulk student activity.');
+          return;
+        }
+
+        toast.success(res.message || 'Activity sent successfully!');
+        clearPhotoSelection();
+        onSaved?.({
+          mode: 'create',
+          isBulk: true,
+          count: Number(res?.data?.count || 0),
+          batch_id: res?.data?.batch_id || null,
+        });
+        onHide?.();
       }
     } catch (err) {
       toast.error(
         err?.response?.data?.message ||
           err.message ||
-          (isEdit ? 'Failed to update activity.' : 'Failed to add student activity.')
+          (isEdit ? 'Failed to update activity.' : 'Failed to send student activity.')
       );
     } finally {
       setSaving(false);
@@ -498,9 +607,14 @@ const ActivityFormModal = ({
                 </Col>
               </Row>
 
-              <Form.Group controlId="activity-modal-student" className="mb-3">
+              <Form.Group controlId="activity-modal-student" className="mb-2">
                 <Form.Label className="fw-semibold">
-                  Student <span className="text-danger">*</span>
+                  Student{' '}
+                  {modalClassId ? (
+                    <span className="text-muted fw-normal">(Optional)</span>
+                  ) : (
+                    <span className="text-danger">*</span>
+                  )}
                 </Form.Label>
                 <AppSelect
                   inputId="activity-modal-student"
@@ -513,11 +627,64 @@ const ActivityFormModal = ({
                   isLoading={loadingStudents}
                   isDisabled={saving}
                   isClearable
-                  placeholder="Search student by name, admission no, or roll no..."
+                  placeholder={
+                    modalClassId
+                      ? modalSectionId
+                        ? `All students in ${selectedClassLabel} (${selectedSectionLabel}) — or pick one`
+                        : `All students in ${selectedClassLabel} (All Sections) — or pick one`
+                      : 'Search student by name, admission no, or roll no...'
+                  }
                   noOptionsMessage="No active students found"
                   loadingMessage="Searching students..."
                 />
               </Form.Group>
+
+              <div className="mb-3">
+                {selectedStudent ? (
+                  <div className="d-flex align-items-center gap-2 px-3 py-2 rounded border bg-primary-subtle text-primary small">
+                    <i className="ti ti-user-check flex-shrink-0"></i>
+                    <span>
+                      Sending to <strong>{getStudentFullName(selectedStudent)}</strong> (1 student)
+                    </span>
+                  </div>
+                ) : modalClassId ? (
+                  loadingTargetCount ? (
+                    <div className="d-flex align-items-center gap-2 px-3 py-2 rounded border bg-light text-muted small">
+                      <Spinner animation="border" size="sm" variant="primary" />
+                      <span>Checking active students in {selectedClassLabel}...</span>
+                    </div>
+                  ) : bulkTargetCount === null ? (
+                    <div className="d-flex align-items-center gap-2 px-3 py-2 rounded border bg-danger-subtle text-danger small">
+                      <i className="ti ti-alert-circle flex-shrink-0"></i>
+                      <span>Could not verify active student count. Please re-select the class.</span>
+                    </div>
+                  ) : bulkTargetCount === 0 ? (
+                    <div className="d-flex align-items-center gap-2 px-3 py-2 rounded border bg-warning-subtle text-warning-emphasis small">
+                      <i className="ti ti-alert-triangle flex-shrink-0"></i>
+                      <span>
+                        No active students found in <strong>{selectedClassLabel}</strong>
+                        {modalSectionId ? ` (${selectedSectionLabel})` : ' (All Sections)'}.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="d-flex align-items-center gap-2 px-3 py-2 rounded border bg-primary-subtle text-primary small">
+                      <i className="ti ti-users flex-shrink-0"></i>
+                      <span>
+                        Sending to all active students in <strong>{selectedClassLabel}</strong>
+                        {modalSectionId ? ` (${selectedSectionLabel})` : ' (All Sections)'} &mdash;{' '}
+                        <strong>
+                          {bulkTargetCount} {bulkTargetCount === 1 ? 'student' : 'students'}
+                        </strong>
+                      </span>
+                    </div>
+                  )
+                ) : (
+                  <div className="text-muted small">
+                    Select a <strong>Class</strong> to send in bulk, or pick a{' '}
+                    <strong>Specific Student</strong>.
+                  </div>
+                )}
+              </div>
             </>
           ) : pillStudent ? (
             <div className="d-flex align-items-center gap-2 px-3 py-2 rounded border bg-light mb-3">
@@ -540,6 +707,26 @@ const ActivityFormModal = ({
               </div>
             </div>
           ) : null}
+
+          {canApplyToBatch && (
+            <div className="px-3 py-2 rounded border bg-light mb-3">
+              <Form.Check
+                type="switch"
+                id="activity-apply-batch-switch"
+                checked={applyToBatch}
+                onChange={(e) => setApplyToBatch(e.target.checked)}
+                disabled={saving}
+                label={
+                  <span className="small fw-semibold text-dark">
+                    Apply changes to all {activity.batch_count} students in this bulk batch
+                  </span>
+                }
+              />
+              <div className="text-muted mt-1" style={{ fontSize: '0.75rem' }}>
+                Leave off to edit only {getStudentFullName(activity)}.
+              </div>
+            </div>
+          )}
 
           <Form.Group controlId="activity-modal-date" className="mb-3">
             <Form.Label className="fw-semibold">
@@ -678,11 +865,21 @@ const ActivityFormModal = ({
               saving ||
               !date ||
               !description.trim() ||
-              (showStudentCombobox && !selectedStudentOption?.student?.id)
+              (showStudentCombobox &&
+                !selectedStudent?.id &&
+                (!modalClassId || loadingTargetCount || !bulkTargetCount || bulkTargetCount <= 0))
             }
           >
             {saving && <Spinner animation="border" size="sm" className="me-2" />}
-            {saving ? 'Saving...' : isEdit ? 'Update' : 'Save Activity'}
+            {saving
+              ? 'Saving...'
+              : isEdit
+              ? canApplyToBatch && applyToBatch
+                ? `Update ${activity.batch_count} Students`
+                : 'Update'
+              : isBulkCreate && bulkTargetCount > 0
+              ? `Send to ${bulkTargetCount} ${bulkTargetCount === 1 ? 'Student' : 'Students'}`
+              : 'Save Activity'}
           </Button>
         </Modal.Footer>
       </Form>

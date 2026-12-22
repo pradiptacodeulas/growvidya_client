@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Alert, Badge, Button, ButtonGroup, Card, Col, Row, Spinner, Table } from 'react-bootstrap';
@@ -33,22 +33,20 @@ const formatStorageMB = (bytes) => {
   })} MB`;
 };
 
-/**
- * Format exact human-readable unit for secondary tooltip/subtitle (KB / MB / GB)
- */
-const formatExactBytes = (bytes) => {
-  const num = Number(bytes);
-  if (!num || num <= 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(num) / Math.log(k));
-  return `${parseFloat((num / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
-};
+const EMPTY_PLUGINS = [];
 
 /**
- * Reusable Chart.js Canvas Component with optional Doughnut Center Text plugin
+ * Reusable Chart.js Canvas Component with optional Doughnut Center Text and custom plugins
  */
-const ChartCanvas = ({ type, data, options, centerText, centerSubtext, height = 250 }) => {
+const ChartCanvas = ({
+  type,
+  data,
+  options,
+  centerText,
+  centerSubtext,
+  plugins = EMPTY_PLUGINS,
+  height = 250,
+}) => {
   const canvasRef = useRef(null);
   const chartInstanceRef = useRef(null);
 
@@ -66,7 +64,7 @@ const ChartCanvas = ({ type, data, options, centerText, centerSubtext, height = 
         if (!centerText || (chart.config.type !== 'doughnut' && chart.config.type !== 'pie')) {
           return;
         }
-        const { width, chartArea, ctx: c } = chart;
+        const { chartArea, ctx: c } = chart;
         if (!chartArea) return;
         const centerX = (chartArea.left + chartArea.right) / 2;
         const centerY = (chartArea.top + chartArea.bottom) / 2;
@@ -88,6 +86,8 @@ const ChartCanvas = ({ type, data, options, centerText, centerSubtext, height = 
       },
     };
 
+    const activePlugins = [...(centerText ? [centerTextPlugin] : []), ...(plugins || [])];
+
     chartInstanceRef.current = new Chart(ctx, {
       type,
       data,
@@ -96,7 +96,7 @@ const ChartCanvas = ({ type, data, options, centerText, centerSubtext, height = 
         maintainAspectRatio: false,
         ...options,
       },
-      plugins: centerText ? [centerTextPlugin] : [],
+      plugins: activePlugins,
     });
 
     return () => {
@@ -105,7 +105,7 @@ const ChartCanvas = ({ type, data, options, centerText, centerSubtext, height = 
         chartInstanceRef.current = null;
       }
     };
-  }, [type, data, options, centerText, centerSubtext]);
+  }, [type, data, options, centerText, centerSubtext, plugins]);
 
   return (
     <div style={{ position: 'relative', height: `${height}px`, width: '100%' }}>
@@ -114,13 +114,13 @@ const ChartCanvas = ({ type, data, options, centerText, centerSubtext, height = 
   );
 };
 
-const CATEGORY_COLORS = [
+const CAMPUS_BAR_COLORS = [
   '#3b82f6', // Blue
   '#10b981', // Emerald
-  '#f59e0b', // Amber
   '#8b5cf6', // Violet
-  '#ec4899', // Pink
+  '#f59e0b', // Amber
   '#06b6d4', // Cyan
+  '#ec4899', // Pink
   '#f97316', // Orange
   '#6366f1', // Indigo
 ];
@@ -135,10 +135,8 @@ const SuperAdminDashboard = () => {
 
   // Interactive Chart Mode Toggles
   const [financeBarMode, setFinanceBarMode] = useState('cashflow'); // 'cashflow' | 'classwise'
-  const [storageChartMode, setStorageChartMode] = useState('categories'); // 'categories' | 'quota'
   const [peopleChartTab, setPeopleChartTab] = useState('demographics'); // 'demographics' | 'attendance'
   const [attendanceFilter, setAttendanceFilter] = useState('all'); // 'all' | 'students' | 'teachers' | 'staff'
-  const [branchChartMetric, setBranchChartMetric] = useState('people'); // 'people' | 'finance' | 'storage'
 
   const isMultiBranch =
     String(
@@ -392,77 +390,146 @@ const SuperAdminDashboard = () => {
   );
 
   // ---------------------------------------------------------------------------
-  // CHART 3: Cloud Storage Breakdown (Categories Pie OR Used vs Remaining MB Doughnut)
+  // CHART 3: Campus Storage Usage (Horizontal Bar Chart, strictly in MB)
   // ---------------------------------------------------------------------------
-  const storageChartData = useMemo(() => {
-    const categories = storage.categoriesBreakdown || [];
-    if (storageChartMode === 'categories' && categories.length > 0) {
-      return {
-        labels: categories.map((c) => `${c.label} (${c.mbFormatted || formatStorageMB(c.bytes)})`),
-        datasets: [
-          {
-            data: categories.map((c) => Number((c.bytes / (1024 * 1024)).toFixed(4))),
-            backgroundColor: categories.map((_, i) => CATEGORY_COLORS[i % CATEGORY_COLORS.length]),
-            borderWidth: 2,
-            borderColor: '#ffffff',
-            hoverOffset: 6,
-            cutout: '62%',
-          },
-        ],
-      };
+  const campusStorageList = useMemo(() => {
+    const rawBranches = Array.isArray(storage.branchesBreakdown) ? storage.branchesBreakdown : [];
+    const items =
+      rawBranches.length > 0
+        ? rawBranches.map((b) => ({
+            id: b.branch_id,
+            name: b.branch_name || b.branch_code || 'Main Campus',
+            bytes: Number(b.bytes || 0),
+          }))
+        : branches.length > 0
+        ? branches.map((b) => ({
+            id: b.id,
+            name: b.branchName || b.branchCode || 'Main Campus',
+            bytes: Number(b.storageBytes || 0),
+          }))
+        : [
+            {
+              id: 'main',
+              name: school.name ? `${school.name} (Main Campus)` : 'Main Campus',
+              bytes: Number(storage.usedBytes || 0),
+            },
+          ];
+
+    const branchesTotalBytes = items.reduce((sum, item) => sum + item.bytes, 0);
+    const schoolWideExtraBytes = Math.max(0, Number(storage.usedBytes || 0) - branchesTotalBytes);
+    if (schoolWideExtraBytes > 0) {
+      items.push({
+        id: 'school-shared',
+        name: 'School Shared / General',
+        bytes: schoolWideExtraBytes,
+      });
     }
 
-    const usedMB = Number((storage.usedBytes / (1024 * 1024)).toFixed(4));
-    const availMB = Number((storage.availableBytes / (1024 * 1024)).toFixed(4));
-    const hasAllocation = usedMB > 0 || availMB > 0;
-    // Ensure a tiny slice is still visible on the ring when usedMB > 0 but very small compared to 56,320 MB
-    const visualUsedMB =
-      usedMB > 0 && availMB > 0 && usedMB / (usedMB + availMB) < 0.015
-        ? Number(((usedMB + availMB) * 0.015).toFixed(2))
-        : usedMB;
+    return items.map((item) => ({
+      ...item,
+      mb: Number((item.bytes / (1024 * 1024)).toFixed(4)),
+    }));
+  }, [storage.branchesBreakdown, storage.usedBytes, branches, school.name]);
 
-    return {
-      labels: [`Used (${usedMBStr})`, `Remaining (${remainingMBStr})`],
+  const storageChartData = useMemo(
+    () => ({
+      labels: campusStorageList.map((c) => c.name),
       datasets: [
         {
-          data: hasAllocation ? [visualUsedMB, availMB] : [0, 1],
-          backgroundColor: ['#3b82f6', '#10b981'],
-          borderWidth: 2,
-          borderColor: '#ffffff',
-          hoverOffset: 6,
-          cutout: '68%',
+          label: 'Used (MB)',
+          data: campusStorageList.map((c) => c.mb),
+          backgroundColor: campusStorageList.map(
+            (_, idx) => CAMPUS_BAR_COLORS[idx % CAMPUS_BAR_COLORS.length]
+          ),
+          borderRadius: 6,
+          maxBarThickness: 28,
+          minBarLength: 2,
         },
       ],
-    };
-  }, [storageChartMode, storage.categoriesBreakdown, storage.usedBytes, storage.availableBytes, usedMBStr, remainingMBStr]);
+    }),
+    [campusStorageList]
+  );
 
-  const storageChartOptions = useMemo(
+  const storageBarValuePlugin = useMemo(
     () => ({
+      id: 'campusStorageBarValuePlugin',
+      afterDatasetsDraw(chart) {
+        const { ctx: c } = chart;
+        const meta = chart.getDatasetMeta(0);
+        if (!meta || !meta.data) return;
+
+        c.save();
+        c.font = '600 11.5px Inter, system-ui, sans-serif';
+        c.fillStyle = '#334155';
+        c.textBaseline = 'middle';
+        c.textAlign = 'left';
+
+        meta.data.forEach((bar, index) => {
+          const item = campusStorageList[index];
+          if (!item) return;
+          c.fillText(formatStorageMB(item.bytes), bar.x + 8, bar.y);
+        });
+        c.restore();
+      },
+    }),
+    [campusStorageList]
+  );
+
+  const storageBarPlugins = useMemo(() => [storageBarValuePlugin], [storageBarValuePlugin]);
+
+  const storageChartOptions = useMemo(() => {
+    const maxCampusMB = campusStorageList.reduce((max, item) => Math.max(max, item.mb), 0);
+    return {
+      indexAxis: 'y',
+      layout: {
+        padding: {
+          right: 92,
+        },
+      },
       plugins: {
         legend: {
-          position: 'bottom',
-          labels: { usePointStyle: true, padding: 12, color: '#495057', font: { size: 12.5, weight: '500' } },
+          display: false,
         },
         tooltip: {
           callbacks: {
+            title: (items) => {
+              const idx = items?.[0]?.dataIndex;
+              return idx !== undefined ? campusStorageList[idx]?.name || '' : '';
+            },
             label: (ctx) => {
-              if (storageChartMode === 'categories' && (storage.categoriesBreakdown || []).length > 0) {
-                const cat = storage.categoriesBreakdown[ctx.dataIndex];
-                if (cat) {
-                  return ` ${cat.label}: ${formatStorageMB(cat.bytes)} (${cat.formatted}, ${cat.fileCount} files)`;
-                }
-              }
-              if (ctx.dataIndex === 0) {
-                return ` Used: ${usedMBStr} (${storage.usedFormatted})`;
-              }
-              return ` Remaining: ${remainingMBStr} (${storage.availableFormatted})`;
+              const item = campusStorageList[ctx.dataIndex];
+              return ` Used: ${formatStorageMB(item?.bytes || 0)}`;
             },
           },
         },
       },
-    }),
-    [storageChartMode, storage.categoriesBreakdown, usedMBStr, remainingMBStr, storage.usedFormatted, storage.availableFormatted]
-  );
+      scales: {
+        x: {
+          beginAtZero: true,
+          suggestedMax: maxCampusMB > 0 ? undefined : 10,
+          grid: { color: '#f1f5f9' },
+          ticks: {
+            color: '#64748b',
+            font: { size: 11.5 },
+            callback: (val) => `${Number(val).toLocaleString('en-IN')} MB`,
+          },
+        },
+        y: {
+          grid: { display: false },
+          ticks: {
+            color: '#1e293b',
+            font: { size: 12, weight: '500' },
+            callback(value) {
+              const raw = this.getLabelForValue(value) || '';
+              return raw.length > 38 ? `${raw.slice(0, 36)}…` : raw;
+            },
+          },
+        },
+      },
+    };
+  }, [campusStorageList]);
+
+  const storageChartHeight = Math.min(340, Math.max(170, campusStorageList.length * 46 + 44));
 
   // ---------------------------------------------------------------------------
   // CHART 4: Organization People & Today's Attendance (Pie / Doughnut Chart)
@@ -547,77 +614,6 @@ const SuperAdminDashboard = () => {
     const totalPeople = Number(students.total || 0) + Number(teachers.total || 0) + Number(staff.total || 0);
     return { text: `${totalPeople}`, sub: 'Total Members' };
   }, [peopleChartTab, currentAttendanceStats, students.total, teachers.total, staff.total]);
-
-  // ---------------------------------------------------------------------------
-  // CHART 5: Multi-Branch Comparison Bar Chart (Multi-Branch Only)
-  // ---------------------------------------------------------------------------
-  const branchComparisonBarData = useMemo(() => {
-    const labels = branches.map((b) => b.branchName);
-    if (branchChartMetric === 'finance') {
-      return {
-        labels,
-        datasets: [
-          {
-            label: 'Fees Collected (₹)',
-            data: branches.map((b) => Number(b.feesCollected || 0)),
-            backgroundColor: '#10b981',
-            borderRadius: 6,
-          },
-          {
-            label: 'Outstanding Dues (₹)',
-            data: branches.map((b) => Number(b.feesOutstanding || 0)),
-            backgroundColor: '#ef4444',
-            borderRadius: 6,
-          },
-          {
-            label: 'Salary Payout (₹)',
-            data: branches.map((b) => Number(b.salaryPayout || 0)),
-            backgroundColor: '#8b5cf6',
-            borderRadius: 6,
-          },
-        ],
-      };
-    }
-
-    if (branchChartMetric === 'storage') {
-      return {
-        labels,
-        datasets: [
-          {
-            label: 'Storage Used (MB)',
-            data: branches.map((b) => Number(((b.storageBytes || 0) / (1024 * 1024)).toFixed(4))),
-            backgroundColor: '#3b82f6',
-            borderRadius: 6,
-            maxBarThickness: 48,
-          },
-        ],
-      };
-    }
-
-    return {
-      labels,
-      datasets: [
-        {
-          label: 'Students',
-          data: branches.map((b) => Number(b.studentsCount || 0)),
-          backgroundColor: '#06b6d4',
-          borderRadius: 6,
-        },
-        {
-          label: 'Teachers',
-          data: branches.map((b) => Number(b.teachersCount || 0)),
-          backgroundColor: '#f59e0b',
-          borderRadius: 6,
-        },
-        {
-          label: 'Staff',
-          data: branches.map((b) => Number(b.staffCount || 0)),
-          backgroundColor: '#6366f1',
-          borderRadius: 6,
-        },
-      ],
-    };
-  }, [branches, branchChartMetric]);
 
   return (
     <div className="content">
@@ -714,7 +710,7 @@ const SuperAdminDashboard = () => {
             <div>
               <Alert.Heading as="h5" className="fw-bold mb-1">Storage Limit Reached ({storage.percentage}%)</Alert.Heading>
               <p className="mb-0">
-                Your organization has consumed <strong>{usedMBStr} ({storage.usedFormatted})</strong> of your <strong>{allocatedMBStr} ({storage.allocatedFormatted})</strong> storage plan. New file uploads are blocked.
+                Your organization has consumed <strong>{usedMBStr}</strong> of your <strong>{allocatedMBStr}</strong> storage plan. New file uploads are blocked.
               </p>
             </div>
           </div>
@@ -748,7 +744,7 @@ const SuperAdminDashboard = () => {
             <div>
               <Alert.Heading as="h6" className="fw-bold mb-1">Storage Usage Notice ({storage.percentage}%)</Alert.Heading>
               <p className="mb-0 small">
-                Your organization has used {usedMBStr} ({storage.usedFormatted}) of {allocatedMBStr} ({storage.allocatedFormatted}) allocated storage.
+                Your organization has used <strong>{usedMBStr}</strong> of <strong>{allocatedMBStr}</strong> allocated storage.
               </p>
             </div>
           </div>
@@ -912,10 +908,10 @@ const SuperAdminDashboard = () => {
         </Col>
       </Row>
 
-      {/* Row 2: Visual Financial Analytics (Pie/Doughnut Chart + Cashflow/Class Bar Chart) */}
+      {/* Row 2: Fee Collection Ratio + Organization Distribution (Side by Side) */}
       <Row className="g-3 mb-4">
         {/* Fee Collection Status Pie / Doughnut Chart */}
-        <Col xxl={4} lg={5} className="d-flex">
+        <Col lg={6} className="d-flex">
           <Card className="flex-fill border-0 shadow-sm">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
               <Card.Title as="h5" className="mb-0 fw-bold">Fee Collection Ratio</Card.Title>
@@ -959,186 +955,8 @@ const SuperAdminDashboard = () => {
           </Card>
         </Col>
 
-        {/* Financial Cashflow & Class-Wise Fee Bar Chart */}
-        <Col xxl={8} lg={7} className="d-flex">
-          <Card className="flex-fill border-0 shadow-sm">
-            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-              <Card.Title as="h5" className="mb-0 fw-bold">Financial &amp; Payroll Analytics</Card.Title>
-
-              <ButtonGroup size="sm">
-                <Button
-                  type="button"
-                  variant={financeBarMode === 'cashflow' ? 'primary' : 'outline-primary'}
-                  onClick={() => setFinanceBarMode('cashflow')}
-                >
-                  Revenue vs Payroll
-                </Button>
-                <Button
-                  type="button"
-                  variant={financeBarMode === 'classwise' ? 'primary' : 'outline-primary'}
-                  onClick={() => setFinanceBarMode('classwise')}
-                  disabled={!fees.byClass || fees.byClass.length === 0}
-                >
-                  Class-wise Fees
-                </Button>
-              </ButtonGroup>
-            </Card.Header>
-
-            <Card.Body>
-              <ChartCanvas
-                type="bar"
-                data={financeBarData}
-                options={financeBarOptions}
-                height={240}
-              />
-
-              <Row className="g-2 mt-3 pt-2 border-top">
-                <Col sm={4}>
-                  <div className="d-flex align-items-center justify-content-between p-2 rounded bg-light small">
-                    <span className="text-muted">Basic Salary:</span>
-                    <span className="fw-bold text-dark">{formatINR(salary.basic)}</span>
-                  </div>
-                </Col>
-                <Col sm={4}>
-                  <div className="d-flex align-items-center justify-content-between p-2 rounded bg-light small">
-                    <span className="text-muted">Deductions:</span>
-                    <span className="fw-bold text-secondary">{formatINR(salary.deductions)}</span>
-                  </div>
-                </Col>
-                <Col sm={4}>
-                  <div className="d-flex align-items-center justify-content-between p-2 rounded bg-danger-subtle small">
-                    <span className="text-danger fw-semibold">Net Salary Payout:</span>
-                    <span className="fw-bold text-danger">{formatINR(salary.payout)}</span>
-                  </div>
-                </Col>
-              </Row>
-            </Card.Body>
-          </Card>
-        </Col>
-      </Row>
-
-      {/* Row 3: Cloud Storage Pie/Doughnut (in MB) + People & Attendance Pie Chart */}
-      <Row className="g-3 mb-4">
-        {/* Cloud Storage Analytics Card (Strictly in MB) */}
-        <Col xxl={6} lg={6} className="d-flex">
-          <Card className="flex-fill border-0 shadow-sm">
-            <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-              <Card.Title as="h5" className="mb-0 fw-bold">Cloud Storage Analytics (MB)</Card.Title>
-
-              <ButtonGroup size="sm">
-                <Button
-                  type="button"
-                  variant={storageChartMode === 'categories' ? 'primary' : 'outline-primary'}
-                  onClick={() => setStorageChartMode('categories')}
-                >
-                  By File Category
-                </Button>
-                <Button
-                  type="button"
-                  variant={storageChartMode === 'quota' ? 'primary' : 'outline-primary'}
-                  onClick={() => setStorageChartMode('quota')}
-                >
-                  Used vs Remaining
-                </Button>
-              </ButtonGroup>
-            </Card.Header>
-
-            <Card.Body>
-              {/* Storage Segments in MB so 55 GB - 12 KB is accurately shown in MB */}
-              <Row className="g-2 mb-3">
-                <Col sm={4}>
-                  <div className="text-center p-2 border rounded bg-light h-100">
-                    <span className="text-muted small d-block">Total Allocation</span>
-                    <h5 className="fw-bold text-dark mb-0">{allocatedMBStr}</h5>
-                    <span className="text-muted small">
-                      ({storage.allocatedFormatted})
-                    </span>
-                  </div>
-                </Col>
-                <Col sm={4}>
-                  <div className="text-center p-2 border rounded bg-primary-subtle h-100">
-                    <span className="text-muted small d-block">Total Used</span>
-                    <h5 className="fw-bold text-primary mb-0">{usedMBStr}</h5>
-                    <span className="text-primary small">
-                      ({formatExactBytes(storage.usedBytes)})
-                    </span>
-                  </div>
-                </Col>
-                <Col sm={4}>
-                  <div className="text-center p-2 border rounded bg-success-subtle h-100">
-                    <span className="text-muted small d-block">Remaining Space</span>
-                    <h5 className="fw-bold text-success mb-0">{remainingMBStr}</h5>
-                    <span className="text-success small">
-                      ({(100 - Number(storage.percentage || 0)).toFixed(2)}% Free)
-                    </span>
-                  </div>
-                </Col>
-              </Row>
-
-              {/* Storage Doughnut / Pie Chart */}
-              <Row className="align-items-center g-3">
-                <Col md={6}>
-                  <ChartCanvas
-                    type="doughnut"
-                    data={storageChartData}
-                    options={storageChartOptions}
-                    centerText={usedMBStr}
-                    centerSubtext={`of ${allocatedMBStr}`}
-                    height={210}
-                  />
-                </Col>
-                <Col md={6}>
-                  <h6 className="fw-bold text-dark small text-uppercase mb-2">
-                    Category Breakdown (MB)
-                  </h6>
-                  {storage.categoriesBreakdown && storage.categoriesBreakdown.length > 0 ? (
-                    <div style={{ maxHeight: '185px', overflowY: 'auto' }}>
-                      {storage.categoriesBreakdown.map((cat, idx) => (
-                        <div
-                          key={cat.category}
-                          className="d-flex align-items-center justify-content-between py-1 border-bottom small"
-                        >
-                          <div className="d-flex align-items-center text-truncate me-2">
-                            <span
-                              className="rounded-circle me-2 flex-shrink-0"
-                              style={{
-                                width: '10px',
-                                height: '10px',
-                                backgroundColor: CATEGORY_COLORS[idx % CATEGORY_COLORS.length],
-                              }}
-                            ></span>
-                            <span className="text-dark fw-medium text-truncate" title={cat.label}>
-                              {cat.label}
-                            </span>
-                          </div>
-                          <div className="text-end flex-shrink-0">
-                            <span className="fw-bold text-dark">
-                              {cat.mbFormatted || formatStorageMB(cat.bytes)}
-                            </span>
-                            <span className="text-muted small ms-1">
-                              ({cat.fileCount})
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="p-3 rounded bg-light text-center text-muted small">
-                      No files uploaded to cloud storage yet.
-                    </div>
-                  )}
-                </Col>
-              </Row>
-            </Card.Body>
-            <Card.Footer className="bg-white border-top py-2 d-flex justify-content-between align-items-center small text-muted">
-              <span>Thresholds: 75% Warning &bull; 90% Critical</span>
-              <span className="fw-semibold text-dark">Usage: {storage.percentage}%</span>
-            </Card.Footer>
-          </Card>
-        </Col>
-
         {/* Organization Demographics & Today's Live Attendance Pie Chart + Subscription Card */}
-        <Col xxl={6} lg={6} className="d-flex flex-column gap-3">
+        <Col lg={6} className="d-flex">
           <Card className="flex-fill border-0 shadow-sm mb-0">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
               <Card.Title as="h5" className="mb-0 fw-bold">
@@ -1165,42 +983,44 @@ const SuperAdminDashboard = () => {
               </ButtonGroup>
             </Card.Header>
 
-            <Card.Body>
-              {peopleChartTab === 'attendance' && (
-                <div className="d-flex justify-content-center gap-1 mb-2">
-                  {['all', 'students', 'teachers', 'staff'].map((tabKey) => (
-                    <Button
-                      key={tabKey}
-                      type="button"
-                      size="sm"
-                      variant={attendanceFilter === tabKey ? 'dark' : 'light'}
-                      className={`${attendanceFilter === tabKey ? '' : 'border'} text-capitalize py-1 px-2`}
-                      style={{ fontSize: '0.8125rem' }}
-                      onClick={() => setAttendanceFilter(tabKey)}
-                    >
-                      {tabKey === 'all' ? 'All Members' : tabKey}
-                    </Button>
-                  ))}
-                </div>
-              )}
+            <Card.Body className="d-flex flex-column justify-content-between">
+              <div>
+                {peopleChartTab === 'attendance' && (
+                  <div className="d-flex justify-content-center gap-1 mb-2">
+                    {['all', 'students', 'teachers', 'staff'].map((tabKey) => (
+                      <Button
+                        key={tabKey}
+                        type="button"
+                        size="sm"
+                        variant={attendanceFilter === tabKey ? 'dark' : 'light'}
+                        className={`${attendanceFilter === tabKey ? '' : 'border'} text-capitalize py-1 px-2`}
+                        style={{ fontSize: '0.8125rem' }}
+                        onClick={() => setAttendanceFilter(tabKey)}
+                      >
+                        {tabKey === 'all' ? 'All Members' : tabKey}
+                      </Button>
+                    ))}
+                  </div>
+                )}
 
-              <ChartCanvas
-                type="doughnut"
-                data={peopleOrAttendanceData}
-                options={{
-                  plugins: {
-                    legend: {
-                      position: 'right',
-                      labels: { usePointStyle: true, padding: 14, color: '#495057', font: { size: 12.5, weight: '500' } },
+                <ChartCanvas
+                  type="doughnut"
+                  data={peopleOrAttendanceData}
+                  options={{
+                    plugins: {
+                      legend: {
+                        position: 'right',
+                        labels: { usePointStyle: true, padding: 14, color: '#495057', font: { size: 12.5, weight: '500' } },
+                      },
                     },
-                  },
-                }}
-                centerText={peopleCenterLabel.text}
-                centerSubtext={peopleCenterLabel.sub}
-                height={195}
-              />
+                  }}
+                  centerText={peopleCenterLabel.text}
+                  centerSubtext={peopleCenterLabel.sub}
+                  height={195}
+                />
+              </div>
 
-              {/* Subscription Summary Bar inside right column */}
+              {/* Subscription Summary Bar */}
               <div className="mt-3 pt-3 border-top">
                 <div className="d-flex align-items-center justify-content-between p-2 rounded bg-light border">
                   <div className="d-flex align-items-center">
@@ -1241,6 +1061,131 @@ const SuperAdminDashboard = () => {
           </Card>
         </Col>
       </Row>
+
+      {/* Row 3: Financial & Payroll Analytics (Full Width) */}
+      <Card className="border-0 shadow-sm mb-4">
+        <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <Card.Title as="h5" className="mb-0 fw-bold">Financial &amp; Payroll Analytics</Card.Title>
+
+          <ButtonGroup size="sm">
+            <Button
+              type="button"
+              variant={financeBarMode === 'cashflow' ? 'primary' : 'outline-primary'}
+              onClick={() => setFinanceBarMode('cashflow')}
+            >
+              Revenue vs Payroll
+            </Button>
+            <Button
+              type="button"
+              variant={financeBarMode === 'classwise' ? 'primary' : 'outline-primary'}
+              onClick={() => setFinanceBarMode('classwise')}
+              disabled={!fees.byClass || fees.byClass.length === 0}
+            >
+              Class-wise Fees
+            </Button>
+          </ButtonGroup>
+        </Card.Header>
+
+        <Card.Body>
+          <ChartCanvas
+            type="bar"
+            data={financeBarData}
+            options={financeBarOptions}
+            height={240}
+          />
+
+          <Row className="g-2 mt-3 pt-2 border-top">
+            <Col sm={4}>
+              <div className="d-flex align-items-center justify-content-between p-2 rounded bg-light small">
+                <span className="text-muted">Basic Salary:</span>
+                <span className="fw-bold text-dark">{formatINR(salary.basic)}</span>
+              </div>
+            </Col>
+            <Col sm={4}>
+              <div className="d-flex align-items-center justify-content-between p-2 rounded bg-light small">
+                <span className="text-muted">Deductions:</span>
+                <span className="fw-bold text-secondary">{formatINR(salary.deductions)}</span>
+              </div>
+            </Col>
+            <Col sm={4}>
+              <div className="d-flex align-items-center justify-content-between p-2 rounded bg-danger-subtle small">
+                <span className="text-danger fw-semibold">Net Salary Payout:</span>
+                <span className="fw-bold text-danger">{formatINR(salary.payout)}</span>
+              </div>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
+
+      {/* Row 4: Cloud Storage (Full Width Single Row) */}
+      <Card className="border-0 shadow-sm mb-4">
+        <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <Card.Title as="h5" className="mb-0 fw-bold">Cloud Storage</Card.Title>
+          <Badge
+            bg={
+              isStorageLimitReached || isStorageCritical
+                ? 'danger-subtle'
+                : isStorageWarning
+                ? 'warning-subtle'
+                : 'primary-subtle'
+            }
+            text={
+              isStorageLimitReached || isStorageCritical
+                ? 'danger-emphasis'
+                : isStorageWarning
+                ? 'warning-emphasis'
+                : 'primary-emphasis'
+            }
+            className={`border ${
+              isStorageLimitReached || isStorageCritical
+                ? 'border-danger-subtle'
+                : isStorageWarning
+                ? 'border-warning-subtle'
+                : 'border-primary-subtle'
+            }`}
+          >
+            {Number(storage.percentage || 0).toFixed(2)}% Used
+          </Badge>
+        </Card.Header>
+
+        <Card.Body>
+          {/* Whole-School Storage Summary (strictly in MB) */}
+          <Row className="g-3 mb-3">
+            <Col sm={4}>
+              <div className="p-3 border rounded bg-light h-100">
+                <span className="text-muted small d-block">Total Capacity</span>
+                <h5 className="fw-bold text-dark mb-0 mt-1">{allocatedMBStr}</h5>
+              </div>
+            </Col>
+            <Col sm={4}>
+              <div className="p-3 border rounded bg-primary-subtle h-100">
+                <span className="text-primary small d-block">Used</span>
+                <h5 className="fw-bold text-primary mb-0 mt-1">{usedMBStr}</h5>
+              </div>
+            </Col>
+            <Col sm={4}>
+              <div className="p-3 border rounded bg-success-subtle h-100">
+                <span className="text-success small d-block">Remaining</span>
+                <h5 className="fw-bold text-success mb-0 mt-1">{remainingMBStr}</h5>
+              </div>
+            </Col>
+          </Row>
+
+          {/* Campus-wise Storage Horizontal Bar Chart (MB) */}
+          <div className="mt-1">
+            <span className="text-muted small fw-semibold d-block mb-2">
+              Storage Used by Campus (MB)
+            </span>
+            <ChartCanvas
+              type="bar"
+              data={storageChartData}
+              options={storageChartOptions}
+              plugins={storageBarPlugins}
+              height={storageChartHeight}
+            />
+          </div>
+        </Card.Body>
+      </Card>
 
       {/* Row 4: Multi-Branch Visual Comparison Chart & Directory Table (Multi-Branch Only) */}
       <Card className="border-0 shadow-sm mb-4">
@@ -1422,55 +1367,6 @@ const SuperAdminDashboard = () => {
       </Card>
 
       {isMultiBranch && (
-        <>
-          {branches.length > 0 && (
-            <Card className="border-0 shadow-sm mb-4">
-              <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-                <Card.Title as="h5" className="mb-0 fw-bold">Campus Comparison Chart</Card.Title>
-
-                <ButtonGroup size="sm">
-                  <Button
-                    type="button"
-                    variant={branchChartMetric === 'people' ? 'primary' : 'outline-primary'}
-                    onClick={() => setBranchChartMetric('people')}
-                  >
-                    Students &amp; Staff
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={branchChartMetric === 'finance' ? 'primary' : 'outline-primary'}
-                    onClick={() => setBranchChartMetric('finance')}
-                  >
-                    Fees &amp; Payroll (₹)
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={branchChartMetric === 'storage' ? 'primary' : 'outline-primary'}
-                    onClick={() => setBranchChartMetric('storage')}
-                  >
-                    Storage (MB)
-                  </Button>
-                </ButtonGroup>
-              </Card.Header>
-              <Card.Body>
-                <ChartCanvas
-                  type="bar"
-                  data={branchComparisonBarData}
-                  options={{
-                    plugins: {
-                      legend: { position: 'top', labels: { usePointStyle: true } },
-                    },
-                    scales: {
-                      y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
-                      x: { grid: { display: false } },
-                    },
-                  }}
-                  height={230}
-                />
-              </Card.Body>
-            </Card>
-          )}
-
           <Card className="border-0 shadow-sm mb-4">
             <Card.Header className="bg-white border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
               <Card.Title as="h5" className="mb-0 fw-bold">Branch Performance Overview</Card.Title>
@@ -1574,9 +1470,6 @@ const SuperAdminDashboard = () => {
                           <Badge bg="light" text="dark" className="border">
                             {formatStorageMB(b.storageBytes)}
                           </Badge>
-                          <span className="d-block text-muted small mt-1">
-                            ({b.storageFormatted})
-                          </span>
                         </td>
                         <td className="text-center">
                           <Badge bg={b.statusCode === 1 ? 'success' : 'danger'}>
@@ -1600,7 +1493,6 @@ const SuperAdminDashboard = () => {
               </Table>
             </Card.Body>
           </Card>
-        </>
       )}
     </div>
   );

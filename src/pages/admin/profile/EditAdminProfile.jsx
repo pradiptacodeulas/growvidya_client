@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { toast } from '../../../utils/toast';
@@ -1074,76 +1074,8 @@ const EditAdminProfile = () => {
 
       <Form onSubmit={handleFormSubmit}>
         <Row>
-          {/* Left Column: Profile Photo & Summary */}
-          <Col xxl={3} xl={4} className="mb-4">
-            <Card className="border-0 shadow-sm">
-              <Card.Body className="text-center p-4">
-                <div className="d-inline-block position-relative mb-3">
-                  {picturePreview ? (
-                    <img
-                      src={picturePreview}
-                      alt={fullName}
-                      className="border shadow-sm"
-                      style={{
-                        width: '104px',
-                        height: '104px',
-                        borderRadius: '16px',
-                        objectFit: 'cover',
-                      }}
-                    />
-                  ) : (
-                    <Avatar
-                      src={personalInfo.picture}
-                      name={fullName}
-                      size={104}
-                      rounded={false}
-                      className="border shadow-sm"
-                      style={{ borderRadius: '16px' }}
-                    />
-                  )}
-                </div>
-
-                <h5 className="mb-1 fw-bold text-dark">{fullName}</h5>
-                <Badge bg="primary-subtle" text="primary-emphasis" className="border border-primary-subtle fw-semibold mb-3">
-                  {personalInfo.role_name}
-                </Badge>
-
-                <div className="d-flex justify-content-center gap-2 mt-2">
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    onChange={handlePictureChange}
-                    accept="image/jpeg,image/png,image/webp,image/svg+xml"
-                    className="d-none"
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="primary"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <i className="ti ti-upload me-1"></i>Change Photo
-                  </Button>
-                  {(picturePreview || personalInfo.picture) && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline-danger"
-                      onClick={handleRemovePicture}
-                    >
-                      <i className="ti ti-trash"></i>
-                    </Button>
-                  )}
-                </div>
-                <p className="text-muted small mt-2 mb-0">
-                  Allowed formats: JPG, PNG, WEBP, SVG.
-                </p>
-              </Card.Body>
-            </Card>
-          </Col>
-
-          {/* Right Column: Tabs & Form Inputs */}
-          <Col xxl={9} xl={8} className="mb-4">
+          {/* Full-Width Tabs & Form Inputs */}
+          <Col md={12} className="mb-4">
             <Tabs
               id="edit-admin-profile-tabs"
               activeKey={activeTab}
@@ -1156,173 +1088,234 @@ const EditAdminProfile = () => {
                 title="Personal Information"
               >
                 <Card className="border-0 shadow-sm mb-4">
-                  <Card.Header className="bg-white border-bottom py-3">
-                    <Card.Title as="h5" className="mb-0 fw-bold text-dark">
-                      Personal Information
-                    </Card.Title>
-                  </Card.Header>
-                  <Card.Body>
-                    <Row className="g-3">
-                      <Col md={6}>
-                        <Form.Group controlId="editProfileFirstName">
-                          <Form.Label className="fw-medium">
-                            First Name <span className="text-danger">*</span>
-                          </Form.Label>
-                          <Form.Control
-                            type="text"
-                            name="first_name"
-                            value={personalInfo.first_name}
-                            onChange={handlePersonalChange}
-                            isInvalid={Boolean(errors.first_name)}
-                            placeholder="Enter first name"
-                          />
-                          <Form.Control.Feedback type="invalid">
-                            {errors.first_name}
-                          </Form.Control.Feedback>
-                        </Form.Group>
-                      </Col>
-
-                      <Col md={6}>
-                        <Form.Group controlId="editProfileLastName">
-                          <Form.Label className="fw-medium">
-                            Last Name <span className="text-danger">*</span>
-                          </Form.Label>
-                          <Form.Control
-                            type="text"
-                            name="last_name"
-                            value={personalInfo.last_name}
-                            onChange={handlePersonalChange}
-                            isInvalid={Boolean(errors.last_name)}
-                            placeholder="Enter last name"
-                          />
-                          <Form.Control.Feedback type="invalid">
-                            {errors.last_name}
-                          </Form.Control.Feedback>
-                        </Form.Group>
-                      </Col>
-
-                      <Col md={6}>
-                        <Form.Group controlId="editProfileEmail">
-                          <div className="d-flex align-items-center justify-content-between mb-1">
-                            <Form.Label className="fw-medium mb-0">
-                              Email Address <span className="text-danger">*</span>
-                            </Form.Label>
-                            {isNewEmailVerified && (
-                              <Badge bg="success-subtle" text="success" className="border border-success-subtle">
-                                <i className="ti ti-circle-check me-1"></i>
-                                Verified
-                              </Badge>
-                            )}
-                            {isEmailChanged && !isNewEmailVerified && (
-                              <Badge bg="warning-subtle" text="warning" className="border border-warning-subtle">
-                                <i className="ti ti-shield-lock me-1"></i>
-                                OTP Required
-                              </Badge>
-                            )}
-                          </div>
-                          <InputGroup hasValidation>
-                            <Form.Control
-                              type="email"
-                              name="email"
-                              value={personalInfo.email}
-                              onChange={handlePersonalChange}
-                              onBlur={handleEmailBlur}
-                              isInvalid={Boolean(errors.email)}
-                              placeholder="Enter email address"
+                  <Card.Body className="p-4">
+                    <Row className="g-4 mb-3 align-items-stretch">
+                      <Col xs={12} md="auto" className="d-flex">
+                        <div
+                          className="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-center py-2 px-md-3"
+                          style={{ minWidth: '200px', minHeight: '230px' }}
+                        >
+                          {picturePreview ? (
+                            <img
+                              src={picturePreview}
+                              alt={fullName}
+                              className="border mb-3"
+                              style={{
+                                width: '176px',
+                                height: '176px',
+                                borderRadius: '14px',
+                                objectFit: 'cover',
+                              }}
                             />
-                            {isEmailChanged && !isNewEmailVerified && (
+                          ) : (
+                            <Avatar
+                              src={personalInfo.picture}
+                              name={fullName}
+                              size={176}
+                              fontSize="44px"
+                              rounded={false}
+                              className="border mb-3"
+                              style={{ borderRadius: '14px' }}
+                            />
+                          )}
+                          <input
+                            type="file"
+                            ref={fileInputRef}
+                            onChange={handlePictureChange}
+                            accept="image/jpeg,image/png,image/webp,image/svg+xml"
+                            className="d-none"
+                          />
+                          <div className="d-flex align-items-center justify-content-center gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline-primary"
+                              onClick={() => fileInputRef.current?.click()}
+                            >
+                              <i className="ti ti-upload me-1"></i>Change Photo
+                            </Button>
+                            {(picturePreview || personalInfo.picture) && (
                               <Button
                                 type="button"
-                                variant="outline-primary"
-                                disabled={requestingEmailOtp || submitting || Boolean(errors.email)}
-                                onClick={() => triggerEmailChangeOtpRequest(false)}
+                                size="sm"
+                                variant="outline-danger"
+                                onClick={handleRemovePicture}
+                                title="Remove Photo"
                               >
-                                {requestingEmailOtp ? (
-                                  <>
-                                    <Spinner animation="border" size="sm" className="me-1" />
-                                    Sending...
-                                  </>
-                                ) : (
-                                  'Verify Email'
-                                )}
+                                <i className="ti ti-trash"></i>
                               </Button>
                             )}
-                            <Form.Control.Feedback type="invalid">
-                              {errors.email}
-                            </Form.Control.Feedback>
-                          </InputGroup>
-                          {isEmailChanged && !isNewEmailVerified && !errors.email && (
-                            <Form.Text className="text-muted">
-                              A 6-digit OTP will be sent to this new email address to verify before saving.
-                            </Form.Text>
-                          )}
-                        </Form.Group>
+                          </div>
+                        </div>
                       </Col>
 
-                      <Col md={6}>
-                        <Form.Group controlId="editProfilePhone">
-                          <Form.Label className="fw-medium">Mobile Phone</Form.Label>
-                          <Form.Control
-                            type="text"
-                            name="phone"
-                            value={personalInfo.phone}
-                            onChange={handlePersonalChange}
-                            onBlur={handlePhoneBlur}
-                            isInvalid={Boolean(errors.phone)}
-                            placeholder="Enter mobile number"
-                          />
-                          <Form.Control.Feedback type="invalid">
-                            {errors.phone}
-                          </Form.Control.Feedback>
-                        </Form.Group>
-                      </Col>
+                      <Col xs={12} md>
+                        <Row className="g-3">
+                          <Col md={6}>
+                            <Form.Group controlId="editProfileFirstName">
+                              <Form.Label className="fw-medium">
+                                First Name <span className="text-danger">*</span>
+                              </Form.Label>
+                              <Form.Control
+                                type="text"
+                                name="first_name"
+                                value={personalInfo.first_name}
+                                onChange={handlePersonalChange}
+                                isInvalid={Boolean(errors.first_name)}
+                                placeholder="Enter first name"
+                              />
+                              <Form.Control.Feedback type="invalid">
+                                {errors.first_name}
+                              </Form.Control.Feedback>
+                            </Form.Group>
+                          </Col>
 
-                      <Col md={6}>
-                        <Form.Group controlId="editProfileGender">
-                          <Form.Label className="fw-medium">
-                            Gender <span className="text-danger">*</span>
-                          </Form.Label>
-                          <AppSelect
-                            inputId="editProfileGender"
-                            options={genderOptions}
-                            value={
-                              genderOptions.find((o) => String(o.value) === String(personalInfo.gender)) ||
-                              null
-                            }
-                            placeholder="Select Gender"
-                            isInvalid={Boolean(errors.gender)}
-                            onChange={(opt) =>
-                              handlePersonalChange({
-                                target: { name: 'gender', value: opt ? String(opt.value) : '' },
-                              })
-                            }
-                          />
-                          {errors.gender && (
-                            <div className="invalid-feedback d-block">{errors.gender}</div>
-                          )}
-                        </Form.Group>
-                      </Col>
+                          <Col md={6}>
+                            <Form.Group controlId="editProfileLastName">
+                              <Form.Label className="fw-medium">
+                                Last Name <span className="text-danger">*</span>
+                              </Form.Label>
+                              <Form.Control
+                                type="text"
+                                name="last_name"
+                                value={personalInfo.last_name}
+                                onChange={handlePersonalChange}
+                                isInvalid={Boolean(errors.last_name)}
+                                placeholder="Enter last name"
+                              />
+                              <Form.Control.Feedback type="invalid">
+                                {errors.last_name}
+                              </Form.Control.Feedback>
+                            </Form.Group>
+                          </Col>
 
-                      <Col md={6}>
-                        <Form.Group controlId="editProfileBloodGroup">
-                          <Form.Label className="fw-medium">Blood Group</Form.Label>
-                          <AppSelect
-                            inputId="editProfileBloodGroup"
-                            options={bloodGroupOptions}
-                            value={
-                              bloodGroupOptions.find(
-                                (o) => String(o.value) === String(personalInfo.blood_group)
-                              ) || null
-                            }
-                            placeholder="Select Blood Group"
-                            onChange={(opt) =>
-                              handlePersonalChange({
-                                target: { name: 'blood_group', value: opt ? String(opt.value) : '' },
-                              })
-                            }
-                          />
-                        </Form.Group>
+                          <Col md={6}>
+                            <Form.Group controlId="editProfileEmail">
+                              <div className="d-flex align-items-center justify-content-between mb-1">
+                                <Form.Label className="fw-medium mb-0">
+                                  Email Address <span className="text-danger">*</span>
+                                </Form.Label>
+                                {isNewEmailVerified && (
+                                  <Badge bg="success-subtle" text="success" className="border border-success-subtle">
+                                    <i className="ti ti-circle-check me-1"></i>
+                                    Verified
+                                  </Badge>
+                                )}
+                                {isEmailChanged && !isNewEmailVerified && (
+                                  <Badge bg="warning-subtle" text="warning" className="border border-warning-subtle">
+                                    <i className="ti ti-shield-lock me-1"></i>
+                                    OTP Required
+                                  </Badge>
+                                )}
+                              </div>
+                              <InputGroup hasValidation>
+                                <Form.Control
+                                  type="email"
+                                  name="email"
+                                  value={personalInfo.email}
+                                  onChange={handlePersonalChange}
+                                  onBlur={handleEmailBlur}
+                                  isInvalid={Boolean(errors.email)}
+                                  placeholder="Enter email address"
+                                />
+                                {isEmailChanged && !isNewEmailVerified && (
+                                  <Button
+                                    type="button"
+                                    variant="outline-primary"
+                                    disabled={requestingEmailOtp || submitting || Boolean(errors.email)}
+                                    onClick={() => triggerEmailChangeOtpRequest(false)}
+                                  >
+                                    {requestingEmailOtp ? (
+                                      <>
+                                        <Spinner animation="border" size="sm" className="me-1" />
+                                        Sending...
+                                      </>
+                                    ) : (
+                                      'Verify Email'
+                                    )}
+                                  </Button>
+                                )}
+                                <Form.Control.Feedback type="invalid">
+                                  {errors.email}
+                                </Form.Control.Feedback>
+                              </InputGroup>
+                              {isEmailChanged && !isNewEmailVerified && !errors.email && (
+                                <Form.Text className="text-muted">
+                                  A 6-digit OTP will be sent to this new email address to verify before saving.
+                                </Form.Text>
+                              )}
+                            </Form.Group>
+                          </Col>
+
+                          <Col md={6}>
+                            <Form.Group controlId="editProfilePhone">
+                              <Form.Label className="fw-medium">Mobile Phone</Form.Label>
+                              <Form.Control
+                                type="text"
+                                name="phone"
+                                value={personalInfo.phone}
+                                onChange={handlePersonalChange}
+                                onBlur={handlePhoneBlur}
+                                isInvalid={Boolean(errors.phone)}
+                                placeholder="Enter mobile number"
+                              />
+                              <Form.Control.Feedback type="invalid">
+                                {errors.phone}
+                              </Form.Control.Feedback>
+                            </Form.Group>
+                          </Col>
+
+                          <Col md={6}>
+                            <Form.Group controlId="editProfileGender">
+                              <Form.Label className="fw-medium">
+                                Gender <span className="text-danger">*</span>
+                              </Form.Label>
+                              <AppSelect
+                                inputId="editProfileGender"
+                                options={genderOptions}
+                                value={
+                                  genderOptions.find((o) => String(o.value) === String(personalInfo.gender)) ||
+                                  null
+                                }
+                                placeholder="Select Gender"
+                                isInvalid={Boolean(errors.gender)}
+                                onChange={(opt) =>
+                                  handlePersonalChange({
+                                    target: { name: 'gender', value: opt ? String(opt.value) : '' },
+                                  })
+                                }
+                              />
+                              {errors.gender && (
+                                <div className="invalid-feedback d-block">{errors.gender}</div>
+                              )}
+                            </Form.Group>
+                          </Col>
+
+                          <Col md={6}>
+                            <Form.Group controlId="editProfileBloodGroup">
+                              <Form.Label className="fw-medium">Blood Group</Form.Label>
+                              <AppSelect
+                                inputId="editProfileBloodGroup"
+                                options={bloodGroupOptions}
+                                value={
+                                  bloodGroupOptions.find(
+                                    (o) => String(o.value) === String(personalInfo.blood_group)
+                                  ) || null
+                                }
+                                placeholder="Select Blood Group"
+                                onChange={(opt) =>
+                                  handlePersonalChange({
+                                    target: { name: 'blood_group', value: opt ? String(opt.value) : '' },
+                                  })
+                                }
+                              />
+                            </Form.Group>
+                          </Col>
+                        </Row>
                       </Col>
+                    </Row>
+
+                    <Row className="g-3">
 
                       <Col md={4}>
                         <Form.Group controlId="editProfileCountry">
@@ -1386,30 +1379,6 @@ const EditAdminProfile = () => {
                                 target: { name: 'city', value: opt ? String(opt.value) : '' },
                               })
                             }
-                          />
-                        </Form.Group>
-                      </Col>
-
-                      <Col md={6}>
-                        <Form.Group controlId="editProfileRole">
-                          <Form.Label className="fw-medium">Role</Form.Label>
-                          <Form.Control
-                            type="text"
-                            value={personalInfo.role_name}
-                            className="bg-light"
-                            disabled
-                          />
-                        </Form.Group>
-                      </Col>
-
-                      <Col md={6}>
-                        <Form.Group controlId="editProfileBranch">
-                          <Form.Label className="fw-medium">Campus / Branch</Form.Label>
-                          <Form.Control
-                            type="text"
-                            value={personalInfo.branch_name}
-                            className="bg-light"
-                            disabled
                           />
                         </Form.Group>
                       </Col>

@@ -489,10 +489,6 @@ const GeneralSetting = () => {
                             <small className="text-muted d-block">
                               Upload the official school branding logo. Recommended format: PNG or SVG with transparent background (200x200 px).
                             </small>
-                            <small className="text-primary d-block mt-1">
-                              <i className="ti ti-info-circle me-1"></i>
-                              This logo is automatically applied across the sidebar, student ID cards, admit cards, fee receipts, and official certificates.
-                            </small>
                           </div>
                         </div>
                       </div>
@@ -824,10 +820,6 @@ const GeneralSetting = () => {
                             )}
                             <small className="text-muted d-block">
                               Upload official payment QR Code (UPI, PhonePe, Google Pay, Paytm, or bank QR). Supported formats: PNG, JPG, WEBP, SVG.
-                            </small>
-                            <small className="text-primary d-block mt-1">
-                              <i className="ti ti-info-circle me-1"></i>
-                              This QR code can be printed on student fee receipts, invoices, and shown on the Parent App for quick payments.
                             </small>
                           </div>
                         </div>

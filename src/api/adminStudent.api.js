@@ -38,6 +38,20 @@ export const addStudentActivityApi = async (id, data) =>
     }),
   });
 
+export const addBulkStudentActivitiesApi = async (data) =>
+  await apiFetch('/admin/students/activities/bulk', {
+    method: 'POST',
+    body: JSON.stringify({
+      ...(data?.class_id ? { class_id: data.class_id } : {}),
+      ...(data?.section_id ? { section_id: data.section_id } : {}),
+      ...(data?.student_id ? { student_id: data.student_id } : {}),
+      date: data?.date,
+      activity_description: data?.activity_description,
+      ...(data?.activity_image !== undefined ? { activity_image: data.activity_image } : {}),
+      ...(data?.notify_parents !== undefined ? { notify_parents: data.notify_parents } : {}),
+    }),
+  });
+
 export const fetchStudentActivitiesListApi = async (params = {}) => {
   const cleanParams = {};
   Object.entries(params).forEach(([k, v]) => {
@@ -55,8 +69,10 @@ export const updateStudentActivityApi = async (activityId, data) =>
     body: JSON.stringify(data),
   });
 
-export const deleteStudentActivityApi = async (activityId) =>
-  await apiFetch(`/admin/students/activity/${activityId}`, { method: 'DELETE' });
+export const deleteStudentActivityApi = async (activityId, options = {}) => {
+  const query = options?.scope === 'batch' ? '?scope=batch' : '';
+  return await apiFetch(`/admin/students/activity/${activityId}${query}`, { method: 'DELETE' });
+};
 
 export const promoteStudentsApi = async (data) =>
   await apiFetch('/admin/students/promote', {
@@ -122,6 +138,7 @@ const adminStudentApi = {
   createStudent: createStudentApi,
   updateStudent: updateStudentApi,
   addStudentActivity: addStudentActivityApi,
+  addBulkStudentActivities: addBulkStudentActivitiesApi,
   fetchStudentActivitiesList: fetchStudentActivitiesListApi,
   updateStudentActivity: updateStudentActivityApi,
   deleteStudentActivity: deleteStudentActivityApi,

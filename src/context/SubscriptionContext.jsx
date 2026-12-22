@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getSubscriptionStatus, upgradeSubscription } from '../api/subscription.api';
@@ -43,6 +43,15 @@ export const SubscriptionProvider = ({ children }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useSelector((state) => state.auth || {});
+  const hasUser = Boolean(user);
+  const userId = user?.id ?? user?.userId ?? '';
+  const userSchoolId = user?.schoolId ?? user?.school_id ?? '';
+  const authScopeKey = `${hasUser ? 1 : 0}:${userId}:${userSchoolId}`;
+  const userSubscriptionRef = useRef(user?.subscription || null);
+
+  useEffect(() => {
+    userSubscriptionRef.current = user?.subscription || null;
+  }, [user?.subscription]);
   const [subscription, setSubscription] = useState(null);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [storageQuota, setStorageQuota] = useState(null);
@@ -149,7 +158,7 @@ export const SubscriptionProvider = ({ children }) => {
     const hasAdminToken =
       typeof window !== 'undefined' &&
       Boolean(localStorage.getItem('admin_token') || localStorage.getItem('token'));
-    if (!user && !hasAdminToken) {
+    if (!hasUser && !hasAdminToken) {
       setSubscription(null);
       setHasLoaded(false);
       setStorageQuota(null);
@@ -157,16 +166,16 @@ export const SubscriptionProvider = ({ children }) => {
       setUpgradePlans([]);
       setActiveCycles([]);
       setCatalog(null);
-    } else if (user?.schoolId) {
+    } else if (userSchoolId) {
       setSubscription((prev) => {
-        if (prev?.school_id && Number(prev.school_id) !== Number(user.schoolId)) {
+        if (prev?.school_id && Number(prev.school_id) !== Number(userSchoolId)) {
           setHasLoaded(false);
-          return user.subscription || null;
+          return userSubscriptionRef.current || null;
         }
         return prev;
       });
     }
-  }, [user, user?.schoolId]);
+  }, [hasUser, userSchoolId]);
 
   const refreshSubscription = useCallback(async () => {
     const currentPath = location.pathname || (typeof window !== 'undefined' ? window.location.pathname : '');
@@ -176,7 +185,8 @@ export const SubscriptionProvider = ({ children }) => {
       typeof window !== 'undefined' &&
       (localStorage.getItem('admin_token') || localStorage.getItem('token'));
 
-    if (!hasAdminToken && !user) return;
+    if (!hasAdminToken && !hasUser) return;
+    if (!authScopeKey) return;
 
     try {
       setLoading(true);
@@ -215,7 +225,7 @@ export const SubscriptionProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  }, [user, location.pathname]);
+  }, [hasUser, authScopeKey, location.pathname]);
 
   useEffect(() => {
     refreshSubscription();

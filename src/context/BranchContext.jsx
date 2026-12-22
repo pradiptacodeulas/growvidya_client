@@ -52,6 +52,8 @@ export const BranchProvider = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const hasUser = Boolean(user);
+  const userId = user?.id ?? user?.userId ?? '';
   const isSuperAdmin = Boolean(
     user?.isSuperAdmin ||
       Number(user?.admin_type) === 1 ||
@@ -80,6 +82,7 @@ export const BranchProvider = ({ children }) => {
   const activeBranchIdRef = useRef(activeBranchId);
   const activeBranchNameRef = useRef(activeBranchName);
   const locationRef = useRef(location);
+  const initializedScopeRef = useRef('');
 
   useEffect(() => {
     branchesRef.current = branches;
@@ -147,7 +150,10 @@ export const BranchProvider = ({ children }) => {
     let active = true;
 
     const validateAndInit = async () => {
-      if (!user) {
+      const currentScope = `${userId}:${userSchoolId}:${isSuperAdmin ? 1 : 0}:${isMultiBranch ? 1 : 0}`;
+
+      if (!hasUser) {
+        initializedScopeRef.current = '';
         if (active) {
           setBranches([]);
           setActiveBranchId('');
@@ -162,6 +168,7 @@ export const BranchProvider = ({ children }) => {
         const pinnedId = String(userBranchId);
         persistBranchSelection(pinnedId, userBranchName);
         if (active) {
+          initializedScopeRef.current = currentScope;
           setBranches([]);
           setActiveBranchId(pinnedId);
           setActiveBranchName(userBranchName);
@@ -176,6 +183,7 @@ export const BranchProvider = ({ children }) => {
         const fallbackName = fallbackId ? userBranchName : '';
         persistBranchSelection(fallbackId, fallbackName);
         if (active) {
+          initializedScopeRef.current = currentScope;
           setBranches([]);
           setActiveBranchId(fallbackId);
           setActiveBranchName(fallbackName);
@@ -190,6 +198,7 @@ export const BranchProvider = ({ children }) => {
         const fallbackName = fallbackId ? userBranchName : '';
         persistBranchSelection(fallbackId, fallbackName);
         if (active) {
+          initializedScopeRef.current = currentScope;
           setBranches([]);
           setActiveBranchId(fallbackId);
           setActiveBranchName(fallbackName);
@@ -198,7 +207,8 @@ export const BranchProvider = ({ children }) => {
         return;
       }
 
-      if (active) {
+      // Only gate Outlet rendering with isReady=false when entering a new user/school scope
+      if (active && initializedScopeRef.current !== currentScope) {
         setIsReady(false);
       }
 
@@ -247,6 +257,7 @@ export const BranchProvider = ({ children }) => {
         setActiveBranchName(fallbackName);
       } finally {
         if (active) {
+          initializedScopeRef.current = currentScope;
           setIsReady(true);
         }
       }
@@ -258,9 +269,8 @@ export const BranchProvider = ({ children }) => {
       active = false;
     };
   }, [
-    user,
-    user?.id,
-    user?.userId,
+    hasUser,
+    userId,
     userSchoolId,
     isSuperAdmin,
     isMultiBranch,
@@ -272,7 +282,7 @@ export const BranchProvider = ({ children }) => {
 
   // Refresh branches list (e.g. when BranchManagement creates/edits/deletes a branch)
   const refreshBranches = useCallback(async () => {
-    if (!user || !isSuperAdmin || !isMultiBranch || isExpired) {
+    if (!hasUser || !isSuperAdmin || !isMultiBranch || isExpired) {
       return [];
     }
     try {
@@ -305,7 +315,7 @@ export const BranchProvider = ({ children }) => {
       return branchesRef.current;
     }
   }, [
-    user,
+    hasUser,
     isSuperAdmin,
     isMultiBranch,
     isExpired,
