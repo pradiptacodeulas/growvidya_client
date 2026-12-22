@@ -53,8 +53,17 @@ const EMPTY_FORM = {
   quantity: '',
   warranty_expiry_date: '',
   expiry_date: '',
+  is_serialized: 1,
   is_batch_tracked: 0,
+  tracking_locked: false,
+  tracking_lock_reason: '',
   status: 1,
+};
+
+const getTrackingModeLabel = (isSerialized, isBatchTracked) => {
+  if (Number(isSerialized) === 1) return 'Serialized Fixed Asset';
+  if (Number(isBatchTracked) === 1) return 'Batch / Expiry Tracked';
+  return 'Standard (Untracked / Legacy)';
 };
 
 const normalizeDateInput = (val) => {
@@ -100,7 +109,10 @@ const mapItemToForm = (item) => {
     quantity: '',
     warranty_expiry_date: normalizeDateInput(item.warranty_expiry_date),
     expiry_date: '',
+    is_serialized: Number(item.is_serialized) === 1 ? 1 : 0,
     is_batch_tracked: Number(item.is_batch_tracked) === 1 ? 1 : 0,
+    tracking_locked: Boolean(item.tracking_locked),
+    tracking_lock_reason: item.tracking_lock_reason || '',
     status: Number(item.status) === 2 ? 2 : 1,
   };
 };
@@ -293,29 +305,22 @@ const InventoryItemForm = () => {
       return;
     }
 
-    const isBatchTracked = Boolean(form.is_batch_tracked);
-    const isSerialized = !isBatchTracked;
+    const isBatchTracked = Number(form.is_batch_tracked) === 1;
+    const isSerialized = Number(form.is_serialized) === 1;
     const hasStore = Boolean(form.store_id);
     const hasQty = String(form.quantity ?? '').trim() !== '';
     const parsedQty = hasQty ? Number(form.quantity) : NaN;
 
-    if (!isEdit) {
-      if (!hasStore) {
-        toast.warning('Please select a Target Store.');
-        return;
-      }
-      if (!hasQty || !Number.isFinite(parsedQty) || parsedQty < 1) {
-        toast.warning('Please enter a valid Quantity (minimum 1).');
-        return;
-      }
-      if (isSerialized && !Number.isInteger(parsedQty)) {
-        toast.warning('Quantity must be a whole number for Serialized Fixed Assets.');
-        return;
-      }
-    } else if (hasStore !== hasQty) {
-      toast.warning('Please provide both Target Store and Quantity to add stock, or leave both empty.');
+    if (hasStore !== hasQty) {
+      toast.warning(
+        isEdit
+          ? 'Please provide both Target Store and Quantity to add stock, or leave both empty.'
+          : 'Please provide both Target Store and Quantity to record opening stock, or leave both empty.'
+      );
       return;
-    } else if (hasStore && hasQty) {
+    }
+
+    if (hasStore && hasQty) {
       if (!Number.isFinite(parsedQty) || parsedQty < 1) {
         toast.warning('Please enter a valid Quantity (minimum 1).');
         return;
@@ -326,8 +331,8 @@ const InventoryItemForm = () => {
       }
     }
 
-    if (isBatchTracked && (!isEdit || (hasStore && hasQty)) && !form.expiry_date) {
-      toast.warning('Please enter an Expiry Date.');
+    if (isBatchTracked && hasStore && hasQty && !form.expiry_date) {
+      toast.warning('Please enter an Expiry Date when recording stock for a Batch / Expiry Tracked item.');
       return;
     }
 
@@ -354,7 +359,7 @@ const InventoryItemForm = () => {
             quantity: parsedQty,
           }
         : {}),
-      ...(isBatchTracked
+      ...(isBatchTracked && hasStore && hasQty
         ? {
             expiry_date: form.expiry_date || null,
           }
@@ -689,7 +694,7 @@ const InventoryItemForm = () => {
                   <Col md={4}>
                     <Form.Group controlId="itemTargetStore">
                       <Form.Label className="fw-semibold">
-                        Target Store {!isEdit && <span className="text-danger">*</span>}
+                        Target Store <span className="text-muted fw-normal small">(Optional)</span>
                       </Form.Label>
                       <AppSelect
                         id="itemTargetStore"
@@ -698,8 +703,12 @@ const InventoryItemForm = () => {
                         onChange={(opt) =>
                           setForm({ ...form, store_id: opt ? opt.value : '' })
                         }
-                        placeholder={isEdit ? 'Optional — Add Stock to Store' : 'Select Target Store'}
-                        isClearable={isEdit}
+                        placeholder={
+                          isEdit
+                            ? 'Optional — Add Stock to Store'
+                            : 'Optional — Opening Stock Store'
+                        }
+                        isClearable
                       />
                     </Form.Group>
                   </Col>
@@ -707,16 +716,17 @@ const InventoryItemForm = () => {
                   <Col md={4}>
                     <Form.Group controlId="itemQuantity">
                       <Form.Label className="fw-semibold">
-                        Quantity {!isEdit && <span className="text-danger">*</span>}
+                        Quantity <span className="text-muted fw-normal small">(Optional)</span>
                       </Form.Label>
                       <Form.Control
                         type="number"
                         min="1"
-                        step={form.is_batch_tracked ? 'any' : '1'}
-                        placeholder={isEdit ? 'Optional — Qty to add' : 'Enter quantity'}
+                        step={Number(form.is_serialized) === 1 ? '1' : 'any'}
+                        placeholder={
+                          isEdit ? 'Optional — Qty to add' : 'Optional — Opening Qty'
+                        }
                         value={form.quantity}
                         onChange={(e) => setForm({ ...form, quantity: e.target.value })}
-                        required={!isEdit}
                       />
                     </Form.Group>
                   </Col>
@@ -734,33 +744,51 @@ const InventoryItemForm = () => {
                     </Form.Group>
                   </Col>
 
-                  <Col md={4} className="d-flex align-items-end">
-                    <div className="d-flex align-items-center" style={{ minHeight: '38px' }}>
+                  <Col md={4} className="d-flex flex-column justify-content-end">
+                    <div className="d-flex align-items-center gap-2" style={{ minHeight: '38px' }}>
                       <Form.Check
                         type="switch"
                         id="chkBatch"
                         className="mb-0"
-                        checked={Boolean(form.is_batch_tracked)}
+                        checked={Number(form.is_batch_tracked) === 1}
+                        disabled={isEdit && Boolean(form.tracking_locked)}
                         onChange={(e) => {
+                          if (isEdit && form.tracking_locked) return;
                           const checked = e.target.checked;
                           setForm({
                             ...form,
                             is_batch_tracked: checked ? 1 : 0,
+                            is_serialized: checked ? 0 : 1,
                             ...(!checked ? { expiry_date: '' } : {}),
                           });
                         }}
                         label={<span className="fw-semibold">Batch / Expiry Tracked</span>}
                       />
+                      <Badge
+                        bg={
+                          Number(form.is_batch_tracked) === 1
+                            ? 'warning'
+                            : Number(form.is_serialized) === 1
+                            ? 'info'
+                            : 'secondary'
+                        }
+                        text={
+                          Number(form.is_batch_tracked) === 1 || Number(form.is_serialized) === 1
+                            ? 'dark'
+                            : undefined
+                        }
+                      >
+                        {getTrackingModeLabel(form.is_serialized, form.is_batch_tracked)}
+                      </Badge>
                     </div>
                   </Col>
 
-                  {Boolean(form.is_batch_tracked) && (
+                  {Number(form.is_batch_tracked) === 1 && (
                     <Col md={4}>
                       <Form.Group controlId="itemExpiryDate">
                         <Form.Label className="fw-semibold">
                           Expiry Date{' '}
-                          {(!isEdit ||
-                            Boolean(form.store_id) ||
+                          {(Boolean(form.store_id) ||
                             String(form.quantity ?? '').trim() !== '') && (
                             <span className="text-danger">*</span>
                           )}
@@ -772,7 +800,6 @@ const InventoryItemForm = () => {
                             setForm({ ...form, expiry_date: e.target.value })
                           }
                           required={
-                            !isEdit ||
                             Boolean(form.store_id) ||
                             String(form.quantity ?? '').trim() !== ''
                           }
@@ -780,6 +807,25 @@ const InventoryItemForm = () => {
                       </Form.Group>
                     </Col>
                   )}
+
+                  <Col xs={12}>
+                    {isEdit && form.tracking_locked ? (
+                      <Alert variant="info" className="mb-0 py-2 small">
+                        <strong>Tracking Method Locked ({getTrackingModeLabel(form.is_serialized, form.is_batch_tracked)}):</strong>{' '}
+                        Cannot be changed because {form.tracking_lock_reason || 'stock or transaction history exists'}.
+                        {' '}If you require a different tracking method, set this item&apos;s Status to{' '}
+                        <strong>Inactive</strong> and create a new Catalog Item.
+                      </Alert>
+                    ) : (
+                      <Form.Text className="text-muted d-block">
+                        Tracking method (<strong>Serialized Fixed Asset</strong> vs.{' '}
+                        <strong>Batch / Expiry Tracked</strong>) can be changed while the item has no
+                        stock or operational transaction history. Once opening stock or any
+                        requisition, PO, GRN, issuance, transfer, or audit is recorded, the tracking
+                        method becomes permanently locked.
+                      </Form.Text>
+                    )}
+                  </Col>
                 </Row>
               </div>
             </Card.Body>

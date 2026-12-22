@@ -152,13 +152,18 @@ const SubscriptionConfigure = () => {
             .filter((acc) => Number(acc.status) === 1)
             .sort((a, b) => Number(b.is_default) - Number(a.is_default));
 
+          const isActiveItem = (item) =>
+            item && (item.status === undefined || item.status === null || Number(item.status) === 1);
+
           setCatalog({
             storage_plans: data.storage_plans || [],
-            attendance_machines: data.attendance_machines || [],
-            rfid_cards: data.rfid_cards || [],
+            attendance_machines: (data.attendance_machines || []).filter(isActiveItem),
+            rfid_cards: (data.rfid_cards || []).filter(isActiveItem),
             bank_accounts: eligibleAccounts,
             notification_records: (data.notification_records || []).filter(
-              (rec) => String(rec.type || rec.channel || '').toLowerCase() === 'sms'
+              (rec) =>
+                isActiveItem(rec) &&
+                String(rec.type || rec.channel || '').toLowerCase() === 'sms'
             ),
             gst_settings: data.gst_settings || null,
           });
@@ -1328,7 +1333,8 @@ const SubscriptionConfigure = () => {
             )}
           </Card>
 
-          {/* Card 3: Prepaid SMS Credits (notification_pricing_master) */}
+          {/* Card 3: Prepaid SMS Credits (notification_pricing_master — shown only when active packs exist) */}
+          {!catalogLoading && catalog.notification_records?.length > 0 && (
           <Card className="border-0 shadow-sm rounded-3 mb-4 overflow-hidden">
             <Card.Header
               className={`bg-white p-3 p-md-4 d-flex align-items-center justify-content-between flex-wrap gap-2 ${
@@ -1514,8 +1520,10 @@ const SubscriptionConfigure = () => {
               </Card.Body>
             )}
           </Card>
+          )}
 
-          {/* Card 4: Attendance Machines (attendance_machine_master) */}
+          {/* Card 4: Attendance Machines (attendance_machine_master — shown only when active machines exist) */}
+          {!catalogLoading && catalog.attendance_machines?.length > 0 && (
           <Card className="border-0 shadow-sm rounded-3 mb-4 overflow-hidden">
             <Card.Header
               className={`bg-white p-3 p-md-4 d-flex align-items-center justify-content-between flex-wrap gap-2 ${
@@ -1685,8 +1693,10 @@ const SubscriptionConfigure = () => {
               </Card.Body>
             )}
           </Card>
+          )}
 
-          {/* Card 5: Smart RFID Cards & Badges (rfid_card_master) */}
+          {/* Card 5: Smart RFID Cards & Badges (rfid_card_master — shown only when active cards exist) */}
+          {!catalogLoading && catalog.rfid_cards?.length > 0 && (
           <Card className="border-0 shadow-sm rounded-3 mb-4 overflow-hidden">
             <Card.Header
               className={`bg-white p-3 p-md-4 d-flex align-items-center justify-content-between flex-wrap gap-2 ${
@@ -1862,6 +1872,7 @@ const SubscriptionConfigure = () => {
               </Card.Body>
             )}
           </Card>
+          )}
 
           {/* Hardware Shipping Address (Required when Biometric Machines or RFID Cards are selected) */}
           {hasPhysicalHardware && (

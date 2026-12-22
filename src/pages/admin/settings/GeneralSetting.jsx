@@ -378,9 +378,7 @@ const GeneralSetting = () => {
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
               </li>
-              <li className="breadcrumb-item">
-                <Link to="/admin/settings/general-setting">General Settings</Link>
-              </li>
+              <li className="breadcrumb-item text-muted">Settings</li>
               <li className="breadcrumb-item active" aria-current="page">
                 General Settings
               </li>

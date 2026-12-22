@@ -754,11 +754,23 @@ const SubscriptionBilling = () => {
   const usedStorageFormatted = storageQuota?.usedFormatted || '0 MB';
   const storageUsagePercent = Number(storageQuota?.usagePercent) || 0;
 
-  // Dynamic SMS Wallet Balance
+  // Dynamic SMS Wallet Balance & Strictly Active Add-on Catalog Lists (status === 1 only)
+  const isActiveCatalogItem = (item) =>
+    item && (item.status === undefined || item.status === null || Number(item.status) === 1);
   const smsBalance = Number(notificationWallet?.sms_balance || 0);
   const smsCatalogRecords = (catalog?.notification_records || []).filter(
-    (rec) => String(rec.type || rec.channel || '').toLowerCase() === 'sms'
+    (rec) => isActiveCatalogItem(rec) && String(rec.type || rec.channel || '').toLowerCase() === 'sms'
   );
+  const activeAttendanceMachines = (catalog?.attendance_machines || []).filter(isActiveCatalogItem);
+  const activeRfidCards = (catalog?.rfid_cards || []).filter(isActiveCatalogItem);
+  const hasActiveHardware = activeAttendanceMachines.length > 0 || activeRfidCards.length > 0;
+  const hardwareSectionNumber = smsCatalogRecords.length > 0 ? 3 : 2;
+  const hardwareSectionTitle =
+    activeAttendanceMachines.length > 0 && activeRfidCards.length > 0
+      ? 'Biometric Attendance Machines & Smart RFID Cards'
+      : activeAttendanceMachines.length > 0
+      ? 'Biometric Attendance Machines'
+      : 'Smart RFID Cards & Badges';
 
   // Plans filtered by selected billing cycle
   const filteredPlans = (upgradePlans || []).filter(
@@ -1727,7 +1739,8 @@ const SubscriptionBilling = () => {
                     </Card.Body>
                   </Card>
 
-                  {/* 2. Prepaid SMS Credits */}
+                  {/* 2. Prepaid SMS Credits (shown only when active SMS packs exist) */}
+                  {smsCatalogRecords.length > 0 && (
                   <Card className="border-0 shadow-sm rounded-3 mb-4">
                     <Card.Header className="bg-white border-bottom p-3 p-md-4">
                       <h5 className="fw-bold text-dark mb-0">
@@ -1736,8 +1749,7 @@ const SubscriptionBilling = () => {
                     </Card.Header>
                     <Card.Body className="p-3 p-md-4 bg-white">
                       <Row className="g-3">
-                        {smsCatalogRecords.length > 0 ? (
-                          smsCatalogRecords.map((rec) => {
+                        {smsCatalogRecords.map((rec) => {
                             const unitRate = parseFloat(rec.cost || rec.unit_price || 0);
                             const minQty = Math.max(1, parseInt(rec.min_qty, 10) || 1);
                             const cfg = addonNotifications[rec.id] || { selected: false, quantity: minQty };
@@ -1853,29 +1865,26 @@ const SubscriptionBilling = () => {
                                 </div>
                               </Col>
                             );
-                          })
-                        ) : (
-                          <Col xs={12} className="text-muted small text-center py-2">
-                            No SMS credit packs configured.
-                          </Col>
-                        )}
+                          })}
                       </Row>
                     </Card.Body>
                   </Card>
+                  )}
 
-                  {/* 3. Biometric Hardware & Smart RFID Cards */}
+                  {/* 3. Biometric Hardware & Smart RFID Cards (shown only when active items exist) */}
+                  {hasActiveHardware && (
                   <Card className="border-0 shadow-sm rounded-3 mb-4">
                     <Card.Header className="bg-white border-bottom p-3 p-md-4">
                       <h5 className="fw-bold text-dark mb-0">
-                        3. Biometric Attendance Machines &amp; Smart RFID Cards
+                        {hardwareSectionNumber}. {hardwareSectionTitle}
                       </h5>
                     </Card.Header>
                     <Card.Body className="p-3 p-md-4 bg-white">
-                      {catalog?.attendance_machines?.length > 0 && (
+                      {activeAttendanceMachines.length > 0 && (
                         <>
                           <h6 className="fw-bold text-dark small text-uppercase mb-2">Attendance Terminals</h6>
-                          <Row className="g-3 mb-4">
-                            {catalog.attendance_machines.map((m) => {
+                          <Row className={`g-3 ${activeRfidCards.length > 0 ? 'mb-4' : ''}`}>
+                            {activeAttendanceMachines.map((m) => {
                               const qty = addonMachines[m.id] || 0;
                               const unitPrice = parseFloat(m.unit_price || 0);
                               return (
@@ -1939,11 +1948,11 @@ const SubscriptionBilling = () => {
                         </>
                       )}
 
-                      {catalog?.rfid_cards?.length > 0 && (
+                      {activeRfidCards.length > 0 && (
                         <>
                           <h6 className="fw-bold text-dark small text-uppercase mb-2">Smart RFID Cards &amp; Badges</h6>
                           <Row className="g-3">
-                            {catalog.rfid_cards.map((c) => {
+                            {activeRfidCards.map((c) => {
                               const qty = addonCards[c.id] || 0;
                               const minQty = Math.max(1, parseInt(c.min_order_qty, 10) || 1);
                               const unitPrice = parseFloat(c.unit_price || 0);
@@ -2051,6 +2060,7 @@ const SubscriptionBilling = () => {
                       )}
                     </Card.Body>
                   </Card>
+                  )}
                 </Col>
 
                 {/* Right Column: Add-on Checkout Summary (Zero GST) */}

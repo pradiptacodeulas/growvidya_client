@@ -293,9 +293,7 @@ const BranchManagement = () => {
     setStates([]);
     setCities([]);
     setShowModal(true);
-    if (!headCandidates || headCandidates.length === 0) {
-      loadHeadCandidates();
-    }
+    loadHeadCandidates();
 
     let countryList = countries;
     if (!countryList || countryList.length === 0) {
@@ -342,9 +340,7 @@ const BranchManagement = () => {
     setStates([]);
     setCities([]);
     setShowModal(true);
-    if (!headCandidates || headCandidates.length === 0) {
-      loadHeadCandidates();
-    }
+    loadHeadCandidates();
 
     let countryList = countries;
     if (!countryList || countryList.length === 0) {
@@ -475,6 +471,7 @@ const BranchManagement = () => {
           toast.success('Branch added successfully!');
           setShowModal(false);
           loadBranches();
+          loadHeadCandidates();
           window.dispatchEvent(new CustomEvent('branch_list_updated'));
         } else {
           toast.error(res?.message || 'Failed to create branch');
@@ -485,6 +482,7 @@ const BranchManagement = () => {
           toast.success('Branch updated successfully!');
           setShowModal(false);
           loadBranches();
+          loadHeadCandidates();
           window.dispatchEvent(new CustomEvent('branch_list_updated'));
         } else {
           toast.error(res?.message || 'Failed to update branch');
@@ -570,6 +568,7 @@ const BranchManagement = () => {
         setDeleteOtp('');
         setDeleteOtpMeta(null);
         loadBranches();
+        loadHeadCandidates();
         // Triggers BranchContext.refreshBranches(), which smoothly switches to Main Campus if the active branch was deleted
         window.dispatchEvent(new CustomEvent('branch_list_updated'));
       } else {
@@ -589,6 +588,7 @@ const BranchManagement = () => {
       if (res?.success) {
         toast.success(`"${branch.branch_name}" restored to Active.`);
         loadBranches();
+        loadHeadCandidates();
         window.dispatchEvent(new CustomEvent('branch_list_updated'));
       } else {
         toast.error(res?.message || 'Failed to restore campus.');
@@ -643,16 +643,35 @@ const BranchManagement = () => {
     );
   });
 
-  const headCandidateOptions = useMemo(
-    () =>
-      (headCandidates || [])
-        .filter((staff) => Number(staff.admin_type) !== 1)
-        .map((staff) => ({
+  const headCandidateOptions = useMemo(() => {
+    const editingBranchId =
+      modalMode === 'edit' && selectedBranch?.id ? Number(selectedBranch.id) : null;
+
+    return (headCandidates || [])
+      .filter((staff) => Number(staff.admin_type) !== 1)
+      .map((staff) => {
+        const headingBranchId = staff.heading_branch_id ? Number(staff.heading_branch_id) : null;
+        const isHeadingOtherBranch = Boolean(
+          headingBranchId && headingBranchId !== editingBranchId
+        );
+        const rolePart = staff.role_name ? ` (${staff.role_name})` : '';
+        const baseLabel = `${staff.full_name}${rolePart}`;
+
+        if (isHeadingOtherBranch) {
+          return {
+            value: String(staff.id),
+            label: `${baseLabel} — Already Head of ${staff.heading_branch_name || 'Another Campus'}`,
+            isDisabled: true,
+          };
+        }
+
+        return {
           value: String(staff.id),
-          label: `${staff.full_name}${staff.role_name ? ` (${staff.role_name})` : ''}`,
-        })),
-    [headCandidates]
-  );
+          label: staff.branch_name ? `${baseLabel} — ${staff.branch_name}` : baseLabel,
+          isDisabled: false,
+        };
+      });
+  }, [headCandidates, modalMode, selectedBranch]);
 
   const countryOptions = useMemo(
     () =>
@@ -692,9 +711,9 @@ const BranchManagement = () => {
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
               </li>
-              <li className="breadcrumb-item">Settings</li>
+              <li className="breadcrumb-item text-muted">Settings</li>
               <li className="breadcrumb-item active" aria-current="page">
-                Branches
+                Campuses &amp; Branches
               </li>
             </ol>
           </nav>
@@ -1126,6 +1145,7 @@ const BranchManagement = () => {
                         (o) => String(o.value) === String(formData.head_user_id || '')
                       ) || null
                     }
+                    isClearable
                     isLoading={loadingCandidates}
                     isDisabled={loadingCandidates}
                     placeholder="-- Select Staff Member (Optional) --"
@@ -1143,12 +1163,72 @@ const BranchManagement = () => {
                           email: userEmail,
                         }));
                       } else {
+                        const normalizeContact = (v) => String(v || '').trim().toLowerCase();
+                        const prevCandidate = headCandidates.find(
+                          (c) => String(c.id) === String(formData.head_user_id || '')
+                        );
+                        const originalHeadCandidate = selectedBranch?.head_user_id
+                          ? headCandidates.find(
+                              (c) => String(c.id) === String(selectedBranch.head_user_id)
+                            )
+                          : null;
+
+                        const headPhones = new Set(
+                          [
+                            prevCandidate?.phone,
+                            prevCandidate?.head_phone,
+                            prevCandidate?.mobile,
+                            prevCandidate?.contact_no,
+                            originalHeadCandidate?.phone,
+                            originalHeadCandidate?.head_phone,
+                            originalHeadCandidate?.mobile,
+                            originalHeadCandidate?.contact_no,
+                            selectedBranch?.head_phone,
+                          ]
+                            .map(normalizeContact)
+                            .filter(Boolean)
+                        );
+                        const headEmails = new Set(
+                          [
+                            prevCandidate?.email,
+                            prevCandidate?.email_address,
+                            originalHeadCandidate?.email,
+                            originalHeadCandidate?.email_address,
+                            selectedBranch?.head_email,
+                          ]
+                            .map(normalizeContact)
+                            .filter(Boolean)
+                        );
+
+                        const savedCampusPhone =
+                          modalMode === 'edit' &&
+                          selectedBranch?.phone &&
+                          !headPhones.has(normalizeContact(selectedBranch.phone))
+                            ? selectedBranch.phone
+                            : '';
+                        const savedCampusEmail =
+                          modalMode === 'edit' &&
+                          selectedBranch?.email &&
+                          !headEmails.has(normalizeContact(selectedBranch.email))
+                            ? selectedBranch.email
+                            : '';
+
                         setFormData((prev) => ({
                           ...prev,
                           head_user_id: '',
                           principal_name: '',
-                          phone: modalMode === 'edit' ? (selectedBranch?.phone || '') : '',
-                          email: modalMode === 'edit' ? (selectedBranch?.email || '') : '',
+                          phone:
+                            modalMode === 'add'
+                              ? ''
+                              : !prev.phone || headPhones.has(normalizeContact(prev.phone))
+                              ? savedCampusPhone
+                              : prev.phone,
+                          email:
+                            modalMode === 'add'
+                              ? ''
+                              : !prev.email || headEmails.has(normalizeContact(prev.email))
+                              ? savedCampusEmail
+                              : prev.email,
                         }));
                       }
                     }}

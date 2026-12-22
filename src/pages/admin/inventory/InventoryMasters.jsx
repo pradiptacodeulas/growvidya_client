@@ -31,6 +31,7 @@ import {
   fetchInventoryCategoriesApi,
   fetchInventoryItemTypesApi,
   fetchInventoryItemsApi,
+  fetchInventoryItemByIdApi,
   deleteInventoryItemApi,
   fetchInventorySuppliersApi,
   createInventorySupplierApi,
@@ -102,6 +103,7 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
   const [debouncedItemSearch, setDebouncedItemSearch] = useState('');
   const [itemCategoryFilter, setItemCategoryFilter] = useState('');
   const [itemTypeFilter, setItemTypeFilter] = useState('');
+  const [deletingItemId, setDeletingItemId] = useState(null);
   const itemsReqSeq = useRef(0);
 
   // Tab 2: Suppliers state
@@ -340,17 +342,57 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
 
   // Catalog Items delete handler
   const handleDeleteItem = async (it) => {
-    const ok = await confirmAction({
-      title: 'Delete Catalog Item',
-      message: `Are you sure you want to delete "${it.item_name}" (${it.sku_code})?`,
-      confirmText: 'Delete',
-      variant: 'danger',
-    });
+    if (deletingItemId) return;
+
+    let itemDetail;
+    try {
+      setDeletingItemId(it.id);
+      const detailRes = await fetchInventoryItemByIdApi(it.id);
+      itemDetail = detailRes?.data ?? detailRes;
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to check deletion eligibility for this item.'));
+      setDeletingItemId(null);
+      return;
+    }
+
+    if (itemDetail?.delete_mode === 'BLOCKED') {
+      toast.error(
+        itemDetail.delete_block_reason ||
+          'This catalog item cannot be deleted due to active stock or operational dependencies. Set its status to Inactive instead.'
+      );
+      setDeletingItemId(null);
+      return;
+    }
+
+    const isUntouchedHardDelete = itemDetail?.delete_mode === 'HARD_DELETE_UNTOUCHED';
+    const onHandQty = Number(itemDetail?.total_on_hand ?? it.total_on_hand ?? 0);
+    const unitLabel = itemDetail?.base_unit_symbol || it.base_unit_symbol || '';
+
+    const modalConfig = isUntouchedHardDelete
+      ? {
+          title: 'Permanently Delete Unused Catalog Item',
+          message:
+            onHandQty > 0
+              ? `"${it.item_name}" (${it.sku_code}) has never been used in any operational transaction. Permanently deleting it will remove the item along with its initial opening stock (${onHandQty}${unitLabel ? ` ${unitLabel}` : ''}), untouched serial/batch records, and opening ledger entry, and immediately release SKU "${it.sku_code}" for reuse. This action is permanent and cannot be undone.`
+              : `"${it.item_name}" (${it.sku_code}) has never been used in any operational transaction. Permanently deleting it will remove the catalog item and immediately release SKU "${it.sku_code}" for reuse. This action is permanent and cannot be undone.`,
+          confirmText: 'Delete Permanently',
+          variant: 'danger',
+        }
+      : {
+          title: 'Soft Delete (Archive) Catalog Item',
+          message: `"${it.item_name}" (${it.sku_code}) has closed historical transactions with zero active stock and no open dependencies. Permanent deletion is not allowed for historically used items; confirming will soft-delete (archive) this item while preserving all historical ledger and document records, and release SKU "${it.sku_code}" for reuse. Alternatively, cancel and edit the item to mark it Inactive.`,
+          confirmText: 'Soft Delete Item',
+          variant: 'warning',
+        };
+
+    setDeletingItemId(null);
+    const ok = await confirmAction(modalConfig);
     if (!ok) return;
 
     try {
-      await deleteInventoryItemApi(it.id);
-      toast.success('Item deleted.');
+      setDeletingItemId(it.id);
+      const res = await deleteInventoryItemApi(it.id);
+      toast.success(res?.message || 'Catalog item deleted successfully.');
       if (items.length === 1 && itemPage > 1) {
         setItemPage((prev) => prev - 1);
       } else {
@@ -358,6 +400,8 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
       }
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to delete item.'));
+    } finally {
+      setDeletingItemId(null);
     }
   };
 
@@ -677,9 +721,14 @@ const InventoryMasters = ({ defaultTab = 'items' }) => {
                               variant="outline-danger"
                               size="sm"
                               title="Delete Item"
+                              disabled={deletingItemId === it.id}
                               onClick={() => handleDeleteItem(it)}
                             >
-                              <i className="ti ti-trash"></i>
+                              {deletingItemId === it.id ? (
+                                <Spinner animation="border" size="sm" />
+                              ) : (
+                                <i className="ti ti-trash"></i>
+                              )}
                             </Button>
                           </Stack>
                         </td>

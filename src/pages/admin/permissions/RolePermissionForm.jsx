@@ -311,10 +311,10 @@ const RolePermissionForm = () => {
                 <Link to="/admin/dashboard">Dashboard</Link>
               </li>
               <li className="breadcrumb-item">
-                <Link to="/admin/roles-permissions">User Management</Link>
+                <Link to="/admin/roles-permissions">Roles &amp; Permissions</Link>
               </li>
               <li className="breadcrumb-item active" aria-current="page">
-                Roles &amp; Permissions
+                {isEditing && isReadOnlyRole ? 'View Role' : isEditing ? 'Edit Role' : 'Add Role'}
               </li>
             </ol>
           </nav>

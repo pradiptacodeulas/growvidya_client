@@ -1826,7 +1826,7 @@ const Sidebar = ({
                                     : ''
                                 }
                               >
-                                <span>Mics Management</span>
+                                <span>Misc Management</span>
                               </NavLink>
                             </li>
                           )}
@@ -1840,7 +1840,7 @@ const Sidebar = ({
                                     : ''
                                 }
                               >
-                                <span>General Setting</span>
+                                <span>General Settings</span>
                               </NavLink>
                             </li>
                           )}

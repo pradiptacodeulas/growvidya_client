@@ -175,7 +175,7 @@ const SalaryDate = () => {
               <li className="breadcrumb-item">
                 <Link to="/admin/dashboard">Dashboard</Link>
               </li>
-              <li className="breadcrumb-item">Salary Date Settings</li>
+              <li className="breadcrumb-item text-muted">Settings</li>
               <li className="breadcrumb-item active" aria-current="page">
                 Salary Date Settings
               </li>

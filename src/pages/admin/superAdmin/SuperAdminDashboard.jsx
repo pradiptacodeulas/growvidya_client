@@ -393,7 +393,11 @@ const SuperAdminDashboard = () => {
   // CHART 3: Campus Storage Usage (Horizontal Bar Chart, strictly in MB)
   // ---------------------------------------------------------------------------
   const campusStorageList = useMemo(() => {
-    const rawBranches = Array.isArray(storage.branchesBreakdown) ? storage.branchesBreakdown : [];
+    const rawBranches = Array.isArray(storage.branchesBreakdown)
+      ? storage.branchesBreakdown.filter(
+          (b) => b && b.branch_id !== null && b.branch_id !== undefined && Number(b.branch_id) > 0
+        )
+      : [];
     const items =
       rawBranches.length > 0
         ? rawBranches.map((b) => ({
@@ -414,16 +418,6 @@ const SuperAdminDashboard = () => {
               bytes: Number(storage.usedBytes || 0),
             },
           ];
-
-    const branchesTotalBytes = items.reduce((sum, item) => sum + item.bytes, 0);
-    const schoolWideExtraBytes = Math.max(0, Number(storage.usedBytes || 0) - branchesTotalBytes);
-    if (schoolWideExtraBytes > 0) {
-      items.push({
-        id: 'school-shared',
-        name: 'School Shared / General',
-        bytes: schoolWideExtraBytes,
-      });
-    }
 
     return items.map((item) => ({
       ...item,

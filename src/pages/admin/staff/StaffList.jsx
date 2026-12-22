@@ -21,15 +21,32 @@ import {
 import DataTable from '../../../components/common/DataTable';
 import TableActionMenu from '../../../components/common/TableActionMenu';
 import Avatar from '../../../components/common/Avatar';
+import AppSelect from '../../../components/common/AppSelect';
+import { useBranch } from '../../../context/BranchContext';
 import { encodeParam } from '../../../utils/idHelper';
 import { parsePositiveBranchId } from '../../../utils/branchHeader.util';
 
 const StaffList = () => {
+  const {
+    branches,
+    activeBranchId,
+    activeBranchName,
+    isMultiBranch,
+    isSuperAdmin,
+  } = useBranch();
+  const showCampusFilter = isSuperAdmin && isMultiBranch;
+
   const [staffList, setStaffList] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Filters & Search
   const [search, setSearch] = useState('');
+  const [branchFilterOverride, setBranchFilterOverride] = useState(null);
+  const [pageLimit, setPageLimit] = useState(10);
+
+  const effectiveBranchFilter = showCampusFilter
+    ? (branchFilterOverride ?? (activeBranchId ? String(activeBranchId) : 'all'))
+    : '';
 
   // Pagination
   const [pagination, setPagination] = useState({ page: 1, limit: 10, totalPages: 1, total: 0 });
@@ -45,54 +62,105 @@ const StaffList = () => {
   const [downloadingFailed, setDownloadingFailed] = useState(false);
   const [importResult, setImportResult] = useState(null);
 
-  const loadStaff = useCallback(async (targetPage = pagination.page, targetLimit = pagination.limit, targetSearch = search) => {
-    try {
-      setLoading(true);
-      const res = await fetchStaffApi({
-        page: targetPage,
-        limit: targetLimit,
-        search: targetSearch,
-      });
+  const loadStaff = useCallback(
+    async (
+      targetPage = 1,
+      targetLimit = pageLimit,
+      targetSearch = search,
+      targetBranchFilter = effectiveBranchFilter
+    ) => {
+      try {
+        setLoading(true);
+        const params = {
+          page: targetPage,
+          limit: targetLimit,
+          search: targetSearch,
+        };
+        if (showCampusFilter && targetBranchFilter) {
+          params.branch_id = targetBranchFilter;
+        }
+        const res = await fetchStaffApi(params);
 
-      if (res && res.data && res.data.staff) {
-        setStaffList(res.data.staff);
-        setPagination({
-          page: res.data.pagination.page,
-          limit: res.data.pagination.limit,
-          totalPages: res.data.pagination.totalPages,
-          total: res.data.pagination.total,
-        });
+        if (res && res.data && res.data.staff) {
+          setStaffList(res.data.staff);
+          setPagination({
+            page: res.data.pagination.page,
+            limit: res.data.pagination.limit,
+            totalPages: res.data.pagination.totalPages,
+            total: res.data.pagination.total,
+          });
+        }
+      } catch (err) {
+        console.error('Failed to load staff list:', err);
+        toast.error('Failed to load staff list');
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      console.error('Failed to load staff list:', err);
-      toast.error('Failed to load staff list');
-    } finally {
-      setLoading(false);
-    }
-  }, [pagination.page, pagination.limit, search]);
+    },
+    [pageLimit, search, effectiveBranchFilter, showCampusFilter]
+  );
 
   useEffect(() => {
     const handler = setTimeout(() => {
-      loadStaff(1, pagination.limit, search);
+      loadStaff(1, pageLimit, search, effectiveBranchFilter);
     }, 300);
     return () => clearTimeout(handler);
-  }, [search]);
+  }, [search, pageLimit, effectiveBranchFilter, loadStaff]);
 
   useEffect(() => {
     const handleBranchChange = () => {
-      loadStaff(1, pagination.limit, search);
+      if (showCampusFilter) {
+        setBranchFilterOverride(null);
+      } else {
+        loadStaff(1, pageLimit, search, '');
+      }
     };
     window.addEventListener('branch_changed', handleBranchChange);
     return () => window.removeEventListener('branch_changed', handleBranchChange);
-  }, [pagination.limit, search, loadStaff]);
+  }, [showCampusFilter, pageLimit, search, loadStaff]);
 
   const handlePageChange = (page) => {
-    loadStaff(page, pagination.limit, search);
+    loadStaff(page, pageLimit, search, effectiveBranchFilter);
   };
 
   const handleLimitChange = (limit) => {
-    loadStaff(1, limit, search);
+    setPageLimit(limit);
   };
+
+  const campusFilterOptions = useMemo(
+    () => [
+      { value: 'all', label: 'All Campuses' },
+      ...(branches || []).map((b) => ({
+        value: String(b.id),
+        label: b.branch_name,
+      })),
+    ],
+    [branches]
+  );
+
+  const selectedCampusName = useMemo(() => {
+    if (!showCampusFilter || effectiveBranchFilter === 'all') return '';
+    const matched = (branches || []).find(
+      (b) => String(b.id) === String(effectiveBranchFilter)
+    );
+    return matched?.branch_name || activeBranchName || '';
+  }, [showCampusFilter, effectiveBranchFilter, branches, activeBranchName]);
+
+  const emptyMessage = useMemo(() => {
+    if (search.trim()) {
+      return 'No users found matching your search.';
+    }
+    if (showCampusFilter) {
+      if (effectiveBranchFilter === 'all') {
+        return 'No users registered across any campus.';
+      }
+      if (selectedCampusName) {
+        return `No users assigned to ${selectedCampusName}. Switch campus or select 'All Campuses' to view users in other branches.`;
+      }
+      return "No users assigned to this campus. Switch campus or select 'All Campuses' to view users in other branches.";
+    }
+    return 'No users registered in the system.';
+  }, [search, showCampusFilter, effectiveBranchFilter, selectedCampusName]);
 
   const handleDeleteClick = (id, name) => {
     setDeleteModal({ show: true, id, name });
@@ -104,7 +172,7 @@ const StaffList = () => {
       await deleteStaffApi(deleteModal.id);
       toast.success('Staff user deleted successfully');
       setDeleteModal({ show: false, id: null, name: '' });
-      loadStaff(pagination.page, pagination.limit, search);
+      loadStaff(pagination.page, pageLimit, search, effectiveBranchFilter);
     } catch (err) {
       console.error('Failed to delete staff:', err);
       toast.error(err.response?.data?.message || 'Failed to delete staff member');
@@ -176,7 +244,7 @@ const StaffList = () => {
 
       if (Number(data.successfully_uploaded) > 0) {
         toast.success(res?.message || `${data.successfully_uploaded} user(s) imported successfully`);
-        loadStaff(1, pagination.limit, search);
+        loadStaff(1, pageLimit, search, effectiveBranchFilter);
       } else {
         toast.warning(res?.message || 'Upload completed with failed records');
       }
@@ -384,7 +452,7 @@ const StaffList = () => {
           <Button
             type="button"
             variant="outline-secondary"
-            onClick={() => loadStaff(1, pagination.limit, search)}
+            onClick={() => loadStaff(1, pageLimit, search, effectiveBranchFilter)}
             title="Refresh"
           >
             <i className="ti ti-refresh"></i>
@@ -437,7 +505,24 @@ const StaffList = () => {
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search users by name, email, or role..."
-        emptyMessage="No users registered in the system."
+        headerActions={
+          showCampusFilter ? (
+            <AppSelect
+              aria-label="Filter by campus"
+              options={campusFilterOptions}
+              value={
+                campusFilterOptions.find(
+                  (opt) => String(opt.value) === String(effectiveBranchFilter)
+                ) || campusFilterOptions[0]
+              }
+              onChange={(opt) => setBranchFilterOverride(opt ? String(opt.value) : 'all')}
+              isClearable={false}
+              isSearchable={false}
+              styles={{ container: (base) => ({ ...base, minWidth: 210 }) }}
+            />
+          ) : null
+        }
+        emptyMessage={emptyMessage}
       />
 
       {/* Delete User Modal */}
